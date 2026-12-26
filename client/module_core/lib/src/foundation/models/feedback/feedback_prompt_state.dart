@@ -20,6 +20,14 @@ sealed class FeedbackPromptState with _$FeedbackPromptState {
     // pointsBySession once no public release older than v1.12.0 is supported.
     @Default(<String, int>{}) Map<String, int> pointsBySession,
     required DateTime? lastShownAt,
+
+    /// How many different days had a finished turn, up to [lastUsedOn].
+    // COMPATIBILITY 2026-12-26 (v2.0.0): Progress stored before days were counted has no daysUsed; it starts from
+    // none. Remove @Default and require daysUsed once no public release older than v2.0.0 is supported.
+    @Default(0) int daysUsed,
+
+    /// The last of those days, as local midnight.
+    required DateTime? lastUsedOn,
   }) = FeedbackPromptCounting;
 
   /// The user answered **Yes**, so the prompt never opens by itself again.

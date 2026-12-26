@@ -73,7 +73,7 @@ $FeedbackPromptStateCopyWith(FeedbackPromptState _, $Res Function(FeedbackPrompt
 @JsonSerializable()
 
 class FeedbackPromptCounting implements FeedbackPromptState {
-  const FeedbackPromptCounting({ Map<String, int> pointsBySession = const <String, int>{}, required this.lastShownAt,  String? $type}): _pointsBySession = pointsBySession,$type = $type ?? 'counting';
+  const FeedbackPromptCounting({ Map<String, int> pointsBySession = const <String, int>{}, required this.lastShownAt, this.daysUsed = 0, required this.lastUsedOn,  String? $type}): _pointsBySession = pointsBySession,$type = $type ?? 'counting';
   factory FeedbackPromptCounting.fromJson(Map<String, dynamic> json) => _$FeedbackPromptCountingFromJson(json);
 
  final  Map<String, int> _pointsBySession;
@@ -84,6 +84,10 @@ class FeedbackPromptCounting implements FeedbackPromptState {
 }
 
  final  DateTime? lastShownAt;
+/// How many different days had a finished turn, up to [lastUsedOn].
+@JsonKey() final  int daysUsed;
+/// The last of those days, as local midnight.
+ final  DateTime? lastUsedOn;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -102,18 +106,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackPromptCounting&&const DeepCollectionEquality().equals(other.pointsBySession, _pointsBySession)&&(identical(other.lastShownAt, lastShownAt) || other.lastShownAt == lastShownAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackPromptCounting&&const DeepCollectionEquality().equals(other.pointsBySession, _pointsBySession)&&(identical(other.lastShownAt, lastShownAt) || other.lastShownAt == lastShownAt)&&(identical(other.daysUsed, daysUsed) || other.daysUsed == daysUsed)&&(identical(other.lastUsedOn, lastUsedOn) || other.lastUsedOn == lastUsedOn));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pointsBySession),lastShownAt);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pointsBySession),lastShownAt,daysUsed,lastUsedOn);
 }
 
 @override
 String toString() {
-    return 'FeedbackPromptState.counting(pointsBySession: $pointsBySession, lastShownAt: $lastShownAt)';
+    return 'FeedbackPromptState.counting(pointsBySession: $pointsBySession, lastShownAt: $lastShownAt, daysUsed: $daysUsed, lastUsedOn: $lastUsedOn)';
 }
 
 
@@ -124,7 +128,7 @@ abstract mixin class $FeedbackPromptCountingCopyWith<$Res> implements $FeedbackP
   factory $FeedbackPromptCountingCopyWith(FeedbackPromptCounting value, $Res Function(FeedbackPromptCounting) _then) = _$FeedbackPromptCountingCopyWithImpl;
 @useResult
 $Res call({
- Map<String, int> pointsBySession, DateTime? lastShownAt
+ Map<String, int> pointsBySession, DateTime? lastShownAt, int daysUsed, DateTime? lastUsedOn
 });
 
 
@@ -141,10 +145,12 @@ class _$FeedbackPromptCountingCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackPromptState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? pointsBySession = null,Object? lastShownAt = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? pointsBySession = null,Object? lastShownAt = freezed,Object? daysUsed = null,Object? lastUsedOn = freezed,}) {
   return _then(FeedbackPromptCounting(
 pointsBySession: null == pointsBySession ? _self._pointsBySession : pointsBySession // ignore: cast_nullable_to_non_nullable
 as Map<String, int>,lastShownAt: freezed == lastShownAt ? _self.lastShownAt : lastShownAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,daysUsed: null == daysUsed ? _self.daysUsed : daysUsed // ignore: cast_nullable_to_non_nullable
+as int,lastUsedOn: freezed == lastUsedOn ? _self.lastUsedOn : lastUsedOn // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }

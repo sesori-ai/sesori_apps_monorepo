@@ -14,13 +14,19 @@ import "../repositories/feedback_prompt_repository.dart";
 
 /// Decides when the rating prompt opens by itself.
 ///
-/// An agent turn that finishes cleanly while the app is in the foreground earns
-/// its session a point; the turn finishing is the session going idle after a
-/// busy run, with no error for it within [finishedTurnGrace]. A failure the user felt in a session drops only that session's
-/// points. Right after a clean turn brings the total across sessions to the
-/// configured threshold, and once the cooldown since the last automatic
-/// showing has passed, the service clears every point, records the showing and
-/// emits on [prompts]. Answering **Yes** retires the automatic prompt for good.
+/// A message the user sent earns its session a point when the turn it started
+/// finishes cleanly while the app is in the foreground; the turn finishing is
+/// the session going idle after a busy run, with no error for it within
+/// [finishedTurnGrace]. Turns nobody here asked for, such as Sesori reading an
+/// agent's notice, earn none. A failure the user felt in a session drops only
+/// that session's points.
+///
+/// The prompt is due from the third day with such a turn, once the total across
+/// sessions reached the configured threshold and the cooldown since the last
+/// automatic showing has passed. It never covers a chat, where a result may
+/// still be unread: the consumer calls [showIfDue] on Sesori's Inbox. Then the
+/// service clears every point, records the showing and emits on [prompts].
+/// Answering **Yes** retires the automatic prompt for good.
 ///
 /// Only the mobile shell calls [start]. Until then every record call is a
 /// no-op, so the desktop shell, which shares the recording cubits but never
@@ -31,6 +37,8 @@ class FeedbackPromptService({
   required final LifecycleSource _lifecycleSource,
   required final FeedbackPromptRepository _repository,
 }) {
+  static const _minimumDaysUsed = 3;
+
   final StreamController<void> _prompts = StreamController<void>.broadcast();
 
   /// Fetched once per launch, on first use.
@@ -43,6 +51,9 @@ class FeedbackPromptService({
 
   /// Sessions last reported busy or retrying, whose going idle ends a turn.
   final Set<String> _busySessions = {};
+
+  /// Sessions with a message sent from here that no finished turn answered yet.
+  final Set<String> _requestedSessions = {};
 
   /// Sessions whose current turn failed, so it earns no point when it ends.
   /// Cleared when the session's next turn starts.
@@ -78,6 +89,12 @@ class FeedbackPromptService({
     unawaited(_config);
   }
 
+  /// The bridge accepted a message the user sent to [sessionId].
+  void recordRequest({required String sessionId}) {
+    if (!_isStarted) return;
+    _requestedSessions.add(sessionId);
+  }
+
   /// The user is stopping [sessionId]'s response; call before the stop request
   /// goes out, because its error event can arrive before the response does.
   void recordUserStop({required String sessionId}) {
@@ -98,13 +115,9 @@ class FeedbackPromptService({
     return _update(() async {
       if (await _config is FeedbackPromptDisabled) return;
       final state = await _repository.readState();
-      if (state case FeedbackPromptCounting(:final pointsBySession, :final lastShownAt)
-          when pointsBySession.containsKey(sessionId)) {
+      if (state is FeedbackPromptCounting && state.pointsBySession.containsKey(sessionId)) {
         await _repository.writeState(
-          state: FeedbackPromptCounting(
-            pointsBySession: {...pointsBySession}..remove(sessionId),
-            lastShownAt: lastShownAt,
-          ),
+          state: state.copyWith(pointsBySession: {...state.pointsBySession}..remove(sessionId)),
         );
       }
     });
@@ -114,10 +127,8 @@ class FeedbackPromptService({
   Future<void> recordCrash() => _update(() async {
     if (await _config is FeedbackPromptDisabled) return;
     final state = await _repository.readState();
-    if (state case FeedbackPromptCounting(:final pointsBySession, :final lastShownAt) when pointsBySession.isNotEmpty) {
-      await _repository.writeState(
-        state: FeedbackPromptCounting(pointsBySession: const {}, lastShownAt: lastShownAt),
-      );
+    if (state is FeedbackPromptCounting && state.pointsBySession.isNotEmpty) {
+      await _repository.writeState(state: state.copyWith(pointsBySession: const {}));
     }
   });
 
@@ -156,7 +167,8 @@ class FeedbackPromptService({
       case SessionStatusIdle():
         if (!_busySessions.remove(sessionId)) return;
         final spoiled = _spoiledTurns.remove(sessionId);
-        if (spoiled || _stoppedSessions.contains(sessionId) || _childSessions.contains(sessionId)) return;
+        final requested = _requestedSessions.remove(sessionId);
+        if (!requested || spoiled || _stoppedSessions.contains(sessionId) || _childSessions.contains(sessionId)) return;
         if (_lifecycleSource.lifecycleState != LifecycleState.resumed) return;
         _pendingTurns[sessionId]?.cancel();
         _pendingTurns[sessionId] = Timer(_finishedTurnGrace, () {
@@ -169,27 +181,41 @@ class FeedbackPromptService({
   Future<void> _recordFinishedTurn({required String sessionId}) => _update(() async {
     // With the switch off the stored points are frozen, neither earned nor
     // dropped, so turning it back on resumes from the progress it had.
+    if (await _config is! FeedbackPromptEnabled) return;
+    final state = await _repository.readState();
+    if (state is! FeedbackPromptCounting) return;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await _repository.writeState(
+      state: state.copyWith(
+        pointsBySession: {...state.pointsBySession, sessionId: (state.pointsBySession[sessionId] ?? 0) + 1},
+        daysUsed: state.lastUsedOn == today ? state.daysUsed : state.daysUsed + 1,
+        lastUsedOn: today,
+      ),
+    );
+  });
+
+  /// The user is on Sesori's Inbox, the one place the prompt may appear:
+  /// claims a showing when one is due.
+  Future<void> showIfDue() => _update(() async {
     final config = await _config;
     if (config is! FeedbackPromptEnabled) return;
     final state = await _repository.readState();
     if (state is! FeedbackPromptCounting) return;
-    final pointsBySession = {...state.pointsBySession, sessionId: (state.pointsBySession[sessionId] ?? 0) + 1};
-    final counted = FeedbackPromptCounting(pointsBySession: pointsBySession, lastShownAt: state.lastShownAt);
     final now = DateTime.now().toUtc();
     final lastShownAt = state.lastShownAt;
     final isDue =
-        counted.totalPoints >= config.interactionThreshold &&
+        state.daysUsed >= _minimumDaysUsed &&
+        state.totalPoints >= config.interactionThreshold &&
         (lastShownAt == null || now.difference(lastShownAt) >= config.cooldown);
-    if (!isDue) {
-      await _repository.writeState(state: counted);
-      return;
-    }
+    if (!isDue) return;
+    if (_lifecycleSource.lifecycleState != LifecycleState.resumed) return;
     // Claiming the showing in the same write that clears the points means the
     // next one needs a fresh run of finished turns and the full cooldown.
     await _repository.writeState(
-      state: FeedbackPromptCounting(pointsBySession: const {}, lastShownAt: now),
+      state: state.copyWith(pointsBySession: const {}, lastShownAt: now),
     );
-    logi("Showing the automatic rating prompt after ${counted.totalPoints} finished turns");
+    logi("Showing the automatic rating prompt after ${state.totalPoints} finished turns");
     if (!_prompts.isClosed) _prompts.add(null);
   });
 

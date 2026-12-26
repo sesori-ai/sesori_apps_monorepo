@@ -53,6 +53,7 @@ void main() {
                 feedbackPromptService: feedbackPromptService,
                 appReviewClient: appReviewClient,
                 productAnalyticsService: productAnalyticsService,
+                routeSource: MockRouteSource(),
               ),
             ),
             BlocProvider(

@@ -63,6 +63,8 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
   Future<void> refreshWaitingCounts() async {}
 }
 
+class _MockFeedbackPromptCubit() extends MockCubit<FeedbackPromptPresentation> implements FeedbackPromptCubit;
+
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 
 class _MutableConnectionOverlayCubit() extends StubConnectionOverlayCubit {
@@ -148,6 +150,7 @@ void main() {
   late StreamController<SesoriHomeState> homeStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
+  late _MockFeedbackPromptCubit feedbackPrompt;
   late _MockProjectListCubit projects;
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
@@ -207,6 +210,7 @@ void main() {
     pullRequestStates = StreamController<SesoriPullRequestsState>.broadcast();
     addTearDown(pullRequestStates.close);
     pullRequests = _MockSesoriPullRequestsCubit();
+    feedbackPrompt = _MockFeedbackPromptCubit();
     whenListen(
       pullRequests,
       pullRequestStates.stream,
@@ -302,6 +306,7 @@ void main() {
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
+        BlocProvider<FeedbackPromptCubit>.value(value: feedbackPrompt),
         BlocProvider<SettingsCubit>.value(value: settings),
         BlocProvider<OmnioVoiceSwitchCubit>.value(value: voiceSwitch),
       ],
@@ -1053,10 +1058,16 @@ void main() {
     );
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
+    verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
     await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
     await tester.pumpAndSettle();
+    verify(() => feedbackPrompt.setInboxInFront(isInFront: true));
+    clearInteractions(feedbackPrompt);
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
+    // The sheet covers the Inbox, so the rating question must wait.
+    verify(() => feedbackPrompt.setInboxInFront(isInFront: false));
+    verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
   });

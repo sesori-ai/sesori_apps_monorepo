@@ -651,14 +651,34 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   /// carried over from another profile without any gives way to Chat.
   bool _pullRequestsShown = false;
 
+  late final FeedbackPromptCubit _feedbackPrompt;
+  bool _homeInFront = true;
+
   @override
   void initState() {
     super.initState();
+    _feedbackPrompt = context.read();
     // A list still loading or failed has shown nothing in this profile yet.
     _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
       SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
       SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => false,
     };
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Runs again whenever a sheet or page opens over home or closes.
+    _homeInFront = ModalRoute.isCurrentOf(context) ?? true;
+    _reportInbox();
+  }
+
+  void _reportInbox() => _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
+
+  @override
+  void dispose() {
+    _feedbackPrompt.setInboxInFront(isInFront: false);
+    super.dispose();
   }
 
   void _onPullRequests({required SesoriPullRequestsState state}) {
@@ -687,6 +707,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     if (tab == _tab) return;
     FocusScope.of(context).unfocus();
     setState(() => _tab = tab);
+    _reportInbox();
   }
 
   /// Opens one of the profile's question pages, and loads the lists again

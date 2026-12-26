@@ -102,13 +102,15 @@ neither shows the row nor fires the automatic prompt.
   scrollable; dragging it does not close the keyboard.
 - The automatic prompt is driven by a per-device counter of points per session
   that survives restarts:
-  - A point is an agent turn that finishes without an error while the app is in
-    the foreground, in whichever session it ran. A turn finishes when the
+  - A point is a message the user sent from this app's chat whose turn finishes
+    without an error while the app is in the foreground, in whichever session it
+    ran. Turns nobody here asked for (Sesori's greeting, a notice from an agent,
+    a duty) and a new session's first message earn nothing. A turn finishes when the
     session's `session.status` goes idle after Sesori saw it busy or retrying.
     The point waits one second after the idle, because ACP bridges report a
     turn's terminal error right after its idle, and that error spoils it. Sub-agent sessions earn nothing, because their parent's turn is still
-    running. Sent messages, delivered follow-ups, and answered
-    questions or permissions earn nothing themselves.
+    running. Answered questions and
+    permissions earn nothing.
   - A failure the user felt in a session drops only that session's points: an
     AI error it reported (a message that ended in an error, or a session
     error), or a failed send or reply there. The turn it happened in earns no
@@ -124,9 +126,15 @@ neither shows the row nor fires the automatic prompt.
     A stopped row (`kind: stopped`) from another surface counts as a stop in
     this app, not as an AI failure, even when it lands just after the turn's
     idle.
-  - The prompt fires right after the finished turn that brings the total across
-    sessions to 5 points. On iOS the sheet opens on the root navigator, over
-    whatever screen is showing; on Android Play In-App Review is requested.
+  - The prompt is due from the third day of use, once the total across sessions
+    is at least 5 points. A day of use is a calendar day on which a point was
+    earned; the days need not be in a row, and failures and crashes keep them.
+  - The prompt never opens over a chat, because its result may still be unread.
+    When it is due, it opens once Sesori's Inbox has been in front for one
+    second. It stays away from the Chat and PRs tabs, from every other page or
+    sheet and while the app is in the background, and tries again the next time. On iOS the
+    sheet opens on the root navigator; on Android Play In-App Review is
+    requested.
     Firing clears every point and records the time in the same write.
   - After an iOS answer other than **Yes, love it!**, including a dismissal,
     and after every Android request, the prompt waits at least 14 days before
@@ -137,7 +145,8 @@ neither shows the row nor fires the automatic prompt.
   - Firebase Remote Config can change the 5 points
     (`feedback_prompt_interaction_threshold`) and the 14 days
     (`feedback_prompt_cooldown_days`). It is fetched once per launch with a
-    short timeout. A missing value or one below 1 uses its default, and a
+    short timeout. A missing value or one below 1 uses its default, 1 or 2
+    points count as 3, and a
     failed fetch uses the values activated on an earlier launch. Builds without
     Firebase use the defaults.
   - Remote Config `feedback_prompt_enabled` (default on; a missing or blank
@@ -149,7 +158,7 @@ neither shows the row nor fires the automatic prompt.
   - An unreadable stored counter is discarded with a warning and counting
     starts again from zero. A counter stored by an app that counted one
     device-wide total starts with no points but keeps its last showing and a
-    **Yes**.
+    **Yes**. A counter stored before days were counted starts from no days.
 - Product analytics (account-linked, under the Basic Usage Analytics
   preference; see [analytics](analytics.md)) records two events, each with
   `source` (`automatic` or `settings`) and no text or issues:
@@ -171,7 +180,7 @@ neither shows the row nor fires the automatic prompt.
 |---|---|
 | L1 Smoke | Automated. The sheet widget suite proves the review takeover at the tap with visible travel, the same travel for **Could be better**, and the confirmation copy; the locked answers; that the outcome resolves only after the sheet has closed; that the automatic iOS sheet closes itself at 800 ms without switching content, and that closing it earlier requests no review; the outcomes for dismiss, **Not now**, a close during the celebration, and **Cancel**; private send with its toast after closing and the recipient line; that nothing dismisses the sheet mid-send; a failed send that keeps the draft and retries; the 4,000-character limit and counter; reduced motion (at open, turned on mid-flight, while writing, and while recording); and the narrow large-text layout. Its voice group proves hold-to-talk with the waveform, the disabled send, and the transcript appended without sending; discard by the cancel target and a quick tap; the permission and network-failure notices keeping the draft; the transcript cut at the limit; and that closing mid-recording discards it. The cubit, repository, API, and store-client suites prove the outcome mapping, send locking, failure, and a stale in-flight send, message trimming and omission, the request's wire values, the store URLs with the Android fallback, and the review request on iOS and Android over a mocked method channel, with its logged failure and no store hand-off; only the on-device rows cover the native StoreKit and Play handlers. The Settings suite proves the row's position, that the store opens only after the confirmed sheet has closed, and a send with the `settings` source. The counter suites prove the stored per-session state's round trip, the read of a counter stored as one total, and discard of unreadable values; the Remote Config fetch, fallbacks, and defaults; that with `feedback_prompt_enabled` off the prompt never fires and the stored points neither grow nor drop; that a turn finishing cleanly in the foreground earns its session one point, that an error right after the idle spoils the turn, and that an idle without a busy run, a background finish, and a sub-agent turn earn none; that the prompt fires right after the threshold turn across sessions, clears every point, records the time, and respects the cooldown; that an AI error, session error, or failed send or reply drops only its session's points and spoils its turn; that a crash drops every point; that retries, and AI errors in a stopped session until its next turn, keep the points; that a stopped turn earns nothing unless the stop was refused; that **Yes** stops it for good; that nothing is counted before the counter starts (desktop); and that the session-detail cubit and launch service record failures against their session, withdraw a refused stop, and never award points. The prompt cubit suite proves iOS asks for the sheet and Android requests the review directly with its analytics event. The listener test proves the sheet opens over the current screen, right away without a keyboard and only after 500 ms when one is raised, and that on Android no sheet opens and the review is requested. The event, cubit, and sheet suites prove both analytics events' wire names and values, one answer per closed sheet, `private_feedback_sent` only after a successful send, and `voice_assisted` after a dictated transcript. |
 | L2 Routine | Client end to end on the release-target client platform against the dev auth server: Settings shows **Rate Sesori**; **Yes**, then **Leave a review**, opens the store review page after the sheet has closed; **Not now** returns to Settings without leaving the app; **Could be better** sends ticked issues and fixture text (typed, then extended by a held voice recording), closes the sheet, and shows the toast, and the stored document matches (message omitted when blank). |
-| L3 Release | Client end to end on the alternate client platform: the same journey opens that platform's store. On a phone with Remote Config setting the threshold to 2 and the cooldown to 1 day, the prompt fires when the second agent turn finishes, not when its message is accepted, and turns in two different sessions count together; an AI retry keeps the points, and a real AI error in one session drops only that session's points. On iOS the sheet opens over the session, **Yes** closes it, and the StoreKit prompt appears only after it has gone. On Android, from an internal-testing Play install, Play In-App Review is requested with no sheet (Play's quota may show no card), and a sideloaded build shows nothing. After an iOS dismissal or an Android request the prompt does not fire again on the next two turns; after **Yes** it never fires by itself. |
+| L3 Release | Client end to end on the alternate client platform: the same journey opens that platform's store. On a phone with Remote Config setting the threshold to 3 and the cooldown to 1 day, on the third day of use the prompt fires when the user goes from the chat to the Inbox after the third finished turn, not over the chat, and turns in two different sessions count together; an AI retry keeps the points, and a real AI error in one session drops only that session's points. On iOS the sheet opens over the session, **Yes** closes it, and the StoreKit prompt appears only after it has gone. On Android, from an internal-testing Play install, Play In-App Review is requested with no sheet (Play's quota may show no card), and a sideloaded build shows nothing. After an iOS dismissal or an Android request the prompt does not fire again after the next two turns; after **Yes** it never fires by itself. |
 | L4 Extended | Client end to end with Reduce Motion or Remove animations enabled and at accessibility text sizes. On Android, a device without the Play Store app falls back to the web listing. Sending offline or past the server's rate limit shows the inline error, keeps the draft, and **Retry** succeeds once the server accepts it. |
 | L5 Full | No additional coverage. |
 
@@ -209,7 +218,7 @@ neither shows the row nor fires the automatic prompt.
   section, or misaligned with the account row.
 - The automatic prompt fires on desktop, before the threshold, inside the
   cooldown, after **Yes**, twice for one threshold crossing, or when a prompt is
-  accepted instead of after the finished turn.
+  accepted, over a chat, or before the third day of use.
 - With `feedback_prompt_enabled` off, the automatic prompt fires, the stored
   points grow or drop, or **Rate Sesori** disappears from Settings.
 - A sent message, delivered follow-up, answered question or

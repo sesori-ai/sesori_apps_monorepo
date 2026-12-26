@@ -344,6 +344,8 @@ class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService 
   final List<String> _failedSessions = [];
   final List<String> _stoppedSessions = [];
   final List<String> _refusedStops = [];
+  final List<String> _requestedSessions = [];
+  int _showChecks = 0;
   int _yesAnswers = 0;
 
   /// The session of each recorded failure, in order.
@@ -351,6 +353,9 @@ class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService 
 
   /// The session of each recorded user stop, in order.
   List<String> get stoppedSessions => List.unmodifiable(_stoppedSessions);
+
+  /// The session of each accepted message, in order.
+  List<String> get requestedSessions => List.unmodifiable(_requestedSessions);
 
   /// The session of each stop refused without changing anything, in order.
   List<String> get refusedStops => List.unmodifiable(_refusedStops);
@@ -364,6 +369,15 @@ class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService 
 
   @override
   Future<void> recordYes() async => _yesAnswers++;
+
+  /// How often the Inbox asked for a due showing.
+  int get showChecks => _showChecks;
+
+  @override
+  Future<void> showIfDue() async => _showChecks++;
+
+  @override
+  void recordRequest({required String sessionId}) => _requestedSessions.add(sessionId);
 
   @override
   void recordUserStop({required String sessionId}) => _stoppedSessions.add(sessionId);

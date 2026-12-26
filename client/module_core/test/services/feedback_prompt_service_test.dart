@@ -111,8 +111,32 @@ void main() {
   Future<void> emitStatus({required String sessionId, required SessionStatus status}) =>
       emitEvent(SesoriSseEvent.sessionStatus(sessionID: sessionId, status: status));
 
-  Future<void> startTurn({required String sessionId}) =>
+  /// Starts a turn nobody here asked for, such as Sesori reading a notice.
+  Future<void> startOwnTurn({required String sessionId}) =>
       emitStatus(sessionId: sessionId, status: const SessionStatus.busy(since: null));
+
+  /// Starts the turn that answers a message the user sent.
+  Future<void> startTurn({required String sessionId}) {
+    service.recordRequest(sessionId: sessionId);
+    return startOwnTurn(sessionId: sessionId);
+  }
+
+  /// Goes to the Inbox and lets a claimed showing reach [prompts].
+  Future<void> openInbox() async {
+    await service.showIfDue();
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  /// Stores progress that is due, unless a value says otherwise.
+  Future<void> storeDue({int daysUsed = 3, Map<String, int> points = const {"ses-a": 3}, DateTime? lastShownAt}) =>
+      storage.write(
+        state: FeedbackPromptCounting(
+          pointsBySession: points,
+          lastShownAt: lastShownAt,
+          daysUsed: daysUsed,
+          lastUsedOn: DateTime(2026, 9, 1),
+        ),
+      );
 
   Future<void> endTurn({required String sessionId}) =>
       emitStatus(sessionId: sessionId, status: const SessionStatus.idle());
@@ -139,16 +163,22 @@ void main() {
     configSource.values = (enabled: null, interactionThreshold: null, cooldownDays: null);
     service.start();
 
-    await finishTurns(sessionId: "ses-a", times: 4);
+    await storeDue(points: {"ses-a": 4});
+    await openInbox();
     expect(prompts, isEmpty);
 
     await finishTurns(sessionId: "ses-a");
+    await openInbox();
     expect(prompts, hasLength(1));
   });
 
   test("keeps the stored points through failures and a crash while the remote switch is off", () async {
     await storage.write(
-      state: const FeedbackPromptCounting(pointsBySession: {"ses-a": 2, "ses-b": 2}, lastShownAt: null),
+      state: const FeedbackPromptCounting(
+        pointsBySession: {"ses-a": 2, "ses-b": 2},
+        lastShownAt: null,
+        lastUsedOn: null,
+      ),
     );
     configSource.values = (enabled: false, interactionThreshold: 3, cooldownDays: 14);
     service.start();
@@ -167,6 +197,7 @@ void main() {
 
     await finishTurns(sessionId: "ses-a", times: 6);
     await finishTurns(sessionId: "ses-b", times: 6);
+    await openInbox();
 
     expect(prompts, isEmpty);
     expect(await stored(), isNull);
@@ -184,6 +215,13 @@ void main() {
 
         expect(await stored(), counting(points: {"ses-a": 1}, lastShownAt: isNull));
         expect(prompts, isEmpty);
+      });
+
+      test("is not earned by a turn the user did not ask for", () async {
+        await startOwnTurn(sessionId: "ses-a");
+        await endTurn(sessionId: "ses-a");
+
+        expect(await stored(), isNull);
       });
 
       test("is earned in whichever session the turn ran", () async {
@@ -254,14 +292,13 @@ void main() {
     });
 
     group("the prompt", () {
-      test("fires right after the turn that reaches the threshold across sessions, clearing every point", () async {
+      test("waits until the user is on the Inbox, then clears every point", () async {
         final before = DateTime.now().toUtc();
-        await finishTurns(sessionId: "ses-a", times: 2);
-        expect(prompts, isEmpty);
+        await storeDue();
+        await finishTurns(sessionId: "ses-a");
+        expect(prompts, isEmpty, reason: "the fresh result is on screen");
 
-        await startTurn(sessionId: "ses-b");
-        expect(prompts, isEmpty, reason: "not while the threshold turn is still running");
-        await endTurn(sessionId: "ses-b");
+        await openInbox();
 
         expect(prompts, hasLength(1));
         expect(
@@ -273,26 +310,43 @@ void main() {
         );
       });
 
-      test("keeps counting during the cooldown and fires after the first turn once it has passed", () async {
-        await storage.write(
-          state: FeedbackPromptCounting(
-            pointsBySession: const {"ses-a": 2},
-            lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 13)),
-          ),
-        );
+      test("stays away while the app is in the background", () async {
+        await storeDue();
+        lifecycleSource.emitState(LifecycleState.paused);
+        await openInbox();
+        expect(prompts, isEmpty);
 
+        lifecycleSource.emitState(LifecycleState.resumed);
+        await openInbox();
+        expect(prompts, hasLength(1));
+      });
+
+      test("waits for the third day with a finished turn", () async {
+        await finishTurns(sessionId: "ses-a", times: 5);
+        await openInbox();
+        expect(prompts, isEmpty, reason: "many turns on one day are one day of use");
+
+        await storeDue(daysUsed: 1);
+        await finishTurns(sessionId: "ses-a");
+        await openInbox();
+        expect(prompts, isEmpty);
+
+        await storeDue(daysUsed: 2);
+        await finishTurns(sessionId: "ses-a");
+        await openInbox();
+        expect(prompts, hasLength(1));
+      });
+
+      test("keeps counting during the cooldown and fires once it has passed", () async {
+        await storeDue(lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 13)));
         await finishTurns(sessionId: "ses-b", times: 2);
+        await openInbox();
 
         expect(prompts, isEmpty);
-        expect(await stored(), counting(points: {"ses-a": 2, "ses-b": 2}, lastShownAt: isNotNull));
+        expect(await stored(), counting(points: {"ses-a": 3, "ses-b": 2}, lastShownAt: isNotNull));
 
-        await storage.write(
-          state: FeedbackPromptCounting(
-            pointsBySession: const {"ses-a": 2, "ses-b": 2},
-            lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 14, minutes: 1)),
-          ),
-        );
-        await finishTurns(sessionId: "ses-c");
+        await storeDue(lastShownAt: DateTime.now().toUtc().subtract(const Duration(days: 14, minutes: 1)));
+        await openInbox();
 
         expect(prompts, hasLength(1));
         expect(await stored(), counting(points: const {}, lastShownAt: isNotNull));
@@ -315,7 +369,11 @@ void main() {
         test("drops only that session's points when it is $name", () async {
           final shownAt = DateTime.utc(2026, 9, 1);
           await storage.write(
-            state: FeedbackPromptCounting(pointsBySession: const {"ses-a": 2, "ses-b": 2}, lastShownAt: shownAt),
+            state: FeedbackPromptCounting(
+              pointsBySession: const {"ses-a": 2, "ses-b": 2},
+              lastShownAt: shownAt,
+              lastUsedOn: null,
+            ),
           );
 
           await failInSessionB();
@@ -325,12 +383,11 @@ void main() {
       }
 
       test("leaves the other sessions' points counting toward the prompt", () async {
-        await storage.write(
-          state: const FeedbackPromptCounting(pointsBySession: {"ses-a": 2, "ses-b": 1}, lastShownAt: null),
-        );
+        await storeDue(points: {"ses-a": 2, "ses-b": 1});
 
         await service.recordFailure(sessionId: "ses-b");
         await finishTurns(sessionId: "ses-c");
+        await openInbox();
 
         expect(prompts, hasLength(1), reason: "ses-a's 2 points and ses-c's 1 reach the threshold of 3");
       });
@@ -390,7 +447,11 @@ void main() {
     test("a crash on the previous launch drops every session's points and keeps the last showing", () async {
       final shownAt = DateTime.utc(2026, 9, 1);
       await storage.write(
-        state: FeedbackPromptCounting(pointsBySession: const {"ses-a": 2, "ses-b": 1}, lastShownAt: shownAt),
+        state: FeedbackPromptCounting(
+          pointsBySession: const {"ses-a": 2, "ses-b": 1},
+          lastShownAt: shownAt,
+          lastUsedOn: null,
+        ),
       );
 
       await service.recordCrash();
@@ -518,6 +579,7 @@ void main() {
 
       await service.recordYes();
       await finishTurns(sessionId: "ses-a", times: 10);
+      await openInbox();
       await service.recordFailure(sessionId: "ses-a");
       await service.recordCrash();
 

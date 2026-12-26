@@ -10,7 +10,7 @@ import "../../extensions/build_context_x.dart";
 // All ten animated nodes share the sheet's timeline. Keyframes retain Figma's
 // normalized 2s source; the sheet preserves the opening and shortens the tail.
 // Geometry is in the original 370×190 hero coordinates, scaled as one unit.
-// Static image treatments are baked into two 3× exports; vector art is retained.
+// Static image treatments are baked into a 3× export; vector art is retained.
 
 /// The artwork ships with this package, so every loader names it.
 const _package = "sesori_app_ui";
@@ -133,14 +133,6 @@ class const FeedbackRatingHero({super.key, required final Animation<double> anim
                           height: 25.821,
                           angle: -0.598,
                           outset: EdgeInsets.fromLTRB(0.0706, 0.0724, 0.0832, 0.0439),
-                        ),
-                      ),
-                      // The rising hearts pass behind the phone, as in Figma.
-                      Positioned.fill(
-                        child: Image.asset(
-                          "assets/images/feedback_rating_phone.webp",
-                          package: _package,
-                          fit: BoxFit.fill,
                         ),
                       ),
                       _HeroLayer(

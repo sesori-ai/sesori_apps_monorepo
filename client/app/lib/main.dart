@@ -497,6 +497,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                     ),
                     BlocProvider(
                       create: (_) => FeedbackPromptCubit(
+                        routeSource: getIt<RouteSource>(),
                         feedbackPromptService: getIt<FeedbackPromptService>(),
                         appReviewClient: getIt<AppReviewClient>(),
                         productAnalyticsService: getIt<ProductAnalyticsService>(),
