@@ -8,6 +8,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/defer_until_route_open.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../session_detail_presentation_scope.dart";
@@ -167,15 +168,17 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final onTapLink = buildMarkdownLinkTapHandler(
+      context: context,
+      openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
+    );
     return MarkdownBody(
       data: summary,
       selectable: false,
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
-      onTapLink: buildMarkdownLinkTapHandler(
-        context: context,
-        openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
-      ),
+      onTapLink: onTapLink,
+      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
       styleSheet: buildSessionMarkdownStyleSheet(
         prego: prego,
         paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),

@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/defer_until_route_open.dart";
 import "../../../widgets/markdown_styles.dart";
 import "follow_detach_scrollable.dart";
@@ -105,6 +106,7 @@ class _ReasoningModalState() extends State<ReasoningModal> {
       ),
     );
 
+    final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink);
     final prego = context.prego;
     final loc = context.loc;
     final screenHeight = MediaQuery.heightOf(context);
@@ -173,7 +175,8 @@ class _ReasoningModalState() extends State<ReasoningModal> {
                   child: MarkdownBody(
                     data: data.text,
                     selectable: false,
-                    onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink),
+                    onTapLink: onTapLink,
+                    builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
                     styleSheet: buildSessionMarkdownStyleSheet(
                       prego: prego,
                       paragraphStyle: prego.textTheme.textSm.regular.copyWith(

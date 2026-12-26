@@ -4,6 +4,7 @@ import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
 import "sesori_agent_parts.dart";
 
@@ -16,6 +17,7 @@ class const SesoriCollapsibleMarkdown({
 
   /// The surface under the text, which the cut-off text fades into.
   required final Color fadeColor,
+  required final ExternalLinkOpener openExternalLink,
 }) extends StatefulWidget {
   /// How many body lines show while collapsed.
   static const int collapsedLines = 3;
@@ -49,7 +51,7 @@ class _SesoriCollapsibleMarkdownState() extends State<SesoriCollapsibleMarkdown>
         onOverflowsChanged: (overflows) {
           if (mounted) setState(() => _overflows = overflows);
         },
-        body: SesoriAgentMarkdown(data: widget.data),
+        body: SesoriAgentMarkdown(data: widget.data, openExternalLink: widget.openExternalLink),
         toggle: toggle ?? const SizedBox.shrink(),
       ),
       child: ExcludeFocus(

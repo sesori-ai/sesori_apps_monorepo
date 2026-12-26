@@ -5,12 +5,14 @@ import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
 import "../components/menus/prego_anchor_menu.dart";
+import "prego_press_menu_action.dart";
 
 /// Gives an item a context menu: a long-press opens it under a finger or
 /// stylus, with a light haptic and the item held sharp in [spotlight]; a
 /// secondary click opens it from a mouse or trackpad, at the pointer under a
 /// [PregoInteractionMode.pointer] scope. The menu is a flat [PregoAnchorMenu],
-/// which owns how each mode draws it.
+/// which owns how each mode draws it. A [PregoPressMenuAction] under the press
+/// comes first in it.
 ///
 /// Both gestures win over anything inside the item that answers the same
 /// press, such as a [SelectionArea]'s word selection, at any depth. The
@@ -64,8 +66,22 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
   /// opened the menu.
   List<PregoMenuEntry> _entries = const [];
 
-  void _open({required VoidCallback openMenu}) {
-    _entries = widget.entriesBuilder();
+  /// Opens the menu for a press at [pressedAt], null when assistive technology
+  /// opens it for the whole item.
+  void _open({required VoidCallback openMenu, required Offset? pressedAt}) {
+    final pressed = pressedAt == null ? null : PregoPressMenuAction.at(context: context, globalPosition: pressedAt);
+    _entries = [
+      if (pressed != null)
+        PregoMenuItem(
+          leadingIcon: pressed.icon,
+          title: pressed.label,
+          subtitle: null,
+          isSelected: false,
+          shortcutLabel: null,
+          onTap: pressed.onPressed,
+        ),
+      ...widget.entriesBuilder(),
+    ];
     openMenu();
   }
 
@@ -90,21 +106,23 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
             duration: PregoContextMenu.longPressDuration,
             supportedDevices: PregoContextMenu.longPressDevices,
           ),
-          (recognizer) => recognizer.onLongPress = () {
+          (recognizer) => recognizer.onLongPressStart = (details) {
             unawaited(HapticFeedback.lightImpact());
-            _open(openMenu: openMenu);
+            _open(openMenu: openMenu, pressedAt: details.globalPosition);
           },
         ),
         PregoSecondaryClickGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<PregoSecondaryClickGestureRecognizer>(
               () => PregoSecondaryClickGestureRecognizer(debugOwner: this),
-              (recognizer) => recognizer.onSecondaryClick = () => _open(openMenu: openMenu),
+              (recognizer) =>
+                  recognizer.onSecondaryClick = ({required globalPosition}) =>
+                      _open(openMenu: openMenu, pressedAt: globalPosition),
             ),
       },
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        onLongPress: () => _open(openMenu: openMenu),
+        onLongPress: () => _open(openMenu: openMenu, pressedAt: null),
         child: widget.builder(context, _menuOpen),
       ),
     ),
@@ -118,7 +136,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
   this : super(allowedButtonsFilter: _isSecondary);
 
-  VoidCallback? onSecondaryClick;
+  void Function({required Offset globalPosition})? onSecondaryClick;
 
   static bool _isSecondary(int buttons) => buttons == kSecondaryButton;
 
@@ -130,7 +148,7 @@ class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequen
 
   @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent) onSecondaryClick?.call();
+    if (event is PointerUpEvent) onSecondaryClick?.call(globalPosition: event.position);
     if (event is PointerUpEvent || event is PointerCancelEvent) stopTrackingPointer(event.pointer);
   }
 

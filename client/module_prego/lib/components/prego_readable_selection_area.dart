@@ -5,6 +5,8 @@ import "package:flutter/rendering.dart";
 import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
 
+import "../interactions/prego_press_menu_action.dart";
+
 /// A selection area that preserves structural boundaries between text widgets
 /// when copying across them.
 ///
@@ -93,6 +95,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// selection does, so tapping elsewhere clears it.
   void selectAll() {
     if (_outer case final outer?) return outer._selectOnly(nested: _selectionDelegate);
+    _rightClicked = null;
     _focusNode.requestFocus();
     _selectionArea.currentState?.selectableRegion.selectAll(SelectionChangedCause.toolbar);
   }
@@ -222,6 +225,14 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     super.dispose();
   }
 
+  /// What the last press right-clicked, which leads the menu it opens. A
+  /// long-press has none: it selects the whole link, and Copy copies that.
+  PregoPressMenuAction? _rightClicked;
+
+  void _recordRightClick(PointerDownEvent event) => _rightClicked = event.buttons == kSecondaryButton
+      ? PregoPressMenuAction.at(context: context, globalPosition: event.position)
+      : null;
+
   /// The platform's selection toolbar.
   ///
   /// A list leaves no place for an end of the selection it has scrolled far
@@ -229,15 +240,26 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// The platform's toolbar measures both ends and throws then, so this one
   /// anchors at the end still in view, as the handles do.
   Widget _contextMenu(BuildContext context, SelectableRegionState region) {
+    final buttonItems = [
+      if (_rightClicked case PregoPressMenuAction(:final label, :final onPressed))
+        ContextMenuButtonItem(
+          label: label,
+          onPressed: () {
+            region.hideToolbar();
+            onPressed();
+          },
+        ),
+      ...region.contextMenuButtonItems,
+    ];
     final SelectionGeometry(startSelectionPoint: start, endSelectionPoint: end) = _selectionDelegate.value;
     if (start != null && end != null) {
-      return AdaptiveTextSelectionToolbar.selectableRegion(selectableRegionState: region);
+      return AdaptiveTextSelectionToolbar.buttonItems(buttonItems: buttonItems, anchors: region.contextMenuAnchors);
     }
     final shown = start ?? end;
     final box = region.context.findRenderObject();
     if (shown == null || box is! RenderBox) return const SizedBox.shrink();
     return AdaptiveTextSelectionToolbar.buttonItems(
-      buttonItems: region.contextMenuButtonItems,
+      buttonItems: buttonItems,
       anchors: TextSelectionToolbarAnchors.fromSelection(
         renderBox: box,
         startGlyphHeight: shown.lineHeight,
@@ -277,9 +299,12 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       contextMenuBuilder: _contextMenu,
       child: SelectionContainer(
         delegate: _selectionDelegate,
-        child: Actions(
-          actions: _fieldActions,
-          child: KeyedSubtree(key: _content, child: widget.child),
+        child: Listener(
+          onPointerDown: _recordRightClick,
+          child: Actions(
+            actions: _fieldActions,
+            child: KeyedSubtree(key: _content, child: widget.child),
+          ),
         ),
       ),
     );

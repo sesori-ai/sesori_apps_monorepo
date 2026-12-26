@@ -3353,6 +3353,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailCompactionAuto => 'auto';
 
   @override
+  String get chatLinkCopyLink => 'Copy link';
+
+  @override
+  String get chatLinkCopyPath => 'Copy path';
+
+  @override
   String get sessionDetailCopy => 'Copy';
 
   @override

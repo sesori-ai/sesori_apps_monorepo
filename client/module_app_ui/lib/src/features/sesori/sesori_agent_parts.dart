@@ -6,6 +6,8 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
+import "../../platform/external_link_opener.dart";
+import "../../widgets/chat_link.dart";
 import "../../widgets/markdown_styles.dart";
 import "../../widgets/sesori_logo.dart";
 import "duty_schedule_formatter.dart";
@@ -153,12 +155,23 @@ class const SesoriAgentMark({super.key}) extends StatelessWidget {
 
 /// Markdown an agent wrote, such as a skill, in the chat's styles. Links and
 /// images stay inert: the page has nowhere to open them.
-class const SesoriAgentMarkdown({super.key, required final String data}) extends StatelessWidget {
+class const SesoriAgentMarkdown({
+  super.key,
+  required final String data,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => MarkdownBody(
-    data: data,
-    imageBuilder: (_, _, _) => const SizedBox.shrink(),
-    styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+  Widget build(BuildContext context) => PregoReadableSelectionArea(
+    child: MarkdownBody(
+      data: data,
+      imageBuilder: (_, _, _) => const SizedBox.shrink(),
+      styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+      builders: {
+        "a": ChatLinkMarkdownBuilder(
+          onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+        ),
+      },
+    ),
   );
 }
 

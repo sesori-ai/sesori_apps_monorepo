@@ -66,6 +66,12 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   - A desktop hover shows the full target under the click cursor, never the
     text cursor, and copying a selection that
     touches a link copies its full URL or path, never the short label.
+  - The menu a right-click opens on a link starts with "Copy link", or "Copy
+    path" on a file link, ahead of its usual entries. It copies the full
+    address, or the file's path without a line number, and confirms with
+    "Copied to clipboard". A long-press on a link in a chat message does the
+    same; elsewhere on a phone it selects the link, and Copy copies its target.
+  - Links in an agent's instructions and skills open and copy the same way.
 - A relative path resolves against the session's directory, with Windows path
   rules when that directory is on a drive.
 - Question pages, Questions cards and To-dos have no session directory, so

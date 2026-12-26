@@ -6,6 +6,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_reference_code_syntax.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_message_menu.dart";
 import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -14,30 +15,42 @@ const _message =
     "[the guide](https://example.com/guide), code `lib/src/path.dart:12`, "
     "lock `lib/pubspec.lock` and [mail](mailto:team@example.com).";
 
+Widget _bare(Widget child) => child;
+
 void main() {
   late List<String> tapped;
 
-  Future<void> pumpMessage({required WidgetTester tester}) async {
+  Future<void> pumpMessage({required WidgetTester tester, Widget Function(Widget child) wrap = _bare}) async {
     tapped = [];
     void onTapLink(String text, String? href, String title) => tapped.add(href ?? "");
     final prego = PregoDesignSystem.light;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildPregoThemeData(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SelectionArea(
-            child: MarkdownBody(
-              data: _message,
-              selectable: false,
-              onTapLink: onTapLink,
-              styleSheet: buildChatMessageMarkdownStyleSheet(prego: prego),
-              inlineSyntaxes: sessionMarkdownInlineSyntaxes,
-              builders: buildSessionMarkdownBuilders(highlightEnabled: false, copyTooltip: null, onTapLink: onTapLink),
+          body: wrap(
+            PregoReadableSelectionArea(
+              child: MarkdownBody(
+                data: _message,
+                selectable: false,
+                onTapLink: onTapLink,
+                styleSheet: buildChatMessageMarkdownStyleSheet(prego: prego),
+                inlineSyntaxes: sessionMarkdownInlineSyntaxes,
+                builders: buildSessionMarkdownBuilders(
+                  highlightEnabled: false,
+                  copyTooltip: null,
+                  onTapLink: onTapLink,
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
+    // The area takes its text in once the first frame is out.
+    await tester.pumpAndSettle();
   }
 
   Finder link({required String label}) => find.byWidgetPredicate(
@@ -111,6 +124,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildPregoThemeData(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
@@ -250,4 +265,81 @@ void main() {
     expect(copied, contains("lib/src/path.dart:12"));
     expect(copied, isNot(contains("widgets PR #12")));
   });
+
+  for (final (:label, :entry, :target) in [
+    (label: "widgets PR #12", entry: "Copy link", target: "https://github.com/acme/widgets/pull/12"),
+    (label: "the guide", entry: "Copy link", target: "https://example.com/guide"),
+    (label: "path.dart (line 12)", entry: "Copy path", target: "lib/src/path.dart"),
+  ]) {
+    testWidgets("a right-click on $label starts the menu with $entry, which copies the target", (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpMessage(tester: tester);
+
+      await tester.tap(
+        link(label: label),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      final toolbar = tester.widget<AdaptiveTextSelectionToolbar>(find.byType(AdaptiveTextSelectionToolbar));
+      final entries = toolbar.buttonItems ?? const [];
+      expect(entries.first.label, entry);
+      expect(entries.last.type, ContextMenuButtonType.selectAll);
+
+      await tester.tap(find.text(entry));
+      await tester.pump();
+      expect(copied, target);
+      expect(find.text("Copied to clipboard"), findsOneWidget);
+      expect(find.text(entry), findsNothing);
+      expect(tapped, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+  }
+
+  testWidgets("a right-click beside a link offers no Copy link", (tester) async {
+    await pumpMessage(tester: tester);
+
+    await tester.tap(
+      link(label: "the guide"),
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Copy link"), findsOneWidget);
+
+    final message = tester.getTopLeft(find.byType(MarkdownBody));
+    await tester.tapAt(message + const Offset(4, 8), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+    expect(find.text("Copy link"), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+    testWidgets("a ${kind.name} press on a link starts its message's menu with Copy link", (tester) async {
+      await pumpMessage(
+        tester: tester,
+        wrap: (child) => TranscriptMessageMenu(
+          copyText: _message,
+          actions: const [],
+          spotlight: const PregoMenuSpotlight(borderRadius: 0),
+          builder: (_, _) => child,
+        ),
+      );
+
+      final finder = link(label: "the guide");
+      if (kind == PointerDeviceKind.touch) {
+        await tester.longPress(finder);
+      } else {
+        await tester.tap(finder, buttons: kSecondaryButton, kind: kind);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text("Copy link")).dy, lessThan(tester.getTopLeft(find.text("Copy")).dy));
+      expect(tapped, isEmpty);
+    });
+  }
 }

@@ -303,7 +303,7 @@ class _AgentPageState() extends State<_AgentPage> {
               sliver: SliverToBoxAdapter(
                 child: switch (_tab) {
                   _AgentTab.work => _WorkTab(loaded: state, openExternalLink: widget.openExternalLink),
-                  _AgentTab.skills => _SkillsTab(loaded: state),
+                  _AgentTab.skills => _SkillsTab(loaded: state, openExternalLink: widget.openExternalLink),
                 },
               ),
             ),
@@ -697,7 +697,8 @@ class const _WakeUpSection({required final List<SessionWakeUp> wakeUps, required
 
 // Skills.
 
-class const _SkillsTab({required final AgentDetailLoaded loaded}) extends StatelessWidget {
+class const _SkillsTab({required final AgentDetailLoaded loaded, required final ExternalLinkOpener openExternalLink})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -722,6 +723,7 @@ class const _SkillsTab({required final AgentDetailLoaded loaded}) extends Statel
               key: const ValueKey("sesori-agent-instructions"),
               data: instructions,
               fadeColor: prego.colors.bgSurface3,
+              openExternalLink: openExternalLink,
             ),
           ),
         ],
@@ -733,6 +735,7 @@ class const _SkillsTab({required final AgentDetailLoaded loaded}) extends Statel
             accent: null,
           ),
           _SkillRows(
+            openExternalLink: openExternalLink,
             skills: own,
             subtitle: (skill) => _ownSkillNote(context: context, agent: agent, skill: skill),
           ),
@@ -744,7 +747,7 @@ class const _SkillsTab({required final AgentDetailLoaded loaded}) extends Statel
             action: null,
             accent: null,
           ),
-          _SkillRows(skills: shared, subtitle: (skill) => skill.description),
+          _SkillRows(openExternalLink: openExternalLink, skills: shared, subtitle: (skill) => skill.description),
         ],
       ],
     );
@@ -770,6 +773,7 @@ String _ownSkillNote({
 }
 
 class const _SkillRows({
+  required final ExternalLinkOpener openExternalLink,
   required final List<SesoriSkill> skills,
   required final String Function(SesoriSkill skill) subtitle,
 }) extends StatelessWidget {
@@ -790,7 +794,7 @@ class const _SkillRows({
               title: skill.name,
               // Tapping the skill already asked to see it, so the sheet shows
               // it whole rather than behind another "Show all" fold.
-              builder: (_) => SesoriAgentMarkdown(data: skill.text),
+              builder: (_) => SesoriAgentMarkdown(data: skill.text, openExternalLink: openExternalLink),
             ),
           ),
         ),

@@ -1,9 +1,14 @@
+import "dart:async";
+
 import "package:flutter/rendering.dart" show SelectedContent;
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
+
+import "../extensions/build_context_x.dart";
+import "../utils/copy_text_to_clipboard.dart";
 
 /// Renders every Markdown link in chat as one inline [ChatLink]: an icon and a
 /// short label in the link colour, as [presentChatLink] describes it.
@@ -41,7 +46,8 @@ class ChatLinkMarkdownBuilder({required final MarkdownTapLinkCallback onTapLink}
 }
 
 /// A link in chat. A press dims it, a desktop hover shows the full [href], and
-/// selecting any part of it copies [href].
+/// selecting any part of it copies [href]. The context menu opened on it starts
+/// with copying its address, or a file's path.
 class const ChatLink({
   super.key,
   required final String href,
@@ -118,6 +124,14 @@ class _ChatLinkState() extends State<ChatLink> {
     return shown;
   }
 
+  Future<void> _copy({required String target}) async {
+    if (!await copyTextToClipboard(text: target, operation: "link") || !mounted) return;
+    PregoPopupAlertPresenter.of(context).show(
+      title: context.loc.sessionDetailMessageCopied,
+      variant: PregoPopupAlertsNotificationsVariant.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style ?? DefaultTextStyle.of(context).style;
@@ -130,54 +144,66 @@ class _ChatLinkState() extends State<ChatLink> {
       ChatWebLinkPresentation() => Icon(TablerRegular.world, size: iconSize, color: color),
       ChatPlainLinkPresentation() => null,
     };
+    final href = widget.href;
+    final (copyLabel, target) = switch (widget.presentation) {
+      ChatFileLinkPresentation() => (context.loc.chatLinkCopyPath, recognizeFilePath(raw: href)?.path ?? href),
+      ChatGitHubLinkPresentation() ||
+      ChatWebLinkPresentation() ||
+      ChatPlainLinkPresentation() => (context.loc.chatLinkCopyLink, href),
+    };
     return Tooltip(
-      message: widget.href,
+      message: href,
       // Hover still shows it on desktop; a long press stays free for selection.
       triggerMode: TooltipTriggerMode.manual,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        // Selectable text sets its own cursor inside this region, the text
-        // cursor unless the selection style names another.
-        child: DefaultSelectionStyle.merge(
-          mouseCursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: widget.onTap,
-            onTapDown: (_) => _setPressed(isPressed: true),
-            onTapUp: (_) => _setPressed(isPressed: false),
-            onTapCancel: () => _setPressed(isPressed: false),
-            child: AnimatedOpacity(
-              opacity: _isPressed ? 0.5 : 1,
-              duration: const Duration(milliseconds: 100),
-              child: SelectionContainer(
-                delegate: _selection,
-                // One line: Markdown forces every line of a paragraph to the
-                // strut's height, so a link that wrapped would spill below its
-                // paragraph. A long label loses its middle instead, keeping
-                // the end of a file name and its extension.
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Text.rich(
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    TextSpan(
-                      style: style,
-                      children: [
-                        if (icon != null)
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(end: _iconGap),
-                              child: icon,
+      child: PregoPressMenuAction(
+        label: copyLabel,
+        icon: TablerRegular.link,
+        onPressed: () => unawaited(_copy(target: target)),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          // Selectable text sets its own cursor inside this region, the text
+          // cursor unless the selection style names another.
+          child: DefaultSelectionStyle.merge(
+            mouseCursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: widget.onTap,
+              onTapDown: (_) => _setPressed(isPressed: true),
+              onTapUp: (_) => _setPressed(isPressed: false),
+              onTapCancel: () => _setPressed(isPressed: false),
+              child: AnimatedOpacity(
+                opacity: _isPressed ? 0.5 : 1,
+                duration: const Duration(milliseconds: 100),
+                child: SelectionContainer(
+                  delegate: _selection,
+                  // One line: Markdown forces every line of a paragraph to the
+                  // strut's height, so a link that wrapped would spill below its
+                  // paragraph. A long label loses its middle instead, keeping
+                  // the end of a file name and its extension.
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Text.rich(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      TextSpan(
+                        style: style,
+                        children: [
+                          if (icon != null)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(end: _iconGap),
+                                child: icon,
+                              ),
                             ),
+                          TextSpan(
+                            text: _fitLabel(
+                              context: context,
+                              style: style,
+                              maxWidth: constraints.maxWidth - (icon == null ? 0 : iconSize + _iconGap),
+                            ),
+                            semanticsLabel: widget.presentation.label,
                           ),
-                        TextSpan(
-                          text: _fitLabel(
-                            context: context,
-                            style: style,
-                            maxWidth: constraints.maxWidth - (icon == null ? 0 : iconSize + _iconGap),
-                          ),
-                          semanticsLabel: widget.presentation.label,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
