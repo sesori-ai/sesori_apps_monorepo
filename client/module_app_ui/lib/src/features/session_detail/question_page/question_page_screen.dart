@@ -443,7 +443,13 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                     onClose: widget.onClose,
                     onReject: switch (state) {
                       PageEditing() => _reject,
-                      _ => null,
+                      PageLoading() ||
+                      PageMissing() ||
+                      PageUnsupported() ||
+                      PageLoadFailed() ||
+                      PageSubmitting() ||
+                      PageSettledHere() ||
+                      PageReadOnly() => null,
                     },
                     showsMenu:
                         context.read<PendingPageCubit>().canReject &&
@@ -485,7 +491,13 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                                 questionId: id,
                                 text: switch (draft.answers[id]?.value) {
                                   PageTextAnswer(:final text) => text,
-                                  _ => null,
+                                  PageAnswerUnknown() ||
+                                  PageChoiceAnswer() ||
+                                  PageChoicesAnswer() ||
+                                  PageSecretKeyAnswer() ||
+                                  PageSecretLoginAnswer() ||
+                                  PageSecretProvided() ||
+                                  null => null,
                                 },
                               ),
                               noteField: (id) =>
