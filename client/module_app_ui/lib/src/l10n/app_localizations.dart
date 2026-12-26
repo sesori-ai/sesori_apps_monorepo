@@ -952,11 +952,35 @@ abstract class AppLocalizations {
   /// **'Computer: {name}, offline'**
   String homeComputerButtonOffline(String name);
 
-  /// Accessibility label of the computer button in the phone home's top bar before the app knows which computer it is paired with; the button is unavailable then.
+  /// Accessibility label of the computer button in the phone home's top bar before the app knows which computer it is paired with.
   ///
   /// In en, this message translates to:
   /// **'Computer'**
   String get homeComputerButtonUnnamed;
+
+  /// Short notice after a tap on the phone's computer button while the app is still looking up which computer it is paired with.
+  ///
+  /// In en, this message translates to:
+  /// **'Still looking for your computer.'**
+  String get homeComputerButtonLooking;
+
+  /// Short notice after a tap on the phone's computer button when the account never had a computer; the setup steps are on screen below the button.
+  ///
+  /// In en, this message translates to:
+  /// **'No computer connected yet. Follow the steps below.'**
+  String get homeComputerButtonNoneSetup;
+
+  /// Short notice after a tap on the phone's computer button on the offline page when there is no computer to list. The action is the label of the button on that page, 'How to start it'.
+  ///
+  /// In en, this message translates to:
+  /// **'No computer connected. Tap \"{action}\".'**
+  String homeComputerButtonNoneOffline(String action);
+
+  /// Short notice after a tap on the phone's computer button when the app is connected but the account's list of computers could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your computers.'**
+  String get homeComputerButtonLoadFailed;
 
   /// Title of the page that lists every computer on the account, opened from 'Manage computers…'.
   ///

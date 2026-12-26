@@ -494,7 +494,28 @@
   },
   "homeComputerButtonUnnamed": "Computer",
   "@homeComputerButtonUnnamed": {
-    "description": "Accessibility label of the computer button in the phone home's top bar before the app knows which computer it is paired with; the button is unavailable then."
+    "description": "Accessibility label of the computer button in the phone home's top bar before the app knows which computer it is paired with."
+  },
+  "homeComputerButtonLooking": "Still looking for your computer.",
+  "@homeComputerButtonLooking": {
+    "description": "Short notice after a tap on the phone's computer button while the app is still looking up which computer it is paired with."
+  },
+  "homeComputerButtonNoneSetup": "No computer connected yet. Follow the steps below.",
+  "@homeComputerButtonNoneSetup": {
+    "description": "Short notice after a tap on the phone's computer button when the account never had a computer; the setup steps are on screen below the button."
+  },
+  "homeComputerButtonNoneOffline": "No computer connected. Tap \"{action}\".",
+  "@homeComputerButtonNoneOffline": {
+    "description": "Short notice after a tap on the phone's computer button on the offline page when there is no computer to list. The action is the label of the button on that page, 'How to start it'.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "homeComputerButtonLoadFailed": "Couldn't load your computers.",
+  "@homeComputerButtonLoadFailed": {
+    "description": "Short notice after a tap on the phone's computer button when the app is connected but the account's list of computers could not be loaded."
   },
   "computersTitle": "Computers",
   "@computersTitle": {

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -54,6 +56,8 @@ BridgeSummary _bridge({
   );
 }
 
+class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
+
 void main() {
   late MockProjectRepository mockProjectRepository;
   late MockConnectionService mockConnectionService;
@@ -101,7 +105,7 @@ void main() {
   /// body on-stage so taps land without scrolling; unmounting at the end of
   /// the test disposes the screen's minute ticker, which would otherwise
   /// linger as a pending timer.
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester) async {
     tester.view.physicalSize = const Size(393, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -130,6 +134,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+  }
+
+  Future<void> pumpScreen(WidgetTester tester) async {
+    await pumpHome(tester);
     // Sesori's chat names the offline computer; how to start it opens in a sheet.
     await tester.tap(find.text("How to start it"));
     await tester.pumpAndSettle();
@@ -151,6 +159,66 @@ void main() {
         tester.widget<PregoButtonsIconGlass>(find.byKey(const Key("home-computer"))).semanticLabel,
         "Computer: Macbook-Pro.local, offline",
       );
+    });
+  });
+
+  testWidgets("the bar's computer button opens its menu while the app works on a computer that is gone", (
+    tester,
+  ) async {
+    final selectedComputer = _MockSelectedComputerService();
+    when(selectedComputer.targetBridgeId).thenAnswer((_) async => "removed");
+    await getIt.unregister<SelectedComputerService>();
+    getIt.registerSingleton<SelectedComputerService>(selectedComputer);
+    final computers = [_bridge(id: "b", name: "Studio Mac")];
+    when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => computers);
+    await pumpHome(tester);
+    mockRegisteredBridgesService.emitBridges(bridges: computers);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<PregoButtonsIconGlass>(find.byKey(const Key("home-computer"))).semanticLabel,
+      "Computer",
+    );
+    await tester.tap(find.byKey(const Key("home-computer")));
+    await tester.pumpAndSettle();
+    expect(find.text("Studio Mac"), findsOneWidget);
+  });
+
+  group("the bar's computer button with no computer to list", () {
+    Future<void> tapButton(WidgetTester tester) async {
+      await pumpHome(tester);
+      await tester.tap(find.byKey(const Key("home-computer")));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      addTearDown(() => tester.pump(const Duration(seconds: 10)));
+    }
+
+    testWidgets("points to How to start it on the offline page", (tester) async {
+      await tapButton(tester);
+      expect(find.text('No computer connected. Tap "How to start it".'), findsOneWidget);
+    });
+
+    testWidgets("says so when the only computer was removed while the app still names it", (tester) async {
+      final computers = [_bridge(id: "a", name: "Studio Mac")];
+      when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => computers);
+      mockRegisteredBridgesService.emitBridges(bridges: computers);
+      await pumpHome(tester);
+      mockRegisteredBridgesService.emitBridges(bridges: const []);
+      await tester.pumpAndSettle();
+      expect(find.text("Studio Mac is offline"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("home-computer")));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('No computer connected. Tap "How to start it".'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets("says it is still looking while the lookup runs", (tester) async {
+      final lookup = Completer<List<BridgeSummary>>();
+      when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) => lookup.future);
+      await tapButton(tester);
+      expect(find.text("Still looking for your computer."), findsOneWidget);
+      lookup.complete(const []);
     });
   });
 
