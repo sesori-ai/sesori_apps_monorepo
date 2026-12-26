@@ -285,6 +285,7 @@ void main() {
     authenticationTerminal = StreamController.broadcast(sync: true);
     authenticationBrowserStates = BehaviorSubject.seeded(const {}, sync: true);
     when(() => service.snapshots).thenAnswer((_) => snapshots.stream);
+    when(() => service.signsInComputer(pluginId: any(named: "pluginId"))).thenReturn(false);
     when(() => service.installStates).thenAnswer((_) => installStates.stream);
     when(() => service.authenticationChallenges).thenAnswer((_) => authenticationChallenges.stream);
     when(() => service.authenticationTerminal).thenAnswer((_) => authenticationTerminal.stream);

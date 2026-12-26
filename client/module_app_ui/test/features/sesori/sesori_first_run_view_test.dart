@@ -87,7 +87,7 @@ Widget _view({
         otherTools: otherTools,
         onUse: ({required pluginId}) => taps.uses.add(pluginId),
         onOpenHarness: ({required pluginId}) => taps.harnessPages.add(pluginId),
-        onOpenHarnessSettings: () => taps.harnessSettings++,
+        onSetUpBest: () => taps.harnessSettings++,
         onOpenSettings: () => taps.settings++,
       ),
     ),

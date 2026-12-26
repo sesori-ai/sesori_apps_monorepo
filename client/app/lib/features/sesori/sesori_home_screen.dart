@@ -47,6 +47,22 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // Installs a tool in the first run, and lives with the home so its page
+        // is still there after a lost connection.
+        BlocProvider(
+          create: (_) => SesoriFirstSetupCubit(
+            managementService: getIt<PluginManagementService>(),
+            profileService: getIt<SesoriProfileService>(),
+            lifecycleSource: getIt<LifecycleSource>(),
+          ),
+        ),
+        // Runs the first setup's sign-in.
+        BlocProvider(
+          create: (_) => PluginManagementCubit(
+            service: getIt<PluginManagementService>(),
+            urlLauncher: getIt<UrlLauncher>(),
+          ),
+        ),
         // Lives with the home, so the profile sheet opens on the counts sent
         // while it was closed.
         BlocProvider(
@@ -205,11 +221,11 @@ class const SesoriHomeView({
         key: const ValueKey("firstRun"),
         context: context,
         removeTop: true,
-        child: SesoriFirstRunView(
+        child: SesoriFirstSetupView(
           harnesses: eligibleHarnesses,
           setup: setup,
-          computerName: switch (context.watch<BridgeIdentityCubit>().state) {
-            BridgeIdentityNamed(:final bridge) => bridge.name,
+          computer: switch (context.watch<BridgeIdentityCubit>().state) {
+            BridgeIdentityNamed(:final bridge) => bridge,
             BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
           },
           otherTools: SesoriOtherToolsPresentation.sheet,
@@ -224,12 +240,6 @@ class const SesoriHomeView({
                 presentation: HarnessSettingsPresentation.modal,
                 back: HarnessSettingsBack.opener,
               ),
-            ),
-          ),
-          onOpenHarnessSettings: () => unawaited(
-            _openHarnessSettings(
-              context: context,
-              route: const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal),
             ),
           ),
           onOpenSettings: onOpenSettings,

@@ -87,6 +87,9 @@ class PluginManagementService({
 
   final BehaviorSubject<PluginManagementLoadResult> _snapshots = BehaviorSubject();
   final BehaviorSubject<Map<String, PluginInstallState>> _installStates = BehaviorSubject.seeded(const {});
+
+  /// The login each harness's last sign-in was started for.
+  final Map<String, PluginAuthenticationTarget> _authenticationTargets = {};
   final BehaviorSubject<Map<String, PluginAuthenticationChallenge>> _authenticationChallenges = BehaviorSubject.seeded(
     const {},
   );
@@ -238,6 +241,12 @@ class PluginManagementService({
     );
   }
 
+  /// Whether [pluginId]'s open sign-in is for the computer's own login, not for
+  /// an added account.
+  bool signsInComputer({required String pluginId}) =>
+      _authenticationChallenges.value.containsKey(pluginId) &&
+      _authenticationTargets[pluginId] is PluginAuthenticationTargetComputer;
+
   Future<PluginAuthenticationStartResult> startAuthentication({
     required String pluginId,
     required PluginAuthenticationTarget target,
@@ -256,6 +265,7 @@ class PluginManagementService({
     final captured = _captureRequest(staleGeneration: _staleGeneration);
     final requestOwner = _AuthenticationRequestToken();
     _selfStartedAuthentications.add(pluginId);
+    _authenticationTargets[pluginId] = target;
     _authenticationRequestOwners[pluginId] = (token: requestOwner, fence: captured.fence);
     _authenticationFences[pluginId] = captured.fence;
     final result = await _pluginRepository.startAuthentication(pluginId: pluginId, target: target);

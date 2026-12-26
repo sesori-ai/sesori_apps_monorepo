@@ -58,6 +58,7 @@ void main() {
     authenticationTerminal = StreamController.broadcast(sync: true);
     authenticationBrowserStates = BehaviorSubject.seeded(const {}, sync: true);
     authenticationChallenges = BehaviorSubject.seeded(const {});
+    when(() => service.signsInComputer(pluginId: any(named: "pluginId"))).thenReturn(false);
     when(() => service.snapshots).thenAnswer((_) => snapshots.stream);
     when(() => service.installStates).thenAnswer((_) => installStates.stream);
     when(() => service.authenticationTerminal).thenAnswer((_) => authenticationTerminal.stream);
@@ -322,6 +323,58 @@ void main() {
       isA<PluginAuthenticationTargetExistingAccount>().having((target) => target.accountId, "accountId", "work"),
     ]);
   });
+
+  for (final (name, target, sameLogin, shown) in [
+    (
+      "goes on here",
+      const PluginAuthenticationTarget.computer(),
+      true,
+      isA<PluginAuthenticationPresentationChallenge>(),
+    ),
+    (
+      "for an added account isn't taken for the computer's",
+      const PluginAuthenticationTarget.computer(),
+      false,
+      isA<PluginAuthenticationPresentationFailed>(),
+    ),
+    (
+      "for the computer isn't taken for a new account's",
+      const PluginAuthenticationTarget.newAccount(label: null),
+      true,
+      isA<PluginAuthenticationPresentationFailed>(),
+    ),
+  ]) {
+    test("a sign-in opened elsewhere in the app $name", () async {
+      when(() => service.signsInComputer(pluginId: "one")).thenReturn(sameLogin);
+      snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+      await _settle();
+      authenticationChallenges.add({
+        "one": PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example")),
+      });
+      // The service takes one sign-in per harness.
+      when(
+        () => service.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          target: any(named: "target"),
+        ),
+      ).thenAnswer(
+        (_) async => PluginAuthenticationStartResult.failed(
+          failure: PluginAuthenticationFailure.request(error: ApiError.generic()),
+        ),
+      );
+
+      await cubit.startAuthentication(pluginId: "one", target: target);
+
+      expect(
+        cubit.state,
+        isA<PluginManagementReady>().having(
+          (state) => state.authentication,
+          "authentication",
+          shown,
+        ),
+      );
+    });
+  }
 
   test("shows the login an open sign-in signs in, through a new snapshot", () async {
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));

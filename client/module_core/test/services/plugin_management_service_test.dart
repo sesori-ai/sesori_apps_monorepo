@@ -216,7 +216,13 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
       await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
-      await service.startAuthentication(pluginId: "two", target: const PluginAuthenticationTarget.computer());
+      expect(service.signsInComputer(pluginId: "two"), isFalse);
+      await service.startAuthentication(
+        pluginId: "two",
+        target: const PluginAuthenticationTarget.newAccount(label: null),
+      );
+      expect(service.signsInComputer(pluginId: "one"), isTrue);
+      expect(service.signsInComputer(pluginId: "two"), isFalse);
       await _waitFor(() => service.authenticationBrowserStates.value["two"] is PluginAuthenticationBrowserBlocked);
       expect(service.authenticationChallenges.value["two"], same(challenge));
       expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserOpening>());

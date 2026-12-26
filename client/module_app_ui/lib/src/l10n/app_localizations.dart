@@ -9976,7 +9976,7 @@ abstract class AppLocalizations {
   /// **'Turned off'**
   String get sesoriFirstRunTurnedOff;
 
-  /// Link beside a harness that needs sign-in; opens the harness settings where the user signs in.
+  /// Action beside a harness that needs sign-in; starts signing in.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -10126,13 +10126,13 @@ abstract class AppLocalizations {
   /// **'Uses your Claude or ChatGPT plan.'**
   String get sesoriFirstRunBestBody;
 
-  /// Action on a first-run card or row; opens the AI tool's existing setup in settings.
+  /// Action on a first-run card or row; sets the AI tool up, starting with its install.
   ///
   /// In en, this message translates to:
   /// **'Set up'**
   String get sesoriFirstRunSetUp;
 
-  /// Action beside an AI tool that is not installed; opens its settings, where it installs.
+  /// Action beside an AI tool that is not installed; installs it.
   ///
   /// In en, this message translates to:
   /// **'Install'**
@@ -10233,6 +10233,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use {harness}'**
   String sesoriFirstRunUseHarness(String harness);
+
+  /// No description provided for @sesoriFirstSetupChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code or Codex?'**
+  String get sesoriFirstSetupChooseTitle;
+
+  /// No description provided for @sesoriFirstSetupChooseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the one you already have a plan for.'**
+  String get sesoriFirstSetupChooseBody;
+
+  /// Under a tool in the first setup's pick. The maker is Anthropic or OpenAI, the plan Claude or ChatGPT.
+  ///
+  /// In en, this message translates to:
+  /// **'From {maker}. Uses your {plan} plan.'**
+  String sesoriFirstSetupToolBody(String maker, String plan);
+
+  /// No description provided for @sesoriFirstSetupInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install {harness}'**
+  String sesoriFirstSetupInstall(String harness);
+
+  /// No description provided for @sesoriFirstSetupSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up {harness}'**
+  String sesoriFirstSetupSetUp(String harness);
+
+  /// No description provided for @sesoriFirstSetupRunsInstaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs {maker}\'s official installer on {computer}. {maker}\'s terms apply.'**
+  String sesoriFirstSetupRunsInstaller(String maker, String computer);
+
+  /// No description provided for @sesoriFirstSetupInstallsRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Installs {maker}\'s official release on {computer}. {maker}\'s terms apply.'**
+  String sesoriFirstSetupInstallsRelease(String maker, String computer);
+
+  /// No description provided for @sesoriFirstSetupBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get sesoriFirstSetupBack;
+
+  /// No description provided for @sesoriFirstSetupCheckingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m checking {harness} on {computer}.'**
+  String sesoriFirstSetupCheckingTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupInstallingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m installing {harness} on {computer}.'**
+  String sesoriFirstSetupInstallingTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupSignInNext.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll sign in next.'**
+  String get sesoriFirstSetupSignInNext;
+
+  /// No description provided for @sesoriFirstSetupStartNext.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll get started once it\'s there.'**
+  String get sesoriFirstSetupStartNext;
+
+  /// No description provided for @sesoriFirstSetupInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing… usually a minute or two'**
+  String get sesoriFirstSetupInstalling;
+
+  /// No description provided for @sesoriFirstSetupLeaveWithInstaller.
+  ///
+  /// In en, this message translates to:
+  /// **'With {maker}\'s official installer. You can leave this page, it keeps going.'**
+  String sesoriFirstSetupLeaveWithInstaller(String maker);
+
+  /// No description provided for @sesoriFirstSetupLeaveWithRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'{maker}\'s official release. You can leave this page, it keeps going.'**
+  String sesoriFirstSetupLeaveWithRelease(String maker);
+
+  /// No description provided for @sesoriFirstSetupLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page, it keeps going.'**
+  String get sesoriFirstSetupLeave;
+
+  /// No description provided for @sesoriFirstSetupInstalledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is installed on {computer}.'**
+  String sesoriFirstSetupInstalledTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupSignInLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'One step left: sign in.'**
+  String get sesoriFirstSetupSignInLeft;
+
+  /// No description provided for @sesoriFirstSetupSignInNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {maker}\'s own sign-in page. Sesori never sees your password.'**
+  String sesoriFirstSetupSignInNote(String maker);
+
+  /// No description provided for @sesoriFirstSetupSignInCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in was cancelled, so nothing changed. Sign in whenever you\'re ready.'**
+  String get sesoriFirstSetupSignInCancelled;
+
+  /// No description provided for @sesoriFirstSetupSigningInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on {maker}\'s page.'**
+  String sesoriFirstSetupSigningInTitle(String maker);
+
+  /// No description provided for @sesoriFirstSetupCarryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll carry on by myself once you\'re done.'**
+  String get sesoriFirstSetupCarryOn;
+
+  /// Under the sign-in headline: the maker's page shows a code after the user approves.
+  ///
+  /// In en, this message translates to:
+  /// **'Then paste the code it shows you here.'**
+  String get sesoriFirstSetupPasteCode;
+
+  /// No description provided for @sesoriFirstSetupPasteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste code'**
+  String get sesoriFirstSetupPasteButton;
+
+  /// No description provided for @sesoriFirstSetupPasteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to paste. Copy the code on the sign-in page first.'**
+  String get sesoriFirstSetupPasteEmpty;
+
+  /// No description provided for @sesoriFirstSetupSubmitCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get sesoriFirstSetupSubmitCode;
+
+  /// No description provided for @sesoriFirstSetupCodeRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'That code was wrong or has expired. Open the page again for a new one.'**
+  String get sesoriFirstSetupCodeRefused;
+
+  /// No description provided for @sesoriFirstSetupSignInEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in has ended. Open the page again to start over.'**
+  String get sesoriFirstSetupSignInEnded;
+
+  /// No description provided for @sesoriFirstSetupSignInInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in was interrupted. Sign in again whenever you\'re ready.'**
+  String get sesoriFirstSetupSignInInterrupted;
+
+  /// No description provided for @sesoriFirstSetupWaitingForSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your sign-in…'**
+  String get sesoriFirstSetupWaitingForSignIn;
+
+  /// No description provided for @sesoriFirstSetupOpenPageAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the page again'**
+  String get sesoriFirstSetupOpenPageAgain;
+
+  /// No description provided for @sesoriFirstSetupDeviceCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this code on {maker}\'s page.'**
+  String sesoriFirstSetupDeviceCodeTitle(String maker);
+
+  /// No description provided for @sesoriFirstSetupCopyCodeAndOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code and open the page'**
+  String get sesoriFirstSetupCopyCodeAndOpen;
+
+  /// No description provided for @sesoriFirstSetupCancelSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel sign-in'**
+  String get sesoriFirstSetupCancelSignIn;
+
+  /// No description provided for @sesoriFirstSetupReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is ready on {computer}.'**
+  String sesoriFirstSetupReadyTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupGettingStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting started…'**
+  String get sesoriFirstSetupGettingStarted;
+
+  /// No description provided for @sesoriFirstSetupFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} didn\'t install on {computer}.'**
+  String sesoriFirstSetupFailedTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again, or install it yourself.'**
+  String get sesoriFirstSetupFailedBody;
+
+  /// No description provided for @sesoriFirstSetupFailedBodyRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again, or pick another tool.'**
+  String get sesoriFirstSetupFailedBodyRetry;
+
+  /// Status in the card of a failed install, under a headline that says it did not install.
+  ///
+  /// In en, this message translates to:
+  /// **'Check {computer}\'s internet connection.'**
+  String sesoriFirstSetupStopped(String computer);
+
+  /// Status in the card of a failed install the computer did not start, under a headline that says it did not install.
+  ///
+  /// In en, this message translates to:
+  /// **'The request didn\'t go through. Give it a moment.'**
+  String get sesoriFirstSetupRefused;
+
+  /// Headline when the computer can't install the tool itself, above a command to run.
+  ///
+  /// In en, this message translates to:
+  /// **'Install {harness} on {computer}.'**
+  String sesoriFirstSetupByHandTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupByHandBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It takes one command.'**
+  String get sesoriFirstSetupByHandBody;
+
+  /// Headline when the installed tool is too old, above a command that updates it.
+  ///
+  /// In en, this message translates to:
+  /// **'Update {harness} on {computer}.'**
+  String sesoriFirstSetupUpdateTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupOrRunCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Or run this in a terminal on {computer}:'**
+  String sesoriFirstSetupOrRunCommand(String computer);
+
+  /// No description provided for @sesoriFirstSetupRunCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this in a terminal on {computer}:'**
+  String sesoriFirstSetupRunCommand(String computer);
+
+  /// No description provided for @sesoriFirstSetupTwoCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'The first is for macOS and Linux, the second for Windows.'**
+  String get sesoriFirstSetupTwoCommands;
+
+  /// No description provided for @sesoriFirstSetupNoticing.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll notice when it\'s there and go on to the sign-in.'**
+  String get sesoriFirstSetupNoticing;
+
+  /// No description provided for @sesoriFirstSetupNoticingUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll notice when it\'s updated and carry on.'**
+  String get sesoriFirstSetupNoticingUpdate;
+
+  /// No description provided for @sesoriFirstSetupCopyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy command'**
+  String get sesoriFirstSetupCopyCommand;
+
+  /// No description provided for @sesoriFirstSetupCommandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied'**
+  String get sesoriFirstSetupCommandCopied;
+
+  /// No description provided for @sesoriFirstSetupCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy. Select the text instead.'**
+  String get sesoriFirstSetupCopyFailed;
+
+  /// No description provided for @sesoriFirstSetupPickAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick another tool'**
+  String get sesoriFirstSetupPickAnother;
+
+  /// No description provided for @sesoriFirstSetupBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} can\'t start on {computer} yet.'**
+  String sesoriFirstSetupBlockedTitle(String harness, String computer);
+
+  /// No description provided for @sesoriFirstSetupBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its settings say what to do.'**
+  String get sesoriFirstSetupBlockedBody;
+
+  /// No description provided for @sesoriFirstSetupTurnedOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on, and I\'ll carry on from there.'**
+  String get sesoriFirstSetupTurnedOffBody;
+
+  /// No description provided for @sesoriFirstSetupTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on {harness}'**
+  String sesoriFirstSetupTurnOn(String harness);
+
+  /// Above what the computer says keeps a tool from starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix this on {computer}, then try again.'**
+  String sesoriFirstSetupHintBody(String computer);
+
+  /// No description provided for @sesoriFirstSetupStillBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t help. It still can\'t start.'**
+  String get sesoriFirstSetupStillBlocked;
+
+  /// No description provided for @sesoriFirstSetupOpenToolSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open its settings'**
+  String get sesoriFirstSetupOpenToolSettings;
 
   /// Name of the first Sesori profile, created by the first run.
   ///

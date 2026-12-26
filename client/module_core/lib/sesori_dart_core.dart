@@ -168,6 +168,8 @@ export "src/cubits/sesori_ai/sesori_ai_answers.dart";
 export "src/cubits/sesori_ai/sesori_ai_cubit.dart";
 export "src/cubits/sesori_ai/sesori_ai_state.dart";
 export "src/cubits/sesori_home/sesori_first_run_choice.dart";
+export "src/cubits/sesori_home/sesori_first_setup_cubit.dart";
+export "src/cubits/sesori_home/sesori_first_setup_state.dart";
 export "src/cubits/sesori_home/sesori_home_cubit.dart";
 export "src/cubits/sesori_home/sesori_home_state.dart";
 export "src/cubits/sesori_home/sesori_home_surface.dart";

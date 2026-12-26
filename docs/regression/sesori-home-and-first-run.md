@@ -84,14 +84,42 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   the header keeps to one line at 1.5× and 2× text) lists every tool not on a card with its state: "Installed · needs sign-in" with a filled Sign in, "Not
   installed" with Install (OpenCode reads "Free models · Not installed"), or the bridge's reason (Installing, Needs an
   update, Can't run on this computer, Failed to start, Restarting, Turned off, or Not set up for an unknown or missing
-  reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens that tool's own settings
-  page as a modal (phone: `/settings/harnesses/‹id›?back=opener`, whose Back and Close both return to the first run;
-  desktop: the settings window on that tool's page, whose Back closes the window). The OpenCode card and a signed-out
-  tool's card do the same; the best pick's Set up names two tools, so it opens the harness list. Sesori reloads when
-  settings close, so a tool installed or signed in there shows Ready.
+  reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens the first setup (below) on
+  that tool, as the OpenCode card and a signed-out tool's card do. The best pick's Set up opens the choice between
+  Claude Code and Codex.
 - Under the choices, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
   computer". A Settings link sits under it.
+- The first setup installs a tool and signs in to it on the first run itself, in its column and under the same ring, on
+  phone and desktop. A new user never needs Settings for Claude Code or Codex. Each page names the computer:
+  - **Choice**: "Claude Code or Codex?", Claude Code selected, "Install ‹tool›" (Sign in or Use once it is installed or
+    ready), whose installer runs and whose terms apply, and Back.
+  - **Installing**: "I'm installing ‹tool› on ‹computer›." Leaving the page doesn't stop it. The running install shows
+    again after leaving, a restart or on another device, and is never started twice. Back shows only while another tool
+    is ready. An installed tool skips this page.
+  - **Sign-in**: "‹tool› is installed on ‹computer›." and Sign in, which starts the computer's sign-in as harness settings
+    do. Claude Code opens Anthropic's page and takes the whole code it shows in one paste; coming back to the app lands
+    on the same page with the sign-in still waiting. The empty code field has a paste button; an empty
+    clipboard says so. A wrong or expired code, or an ended sign-in, says so under the field; "Open the page again" is
+    then the main button, there is no Continue, and the new sign-in starts with an empty field. Codex shows its device code with "Copy code and open the page".
+  - **Cancelled**: a cancelled sign-in reads "The sign-in was cancelled, so nothing changed.", never as a failed one.
+  - **Ready**: "‹tool› is ready on ‹computer›." for 1.5 s, then Sesori is set up on it and the first chat opens by itself,
+    once.
+  - **Failed**: "‹tool› didn't install on ‹computer›.", "Check ‹computer›'s internet connection." (or that the request
+    didn't go through, when the computer refused it), Try again, the maker's install command for that computer (both commands while its platform is unknown), and Pick another tool. A
+    bridge that can't install the tool shows only the command, with no failure text. While either page shows, the
+    computer is checked every 4 s, so an install by hand goes on to the sign-in; the checks stop with the page
+    and while the app is in the background, and start again when it returns.
+  - **Update**: a Claude Code or Codex too old for the bridge reads "Update ‹tool› on ‹computer›." with the maker's
+    command and the same checks.
+  - **Can't start**: any other tool that is there and can't run stays on its page: "Turn on ‹tool›" for a turned-off
+    one, otherwise what the computer says is wrong, if anything, and Try again. Both turn the tool on, check it again and
+    start it. If that did not help, the page says so.
+  - A computer that isn't connected shows the home's usual offline state, never a failed install. The page is back once
+    the same computer is.
+  - Only a tool the bridge doesn't let the app start opens its own settings page as a modal (phone:
+    `/settings/harnesses/‹id›?back=opener`, whose Back and Close both return to the first run; desktop: the settings
+    window on that tool's page, whose Back closes the window). Sesori reloads when settings close.
 - On the macOS desktop, the first run opens on its own Full Disk Access screen **before the picker** while Sesori
   has no Full Disk Access, Not now wasn't pressed this run, no pick is getting ready, and the first run is confirmed
   to be this Mac's own bridge (the computer switcher's target and local ids match; another computer, or one not known
@@ -221,8 +249,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 | Level | Additional coverage |
 | --- | --- |
 | L1 Smoke | Client end to end on a headless iOS simulator against a 2.0 bridge already set up, representative plugin: after login the home opens the open profile's chat, a prompt gets a reply, and Questions and To-dos switch and back. |
-| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles, a connection dropped before the answer and forgotten adds), `sesori_home_cubit_test`, `sesori_first_run_choice_test` (pick order, the found tool and the other options per case), `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, profile sheet, new profile), `sesori_first_run_view_test` (each first-run case, the sheet and desktop menu, getting ready, a failed pick) and `sesori_home_surface_test` (which surface each home and computer state shows); `sesori_opening_test` (pacing, speaking hold, composer reveal and its taps, the end on a send, a card tap or an answer), `sesori_ring_host_test` (centred, flight, docked, tab and chat switches, reduced motion), `sesori_opening_cubit_test`, `sesori_opening_repository_test`, `sesori_opening_flags_cubit_test` and `sesori_opening_card_test` (which pages make a card, reported mismatches); the first run's paced reveal and file-access ask in `sesori_first_run_view_test`, and the ask only on this Mac's own first run in `desktop_sesori_screen_test`; `sesori_chat_placeholder_test` (composer under the rows from the first frame, a tap saying why, status cross-fade); `sesori_home_screen_test` (launch placeholder and its cross-fade to the chat, the first run's field and the hand-off into the first chat with and without reduced motion, Sign in, Install and Set up opening that tool's settings page (the best pick's Set up the harness list) and Sesori reloading when it closes, taps answered while loading or offline, offline status with Try again and How to start it, header in failure states, Try again, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals, `GET /sesori` waiting for an add to store its profile, and orchestrator repair. |
-| L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`) in each case (nothing ready, signed out, one ready, several ready) in light and dark, the Other options sheet, getting ready and a failed pick, the hand-off into the first chat without a flash in light, dark and reduced motion, the "now runs on" divider; the opening (ring centred and speaking, lines one at a time, composer last) in light, dark and reduced motion, the past-sessions and offer cards answered with one tap ("Other ideas" opened once), the ring docking on the first action and staying docked on return, a tap-only chat not reopening, typing before the composer faded in, and the "Show me an example" offer with no project found; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; launch with the bridge running (placeholder, then the chat cross-fading in) and stopped (offline status in the chat, Try again after starting it); a failed load and Try again; no computer ever paired; badges updating live while another device files and answers items. |
+| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles, a connection dropped before the answer and forgotten adds), `sesori_home_cubit_test`, `sesori_first_run_choice_test` (pick order, the found tool and the other options per case), `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, profile sheet, new profile), `sesori_first_run_view_test` (each first-run case, the sheet and desktop menu, getting ready, a failed pick) and `sesori_home_surface_test` (which surface each home and computer state shows); `sesori_first_setup_cubit_test` (each step from what the computer reports, a running install never started again, the checks and when they stop) and `sesori_first_setup_view_test` (each page, the pasted code, the paste button, coming back to a waiting sign-in, a wrong code, a cancelled sign-in, an update by hand, a tool started from its page, the small phone at large text); `sesori_opening_test` (pacing, speaking hold, composer reveal and its taps, the end on a send, a card tap or an answer), `sesori_ring_host_test` (centred, flight, docked, tab and chat switches, reduced motion), `sesori_opening_cubit_test`, `sesori_opening_repository_test`, `sesori_opening_flags_cubit_test` and `sesori_opening_card_test` (which pages make a card, reported mismatches); the first run's paced reveal and file-access ask in `sesori_first_run_view_test`, and the ask only on this Mac's own first run in `desktop_sesori_screen_test`; `sesori_chat_placeholder_test` (composer under the rows from the first frame, a tap saying why, status cross-fade); `sesori_home_screen_test` (launch placeholder and its cross-fade to the chat, the first run's field and the hand-off into the first chat with and without reduced motion, the best pick's Set up opening the choice, a tool only its settings can fix opening them and Sesori reloading when they close, a lost computer showing as offline and not as a failed install, taps answered while loading or offline, offline status with Try again and How to start it, header in failure states, Try again, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals, `GET /sesori` waiting for an add to store its profile, and orchestrator repair. |
+| L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`) in each case (nothing ready, signed out, one ready, several ready) in light and dark, the first setup from the choice to the first chat with Claude Code and with Codex, the Other options sheet, getting ready and a failed pick, the hand-off into the first chat without a flash in light, dark and reduced motion, the "now runs on" divider; the opening (ring centred and speaking, lines one at a time, composer last) in light, dark and reduced motion, the past-sessions and offer cards answered with one tap ("Other ideas" opened once), the ring docking on the first action and staying docked on return, a tap-only chat not reopening, typing before the composer faded in, and the "Show me an example" offer with no project found; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; launch with the bridge running (placeholder, then the chat cross-fading in) and stopped (offline status in the chat, Try again after starting it); a failed load and Try again; no computer ever paired; badges updating live while another device files and answers items. |
 | L4 Extended | Kill the bridge during setup, then restart it: the home loads the kept profile and "Sesori is restarting…" turns into the chat once the bridge starts. Kill it during a new profile, or drop the connection after Use and before the bridge answers (also right after Use, while a dormant harness is still starting, then reconnect quickly): the screen shows the failure, and once the app reconnects and the bridge lists the kept profile, that profile opens and the screen closes; tapping Use again before then shows the failure again, or opens the kept profile once a load has listed it, and the Profiles sheet shows no second one (see Known Limitations for a same-named profile added elsewhere meanwhile). Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
 | L5 Full | No additional coverage. |
 
@@ -230,6 +258,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 Switch profiles while the chat streams, while the sheet's badges change and right after adding a profile. Tap Use on
 two harnesses quickly, and open harness settings from How while nothing is set up, set one up there and come back.
+During an install, leave the app, reopen it and open it on a second phone. Send the app to the background on the code
+page and come back.
 Leave the PRs tab selected while its last pull request ends, then switch profiles. Turn the bridge off and on while
 each status page shows. Pair the phone with a second computer that runs a 1.x bridge.
 
@@ -254,6 +284,8 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - The first run's privacy note is missing, reworded, or says "nothing leaves your computer".
 - The first run funnels to one tool when nothing is ready, shows two filled buttons, opens "Other options" as a full
   page, hides a ready tool behind it, or shows a bare spinner while getting ready.
+- The first setup sends a user to Settings for Claude Code or Codex, starts a running install again, calls a cancelled
+  sign-in failed, calls a lost computer a failed install, or opens the first chat twice.
 - The opening greets again, shows the user's or tool rows before it ends, hides the composer past 7 s or under a
   shown card, or swallows a tap on it, or opens again in a chat the user already answered by taps.
 - The ring changes shape while speaking, keeps speaking long after the text stopped, moves the header title when it
@@ -289,6 +321,9 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - `client/module_app_ui/lib/src/features/sesori/sesori_home_chrome.dart`
 - `client/module_app_ui/lib/src/features/sesori/sesori_first_run_view.dart`
 - `client/module_core/lib/src/cubits/sesori_home/sesori_first_run_choice.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_first_setup_view.dart`
+- `client/module_core/lib/src/cubits/sesori_home/sesori_first_setup_cubit.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_suggested_tool.dart`
 - `client/app/lib/features/sesori/first_run_hand_off.dart`
 - `client/module_app_ui/lib/src/features/sesori/sesori_opening.dart`,
   `client/module_app_ui/lib/src/features/sesori/sesori_opening_card.dart`,
