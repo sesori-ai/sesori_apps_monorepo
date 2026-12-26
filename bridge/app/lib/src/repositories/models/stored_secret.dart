@@ -29,12 +29,15 @@ final class const SecretLoginValue({required final String username, required fin
   Map<String, String> get environment => {"SESORI_USERNAME": username, "SESORI_PASSWORD": password};
 }
 
-/// A secret the user gave on question [title], and the sessions its id was
-/// told to: only they may use it.
+/// A secret kept under the name [title], and the sessions its id was told to:
+/// only they may use it.
 final class const StoredSecret({
   required final String id,
   required final SecretValue value,
   required final String title,
+
+  /// What it is for, as the agent or the user wrote it.
+  required final String? note,
 
   /// [PageSecretRetention.persistent] is kept in the secret store; any other
   /// retention, [PageSecretRetention.unknown] included, is kept in memory.
@@ -53,6 +56,19 @@ final class const StoredSecret({
     id: id,
     value: value,
     title: title,
+    note: note,
+    retention: retention,
+    receiverSessionIds: receiverSessionIds,
+    receivedAt: receivedAt,
+    alwaysAllowed: alwaysAllowed,
+    lastUsedAt: lastUsedAt,
+  );
+
+  StoredSecret withLabel({required String title, required String? note}) => StoredSecret(
+    id: id,
+    value: value,
+    title: title,
+    note: note,
     retention: retention,
     receiverSessionIds: receiverSessionIds,
     receivedAt: receivedAt,
@@ -65,6 +81,7 @@ final class const StoredSecret({
     id: id,
     value: value,
     title: title,
+    note: note,
     retention: retention,
     receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
     receivedAt: receivedAt,

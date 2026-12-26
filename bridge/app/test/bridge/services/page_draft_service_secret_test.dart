@@ -4,6 +4,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
+import "package:sesori_bridge/src/services/secret_label.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -22,10 +23,10 @@ PageDraft _draft({required String title, required PageSecretRetention retention}
       questions: [
         PageQuestionDraft(
           id: "token",
-          title: title,
+          title: "Paste the new token",
           body: null,
           images: const [],
-          kind: PageSecretDraft(form: PageSecretForm.key, retention: retention),
+          kind: PageSecretDraft(name: title, note: null, form: PageSecretForm.key, retention: retention),
           isRequired: true,
         ),
       ],
@@ -63,6 +64,7 @@ void main() {
     final saved = await loadTestSecrets(database: database, storage: storage);
     await saved.save(
       secret: StoredSecret(
+        note: null,
         id: "sec-1",
         value: const SecretKeyValue(key: "sk"),
         title: "GitHub token",
@@ -104,5 +106,33 @@ void main() {
       isA<PageComposed>(),
     );
     expect(storage.values.keys, ["sec-1"]);
+  });
+
+  test("a new secret can't be asked for under the name of one the agent has", () async {
+    final saved = await loadTestSecrets(database: database);
+    await saved.save(
+      secret: StoredSecret(
+        note: null,
+        id: "sec-1",
+        value: const SecretKeyValue(key: "sk"),
+        title: "GitHub token",
+        retention: PageSecretRetention.ephemeral,
+        receiverSessionIds: {"ses-a"},
+        receivedAt: DateTime.utc(2026),
+        alwaysAllowed: false,
+        lastUsedAt: null,
+      ),
+    );
+    final drafts = buildTestPageDraftService(imagesRoot: Directory.systemTemp.path, secrets: saved.service);
+    Future<PageComposeResult> ask(String sessionId) => drafts.compose(
+      sessionId: sessionId,
+      draft: _draft(title: "github  Token", retention: PageSecretRetention.ephemeral),
+    );
+
+    expect(
+      await ask("ses-a"),
+      isA<PageSecretLabelRejected>().having((p) => p.problem, "problem", SecretLabelProblem.nameTaken),
+    );
+    expect(await ask("ses-b"), isA<PageComposed>());
   });
 }

@@ -20,8 +20,11 @@ sealed class SesoriSecretSummary with _$SesoriSecretSummary {
   const factory({
     required String id,
 
-    /// The title of the question that asked for it.
+    /// Its name, as the user sees it.
     required String title,
+
+    /// What it is for; null when nobody wrote it.
+    required String? note,
     @JsonKey(unknownEnumValue: PageSecretForm.unknown) required PageSecretForm form,
     @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required PageSecretRetention retention,
 
@@ -53,6 +56,15 @@ sealed class RemoveSecretRequest with _$RemoveSecretRequest {
   const factory({required String secretId}) = _RemoveSecretRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$RemoveSecretRequestFromJson(json);
+}
+
+/// `POST /secrets/update`: names the secret [secretId] [title] and sets its
+/// [note], null for none. Succeeds when it is already gone.
+@Freezed(fromJson: true, toJson: true)
+sealed class UpdateSecretRequest with _$UpdateSecretRequest {
+  const factory({required String secretId, required String title, required String? note}) = _UpdateSecretRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$UpdateSecretRequestFromJson(json);
 }
 
 /// `POST /secrets/always-allow`: sets whether runs with the secret [secretId]

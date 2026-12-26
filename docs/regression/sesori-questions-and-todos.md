@@ -235,6 +235,11 @@ provided" instead of the fields. The key field, on phone and desktop:
   sheet adds the From, Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
   and the agent sees only its id, title and length. An app that predates it shows "Update the Sesori app to answer
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
+- A secret question carries its own `secret_name` (required) and an optional `secret_note`, separate from the question's
+  title: the saved secret takes them, and a page filed by an older bridge falls back to the question's title. The
+  bridge refuses a name over 200 characters, on two lines or with hidden characters, and a note over 1,000.
+- `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note (null clears it); an
+  invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
   received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds

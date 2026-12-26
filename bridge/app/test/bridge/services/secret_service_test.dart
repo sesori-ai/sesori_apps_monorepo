@@ -17,30 +17,34 @@ const _fakeKey = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
 PageQuestion _question({required String id, required PageQuestionKind kind}) =>
     PageQuestion(id: id, title: "Question $id", body: null, images: const [], kind: kind, isRequired: false);
 
-const _ephemeralKey = PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral);
+const _ephemeralKey = PageQuestionKind.secret(
+  name: null,
+  note: null,
+  form: PageSecretForm.key,
+  retention: PageSecretRetention.ephemeral,
+);
 const _ephemeralLogin = PageQuestionKind.secret(
+  name: null,
+  note: null,
   form: PageSecretForm.usernamePassword,
   retention: PageSecretRetention.ephemeral,
 );
 
-final _page = PendingPage(
+final _page = _pageOf(
+  questions: [
+    _question(id: "key", kind: _ephemeralKey),
+    _question(id: "login", kind: _ephemeralLogin),
+    _question(id: "name", kind: const PageQuestionKind.text()),
+  ],
+);
+
+PendingPage _pageOf({required List<PageQuestion> questions}) => PendingPage(
   id: "page-1",
   sessionId: "ses-1",
   displaySessionId: null,
   title: "Keys",
   intro: null,
-  sections: [
-    PageSection(
-      heading: null,
-      body: null,
-      images: const [],
-      questions: [
-        _question(id: "key", kind: _ephemeralKey),
-        _question(id: "login", kind: _ephemeralLogin),
-        _question(id: "name", kind: const PageQuestionKind.text()),
-      ],
-    ),
-  ],
+  sections: [PageSection(heading: null, body: null, images: const [], questions: questions)],
 );
 
 const _answers = [
@@ -75,6 +79,46 @@ void main() {
     PageSecretProvided(:final secretId) => secretId,
     _ => fail("Not a secret marker: ${answer.questionId}"),
   };
+
+  test("a secret is kept under its own name and note, or under the question's title without a name", () async {
+    PageQuestionKind kind({required String? name, required String? note}) => PageQuestionKind.secret(
+      form: PageSecretForm.key,
+      retention: PageSecretRetention.ephemeral,
+      name: name,
+      note: note,
+    );
+    final page = _pageOf(
+      questions: [
+        _question(
+          id: "named",
+          kind: kind(name: "Gmail app password: acme", note: "Mail clean-up"),
+        ),
+        _question(id: "old", kind: kind(name: null, note: null)),
+      ],
+    );
+
+    await secrets.intake(
+      page: page,
+      answers: const [
+        PageAnswer(
+          questionId: "named",
+          value: PageSecretKeyAnswer(key: "a"),
+          note: null,
+        ),
+        PageAnswer(
+          questionId: "old",
+          value: PageSecretKeyAnswer(key: "b"),
+          note: null,
+        ),
+      ],
+      receiverSessionIds: {"ses-1"},
+    );
+
+    expect(
+      secrets.all().map((secret) => (secret.title, secret.note)),
+      unorderedEquals([("Gmail app password: acme", "Mail clean-up"), ("Question old", null)]),
+    );
+  });
 
   test("swaps each secret for its id and keeps the value, title and receivers", () async {
     final kept = await secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
@@ -156,6 +200,8 @@ void main() {
             _question(
               id: "login",
               kind: const PageQuestionKind.secret(
+                name: null,
+                note: null,
                 form: PageSecretForm.usernamePassword,
                 retention: PageSecretRetention.persistent,
               ),
@@ -200,6 +246,7 @@ void main() {
       addTearDown(seeded.service.dispose);
       await seeded.save(
         secret: StoredSecret(
+          note: null,
           id: "old",
           value: const SecretKeyValue(key: "sk-live-1"),
           title: "API key",
@@ -212,6 +259,7 @@ void main() {
       );
       await seeded.save(
         secret: StoredSecret(
+          note: null,
           id: "new",
           value: const SecretLoginValue(username: "ana", password: "hunter2"),
           title: "Staging login",
@@ -227,6 +275,7 @@ void main() {
 
       expect(summaries, [
         SesoriSecretSummary(
+          note: null,
           id: "new",
           title: "Staging login",
           form: PageSecretForm.usernamePassword,
@@ -238,6 +287,7 @@ void main() {
           alwaysAllowed: false,
         ),
         SesoriSecretSummary(
+          note: null,
           id: "old",
           title: "API key",
           form: PageSecretForm.key,
@@ -257,6 +307,7 @@ void main() {
       final first = await loadTestSecrets(database: database, storage: storage);
       await first.save(
         secret: StoredSecret(
+          note: null,
           id: "key",
           value: const SecretKeyValue(key: "sk"),
           title: "GitHub token",

@@ -76,7 +76,12 @@ const _secretSections = [
         title: "API token",
         body: null,
         images: [],
-        kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+        kind: PageQuestionKind.secret(
+          name: null,
+          note: null,
+          form: PageSecretForm.key,
+          retention: PageSecretRetention.ephemeral,
+        ),
         isRequired: true,
       ),
       PageQuestion(
@@ -84,7 +89,12 @@ const _secretSections = [
         title: "Registry login",
         body: null,
         images: [],
-        kind: PageQuestionKind.secret(form: PageSecretForm.usernamePassword, retention: PageSecretRetention.ephemeral),
+        kind: PageQuestionKind.secret(
+          name: null,
+          note: null,
+          form: PageSecretForm.usernamePassword,
+          retention: PageSecretRetention.ephemeral,
+        ),
         isRequired: false,
       ),
     ],
@@ -461,6 +471,8 @@ void main() {
                 body: null,
                 images: [],
                 kind: PageQuestionKind.secret(
+                  name: null,
+                  note: null,
                   form: PageSecretForm.usernamePassword,
                   retention: PageSecretRetention.persistent,
                 ),
@@ -508,6 +520,8 @@ void main() {
                   body: null,
                   images: [],
                   kind: PageQuestionKind.secret(
+                    name: null,
+                    note: null,
                     form: PageSecretForm.usernamePassword,
                     retention: PageSecretRetention.persistent,
                   ),

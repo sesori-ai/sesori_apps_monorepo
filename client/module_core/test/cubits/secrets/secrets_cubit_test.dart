@@ -10,6 +10,7 @@ class _MockSecretsApi() extends Mock implements SecretsApi;
 const _token = SesoriSecretSummary(
   id: "s1",
   title: "Sentry auth token",
+  note: null,
   form: PageSecretForm.key,
   retention: PageSecretRetention.ephemeral,
   askedBy: "Builder",
@@ -22,6 +23,7 @@ const _token = SesoriSecretSummary(
 const _login = SesoriSecretSummary(
   id: "s2",
   title: "Staging login",
+  note: null,
   form: PageSecretForm.usernamePassword,
   retention: PageSecretRetention.ephemeral,
   askedBy: null,

@@ -822,6 +822,7 @@ void main() {
       required bool alwaysAllowed,
     }) => secrets.save(
       secret: StoredSecret(
+        note: null,
         id: id,
         value: value,
         title: "Shop key",
@@ -1072,6 +1073,7 @@ void main() {
     test("an owner change withdraws the waiting To-do, and the next due run asks again", () async {
       await secrets.save(
         secret: StoredSecret(
+          note: null,
           id: "sec-shared",
           value: const SecretKeyValue(key: key),
           title: "Shop key",

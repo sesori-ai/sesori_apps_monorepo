@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/prompt_upload_repository.dart";
+import "secret_label.dart";
 import "secret_service.dart";
 
 /// Turns a page an agent composed into the page the user sees: it enforces
@@ -60,7 +61,7 @@ class PageDraftService({
     required List<PageSection> existing,
   }) async {
     if (_limitProblem(sections: sections, existing: existing) case final problem?) return problem;
-    if (_secretProblem(sessionId: sessionId, sections: sections) case final problem?) return problem;
+    if (await _secretProblem(sessionId: sessionId, sections: sections) case final problem?) return problem;
 
     final images = <String, _ReadImage>{};
     // The limit counts the whole page, so the stored copies are read again to size them.
@@ -125,9 +126,11 @@ class PageDraftService({
                       options: _options(options: options, copied: copied),
                     ),
                     PageTextDraft() => const PageQuestionKind.text(),
-                    PageSecretDraft(:final form, :final retention) => PageQuestionKind.secret(
+                    PageSecretDraft(:final form, :final retention, :final name, :final note) => PageQuestionKind.secret(
                       form: form,
                       retention: retention,
+                      name: name,
+                      note: note,
                     ),
                   },
                   // An app that can't show a secret question skips it, so
@@ -140,17 +143,24 @@ class PageDraftService({
     );
   }
 
-  /// A secret question asking [sessionId] again for a persistent secret it
-  /// already has but that is locked on this start, so the user never enters
-  /// one twice; or a persistent secret question on a computer that keeps
-  /// secrets only in memory, so the agent asks for an ephemeral one instead
-  /// and never gets a silent downgrade.
-  PageDraftProblem? _secretProblem({required String sessionId, required List<PageSectionDraft> sections}) {
+  /// A secret question whose name or note is refused; one asking [sessionId]
+  /// again for a persistent secret it already has but that is locked on this
+  /// start, so the user never enters one twice; or a persistent secret
+  /// question on a computer that keeps secrets only in memory, so the agent
+  /// asks for an ephemeral one instead and never gets a silent downgrade.
+  Future<PageDraftProblem?> _secretProblem({
+    required String sessionId,
+    required List<PageSectionDraft> sections,
+  }) async {
     for (final section in sections) {
       for (final question in section.questions) {
-        if (question.kind case PageSecretDraft(:final retention)) {
-          if (_secrets.findLockedTitled(title: question.title, sessionId: sessionId) case final locked?) {
+        if (question.kind case PageSecretDraft(:final retention, :final name, :final note)) {
+          if (_secrets.findLockedTitled(title: name, sessionId: sessionId) case final locked?) {
             return PageSecretSavedButLocked(questionId: question.id, secretTitle: locked.title);
+          }
+          if (await _secrets.labelProblem(id: null, title: name, note: note, sessionId: sessionId)
+              case final problem?) {
+            return PageSecretLabelRejected(questionId: question.id, problem: problem);
           }
           if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {
             return PagePersistentSecretUnavailable(questionId: question.id);
@@ -312,8 +322,14 @@ final class const PageMultipleChoiceDraft({required final List<PageOptionDraft> 
 
 final class const PageTextDraft() extends PageQuestionKindDraft;
 
-final class const PageSecretDraft({required final PageSecretForm form, required final PageSecretRetention retention})
-    extends PageQuestionKindDraft;
+final class const PageSecretDraft({
+  required final PageSecretForm form,
+  required final PageSecretRetention retention,
+
+  /// The name the secret is kept under.
+  required final String name,
+  required final String? note,
+}) extends PageQuestionKindDraft;
 
 final class const PageOptionDraft({
   required final String id,
@@ -335,6 +351,10 @@ sealed class const PageDraftProblem() extends PageComposeResult;
 final class const PageOverLimit({required final PageLimit limit}) extends PageDraftProblem;
 
 final class const PageTooManyOptions({required final String questionId}) extends PageDraftProblem;
+
+/// The name or note of the secret question [questionId] asks for was refused.
+final class const PageSecretLabelRejected({required final String questionId, required final SecretLabelProblem problem})
+    extends PageDraftProblem;
 
 /// Question [questionId] asks for a persistent secret, but this computer can
 /// keep secrets only in memory, for a day.

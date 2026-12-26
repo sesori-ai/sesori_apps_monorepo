@@ -7,20 +7,33 @@ import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention;
+
+import "sesori_roster_test_support.dart";
 
 /// A [SecretService] on [database] and [storage]; by default a store that
 /// does not open, so secrets are kept only in memory.
 Future<SecretService> loadTestSecretService({required AppDatabase database, OsSecretStorageApi? storage}) async =>
     (await loadTestSecrets(database: database, storage: storage)).service;
 
-/// A [SecretService] with its two stores, so a test can seed secrets.
-Future<TestSecrets> loadTestSecrets({required AppDatabase database, OsSecretStorageApi? storage}) async {
+/// A [SecretService] with its two stores, so a test can seed secrets. Its
+/// agents are those of [database] unless [agents] is given.
+Future<TestSecrets> loadTestSecrets({
+  required AppDatabase database,
+  OsSecretStorageApi? storage,
+  SesoriAgentRepository? agents,
+}) async {
   final ephemeral = EphemeralSecretRepository();
   final persistent = await loadTestPersistentSecrets(database: database, storage: storage);
   return TestSecrets(
-    service: SecretService(ephemeral: ephemeral, persistent: persistent, random: Random(0)),
+    service: SecretService(
+      ephemeral: ephemeral,
+      persistent: persistent,
+      agents: agents ?? await loadTestSesoriAgents(database: database),
+      random: Random(0),
+    ),
     ephemeral: ephemeral,
     persistent: persistent,
   );

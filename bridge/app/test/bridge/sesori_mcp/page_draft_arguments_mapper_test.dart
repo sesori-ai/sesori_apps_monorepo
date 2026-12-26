@@ -25,6 +25,8 @@ void main() {
         "kind": "secret",
         "secret_form": "username_password",
         "secret_retention": "ephemeral",
+        "secret_name": "GitHub: acme (release uploads)",
+        "secret_note": "",
       },
       secrets: true,
     );
@@ -33,14 +35,20 @@ void main() {
       draft.single.questions.single.kind,
       isA<PageSecretDraft>()
           .having((kind) => kind.form, "form", PageSecretForm.usernamePassword)
-          .having((kind) => kind.retention, "retention", PageSecretRetention.ephemeral),
+          .having((kind) => kind.retention, "retention", PageSecretRetention.ephemeral)
+          .having((kind) => kind.name, "name", "GitHub: acme (release uploads)")
+          .having((kind) => kind.note, "note", isNull),
     );
   });
 
-  test("a secret question needs its form and retention", () {
+  test("a secret question needs its form, retention and name", () {
     for (final (field, question) in [
       ("secret_form", {"id": "q1", "title": "Key", "kind": "secret", "secret_retention": "ephemeral"}),
       ("secret_retention", {"id": "q1", "title": "Key", "kind": "secret", "secret_form": "key"}),
+      (
+        "secret_name",
+        {"id": "q1", "title": "Key", "kind": "secret", "secret_form": "key", "secret_retention": "ephemeral"},
+      ),
     ]) {
       expect(
         () => sections(question: question, secrets: true),
@@ -48,7 +56,7 @@ void main() {
           isA<InvalidToolArguments>().having(
             (error) => error.reason,
             "reason",
-            "sections[0].questions[0].$field is required when its kind is secret.",
+            startsWith("sections[0].questions[0].$field is required when its kind is secret."),
           ),
         ),
       );

@@ -565,6 +565,8 @@ void main() {
           "share_skill",
           "run_with_secret",
           "save_secret_from_command",
+          "list_secrets",
+          "update_secret",
           "forget_secret",
           "withdraw_secret_run",
           "get_guide",

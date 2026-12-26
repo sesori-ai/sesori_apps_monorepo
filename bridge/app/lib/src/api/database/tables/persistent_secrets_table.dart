@@ -11,8 +11,11 @@ class PersistentSecretsTable() extends Table {
 
   TextColumn get id => text()();
 
-  /// The title of the question that asked for it.
+  /// Its name, as the user sees it.
   TextColumn get title => text()();
+
+  /// What it is for; null when neither the agent nor the user wrote it.
+  TextColumn get note => text().nullable()();
 
   /// The [PageSecretForm] name.
   TextColumn get form => text()();

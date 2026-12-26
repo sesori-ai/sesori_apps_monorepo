@@ -17,6 +17,7 @@ import "../repositories/secret_command_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "inbox_service.dart";
+import "secret_label.dart";
 import "secret_output_masker.dart";
 import "secret_run_text_builder.dart";
 import "secret_service.dart";
@@ -47,12 +48,6 @@ enum SecretRunRefusal() {
   /// session: it started, ended, was answered or withdrawn, or is another
   /// session's.
   notWaitingRun,
-  emptyTitle,
-  titleTooLong,
-
-  /// The title holds control, bidi or zero-width characters, which could
-  /// mislead the user who approves the save.
-  hiddenCharactersInTitle,
 
   /// A persistent secret was asked for, but this computer's secret store did
   /// not open on this start.
@@ -118,7 +113,6 @@ class SecretRunService({
 
   /// The most bytes a secret saved from a command's output may have.
   static const int maxSavedSecretBytes = 16 * 1024;
-  static const int maxSecretTitleLength = 200;
 
   /// The most characters of a failed save's stderr its notice shows.
   static const int saveErrorLimit = 2000;
@@ -141,16 +135,7 @@ class SecretRunService({
   /// move can re-point them.
   final Set<_SessionRun> _running = <_SessionRun>{};
 
-  /// Characters a command may not hold: controls but tab and newline, bidi
-  /// controls and zero-width characters.
-  static final RegExp _hiddenCharacters = RegExp(
-    "[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]",
-  );
   final Completer<void> _stop = Completer<void>();
-
-  /// Whether [text] holds a character that could hide part of it from the
-  /// user reading it on an approval card.
-  static bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
 
   /// Withdraws the secret run and save approval To-dos an earlier bridge
   /// left open: their runs went with it, and so did their secrets unless
@@ -213,9 +198,7 @@ class SecretRunService({
     required String secretId,
     required String command,
   }) async {
-    final asker =
-        await _agents.agentForSession(sessionId: caller.sessionId) ??
-        (throw const SecretRunRefusedException(reason: SecretRunRefusal.notSesori));
+    final asker = await _asker(caller: caller);
     final secret = _receivedSecret(caller: caller, secretId: secretId);
     _checkCommand(command: command);
     final session =
@@ -254,7 +237,7 @@ class SecretRunService({
   }
 
   /// Runs [command] in the calling session's folder once the user approves
-  /// it, and saves its output as a new key secret titled [title], kept for
+  /// it, and saves its output as a new key secret [title] with [note], kept for
   /// [retention], that only the calling session receives. Returns the run's
   /// id, its approval To-do's id. Its session hears the secret's id, title
   /// and length, never its value, or why nothing was saved.
@@ -262,20 +245,14 @@ class SecretRunService({
     required SesoriToolCaller caller,
     required String command,
     required String title,
+    required String? note,
     required PageSecretRetention retention,
   }) async {
-    final asker =
-        await _agents.agentForSession(sessionId: caller.sessionId) ??
-        (throw const SecretRunRefusedException(reason: SecretRunRefusal.notSesori));
+    final asker = await _asker(caller: caller);
     _checkCommand(command: command);
-    if (title.trim().isEmpty) throw const SecretRunRefusedException(reason: SecretRunRefusal.emptyTitle);
-    if (title.length > maxSecretTitleLength) {
-      throw const SecretRunRefusedException(reason: SecretRunRefusal.titleTooLong);
-    }
-    // A title is one line: the tabs and newlines a command may hold count too.
-    if (hasHiddenCharacters(text: title) || title.contains(RegExp("[\t\n]"))) {
-      throw const SecretRunRefusedException(reason: SecretRunRefusal.hiddenCharactersInTitle);
-    }
+    _checkLabel(
+      problem: await _secrets.labelProblem(id: null, title: title, note: note, sessionId: caller.sessionId),
+    );
     if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.persistentUnavailable);
     }
@@ -285,6 +262,7 @@ class SecretRunService({
     final run = _SaveRun(
       agentId: asker.id,
       secretTitle: title,
+      secretNote: note,
       retention: retention,
       sessionId: caller.sessionId,
       command: command,
@@ -526,6 +504,81 @@ class SecretRunService({
       askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
     ),
   );
+
+  /// The secrets the calling session may see, with those that can't be used
+  /// on this start apart: an agent those it received, Sesori those of every agent of its profile.
+  Future<({List<SesoriSecretSummary> usable, List<LockedSecret> locked})> listFor({
+    required SesoriToolCaller caller,
+  }) async {
+    final asker = await _asker(caller: caller);
+    final visible = {
+      for (final secret in _secrets.all())
+        if (await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) secret.id,
+    };
+    return (
+      usable: [
+        for (final secret in (await list()).secrets)
+          if (visible.contains(secret.id)) secret,
+      ],
+      locked: [
+        for (final secret in _secrets.locked())
+          if (await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) secret,
+      ],
+    );
+  }
+
+  /// Changes the name or note of the secret [secretId] for the calling
+  /// session, which must be allowed to see it; a null [title] or [note]
+  /// keeps it, a note of null takes it away. A name another secret has is
+  /// refused: the user approves runs by it.
+  Future<void> updateFor({
+    required SesoriToolCaller caller,
+    required String secretId,
+    required String? title,
+    required ({String? text})? note,
+  }) async {
+    final asker = await _asker(caller: caller);
+    final secret = _secrets.find(id: secretId);
+    if (secret == null || !await _isVisible(receiverSessionIds: secret.receiverSessionIds, asker: asker)) {
+      _receivedSecret(caller: caller, secretId: secretId);
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
+    }
+    final newNote = note == null ? secret.note : note.text;
+    if (title != null) {
+      _checkLabel(
+        problem: await _secrets.labelProblem(id: secretId, title: title, note: newNote, sessionId: caller.sessionId),
+      );
+    }
+    await update(secretId: secretId, title: title ?? secret.title, note: newNote);
+  }
+
+  /// Names the secret [secretId] [title] and sets its [note]. Nothing happens
+  /// when it is already gone. Throws [SecretLabelRefusedException].
+  Future<void> update({required String secretId, required String title, required String? note}) async {
+    _checkLabel(
+      problem: secretLabelProblem(name: title, note: note),
+    );
+    await _secrets.setLabel(id: secretId, title: title, note: note);
+    Log.i("Changed the name or note of secret $secretId");
+  }
+
+  Future<SesoriAgent> _asker({required SesoriToolCaller caller}) async =>
+      await _agents.agentForSession(sessionId: caller.sessionId) ??
+      (throw const SecretRunRefusedException(reason: SecretRunRefusal.notSesori));
+
+  Future<bool> _isVisible({required Set<String> receiverSessionIds, required SesoriAgent asker}) async {
+    if (receiverSessionIds.contains(asker.sessionId)) return true;
+    if (asker.role != SesoriAgentRole.orchestrator) return false;
+    for (final sessionId in receiverSessionIds) {
+      final receiver = await _agents.agentForSession(sessionId: sessionId);
+      if (receiver?.profileId == asker.profileId) return true;
+    }
+    return false;
+  }
+
+  static void _checkLabel({required SecretLabelProblem? problem}) {
+    if (problem != null) throw SecretLabelRefusedException(problem: problem);
+  }
 
   /// The user removed the secret [secretId]: it is deleted, and its runs
   /// still waiting for approval are withdrawn and their sessions told.
@@ -819,6 +872,7 @@ class SecretRunService({
           final asker => await _secrets.keep(
             value: SecretKeyValue(key: value),
             title: run.secretTitle,
+            note: run.secretNote,
             retention: run.retention,
             receiverSessionIds: {asker.sessionId},
           ),
@@ -905,6 +959,7 @@ final class _SaveRun({
   /// as it is when the secret is kept.
   required final String agentId,
   required final String secretTitle,
+  required final String? secretNote,
   required final PageSecretRetention retention,
   required super.sessionId,
   required super.command,

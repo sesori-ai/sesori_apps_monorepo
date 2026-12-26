@@ -1042,7 +1042,7 @@ void main() {
       title: "Token $id",
       body: null,
       images: const [],
-      kind: PageSecretDraft(form: PageSecretForm.key, retention: retention),
+      kind: PageSecretDraft(name: "Deploy key", note: null, form: PageSecretForm.key, retention: retention),
       isRequired: true,
     );
 
@@ -1092,7 +1092,12 @@ void main() {
     expect(pageId, isNotEmpty);
     expect(
       question.kind,
-      const PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+      const PageQuestionKind.secret(
+        name: "Deploy key",
+        note: null,
+        form: PageSecretForm.key,
+        retention: PageSecretRetention.ephemeral,
+      ),
     );
     expect(question.isRequired, isFalse);
   });
@@ -1116,7 +1121,12 @@ void main() {
               title: "Deploy token",
               body: null,
               images: [],
-              kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+              kind: PageQuestionKind.secret(
+                name: null,
+                note: null,
+                form: PageSecretForm.key,
+                retention: PageSecretRetention.ephemeral,
+              ),
               isRequired: false,
             ),
           ],
@@ -1209,7 +1219,12 @@ void main() {
               title: "Deploy token",
               body: null,
               images: [],
-              kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+              kind: PageQuestionKind.secret(
+                name: null,
+                note: null,
+                form: PageSecretForm.key,
+                retention: PageSecretRetention.ephemeral,
+              ),
               isRequired: false,
             ),
           ],

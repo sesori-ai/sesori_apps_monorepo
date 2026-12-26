@@ -163,8 +163,9 @@ as List<SesoriSecretSummary>,
 /// @nodoc
 mixin _$SesoriSecretSummary {
 
- String get id;/// The title of the question that asked for it.
- String get title;@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm get form;@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention get retention;/// The name of the agent that asked for it; null when that agent is gone.
+ String get id;/// Its name, as the user sees it.
+ String get title;/// What it is for; null when nobody wrote it.
+ String? get note;@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm get form;@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention get retention;/// The name of the agent that asked for it; null when that agent is gone.
  String? get askedBy;/// UTC milliseconds.
  int get receivedAt;/// When the bridge deletes it, in UTC milliseconds; null for a secret kept
 /// until the user removes it.
@@ -185,20 +186,20 @@ $SesoriSecretSummaryCopyWith<SesoriSecretSummary> get copyWith => _$SesoriSecret
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriSecretSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSecretSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.form, _this.form) || other.form == _this.form)&&(identical(other.retention, _this.retention) || other.retention == _this.retention)&&(identical(other.askedBy, _this.askedBy) || other.askedBy == _this.askedBy)&&(identical(other.receivedAt, _this.receivedAt) || other.receivedAt == _this.receivedAt)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.lastUsedAt, _this.lastUsedAt) || other.lastUsedAt == _this.lastUsedAt)&&(identical(other.alwaysAllowed, _this.alwaysAllowed) || other.alwaysAllowed == _this.alwaysAllowed));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSecretSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.form, _this.form) || other.form == _this.form)&&(identical(other.retention, _this.retention) || other.retention == _this.retention)&&(identical(other.askedBy, _this.askedBy) || other.askedBy == _this.askedBy)&&(identical(other.receivedAt, _this.receivedAt) || other.receivedAt == _this.receivedAt)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.lastUsedAt, _this.lastUsedAt) || other.lastUsedAt == _this.lastUsedAt)&&(identical(other.alwaysAllowed, _this.alwaysAllowed) || other.alwaysAllowed == _this.alwaysAllowed));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriSecretSummary;
-  return Object.hash(runtimeType,_this.id,_this.title,_this.form,_this.retention,_this.askedBy,_this.receivedAt,_this.expiresAt,_this.lastUsedAt,_this.alwaysAllowed);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.note,_this.form,_this.retention,_this.askedBy,_this.receivedAt,_this.expiresAt,_this.lastUsedAt,_this.alwaysAllowed);
 }
 
 @override
 String toString() {
   final _this = this as SesoriSecretSummary;
-  return 'SesoriSecretSummary(id: ${_this.id}, title: ${_this.title}, form: ${_this.form}, retention: ${_this.retention}, askedBy: ${_this.askedBy}, receivedAt: ${_this.receivedAt}, expiresAt: ${_this.expiresAt}, lastUsedAt: ${_this.lastUsedAt}, alwaysAllowed: ${_this.alwaysAllowed})';
+  return 'SesoriSecretSummary(id: ${_this.id}, title: ${_this.title}, note: ${_this.note}, form: ${_this.form}, retention: ${_this.retention}, askedBy: ${_this.askedBy}, receivedAt: ${_this.receivedAt}, expiresAt: ${_this.expiresAt}, lastUsedAt: ${_this.lastUsedAt}, alwaysAllowed: ${_this.alwaysAllowed})';
 }
 
 
@@ -209,7 +210,7 @@ abstract mixin class $SesoriSecretSummaryCopyWith<$Res>  {
   factory $SesoriSecretSummaryCopyWith(SesoriSecretSummary value, $Res Function(SesoriSecretSummary) _then) = _$SesoriSecretSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String title,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String? askedBy, int receivedAt, int? expiresAt, int? lastUsedAt, bool alwaysAllowed
+ String id, String title, String? note,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String? askedBy, int receivedAt, int? expiresAt, int? lastUsedAt, bool alwaysAllowed
 });
 
 
@@ -226,11 +227,12 @@ class _$SesoriSecretSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSecretSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? form = null,Object? retention = null,Object? askedBy = freezed,Object? receivedAt = null,Object? expiresAt = freezed,Object? lastUsedAt = freezed,Object? alwaysAllowed = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? note = freezed,Object? form = null,Object? retention = null,Object? askedBy = freezed,Object? receivedAt = null,Object? expiresAt = freezed,Object? lastUsedAt = freezed,Object? alwaysAllowed = null,}) {
   return _then(SesoriSecretSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
 as PageSecretForm,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
 as PageSecretRetention,askedBy: freezed == askedBy ? _self.askedBy : askedBy // ignore: cast_nullable_to_non_nullable
 as String?,receivedAt: null == receivedAt ? _self.receivedAt : receivedAt // ignore: cast_nullable_to_non_nullable
@@ -249,12 +251,14 @@ as bool,
 @JsonSerializable()
 
 class _SesoriSecretSummary implements SesoriSecretSummary {
-  const _SesoriSecretSummary({required this.id, required this.title, @JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.askedBy, required this.receivedAt, required this.expiresAt, required this.lastUsedAt, required this.alwaysAllowed});
+  const _SesoriSecretSummary({required this.id, required this.title, required this.note, @JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.askedBy, required this.receivedAt, required this.expiresAt, required this.lastUsedAt, required this.alwaysAllowed});
   factory _SesoriSecretSummary.fromJson(Map<String, dynamic> json) => _$SesoriSecretSummaryFromJson(json);
 
 @override final  String id;
-/// The title of the question that asked for it.
+/// Its name, as the user sees it.
 @override final  String title;
+/// What it is for; null when nobody wrote it.
+@override final  String? note;
 @override@JsonKey(unknownEnumValue: PageSecretForm.unknown) final  PageSecretForm form;
 @override@JsonKey(unknownEnumValue: PageSecretRetention.unknown) final  PageSecretRetention retention;
 /// The name of the agent that asked for it; null when that agent is gone.
@@ -283,18 +287,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSecretSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.askedBy, askedBy) || other.askedBy == askedBy)&&(identical(other.receivedAt, receivedAt) || other.receivedAt == receivedAt)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt)&&(identical(other.lastUsedAt, lastUsedAt) || other.lastUsedAt == lastUsedAt)&&(identical(other.alwaysAllowed, alwaysAllowed) || other.alwaysAllowed == alwaysAllowed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSecretSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.note, note) || other.note == note)&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.askedBy, askedBy) || other.askedBy == askedBy)&&(identical(other.receivedAt, receivedAt) || other.receivedAt == receivedAt)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt)&&(identical(other.lastUsedAt, lastUsedAt) || other.lastUsedAt == lastUsedAt)&&(identical(other.alwaysAllowed, alwaysAllowed) || other.alwaysAllowed == alwaysAllowed));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,title,form,retention,askedBy,receivedAt,expiresAt,lastUsedAt,alwaysAllowed);
+    return Object.hash(runtimeType,id,title,note,form,retention,askedBy,receivedAt,expiresAt,lastUsedAt,alwaysAllowed);
 }
 
 @override
 String toString() {
-    return 'SesoriSecretSummary(id: $id, title: $title, form: $form, retention: $retention, askedBy: $askedBy, receivedAt: $receivedAt, expiresAt: $expiresAt, lastUsedAt: $lastUsedAt, alwaysAllowed: $alwaysAllowed)';
+    return 'SesoriSecretSummary(id: $id, title: $title, note: $note, form: $form, retention: $retention, askedBy: $askedBy, receivedAt: $receivedAt, expiresAt: $expiresAt, lastUsedAt: $lastUsedAt, alwaysAllowed: $alwaysAllowed)';
 }
 
 
@@ -305,7 +309,7 @@ abstract mixin class _$SesoriSecretSummaryCopyWith<$Res> implements $SesoriSecre
   factory _$SesoriSecretSummaryCopyWith(_SesoriSecretSummary value, $Res Function(_SesoriSecretSummary) _then) = __$SesoriSecretSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String? askedBy, int receivedAt, int? expiresAt, int? lastUsedAt, bool alwaysAllowed
+ String id, String title, String? note,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String? askedBy, int receivedAt, int? expiresAt, int? lastUsedAt, bool alwaysAllowed
 });
 
 
@@ -322,11 +326,12 @@ class __$SesoriSecretSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSecretSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? form = null,Object? retention = null,Object? askedBy = freezed,Object? receivedAt = null,Object? expiresAt = freezed,Object? lastUsedAt = freezed,Object? alwaysAllowed = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? note = freezed,Object? form = null,Object? retention = null,Object? askedBy = freezed,Object? receivedAt = null,Object? expiresAt = freezed,Object? lastUsedAt = freezed,Object? alwaysAllowed = null,}) {
   return _then(_SesoriSecretSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
 as PageSecretForm,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
 as PageSecretRetention,askedBy: freezed == askedBy ? _self.askedBy : askedBy // ignore: cast_nullable_to_non_nullable
 as String?,receivedAt: null == receivedAt ? _self.receivedAt : receivedAt // ignore: cast_nullable_to_non_nullable
@@ -475,6 +480,153 @@ class __$RemoveSecretRequestCopyWithImpl<$Res>
   return _then(_RemoveSecretRequest(
 secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$UpdateSecretRequest {
+
+ String get secretId; String get title; String? get note;
+/// Create a copy of UpdateSecretRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UpdateSecretRequestCopyWith<UpdateSecretRequest> get copyWith => _$UpdateSecretRequestCopyWithImpl<UpdateSecretRequest>(this as UpdateSecretRequest, _$identity);
+
+  /// Serializes this UpdateSecretRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as UpdateSecretRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateSecretRequest&&(identical(other.secretId, _this.secretId) || other.secretId == _this.secretId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.note, _this.note) || other.note == _this.note));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as UpdateSecretRequest;
+  return Object.hash(runtimeType,_this.secretId,_this.title,_this.note);
+}
+
+@override
+String toString() {
+  final _this = this as UpdateSecretRequest;
+  return 'UpdateSecretRequest(secretId: ${_this.secretId}, title: ${_this.title}, note: ${_this.note})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UpdateSecretRequestCopyWith<$Res>  {
+  factory $UpdateSecretRequestCopyWith(UpdateSecretRequest value, $Res Function(UpdateSecretRequest) _then) = _$UpdateSecretRequestCopyWithImpl;
+@useResult
+$Res call({
+ String secretId, String title, String? note
+});
+
+
+
+
+}
+/// @nodoc
+class _$UpdateSecretRequestCopyWithImpl<$Res>
+    implements $UpdateSecretRequestCopyWith<$Res> {
+  _$UpdateSecretRequestCopyWithImpl(this._self, this._then);
+
+  final UpdateSecretRequest _self;
+  final $Res Function(UpdateSecretRequest) _then;
+
+/// Create a copy of UpdateSecretRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? secretId = null,Object? title = null,Object? note = freezed,}) {
+  return _then(UpdateSecretRequest(
+secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _UpdateSecretRequest implements UpdateSecretRequest {
+  const _UpdateSecretRequest({required this.secretId, required this.title, required this.note});
+  factory _UpdateSecretRequest.fromJson(Map<String, dynamic> json) => _$UpdateSecretRequestFromJson(json);
+
+@override final  String secretId;
+@override final  String title;
+@override final  String? note;
+
+/// Create a copy of UpdateSecretRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UpdateSecretRequestCopyWith<_UpdateSecretRequest> get copyWith => __$UpdateSecretRequestCopyWithImpl<_UpdateSecretRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$UpdateSecretRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateSecretRequest&&(identical(other.secretId, secretId) || other.secretId == secretId)&&(identical(other.title, title) || other.title == title)&&(identical(other.note, note) || other.note == note));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,secretId,title,note);
+}
+
+@override
+String toString() {
+    return 'UpdateSecretRequest(secretId: $secretId, title: $title, note: $note)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UpdateSecretRequestCopyWith<$Res> implements $UpdateSecretRequestCopyWith<$Res> {
+  factory _$UpdateSecretRequestCopyWith(_UpdateSecretRequest value, $Res Function(_UpdateSecretRequest) _then) = __$UpdateSecretRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String secretId, String title, String? note
+});
+
+
+
+
+}
+/// @nodoc
+class __$UpdateSecretRequestCopyWithImpl<$Res>
+    implements _$UpdateSecretRequestCopyWith<$Res> {
+  __$UpdateSecretRequestCopyWithImpl(this._self, this._then);
+
+  final _UpdateSecretRequest _self;
+  final $Res Function(_UpdateSecretRequest) _then;
+
+/// Create a copy of UpdateSecretRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? secretId = null,Object? title = null,Object? note = freezed,}) {
+  return _then(_UpdateSecretRequest(
+secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

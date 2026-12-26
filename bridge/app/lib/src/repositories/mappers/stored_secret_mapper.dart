@@ -9,6 +9,7 @@ extension StoredSecretMapper on StoredSecret {
   SesoriSecretSummary toSummary({required String? askedBy}) => SesoriSecretSummary(
     id: id,
     title: title,
+    note: note,
     form: value.form,
     retention: retention,
     askedBy: askedBy,

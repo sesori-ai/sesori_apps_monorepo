@@ -24,6 +24,7 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/secret_label.dart";
 import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
@@ -71,6 +72,7 @@ void main() {
     String key = _key,
   }) => secrets.save(
     secret: StoredSecret(
+      note: null,
       id: id,
       value: SecretKeyValue(key: key),
       title: "API key",
@@ -114,6 +116,28 @@ void main() {
     }
     expect(inbox.filed, isEmpty);
     expect(secrets.service.find(id: "sec-1"), isNotNull);
+  });
+
+  test("a new name and note survive a restart and keep the value and permission", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true);
+
+    await service.update(secretId: "sec-p", title: "Prod API: acme", note: "Replace in May");
+
+    final kept = (await loadSecrets()).service.find(id: "sec-p");
+    expect((kept?.title, kept?.note, kept?.alwaysAllowed), ("Prod API: acme", "Replace in May", true));
+    expect(kept?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _key));
+  });
+
+  test("a finished run shows as the secret's last use", () async {
+    await service.run(caller: _receiver, secretId: "sec-1", command: "echo");
+    expect((await service.list()).secrets.every((secret) => secret.lastUsedAt == null), isTrue);
+
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await pumpEventQueue();
+
+    final used = {for (final secret in (await service.list()).secrets) secret.id: secret.lastUsedAt != null};
+    expect(used, {"sec-1": true, "sec-2": false});
   });
 
   test("a command with characters that could hide part of it is refused", () async {
@@ -258,11 +282,13 @@ void main() {
     final gatedSecrets = SecretService(
       ephemeral: EphemeralSecretRepository(),
       persistent: persistent,
+      agents: agents,
       random: Random(0),
     );
     addTearDown(gatedSecrets.dispose);
     await persistent.save(
       secret: StoredSecret(
+        note: null,
         id: "sec-p",
         value: const SecretKeyValue(key: _key),
         title: "API key",
@@ -414,6 +440,7 @@ void main() {
   test("forgetting a shared secret tells the other session its waiting run was cancelled", () async {
     await secrets.save(
       secret: StoredSecret(
+        note: null,
         id: "sec-3",
         value: const SecretKeyValue(key: _key),
         title: "API key",
@@ -566,7 +593,7 @@ void main() {
     }) => tools.call(
       tool: SecretTool.saveSecretFromCommand.wireName,
       caller: _receiver,
-      arguments: {"command": command, "title": title, "retention": retention},
+      arguments: {"command": command, "name": title, "retention": retention},
     );
 
     /// Asks for a save, approves it and lets it run.
@@ -622,7 +649,7 @@ void main() {
       await pumpEventQueue();
 
       expect(savedSecret()?.alwaysAllowed, isFalse);
-      await call();
+      await call(title: "Prod token 2");
       expect(inbox.filed, hasLength(2), reason: "the next save asks again");
       expect(commands.folders, hasLength(1));
     });
@@ -754,10 +781,10 @@ void main() {
         ((command: "echo \u202Eabc", title: "Prod token"), "command holds"),
         ((command: "  ", title: "Prod token"), "command is empty"),
         ((command: "x" * (SecretRunService.maxCommandLength + 1), title: "Prod token"), "command is longer"),
-        ((command: "echo", title: "Prod\u200Btoken"), "title holds"),
-        ((command: "echo", title: "Prod\ntoken"), "title holds"),
-        ((command: "echo", title: " "), "title is empty"),
-        ((command: "echo", title: "t" * (SecretRunService.maxSecretTitleLength + 1)), "title is longer"),
+        ((command: "echo", title: "Prod\u200Btoken"), "name must be"),
+        ((command: "echo", title: "Prod\ntoken"), "name must be"),
+        ((command: "echo", title: " "), "name is empty"),
+        ((command: "echo", title: "t" * (maxSecretNameLength + 1)), "name is longer"),
       ]) {
         final result = await call(command: arguments.command, title: arguments.title);
         expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", startsWith(field)));
@@ -1043,6 +1070,7 @@ void main() {
         stderr: CapturedOutput(text: "", cut: false, malformed: false),
       );
       return await service.saveFromCommand(
+        note: null,
         caller: _receiver,
         command: "cat prod.env",
         title: "Prod token",

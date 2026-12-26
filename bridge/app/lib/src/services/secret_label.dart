@@ -1,0 +1,45 @@
+/// The most characters of a secret's name.
+const int maxSecretNameLength = 200;
+
+/// The most characters of a secret's note.
+const int maxSecretNoteLength = 1000;
+
+/// Why a secret's name or note was refused.
+enum SecretLabelProblem() {
+  emptyName,
+  nameTooLong,
+
+  /// The name holds control, bidi or zero-width characters, a tab or a
+  /// newline, which could mislead the user who approves runs by it.
+  hiddenCharactersInName,
+  noteTooLong,
+  hiddenCharactersInNote,
+
+  /// Another secret of the profile has the name, and the user tells secrets
+  /// apart by it when approving runs.
+  nameTaken,
+}
+
+class const SecretLabelRefusedException({required final SecretLabelProblem problem}) implements Exception;
+
+/// Controls but tab and newline, bidi controls and zero-width characters.
+final RegExp _hiddenCharacters = RegExp(
+  "[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]",
+);
+
+/// Whether [text] holds a character that could hide part of it from the user
+/// reading it on an approval card.
+bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
+
+/// What is wrong with a secret's [name] or [note]; null when both are fine.
+SecretLabelProblem? secretLabelProblem({required String name, required String? note}) {
+  if (name.trim().isEmpty) return SecretLabelProblem.emptyName;
+  if (name.length > maxSecretNameLength) return SecretLabelProblem.nameTooLong;
+  if (hasHiddenCharacters(text: name) || name.contains(RegExp("[\t\n]"))) {
+    return SecretLabelProblem.hiddenCharactersInName;
+  }
+  if (note == null) return null;
+  if (note.length > maxSecretNoteLength) return SecretLabelProblem.noteTooLong;
+  if (hasHiddenCharacters(text: note)) return SecretLabelProblem.hiddenCharactersInNote;
+  return null;
+}

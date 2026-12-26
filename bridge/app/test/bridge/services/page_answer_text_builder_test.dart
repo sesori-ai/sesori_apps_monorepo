@@ -53,7 +53,12 @@ final _token = _question(
   id: "token",
   title: "API token",
   body: "Paste the deploy token.",
-  kind: const PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.persistent),
+  kind: const PageQuestionKind.secret(
+    name: null,
+    note: null,
+    form: PageSecretForm.key,
+    retention: PageSecretRetention.persistent,
+  ),
 );
 
 void main() {

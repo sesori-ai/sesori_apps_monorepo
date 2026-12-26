@@ -33,6 +33,13 @@ class PersistentSecretDao({required AppDatabase database})
     );
   }
 
+  /// Sets only the name and note of the secret [id].
+  Future<void> setLabel({required String id, required String title, required String? note}) async {
+    await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
+      PersistentSecretsTableCompanion(title: Value(title), note: Value(note)),
+    );
+  }
+
   /// Sets only the sessions that may use the secret [id].
   Future<void> setReceivers({required String id, required Set<String> receiverSessionIds}) async {
     await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(

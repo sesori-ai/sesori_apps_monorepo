@@ -11,12 +11,16 @@ import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/get_secrets_handler.dart";
 import "package:sesori_bridge/src/routing/remove_secret_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/routing/set_secret_always_allowed_handler.dart";
+import "package:sesori_bridge/src/routing/update_secret_handler.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
+import "package:sesori_tool_interface/sesori_tool_interface.dart"
+    show SesoriToolCaller, SesoriToolFailure, SesoriToolResult, SesoriToolSuccess;
 import "package:test/test.dart";
 
 import "../../helpers/secret_test_support.dart";
@@ -40,6 +44,7 @@ void main() {
     required DateTime receivedAt,
   }) => secrets.save(
     secret: StoredSecret(
+      note: null,
       id: id,
       value: value,
       title: "Title $id",
@@ -54,10 +59,10 @@ void main() {
   setUp(() async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    secrets = await loadTestSecrets(database: database);
+    agents = _FakeAgents();
+    secrets = await loadTestSecrets(database: database, agents: agents);
     inbox = _FakeInbox();
     notices = _FakeNotices();
-    agents = _FakeAgents();
     runs = SecretRunService(
       secrets: secrets.service,
       commands: _NoCommands(),
@@ -183,11 +188,186 @@ void main() {
       expect(secrets.service.find(id: "sec-missing"), isNull);
     });
   });
+
+  group("POST /secrets/update", () {
+    Future<RelayResponse> update({required String secretId, required String title, required String? note}) =>
+        UpdateSecretHandler(runs: runs).routeForTest(
+          makeRequest(
+            "POST",
+            "/secrets/update",
+            body: jsonEncode(UpdateSecretRequest(secretId: secretId, title: title, note: note)),
+          ),
+        );
+
+    test("sets the name and note, which the list then shows", () async {
+      expect((await update(secretId: "sec-old", title: "Prod API: acme", note: "For releases")).status, 200);
+      var shown = (await runs.list()).secrets.last;
+      expect((shown.title, shown.note), ("Prod API: acme", "For releases"));
+
+      expect((await update(secretId: "sec-old", title: "Prod API: acme", note: null)).status, 200);
+      shown = (await runs.list()).secrets.last;
+      expect(shown.note, isNull);
+    });
+
+    test("refuses an empty name and succeeds when the secret is already gone", () async {
+      expect((await update(secretId: "sec-old", title: " ", note: null)).status, 400);
+      expect(secrets.service.find(id: "sec-old")?.title, "Title sec-old");
+      expect((await update(secretId: "sec-missing", title: "Any", note: null)).status, 200);
+    });
+  });
+
+  group("list_secrets and update_secret", () {
+    Future<SesoriToolResult> call({
+      required SecretTool tool,
+      required String sessionId,
+      Map<String, Object?> arguments = const {},
+    }) => SecretToolGroup(runs: runs).call(
+      tool: tool.wireName,
+      caller: SesoriToolCaller(sessionId: sessionId),
+      arguments: arguments,
+    );
+    Matcher fails(String text) => isA<SesoriToolFailure>().having((result) => result.text, "text", contains(text));
+
+    setUp(() async {
+      agents.bySession
+        ..["ses-other"] = _agent(sessionId: "ses-other", role: SesoriAgentRole.agent, name: "Other")
+        ..["ses-sesori-2"] = _agent(
+          sessionId: "ses-sesori-2",
+          role: SesoriAgentRole.orchestrator,
+          name: "Sesori",
+          profileId: "profile-2",
+        );
+      await save(
+        id: "sec-other",
+        value: const SecretKeyValue(key: _key),
+        receivers: {"ses-other"},
+        receivedAt: DateTime.utc(2026, 1, 1, 13),
+      );
+    });
+
+    test("an agent sees its own secrets, Sesori those of its profile's agents, and nobody a value", () async {
+      final expected = {
+        "ses-builder": ["sec-old"],
+        "ses-sesori": ["sec-other", "sec-new", "sec-old"],
+        "ses-sesori-2": <String>[],
+      };
+      for (final MapEntry(key: sessionId, value: ids) in expected.entries) {
+        final result = await call(tool: SecretTool.listSecrets, sessionId: sessionId);
+        final text = switch (result) {
+          SesoriToolSuccess(:final text) => text,
+          SesoriToolFailure(:final text) => fail(text),
+        };
+        expect(RegExp("id: ([a-z-]+)").allMatches(text).map((match) => match.group(1)), ids, reason: sessionId);
+        expect(text, allOf(isNot(contains(_key)), isNot(contains(_password))));
+        if (sessionId != "ses-sesori") continue;
+        expect(text, contains("(id: sec-new, login, in SESORI_USERNAME and SESORI_PASSWORD, "));
+        expect(text, contains("(id: sec-old, key, in SESORI_SECRET, "));
+      }
+    });
+
+    test("a secret whose store is locked is listed as such, not left out", () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final storage = FakeOsSecretStorageApi(available: true);
+      await (await loadTestSecrets(database: database, storage: storage, agents: agents)).save(
+        secret: StoredSecret(
+          note: null,
+          id: "sec-locked",
+          value: const SecretKeyValue(key: _key),
+          title: "GitHub token: acme",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"ses-builder"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+      storage.available = false;
+      final locked = SecretRunService(
+        secrets: (await loadTestSecrets(database: database, storage: storage, agents: agents)).service,
+        commands: _NoCommands(),
+        inbox: inbox,
+        agents: agents,
+        sessions: _FakeSessions(),
+        notices: notices,
+      );
+      addTearDown(locked.dispose);
+      Future<SesoriToolResult> list(String sessionId) => SecretToolGroup(runs: locked).call(
+        tool: SecretTool.listSecrets.wireName,
+        caller: SesoriToolCaller(sessionId: sessionId),
+        arguments: const {},
+      );
+
+      expect(
+        await list("ses-builder"),
+        isA<SesoriToolSuccess>().having(
+          (r) => r.text,
+          "text",
+          allOf(contains("id: sec-locked"), contains("wasn't available")),
+        ),
+      );
+      expect(await list("ses-other"), isA<SesoriToolSuccess>().having((r) => r.text, "text", "No secrets."));
+    });
+
+    test("changes what is given and keeps the rest", () async {
+      Future<(String?, String?)> after(Map<String, Object?> change) async {
+        final result = await call(
+          tool: SecretTool.updateSecret,
+          sessionId: "ses-builder",
+          arguments: {"secret_id": "sec-old", ...change},
+        );
+        expect(result, isA<SesoriToolSuccess>());
+        final secret = secrets.service.find(id: "sec-old");
+        return (secret?.title, secret?.note);
+      }
+
+      expect(await after({"note": "For releases"}), ("Title sec-old", "For releases"));
+      expect(await after({"name": "Prod API: acme"}), ("Prod API: acme", "For releases"));
+      expect(await after({"name": "", "note": "none"}), ("Prod API: acme", null));
+    });
+
+    test("an agent can't touch another's secret or give one the name of another", () async {
+      Future<SesoriToolResult> rename({required String sessionId, required String name}) => call(
+        tool: SecretTool.updateSecret,
+        sessionId: sessionId,
+        arguments: {"secret_id": "sec-old", "name": name},
+      );
+
+      expect(await rename(sessionId: "ses-other", name: "Mine"), fails("No secret of that id"));
+      expect(await rename(sessionId: "ses-sesori-2", name: "Mine"), fails("No secret of that id"));
+      expect(await rename(sessionId: "ses-builder", name: " title  SEC-new"), fails("already has the name"));
+      expect(
+        await call(
+          tool: SecretTool.saveSecretFromCommand,
+          sessionId: "ses-builder",
+          arguments: {"command": "echo", "name": "title sec-new", "retention": "ephemeral"},
+        ),
+        fails("already has the name"),
+      );
+      expect(await rename(sessionId: "ses-builder", name: "Prod\u200Bkey"), fails("name must be one line"));
+      expect(secrets.service.find(id: "sec-old")?.title, "Title sec-old");
+      expect(await rename(sessionId: "ses-sesori", name: "Prod API"), isA<SesoriToolSuccess>());
+
+      // Another profile's name isn't taken, so a refusal never tells of it.
+      await save(
+        id: "sec-foreign",
+        value: const SecretKeyValue(key: _key),
+        receivers: {"ses-sesori-2"},
+        receivedAt: DateTime.utc(2026),
+      );
+      expect(await rename(sessionId: "ses-sesori", name: "Title sec-foreign"), isA<SesoriToolSuccess>());
+    });
+  });
 }
 
-SesoriAgent _agent({required String sessionId, required SesoriAgentRole role, required String name}) => SesoriAgent(
+SesoriAgent _agent({
+  required String sessionId,
+  required SesoriAgentRole role,
+  required String name,
+  String profileId = "profile-1",
+}) => SesoriAgent(
   id: "agent-$sessionId",
-  profileId: "profile-1",
+  profileId: profileId,
   role: role,
   name: name,
   label: null,

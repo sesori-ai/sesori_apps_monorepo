@@ -15156,8 +15156,11 @@ mixin $PersistentSecretsTableTableToColumns
     implements Insertable<PersistentSecretDto> {
   String get id;
 
-  /// The title of the question that asked for it.
+  /// Its name, as the user sees it.
   String get title;
+
+  /// What it is for; null when neither the agent nor the user wrote it.
+  String? get note;
 
   /// The [PageSecretForm] name.
   String get form;
@@ -15176,6 +15179,9 @@ mixin $PersistentSecretsTableTableToColumns
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['title'] = Variable<String>(title);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
     map['form'] = Variable<String>(form);
     {
       map['receiver_session_ids'] = Variable<String>(
@@ -15216,6 +15222,15 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _formMeta = const VerificationMeta('form');
   @override
@@ -15278,6 +15293,7 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
   List<GeneratedColumn> get $columns => [
     id,
     title,
+    note,
     form,
     receiverSessionIds,
     receivedAt,
@@ -15308,6 +15324,12 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
       );
     } else if (isInserting) {
       context.missing(_titleMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
     }
     if (data.containsKey('form')) {
       context.handle(
@@ -15362,6 +15384,10 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
       form: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}form'],
@@ -15405,9 +15431,13 @@ class PersistentSecretDto extends DataClass
   @override
   final String id;
 
-  /// The title of the question that asked for it.
+  /// Its name, as the user sees it.
   @override
   final String title;
+
+  /// What it is for; null when neither the agent nor the user wrote it.
+  @override
+  final String? note;
 
   /// The [PageSecretForm] name.
   @override
@@ -15429,6 +15459,7 @@ class PersistentSecretDto extends DataClass
   const PersistentSecretDto({
     required this.id,
     required this.title,
+    this.note,
     required this.form,
     required this.receiverSessionIds,
     required this.receivedAt,
@@ -15439,6 +15470,7 @@ class PersistentSecretDto extends DataClass
     return PersistentSecretsTableCompanion(
       id: Value(id),
       title: Value(title),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       form: Value(form),
       receiverSessionIds: Value(receiverSessionIds),
       receivedAt: Value(receivedAt),
@@ -15457,6 +15489,7 @@ class PersistentSecretDto extends DataClass
     return PersistentSecretDto(
       id: serializer.fromJson<String>(json['id']),
       title: serializer.fromJson<String>(json['title']),
+      note: serializer.fromJson<String?>(json['note']),
       form: serializer.fromJson<String>(json['form']),
       receiverSessionIds: serializer.fromJson<Set<String>>(
         json['receiverSessionIds'],
@@ -15472,6 +15505,7 @@ class PersistentSecretDto extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'title': serializer.toJson<String>(title),
+      'note': serializer.toJson<String?>(note),
       'form': serializer.toJson<String>(form),
       'receiverSessionIds': serializer.toJson<Set<String>>(receiverSessionIds),
       'receivedAt': serializer.toJson<int>(receivedAt),
@@ -15483,6 +15517,7 @@ class PersistentSecretDto extends DataClass
   PersistentSecretDto copyWith({
     String? id,
     String? title,
+    Value<String?> note = const Value.absent(),
     String? form,
     Set<String>? receiverSessionIds,
     int? receivedAt,
@@ -15491,6 +15526,7 @@ class PersistentSecretDto extends DataClass
   }) => PersistentSecretDto(
     id: id ?? this.id,
     title: title ?? this.title,
+    note: note.present ? note.value : this.note,
     form: form ?? this.form,
     receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
     receivedAt: receivedAt ?? this.receivedAt,
@@ -15501,6 +15537,7 @@ class PersistentSecretDto extends DataClass
     return PersistentSecretDto(
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
+      note: data.note.present ? data.note.value : this.note,
       form: data.form.present ? data.form.value : this.form,
       receiverSessionIds: data.receiverSessionIds.present
           ? data.receiverSessionIds.value
@@ -15522,6 +15559,7 @@ class PersistentSecretDto extends DataClass
     return (StringBuffer('PersistentSecretDto(')
           ..write('id: $id, ')
           ..write('title: $title, ')
+          ..write('note: $note, ')
           ..write('form: $form, ')
           ..write('receiverSessionIds: $receiverSessionIds, ')
           ..write('receivedAt: $receivedAt, ')
@@ -15535,6 +15573,7 @@ class PersistentSecretDto extends DataClass
   int get hashCode => Object.hash(
     id,
     title,
+    note,
     form,
     receiverSessionIds,
     receivedAt,
@@ -15547,6 +15586,7 @@ class PersistentSecretDto extends DataClass
       (other is PersistentSecretDto &&
           other.id == this.id &&
           other.title == this.title &&
+          other.note == this.note &&
           other.form == this.form &&
           other.receiverSessionIds == this.receiverSessionIds &&
           other.receivedAt == this.receivedAt &&
@@ -15558,6 +15598,7 @@ class PersistentSecretsTableCompanion
     extends UpdateCompanion<PersistentSecretDto> {
   final Value<String> id;
   final Value<String> title;
+  final Value<String?> note;
   final Value<String> form;
   final Value<Set<String>> receiverSessionIds;
   final Value<int> receivedAt;
@@ -15566,6 +15607,7 @@ class PersistentSecretsTableCompanion
   const PersistentSecretsTableCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
+    this.note = const Value.absent(),
     this.form = const Value.absent(),
     this.receiverSessionIds = const Value.absent(),
     this.receivedAt = const Value.absent(),
@@ -15575,6 +15617,7 @@ class PersistentSecretsTableCompanion
   PersistentSecretsTableCompanion.insert({
     required String id,
     required String title,
+    this.note = const Value.absent(),
     required String form,
     required Set<String> receiverSessionIds,
     required int receivedAt,
@@ -15589,6 +15632,7 @@ class PersistentSecretsTableCompanion
   static Insertable<PersistentSecretDto> custom({
     Expression<String>? id,
     Expression<String>? title,
+    Expression<String>? note,
     Expression<String>? form,
     Expression<String>? receiverSessionIds,
     Expression<int>? receivedAt,
@@ -15598,6 +15642,7 @@ class PersistentSecretsTableCompanion
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (title != null) 'title': title,
+      if (note != null) 'note': note,
       if (form != null) 'form': form,
       if (receiverSessionIds != null)
         'receiver_session_ids': receiverSessionIds,
@@ -15610,6 +15655,7 @@ class PersistentSecretsTableCompanion
   PersistentSecretsTableCompanion copyWith({
     Value<String>? id,
     Value<String>? title,
+    Value<String?>? note,
     Value<String>? form,
     Value<Set<String>>? receiverSessionIds,
     Value<int>? receivedAt,
@@ -15619,6 +15665,7 @@ class PersistentSecretsTableCompanion
     return PersistentSecretsTableCompanion(
       id: id ?? this.id,
       title: title ?? this.title,
+      note: note ?? this.note,
       form: form ?? this.form,
       receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
       receivedAt: receivedAt ?? this.receivedAt,
@@ -15635,6 +15682,9 @@ class PersistentSecretsTableCompanion
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
     }
     if (form.present) {
       map['form'] = Variable<String>(form.value);
@@ -15663,6 +15713,7 @@ class PersistentSecretsTableCompanion
     return (StringBuffer('PersistentSecretsTableCompanion(')
           ..write('id: $id, ')
           ..write('title: $title, ')
+          ..write('note: $note, ')
           ..write('form: $form, ')
           ..write('receiverSessionIds: $receiverSessionIds, ')
           ..write('receivedAt: $receivedAt, ')
@@ -29405,6 +29456,7 @@ typedef $$PersistentSecretsTableTableCreateCompanionBuilder =
     PersistentSecretsTableCompanion Function({
       required String id,
       required String title,
+      Value<String?> note,
       required String form,
       required Set<String> receiverSessionIds,
       required int receivedAt,
@@ -29415,6 +29467,7 @@ typedef $$PersistentSecretsTableTableUpdateCompanionBuilder =
     PersistentSecretsTableCompanion Function({
       Value<String> id,
       Value<String> title,
+      Value<String?> note,
       Value<String> form,
       Value<Set<String>> receiverSessionIds,
       Value<int> receivedAt,
@@ -29438,6 +29491,11 @@ class $$PersistentSecretsTableTableFilterComposer
 
   ColumnFilters<String> get title => $composableBuilder(
     column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -29487,6 +29545,11 @@ class $$PersistentSecretsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get form => $composableBuilder(
     column: $table.form,
     builder: (column) => ColumnOrderings(column),
@@ -29527,6 +29590,9 @@ class $$PersistentSecretsTableTableAnnotationComposer
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
   GeneratedColumn<String> get form =>
       $composableBuilder(column: $table.form, builder: (column) => column);
@@ -29601,6 +29667,7 @@ class $$PersistentSecretsTableTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> title = const Value.absent(),
+                Value<String?> note = const Value.absent(),
                 Value<String> form = const Value.absent(),
                 Value<Set<String>> receiverSessionIds = const Value.absent(),
                 Value<int> receivedAt = const Value.absent(),
@@ -29609,6 +29676,7 @@ class $$PersistentSecretsTableTableTableManager
               }) => PersistentSecretsTableCompanion(
                 id: id,
                 title: title,
+                note: note,
                 form: form,
                 receiverSessionIds: receiverSessionIds,
                 receivedAt: receivedAt,
@@ -29619,6 +29687,7 @@ class $$PersistentSecretsTableTableTableManager
               ({
                 required String id,
                 required String title,
+                Value<String?> note = const Value.absent(),
                 required String form,
                 required Set<String> receiverSessionIds,
                 required int receivedAt,
@@ -29627,6 +29696,7 @@ class $$PersistentSecretsTableTableTableManager
               }) => PersistentSecretsTableCompanion.insert(
                 id: id,
                 title: title,
+                note: note,
                 form: form,
                 receiverSessionIds: receiverSessionIds,
                 receivedAt: receivedAt,

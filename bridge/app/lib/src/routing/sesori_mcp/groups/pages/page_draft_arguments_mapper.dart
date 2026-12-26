@@ -5,6 +5,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
 import "../../../../services/page_draft_service.dart";
 import "../../../../services/secret_run_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
+import "../secrets/secret_label_texts.dart";
 
 /// Page tool arguments as [PageDraftService] takes them, and its problems
 /// as tool results, for every tool that takes a page.
@@ -68,6 +69,8 @@ class const PageDraftArgumentsMapper() {
       PageTooManyOptions(:final questionId) =>
         "Question $questionId has more than ${PageDraftService.maxOptions} options.",
       PageDuplicateQuestionId(:final questionId) => "Two questions have the id $questionId.",
+      PageSecretLabelRejected(:final questionId, :final problem) =>
+        "Question $questionId: ${secretLabelProblemText(problem: problem, nameField: "secret_name", noteField: "secret_note")}",
       PagePersistentSecretUnavailable(:final questionId) =>
         "Question $questionId asks for a persistent secret, but this computer can't keep secrets past a day. "
             "Ask with retention ephemeral (kept 1 day in memory, lost when the bridge restarts) and store the secret "
@@ -128,6 +131,12 @@ class const PageDraftArgumentsMapper() {
             PageSecretRetentionArgument.persistent => PageSecretRetention.persistent,
             null => throw InvalidToolArguments(reason: "$field.secret_retention is required when its kind is secret."),
           },
+          name:
+              optionalToolText(value: question.secretName) ??
+              (throw InvalidToolArguments(
+                reason: "$field.secret_name is required when its kind is secret. $secretNameAdvice",
+              )),
+          note: optionalToolText(value: question.secretNote),
         ),
         PageQuestionKindArgument.single || PageQuestionKindArgument.multiple when options.isEmpty =>
           throw InvalidToolArguments(reason: "$field.options is required when its kind is ${question.kind.name}."),
