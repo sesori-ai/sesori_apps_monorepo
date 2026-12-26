@@ -259,7 +259,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
       ),
     );
     try {
-      await repository.discoverCatalog(cwd: io.Directory.systemTemp.path, timeout: _connectBudget);
+      await repository.discoverCatalog(cwd: io.Directory.current.path, timeout: _connectBudget);
     } on Object catch (error, stackTrace) {
       Log.w("[grok] setup could not talk to Grok Build $runtimeVersion", error, stackTrace);
       return PluginSetupUnknown.versioned(
