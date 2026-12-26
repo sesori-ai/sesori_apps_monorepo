@@ -714,6 +714,19 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets("the computer button says so when the computers did not load", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.loaded(projects: []));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(const Key("home-computer")));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Couldn't load your computers."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets("the connect screen names the account by its email and provider", (tester) async {
     await launch(tester);
     projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false));
