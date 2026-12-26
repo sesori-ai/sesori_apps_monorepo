@@ -230,9 +230,7 @@ Every integration ships enabled by default — pick your assistant when you star
   permission requests remain available on connected clients.
 - **Models and reasoning:** selectable model IDs and reasoning effort values come
   directly from Grok and are sent back unchanged before a turn.
-- **Content:** initial support accepts text and embedded context. Grok does not
-  currently advertise image prompt support through ACP, so image attachments
-  are unavailable for this harness.
+- **Content:** accepts text, embedded context and images.
 - **Sessions and deletion:** persisted Grok sessions can be imported and
   continued. Deleting one from Sesori closes the live session and removes
   Sesori's catalog/transcript, but the upstream row remains in Grok storage
