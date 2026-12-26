@@ -128,6 +128,10 @@ void main() {
 
     test("decodes the percent escapes Markdown puts in a link's path", () {
       expect(
+        _parse("docs/My%20notes/caf%C3%A9.md:4"),
+        const FileReference(absolutePath: "/work/repo/docs/My notes/café.md", line: 4),
+      );
+      expect(
         parseAbsoluteFileReference(raw: "/Users/me/My%20Demo.mp4"),
         const FileReference(absolutePath: "/Users/me/My Demo.mp4", line: null),
       );

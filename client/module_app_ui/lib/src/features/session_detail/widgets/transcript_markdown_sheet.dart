@@ -2,6 +2,7 @@ import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/defer_until_route_open.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../session_detail_presentation_scope.dart";
@@ -52,6 +53,7 @@ class const TranscriptSheetMarkdown({
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
       onTapLink: onTapLink,
+      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
       styleSheet: buildSessionMarkdownStyleSheet(
         prego: prego,
         paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),

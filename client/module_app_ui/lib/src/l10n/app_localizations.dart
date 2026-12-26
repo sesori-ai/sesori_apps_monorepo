@@ -5644,6 +5644,18 @@ abstract class AppLocalizations {
   /// **'auto'**
   String get sessionDetailCompactionAuto;
 
+  /// First item of the right-click or long-press menu opened on a web link in agent-written text; copies the link's full address.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get chatLinkCopyLink;
+
+  /// First item of the right-click or long-press menu opened on a file link in agent-written text; copies the file's path.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get chatLinkCopyPath;
+
   /// No description provided for @sessionDetailCopy.
   ///
   /// In en, this message translates to:

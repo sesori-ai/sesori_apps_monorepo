@@ -49,6 +49,8 @@ String recognizedFileName({required String path}) => path.split(_separator).last
 /// Recognises [raw] as a path to a file: a local `file://` URI, an absolute
 /// POSIX or Windows path, or a relative path, each containing a separator and
 /// ending in a file extension, with an optional `:line` or `:line:col` suffix.
+/// Markdown percent-encodes a link's spaces and non-ASCII letters, so the
+/// returned path is decoded.
 /// Returns `null` for anything else, including a URL (`https://…` or a
 /// schemeless host such as `i.redd.it/a.jpg`).
 RecognizedFilePath? recognizeFilePath({required String raw}) {
@@ -67,7 +69,7 @@ RecognizedFilePath? recognizeFilePath({required String raw}) {
   if (match == null) return null;
   final encoded = match.group(1);
   if (encoded == null || !encoded.contains(_separator) || _excluded.hasMatch(encoded)) return null;
-  final path = isUri ? Uri.decodeComponent(encoded) : encoded;
+  final path = isUri ? Uri.decodeComponent(encoded) : _decodePercents(raw: encoded);
   if (!_extension.hasMatch(recognizedFileName(path: path))) return null;
   if (_isSchemelessUrl(path: path)) return null;
   final lineText = match.group(2);
@@ -107,13 +109,11 @@ bool looksLikeFileReference({required String raw}) => recognizeFilePath(raw: raw
 
 /// Parses [raw] as a [FileReference] when it names an absolute path, for a
 /// Markdown link with no session directory to resolve a relative path
-/// against. Markdown percent-encodes a link's spaces and non-ASCII letters,
-/// so a plain path is decoded first; a `file://` URI decodes itself. Returns
-/// `null` when [raw] is not a file reference or is relative.
+/// against. Returns `null` when [raw] is not a file reference or is relative.
 FileReference? parseAbsoluteFileReference({required String raw}) {
   final recognized = recognizeFilePath(raw: raw);
   if (recognized == null) return null;
-  final path = raw.trim().toLowerCase().startsWith("file://") ? recognized.path : _decodePercents(raw: recognized.path);
+  final path = recognized.path;
   final context = _pathContextFor(path: path);
   if (!context.isAbsolute(path)) return null;
   return FileReference(absolutePath: context.normalize(path), line: recognized.line);

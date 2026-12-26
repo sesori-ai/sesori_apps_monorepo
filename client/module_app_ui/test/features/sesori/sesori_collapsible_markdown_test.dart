@@ -3,15 +3,23 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/sesori/sesori_agent_parts.dart";
 import "package:sesori_app_ui/src/features/sesori/sesori_collapsible_markdown.dart";
+import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:theme_prego/module_prego.dart";
 
-Widget _app({required String data}) => MaterialApp(
+Widget _app({required String data, void Function(Uri url)? onOpened}) => MaterialApp(
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
     body: SingleChildScrollView(
-      child: SesoriCollapsibleMarkdown(data: data, fadeColor: Colors.white),
+      child: SesoriCollapsibleMarkdown(
+        data: data,
+        fadeColor: Colors.white,
+        openExternalLink: ({required url, required mode}) async {
+          onOpened?.call(url);
+          return true;
+        },
+      ),
     ),
   ),
 );
@@ -78,4 +86,15 @@ void main() {
       expect(Focus.of(tester.element(find.text("Show all"))).canRequestFocus, isFalse);
     });
   }
+
+  testWidgets("a tap on a link opens its address", (tester) async {
+    final opened = <Uri>[];
+    await tester.pumpWidget(_app(data: "Read [the guide](https://example.com/guide) first.", onOpened: opened.add));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(ChatLink));
+    await tester.pumpAndSettle();
+
+    expect(opened, [Uri.parse("https://example.com/guide")]);
+  });
 }
