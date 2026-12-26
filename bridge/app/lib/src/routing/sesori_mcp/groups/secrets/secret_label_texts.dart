@@ -24,7 +24,8 @@ String secretLabelProblemText({
   SecretLabelProblem.hiddenCharactersInName => "$nameField must be one line of visible characters.",
   SecretLabelProblem.nameTaken =>
     "Another secret already has the $nameField you gave. The user tells secrets apart by it when approving runs, so "
-        "say what is different about this one.",
+        "say what is different about this one. If the other secret is your own (list_secrets shows its id), you can "
+        "instead rename that one first with update_secret.",
   SecretLabelProblem.noteTooLong => "$noteField is longer than $maxSecretNoteLength characters.",
   SecretLabelProblem.hiddenCharactersInNote => SecretToolGroup.hiddenCharactersText(field: noteField),
 };
