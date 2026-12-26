@@ -447,7 +447,14 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, isA<PluginSetupAuthenticationRequired>());
+      expect(
+        result,
+        isA<PluginSetupAuthenticationRequired>().having(
+          (setup) => setup.actionHint,
+          "actionHint",
+          contains('`"cursor-agent" login`'),
+        ),
+      );
       expect(result.runtimeVersion, "2026.09.23");
       expect(processes.spawnedArguments, [
         const ["--version"],

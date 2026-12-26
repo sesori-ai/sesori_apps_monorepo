@@ -159,6 +159,54 @@ void main() {
       await pump();
     }
 
+    group("a missing sign-in names the exact command", () {
+      const command = '`"/Users/a b/cursor-agent" login`';
+      late CursorPlugin installed;
+
+      setUp(() {
+        installed = CursorPlugin(
+          binaryPath: "/Users/a b/cursor-agent",
+          sesoriMcp: null,
+          launchDirectory: "/repo",
+          apiEndpoint: null,
+          processFactory: (_) async => fake,
+          sessionCleanupService: sessionCleanupService,
+          workspaceTrust: workspaceTrust,
+        );
+      });
+
+      tearDown(() => installed.dispose());
+
+      test("when Cursor refuses the saved login", () async {
+        final connecting = installed.ensureConnected();
+        await respond("initialize", {
+          "protocolVersion": 1,
+          "agentCapabilities": <String, dynamic>{},
+          "authMethods": [
+            {"id": "cursor_login", "name": "Cursor Login"},
+          ],
+        });
+        final authenticate = await waitForFrame("authenticate");
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": authenticate["id"],
+          "error": {"code": -32603, "message": "Internal error"},
+        });
+
+        expect(await connecting, isFalse);
+        expect(installed.authenticationFailureActionHint, contains(command));
+      });
+
+      test("when Cursor waits for its own browser sign-in, but not for another timeout", () {
+        expect(
+          installed.mapInitializationFailure(error: AcpAuthenticationTimeoutException("unanswered")),
+          isA<PluginAuthenticationRequiredException>().having((e) => e.actionHint, "actionHint", contains(command)),
+        );
+        final other = TimeoutException("initialize");
+        expect(installed.mapInitializationFailure(error: other), same(other));
+      });
+    });
+
     test("trusts the project folder before session/new", () async {
       final connecting = plugin.ensureConnected();
       await respond("initialize", const {

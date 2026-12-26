@@ -168,6 +168,24 @@ void main() {
       await authenticating;
     });
 
+    test("an unanswered authenticate is told apart from other timeouts", () async {
+      await expectLater(
+        api.authenticate(
+          initializeResult: AcpInitializeResult.fromJson(
+            initializeResult(
+              authMethods: [
+                {"id": "login", "name": "Login"},
+              ],
+            ),
+          ),
+          authMethodId: "login",
+          authMethodAllowlist: null,
+          timeout: const Duration(milliseconds: 20),
+        ),
+        throwsA(isA<AcpAuthenticationTimeoutException>()),
+      );
+    });
+
     test("picks the first non-terminal auth method when none is configured", () async {
       final initializing = api.initialize(
         clientIdentity: acpDefaultClientIdentity,

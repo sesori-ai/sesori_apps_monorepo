@@ -151,6 +151,23 @@ class CursorPlugin._({
   @override
   String? get authMethodId => CursorBinary.acpAuthMethodId;
 
+  /// A signed-out Cursor doesn't refuse `authenticate`: it opens its sign-in
+  /// in the browser and waits, so an unanswered one also needs a sign-in.
+  @override
+  Object mapInitializationFailure({required Object error}) => switch (error) {
+    PluginAuthenticationRequiredException() || AcpAuthenticationTimeoutException() => _signInRequired(cause: error),
+    _ => error,
+  };
+
+  PluginAuthenticationRequiredException _signInRequired({required Object cause}) =>
+      PluginAuthenticationRequiredException(
+        operation: AcpMethods.authenticate,
+        actionHint: CursorBinary.loginActionHint(binaryPath: launchSpec.command),
+        recovery: PluginAuthenticationRecovery.login,
+        message: "Cursor is not signed in",
+        cause: cause,
+      );
+
   /// Cursor caches Anthropic models for 5 minutes. Its other models cache
   /// for 30 minutes or longer, which Sesori treats as unknown.
   @override
