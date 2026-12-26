@@ -54,7 +54,7 @@ An always-on window never quits, so a ready update is also offered in the main w
 **Restart to update** button (brand-coloured icon and label) on the title line, after the
 computer button and Settings, on every page. Its tooltip names the version as the Settings row
 does, and page toolbars keep clear of it. It runs the same restart to update as the Settings
-row: Sesori, mid-turn agents and agents with open work get a restart notice that continues their
+row: Sesori and its agents, when mid-turn or with open work, get a restart notice that continues their
 work, and paused agents stay paused. While another action
 locks the controls (bridge turning on or off, sign-out, launch at login change, quitting) it
 greys out, and a tap shows the reason in its tooltip instead of restarting. The Settings row
