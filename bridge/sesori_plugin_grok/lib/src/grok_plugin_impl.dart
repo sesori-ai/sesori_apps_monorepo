@@ -106,6 +106,11 @@ class GrokPlugin._({
   @override
   AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.partial;
 
+  /// Since 2.0 one Grok process owns an open session, so a second process may
+  /// not load it for its history.
+  @override
+  bool get replaysResidentHistoryOnLiveProcess => true;
+
   @override
   AcpScopedStopCapability get scopedStopCapability => AcpScopedStopCapability.perChildSnapshot;
 

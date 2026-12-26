@@ -354,6 +354,12 @@ class const CursorPluginDescriptor({
                   "${const CursorRuntimeManifest().minPathVersion.raw} or newer.",
               runtimeVersion: version.raw,
             ),
+            // Grok Build 2.0 took over the command: its version isn't a Cursor build.
+            ManagedRuntimeProbeRejected(outcome: RuntimeProbeUnrecognized()) => const PluginSetupUnknown(
+              actionHint:
+                  "The cursor-agent command on this computer isn't the Cursor CLI. If you switched to Grok Build, "
+                  "use Grok Build in Sesori, or run `cursor-agent update --channel cursor` to switch back.",
+            ),
             ManagedRuntimeProbeRejected() => const PluginSetupUnknown(
               actionHint: "The global Cursor CLI installation could not be verified. Check it locally and retry setup detection.",
             ),

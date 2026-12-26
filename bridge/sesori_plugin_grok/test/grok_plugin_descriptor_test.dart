@@ -42,7 +42,7 @@ void main() {
       expect(descriptor.supportsPromptAttachments, isTrue);
       expect(descriptor.replaysHistoryDuringTurn, isFalse);
       expect(GrokPluginDescriptor.minVersion, "1.0.5");
-      expect(GrokPluginDescriptor.targetVersion, "1.0.116");
+      expect(GrokPluginDescriptor.targetVersion, "2.0.25");
       expect(descriptor.options.single.name, GrokPluginDescriptor.binOption);
       expect(
         descriptor.managementCapabilities(config: config),
@@ -71,7 +71,7 @@ void main() {
             resultCode: 0,
           ),
         ],
-        servesHeadlessAcp: false,
+        servesHeadlessAcp: true,
       );
 
       final result = await const GrokPluginDescriptor().inspectSetup(
@@ -82,11 +82,42 @@ void main() {
       );
 
       expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.5"));
-      expect(processes.spawnedExecutables, ["grok", "grok"]);
+      expect(processes.spawnedExecutables, ["grok", "grok", "grok"]);
       expect(processes.spawnedArguments, [
         const ["--version"],
         const ["models"],
+        const ["--no-auto-update", "agent", "--no-leader", "stdio"],
       ]);
+      expect(processes.receivedAuthenticate, isFalse);
+    });
+
+    test("a runtime whose ACP the plugin cannot read never shows as ready", () async {
+      final result = await const GrokPluginDescriptor().inspectSetup(
+        config: config,
+        processes: _ProbeProcessService(
+          spawnError: null,
+          processSequence: [
+            _ProbeProcess.completed(
+              pid: 1,
+              stdoutBytes: utf8.encode("grok 9.0.0 (future)\n"),
+              stderrBytes: const [],
+              resultCode: 0,
+            ),
+            _ProbeProcess.completed(
+              pid: 2,
+              stdoutBytes: utf8.encode("You are logged in with grok.com.\n"),
+              stderrBytes: const [],
+              resultCode: 0,
+            ),
+          ],
+          servesHeadlessAcp: true,
+          acpMetadata: const {"agentVersion": "9.0.0"},
+        ),
+        environment: const {},
+        stateDirectory: stateDirectory,
+      );
+
+      expect(result, isA<PluginSetupUnknown>().having((s) => s.runtimeVersion, "runtimeVersion", "9.0.0"));
     });
 
     test("reports an unauthenticated runtime as authentication required", () async {
@@ -139,7 +170,7 @@ void main() {
               resultCode: 0,
             ),
           ],
-          servesHeadlessAcp: false,
+          servesHeadlessAcp: true,
         ),
         environment: const {},
         stateDirectory: stateDirectory,
@@ -507,6 +538,7 @@ class _ProbeProcessService({
   required final List<_ProbeProcess> processSequence,
   required final bool servesHeadlessAcp,
   final bool servesInteractiveAcp = false,
+  final Map<String, dynamic> acpMetadata = _grokMetadata,
 }) implements HostProcessService {
   int _nextProcess = 0;
   int _nextAcpPid = 100;
@@ -539,6 +571,7 @@ class _ProbeProcessService({
       final process = _AcpProcess(
         pid: _nextAcpPid++,
         headlessAuthentication: servesHeadlessAcp,
+        metadata: acpMetadata,
         onAuthenticate: () => receivedAuthenticate = true,
       );
       acpProcesses.add(process);
@@ -618,6 +651,7 @@ class _ProbeProcess.completed({
 class _AcpProcess({
   @override required final int pid,
   required final bool headlessAuthentication,
+  required final Map<String, dynamic> metadata,
   required final void Function() onAuthenticate,
 }) implements SpawnedProcess {
   this {
@@ -652,23 +686,7 @@ class _AcpProcess({
               else
                 {"id": "grok.com", "name": "Interactive login"},
             ],
-            "_meta": {
-              "grokShell": true,
-              "agentVersion": "1.0.5",
-              "modelState": {
-                "currentModelId": "synthetic:model",
-                "availableModels": [
-                  {
-                    "modelId": "synthetic:model",
-                    "name": "Synthetic model",
-                    "_meta": {
-                      "supportsReasoningEffort": false,
-                      "reasoningEfforts": <Object?>[],
-                    },
-                  },
-                ],
-              },
-            },
+            "_meta": metadata,
           },
         );
       case AcpMethods.authenticate:
@@ -717,3 +735,18 @@ class _InputSink({required final void Function(String line) onLine}) implements 
   @override
   Future<void> close() async {}
 }
+
+const Map<String, dynamic> _grokMetadata = {
+  "grokShell": true,
+  "agentVersion": "1.0.5",
+  "modelState": {
+    "currentModelId": "synthetic:model",
+    "availableModels": [
+      {
+        "modelId": "synthetic:model",
+        "name": "Synthetic model",
+        "_meta": {"supportsReasoningEffort": false, "reasoningEfforts": <Object?>[]},
+      },
+    ],
+  },
+};

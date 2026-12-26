@@ -414,6 +414,10 @@ void main() {
       expect(plugin.supportsFormElicitation, isFalse);
     });
 
+    test("replays a session's history on the process that holds it", () {
+      expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
+    });
+
     test("session activations load Sesori's skills as a per-session plugin", () {
       const skills = SesoriSkillBundle(pluginRoot: "/skills/claude-plugin", skillsRoot: "/skills/skills");
       expect(plugin.sessionActivationMeta(skills: skills), {
@@ -461,7 +465,7 @@ void main() {
         result: {
           ..._initializeResult,
           "authMethods": const <Object?>[],
-          "_meta": const {"grokShell": false, "modelState": _modelState},
+          "_meta": const {"modelState": _modelState},
         },
       );
 

@@ -12,18 +12,20 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
         stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../api/grok_acp_api.dart";
 import "../api/grok_session_store_api.dart";
 import "../grok_binary.dart";
 import "../grok_identity.dart";
 import "../grok_plugin_impl.dart";
+import "../repositories/grok_catalog_repository.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
 
 /// Direct-CLI descriptor for the user-installed Grok Build runtime.
 ///
-/// Sesori never installs Grok. Setup runs bounded `--version` and `grok models`
-/// probes; the ACP initialize handshake remains the authoritative
-/// authentication check.
+/// Sesori never installs Grok. Setup runs bounded `--version`, `grok models`
+/// and ACP initialize probes, so a release that speaks another protocol than
+/// this plugin never shows as ready.
 class const GrokPluginDescriptor() extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 20);
@@ -33,7 +35,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
   static const String minVersion = "1.0.5";
 
   /// Latest stable Grok Build release targeted by this plugin.
-  static const String targetVersion = "1.0.116";
+  static const String targetVersion = "2.0.25";
 
   static final SemanticVersion _minimumVersion = SemanticVersion.parse(value: minVersion);
 
@@ -224,11 +226,48 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
       );
     }
     final listing = "${result.stdout}\n${result.stderr}".toLowerCase();
-    if (!listing.contains("not authenticated")) return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
-    return PluginSetupAuthenticationRequired.versioned(
-      actionHint: "Run `grok login` on this machine, then retry setup detection.",
+    if (listing.contains("not authenticated")) {
+      return PluginSetupAuthenticationRequired.versioned(
+        actionHint: "Run `grok login` on this machine, then retry setup detection.",
+        runtimeVersion: runtimeVersion,
+      );
+    }
+    return await _inspectProtocol(
+      executablePath: executablePath,
+      processes: processes,
+      environment: environment,
       runtimeVersion: runtimeVersion,
     );
+  }
+
+  /// Checks that Grok answers ACP initialize the way this plugin reads it.
+  Future<PluginSetupStatus> _inspectProtocol({
+    required String executablePath,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String runtimeVersion,
+  }) async {
+    final repository = GrokCatalogRepository(
+      api: GrokAcpApi(
+        binaryPath: executablePath,
+        processFactory: hostProcessAcpFactory(
+          processes: processes,
+          environment: environment,
+          sharedHelperArguments: const <String>{},
+        ),
+        environment: environment,
+      ),
+    );
+    try {
+      await repository.discoverCatalog(cwd: io.Directory.systemTemp.path, timeout: _connectBudget);
+    } on Object catch (error, stackTrace) {
+      Log.w("[grok] setup could not talk to Grok Build $runtimeVersion", error, stackTrace);
+      return PluginSetupUnknown.versioned(
+        actionHint: "Sesori could not connect to this version of Grok Build. Update Sesori and Grok Build, then retry.",
+        runtimeVersion: runtimeVersion,
+      );
+    }
+    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
   }
 
   Future<_GrokRuntimeProbe> _probeRuntime({

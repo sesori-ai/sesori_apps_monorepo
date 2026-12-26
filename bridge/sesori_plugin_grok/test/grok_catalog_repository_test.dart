@@ -173,7 +173,8 @@ void main() {
     final empty = repository.mapInitializeResult(
       result: AcpInitializeResult.fromJson({
         "protocolVersion": 1,
-        "_meta": {"grokShell": true, "modelState": _emptyModelState},
+        // What Grok Build 2.0 sends.
+        "_meta": {"grokShell": false, "modelState": _emptyModelState},
       }),
     );
     expect(empty.models, isEmpty);
@@ -182,7 +183,7 @@ void main() {
       () => repository.mapInitializeResult(
         result: AcpInitializeResult.fromJson({
           "protocolVersion": 1,
-          "_meta": {"grokShell": false, "modelState": _emptyModelState},
+          "_meta": {"modelState": _emptyModelState},
         }),
       ),
       throwsStateError,
