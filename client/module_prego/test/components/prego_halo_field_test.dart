@@ -89,6 +89,38 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 
+  testWidgets("settles into the page colour of the theme it stands in", (tester) async {
+    for (final brightness in Brightness.values) {
+      for (final theme in [
+        buildPregoThemeData(brightness: brightness),
+        buildPregoDesktopThemeData(brightness: brightness),
+      ]) {
+        final boundary = GlobalKey();
+        await tester.pumpWidget(
+          Theme(
+            data: theme,
+            child: RepaintBoundary(
+              key: boundary,
+              child: const PregoHaloField(arrived: false, settled: true, presenceAt: null),
+            ),
+          ),
+        );
+        await pumpUntilPainted(tester);
+        final centre = await tester.runAsync(() async {
+          final image = await tester.renderObject<RenderRepaintBoundary>(find.byKey(boundary)).toImage();
+          final bytes = await image.toByteData();
+          final at = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
+          image.dispose();
+          return bytes?.buffer.asUint8List(at, 3).toList();
+        });
+        final page = theme.scaffoldBackgroundColor;
+        expect(centre, [
+          for (final channel in [page.r, page.g, page.b]) closeTo(channel * 255, 1),
+        ]);
+      }
+    }
+  });
+
   testWidgets("still dissolves into the next surface under reduced motion", (tester) async {
     await tester.pumpWidget(host(reduceMotion: true));
     await pumpUntilPainted(tester);
