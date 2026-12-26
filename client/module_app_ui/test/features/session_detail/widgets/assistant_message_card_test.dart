@@ -472,6 +472,7 @@ void main() {
           body: MarkdownMessageImage(
             uri: Uri.parse(uri),
             semanticLabel: "Remote image",
+            isStreaming: false,
           ),
         ),
       ),
@@ -502,14 +503,17 @@ void main() {
           body: MarkdownMessageImage(
             uri: oversizedUri,
             semanticLabel: "Oversized image",
+            isStreaming: false,
           ),
         ),
       ),
     );
 
     expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(TablerRegular.photo_off), findsOneWidget);
-    expect(find.byType(GestureDetector), findsNothing);
+    await tester.tap(find.byIcon(TablerRegular.photo_off));
+    await tester.pump();
+    expect(find.text("This link can't be opened"), findsOneWidget);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
   testWidgets("renders normalized assistant file attachments", (tester) async {

@@ -30,12 +30,16 @@ class const TextPartWidget({
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: MarkdownBody(
+        // Markdown builds again only for new text, and the last piece can come
+        // before the text counts as complete: pictures and code wait for that.
+        key: ValueKey(isStreaming),
         data: text,
         selectable: false,
         onTapLink: onTapLink,
         imageBuilder: (uri, title, alt) => MarkdownMessageImage(
           uri: uri,
           semanticLabel: alt,
+          isStreaming: isStreaming,
         ),
         styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
         blockSyntaxes: sessionMarkdownBlockSyntaxes,
@@ -56,6 +60,9 @@ class const MarkdownMessageImage({
   super.key,
   required final Uri uri,
   required final String? semanticLabel,
+
+  /// Whether the text around the picture is still being written.
+  required final bool isStreaming,
 }) extends StatefulWidget {
   @override
   State<MarkdownMessageImage> createState() => _MarkdownMessageImageState();
@@ -126,7 +133,9 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
   @override
   Widget build(BuildContext context) {
     final provider = _provider;
-    if (provider == null) return _FileImage(uri: widget.uri, semanticLabel: widget.semanticLabel);
+    if (provider == null) {
+      return _FileImage(uri: widget.uri, semanticLabel: widget.semanticLabel, isStreaming: widget.isStreaming);
+    }
     return _LoadedMarkdownImage(
       image: ViewOnlyMessageImage(provider: provider, originalUri: _originalUri),
       filename: _displayFilename,
@@ -145,7 +154,14 @@ ImageProvider _boundedImageProvider({required ImageProvider provider}) => Resize
 /// A picture linked by its path on the bridge's computer, read as a tap on a
 /// link to it would. Each time it scrolls into view it is read again, so a
 /// file replaced since then shows as it is now.
-class const _FileImage({required final Uri uri, required final String? semanticLabel}) extends StatelessWidget {
+///
+/// While the text is still being written, Markdown rebuilds the picture with
+/// almost every new piece of it, so the file is read once the text is complete.
+class const _FileImage({
+  required final Uri uri,
+  required final String? semanticLabel,
+  required final bool isStreaming,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final raw = uri.toString();
@@ -155,10 +171,21 @@ class const _FileImage({required final Uri uri, required final String? semanticL
     final reference = directory == null
         ? parseAbsoluteFileReference(raw: raw)
         : parseFileReference(raw: raw, sessionDirectory: directory);
-    if (reference == null) return const _ImageUnavailable();
+    final scope = SessionDetailPresentationScope.maybeRead(context);
+    if (reference == null || scope == null) {
+      return _UnavailableImage(
+        semanticLabel: semanticLabel,
+        onTap: () => showLinkCantOpen(context: context, reason: null),
+      );
+    }
+    // A video or a document shows in the preview only, so it isn't read here.
+    if (supportedRasterImageFormatForFileName(fileName: reference.fileName) == null) {
+      return _UnavailableFileImage(reference: reference, semanticLabel: semanticLabel);
+    }
+    if (isStreaming) return const _ImageSquare(child: null);
     return BlocProvider<FilePreviewCubit>(
       key: ValueKey(reference.absolutePath),
-      create: (_) => SessionDetailPresentationScope.read(context).createFilePreviewCubit(reference: reference),
+      create: (_) => scope.createFilePreviewCubit(reference: reference),
       child: _FileImageContent(reference: reference, semanticLabel: semanticLabel),
     );
   }
@@ -170,13 +197,7 @@ class const _FileImageContent({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (context.watch<FilePreviewCubit>().state) {
-    FilePreviewLoading() => SizedBox.square(
-      dimension: FilePartWidget.previewSize,
-      child: ColoredBox(
-        color: context.prego.colors.bgSurface2,
-        child: const Center(child: PregoActivityIndicator(color: null)),
-      ),
-    ),
+    FilePreviewLoading() => const _ImageSquare(child: PregoActivityIndicator(color: null)),
     FilePreviewShowsImage(:final bytes, :final mime) => _LoadedMarkdownImage(
       image: LoadedMessageImage(
         bytes: bytes,
@@ -188,23 +209,61 @@ class const _FileImageContent({
       filename: reference.fileName,
       semanticLabel: semanticLabel,
     ),
-    // The preview reads the file once more, and says why it can't be shown.
-    FilePreviewShowsText() || FilePreviewShowsPdf() || FilePreviewShowsVideo() || FilePreviewUnavailable() => Semantics(
-      button: true,
-      label: semanticLabel ?? reference.fileName,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => unawaited(showFilePreview(context: context, reference: reference)),
-          child: const _ImageUnavailable(),
-        ),
-      ),
-    ),
+    FilePreviewShowsText() ||
+    FilePreviewShowsPdf() ||
+    FilePreviewShowsVideo() ||
+    FilePreviewUnavailable() => _UnavailableFileImage(reference: reference, semanticLabel: semanticLabel),
   };
 }
 
-class const _ImageUnavailable() extends StatelessWidget {
+/// A file that shows no picture here. The preview a tap opens reads it, and
+/// shows it or says why it can't.
+class const _UnavailableFileImage({
+  required final FileReference reference,
+  required final String? semanticLabel,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => _UnavailableImage(
+    semanticLabel: semanticLabel ?? reference.fileName,
+    onTap: () => unawaited(showFilePreview(context: context, reference: reference)),
+  );
+}
+
+class const _UnavailableImage({
+  required final String? semanticLabel,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: semanticLabel,
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: const _ImageSquare(child: _ImageUnavailableIcon()),
+      ),
+    ),
+  );
+}
+
+/// The square every state of a picture keeps, so the text around it stays put.
+class const _ImageSquare({required final Widget? child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+    width: FilePartWidget.previewSize,
+    height: FilePartWidget.previewSize,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: context.prego.colors.bgSurface2,
+      borderRadius: BorderRadius.circular(context.prego.radius.xs),
+    ),
+    child: child,
+  );
+}
+
+class const _ImageUnavailableIcon() extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Icon(
     TablerRegular.photo_off,
@@ -279,7 +338,7 @@ class _LoadedMarkdownImageState() extends State<_LoadedMarkdownImage> {
                         if (frame != null) _markDecoded();
                         return child;
                       },
-                      errorBuilder: (_, _, _) => const _ImageUnavailable(),
+                      errorBuilder: (_, _, _) => const _ImageUnavailableIcon(),
                     ),
                   ),
                 ),
