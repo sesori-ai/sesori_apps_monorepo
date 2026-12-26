@@ -430,71 +430,88 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           autofocus: true,
           child: Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(
-                  title: title,
-                  source: widget.source,
-                  onClose: widget.onClose,
-                  onReject: switch (state) {
-                    PageEditing() => _reject,
-                    _ => null,
-                  },
-                  showsMenu:
-                      context.read<PendingPageCubit>().canReject &&
-                      (state is PageEditing || state is PageSubmitting || state is PageSettledHere),
-                ),
-                Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
-                Expanded(
-                  // Page content stays below the header, whatever it holds.
-                  child: ClipRect(
-                    child: AnimatedSwitcher(
-                      duration: context.isReducedMotion ? Duration.zero : _contentDuration,
-                      layoutBuilder: (current, previous) => Stack(
-                        fit: StackFit.expand,
-                        children: [...previous, ?current],
-                      ),
-                      child: KeyedSubtree(
-                        // Every state that shows the page shares one key, so
-                        // settling or submitting never rebuilds it.
-                        key: ValueKey(page == null ? state.runtimeType : PendingPage),
-                        child: switch (state) {
-                          PageLoading() => const Center(child: PregoActivityIndicator(color: null)),
-                          PageMissing() => _Message(text: context.loc.questionPageMissing, onRetry: null),
-                          PageUnsupported() => _Message(text: context.loc.questionPageUnsupported, onRetry: null),
-                          PageLoadFailed() => _Message(
-                            text: context.loc.questionPageLoadFailed,
-                            onRetry: context.read<PendingPageCubit>().retry,
-                          ),
-                          PageEditing(:final page, :final draft) ||
-                          PageSubmitting(:final page, :final draft) ||
-                          PageSettledHere(:final page, :final draft) ||
-                          PageReadOnly(:final page, :final draft) => _PageBody(
-                            page: page,
-                            draft: draft,
-                            state: state,
-                            scroll: _scroll,
-                            questionKeys: _questionKeys,
-                            answerField: (id) => _field(
-                              fields: _answerFields,
-                              questionId: id,
-                              text: switch (draft.answers[id]?.value) {
-                                PageTextAnswer(:final text) => text,
-                                _ => null,
-                              },
+            // Clear of a cutout or, on a foldable, the clock beside the page.
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Header(
+                    title: title,
+                    source: widget.source,
+                    onClose: widget.onClose,
+                    onReject: switch (state) {
+                      PageEditing() => _reject,
+                      PageLoading() ||
+                      PageMissing() ||
+                      PageUnsupported() ||
+                      PageLoadFailed() ||
+                      PageSubmitting() ||
+                      PageSettledHere() ||
+                      PageReadOnly() => null,
+                    },
+                    showsMenu:
+                        context.read<PendingPageCubit>().canReject &&
+                        (state is PageEditing || state is PageSubmitting || state is PageSettledHere),
+                  ),
+                  Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+                  Expanded(
+                    // Page content stays below the header, whatever it holds.
+                    child: ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+                        layoutBuilder: (current, previous) => Stack(
+                          fit: StackFit.expand,
+                          children: [...previous, ?current],
+                        ),
+                        child: KeyedSubtree(
+                          // Every state that shows the page shares one key, so
+                          // settling or submitting never rebuilds it.
+                          key: ValueKey(page == null ? state.runtimeType : PendingPage),
+                          child: switch (state) {
+                            PageLoading() => const Center(child: PregoActivityIndicator(color: null)),
+                            PageMissing() => _Message(text: context.loc.questionPageMissing, onRetry: null),
+                            PageUnsupported() => _Message(text: context.loc.questionPageUnsupported, onRetry: null),
+                            PageLoadFailed() => _Message(
+                              text: context.loc.questionPageLoadFailed,
+                              onRetry: context.read<PendingPageCubit>().retry,
                             ),
-                            noteField: (id) =>
-                                _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
-                            closingNote: _closingNote ??= TextEditingController(text: draft.note),
-                            onSubmit: _submit,
-                          ),
-                        },
+                            PageEditing(:final page, :final draft) ||
+                            PageSubmitting(:final page, :final draft) ||
+                            PageSettledHere(:final page, :final draft) ||
+                            PageReadOnly(:final page, :final draft) => _PageBody(
+                              page: page,
+                              draft: draft,
+                              state: state,
+                              scroll: _scroll,
+                              questionKeys: _questionKeys,
+                              answerField: (id) => _field(
+                                fields: _answerFields,
+                                questionId: id,
+                                text: switch (draft.answers[id]?.value) {
+                                  PageTextAnswer(:final text) => text,
+                                  PageAnswerUnknown() ||
+                                  PageChoiceAnswer() ||
+                                  PageChoicesAnswer() ||
+                                  PageSecretKeyAnswer() ||
+                                  PageSecretLoginAnswer() ||
+                                  PageSecretProvided() ||
+                                  null => null,
+                                },
+                              ),
+                              noteField: (id) =>
+                                  _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
+                              closingNote: _closingNote ??= TextEditingController(text: draft.note),
+                              onSubmit: _submit,
+                            ),
+                          },
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

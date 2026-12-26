@@ -634,7 +634,12 @@ class const _AnimatedBanner({required final bool show}) extends StatelessWidget 
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: (show ? ConnectionBanner.maybeFor(context) : null) ?? const SizedBox(width: double.infinity),
+      // Clear of a cutout or, on a foldable, the clock beside the page.
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: (show ? ConnectionBanner.maybeFor(context) : null) ?? const SizedBox(width: double.infinity),
+      ),
     );
   }
 }
@@ -1007,11 +1012,20 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         ),
                         _TabPage(
                           isSelected: tab == SesoriTab.inbox,
-                          child: SesoriInboxView(onOpenPage: _openPage, onOpenTodo: _openTodo, showsHeading: true),
+                          // Clear of a cutout or, on a foldable, the clock beside the page.
+                          child: SafeArea(
+                            top: false,
+                            bottom: false,
+                            child: SesoriInboxView(onOpenPage: _openPage, onOpenTodo: _openTodo, showsHeading: true),
+                          ),
                         ),
                         _TabPage(
                           isSelected: tab == SesoriTab.pullRequests,
-                          child: const SesoriPullRequestsView(openExternalLink: openExternalLink),
+                          child: const SafeArea(
+                            top: false,
+                            bottom: false,
+                            child: SesoriPullRequestsView(openExternalLink: openExternalLink),
+                          ),
                         ),
                       ],
                     ),

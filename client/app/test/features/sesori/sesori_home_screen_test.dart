@@ -660,6 +660,19 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(tester.getCenter(find.byKey(const Key("sesori-offline-retry"))).dx, 233);
+    // The composer below it keeps clear of the inset instead.
+    expect(tester.getRect(find.byKey(SesoriChatPlaceholder.composerKey)).right, lessThanOrEqualTo(466 - 84));
+  });
+
+  testWidgets("the Inbox stays clear of a one-sided safe area", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app);
+    await tester.pump();
+
+    expect(tester.getRect(find.byType(SesoriInboxView, skipOffstage: false)).right, 466 - 84);
   });
 
   testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
@@ -698,6 +711,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text("No computer connected yet. Follow the steps below."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("the computer button says so when the computers did not load", (tester) async {
+    await launch(tester);
+    projectStates.add(const ProjectListState.loaded(projects: []));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(const Key("home-computer")));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Couldn't load your computers."), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
 

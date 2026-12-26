@@ -46,18 +46,22 @@ class const SesoriChatPlaceholder({
             children: [
               // A short page, such as a phone in landscape, shows the rows'
               // bottom and clips the rest, as a scrolled transcript would.
-              ClipRect(
-                child: OverflowBox(
-                  alignment: Alignment.bottomCenter,
-                  minHeight: 0,
-                  maxHeight: double.infinity,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: transcriptWidth),
-                    child: PregoShimmer(
-                      appearDelay: appearDelay,
-                      leaving: !showsRows,
-                      semanticLabel: context.loc.sesoriChatPlaceholderSemantics,
-                      child: const _Rows(),
+              SafeArea(
+                top: false,
+                bottom: false,
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.bottomCenter,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: transcriptWidth),
+                      child: PregoShimmer(
+                        appearDelay: appearDelay,
+                        leaving: !showsRows,
+                        semanticLabel: context.loc.sesoriChatPlaceholderSemantics,
+                        child: const _Rows(),
+                      ),
                     ),
                   ),
                 ),
@@ -76,11 +80,8 @@ class const SesoriChatPlaceholder({
             ],
           ),
         ),
-        // Side insets are left to the page, as the live composer leaves them.
         SafeArea(
           top: false,
-          left: false,
-          right: false,
           minimum: const EdgeInsets.only(bottom: PregoSpacing.lg),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: composerWidth),

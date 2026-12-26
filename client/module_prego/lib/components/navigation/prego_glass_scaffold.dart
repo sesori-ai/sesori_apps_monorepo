@@ -441,7 +441,9 @@ class _PregoGlassScaffoldState() extends State<PregoGlassScaffold> {
       // takes the bar extent from this parameter — the bar row plus the
       // banner's current animated height.
       appBarHeight: PregoTopNavigation.barHeight + bannerHeight,
-      body: scrollView,
+      // The bar and its banner inset themselves the same way. Keeps the page
+      // clear of a cutout or, on a foldable, the clock beside it.
+      body: SafeArea(top: false, bottom: false, child: scrollView),
     );
 
     final Widget scaffold = extendBehind
