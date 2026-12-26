@@ -197,6 +197,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - A floating glass tab bar holds Chat and Inbox, and PRs once the profile has watched a pull request.
   PRs stays while selected, even after its last pull request ends, and goes once the user leaves it or another
   profile without any opens. The bar adds or removes PRs only once nothing touches it for a moment.
+- Where a foldable iPhone reserves a strip beside the page for its clock, the tab bar stands in it as a column of
+  icons under the clock, with the same badge and VoiceOver names, and the page reaches down to the edge. Folding,
+  unfolding or turning the phone keeps the open tab, its scroll and its draft. Other phones and iPads keep the bottom bar.
 - Inbox badges the pending question pages and open To-dos together (99+ above 99); the badge floats over its icon
   and never moves the labels. Screen readers hear "<tab>, <count> waiting". Counts load from `GET /inbox?profile=` when
   the chat opens, on each profile switch and on every connect (count events are not replayed), and follow the

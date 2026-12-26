@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -137,10 +138,16 @@ void main() {
   }
 
   group("SesoriTabBar", () {
-    Widget bar({required InboxCounts? counts}) => _app(
+    Widget bar({required InboxCounts? counts, GlassVerticalBarData? strip}) => _app(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: SesoriTabBar(selected: SesoriTab.chat, counts: counts, showsPullRequests: false, onSelect: (_) {}),
+        child: SesoriTabBar(
+          strip: strip,
+          selected: SesoriTab.chat,
+          counts: counts,
+          showsPullRequests: false,
+          onSelect: (_) {},
+        ),
       ),
     );
 
@@ -174,6 +181,19 @@ void main() {
       expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
     });
 
+    testWidgets("says the Inbox count once when it stands in a foldable's side strip", (tester) async {
+      await tester.pumpWidget(
+        bar(
+          counts: const InboxCounts(profileId: "main", questions: 3, todos: 120, unread: null),
+          strip: const GlassVerticalBarData(edge: GlassVerticalBarEdge.trailing, width: 84, top: 200),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("99+"), findsWidgets);
+      expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
+    });
+
     testWidgets("a badge of unread items says unread, not waiting", (tester) async {
       await tester.pumpWidget(
         bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 4, unread: 2)),
@@ -189,6 +209,7 @@ void main() {
       await tester.pumpWidget(
         _app(
           child: SesoriTabBar(
+            strip: null,
             selected: SesoriTab.chat,
             counts: null,
             showsPullRequests: false,
@@ -208,6 +229,7 @@ void main() {
       await tester.pumpWidget(
         _app(
           child: SesoriTabBar(
+            strip: null,
             selected: SesoriTab.chat,
             counts: null,
             showsPullRequests: false,
@@ -225,7 +247,13 @@ void main() {
     testWidgets("PRs is a tab only once the profile has watched a pull request", (tester) async {
       Widget prsBar({required bool shows, required SesoriTab selected, required ValueChanged<SesoriTab> onSelect}) =>
           _app(
-            child: SesoriTabBar(selected: selected, counts: null, showsPullRequests: shows, onSelect: onSelect),
+            child: SesoriTabBar(
+              strip: null,
+              selected: selected,
+              counts: null,
+              showsPullRequests: shows,
+              onSelect: onSelect,
+            ),
           );
       await tester.pumpWidget(prsBar(shows: false, selected: SesoriTab.chat, onSelect: (_) {}));
       expect(find.text("PRs"), findsNothing);
@@ -241,7 +269,13 @@ void main() {
 
     testWidgets("the PRs tab comes and goes only once nothing touches the bar", (tester) async {
       Widget prsBar({required bool shows}) => _app(
-        child: SesoriTabBar(selected: SesoriTab.chat, counts: null, showsPullRequests: shows, onSelect: (_) {}),
+        child: SesoriTabBar(
+          strip: null,
+          selected: SesoriTab.chat,
+          counts: null,
+          showsPullRequests: shows,
+          onSelect: (_) {},
+        ),
       );
       await tester.pumpWidget(prsBar(shows: false));
       final finger = await tester.startGesture(tester.getCenter(find.text("Inbox").first));
