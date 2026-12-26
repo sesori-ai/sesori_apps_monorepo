@@ -23,9 +23,20 @@ abstract final class CursorBinary() {
   static const Map<String, dynamic> acpCapabilityMeta = {"parameterizedModelPicker": true, "subagents": true};
 
   /// Names the exact sign-in command: a copy Sesori installed isn't on the
-  /// user's PATH, so its quoted path is the only thing that runs it.
-  static String loginActionHint({required String binaryPath}) =>
-      'Run `"$binaryPath" login` in a terminal on the computer running Sesori, then try again.';
+  /// user's PATH, so its full path is the only thing that runs it. Quoted only
+  /// when needed, because PowerShell reads a leading quoted string as a value
+  /// and runs it only after `&`.
+  static String loginActionHint({required String binaryPath}) {
+    final command = switch (binaryPath) {
+      _ when !binaryPath.contains(_shellSpecial) => binaryPath,
+      _ when binaryPath.contains(_windowsPath) => '& "$binaryPath"',
+      _ => '"$binaryPath"',
+    };
+    return "Run `$command login` in a terminal on the computer running Sesori, then try again.";
+  }
+
+  static final RegExp _shellSpecial = RegExp(r"[^\w./\\:~+-]");
+  static final RegExp _windowsPath = RegExp(r"^([A-Za-z]:|\\)\\");
 
   static AcpLaunchSpec launchSpec({
     String binary = defaultBinary,

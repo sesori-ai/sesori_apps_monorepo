@@ -452,7 +452,7 @@ void main() {
         isA<PluginSetupAuthenticationRequired>().having(
           (setup) => setup.actionHint,
           "actionHint",
-          contains('`"cursor-agent" login`'),
+          contains("`cursor-agent login`"),
         ),
       );
       expect(result.runtimeVersion, "2026.09.23");

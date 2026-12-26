@@ -6,10 +6,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "../acp_protocol.dart";
 import "../acp_stdio_client.dart";
 
-/// The agent took `authenticate` but never answered it. An agent may be waiting
-/// for the user to finish a sign-in it opened in the browser.
-class AcpAuthenticationTimeoutException(super.message, [super.duration]) extends TimeoutException;
-
 /// Typed standard-ACP requests over one connected [AcpStdioClient].
 ///
 /// Owns the wire shape of every standard `initialize`/`authenticate`/
@@ -122,9 +118,7 @@ class AcpAgentApi({required final AcpStdioClient client}) {
   /// advertised non-terminal method allowed by [authMethodAllowlist] is used.
   /// A `null` allowlist preserves the unrestricted stock behavior. Throws
   /// [PluginAuthenticationRequiredException] when no usable method exists or
-  /// authentication fails, [AcpAuthenticationTimeoutException] when the agent
-  /// leaves the request unanswered, and [TimeoutException] for a deadline that
-  /// had elapsed before.
+  /// authentication fails, and [TimeoutException] for an elapsed deadline.
   Future<void> authenticate({
     required AcpInitializeResult initializeResult,
     required String? authMethodId,
@@ -151,8 +145,6 @@ class AcpAgentApi({required final AcpStdioClient client}) {
         params: {"methodId": methodId},
         timeout: timeout,
       );
-    } on TimeoutException {
-      throw AcpAuthenticationTimeoutException("${client.logTag} left authenticate unanswered", timeout);
     } on AcpRpcException catch (error) {
       if (error.method != AcpRpcException.responseMethod) rethrow;
       throw PluginAuthenticationRequiredException(

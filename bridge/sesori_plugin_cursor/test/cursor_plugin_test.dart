@@ -118,6 +118,18 @@ void main() {
       await fake.close();
     });
 
+    test("the sign-in command quotes only a path that needs it", () {
+      for (final (path, command) in [
+        ("cursor-agent", "`cursor-agent login`"),
+        ("/opt/x-1.2/cursor-agent", "`/opt/x-1.2/cursor-agent login`"),
+        ("/Users/a b/cursor-agent", '`"/Users/a b/cursor-agent" login`'),
+        (r"C:\x\cursor-agent.cmd", r"`C:\x\cursor-agent.cmd login`"),
+        (r"C:\a b\cursor-agent.cmd", r'`& "C:\a b\cursor-agent.cmd" login`'),
+      ]) {
+        expect(CursorBinary.loginActionHint(binaryPath: path), contains(command));
+      }
+    });
+
     test("gives each Sesori launch a server name of its own, keeping its token", () {
       const minted = SesoriMcpLaunch(
         serverName: sesoriMcpServerName,
@@ -159,8 +171,7 @@ void main() {
       await pump();
     }
 
-    group("a missing sign-in names the exact command", () {
-      const command = '`"/Users/a b/cursor-agent" login`';
+    group("a failed authenticate", () {
       late CursorPlugin installed;
 
       setUp(() {
@@ -177,34 +188,34 @@ void main() {
 
       tearDown(() => installed.dispose());
 
-      test("when Cursor refuses the saved login", () async {
-        final connecting = installed.ensureConnected();
-        await respond("initialize", {
-          "protocolVersion": 1,
-          "agentCapabilities": <String, dynamic>{},
-          "authMethods": [
-            {"id": "cursor_login", "name": "Cursor Login"},
-          ],
-        });
-        final authenticate = await waitForFrame("authenticate");
-        fake.emit({
-          "jsonrpc": "2.0",
-          "id": authenticate["id"],
-          "error": {"code": -32603, "message": "Internal error"},
-        });
+      for (final (name, details, hint) in [
+        ("refused by Cursor names the sign-in command", "[unauthenticated] Error", '`"/Users/a b/cursor-agent" login`'),
+        ("without a connection isn't a missing sign-in", "[unavailable] connect ECONNREFUSED", null),
+      ]) {
+        test(name, () async {
+          final connecting = installed.ensureConnected();
+          await respond("initialize", {
+            "protocolVersion": 1,
+            "agentCapabilities": <String, dynamic>{},
+            "authMethods": [
+              {"id": "cursor_login", "name": "Cursor Login"},
+            ],
+          });
+          final authenticate = await waitForFrame("authenticate");
+          fake.emit({
+            "jsonrpc": "2.0",
+            "id": authenticate["id"],
+            "error": {
+              "code": -32603,
+              "message": "Internal error",
+              "data": {"details": details},
+            },
+          });
 
-        expect(await connecting, isFalse);
-        expect(installed.authenticationFailureActionHint, contains(command));
-      });
-
-      test("when Cursor waits for its own browser sign-in, but not for another timeout", () {
-        expect(
-          installed.mapInitializationFailure(error: AcpAuthenticationTimeoutException("unanswered")),
-          isA<PluginAuthenticationRequiredException>().having((e) => e.actionHint, "actionHint", contains(command)),
-        );
-        final other = TimeoutException("initialize");
-        expect(installed.mapInitializationFailure(error: other), same(other));
-      });
+          expect(await connecting, isFalse);
+          expect(installed.authenticationFailureActionHint, hint == null ? isNull : contains(hint));
+        });
+      }
     });
 
     test("trusts the project folder before session/new", () async {

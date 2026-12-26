@@ -151,22 +151,32 @@ class CursorPlugin._({
   @override
   String? get authMethodId => CursorBinary.acpAuthMethodId;
 
-  /// A signed-out Cursor doesn't refuse `authenticate`: it opens its sign-in
-  /// in the browser and waits, so an unanswered one also needs a sign-in.
+  /// Cursor's `authenticate` also goes over the network, so only its own
+  /// refusal means nobody is signed in. Any other answer, such as no
+  /// connection, stays a failure the next message retries.
   @override
-  Object mapInitializationFailure({required Object error}) => switch (error) {
-    PluginAuthenticationRequiredException() || AcpAuthenticationTimeoutException() => _signInRequired(cause: error),
-    _ => error,
-  };
+  Object mapInitializationFailure({required Object error}) {
+    if (error is! PluginAuthenticationRequiredException) return error;
+    final cause = error.cause;
+    if (cause is! AcpRpcException) return error;
+    if (!_refusesLogin(error: cause)) return cause;
+    return PluginAuthenticationRequiredException(
+      operation: error.operation,
+      actionHint: CursorBinary.loginActionHint(binaryPath: launchSpec.command),
+      recovery: error.recovery,
+      message: error.message,
+      cause: cause,
+    );
+  }
 
-  PluginAuthenticationRequiredException _signInRequired({required Object cause}) =>
-      PluginAuthenticationRequiredException(
-        operation: AcpMethods.authenticate,
-        actionHint: CursorBinary.loginActionHint(binaryPath: launchSpec.command),
-        recovery: PluginAuthenticationRecovery.login,
-        message: "Cursor is not signed in",
-        cause: cause,
-      );
+  /// Cursor answers a login its server rejects as an internal error whose
+  /// details start with the server's status.
+  static bool _refusesLogin({required AcpRpcException error}) =>
+      error.isAuthRequired ||
+      switch (error.data) {
+        {"details": final String details} => details.startsWith("[unauthenticated]"),
+        _ => false,
+      };
 
   /// Cursor caches Anthropic models for 5 minutes. Its other models cache
   /// for 30 minutes or longer, which Sesori treats as unknown.

@@ -454,10 +454,12 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   full-scope session stop, delete, or process exit ends it. A main-agent-only stop
   keeps the process resident for its tasks. A shell left running after the turn
   keeps the process this way while the session's status reads idle.
-- A signed-out Cursor shows ``Run `"<full path>/cursor-agent" login` in a terminal on
-  the computer running Sesori``, in setup and when a chat can't start because Cursor refuses
-  its login or waits for its own browser sign-in (up to 60 seconds). A copy Sesori installed
-  isn't on the PATH, so the quoted path must run as shown, also with spaces in it.
+- A signed-out Cursor shows `Run <full path>/cursor-agent login in a terminal on the
+  computer running Sesori`, in setup and when a chat can't start because Cursor refuses its
+  login. A copy Sesori installed isn't on the PATH, so the command must run as shown; a path
+  with spaces is quoted (after `&` on Windows, for PowerShell). Cursor checks its login over
+  the network: without a connection it stays signed in for Sesori, and the next message tries
+  again.
 - Cursor keeps its process resident through the held-open root prompt and its
   running native sub-agent children, background ones included.
 - A busy harness conflicts explicitly, forcing needs confirmation and is sent once, the
