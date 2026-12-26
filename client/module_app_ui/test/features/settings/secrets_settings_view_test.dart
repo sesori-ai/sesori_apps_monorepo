@@ -138,7 +138,7 @@ void main() {
         note: any(named: "note"),
       ),
     );
-    await edit(name: "Sentry token: test shop ", note: "");
+    await edit(name: "Sentry token:\ntest shop ", note: "");
     verify(() => cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null)).called(1);
   });
 

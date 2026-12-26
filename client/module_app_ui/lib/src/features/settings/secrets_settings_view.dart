@@ -348,8 +348,15 @@ class _EditSecretSheetState() extends State<_EditSecretSheet> {
             label: loc.settingsSecretsNameLabel,
             autofocus: true,
             autocorrect: false,
+            // A clear name is often longer than a line. It wraps, but stays one
+            // line: Enter moves on, and a pasted line break becomes a space.
+            maxLines: 4,
+            keyboardType: TextInputType.text,
             textInputAction: TextInputAction.next,
-            inputFormatters: [LengthLimitingTextInputFormatter(UpdateSecretRequest.maxTitleLength)],
+            inputFormatters: [
+              FilteringTextInputFormatter.deny(RegExp(r"[\r\n]+"), replacementString: " "),
+              LengthLimitingTextInputFormatter(UpdateSecretRequest.maxTitleLength),
+            ],
           ),
           const SizedBox(height: PregoSpacing.xl),
           PregoInputField(
