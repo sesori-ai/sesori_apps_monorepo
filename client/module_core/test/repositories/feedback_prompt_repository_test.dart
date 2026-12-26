@@ -23,9 +23,15 @@ void main() {
       );
 
   test("uses the remote threshold and cooldown", () async {
-    answerValues(interactionThreshold: 2, cooldownDays: 1);
+    answerValues(interactionThreshold: 4, cooldownDays: 1);
 
-    expect(await repository.readConfig(), _enabled(interactionThreshold: 2, cooldownDays: 1));
+    expect(await repository.readConfig(), _enabled(interactionThreshold: 4, cooldownDays: 1));
+  });
+
+  test("never asks after fewer than 3 interactions", () async {
+    answerValues(interactionThreshold: 1, cooldownDays: 1);
+
+    expect(await repository.readConfig(), _enabled(interactionThreshold: 3, cooldownDays: 1));
   });
 
   for (final (name, value) in [("missing", null), ("zero", 0), ("negative", -3)]) {
@@ -44,14 +50,14 @@ void main() {
 
   for (final enabled in [null, true]) {
     test("is enabled when the switch is ${enabled ?? "missing"}", () async {
-      answerValues(enabled: enabled, interactionThreshold: 2, cooldownDays: 1);
+      answerValues(enabled: enabled, interactionThreshold: 4, cooldownDays: 1);
 
-      expect(await repository.readConfig(), _enabled(interactionThreshold: 2, cooldownDays: 1));
+      expect(await repository.readConfig(), _enabled(interactionThreshold: 4, cooldownDays: 1));
     });
   }
 
   test("is disabled when the switch is off, whatever the other values", () async {
-    answerValues(enabled: false, interactionThreshold: 2, cooldownDays: 1);
+    answerValues(enabled: false, interactionThreshold: 4, cooldownDays: 1);
 
     expect(await repository.readConfig(), isA<FeedbackPromptDisabled>());
   });
