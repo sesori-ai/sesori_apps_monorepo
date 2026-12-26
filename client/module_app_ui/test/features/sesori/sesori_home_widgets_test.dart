@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -137,11 +138,11 @@ void main() {
   }
 
   group("SesoriTabBar", () {
-    Widget bar({required InboxCounts? counts}) => _app(
+    Widget bar({required InboxCounts? counts, GlassVerticalBarData? strip}) => _app(
       child: Align(
         alignment: Alignment.bottomCenter,
         child: SesoriTabBar(
-          strip: null,
+          strip: strip,
           selected: SesoriTab.chat,
           counts: counts,
           showsPullRequests: false,
@@ -177,6 +178,19 @@ void main() {
 
       expect(find.text("99+"), findsWidgets, reason: "the Inbox counts pages and To-dos together");
       expect(layout(), before);
+      expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
+    });
+
+    testWidgets("says the Inbox count once when it stands in a foldable's side strip", (tester) async {
+      await tester.pumpWidget(
+        bar(
+          counts: const InboxCounts(profileId: "main", questions: 3, todos: 120, unread: null),
+          strip: const GlassVerticalBarData(edge: GlassVerticalBarEdge.trailing, width: 84, top: 200),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("99+"), findsWidgets);
       expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
     });
 

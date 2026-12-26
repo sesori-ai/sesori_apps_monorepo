@@ -344,7 +344,13 @@ class const _TabIcon({super.key, required final IconData icon, required final in
               opacity: animation,
               child: ScaleTransition(scale: animation, child: child),
             ),
-            child: count > 0 ? SesoriCountBadge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
+            // The tab's name already says the count.
+            child: count > 0
+                ? ExcludeSemantics(
+                    key: ValueKey(count),
+                    child: SesoriCountBadge(count: count),
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       ],
