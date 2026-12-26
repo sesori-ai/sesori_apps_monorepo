@@ -51,7 +51,8 @@ stored or sent to the bridge.
   only about three lines of it are left below the pin line, and only then pins
   those last lines, pixel-identical where it takes over; its cut top edge fades
   in as the scroll continues, while the rest of its bubble scrolls on above the
-  pin line. A reversed scroll retraces every step. A
+  pin line, fading out where the pin's lines begin, so no line shows twice. A
+  reversed scroll retraces every step. A
   soft page-coloured halo shows only while rows slide under the compacted
   bubble, and the pin line never clips it. The halo hugs the bubble: it has
   the bubble's width and corner radius, grown by its own spread and blur, and
