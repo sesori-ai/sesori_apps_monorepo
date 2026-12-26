@@ -195,9 +195,13 @@ class const _ProfileTitle({
 /// under a finger.
 ///
 /// On iOS the pill floats over the home indicator, as the system's own tab
-/// bars do; on Android it sits above the navigation bar.
+/// bars do; on Android it sits above the navigation bar. With a [strip] it is
+/// a column of icons in there instead, and needs the page's full height.
 class const SesoriTabBar({
   super.key,
+
+  /// Where the system keeps a strip beside the page, from [stripOf].
+  required final GlassVerticalBarData? strip,
   required final SesoriTab selected,
   required final InboxCounts? counts,
   required final bool showsPullRequests,
@@ -208,7 +212,20 @@ class const SesoriTabBar({
 
   static bool get _aboveSystemNavigation => defaultTargetPlatform == TargetPlatform.android;
 
-  /// How far the bar, its margins included, reaches up from the bottom edge.
+  /// The strip the system reserves beside the page for its clock and the app's
+  /// bars, as on a foldable iPhone; null everywhere else. [context] must still
+  /// have the window's own insets.
+  static GlassVerticalBarData? stripOf(BuildContext context) => GlassVerticalBar.resolve(
+    viewPadding: MediaQuery.viewPaddingOf(context),
+    size: MediaQuery.sizeOf(context),
+    platform: defaultTargetPlatform,
+    textDirection: Directionality.of(context),
+    displayFeatures: MediaQuery.displayFeaturesOf(context),
+    // The tabs have the strip to themselves, so they never need to collapse.
+    compression: GlassVerticalBarCompression.prefersTabBar,
+  );
+
+  /// How far the bottom bar, its margins included, reaches up from the edge.
   static double extentOf({required MediaQueryData media}) =>
       _barHeight + 2 * _margin + (_aboveSystemNavigation ? media.viewPadding.bottom : 0);
 
@@ -235,36 +252,42 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
       for (final tab in SesoriTab.values)
         if (tab != SesoriTab.pullRequests || showsPullRequests) tab,
     ];
+    final strip = widget.strip;
     return SafeArea(
       top: false,
+      left: strip == null,
+      right: strip == null,
       bottom: SesoriTabBar._aboveSystemNavigation,
-      child: GlassTabBar.bottom(
-        barHeight: SesoriTabBar._barHeight,
-        verticalPadding: SesoriTabBar._margin,
-        selectedIndex: math.max(0, tabs.indexOf(widget.selected)),
-        onTabSelected: (index) => widget.onSelect(tabs[index]),
-        settings: LiquidGlassSettings(glassColor: colors.buttonGlassPrimaryBackground),
-        iconSize: 24,
-        selectedIconColor: colors.textPrimary,
-        unselectedIconColor: colors.textTertiary,
-        textStyle: prego.textTheme.textXs.medium,
-        selectedLabelColor: colors.textPrimary,
-        unselectedLabelColor: colors.textTertiary,
-        tabs: [
-          for (final tab in tabs)
-            _tab(
-              loc: loc,
-              tab: tab,
-              count: switch (tab) {
-                SesoriTab.chat || SesoriTab.pullRequests => 0,
-                SesoriTab.inbox => switch (widget.counts) {
-                  final counts? => counts.badge,
-                  null => 0,
+      child: GlassVerticalBar(
+        data: strip,
+        child: GlassTabBar.bottom(
+          barHeight: SesoriTabBar._barHeight,
+          verticalPadding: SesoriTabBar._margin,
+          selectedIndex: math.max(0, tabs.indexOf(widget.selected)),
+          onTabSelected: (index) => widget.onSelect(tabs[index]),
+          settings: LiquidGlassSettings(glassColor: colors.buttonGlassPrimaryBackground),
+          iconSize: 24,
+          selectedIconColor: colors.textPrimary,
+          unselectedIconColor: colors.textTertiary,
+          textStyle: prego.textTheme.textXs.medium,
+          selectedLabelColor: colors.textPrimary,
+          unselectedLabelColor: colors.textTertiary,
+          tabs: [
+            for (final tab in tabs)
+              _tab(
+                loc: loc,
+                tab: tab,
+                count: switch (tab) {
+                  SesoriTab.chat || SesoriTab.pullRequests => 0,
+                  SesoriTab.inbox => switch (widget.counts) {
+                    final counts? => counts.badge,
+                    null => 0,
+                  },
                 },
-              },
-              countsUnread: tab == SesoriTab.inbox && widget.counts?.unread != null,
-            ),
-        ],
+                countsUnread: tab == SesoriTab.inbox && widget.counts?.unread != null,
+              ),
+          ],
+        ),
       ),
     );
   }

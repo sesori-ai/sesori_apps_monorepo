@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -23,6 +24,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         SesoriRingDock,
         SesoriRingHost,
         SesoriRingPlace,
+        SesoriTab,
         SesoriTabBar,
         SesoriTodoDetail,
         SettingsGearButton;
@@ -674,6 +676,56 @@ void main() {
 
     expect(tester.getRect(find.byType(SesoriInboxView, skipOffstage: false)).right, 466 - 84);
   });
+
+  testWidgets("the tab bar stands in the strip a foldable reserves, and folding keeps the open tab", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app);
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pumpAndSettle();
+
+    final inbox = find.byKey(const Key("sesori-tab-inbox")).hitTestable();
+    final chatIcon = tester.getCenter(find.byKey(const Key("sesori-tab-chat")).hitTestable().first);
+    final inboxIcon = tester.getCenter(inbox.first);
+    expect(inboxIcon.dx, chatIcon.dx);
+    expect(inboxIcon.dx, greaterThan(466 - 84));
+    expect(chatIcon.dy, greaterThan(170), reason: "clear of the clock");
+    // The page takes the height the bottom bar had.
+    final chat = find.ancestor(of: find.text("the chat"), matching: find.byType(SafeArea)).first;
+    expect(MediaQuery.paddingOf(tester.element(chat)).bottom, 34);
+
+    await tester.tap(inbox.first);
+    await tester.pumpAndSettle();
+    final page = tester.element(find.byType(SesoriInboxView));
+
+    // Unfolded upright, the system keeps no strip.
+    tester.view.physicalSize = const Size(669, 951);
+    tester.view.padding = const FakeViewPadding(top: 82, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 82, bottom: 34);
+    await tester.pumpAndSettle();
+
+    expect(tester.element(find.byType(SesoriInboxView)), same(page));
+    expect(tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).selected, SesoriTab.inbox);
+    expect(tester.getCenter(inbox.first).dy, greaterThan(951 - 102));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets("a phone in landscape and an Android cutout keep the bottom bar", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(874, 402);
+    final sides = defaultTargetPlatform == TargetPlatform.iOS
+        ? const FakeViewPadding(left: 62, right: 62, bottom: 20)
+        : const FakeViewPadding(right: 48);
+    tester.view.padding = sides;
+    tester.view.viewPadding = sides;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app);
+    await tester.pump();
+
+    expect(tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).strip, isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
 
   testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
     when(home.refresh).thenAnswer((_) async {});

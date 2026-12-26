@@ -39,10 +39,11 @@ mobile and desktop shells without turning solid content or product menus into gl
   and every other page on its own scroll) to the top. A
   touch on the status bar never reaches the row scrolled under it. A page whose
   body owns its scroll, such as the transcript, is not scrolled.
-- On iOS the clock, network and battery show on every page. An unfolded iPhone
-  puts them in a strip on the right, which the safe area reserves: Settings and
-  the other glass pages, the chat with its composer, the Inbox and the bars all
-  stay left of it, as in Apple's own apps, while backgrounds fill the screen.
+- On iOS the clock, network and battery show on every page. A foldable iPhone
+  puts them in a strip beside the page, folded and, in landscape, unfolded. The
+  safe area reserves it: Settings and the other glass pages, the chat with its
+  composer, the Inbox and the bars all stay clear of it, as in Apple's own apps,
+  while backgrounds fill the screen. Only Sesori's own tab bar stands in it.
 
 ## Regression Levels
 
@@ -68,7 +69,7 @@ mobile and desktop shells without turning solid content or product menus into gl
   selected-row cut-out, or outline.
 - An iOS status-bar tap leaves a glass page where it is, or opens the row
   scrolled under the status bar.
-- On an iPhone the clock and battery are missing, or an unfolded iPhone draws
+- On an iPhone the clock and battery are missing, or a foldable iPhone draws
   them over a row, a button or the composer.
 
 ## Sources

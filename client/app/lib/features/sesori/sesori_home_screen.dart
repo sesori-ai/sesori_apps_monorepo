@@ -3,6 +3,7 @@ import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:go_router/go_router.dart";
+import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -443,6 +444,7 @@ class const _PendingChatShell({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final note = _pendingNote(loc: loc, reason: reason);
+    final strip = SesoriTabBar.stripOf(context);
     void explain() => PregoPopupAlertPresenter.of(context).show(title: note);
     return PregoTopBarOverlay(
       backgroundColor: context.prego.colors.bgSurface1,
@@ -472,7 +474,7 @@ class const _PendingChatShell({
           children: [
             Positioned.fill(
               child: MediaQuery(
-                data: _tabsMedia(media: MediaQuery.of(context)),
+                data: _tabsMedia(media: MediaQuery.of(context), strip: strip),
                 child: SesoriChatPlaceholder(
                   blockedNote: note,
                   status: switch (reason) {
@@ -491,8 +493,10 @@ class const _PendingChatShell({
             Positioned(
               left: 0,
               right: 0,
+              top: strip == null ? null : 0,
               bottom: 0,
               child: SesoriTabBar(
+                strip: strip,
                 selected: SesoriTab.chat,
                 counts: null,
                 showsPullRequests: false,
@@ -885,6 +889,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab) ||
         _tab == SesoriTab.pullRequests;
     final tab = _tab;
+    final strip = SesoriTabBar.stripOf(context);
     final voiceEnabled = context.select(
       (OmnioVoiceSwitchCubit cubit) => switch (cubit.state) {
         OmnioVoiceSwitchShown(:final enabled) => enabled,
@@ -946,7 +951,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
               children: [
                 Positioned.fill(
                   child: MediaQuery(
-                    data: _tabsMedia(media: MediaQuery.of(context)),
+                    data: _tabsMedia(media: MediaQuery.of(context), strip: strip),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -1034,8 +1039,10 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                 Positioned(
                   left: 0,
                   right: 0,
+                  top: strip == null ? null : 0,
                   bottom: 0,
                   child: SesoriTabBar(
+                    strip: strip,
                     selected: tab,
                     counts: counts,
                     showsPullRequests: showsPullRequests,
@@ -1054,8 +1061,10 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 /// The tabs run under the floating tab bar, so they treat it as their
 /// bottom safe area. The keyboard covers the bar; like the system's own
 /// safe area, the padding shrinks as the keyboard grows, so the composer
-/// rises smoothly instead of dropping by the bar's height first.
-MediaQueryData _tabsMedia({required MediaQueryData media}) {
+/// rises smoothly instead of dropping by the bar's height first. In a [strip]
+/// the bar is beside the tabs, which then reach down to the edge.
+MediaQueryData _tabsMedia({required MediaQueryData media, required GlassVerticalBarData? strip}) {
+  if (strip != null) return media;
   final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
   return media.copyWith(
     padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),

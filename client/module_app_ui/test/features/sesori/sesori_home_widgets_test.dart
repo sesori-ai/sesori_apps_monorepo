@@ -140,7 +140,13 @@ void main() {
     Widget bar({required InboxCounts? counts}) => _app(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: SesoriTabBar(selected: SesoriTab.chat, counts: counts, showsPullRequests: false, onSelect: (_) {}),
+        child: SesoriTabBar(
+          strip: null,
+          selected: SesoriTab.chat,
+          counts: counts,
+          showsPullRequests: false,
+          onSelect: (_) {},
+        ),
       ),
     );
 
@@ -189,6 +195,7 @@ void main() {
       await tester.pumpWidget(
         _app(
           child: SesoriTabBar(
+            strip: null,
             selected: SesoriTab.chat,
             counts: null,
             showsPullRequests: false,
@@ -208,6 +215,7 @@ void main() {
       await tester.pumpWidget(
         _app(
           child: SesoriTabBar(
+            strip: null,
             selected: SesoriTab.chat,
             counts: null,
             showsPullRequests: false,
@@ -225,7 +233,13 @@ void main() {
     testWidgets("PRs is a tab only once the profile has watched a pull request", (tester) async {
       Widget prsBar({required bool shows, required SesoriTab selected, required ValueChanged<SesoriTab> onSelect}) =>
           _app(
-            child: SesoriTabBar(selected: selected, counts: null, showsPullRequests: shows, onSelect: onSelect),
+            child: SesoriTabBar(
+              strip: null,
+              selected: selected,
+              counts: null,
+              showsPullRequests: shows,
+              onSelect: onSelect,
+            ),
           );
       await tester.pumpWidget(prsBar(shows: false, selected: SesoriTab.chat, onSelect: (_) {}));
       expect(find.text("PRs"), findsNothing);
@@ -241,7 +255,13 @@ void main() {
 
     testWidgets("the PRs tab comes and goes only once nothing touches the bar", (tester) async {
       Widget prsBar({required bool shows}) => _app(
-        child: SesoriTabBar(selected: SesoriTab.chat, counts: null, showsPullRequests: shows, onSelect: (_) {}),
+        child: SesoriTabBar(
+          strip: null,
+          selected: SesoriTab.chat,
+          counts: null,
+          showsPullRequests: shows,
+          onSelect: (_) {},
+        ),
       );
       await tester.pumpWidget(prsBar(shows: false));
       final finger = await tester.startGesture(tester.getCenter(find.text("Inbox").first));
