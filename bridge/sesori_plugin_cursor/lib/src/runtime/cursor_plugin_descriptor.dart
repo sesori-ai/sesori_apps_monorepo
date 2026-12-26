@@ -358,7 +358,7 @@ class const CursorPluginDescriptor({
             ManagedRuntimeProbeRejected(outcome: RuntimeProbeUnrecognized()) => const PluginSetupUnknown(
               actionHint:
                   "The cursor-agent command on this computer isn't the Cursor CLI. If you switched to Grok Build, "
-                  "use Grok Build in Sesori, or run `cursor-agent update --channel cursor` to switch back.",
+                  "use Grok Build in Sesori, or run `cursor-agent update --channel cursor` to get the Cursor CLI.",
             ),
             ManagedRuntimeProbeRejected() => const PluginSetupUnknown(
               actionHint: "The global Cursor CLI installation could not be verified. Check it locally and retry setup detection.",
