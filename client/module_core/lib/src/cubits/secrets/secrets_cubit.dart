@@ -52,6 +52,11 @@ class SecretsCubit({
     if (isClosed) return;
     if (read != _reads) return await _latestRead;
     if (changes != _changes) return await (_latestRead = _read(inBackground: inBackground));
+    // Nobody asked for this read, so its failure doesn't take the list away. A
+    // row still being changed needs the real list, though.
+    if (inBackground && result is SecretsLoadFailed) {
+      if (state case SecretsReady(:final pending) when pending.isEmpty) return;
+    }
     emit(switch (result) {
       // Rows still being changed stay locked; the change applies on top.
       SecretsLoaded(:final secrets) => SecretsReady(
@@ -62,12 +67,7 @@ class SecretsCubit({
         },
       ),
       SecretsUnsupported() => const SecretsNeedBridgeUpdate(),
-      // Nobody asked for this read, so it doesn't take the list away. A row
-      // still being changed needs the real list, though.
-      SecretsLoadFailed() => switch (state) {
-        final SecretsReady ready when inBackground && ready.pending.isEmpty => ready,
-        _ => const SecretsFailed(),
-      },
+      SecretsLoadFailed() => const SecretsFailed(),
     });
   }
 
