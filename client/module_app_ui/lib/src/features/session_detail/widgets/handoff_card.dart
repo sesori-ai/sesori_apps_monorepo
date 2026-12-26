@@ -176,7 +176,7 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       data: summary,
       selectable: false,
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
-      imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
+      imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false),
       onTapLink: onTapLink,
       builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
       styleSheet: buildSessionMarkdownStyleSheet(

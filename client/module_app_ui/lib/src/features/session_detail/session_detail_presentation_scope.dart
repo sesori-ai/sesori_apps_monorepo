@@ -50,8 +50,13 @@ class const SessionDetailPresentationScope({
     return scope ?? (throw StateError("SessionDetailPresentationScope was not found in the widget tree"));
   }
 
+  /// Null where a session's text shows outside its page, as in Sesori's
+  /// first-run opening.
+  static SessionDetailPresentationScope? maybeRead(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>();
+
   static SessionDetailPresentationScope read(BuildContext context) {
-    final scope = context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>();
+    final scope = maybeRead(context);
     return scope ?? (throw StateError("SessionDetailPresentationScope was not found in the widget tree"));
   }
 

@@ -22,7 +22,7 @@ Widget buildUserPromptMarkdownImage({
   final scheme = uri.scheme.toLowerCase();
   final isSafeRemote = (scheme == "http" || scheme == "https") && uri.host.isNotEmpty && uri.userInfo.isEmpty;
   if (!isSafeRemote) {
-    return MarkdownMessageImage(uri: uri, semanticLabel: semanticLabel);
+    return MarkdownMessageImage(uri: uri, semanticLabel: semanticLabel, isStreaming: false);
   }
 
   final prego = context.prego;

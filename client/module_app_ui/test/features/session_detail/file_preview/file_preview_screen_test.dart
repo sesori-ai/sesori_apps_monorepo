@@ -259,6 +259,174 @@ void main() {
     expect(find.byType(FilePreviewScreen), findsNothing);
   });
 
+  testWidgets("a picture linked by its path shows, read again for each message", (tester) async {
+    final repository = _MockFilePreviewRepository();
+    final bytes = base64Decode(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    );
+    when(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).thenAnswer(
+      (_) async => FilePreviewImageContent(bytes: bytes, mime: "image/png"),
+    );
+    const picture = "[cv.pdf](/home/me/cv.pdf)\n\n![Page 1](/home/me/.sesori/scratch/my%20page.png)";
+
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) =>
+            FilePreviewCubit(repository: repository, reference: reference),
+        openExternalLink: _ignoreLink,
+        child: const Column(
+          children: [
+            TextPartWidget(text: picture),
+            TextPartWidget(text: picture),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(TablerRegular.photo_off), findsNothing);
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(
+      tester.widget<Image>(find.byType(Image).first).image,
+      isA<ResizeImage>().having((i) => i.imageProvider, "source", MemoryImage(bytes)),
+    );
+    verify(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).called(2);
+  });
+
+  for (final (label, text) in [
+    ("in a sentence", "Before: ![A](/h/a.png) after it comes more text."),
+    ("two in a paragraph", "Before:\n![A](/h/a.png)\nAfter:\n![B](/h/b.png)\n\nThen more text."),
+  ]) {
+    testWidgets("pictures $label are read once, when their text is complete, in a square that keeps its size", (
+      tester,
+    ) async {
+      final repository = _MockFilePreviewRepository();
+      final reads = <String>[];
+      when(() => repository.load(path: any(named: "path"))).thenAnswer((call) async {
+        reads.add(call.namedArguments[#path].toString());
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing);
+      });
+      Future<double> pump({required String text, required bool isStreaming}) async {
+        await tester.pumpWidget(
+          _app(
+            createFilePreviewCubit: ({required reference}) =>
+                FilePreviewCubit(repository: repository, reference: reference),
+            openExternalLink: _ignoreLink,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: TextPartWidget(text: text, isStreaming: isStreaming),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        return tester.getSize(find.byType(TextPartWidget)).height;
+      }
+
+      for (var end = 4; end < text.length; end += 4) {
+        await pump(text: text.substring(0, end), isStreaming: true);
+        expect(find.byType(PregoActivityIndicator), findsNothing);
+      }
+      expect(reads, isEmpty);
+      final still = await pump(text: text, isStreaming: true);
+      final reading = await pump(text: text, isStreaming: false);
+      expect(find.byType(PregoActivityIndicator), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+
+      expect(find.byIcon(TablerRegular.photo_off), findsWidgets);
+      expect([reading, tester.getSize(find.byType(TextPartWidget)).height], [still, still]);
+      expect(reads, ["/h/a.png", if (text.contains("b.png")) "/h/b.png"]);
+    });
+  }
+
+  testWidgets("code gets its colours once its text is complete", (tester) async {
+    Future<void> pump({required bool isStreaming}) => tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) => throw StateError("No preview expected"),
+        openExternalLink: _ignoreLink,
+        child: TextPartWidget(text: "```dart\nfinal a = 1;\n```", isStreaming: isStreaming),
+      ),
+    );
+    await pump(isStreaming: true);
+    expect(tester.widget<CodeBlock>(find.byType(CodeBlock)).highlightEnabled, isFalse);
+    await pump(isStreaming: false);
+    expect(tester.widget<CodeBlock>(find.byType(CodeBlock)).highlightEnabled, isTrue);
+  });
+
+  testWidgets("a video linked as a picture isn't read until its icon is tapped", (tester) async {
+    final repository = _MockFilePreviewRepository();
+    when(() => repository.load(path: "/repo/demo.mp4")).thenAnswer(
+      (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
+    );
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) =>
+            FilePreviewCubit(repository: repository, reference: reference),
+        openExternalLink: _ignoreLink,
+        child: const TextPartWidget(text: "![Demo](/repo/demo.mp4)"),
+      ),
+    );
+    await tester.pump();
+    verifyNever(() => repository.load(path: any(named: "path")));
+
+    await tester.tap(find.byIcon(TablerRegular.photo_off));
+    await tester.pumpAndSettle();
+    expect(find.byType(FilePreviewScreen), findsOneWidget);
+  });
+
+  for (final address in ["page.png", "~/page.png"]) {
+    testWidgets("a picture at $address says it can't be opened when tapped", (tester) async {
+      await tester.pumpWidget(
+        _app(
+          createFilePreviewCubit: ({required reference}) => throw StateError("No preview expected"),
+          openExternalLink: _ignoreLink,
+          child: TextPartWidget(text: "![Page]($address)"),
+        ),
+      );
+      await tester.tap(find.byIcon(TablerRegular.photo_off));
+      await tester.pump();
+      expect(find.text("This link can't be opened"), findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    });
+  }
+
+  testWidgets("outside a session's page a picture's icon says it can't be opened", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: TextPartWidget(text: "![Page](/repo/page.png)")),
+      ),
+    );
+    await tester.tap(find.byIcon(TablerRegular.photo_off));
+    await tester.pump();
+    expect(find.text("This link can't be opened"), findsOneWidget);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  testWidgets("a picture whose file is gone says why when tapped", (tester) async {
+    final repository = _MockFilePreviewRepository();
+    when(() => repository.load(path: "/repo/gone.png")).thenAnswer(
+      (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) =>
+            FilePreviewCubit(repository: repository, reference: reference),
+        openExternalLink: _ignoreLink,
+        child: const TextPartWidget(text: "![Gone](/repo/gone.png)"),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(TablerRegular.photo_off));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FilePreviewScreen), findsOneWidget);
+  });
+
   testWidgets("a tap on a path that can't be opened says so", (tester) async {
     final sessionCubit = _MockSessionDetailCubit();
     when(() => sessionCubit.openFileReference(raw: "lib/main.dart:2")).thenAnswer((_) async => null);

@@ -1,5 +1,7 @@
 import "dart:typed_data";
 
+import "package:path/path.dart" as p;
+
 /// Raster formats that the shared transcript renderer accepts.
 enum SupportedRasterImageFormat({
   required final String mime,
@@ -31,6 +33,16 @@ SupportedRasterImageFormat? supportedRasterImageFormatForMime({required String m
   final normalizedMime = mime.split(";").first.trim().toLowerCase();
   for (final format in SupportedRasterImageFormat.values) {
     if (format.mime == normalizedMime) return format;
+  }
+  return null;
+}
+
+/// The format [fileName]'s extension names, or null when it names no picture.
+SupportedRasterImageFormat? supportedRasterImageFormatForFileName({required String fileName}) {
+  final extension = p.posix.extension(fileName).toLowerCase();
+  if (extension == ".jpeg") return SupportedRasterImageFormat.jpeg;
+  for (final format in SupportedRasterImageFormat.values) {
+    if (format.filenameExtension == extension) return format;
   }
   return null;
 }
