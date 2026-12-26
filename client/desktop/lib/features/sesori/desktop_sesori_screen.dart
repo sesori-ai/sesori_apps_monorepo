@@ -433,8 +433,13 @@ class const DesktopSesoriView({
                 // Docked under the page rather than over it, so they never
                 // cover the composer.
                 DesktopBridgeRecoveryCard(shown: chatWithoutComputer),
-                // The first run asks in its own words.
-                DesktopFileAccessCard(shown: surface is! SesoriHomeSurfaceFirstRun),
+                // The first run asks in its own words, and while the page still
+                // loads nothing says yet whether it is one.
+                DesktopFileAccessCard(
+                  shown:
+                      surface is! SesoriHomeSurfaceFirstRun &&
+                      pendingReasonOf(surface: surface) != SesoriChatPendingReason.connecting,
+                ),
               ],
             ),
           );
