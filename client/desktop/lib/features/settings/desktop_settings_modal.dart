@@ -720,7 +720,10 @@ class const _DesktopBridgeSettingsTab({
         localBridgeTurnOffActionBuilder: (_) => const _TurnOffLocalBridgeAction(),
       ),
       _BridgeSecretsPage() => BlocProvider(
-        create: (_) => SecretsCubit(repository: getIt<SecretsRepository>()),
+        create: (_) => SecretsCubit(
+          repository: getIt<SecretsRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
         child: SecretsSettingsView(
           chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSecretsTitle, onBack: _back),
         ),

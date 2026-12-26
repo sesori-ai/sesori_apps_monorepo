@@ -6498,6 +6498,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsSecretsEdit => 'Edit name and note';
+
+  @override
+  String get settingsSecretsEditTitle => 'Edit secret';
+
+  @override
+  String get settingsSecretsNameLabel => 'Name';
+
+  @override
+  String get settingsSecretsNoteLabel => 'Note';
+
+  @override
+  String get settingsSecretsNoteHint => 'What it is for';
+
+  @override
   String get settingsSecretsRemove => 'Remove';
 
   @override

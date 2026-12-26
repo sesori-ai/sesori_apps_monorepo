@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -17,8 +18,8 @@ const double _contentTopPadding = 10.0;
 
 /// Settings › Secrets: the keys and logins the computer keeps for agents,
 /// grouped by how long it keeps them. A row tags a secret whose runs are
-/// always allowed, and its ⋯ menu sets that permission or removes the
-/// secret. Values never reach the app. Needs a [SecretsCubit] above it.
+/// always allowed, and its ⋯ menu edits its name and note, sets that
+/// permission or removes the secret. Values never reach the app. Needs a [SecretsCubit] above it.
 class const SecretsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -111,6 +112,7 @@ class const _SecretRow({
       PageSecretForm.unknown => (TablerRegular.lock, null),
     };
     final askedBy = secret.askedBy;
+    final note = secret.note;
     final expiresAt = secret.expiresAt;
     final lastUsedAt = secret.lastUsedAt;
     final left = switch (expiresAt) {
@@ -138,7 +140,7 @@ class const _SecretRow({
         runSpacing: PregoSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(secret.title, maxLines: 3, overflow: TextOverflow.ellipsis),
           if (formTag != null || secret.alwaysAllowed)
             Wrap(
               key: ValueKey("secret-tags-${secret.id}"),
@@ -163,6 +165,15 @@ class const _SecretRow({
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (note != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xs),
+              child: Text(
+                note,
+                key: ValueKey("secret-note-${secret.id}"),
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+              ),
+            ),
           if (firstLine.isNotEmpty) Text(firstLine, style: detail),
           Text(
             lastUsedAt == null
@@ -177,6 +188,16 @@ class const _SecretRow({
         placement: PregoMenuPlacement.belowRightAligned,
         menuWidth: 280,
         entriesBuilder: () => [
+          PregoMenuItem(
+            key: ValueKey("secret-edit-${secret.id}"),
+            title: loc.settingsSecretsEdit,
+            subtitle: null,
+            leadingIcon: TablerRegular.pencil,
+            isSelected: false,
+            shortcutLabel: null,
+            onTap: () => unawaited(_edit(context: context)),
+          ),
+          const PregoMenuDivider(),
           for (final (alwaysAllowed, title, hint, icon) in [
             (
               true,
@@ -230,6 +251,25 @@ class const _SecretRow({
     );
   }
 
+  /// Asks for the name and note, then saves them. An empty name keeps the one
+  /// it has.
+  Future<void> _edit({required BuildContext context}) async {
+    final cubit = context.read<SecretsCubit>();
+    final edited = await showPregoModal<_SecretLabel>(
+      context: context,
+      title: context.loc.settingsSecretsEditTitle,
+      builder: (_) => _EditSecretSheet(secret: secret),
+    );
+    if (edited == null || !context.mounted) return;
+    final title = edited.name.isEmpty ? secret.title : edited.name;
+    final note = edited.note.isEmpty ? null : edited.note;
+    if (title == secret.title && note == secret.note) return;
+    await _sendChange(
+      context: context,
+      send: () => cubit.update(secretId: secret.id, title: title, note: note),
+    );
+  }
+
   Future<void> _setAlwaysAllowed({required BuildContext context, required bool alwaysAllowed}) {
     final cubit = context.read<SecretsCubit>();
     return _sendChange(
@@ -271,6 +311,69 @@ Future<void> _sendChange({required BuildContext context, required Future<bool> F
     content: const PregoPopupAlertContent(),
     variant: PregoPopupAlertsNotificationsVariant.error,
   );
+}
+
+typedef _SecretLabel = ({String name, String note});
+
+/// Edits the name and note of [secret]; Save answers both, trimmed.
+class const _EditSecretSheet({required final SesoriSecretSummary secret}) extends StatefulWidget {
+  @override
+  State<_EditSecretSheet> createState() => _EditSecretSheetState();
+}
+
+class _EditSecretSheetState() extends State<_EditSecretSheet> {
+  late final TextEditingController _name = TextEditingController(text: widget.secret.title);
+  late final TextEditingController _note = TextEditingController(text: widget.secret.note);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PregoInputField(
+            key: const Key("secret-edit-name"),
+            controller: _name,
+            label: loc.settingsSecretsNameLabel,
+            autofocus: true,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            inputFormatters: [LengthLimitingTextInputFormatter(UpdateSecretRequest.maxTitleLength)],
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          PregoInputField(
+            key: const Key("secret-edit-note"),
+            controller: _note,
+            label: loc.settingsSecretsNoteLabel,
+            hintText: loc.settingsSecretsNoteHint,
+            textCapitalization: TextCapitalization.sentences,
+            minLines: 2,
+            maxLines: 5,
+            inputFormatters: [LengthLimitingTextInputFormatter(UpdateSecretRequest.maxNoteLength)],
+          ),
+          const SizedBox(height: PregoSpacing.x2l),
+          PregoButtonsSolid(
+            key: const Key("secret-edit-save"),
+            label: loc.renameSave,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.lg,
+            fullWidth: true,
+            onPressed: () => Navigator.of(context).pop((name: _name.text.trim(), note: _note.text.trim())),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// What removing means, then Cancel and a destructive Remove that answers

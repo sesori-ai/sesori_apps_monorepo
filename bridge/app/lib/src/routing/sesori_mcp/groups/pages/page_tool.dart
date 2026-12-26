@@ -1,6 +1,6 @@
+import "package:sesori_shared/sesori_shared.dart" show UpdateSecretRequest;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
-import "../../../../services/secret_label.dart";
 import "../secrets/secret_label_texts.dart";
 
 /// The page tools Sesori's MCP server offers.
@@ -158,7 +158,7 @@ const Map<String, Object?> _questionPageQuestionSchema = {
     "secret_name": {
       "type": "string",
       "description":
-          "secret only, and required for it: the name the secret is kept under, up to $maxSecretNameLength "
+          "secret only, and required for it: the name the secret is kept under, up to ${UpdateSecretRequest.maxTitleLength} "
           "characters. $secretNameAdvice",
     },
     "secret_note": {

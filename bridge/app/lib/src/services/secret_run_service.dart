@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 
 import "package:clock/clock.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -504,6 +505,10 @@ class SecretRunService({
       askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
     ),
   );
+
+  /// Fires after a kept secret came, went, changed or ran, so an open
+  /// Settings › Secrets reads its list again.
+  Stream<void> get secretChanges => Rx.merge([_secrets.changes, _secrets.expired]);
 
   /// The secrets the calling session may see, with those that can't be used
   /// on this start apart: an agent those it received, Sesori those of every agent of its profile.

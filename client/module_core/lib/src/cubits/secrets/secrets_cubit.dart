@@ -1,16 +1,36 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../repositories/secrets_repository.dart";
 import "secrets_state.dart";
 
-/// Settings › Secrets: the secrets the bridge keeps, whose run permission
-/// the user can switch and which they can remove. Values never reach the app.
-class SecretsCubit({required final SecretsRepository _repository}) extends Cubit<SecretsState> {
+/// Settings › Secrets: the secrets the bridge keeps, which the user can name,
+/// allow to run and remove. Values never reach the app. The list follows the
+/// changes agents and runs make while it shows.
+class SecretsCubit({
+  required final SecretsRepository _repository,
+  required final ConnectionService _connectionService,
+}) extends Cubit<SecretsState> {
+  late final StreamSubscription<Object?> _reloads;
+
   this : super(const SecretsLoading()) {
     unawaited(refresh());
+    _reloads = Rx.merge<Object?>([
+      _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
+      // Changes made while the app was away are not replayed.
+      _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
+    ]).listen((_) => unawaited(refresh()));
+  }
+
+  @override
+  Future<void> close() async {
+    await _reloads.cancel();
+    await super.close();
   }
 
   /// Bumped by every read, so only the newest read lands.
@@ -54,6 +74,17 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
     apply: ({required ready}) => [
       for (final secret in ready.secrets)
         if (secret.id != secretId) secret,
+    ],
+  );
+
+  /// Names the secret and sets its note, null for none. False when the change
+  /// wasn't confirmed.
+  Future<bool> update({required String secretId, required String title, required String? note}) => _change(
+    secretId: secretId,
+    change: SecretChange.label,
+    send: () => _repository.update(secretId: secretId, title: title, note: note),
+    apply: ({required ready}) => [
+      for (final secret in ready.secrets) secret.id == secretId ? secret.copyWith(title: title, note: note) : secret,
     ],
   );
 

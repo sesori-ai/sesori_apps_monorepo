@@ -28,6 +28,12 @@ class SecretsRepository({required final SecretsApi _api}) {
   Future<bool> remove({required String secretId}) async =>
       await _api.remove(request: RemoveSecretRequest(secretId: secretId)) is SuccessResponse;
 
+  /// Whether the bridge took the change. A null [note] leaves it without one.
+  Future<bool> update({required String secretId, required String title, required String? note}) async =>
+      await _api.update(
+        request: UpdateSecretRequest(secretId: secretId, title: title, note: note),
+      ) is SuccessResponse;
+
   /// Whether the bridge took the change.
   Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async =>
       await _api.setAlwaysAllowed(

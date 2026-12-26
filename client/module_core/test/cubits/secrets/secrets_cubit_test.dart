@@ -1,9 +1,13 @@
 import "dart:async";
 
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../agents/sesori_agents_fixtures.dart" show connectedStatus;
 
 class _MockSecretsApi() extends Mock implements SecretsApi;
 
@@ -35,6 +39,9 @@ const _login = SesoriSecretSummary(
 
 void main() {
   late _MockSecretsApi api;
+  late MockConnectionService connectionService;
+  late BehaviorSubject<ConnectionStatus> status;
+  late StreamController<SseEvent> events;
 
   setUpAll(() {
     registerFallbackValue(const RemoveSecretRequest(secretId: ""));
@@ -43,13 +50,23 @@ void main() {
 
   setUp(() {
     api = _MockSecretsApi();
+    connectionService = MockConnectionService();
+    status = BehaviorSubject.seeded(connectedStatus());
+    events = StreamController.broadcast();
+    addTearDown(status.close);
+    addTearDown(events.close);
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
     when(
       () => api.list(),
     ).thenAnswer((_) async => ApiResponse.success(const SesoriSecretList(secrets: [_token, _login])));
   });
 
   Future<SecretsCubit> create() async {
-    final cubit = SecretsCubit(repository: SecretsRepository(api: api));
+    final cubit = SecretsCubit(
+      repository: SecretsRepository(api: api),
+      connectionService: connectionService,
+    );
     addTearDown(cubit.close);
     await pumpEventQueue();
     return cubit;
@@ -58,6 +75,38 @@ void main() {
   test("lists the bridge's secrets", () async {
     final cubit = await create();
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
+  });
+
+  test("the list follows what changed on the bridge, and catches up after a reconnect", () async {
+    final cubit = await create();
+    Future<void> expectFollows(void Function() signal, {required String note}) async {
+      final changed = _token.copyWith(note: note);
+      when(() => api.list()).thenAnswer((_) async => ApiResponse.success(SesoriSecretList(secrets: [changed])));
+      signal();
+      await pumpEventQueue();
+      expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [changed]));
+    }
+
+    await expectFollows(
+      () => events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged())),
+      note: "For crash reports",
+    );
+    await expectFollows(() => status.add(connectedStatus()), note: "For the weekly crash report");
+  });
+
+  test("update shows the new name and note once the bridge took them", () async {
+    const request = UpdateSecretRequest(secretId: "s1", title: "Sentry token: test shop", note: null);
+    when(() => api.update(request: request)).thenAnswer(
+      (_) async => ApiResponse.success(const SuccessEmptyResponse()),
+    );
+    final cubit = await create();
+    expect(await cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null), isTrue);
+    expect(
+      cubit.state,
+      isA<SecretsReady>()
+          .having((s) => s.secrets, "secrets", [_token.copyWith(title: "Sentry token: test shop"), _login])
+          .having((s) => s.pending, "pending", isEmpty),
+    );
   });
 
   test("an old bridge without the route asks for a bridge update", () async {

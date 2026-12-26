@@ -2203,6 +2203,7 @@ class OrchestratorSession._({
       _sesoriSetupService.profileChanges,
       _sesoriAgentService.orchestratorMoves,
       _sesoriAgentService.rosterChanges,
+      _secretRunService.secretChanges,
     ]).listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged())).addTo(_subscriptions);
     _hostUpdateService.changes
         .listen((status) => _enqueueWireEvent(SesoriSseEvent.hostUpdateChanged(status: status)))

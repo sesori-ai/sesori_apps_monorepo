@@ -5,8 +5,10 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -85,6 +87,51 @@ void main() {
     expect(find.text("Asked by Builder · 14h left"), findsOneWidget);
     expect(find.text("Never used"), findsOneWidget);
     expect(find.text("Last used 3h ago"), findsOneWidget);
+  });
+
+  testWidgets("a note shows under its secret, and both can be edited", (tester) async {
+    when(
+      () => cubit.update(
+        secretId: any(named: "secretId"),
+        title: any(named: "title"),
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((_) async => true);
+    await pump(
+      tester,
+      state: SecretsReady(
+        secrets: [
+          _token.copyWith(note: "Reads crash reports"),
+          _login,
+        ],
+        pending: const {},
+      ),
+    );
+    expect(find.byKey(const ValueKey("secret-note-s1")), findsOneWidget);
+    expect(find.byKey(const ValueKey("secret-note-s2")), findsNothing);
+
+    Future<void> edit({required String name, required String note}) async {
+      await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key("secret-edit-name")), name);
+      await tester.enterText(find.byKey(const Key("secret-edit-note")), note);
+      await tester.tap(find.byKey(const Key("secret-edit-save")));
+      await tester.pumpAndSettle();
+    }
+
+    // An empty name keeps the old one; an empty note removes it.
+    await edit(name: " ", note: "Reads crash reports");
+    verifyNever(
+      () => cubit.update(
+        secretId: any(named: "secretId"),
+        title: any(named: "title"),
+        note: any(named: "note"),
+      ),
+    );
+    await edit(name: "Sentry token: test shop ", note: "");
+    verify(() => cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null)).called(1);
   });
 
   testWidgets("only a secret that is always allowed is tagged so", (tester) async {
@@ -188,7 +235,12 @@ void main() {
 
   testWidgets("a permission the bridge took but never confirmed shows as the bridge holds it", (tester) async {
     final repository = _LostReplySecrets(secrets: [_token, _login]);
-    final realCubit = SecretsCubit(repository: repository);
+    final connectionService = MockConnectionService();
+    when(() => connectionService.status).thenAnswer(
+      (_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()),
+    );
+    when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
+    final realCubit = SecretsCubit(repository: repository, connectionService: connectionService);
     addTearDown(realCubit.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -360,6 +412,9 @@ final class _LostReplySecrets({required List<SesoriSecretSummary> secrets}) impl
 
   @override
   Future<bool> remove({required String secretId}) async => false;
+
+  @override
+  Future<bool> update({required String secretId, required String title, required String? note}) async => false;
 
   @override
   Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {

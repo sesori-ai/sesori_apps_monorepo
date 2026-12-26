@@ -62,6 +62,12 @@ sealed class RemoveSecretRequest with _$RemoveSecretRequest {
 /// [note], null for none. Succeeds when it is already gone.
 @Freezed(fromJson: true, toJson: true)
 sealed class UpdateSecretRequest with _$UpdateSecretRequest {
+  /// The most characters of a secret's name.
+  static const maxTitleLength = 200;
+
+  /// The most characters of a secret's note.
+  static const maxNoteLength = 1000;
+
   const factory({required String secretId, required String title, required String? note}) = _UpdateSecretRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateSecretRequestFromJson(json);
