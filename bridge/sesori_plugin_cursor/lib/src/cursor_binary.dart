@@ -22,6 +22,11 @@ abstract final class CursorBinary() {
   /// strips a top-level `subagents` capability, so only `_meta` enables it.
   static const Map<String, dynamic> acpCapabilityMeta = {"parameterizedModelPicker": true, "subagents": true};
 
+  /// Names the exact sign-in command: a copy Sesori installed isn't on the
+  /// user's PATH, so its quoted path is the only thing that runs it.
+  static String loginActionHint({required String binaryPath}) =>
+      'Run `"$binaryPath" login` in a terminal on the computer running Sesori, then try again.';
+
   static AcpLaunchSpec launchSpec({
     String binary = defaultBinary,
     required String? cwd,
