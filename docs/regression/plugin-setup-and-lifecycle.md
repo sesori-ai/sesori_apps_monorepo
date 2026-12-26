@@ -644,7 +644,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   has no inferred switch. A harness whose runtime is not installed shows its switch off and
   unavailable in whichever section it sits, and sends nothing. Its status reads Not installed,
   or Installing while an installation runs. Its stored preference is untouched and reappears
-  once the runtime is installed. A pending toggle replaces only that harness's switch with an
+  once the runtime is installed. A tap on a switch, on the detail install button or on the
+  default timeout that can't run right now changes nothing and says why in a toast: install the
+  harness first, or wait for the install, the running action or the open sign-in. The overview's
+  download target always opens the details. A pending toggle replaces only that harness's switch with an
   in-place indicator in the same 64×44 slot; the list and unrelated harness toggles stay
   usable. Each harness retains its own pending action, failure or safe-conflict confirmation
   across refresh and overview/detail navigation. Same-harness commands, overrides, installs

@@ -4188,6 +4188,8 @@
   "@harnessWaitsForAction": {"description": "Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while another harness action, such as a restart, is still running."},
   "harnessWaitsForInstall": "Wait for the install to finish.",
   "@harnessWaitsForInstall": {"description": "Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while the harness is installing."},
+  "harnessSwitchNeedsInstall": "Install this harness before turning it on.",
+  "@harnessSwitchNeedsInstall": {"description": "Toast answering a tap on the switch of a harness that is not installed."},
   "sesoriAgentAccount": "Account",
   "@sesoriAgentAccount": {"description": "Agent page ⋯ menu entry, the composer's Account entry in Sesori's chat, and the title of the sheet they open, which switches the harness account the agent or Sesori runs on."},
   "sesoriAgentAccountIntro": "Pick the login {name} uses from its next turn. A running turn stops first.",

@@ -223,7 +223,9 @@ class const _ReadyView({
                             color: context.prego.colors.textTertiary,
                           ),
                         ),
-                  onTap: state.globalControlsBlocked ? null : () => _editDefaultTimeout(context: context, state: state),
+                  onTap: state.globalControlsBlocked
+                      ? () => _showControlHold(context: context, hold: _HarnessHold.actionRunning)
+                      : () => _editDefaultTimeout(context: context, state: state),
                 ),
               ],
             ),
@@ -241,6 +243,7 @@ class const _HarnessOverviewRow({
   @override
   Widget build(BuildContext context) {
     final install = state.installs[plugin.setup.id];
+    final action = state.harnessActions[plugin.setup.id] ?? const PluginManagementActionState.idle();
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
     return PregoGroupedRow(
@@ -276,9 +279,15 @@ class const _HarnessOverviewRow({
         children: [
           _HarnessSwitch(
             plugin: plugin,
-            action: state.harnessActions[plugin.setup.id] ?? const PluginManagementActionState.idle(),
+            action: action,
             install: install,
-            blocked: state.harnessControlsBlocked(pluginId: plugin.setup.id),
+            hold:
+                _busyHold(
+                  globalActionBlocked: state.globalAction.blocksControls,
+                  action: action,
+                  install: install,
+                ) ??
+                (state.authenticationPluginId == plugin.setup.id ? _HarnessHold.signInOpen : null),
           ),
           if (install case PluginInstallInProgress(:final progress))
             SizedBox(
@@ -304,7 +313,7 @@ class const _HarnessOverviewRow({
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               tooltip: context.loc.harnessesInstallTitle(plugin.setup.displayName),
               icon: const Icon(TablerRegular.download),
-              onPressed: state.harnessControlsBlocked(pluginId: plugin.setup.id) ? null : onOpen,
+              onPressed: onOpen,
             )
           else
             // On the same end edge as every other settings page's chevron, under a pointer.

@@ -6801,6 +6801,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessWaitsForInstall => 'Wait for the install to finish.';
 
   @override
+  String get harnessSwitchNeedsInstall => 'Install this harness before turning it on.';
+
+  @override
   String get sesoriAgentAccount => 'Account';
 
   @override

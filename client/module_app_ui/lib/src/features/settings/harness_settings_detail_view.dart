@@ -39,7 +39,6 @@ class const HarnessSettingsDetailView({
               _HarnessControlCard(
                 plugin: plugin,
                 action: state.harnessActions[pluginId] ?? const PluginManagementActionState.idle(),
-                blocked: state.harnessControlsBlocked(pluginId: pluginId),
                 globalActionBlocked: state.globalAction.blocksControls,
                 authentication: state.authentication,
                 authenticationTarget: state.authenticationTarget,
@@ -118,7 +117,6 @@ class const HarnessSettingsDetailView({
 class const _HarnessControlCard({
   required final PluginManagementMetadata plugin,
   required final PluginManagementActionState action,
-  required final bool blocked,
   required final bool globalActionBlocked,
   required final PluginAuthenticationPresentationState authentication,
   required final PluginAuthenticationTarget? authenticationTarget,
@@ -209,11 +207,7 @@ class const _HarnessControlCard({
     };
     // What holds a sign-in or another control back, so a tap that cannot
     // start one says why.
-    final busyHold = globalActionBlocked || action.blocksControls
-        ? _HarnessHold.actionRunning
-        : install is PluginInstallInProgress
-        ? _HarnessHold.installing
-        : null;
+    final busyHold = _busyHold(globalActionBlocked: globalActionBlocked, action: action, install: install);
     final loginHold = authenticationActive && !authenticationForThisHarness ? _HarnessHold.signInOpen : busyHold;
     final accountHold = authenticationActive
         ? _HarnessHold.signInOpen
@@ -242,7 +236,7 @@ class const _HarnessControlCard({
               Expanded(child: Text(plugin.setup.displayName)),
             ],
           ),
-          trailing: _HarnessSwitch(plugin: plugin, action: action, install: install, blocked: blocked),
+          trailing: _HarnessSwitch(plugin: plugin, action: action, install: install, hold: controlHold),
         ),
       ),
       (
@@ -328,7 +322,7 @@ class const _HarnessControlCard({
           ),
         ),
       if (showInstall || install != null)
-        ("installation", _HarnessInstallation(plugin: plugin, install: install, blocked: blocked)),
+        ("installation", _HarnessInstallation(plugin: plugin, install: install, hold: controlHold)),
     ];
 
     return KeyedSubtree(
@@ -794,7 +788,21 @@ enum _HarnessHold() {
 
   /// The harness's setup is not ready, which holds only a sign-in back.
   notReady,
+
+  /// The harness isn't installed, which holds only its switch back.
+  notInstalled,
 }
+
+/// The hold a running action or install puts on every control of a harness.
+_HarnessHold? _busyHold({
+  required bool globalActionBlocked,
+  required PluginManagementActionState action,
+  required PluginInstallState? install,
+}) => globalActionBlocked || action.blocksControls
+    ? _HarnessHold.actionRunning
+    : install is PluginInstallInProgress
+    ? _HarnessHold.installing
+    : null;
 
 /// Answers a sign-in tap that [hold] keeps from starting with why.
 void _showSignInHold({required BuildContext context, required _HarnessHold hold}) {
@@ -804,7 +812,7 @@ void _showSignInHold({required BuildContext context, required _HarnessHold hold}
       _HarnessHold.signInOpen => loc.harnessAccountsFinishSignInFirst,
       _HarnessHold.actionRunning => loc.harnessSignInWaitsForAction,
       _HarnessHold.installing => loc.harnessSignInWaitsForInstall,
-      _HarnessHold.notReady => loc.harnessSignInNeedsReadyHarness,
+      _HarnessHold.notReady || _HarnessHold.notInstalled => loc.harnessSignInNeedsReadyHarness,
     },
     variant: PregoPopupAlertsNotificationsVariant.info,
   );
@@ -821,6 +829,7 @@ void _showControlHold({required BuildContext context, required _HarnessHold hold
       _HarnessHold.installing => loc.harnessWaitsForInstall,
       // Only a sign-in waits for a ready harness.
       _HarnessHold.notReady => loc.harnessSignInNeedsReadyHarness,
+      _HarnessHold.notInstalled => loc.harnessSwitchNeedsInstall,
     },
     variant: PregoPopupAlertsNotificationsVariant.info,
   );
@@ -829,12 +838,13 @@ void _showControlHold({required BuildContext context, required _HarnessHold hold
 class const _HarnessInstallation({
   required final PluginManagementMetadata plugin,
   required final PluginInstallState? install,
-  required final bool blocked,
+  required final _HarnessHold? hold,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final install = this.install;
+    final hold = this.hold;
     return Padding(
       padding: const EdgeInsets.all(PregoSpacing.xl),
       child: Column(
@@ -876,8 +886,8 @@ class const _HarnessInstallation({
                 hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                 size: PregoButtonsSolidSize.lg,
                 fullWidth: true,
-                onPressed: blocked
-                    ? null
+                onPressed: hold != null
+                    ? () => _showControlHold(context: context, hold: hold)
                     : () => context.read<PluginManagementCubit>().install(pluginId: plugin.setup.id),
               ),
             ],
