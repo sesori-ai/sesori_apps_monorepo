@@ -7752,6 +7752,34 @@ void main() {
         final copyNow = tester.getRect(cardCopyOf("u5"));
         expect(copyNow.topLeft, offsetMoreOrLessEquals(ownNow.topLeft, epsilon: 0.01), reason: "nothing jumps");
         expect(copyNow.bottom, moreOrLessEquals(ownNow.bottom, epsilon: 0.01));
+
+        // On its way from the end to the start, no line shows sliced through
+        // at the card's top.
+        final start = position.pixels;
+        for (var moved = 7; moved < 14; moved++) {
+          position.jumpTo(start - moved);
+          await tester.pump();
+          final pin = pinOf(tester, "u5") ?? fail("u5 is not pinned");
+          final (:width, :pixels) =
+              await tester.runAsync(() async {
+                final image = await captureImage(tester.element(overlay));
+                final data = await image.toByteData();
+                final result = (width: image.width, pixels: data ?? fail("no pixels"));
+                image.dispose();
+                return result;
+              }) ??
+              fail("not captured");
+          final copy = tester.getRect(cardCopyOf("u5")).shift(-tester.getTopLeft(overlay));
+          expect(
+            {
+              // Inside the border, down to where the words begin.
+              for (var y = (pin.top + 2).ceil(); y < (pin.top + InvocationCard.inset).floor(); y++)
+                for (var x = copy.left.ceil(); x < copy.right.floor(); x++) pixels.getUint32((y * width + x) * 4),
+            },
+            hasLength(1),
+            reason: "a sliced line shows $moved px into the change",
+          );
+        }
       });
 
       testWidgets("pins a bare command whole, with no room kept for arguments", (tester) async {
