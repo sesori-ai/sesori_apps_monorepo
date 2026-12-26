@@ -5,11 +5,10 @@ import "package:acp_plugin/acp_testing.dart";
 import "package:grok_plugin/src/api/grok_acp_api.dart";
 import "package:grok_plugin/src/api/models/grok_protocol_dto.dart";
 import "package:grok_plugin/src/models/grok_subagent_status.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginAuthenticationRequiredException;
 import "package:test/test.dart";
 
 void main() {
-  test("catalog probe authenticates only through an advertised headless method", () async {
+  test("catalog probe reads initialize without authenticating", () async {
     final fake = FakeAcpProcess();
     addTearDown(fake.close);
     final api = _api(processFactory: (_) async => fake);
@@ -26,68 +25,9 @@ void main() {
         ],
       ),
     });
-    final authenticate = await _waitForFrame(fake: fake, method: AcpMethods.authenticate);
-    expect(authenticate["params"], {"methodId": "cached_token"});
-    fake.emit({"jsonrpc": "2.0", "id": authenticate["id"], "result": <String, dynamic>{}});
 
     expect((await probing).raw["_meta"], {"grokShell": true, "modelState": _emptyModelState});
-  });
-
-  test("catalog probe rejects interactive-only authentication before calling it", () async {
-    final fake = FakeAcpProcess();
-    addTearDown(fake.close);
-    final api = _api(processFactory: (_) async => fake);
-
-    final probing = api.probeCatalog(cwd: "/repo", timeout: const Duration(seconds: 2));
-    final initialize = await _waitForFrame(fake: fake, method: AcpMethods.initialize);
-    fake.emit({
-      "jsonrpc": "2.0",
-      "id": initialize["id"],
-      "result": _initializeResult(
-        authMethods: const [
-          {"id": "grok.com", "name": "Interactive login"},
-        ],
-      ),
-    });
-
-    await expectLater(probing, throwsA(isA<PluginAuthenticationRequiredException>()));
     expect(fake.written.where((frame) => frame["method"] == AcpMethods.authenticate), isEmpty);
-  });
-
-  test("catalog probe preserves an advertised authentication rejection", () async {
-    final fake = FakeAcpProcess();
-    addTearDown(fake.close);
-    final api = _api(processFactory: (_) async => fake);
-
-    final probing = api.probeCatalog(cwd: "/repo", timeout: const Duration(seconds: 2));
-    final initialize = await _waitForFrame(fake: fake, method: AcpMethods.initialize);
-    fake.emit({
-      "jsonrpc": "2.0",
-      "id": initialize["id"],
-      "result": _initializeResult(
-        authMethods: const [
-          {"id": "cached_token", "name": "Cached token"},
-        ],
-      ),
-    });
-    final authenticate = await _waitForFrame(fake: fake, method: AcpMethods.authenticate);
-    fake.emit({
-      "jsonrpc": "2.0",
-      "id": authenticate["id"],
-      "error": {"code": -32000, "message": "Rejected"},
-    });
-
-    await expectLater(
-      probing,
-      throwsA(
-        isA<PluginAuthenticationRequiredException>().having(
-          (error) => error.cause,
-          "cause",
-          isA<AcpRpcException>(),
-        ),
-      ),
-    );
-    expect(await fake.exitCode, -15);
   });
 
   test("child cancellation sends exact params and parses nested settled outcomes", () async {

@@ -17,7 +17,8 @@ class GrokCatalogRepository({required final GrokAcpApi _api}) {
   GrokModelCatalog mapInitializeResult({required AcpInitializeResult result}) {
     final envelope = GrokModelStateEnvelopeDto.fromJson({...result.raw, "models": null});
     final metadata = envelope.metadata;
-    if (metadata?.grokShell != true) throw StateError("ACP initialize result is not from Grok Build");
+    // True in the 1.x CLI, false since 2.0 joined it with Cursor's; only Grok sends the field.
+    if (metadata?.grokShell == null) throw StateError("ACP initialize result is not from Grok Build");
     final state = metadata?.modelState;
     if (state == null) throw StateError("Grok initialize result omitted model state");
     return _mapState(state: state);

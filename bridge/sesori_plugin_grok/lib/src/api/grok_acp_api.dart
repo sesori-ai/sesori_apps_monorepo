@@ -16,6 +16,7 @@ class GrokAcpApi({
   static const String subagentCancelMethod = "_x.ai/subagent/cancel";
   static const Set<String> headlessAuthMethodIds = {"xai.api_key", "cached_token"};
 
+  /// Reads what Grok answers to initialize, signed in or not.
   Future<AcpInitializeResult> probeCatalog({
     required String cwd,
     required Duration timeout,
@@ -105,12 +106,10 @@ class GrokAcpApi({
   Future<AcpInitializeResult> _initialize({
     required AcpStdioClient client,
     required Duration timeout,
-  }) => AcpAgentApi(client: client).initialize(
+  }) => AcpAgentApi(client: client).initializeWithoutAuthentication(
     clientIdentity: acpDefaultClientIdentity,
     formElicitation: false,
     capabilityMeta: null,
-    authMethodId: null,
-    authMethodAllowlist: headlessAuthMethodIds,
     timeout: timeout,
   );
 

@@ -172,6 +172,28 @@ void main() {
       ]);
     });
 
+    test("a cursor-agent that is Grok Build now says how to go on", () async {
+      final result = await const CursorPluginDescriptor().inspectSetup(
+        config: config,
+        processes: _ProbeProcessService(
+          processSequence: [
+            _ProbeProcess(
+              pid: 1,
+              stdoutBytes: utf8.encode("grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]\n"),
+              exitCode: Future<int>.value(0),
+            ),
+          ],
+        ),
+        environment: const <String, String>{},
+        stateDirectory: stateDirectory,
+      );
+
+      expect(
+        result,
+        isA<PluginSetupUnknown>().having((s) => s.actionHint, "actionHint", contains("use Grok Build in Sesori")),
+      );
+    });
+
     test("bounds captured version output during setup inspection", () async {
       final processes = _ProbeProcessService(
         processSequence: [
