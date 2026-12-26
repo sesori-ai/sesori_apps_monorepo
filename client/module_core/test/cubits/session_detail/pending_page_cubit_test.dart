@@ -799,8 +799,8 @@ void main() {
     });
     final cubit = create();
     expect(await cubit.loadImage(image: pageImage), isNull);
-    expect(await cubit.loadImage(image: pageImage), bytes);
-    expect(await cubit.loadImage(image: pageImage), bytes);
+    expect((await cubit.loadImage(image: pageImage))?.bytes, bytes);
+    expect((await cubit.loadImage(image: pageImage))?.bytes, bytes);
     expect(reads, 2);
   });
 

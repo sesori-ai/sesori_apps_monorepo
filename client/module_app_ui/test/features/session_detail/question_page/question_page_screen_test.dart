@@ -1,6 +1,4 @@
 import "dart:async";
-import "dart:convert";
-import "dart:typed_data";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart" show PointerDeviceKind;
@@ -14,6 +12,8 @@ import "package:sesori_app_ui/src/features/session_detail/question_page/question
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
+
+import "../../../support/image_actions_fixture.dart";
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 
@@ -39,11 +39,6 @@ void _stubUnanswered(_MockPendingPageCubit cubit) {
     ),
   );
 }
-
-/// A 1×1 transparent PNG.
-final _png = base64Decode(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-);
 
 const _plan = PageQuestion(
   id: "plan",
@@ -107,7 +102,12 @@ final _questionsPage = _page(
 PageImage _image({required int width, required int height}) =>
     PageImage(path: "/fixture/page-images/$width-$height.png", width: width, height: height, caption: null);
 
-Widget _scoped({required PendingPageCubitFactory createPendingPageCubit, required Widget child}) => MaterialApp(
+Widget _scoped({
+  required PendingPageCubitFactory createPendingPageCubit,
+  required Widget child,
+  ImageSaver? imageSaver,
+}) => MaterialApp(
+  builder: (context, child) => imageActionsScope(saver: imageSaver ?? RecordingImageSaver(), child: child),
   theme: ThemeData(extensions: [PregoDesignSystem.light]),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -117,15 +117,11 @@ Widget _scoped({required PendingPageCubitFactory createPendingPageCubit, require
     openBridgeSettings: () {},
     openSideChat: null,
     messageImageRepository: () => throw UnimplementedError(),
-    imageSaver: () => throw UnimplementedError(),
-    imageClipboard: () => throw UnimplementedError(),
-    imageSharer: () => throw UnimplementedError(),
     sessionRepository: () => throw UnimplementedError(),
     createPendingPageCubit: createPendingPageCubit,
     createPendingFormCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
     createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
     createExternalActionCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
-    canShareImages: false,
     openExternalLink: ({required url, required mode}) async => false,
     openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
     child: child,
@@ -170,10 +166,12 @@ void main() {
     String? source,
     String? title,
     bool animating = false,
+    ImageSaver? imageSaver,
   }) async {
     whenListen(cubit, states.stream, initialState: state);
     await tester.pumpWidget(
       _scoped(
+        imageSaver: imageSaver,
         createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
         child: BlocProvider<PendingPageCubit>.value(
           value: cubit,
@@ -1401,7 +1399,7 @@ void main() {
 
     testWidgets("hold their declared aspect ratio while loading and after a failed load", (tester) async {
       final image = _image(width: 800, height: 400);
-      final load = Completer<Uint8List?>();
+      final load = Completer<FilePreviewImageContent?>();
       when(() => cubit.loadImage(image: image)).thenAnswer((_) => load.future);
       await pumpScreen(tester, state: imagePage(image: image), animating: true);
 
@@ -1416,13 +1414,41 @@ void main() {
 
     testWidgets("a tall image narrows to the height cap", (tester) async {
       final image = _image(width: 400, height: 1600);
-      when(() => cubit.loadImage(image: image)).thenAnswer((_) async => _png);
+      when(() => cubit.loadImage(image: image))
+          .thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
       await pumpScreen(tester, state: imagePage(image: image), animating: true);
 
       final size = tester.getSize(find.byKey(const Key("question-page-image-box")));
       expect(size.height, 420);
       expect(size.width, 105);
       expect(find.byType(Image), findsOneWidget);
+    });
+
+    testWidgets("opened from the page can be saved, copied and shared", (tester) async {
+      final image = _image(width: 400, height: 400);
+      final saver = RecordingImageSaver();
+      when(
+        () => cubit.loadImage(image: image),
+      ).thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
+      await pumpScreen(
+        tester,
+        state: imagePage(image: image),
+        animating: true,
+        imageSaver: saver,
+      );
+      await tester.runAsync(
+        () => precacheImage(tester.widget<Image>(find.byType(Image)).image, tester.element(find.byType(Image))),
+      );
+      await settle(tester, animating: true);
+
+      await tester.tap(find.byKey(const Key("question-page-image-box")));
+      await settle(tester, animating: true);
+      expect(find.byTooltip("Copy image"), findsOneWidget);
+      expect(find.byTooltip("Share image"), findsOneWidget);
+      await tester.tap(find.byTooltip("Save image"));
+      await settle(tester, animating: true);
+
+      expect(saver.saved, [(bytes: onePixelPng, mime: "image/png", filename: "400-400.png")]);
     });
   });
 
@@ -1764,11 +1790,13 @@ void main() {
     );
     late _MockFilePreviewRepository previews;
     late List<FileReference> previewed;
+    late RecordingImageSaver saver;
 
     /// Opens [linkPage] as the Sesori home does, outside any session.
     Future<void> openInboxPage(WidgetTester tester) async {
       previews = _MockFilePreviewRepository();
       previewed = [];
+      saver = RecordingImageSaver();
       whenListen(
         cubit,
         states.stream,
@@ -1776,6 +1804,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          builder: (context, child) => imageActionsScope(saver: saver, child: child),
           theme: ThemeData(extensions: [PregoDesignSystem.light]),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1837,6 +1866,27 @@ void main() {
       verify(() => previews.load(path: video)).called(1);
       expect(find.byType(FilePreviewScreen), findsOneWidget);
       expect(find.text("calm.mp4"), findsOneWidget);
+    });
+
+    testWidgets("an image from a file link can be saved, copied and shared", (tester) async {
+      when(() => cubit.openFileReference(raw: video)).thenAnswer(
+        (_) async => const FileReferenceNeedsPreview(
+          reference: FileReference(absolutePath: "/Users/me/poster.png", line: null),
+        ),
+      );
+      await openInboxPage(tester);
+      when(
+        () => previews.load(path: "/Users/me/poster.png"),
+      ).thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
+
+      await tester.tapOnText(find.textRange.ofSubstring("calm.mp4"));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip("Copy image"), findsOneWidget);
+      expect(find.byTooltip("Share image"), findsOneWidget);
+      await tester.tap(find.byTooltip("Save image"));
+      await tester.pumpAndSettle();
+
+      expect(saver.saved, [(bytes: onePixelPng, mime: "image/png", filename: "poster.png")]);
     });
 
     testWidgets("a relative file link says it needs the file's full path", (tester) async {

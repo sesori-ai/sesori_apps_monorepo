@@ -32,9 +32,6 @@ Widget _app({
           value: cubit,
           child: SessionDetailPresentationScope(
             messageImageRepository: () => throw UnimplementedError(),
-            imageSaver: () => throw UnimplementedError(),
-            imageClipboard: () => throw UnimplementedError(),
-            imageSharer: () => throw UnimplementedError(),
             sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
             createPendingPageCubit: ({required requestId, required sessionId}) =>
                 throw StateError("Unused fixture page"),
@@ -44,7 +41,6 @@ Widget _app({
                 throw UnimplementedError("File previews are not under test"),
             createExternalActionCubit: ({required requestId, required sessionId}) =>
                 throw UnimplementedError("External actions are not under test"),
-            canShareImages: false,
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
                 opened.add(sessionId),

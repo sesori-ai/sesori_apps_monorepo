@@ -58,11 +58,7 @@ const _runningBridge = BridgeControlState(
 
 class _MockMessageImageRepository() extends Mock implements MessageImageRepository;
 
-class _MockImageSaver() extends Mock implements ImageSaver;
-
 class _MockImageClipboard() extends Mock implements ImageClipboard;
-
-class _MockImageSharer() extends Mock implements ImageSharer;
 
 class _MockComposerAttachmentDispatcher() extends Mock implements ComposerAttachmentDispatcher;
 
@@ -260,9 +256,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     var messageImageRepositoryResolutions = 0;
-    var imageSaverResolutions = 0;
     var imageClipboardResolutions = 0;
-    var imageSharerResolutions = 0;
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -301,18 +295,6 @@ void main() {
                 messageImageRepositoryResolutions++;
                 return _MockMessageImageRepository();
               },
-              imageSaver: () {
-                imageSaverResolutions++;
-                return _MockImageSaver();
-              },
-              imageClipboard: () {
-                imageClipboardResolutions++;
-                return _MockImageClipboard();
-              },
-              imageSharer: () {
-                imageSharerResolutions++;
-                return _MockImageSharer();
-              },
               sessionRepository: _MockSessionRepository.new,
               createPendingPageCubit: ({required requestId, required sessionId}) =>
                   throw StateError("Unused fixture page"),
@@ -323,7 +305,6 @@ void main() {
               createExternalActionCubit: ({required requestId, required sessionId}) =>
                   throw UnimplementedError("External actions are not under test"),
               createSideChatCubit: _unusedSideChatCubit,
-              canShareImages: true,
             ),
           ),
         ),
@@ -344,9 +325,7 @@ void main() {
     );
     expect(find.bySemanticsLabel("Start recording"), findsNothing);
     expect(messageImageRepositoryResolutions, 0);
-    expect(imageSaverResolutions, 0);
     expect(imageClipboardResolutions, 0);
-    expect(imageSharerResolutions, 0);
 
     await tester.tap(find.text("Follow up..."));
     await tester.pumpAndSettle();
@@ -434,9 +413,6 @@ void main() {
                       readOnly: readOnly,
                     ),
                 messageImageRepository: _MockMessageImageRepository.new,
-                imageSaver: _MockImageSaver.new,
-                imageClipboard: _MockImageClipboard.new,
-                imageSharer: _MockImageSharer.new,
                 sessionRepository: _MockSessionRepository.new,
                 createPendingPageCubit: ({required requestId, required sessionId}) =>
                     throw StateError("Unused fixture page"),
@@ -447,7 +423,6 @@ void main() {
                 createExternalActionCubit: ({required requestId, required sessionId}) =>
                     throw UnimplementedError("External actions are not under test"),
                 createSideChatCubit: _unusedSideChatCubit,
-                canShareImages: true,
               ),
             ),
           ),
@@ -548,9 +523,6 @@ void main() {
             required readOnly,
           }) {},
           messageImageRepository: _MockMessageImageRepository.new,
-          imageSaver: _MockImageSaver.new,
-          imageClipboard: _MockImageClipboard.new,
-          imageSharer: _MockImageSharer.new,
           sessionRepository: _MockSessionRepository.new,
           createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
           createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
@@ -578,7 +550,6 @@ void main() {
                 createdSideChats.add(sideChat);
                 return sideChat;
               },
-          canShareImages: true,
         ),
       );
       pushablePage = () => page(key: null);

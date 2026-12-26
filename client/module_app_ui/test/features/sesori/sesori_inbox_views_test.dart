@@ -13,6 +13,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../support/image_actions_fixture.dart";
+
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
 class _MockMcpSignInCubit() extends MockCubit<McpSignInState> implements McpSignInCubit;
@@ -180,6 +182,7 @@ void main() {
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
+    ImageSaver? imageSaver,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -188,7 +191,10 @@ void main() {
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: (_, child) => BlocProvider<InboxCubit>.value(value: cubit, child: child ?? const SizedBox()),
+        builder: (_, child) => imageActionsScope(
+          saver: imageSaver ?? RecordingImageSaver(),
+          child: BlocProvider<InboxCubit>.value(value: cubit, child: child ?? const SizedBox()),
+        ),
         home: const Scaffold(body: Text("home")),
       ),
     );
@@ -1540,6 +1546,34 @@ void main() {
     expect(previewed, [reference]);
     verify(() => previews.load(path: video)).called(1);
     expect(find.byType(FilePreviewScreen), findsOneWidget);
+  });
+
+  testWidgets("an image opened from a To-do can be saved, copied and shared", (tester) async {
+    const poster = "/Users/me/prototypes/poster.png";
+    when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Check [poster.png]($poster).")]));
+    when(() => cubit.openFileReference(raw: poster)).thenAnswer(
+      (_) async => const FileReferenceNeedsPreview(reference: FileReference(absolutePath: poster, line: null)),
+    );
+    final previews = _MockFilePreviewRepository();
+    when(
+      () => previews.load(path: poster),
+    ).thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
+    final saver = RecordingImageSaver();
+    await pumpDetail(
+      tester,
+      todo: _dns,
+      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(repository: previews, reference: reference),
+      imageSaver: saver,
+    );
+
+    await tester.tap(find.textContaining("poster.png", findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip("Copy image"), findsOneWidget);
+    expect(find.byTooltip("Share image"), findsOneWidget);
+    await tester.tap(find.byTooltip("Save image"));
+    await tester.pumpAndSettle();
+
+    expect(saver.saved, [(bytes: onePixelPng, mime: "image/png", filename: "poster.png")]);
   });
 
   final note = find.byKey(const Key("sesori-todo-note"));

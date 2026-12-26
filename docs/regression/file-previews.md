@@ -110,7 +110,9 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     copy show the file's own text, without the rule. Windows and Linux show
     only the source, with no toggle.
   - An image takes the whole page as the image viewer, with its copy, share and
-    save actions when the preview opened from a session. It is one page: a drag,
+    save actions, whether it opened from a chat, a Questions card, a question
+    page or a To-do. An image shown on a question page opens with the same
+    actions. (Linux has no share.) It is one page: a drag,
     the close button, Android's back or Escape goes straight back to where the
     link was tapped, which shows behind the image as it is dragged away. A second
     Android back while the image is still closing does not leave the chat. An image
@@ -157,6 +159,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   or a temporary video copy left behind after its preview closed.
 - A file link on a question page, Questions card or To-do that shows "This
   link can't be opened" for an absolute path, or opens a relative one.
+- An image opened from a question page, Questions card or To-do without its
+  copy, share and save actions.
 - A PDF preview that stays blank, stays loading, or crashes the app instead
   of showing its pages or "Couldn’t load this file".
 - A `500` without a bridge log line naming the path.

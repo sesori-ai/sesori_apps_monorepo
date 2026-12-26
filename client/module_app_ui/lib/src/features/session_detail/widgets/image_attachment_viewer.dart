@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
+import "../image_actions_scope.dart";
 import "../session_detail_presentation_scope.dart";
 import "push_transient_route.dart";
 
@@ -102,11 +103,11 @@ ImageAttachmentActionsCubit _createActionsCubit({
   required BuildContext context,
   required LoadedMessageImage image,
 }) {
-  final presentation = SessionDetailPresentationScope.read(context);
+  final actions = ImageActionsScope.read(context);
   return ImageAttachmentActionsCubit(
-    imageSaver: presentation.imageSaver(),
-    imageClipboard: presentation.imageClipboard(),
-    imageSharer: presentation.imageSharer(),
+    imageSaver: actions.imageSaver(),
+    imageClipboard: actions.imageClipboard(),
+    imageSharer: actions.imageSharer(),
     bytes: image.bytes,
     mime: image.mime,
     actionFilename: image.actionFilename,
@@ -713,7 +714,7 @@ class _ImageAttachmentViewerState() extends State<ImageAttachmentViewer> with Ti
                       onPressed: () => unawaited(actionsCubit.copy()),
                       icon: Icon(TablerRegular.copy, color: prego.colors.textPrimary),
                     ),
-                    if (SessionDetailPresentationScope.read(context).canShareImages)
+                    if (ImageActionsScope.read(context).canShareImages)
                       Builder(
                         builder: (buttonContext) => IconButton(
                           tooltip: context.loc.sessionDetailImageShare,

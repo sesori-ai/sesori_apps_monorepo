@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:typed_data";
 
 import "package:bloc/bloc.dart";
 import "package:rxdart/rxdart.dart";
@@ -47,7 +46,7 @@ class PendingPageCubit({
   }
   late final StreamSubscription<PageSettledElsewhere> _settlements;
   late final StreamSubscription<void> _reconnects;
-  final Map<String, Future<Uint8List?>> _images = {};
+  final Map<String, Future<FilePreviewImageContent?>> _images = {};
 
   /// Looks the page up again after a failed open.
   Future<void> retry() async {
@@ -183,14 +182,15 @@ class PendingPageCubit({
     }
   }
 
-  /// The image's bytes, or null when the bridge can't serve it. Each image
+  /// The image, or null when the bridge can't serve it. Each image
   /// loads once while the page is open, so scrolling back never reloads it.
-  Future<Uint8List?> loadImage({required PageImage image}) => _images[image.path] ??= _loadImage(path: image.path);
+  Future<FilePreviewImageContent?> loadImage({required PageImage image}) =>
+      _images[image.path] ??= _loadImage(path: image.path);
 
-  Future<Uint8List?> _loadImage({required String path}) async {
+  Future<FilePreviewImageContent?> _loadImage({required String path}) async {
     switch (await _filePreviews.load(path: path)) {
-      case FilePreviewImageContent(:final bytes):
-        return bytes;
+      case final FilePreviewImageContent image:
+        return image;
       case FilePreviewFailed(:final innerError, :final stackTrace):
         logw("Failed to load image $path of page ${_source.pageId}", innerError, stackTrace);
         // A failed read may succeed later; an unavailable image will not.

@@ -1,4 +1,3 @@
-import "package:flutter/foundation.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -78,9 +77,6 @@ class const DesktopSessionDetailScreen({
               onOpenBridgeSettings: onOpenBridgeSettings,
               hasToolbar: hasToolbar,
               messageImageRepository: getIt.get<MessageImageRepository>,
-              imageSaver: getIt.get<ImageSaver>,
-              imageClipboard: getIt.get<ImageClipboard>,
-              imageSharer: getIt.get<ImageSharer>,
               sessionRepository: getIt.get<SessionRepository>,
               createPendingFormCubit: ({required requestId, required sessionId}) => PendingFormCubit(
                 service: getIt<PendingFormService>(),
@@ -122,7 +118,6 @@ class const DesktopSessionDetailScreen({
                     isArchived: isArchived,
                     initialQuestion: initialQuestion,
                   ),
-              canShareImages: defaultTargetPlatform != TargetPlatform.linux,
             ),
           ),
         ),
@@ -154,16 +149,12 @@ class const DesktopSessionDetailView({
   /// False where the page around the session has its own toolbar.
   required final bool hasToolbar,
   required final SessionDetailCapabilityProvider<MessageImageRepository> messageImageRepository,
-  required final SessionDetailCapabilityProvider<ImageSaver> imageSaver,
-  required final SessionDetailCapabilityProvider<ImageClipboard> imageClipboard,
-  required final SessionDetailCapabilityProvider<ImageSharer> imageSharer,
   required final SessionDetailCapabilityProvider<SessionRepository> sessionRepository,
   required final SessionExternalActionCubitFactory createExternalActionCubit,
   required final PendingFormCubitFactory createPendingFormCubit,
   required final PendingPageCubitFactory createPendingPageCubit,
   required final FilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSideChatCubitFactory createSideChatCubit,
-  required final bool canShareImages,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -171,15 +162,11 @@ class const DesktopSessionDetailView({
       createCubit: createSideChatCubit,
       builder: (context, {required openSideChat, required panel}) => SessionDetailPresentationScope(
         messageImageRepository: messageImageRepository,
-        imageSaver: imageSaver,
-        imageClipboard: imageClipboard,
-        imageSharer: imageSharer,
         sessionRepository: sessionRepository,
         createExternalActionCubit: createExternalActionCubit,
         createPendingFormCubit: createPendingFormCubit,
         createPendingPageCubit: createPendingPageCubit,
         createFilePreviewCubit: createFilePreviewCubit,
-        canShareImages: canShareImages,
         openExternalLink: openDesktopExternalLink,
         openSession: onOpenSession,
         returnToSession: onReturnToSession,

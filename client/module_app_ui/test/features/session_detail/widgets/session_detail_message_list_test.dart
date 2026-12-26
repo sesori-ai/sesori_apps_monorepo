@@ -659,9 +659,6 @@ Widget _presentedOpening({
   SessionDetailSessionOpener? openSession,
 }) => SessionDetailPresentationScope(
   messageImageRepository: _UnpreviewedImageRepository.new,
-  imageSaver: () => throw UnimplementedError("Saving images is not under test"),
-  imageClipboard: () => throw UnimplementedError("Copying images is not under test"),
-  imageSharer: () => throw UnimplementedError("Sharing images is not under test"),
   sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
   createExternalActionCubit: ({required requestId, required sessionId}) =>
       throw UnimplementedError("External actions are not under test"),
@@ -669,7 +666,6 @@ Widget _presentedOpening({
   createPendingFormCubit: ({required requestId, required sessionId}) =>
       throw UnimplementedError("Forms are not under test"),
   createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
-  canShareImages: false,
   openExternalLink: openExternalLink,
   openSession: openSession ?? ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
   returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},

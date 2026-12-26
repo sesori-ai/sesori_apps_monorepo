@@ -59,10 +59,6 @@ ComposerAttachOutcome _stagedOutcome({required ComposerAttachment attachment}) =
 
 class MockImageClipboard() extends Mock implements ImageClipboard;
 
-class MockImageSaver() extends Mock implements ImageSaver;
-
-class MockImageSharer() extends Mock implements ImageSharer;
-
 class MockMessageImageRepository() extends Mock implements MessageImageRepository;
 
 class MockSessionRepository() extends Mock implements SessionRepository;
@@ -93,7 +89,6 @@ Widget _buildApp({
   SideChatOpener? openSideChat,
   bool inSesoriChat = false,
 }) {
-  final imageClipboard = GetIt.instance<ImageClipboard>();
   final router = GoRouter(
     initialLocation: startAtPreviousScreen ? "/previous" : "/",
     routes: [
@@ -118,9 +113,6 @@ Widget _buildApp({
             openBridgeSettings: onOpenBridgeSettings ?? () {},
             openSideChat: openSideChat,
             messageImageRepository: MockMessageImageRepository.new,
-            imageSaver: MockImageSaver.new,
-            imageClipboard: () => imageClipboard,
-            imageSharer: MockImageSharer.new,
             sessionRepository: MockSessionRepository.new,
             createPendingPageCubit:
                 createPendingPageCubit ??
@@ -134,7 +126,6 @@ Widget _buildApp({
                 createExternalActionCubit ??
                 ({required requestId, required sessionId}) =>
                     throw UnimplementedError("External actions are not under test"),
-            canShareImages: true,
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             child: _maybeInSesoriChat(

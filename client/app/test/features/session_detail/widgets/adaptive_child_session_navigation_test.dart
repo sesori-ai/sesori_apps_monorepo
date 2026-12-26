@@ -10,12 +10,6 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockMessageImageRepository() extends Mock implements MessageImageRepository;
 
-class _MockImageSaver() extends Mock implements ImageSaver;
-
-class _MockImageClipboard() extends Mock implements ImageClipboard;
-
-class _MockImageSharer() extends Mock implements ImageSharer;
-
 Widget _presentationScope({required BuildContext context, required Widget child}) {
   return SessionDetailPresentationScope(
     returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
@@ -23,16 +17,12 @@ Widget _presentationScope({required BuildContext context, required Widget child}
     openBridgeSettings: () {},
     openSideChat: null,
     messageImageRepository: _MockMessageImageRepository.new,
-    imageSaver: _MockImageSaver.new,
-    imageClipboard: _MockImageClipboard.new,
-    imageSharer: _MockImageSharer.new,
     sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
     createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
     createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
     createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
     createExternalActionCubit: ({required requestId, required sessionId}) =>
         throw UnimplementedError("External actions are not under test"),
-    canShareImages: true,
     openExternalLink: ({required url, required mode}) async => false,
     openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
         context.pushRoute(

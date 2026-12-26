@@ -18,9 +18,6 @@ export "widgets/pending_form_modal.dart" show PendingFormCubitFactory;
 class const SessionDetailPresentationScope({
   super.key,
   required final SessionDetailCapabilityProvider<MessageImageRepository> messageImageRepository,
-  required final SessionDetailCapabilityProvider<ImageSaver> imageSaver,
-  required final SessionDetailCapabilityProvider<ImageClipboard> imageClipboard,
-  required final SessionDetailCapabilityProvider<ImageSharer> imageSharer,
 
   /// Searches the session's whole history from the Prompts screen.
   required final SessionDetailCapabilityProvider<SessionRepository> sessionRepository,
@@ -32,7 +29,6 @@ class const SessionDetailPresentationScope({
 
   /// Loads one file's preview from the connected bridge.
   required final FilePreviewCubitFactory createFilePreviewCubit,
-  required final bool canShareImages,
   required final ExternalLinkOpener openExternalLink,
   required final SessionDetailSessionOpener openSession,
 
@@ -77,15 +73,11 @@ class const SessionDetailPresentationScope({
     required Widget child,
   }) => SessionDetailPresentationScope(
     messageImageRepository: messageImageRepository,
-    imageSaver: imageSaver,
-    imageClipboard: imageClipboard,
-    imageSharer: imageSharer,
     sessionRepository: sessionRepository,
     createExternalActionCubit: createExternalActionCubit,
     createPendingFormCubit: createPendingFormCubit,
     createPendingPageCubit: createPendingPageCubit,
     createFilePreviewCubit: createFilePreviewCubit,
-    canShareImages: canShareImages,
     openExternalLink: openExternalLink,
     openSession: openSession,
     returnToSession: returnToSession,
@@ -98,15 +90,11 @@ class const SessionDetailPresentationScope({
   @override
   bool updateShouldNotify(SessionDetailPresentationScope oldWidget) =>
       messageImageRepository != oldWidget.messageImageRepository ||
-      imageSaver != oldWidget.imageSaver ||
-      imageClipboard != oldWidget.imageClipboard ||
-      imageSharer != oldWidget.imageSharer ||
       sessionRepository != oldWidget.sessionRepository ||
       createExternalActionCubit != oldWidget.createExternalActionCubit ||
       createPendingFormCubit != oldWidget.createPendingFormCubit ||
       createPendingPageCubit != oldWidget.createPendingPageCubit ||
       createFilePreviewCubit != oldWidget.createFilePreviewCubit ||
-      canShareImages != oldWidget.canShareImages ||
       openExternalLink != oldWidget.openExternalLink ||
       openSession != oldWidget.openSession ||
       returnToSession != oldWidget.returnToSession ||

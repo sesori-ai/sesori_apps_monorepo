@@ -179,9 +179,6 @@ class const _MobileSessionDetailBody({
   Widget build(BuildContext context) {
     return SessionDetailPresentationScope(
       messageImageRepository: getIt.get<MessageImageRepository>,
-      imageSaver: getIt.get<ImageSaver>,
-      imageClipboard: getIt.get<ImageClipboard>,
-      imageSharer: getIt.get<ImageSharer>,
       sessionRepository: getIt.get<SessionRepository>,
       createPendingFormCubit: ({required requestId, required sessionId}) => PendingFormCubit(
         service: getIt<PendingFormService>(),
@@ -207,7 +204,6 @@ class const _MobileSessionDetailBody({
         repository: getIt<FilePreviewRepository>(),
         reference: reference,
       ),
-      canShareImages: true,
       openExternalLink: openExternalLink,
       openBridgeSettings: () => context.pushRoute(const AppRoute.settings()),
       openSideChat: _openSideChat,

@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:typed_data";
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -30,7 +29,9 @@ class const QuestionPageImage({
 
 class _QuestionPageImageState() extends State<QuestionPageImage> {
   final _heroTag = UniqueKey();
-  late final Future<Uint8List?> _bytes = context.read<PendingPageCubit>().loadImage(image: widget.image);
+  late final Future<FilePreviewImageContent?> _content = context.read<PendingPageCubit>().loadImage(
+    image: widget.image,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -53,11 +54,12 @@ class _QuestionPageImageState() extends State<QuestionPageImage> {
             height: width / aspectRatio,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(PregoRadius.lg),
-              child: FutureBuilder<Uint8List?>(
-                future: _bytes,
+              child: FutureBuilder<FilePreviewImageContent?>(
+                future: _content,
                 builder: (context, snapshot) => switch (snapshot) {
-                  AsyncSnapshot(connectionState: ConnectionState.done, data: final bytes?) => _Loaded(
-                    bytes: bytes,
+                  AsyncSnapshot(connectionState: ConnectionState.done, data: final content?) => _Loaded(
+                    content: content,
+                    fileName: recognizedFileName(path: widget.image.path),
                     heroTag: _heroTag,
                     caption: caption,
                     decodeWidth: (width * pixelRatio).ceil(),
@@ -114,7 +116,8 @@ class const _Unavailable() extends StatelessWidget {
 
 /// The decoded image fades in over the shimmer, which then fades away.
 class const _Loaded({
-  required final Uint8List bytes,
+  required final FilePreviewImageContent content,
+  required final String fileName,
   required final Key heroTag,
   required final String? caption,
 
@@ -136,7 +139,7 @@ class _LoadedState() extends State<_Loaded> {
   Widget build(BuildContext context) {
     if (_failed) return const _Unavailable();
     final duration = context.isReducedMotion ? Duration.zero : _fadeDuration;
-    final bytes = MemoryImage(widget.bytes);
+    final bytes = MemoryImage(widget.content.bytes);
     return Semantics(
       button: true,
       label: context.loc.sessionDetailImageOpen,
@@ -150,13 +153,16 @@ class _LoadedState() extends State<_Loaded> {
                     context: context,
                     // Bounded like the chat's attachment viewer, so a huge
                     // image cannot exhaust memory when decoded.
-                    image: ViewOnlyMessageImage(
+                    image: LoadedMessageImage(
+                      bytes: widget.content.bytes,
                       provider: ResizeImage(
                         bytes,
                         width: _maxDecodedImageDimension,
                         height: _maxDecodedImageDimension,
                         policy: ResizeImagePolicy.fit,
                       ),
+                      mime: widget.content.mime,
+                      actionFilename: widget.fileName,
                       originalUri: null,
                     ),
                     heroPresentation: ImageAttachmentHeroPresentation.contained,
