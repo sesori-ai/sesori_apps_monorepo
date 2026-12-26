@@ -490,7 +490,7 @@ as String,
 /// @nodoc
 mixin _$UpdateSecretRequest {
 
- String get secretId; String get title; String? get note;
+ String get secretId; String? get title; String? get note;
 /// Create a copy of UpdateSecretRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -528,7 +528,7 @@ abstract mixin class $UpdateSecretRequestCopyWith<$Res>  {
   factory $UpdateSecretRequestCopyWith(UpdateSecretRequest value, $Res Function(UpdateSecretRequest) _then) = _$UpdateSecretRequestCopyWithImpl;
 @useResult
 $Res call({
- String secretId, String title, String? note
+ String secretId, String? title, String? note
 });
 
 
@@ -545,11 +545,11 @@ class _$UpdateSecretRequestCopyWithImpl<$Res>
 
 /// Create a copy of UpdateSecretRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? secretId = null,Object? title = null,Object? note = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? secretId = null,Object? title = freezed,Object? note = freezed,}) {
   return _then(UpdateSecretRequest(
 secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -566,7 +566,7 @@ class _UpdateSecretRequest implements UpdateSecretRequest {
   factory _UpdateSecretRequest.fromJson(Map<String, dynamic> json) => _$UpdateSecretRequestFromJson(json);
 
 @override final  String secretId;
-@override final  String title;
+@override final  String? title;
 @override final  String? note;
 
 /// Create a copy of UpdateSecretRequest
@@ -604,7 +604,7 @@ abstract mixin class _$UpdateSecretRequestCopyWith<$Res> implements $UpdateSecre
   factory _$UpdateSecretRequestCopyWith(_UpdateSecretRequest value, $Res Function(_UpdateSecretRequest) _then) = __$UpdateSecretRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String secretId, String title, String? note
+ String secretId, String? title, String? note
 });
 
 
@@ -621,11 +621,11 @@ class __$UpdateSecretRequestCopyWithImpl<$Res>
 
 /// Create a copy of UpdateSecretRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? secretId = null,Object? title = null,Object? note = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? secretId = null,Object? title = freezed,Object? note = freezed,}) {
   return _then(_UpdateSecretRequest(
 secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

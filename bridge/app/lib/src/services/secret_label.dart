@@ -1,8 +1,4 @@
-/// The most characters of a secret's name.
-const int maxSecretNameLength = 200;
-
-/// The most characters of a secret's note.
-const int maxSecretNoteLength = 1000;
+import "package:sesori_shared/sesori_shared.dart";
 
 /// Why a secret's name or note was refused.
 enum SecretLabelProblem() {
@@ -31,15 +27,18 @@ final RegExp _hiddenCharacters = RegExp(
 /// reading it on an approval card.
 bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
 
-/// What is wrong with a secret's [name] or [note]; null when both are fine.
-SecretLabelProblem? secretLabelProblem({required String name, required String? note}) {
-  if (name.trim().isEmpty) return SecretLabelProblem.emptyName;
-  if (name.length > maxSecretNameLength) return SecretLabelProblem.nameTooLong;
-  if (hasHiddenCharacters(text: name) || name.contains(RegExp("[\t\n]"))) {
-    return SecretLabelProblem.hiddenCharactersInName;
+/// What is wrong with a secret's [name] or [note], each null when it isn't
+/// given; null when both are fine.
+SecretLabelProblem? secretLabelProblem({required String? name, required String? note}) {
+  if (name != null) {
+    if (name.trim().isEmpty) return SecretLabelProblem.emptyName;
+    if (name.length > UpdateSecretRequest.maxTitleLength) return SecretLabelProblem.nameTooLong;
+    if (UpdateSecretRequest.hiddenCharacters.hasMatch(name) || name.contains(RegExp("[\t\n]"))) {
+      return SecretLabelProblem.hiddenCharactersInName;
+    }
   }
   if (note == null) return null;
-  if (note.length > maxSecretNoteLength) return SecretLabelProblem.noteTooLong;
-  if (hasHiddenCharacters(text: note)) return SecretLabelProblem.hiddenCharactersInNote;
+  if (note.length > UpdateSecretRequest.maxNoteLength) return SecretLabelProblem.noteTooLong;
+  if (UpdateSecretRequest.hiddenCharacters.hasMatch(note)) return SecretLabelProblem.hiddenCharactersInNote;
   return null;
 }

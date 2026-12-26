@@ -10924,6 +10924,48 @@ abstract class AppLocalizations {
   /// **'Actions for {title}'**
   String settingsSecretsActions(String title);
 
+  /// No description provided for @settingsSecretsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit name and note'**
+  String get settingsSecretsEdit;
+
+  /// No description provided for @settingsSecretsEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit secret'**
+  String get settingsSecretsEditTitle;
+
+  /// No description provided for @settingsSecretsNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get settingsSecretsNameLabel;
+
+  /// No description provided for @settingsSecretsNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get settingsSecretsNoteLabel;
+
+  /// No description provided for @settingsSecretsNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What it is for'**
+  String get settingsSecretsNoteHint;
+
+  /// Error under a secret's name or note.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long. Use at most {max} characters.'**
+  String settingsSecretsTooLong(int max);
+
+  /// No description provided for @settingsSecretsLabelRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer doesn\'t accept this name or note. Change it and try again.'**
+  String get settingsSecretsLabelRefused;
+
   /// No description provided for @settingsSecretsRemove.
   ///
   /// In en, this message translates to:

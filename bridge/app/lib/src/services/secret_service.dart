@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:math";
 
@@ -29,6 +30,12 @@ class SecretService({
 
   /// Whether pages may ask for persistent secrets on this start.
   bool get canPersist => _persistent.available;
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires after a secret came, went or changed, last use included, but not
+  /// when one expires: [expired] tells that.
+  Stream<void> get changes => _changes.stream;
 
   /// The id of each ephemeral secret as it expires.
   Stream<String> get expired => _ephemeral.expired;
@@ -118,6 +125,7 @@ class SecretService({
       case PageSecretRetention.ephemeral || PageSecretRetention.unknown:
         await _ephemeral.save(secret: secret);
     }
+    _changed();
     return secret;
   }
 
@@ -150,6 +158,7 @@ class SecretService({
   Future<void> markUsed({required String id, required DateTime at}) async {
     await _ephemeral.markUsed(id: id, at: at);
     await _persistent.markUsed(id: id, at: at);
+    _changed();
   }
 
   /// Names the secret [id] [title] and sets its [note]. Does nothing once it
@@ -157,12 +166,13 @@ class SecretService({
   Future<void> setLabel({required String id, required String title, required String? note}) async {
     _ephemeral.setLabel(id: id, title: title, note: note);
     await _persistent.setLabel(id: id, title: title, note: note);
+    _changed();
   }
 
   /// What is wrong with [title] or [note] for the secret [id], null for a new
   /// one, when the session [sessionId] picks them: as [secretLabelProblem],
   /// or a name another secret of the same profile has, usable or locked, told
-  /// apart by neither case nor spacing.
+  /// apart by neither case, spacing nor an emoji's invisible parts.
   Future<SecretLabelProblem?> labelProblem({
     required String? id,
     required String title,
@@ -170,7 +180,8 @@ class SecretService({
     required String sessionId,
   }) async {
     if (secretLabelProblem(name: title, note: note) case final problem?) return problem;
-    String plain(String name) => name.trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
+    String plain(String name) =>
+        name.replaceAll(RegExp("[\u200D\uFE0F]"), "").trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
     final receivers = {
       for (final secret in all())
         if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,
@@ -195,6 +206,7 @@ class SecretService({
   Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
     await _ephemeral.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
     await _persistent.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+    _changed();
   }
 
   /// Gives every persistent secret the session [from] received to the
@@ -215,6 +227,7 @@ class SecretService({
   Future<void> delete({required String id}) async {
     await _ephemeral.delete(id: id);
     await _persistent.delete(id: id);
+    _changed();
   }
 
   /// Every usable secret, newest first, as Settings › Secrets lists it: no
@@ -226,7 +239,14 @@ class SecretService({
   ];
 
   /// Drops the ephemeral secrets; persistent ones stay in their store.
-  void dispose() => _ephemeral.dispose();
+  void dispose() {
+    unawaited(_changes.close());
+    _ephemeral.dispose();
+  }
+
+  void _changed() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
 
   String _newId() {
     final bytes = List<int>.generate(_idBytes, (_) => _random.nextInt(256));

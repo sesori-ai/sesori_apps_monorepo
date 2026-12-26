@@ -1,6 +1,6 @@
+import "package:sesori_shared/sesori_shared.dart" show UpdateSecretRequest;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
-import "../../../../services/secret_label.dart";
 import "../../../../services/secret_run_service.dart";
 import "secret_label_texts.dart";
 
@@ -68,7 +68,7 @@ enum SecretTool({
         "name": {
           "type": "string",
           "description":
-              "The secret's name in Settings › Secrets, up to $maxSecretNameLength characters. $secretNameAdvice",
+              "The secret's name in Settings › Secrets, up to ${UpdateSecretRequest.maxTitleLength} characters. $secretNameAdvice",
         },
         "note": {"type": "string", "description": secretNoteAdvice},
         "retention": {
@@ -107,7 +107,7 @@ enum SecretTool({
         "name": {
           "type": "string",
           "description":
-              "The new name, up to $maxSecretNameLength characters; leave it out to keep the old one. "
+              "The new name, up to ${UpdateSecretRequest.maxTitleLength} characters; leave it out to keep the old one. "
               "$secretNameAdvice",
         },
         "note": {

@@ -1,16 +1,42 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../repositories/secrets_repository.dart";
+import "../../services/project_inventory_service.dart" show failedLoadRetryDelays;
 import "secrets_state.dart";
 
-/// Settings › Secrets: the secrets the bridge keeps, whose run permission
-/// the user can switch and which they can remove. Values never reach the app.
-class SecretsCubit({required final SecretsRepository _repository}) extends Cubit<SecretsState> {
+/// Settings › Secrets: the secrets the bridge keeps, which the user can name,
+/// allow to run and remove. Values never reach the app. The list follows the
+/// changes agents and runs make while it shows.
+class SecretsCubit({
+  required final SecretsRepository _repository,
+  required final ConnectionService _connectionService,
+}) extends Cubit<SecretsState> {
+  late final StreamSubscription<void> _reloads;
+
   this : super(const SecretsLoading()) {
     unawaited(refresh());
+    _reloads =
+        Rx.merge<void>([
+          _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
+          // Changes made while the app was away are not replayed.
+          _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
+        ]).listen((_) {
+          _retries = 0;
+          unawaited(_latestRead = _read(inBackground: true));
+        });
+  }
+
+  @override
+  Future<void> close() async {
+    _retry?.cancel();
+    await _reloads.cancel();
+    await super.close();
   }
 
   /// Bumped by every read, so only the newest read lands.
@@ -23,15 +49,31 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
   /// The newest read, which an overtaken read waits for before it returns.
   Future<void> _latestRead = Future.value();
 
-  Future<void> refresh() => _latestRead = _read();
+  /// Repeats a failed background read, so a missed change still shows.
+  Timer? _retry;
+  int _retries = 0;
 
-  Future<void> _read() async {
+  Future<void> refresh() => _latestRead = _read(inBackground: false);
+
+  Future<void> _read({required bool inBackground}) async {
+    _retry?.cancel();
     final read = ++_reads;
     final changes = _changes;
     final result = await _repository.list();
     if (isClosed) return;
     if (read != _reads) return await _latestRead;
-    if (changes != _changes) return await refresh();
+    if (changes != _changes) return await (_latestRead = _read(inBackground: inBackground));
+    if (inBackground && result is SecretsLoadFailed && _retries < failedLoadRetryDelays.length) {
+      _retry = Timer(
+        failedLoadRetryDelays[_retries++],
+        () => unawaited(_latestRead = _read(inBackground: true)),
+      );
+    }
+    // Nobody asked for this read, so its failure doesn't take the list away. A
+    // row still being changed needs the real list, though.
+    if (inBackground && result is SecretsLoadFailed) {
+      if (state case SecretsReady(:final pending) when pending.isEmpty) return;
+    }
     emit(switch (result) {
       // Rows still being changed stay locked; the change applies on top.
       SecretsLoaded(:final secrets) => SecretsReady(
@@ -56,6 +98,21 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
         if (secret.id != secretId) secret,
     ],
   );
+
+  /// Names the secret and sets its note: null keeps what it has, an empty
+  /// note takes it away. Returns once the list shows what was saved.
+  Future<SecretUpdateResult> update({
+    required String secretId,
+    required String? title,
+    required String? note,
+  }) async {
+    final result = await _repository.update(secretId: secretId, title: title, note: note);
+    if (result == SecretUpdateResult.saved && !isClosed) {
+      _retries = 0;
+      await (_latestRead = _read(inBackground: true));
+    }
+    return result;
+  }
 
   /// Sets whether later runs with the secret go ahead without asking. The
   /// list shows the new permission once the bridge took it, or after a failed

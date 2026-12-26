@@ -9,7 +9,10 @@ import "../../core/di/injection.dart";
 class const SecretsSettingsScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (_) => SecretsCubit(repository: getIt<SecretsRepository>()),
+    create: (_) => SecretsCubit(
+      repository: getIt<SecretsRepository>(),
+      connectionService: getIt<ConnectionService>(),
+    ),
     child: SecretsSettingsView(
       chrome: SettingsPageOwnBar(
         title: context.loc.settingsSecretsTitle,

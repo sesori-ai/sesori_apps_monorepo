@@ -17,7 +17,14 @@ class UpdateSecretHandler({required final SecretRunService _runs})
   }) async {
     requireNonEmpty(request: request, value: body.secretId, label: "secret id");
     try {
-      await _runs.update(secretId: body.secretId, title: body.title, note: body.note);
+      await _runs.update(
+        secretId: body.secretId,
+        title: body.title,
+        note: switch (body.note) {
+          null => null,
+          final note => (text: note.isEmpty ? null : note),
+        },
+      );
     } on SecretLabelRefusedException catch (error) {
       throw buildErrorResponse(request: request, status: 400, message: "invalid secret label: ${error.problem.name}");
     }

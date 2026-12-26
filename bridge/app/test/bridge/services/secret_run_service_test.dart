@@ -24,7 +24,6 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
-import "package:sesori_bridge/src/services/secret_label.dart";
 import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
@@ -122,14 +121,17 @@ void main() {
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
     await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true);
 
-    await service.update(secretId: "sec-p", title: "Prod API: acme", note: "Replace in May");
+    await service.update(secretId: "sec-p", title: "Prod API: acme", note: (text: "Replace in May"));
 
     final kept = (await loadSecrets()).service.find(id: "sec-p");
     expect((kept?.title, kept?.note, kept?.alwaysAllowed), ("Prod API: acme", "Replace in May", true));
     expect(kept?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _key));
   });
 
-  test("a finished run shows as the secret's last use", () async {
+  test("a finished run shows as the secret's last use, and says the list changed", () async {
+    var changes = 0;
+    final subscription = service.secretChanges.listen((_) => changes++);
+    addTearDown(subscription.cancel);
     await service.run(caller: _receiver, secretId: "sec-1", command: "echo");
     expect((await service.list()).secrets.every((secret) => secret.lastUsedAt == null), isTrue);
 
@@ -138,6 +140,7 @@ void main() {
 
     final used = {for (final secret in (await service.list()).secrets) secret.id: secret.lastUsedAt != null};
     expect(used, {"sec-1": true, "sec-2": false});
+    expect(changes, 1);
   });
 
   test("a command with characters that could hide part of it is refused", () async {
@@ -784,7 +787,7 @@ void main() {
         ((command: "echo", title: "Prod\u200Btoken"), "name must be"),
         ((command: "echo", title: "Prod\ntoken"), "name must be"),
         ((command: "echo", title: " "), "name is empty"),
-        ((command: "echo", title: "t" * (maxSecretNameLength + 1)), "name is longer"),
+        ((command: "echo", title: "t" * (UpdateSecretRequest.maxTitleLength + 1)), "name is longer"),
       ]) {
         final result = await call(command: arguments.command, title: arguments.title);
         expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", startsWith(field)));

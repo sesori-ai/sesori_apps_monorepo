@@ -79,7 +79,7 @@ Map<String, dynamic> _$RemoveSecretRequestToJson(
 _UpdateSecretRequest _$UpdateSecretRequestFromJson(Map json) =>
     _UpdateSecretRequest(
       secretId: json['secretId'] as String,
-      title: json['title'] as String,
+      title: json['title'] as String?,
       note: json['note'] as String?,
     );
 
@@ -87,7 +87,7 @@ Map<String, dynamic> _$UpdateSecretRequestToJson(
   _UpdateSecretRequest instance,
 ) => <String, dynamic>{
   'secretId': instance.secretId,
-  'title': instance.title,
+  'title': ?instance.title,
   'note': ?instance.note,
 };
 

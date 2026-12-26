@@ -6498,6 +6498,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsSecretsEdit => 'Edit name and note';
+
+  @override
+  String get settingsSecretsEditTitle => 'Edit secret';
+
+  @override
+  String get settingsSecretsNameLabel => 'Name';
+
+  @override
+  String get settingsSecretsNoteLabel => 'Note';
+
+  @override
+  String get settingsSecretsNoteHint => 'What it is for';
+
+  @override
+  String settingsSecretsTooLong(int max) {
+    return 'Too long. Use at most $max characters.';
+  }
+
+  @override
+  String get settingsSecretsLabelRefused => 'Your computer doesn\'t accept this name or note. Change it and try again.';
+
+  @override
   String get settingsSecretsRemove => 'Remove';
 
   @override
