@@ -6842,6 +6842,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentAccountFailed => 'Reconnect and try again.';
 
   @override
+  String get sesoriNotificationAskTitle => 'Turn on notifications?';
+
+  @override
+  String get sesoriNotificationAskBody => 'So I can tell you when I have a question or need your OK.';
+
+  @override
+  String get sesoriNotificationAskContinue => 'Continue';
+
+  @override
   String get sesoriVoice => 'Talk by voice';
 
   @override

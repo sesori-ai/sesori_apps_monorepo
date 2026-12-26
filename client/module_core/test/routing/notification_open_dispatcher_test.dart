@@ -409,6 +409,12 @@ class FakePushMessagingSource() implements PushMessagingSource {
   Future<NotificationOpenRequest?>? initialOpenRequestFuture;
 
   @override
+  bool get canRequestPermission => false;
+
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
   DevicePlatform get devicePlatform => DevicePlatform.android;
 
   @override

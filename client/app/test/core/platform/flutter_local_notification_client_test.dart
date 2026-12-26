@@ -38,6 +38,22 @@ void main() {
   tearDown(() => client.dispose());
 
   group("initialize", () {
+    test("starts without the native permission prompt", () async {
+      await client.initialize();
+
+      final settings =
+          verify(
+                () => mockPlugin.initialize(
+                  settings: captureAny(named: "settings"),
+                  onDidReceiveNotificationResponse: any(named: "onDidReceiveNotificationResponse"),
+                ),
+              ).captured.single
+              as InitializationSettings;
+      expect(settings.iOS?.requestAlertPermission, isFalse);
+      expect(settings.iOS?.requestSoundPermission, isFalse);
+      expect(settings.iOS?.requestBadgePermission, isFalse);
+    });
+
     test("coalesces concurrent native initialization", () async {
       final nativeInitialization = Completer<bool?>();
       when(

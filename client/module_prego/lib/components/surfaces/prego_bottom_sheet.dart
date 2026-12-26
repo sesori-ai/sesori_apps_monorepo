@@ -217,7 +217,8 @@ enum PregoBottomSheetBodySize() {
 /// The sheet is scroll-controlled (so it can grow to the status bar) over a
 /// transparent route background — [PregoBottomSheet] paints its own rounded
 /// surface. Scrim-tap, drag-to-dismiss and the close button all follow
-/// [isDismissible]; the close button pops this route.
+/// [isDismissible]; the close button pops this route. Set [showCloseButton] to
+/// false only when [builder] has its own button that closes the sheet.
 // ignore: no_slop_linter/prefer_required_named_parameters, contentPadding/handleBottomSafeArea keep sheet-chrome defaults
 Future<T?> showPregoBottomSheet<T>({
   required BuildContext context,
@@ -234,6 +235,7 @@ Future<T?> showPregoBottomSheet<T>({
   ),
   bool handleBottomSafeArea = true,
   bool isDismissible = true,
+  bool showCloseButton = true,
   PregoBottomSheetBodySize bodySize = PregoBottomSheetBodySize.natural,
 }) {
   // Capture the real status-bar inset here, from the presenting context: the
@@ -286,7 +288,7 @@ Future<T?> showPregoBottomSheet<T>({
         handleBottomSafeArea: handleBottomSafeArea,
         topInset: topInset,
         // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
-        onClose: isDismissible ? () => Navigator.of(sheetContext).pop() : null,
+        onClose: isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null,
         child: body,
       );
     },

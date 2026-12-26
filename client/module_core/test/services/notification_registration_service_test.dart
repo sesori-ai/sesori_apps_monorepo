@@ -463,6 +463,60 @@ void main() {
 
       expect(repository.sentPermissions, equals([NotificationPermission.granted]));
     });
+
+    for (final (name, platform, permission, canRequest, expected) in [
+      ("iOS before asking", DevicePlatform.ios, NotificationPermission.unknown, true, true),
+      ("iOS refused", DevicePlatform.ios, NotificationPermission.denied, true, false),
+      ("iOS granted", DevicePlatform.ios, NotificationPermission.granted, true, false),
+      ("Android before asking", DevicePlatform.android, NotificationPermission.unknown, true, true),
+      // 1.x asked at every start; Android 12 and older says the same with
+      // notifications off in its settings. Neither would show a prompt.
+      ("Android refused, coming from 1.x", DevicePlatform.android, NotificationPermission.denied, true, false),
+      ("Android granted", DevicePlatform.android, NotificationPermission.granted, true, false),
+      ("a build that may not ask", DevicePlatform.ios, NotificationPermission.unknown, false, false),
+    ]) {
+      test("${expected ? "asks" : "does not ask"} for the permission: $name", () async {
+        final source = FakePushMessagingSource(fid: "fid-1", devicePlatform: platform, operations: operations)
+          ..permission = permission
+          ..canRequestPermission = canRequest;
+        addTearDown(source.dispose);
+        final service = NotificationRegistrationService(
+          repository: repository,
+          authSession: authSession,
+          pushMessagingSource: source,
+          lifecycleSource: lifecycleSource,
+          systemSettingsOpener: const _NoOpSystemSettingsOpener(),
+        );
+        addTearDown(service.dispose);
+
+        expect(await service.shouldAskPermission(), expected);
+      });
+    }
+
+    test("asking re-sends the registration with the new permission", () async {
+      pushMessagingSource.permission = NotificationPermission.denied;
+      await service.start();
+      await _settle();
+      operations.clear();
+      pushMessagingSource.permissionAfterRequest = NotificationPermission.granted;
+
+      await service.askPermission();
+
+      expect(operations, equals(["request-permission", "register:fid-1"]));
+      expect(repository.sentPermissions, equals([NotificationPermission.denied, NotificationPermission.granted]));
+      expect(await service.shouldAskPermission(), isFalse);
+    });
+
+    test("asking sends nothing when the permission stays the same", () async {
+      pushMessagingSource.permission = NotificationPermission.denied;
+      await service.start();
+      await _settle();
+      pushMessagingSource.permissionAfterRequest = NotificationPermission.denied;
+
+      await service.askPermission();
+
+      expect(repository.sentPermissions, equals([NotificationPermission.denied]));
+    });
   });
 }
 
@@ -564,6 +618,18 @@ class FakePushMessagingSource({
   bool failNextUnregister = false;
   NotificationPermission permission = NotificationPermission.granted;
   bool failPermissionRead = false;
+
+  /// What the user answers the OS prompt with.
+  NotificationPermission permissionAfterRequest = NotificationPermission.granted;
+
+  @override
+  bool canRequestPermission = true;
+
+  @override
+  Future<void> requestPermission() async {
+    operations.add("request-permission");
+    permission = permissionAfterRequest;
+  }
 
   @override
   Future<NotificationPermission> notificationPermission() async {

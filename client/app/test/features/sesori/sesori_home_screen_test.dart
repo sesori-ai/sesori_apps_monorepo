@@ -34,7 +34,7 @@ import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart" show PregoButtonsSolid;
 import "package:theme_prego/module_prego.dart"
-    show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar;
+    show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar, TablerRegular;
 
 import "../../helpers/test_helpers.dart"
     show
@@ -64,6 +64,12 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 }
 
 class _MockFeedbackPromptCubit() extends MockCubit<FeedbackPromptPresentation> implements FeedbackPromptCubit;
+
+class _MockNotificationRegistrationService() extends Mock implements NotificationRegistrationService;
+
+class _MockSessionRepository() extends Mock implements SessionRepository;
+
+class _MockComposerDraftRepository() extends Mock implements ComposerDraftRepository;
 
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 
@@ -151,6 +157,11 @@ void main() {
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
   late _MockFeedbackPromptCubit feedbackPrompt;
+  late _MockNotificationRegistrationService notifications;
+  late _MockComposerDraftRepository drafts;
+
+  /// The messages the computer accepted from this phone.
+  late StreamController<AcceptedMessage> acceptedMessages;
   late _MockProjectListCubit projects;
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
@@ -211,6 +222,18 @@ void main() {
     addTearDown(pullRequestStates.close);
     pullRequests = _MockSesoriPullRequestsCubit();
     feedbackPrompt = _MockFeedbackPromptCubit();
+    // Nothing to ask, unless a test says otherwise.
+    notifications = _MockNotificationRegistrationService();
+    when(() => notifications.shouldAskPermission()).thenAnswer((_) async => false);
+    when(() => notifications.askPermission()).thenAnswer((_) async {});
+    drafts = _MockComposerDraftRepository();
+    when(
+      () => drafts.readForSession(sessionId: any(named: "sessionId")),
+    ).thenReturn(ComposerDraft.typed(text: ""));
+    acceptedMessages = StreamController.broadcast();
+    addTearDown(acceptedMessages.close);
+    final sessions = _MockSessionRepository();
+    when(() => sessions.acceptedMessages).thenAnswer((_) => acceptedMessages.stream);
     whenListen(
       pullRequests,
       pullRequestStates.stream,
@@ -307,6 +330,13 @@ void main() {
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
         BlocProvider<FeedbackPromptCubit>.value(value: feedbackPrompt),
+        BlocProvider(
+          create: (_) => NotificationAskCubit(
+            service: notifications,
+            drafts: drafts,
+            sessionRepository: sessions,
+          ),
+        ),
         BlocProvider<SettingsCubit>.value(value: settings),
         BlocProvider<OmnioVoiceSwitchCubit>.value(value: voiceSwitch),
       ],
@@ -1083,6 +1113,121 @@ void main() {
     verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
+  });
+
+  group("the notifications question", () {
+    const pause = Duration(seconds: 1);
+    final sheet = find.text("Turn on notifications?");
+
+    setUp(() {
+      // As the service does: once asked, never again.
+      var asked = false;
+      when(() => notifications.shouldAskPermission()).thenAnswer((_) async => !asked);
+      when(() => notifications.askPermission()).thenAnswer((_) async => asked = true);
+    });
+
+    /// The computer accepts a message the user sent in Sesori's chat.
+    Future<void> sendMessage(WidgetTester tester) async {
+      acceptedMessages.add((sessionId: "orchestrator", promptId: "prompt-1"));
+      await tester.pump();
+    }
+
+    Future<void> endPause(WidgetTester tester) async {
+      await tester.pump(pause);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, close) in [
+      (
+        "Continue",
+        (WidgetTester tester) => tester.tap(find.byKey(const Key("sesori-notification-ask-continue"))),
+      ),
+      ("the scrim", (WidgetTester tester) => tester.tapAt(const Offset(20, 20))),
+      ("a drag down", (WidgetTester tester) => tester.fling(sheet, const Offset(0, 400), 2000)),
+      ("system back", (WidgetTester tester) => tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets("shows once after a sent message, and $name leads to the system prompt", (tester) async {
+        await tester.pumpWidget(app);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(minutes: 1));
+        expect(sheet, findsNothing);
+
+        await sendMessage(tester);
+        await endPause(tester);
+        expect(sheet, findsOneWidget);
+        // Continue is its only button.
+        expect(find.byIcon(TablerRegular.x), findsNothing);
+        verifyNever(() => notifications.askPermission());
+
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        verify(() => notifications.askPermission()).called(1);
+
+        await sendMessage(tester);
+        await endPause(tester);
+        expect(sheet, findsNothing);
+      });
+    }
+
+    testWidgets("a page over home skips it, and the next message shows it", (tester) async {
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      final context = tester.element(find.text("the chat"));
+      unawaited(GoRouter.of(context).push(AppRouteDef.settingsHarnesses.path));
+      await tester.pumpAndSettle();
+      await sendMessage(tester);
+      await endPause(tester);
+      expect(sheet, findsNothing);
+
+      await tester.tap(find.byKey(const Key("close-page")));
+      await tester.pumpAndSettle();
+      await endPause(tester);
+      expect(sheet, findsNothing);
+
+      await sendMessage(tester);
+      await endPause(tester);
+      expect(sheet, findsOneWidget);
+    });
+
+    for (final tab in ["inbox", "pullRequests"]) {
+      testWidgets("moving to the $tab tab within the pause skips it, and the next message shows it", (tester) async {
+        await tester.pumpWidget(app);
+        await tester.pumpAndSettle();
+        await sendMessage(tester);
+        await tester.tap(find.byKey(Key("sesori-tab-$tab")).first);
+        await endPause(tester);
+        expect(sheet, findsNothing);
+
+        await tester.tap(find.byKey(const Key("sesori-tab-chat")).first);
+        await tester.pumpAndSettle();
+        await endPause(tester);
+        expect(sheet, findsNothing);
+
+        await sendMessage(tester);
+        await endPause(tester);
+        expect(sheet, findsOneWidget);
+      });
+    }
+
+    testWidgets("never shows in the first run", (tester) async {
+      await launch(tester);
+      homeStates.add(
+        const SesoriHomeState.firstRun(
+          eligibleHarnesses: [
+            SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+          ],
+          setup: SesoriFirstRunSetup.idle(),
+        ),
+      );
+      await tester.pump();
+      await sendMessage(tester);
+      await tester.pump(pause);
+      await pumpFrames(tester);
+      expect(find.byType(SesoriFirstRunView), findsOneWidget);
+      expect(sheet, findsNothing);
+      verifyNever(() => notifications.shouldAskPermission());
+    });
   });
 
   testWidgets("an answers card naming one settled To-do opens it read-only in a sheet", (tester) async {

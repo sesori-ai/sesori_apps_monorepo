@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -100,6 +101,14 @@ class const SesoriHomeScreen({
             authSession: getIt<AuthSession>(),
             notificationRegistrationService: getIt<NotificationRegistrationService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+          ),
+        ),
+        // Asks for notifications after a message sent in the chat.
+        BlocProvider(
+          create: (_) => NotificationAskCubit(
+            service: getIt<NotificationRegistrationService>(),
+            drafts: getIt<ComposerDraftRepository>(),
+            sessionRepository: getIt<SessionRepository>(),
           ),
         ),
         // Whether the header shows the developer-only voice button.
@@ -630,6 +639,39 @@ class const _AnimatedBanner({required final bool show}) extends StatelessWidget 
   }
 }
 
+/// Says why Sesori wants to send notifications, before the system asks.
+Future<void> _showNotificationAsk({required BuildContext context}) {
+  final loc = context.loc;
+  final prego = context.prego;
+  return showPregoBottomSheet<void>(
+    context: context,
+    title: loc.sesoriNotificationAskTitle,
+    showCloseButton: false,
+    builder: (sheetContext) => Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: PregoSpacing.x2l,
+        children: [
+          Text(
+            loc.sesoriNotificationAskBody,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+          PregoButtonsSolid(
+            key: const Key("sesori-notification-ask-continue"),
+            label: loc.sesoriNotificationAskContinue,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.lg,
+            onPressed: () => sheetContext.pop(),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class const _SesoriChatShell({
   super.key,
   required final SesoriProfileSummary profile,
@@ -652,12 +694,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   bool _pullRequestsShown = false;
 
   late final FeedbackPromptCubit _feedbackPrompt;
+  late final NotificationAskCubit _notificationAsk;
   bool _homeInFront = true;
 
   @override
   void initState() {
     super.initState();
     _feedbackPrompt = context.read();
+    _notificationAsk = context.read();
     // A list still loading or failed has shown nothing in this profile yet.
     _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
       SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
@@ -670,14 +714,34 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     super.didChangeDependencies();
     // Runs again whenever a sheet or page opens over home or closes.
     _homeInFront = ModalRoute.isCurrentOf(context) ?? true;
-    _reportInbox();
+    _reportFront();
   }
 
-  void _reportInbox() => _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
+  @override
+  void didUpdateWidget(_SesoriChatShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another profile's chat, or this one's after Sesori restarted.
+    _reportFront();
+  }
+
+  /// The system prompt follows however the sheet closes, so no tap or swipe on
+  /// it goes unanswered.
+  Future<void> _askForNotifications() async {
+    await _showNotificationAsk(context: context);
+    await _notificationAsk.ask();
+  }
+
+  void _reportFront() {
+    _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
+    _notificationAsk.setChatInFront(
+      sessionId: _homeInFront && _tab == SesoriTab.chat ? widget.profile.orchestrator?.sessionId : null,
+    );
+  }
 
   @override
   void dispose() {
     _feedbackPrompt.setInboxInFront(isInFront: false);
+    _notificationAsk.setChatInFront(sessionId: null);
     super.dispose();
   }
 
@@ -707,7 +771,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     if (tab == _tab) return;
     FocusScope.of(context).unfocus();
     setState(() => _tab = tab);
-    _reportInbox();
+    _reportFront();
   }
 
   /// Opens one of the profile's question pages, and loads the lists again
@@ -822,8 +886,16 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         OmnioVoiceSwitchChecking() || OmnioVoiceSwitchHidden() => false,
       },
     );
-    return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
-      listener: (_, state) => _onPullRequests(state: state),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
+          listener: (_, state) => _onPullRequests(state: state),
+        ),
+        BlocListener<NotificationAskCubit, NotificationAskState>(
+          listenWhen: (_, state) => state == NotificationAskState.asking,
+          listener: (_, _) => unawaited(_askForNotifications()),
+        ),
+      ],
       // Sesori's ring, over the header and the chat: centred on the Chat tab
       // while the opening runs, then docked before the title on every tab.
       child: SesoriRingHost(

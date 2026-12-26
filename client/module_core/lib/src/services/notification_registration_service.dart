@@ -104,6 +104,20 @@ class NotificationRegistrationService({
 
   Future<void> openNotificationSettings() => _systemSettingsOpener.openNotificationSettings();
 
+  /// Whether to ask the user for the OS notification permission: only while
+  /// they were never asked, by this version or an earlier one, so the OS still
+  /// shows its prompt. Android 12 and older has no prompt and never reports
+  /// [NotificationPermission.unknown].
+  Future<bool> shouldAskPermission() async =>
+      _pushMessagingSource.canRequestPermission && await _readPermission() == NotificationPermission.unknown;
+
+  /// Shows the OS permission prompt and tells the server when the answer
+  /// changed the permission.
+  Future<void> askPermission() async {
+    await _pushMessagingSource.requestPermission();
+    await _enqueueSync(_refreshRegistration);
+  }
+
   /// Restores push registration when local auth remains after logout fails.
   Future<void> resumeRegistrationAfterFailedLogout() {
     return _enqueueSync(_resumeRegistrationAfterFailedLogout);

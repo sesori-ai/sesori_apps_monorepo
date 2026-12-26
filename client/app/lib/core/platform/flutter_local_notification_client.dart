@@ -8,8 +8,6 @@ import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../sesori_test_mode.dart";
-
 extension on NotificationImportance {
   Importance toLocalNotificationImportance() {
     return switch (this) {
@@ -79,12 +77,12 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings("@drawable/ic_notification"),
-        // Test mode skips the native permission prompt an unattended driver
-        // cannot answer.
+        // The home asks for the permission once Sesori's chat is on screen, so
+        // starting up must not show the native prompt.
         iOS: DarwinInitializationSettings(
-          requestAlertPermission: !sesoriTestMode,
-          requestSoundPermission: !sesoriTestMode,
-          requestBadgePermission: !sesoriTestMode,
+          requestAlertPermission: false,
+          requestSoundPermission: false,
+          requestBadgePermission: false,
         ),
       ),
       onDidReceiveNotificationResponse: _onNotificationResponse,

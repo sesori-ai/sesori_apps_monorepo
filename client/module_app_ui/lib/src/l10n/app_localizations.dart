@@ -11500,6 +11500,24 @@ abstract class AppLocalizations {
   /// **'Reconnect and try again.'**
   String get sesoriAgentAccountFailed;
 
+  /// Title of the sheet the phone shows once, before the system asks to allow notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications?'**
+  String get sesoriNotificationAskTitle;
+
+  /// The one line under sesoriNotificationAskTitle, in Sesori's own voice: why notifications help.
+  ///
+  /// In en, this message translates to:
+  /// **'So I can tell you when I have a question or need your OK.'**
+  String get sesoriNotificationAskBody;
+
+  /// The only button of the notifications sheet; the system's permission prompt follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get sesoriNotificationAskContinue;
+
   /// Label of the Sesori home header button that opens the developer-only Omnio voice conversation.
   ///
   /// In en, this message translates to:

@@ -175,6 +175,33 @@ void main() {
       expect(find.text("Info"), findsNothing);
     });
 
+    testWidgets("without its close button the sheet still closes on the scrim", (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showPregoBottomSheet<void>(
+                context: context,
+                title: "Info",
+                showCloseButton: false,
+                builder: (_) => const Text("Body content"),
+              ),
+              child: const Text("Open"),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text("Open"));
+      await tester.pumpAndSettle();
+      expect(find.text("Info"), findsOneWidget);
+      expect(find.byIcon(TablerRegular.x), findsNothing);
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text("Info"), findsNothing);
+    });
+
     testWidgets("sizes a bounded body from the presenting viewport", (tester) async {
       Future<void> pumpSheet(PregoBottomSheetBodySize bodySize) async {
         await tester.pumpWidget(
