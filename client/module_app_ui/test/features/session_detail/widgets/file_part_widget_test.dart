@@ -78,25 +78,27 @@ class _FakeImageSharer() implements ImageSharer {
 
 Widget _presentationScope({required Widget child, required bool canShareImages}) {
   final dependencies = GetIt.instance;
-  return SessionDetailPresentationScope(
-    returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
-    openHarnessSettings: () {},
-    openBridgeSettings: () {},
-    openSideChat: null,
-    messageImageRepository: dependencies.get<MessageImageRepository>,
+  return ImageActionsScope(
     imageSaver: dependencies.get<ImageSaver>,
     imageClipboard: dependencies.get<ImageClipboard>,
     imageSharer: dependencies.get<ImageSharer>,
-    sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
-    createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-    createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
-    createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
-    createExternalActionCubit: ({required requestId, required sessionId}) =>
-        throw UnimplementedError("External actions are not under test"),
     canShareImages: canShareImages,
-    openExternalLink: ({required url, required mode}) => dependencies<UrlLauncher>().launch(url, mode: mode),
-    openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
-    child: child,
+    child: SessionDetailPresentationScope(
+      returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+      openHarnessSettings: () {},
+      openBridgeSettings: () {},
+      openSideChat: null,
+      messageImageRepository: dependencies.get<MessageImageRepository>,
+      sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
+      createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
+      createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+      createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
+      createExternalActionCubit: ({required requestId, required sessionId}) =>
+          throw UnimplementedError("External actions are not under test"),
+      openExternalLink: ({required url, required mode}) => dependencies<UrlLauncher>().launch(url, mode: mode),
+      openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+      child: child,
+    ),
   );
 }
 
@@ -111,10 +113,9 @@ Widget _app({
     themeMode: themeMode,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: _presentationScope(
-      canShareImages: canShareImages,
-      child: Scaffold(body: child),
-    ),
+    builder: (context, child) =>
+        _presentationScope(canShareImages: canShareImages, child: child ?? const SizedBox.shrink()),
+    home: Scaffold(body: child),
   );
 }
 

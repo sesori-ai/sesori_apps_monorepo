@@ -35,6 +35,7 @@ export "src/features/sesori/sesori_ring_host.dart";
 export "src/features/sesori/sesori_status_view.dart";
 export "src/features/sesori/sesori_work_view.dart";
 export "src/features/session_detail/composer_presentation_scope.dart";
+export "src/features/session_detail/image_actions_scope.dart";
 export "src/features/session_detail/question_page/question_page_screen.dart"
     show QuestionPageScreen, showInboxQuestionPage;
 export "src/features/session_detail/session_auto_continuation_menu.dart";

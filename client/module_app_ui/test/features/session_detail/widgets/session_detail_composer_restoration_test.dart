@@ -121,16 +121,12 @@ void main() {
             attachKind: ComposerAttachKind.photosAndFiles,
             child: SessionDetailPresentationScope(
               messageImageRepository: () => throw UnimplementedError(),
-              imageSaver: () => throw UnimplementedError(),
-              imageClipboard: () => throw UnimplementedError(),
-              imageSharer: () => throw UnimplementedError(),
               sessionRepository: () => throw UnimplementedError(),
               createPendingPageCubit: ({required requestId, required sessionId}) =>
                   throw StateError("Unused fixture page"),
               createPendingFormCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
               createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
               createExternalActionCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
-              canShareImages: false,
               openExternalLink: ({required url, required mode}) async => true,
               openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
               returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},

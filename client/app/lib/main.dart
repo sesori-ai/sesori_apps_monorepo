@@ -534,7 +534,13 @@ class const _SesoriAppShell() extends StatelessWidget {
                           onSwitchComputer: ({required bridgeId, required source}) => unawaited(
                             getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source),
                           ),
-                          child: child ?? const SizedBox.shrink(),
+                          child: ImageActionsScope(
+                            imageSaver: getIt.get<ImageSaver>,
+                            imageClipboard: getIt.get<ImageClipboard>,
+                            imageSharer: getIt.get<ImageSharer>,
+                            canShareImages: true,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

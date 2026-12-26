@@ -70,8 +70,7 @@ Future<void> showFilePreview({required BuildContext context, required FileRefere
 
 /// Slides [reference]'s preview up over a page shown outside any session, such
 /// as a question page Sesori filed. [createCubit] makes its cubit, which lives
-/// as long as the route. Its images show without the session's save and share
-/// actions.
+/// as long as the route.
 Future<void> showPageFilePreview({
   required BuildContext context,
   required FileReference reference,
@@ -874,8 +873,6 @@ class _ImagePreviewState() extends State<_ImagePreview> {
   final _heroTag = UniqueKey();
   late final _image = _createImage();
 
-  /// The image with the session's copy, share and save actions when the
-  /// preview opened from a session, which provides them.
   MessageImageViewerImage _createImage() {
     // Bounded like the chat's attachment viewer, so a huge image cannot
     // exhaust memory when decoded.
@@ -885,9 +882,6 @@ class _ImagePreviewState() extends State<_ImagePreview> {
       height: _maxDecodedImageDimension,
       policy: ResizeImagePolicy.fit,
     );
-    if (context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>() == null) {
-      return ViewOnlyMessageImage(provider: provider, originalUri: null);
-    }
     return LoadedMessageImage(
       bytes: widget.bytes,
       provider: provider,

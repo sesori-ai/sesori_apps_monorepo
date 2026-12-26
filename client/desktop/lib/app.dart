@@ -204,7 +204,16 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             // ignore: deprecated_member_use
             child: MaterialUiCompatibilityBridge(
               // ignore: deprecated_member_use
-              child: CupertinoUiCompatibilityBridge(child: child ?? const SizedBox.shrink()),
+              child: CupertinoUiCompatibilityBridge(
+                child: ImageActionsScope(
+                  imageSaver: getIt.get<ImageSaver>,
+                  imageClipboard: getIt.get<ImageClipboard>,
+                  imageSharer: getIt.get<ImageSharer>,
+                  // Linux has no share sheet.
+                  canShareImages: defaultTargetPlatform != TargetPlatform.linux,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           );
           // macOS only: a route over the whole window, such as the image viewer,
