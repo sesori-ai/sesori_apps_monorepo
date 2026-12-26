@@ -642,7 +642,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       ),
       child: KeyedSubtree(
         key: ValueKey(_shellHandoffs),
-        child: _buildContent(context: context, state: state, columnWidths: pageChrome?.columnWidths),
+        // Clear of a cutout or, on a foldable, the clock beside the page.
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: _buildContent(context: context, state: state, columnWidths: pageChrome?.columnWidths),
+        ),
       ),
     );
     final openPrompts = state is SessionDetailLoaded ? _openPromptsFromBar : null;

@@ -127,78 +127,83 @@ class const PregoBottomSheet({
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Stack(
-          children: [
-            // (1) The body — the sole non-positioned child, so the Stack (and
-            // thus the sheet) sizes to it: it wraps its content when short and
-            // caps at [maxHeight], scrolling, when tall.
-            CustomScrollView(
-              shrinkWrap: true,
-              slivers: [
-                // Clear the header plus the fade below it, so resting content
-                // starts fully legible and only dissolves once it scrolls up
-                // under the bar.
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: contentTopInset),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(padding: contentPadding, child: child),
-                ),
-                SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
-              ],
-            ),
+        // Clear of a cutout or, on a foldable, the clock beside the page.
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: Stack(
+            children: [
+              // (1) The body — the sole non-positioned child, so the Stack (and
+              // thus the sheet) sizes to it: it wraps its content when short and
+              // caps at [maxHeight], scrolling, when tall.
+              CustomScrollView(
+                shrinkWrap: true,
+                slivers: [
+                  // Clear the header plus the fade below it, so resting content
+                  // starts fully legible and only dissolves once it scrolls up
+                  // under the bar.
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: contentTopInset),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(padding: contentPadding, child: child),
+                  ),
+                  SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
+                ],
+              ),
 
-            // (2) Scroll-edge fade: content dissolves into the surface just
-            // below the bar. Same-hue (surface -> alpha 0), not Colors
-            // .transparent, so it never fades through a muddy tint. Mirrors
-            // PregoGlassScaffold's custom gradient (its bar owns the fade, not
-            // the package edge effect).
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Container(
-                  height: contentTopInset,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, 0.75, 1.0],
-                      colors: [
-                        surface.withMultipliedOpacity(1),
-                        surface.withMultipliedOpacity(0.9),
-                        surface.withMultipliedOpacity(0),
-                      ],
+              // (2) Scroll-edge fade: content dissolves into the surface just
+              // below the bar. Same-hue (surface -> alpha 0), not Colors
+              // .transparent, so it never fades through a muddy tint. Mirrors
+              // PregoGlassScaffold's custom gradient (its bar owns the fade, not
+              // the package edge effect).
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: contentTopInset,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.75, 1.0],
+                        colors: [
+                          surface.withMultipliedOpacity(1),
+                          surface.withMultipliedOpacity(0.9),
+                          surface.withMultipliedOpacity(0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-            // (3) The glass header, pinned on top. The opaque hit-test barrier
-            // stops header/grabber drags from falling through to the scroll
-            // view behind it (which would overscroll instead of dismissing), so
-            // those drags reach the modal's own drag-to-dismiss recognizer. The
-            // glass buttons are descendants and still receive their taps.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                child: PregoTopNavigationSheets(
-                  title: title,
-                  subtitle: subtitle,
-                  alignment: alignment,
-                  onClose: onClose,
-                  onBack: onBack,
-                  actions: actions,
-                  leading: leading,
+              // (3) The glass header, pinned on top. The opaque hit-test barrier
+              // stops header/grabber drags from falling through to the scroll
+              // view behind it (which would overscroll instead of dismissing), so
+              // those drags reach the modal's own drag-to-dismiss recognizer. The
+              // glass buttons are descendants and still receive their taps.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  child: PregoTopNavigationSheets(
+                    title: title,
+                    subtitle: subtitle,
+                    alignment: alignment,
+                    onClose: onClose,
+                    onBack: onBack,
+                    actions: actions,
+                    leading: leading,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

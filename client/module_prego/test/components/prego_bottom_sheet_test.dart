@@ -130,6 +130,18 @@ void main() {
       expect(position.maxScrollExtent, greaterThan(0));
     });
 
+    testWidgets("fills the width but keeps its content clear of a one-sided safe area", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(466, 678);
+      tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_harness(_sheet(onClose: () {})));
+      await tester.pump();
+
+      expect(tester.getRect(find.byType(PregoBottomSheet)).right, 466);
+      expect(tester.getRect(find.bySemanticsLabel("Close")).right, lessThanOrEqualTo(466 - 84));
+    });
+
     testWidgets("reserves topInset so a full-height sheet clears the status bar", (tester) async {
       // The modal strips the sheet's own top padding, so the inset is passed in.
       await tester.pumpWidget(

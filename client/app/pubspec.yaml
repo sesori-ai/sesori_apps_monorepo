@@ -172,6 +172,8 @@ flutter_native_splash:
 
   #======================================================================
   # Shared (all platforms)
+  # Running flutter_native_splash:create sets UIViewControllerBasedStatusBarAppearance to false in
+  # ios/Runner/Info.plist. Set it back to true: iOS otherwise never shows the clock and battery again.
   fullscreen: true # default false
   #======================================================================
   # iOS

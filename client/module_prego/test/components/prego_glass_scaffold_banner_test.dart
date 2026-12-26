@@ -50,6 +50,17 @@ void main() {
   // The test viewport has no status-bar inset, so the top-bar geometry is:
   // bar row top == banner height, first content top == banner height + 54.
 
+  testWidgets("the page stays clear of a one-sided safe area", (tester) async {
+    // The clock and battery of an unfolded iPhone sit beside the page.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_harness(banner: null));
+
+    expect(tester.getRect(find.byKey(_contentKey)).right, 466 - 84);
+  });
+
   testWidgets("without a banner the bar sits at the top and content clears it", (tester) async {
     await tester.pumpWidget(_harness(banner: null));
     await tester.pump();

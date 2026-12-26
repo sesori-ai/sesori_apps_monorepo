@@ -372,11 +372,16 @@ class _PregoDetentSheetState() extends State<_PregoDetentSheet> with SingleTicke
             // it while the keyboard moves; the content stays above both the
             // keyboard and the home indicator.
             padding: EdgeInsets.only(bottom: math.max(keyboard, mediaQuery.viewPadding.bottom)),
-            child: Column(
-              children: [
-                const PregoSheetGrabber(),
-                Expanded(child: content),
-              ],
+            // Clear of a cutout or, on a foldable, the clock beside the page.
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                children: [
+                  const PregoSheetGrabber(),
+                  Expanded(child: content),
+                ],
+              ),
             ),
           ),
         ),

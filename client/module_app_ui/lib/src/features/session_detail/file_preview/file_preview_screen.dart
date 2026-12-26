@@ -235,61 +235,68 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewShowsVideo() ||
       FilePreviewUnavailable() => Material(
         color: Theme.of(context).scaffoldBackgroundColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              reference: widget.reference,
-              onClose: widget.onClose,
-              actions: [
-                if (state case FilePreviewShowsText(:final content)) ...[
-                  if (rendering != null)
-                    IconButton(
-                      key: const Key("file-preview-source-toggle"),
-                      tooltip: _showsSource ? context.loc.filePreviewShowFormatted : context.loc.filePreviewShowSource,
-                      icon: Icon(
-                        switch ((_showsSource, rendering)) {
-                          (false, _) => TablerRegular.code,
-                          (true, _Rendering.markdown) => TablerRegular.markdown,
-                          (true, _Rendering.html) => TablerRegular.browser,
-                        },
-                        size: PregoIconSize.md,
-                      ),
-                      // Like the Copy button beside it. Set here because the
-                      // phone theme leaves icon buttons Material's colour.
-                      style: ButtonStyle(
-                        foregroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                              ? prego.colors.textPrimary
-                              : prego.colors.textSecondary,
+        // Clear of a cutout or, on a foldable, the clock beside the page.
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                reference: widget.reference,
+                onClose: widget.onClose,
+                actions: [
+                  if (state case FilePreviewShowsText(:final content)) ...[
+                    if (rendering != null)
+                      IconButton(
+                        key: const Key("file-preview-source-toggle"),
+                        tooltip: _showsSource
+                            ? context.loc.filePreviewShowFormatted
+                            : context.loc.filePreviewShowSource,
+                        icon: Icon(
+                          switch ((_showsSource, rendering)) {
+                            (false, _) => TablerRegular.code,
+                            (true, _Rendering.markdown) => TablerRegular.markdown,
+                            (true, _Rendering.html) => TablerRegular.browser,
+                          },
+                          size: PregoIconSize.md,
                         ),
+                        // Like the Copy button beside it. Set here because the
+                        // phone theme leaves icon buttons Material's colour.
+                        style: ButtonStyle(
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                                ? prego.colors.textPrimary
+                                : prego.colors.textSecondary,
+                          ),
+                        ),
+                        onPressed: () => setState(() => _showsSource = !_showsSource),
                       ),
-                      onPressed: () => setState(() => _showsSource = !_showsSource),
+                    PregoCopyIconButton(
+                      tooltip: context.loc.sessionDetailCopy,
+                      iconSize: PregoIconSize.md,
+                      onCopy: () => copyTextToClipboard(text: content, operation: "file preview"),
                     ),
-                  PregoCopyIconButton(
-                    tooltip: context.loc.sessionDetailCopy,
-                    iconSize: PregoIconSize.md,
-                    onCopy: () => copyTextToClipboard(text: content, operation: "file preview"),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-            Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: context.isReducedMotion ? Duration.zero : _contentDuration,
-                // Each view fills the page, so text starts at the top and edges.
-                layoutBuilder: (current, previous) => Stack(
-                  fit: StackFit.expand,
-                  children: [...previous, ?current],
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey((state.runtimeType, _showsSource)),
-                  child: _body(state: state, rendering: _showsSource ? null : rendering),
+              ),
+              Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+                  // Each view fills the page, so text starts at the top and edges.
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [...previous, ?current],
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey((state.runtimeType, _showsSource)),
+                    child: _body(state: state, rendering: _showsSource ? null : rendering),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     };

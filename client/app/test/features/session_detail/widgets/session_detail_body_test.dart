@@ -407,6 +407,19 @@ void main() {
     expect(SentBubbleLanding.of(context: tester.element(find.byType(PromptInput))), isNotNull);
   });
 
+  testWidgets("the chat and its composer stay clear of a one-sided safe area", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(find.byType(PromptInput)).right, lessThanOrEqualTo(466 - 84));
+  });
+
   testWidgets("the header names the added account the session runs on", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       session: testConstSession.copyWith(pluginId: "codex", accountId: "account-1"),
