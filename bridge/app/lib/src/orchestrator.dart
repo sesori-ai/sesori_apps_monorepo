@@ -1317,6 +1317,7 @@ class Orchestrator({
         profiles: _sesoriProfiles,
         agents: _sesoriAgents,
         work: workListRepository,
+        sessions: sessionRepository,
         notices: sessionNoticeService,
         mutations: sessionMutationDispatcher,
       ),

@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/restart_notice_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -15,6 +16,7 @@ import "package:test/test.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
@@ -24,6 +26,7 @@ void main() {
   late RecordingInterruptionMutations mutations;
   late RestartNoticeService service;
   late String profileId;
+  late SesoriAgent sesori;
 
   Future<SesoriAgent> addMember({
     required String sessionId,
@@ -79,14 +82,48 @@ void main() {
       profiles: profiles,
       agents: agents,
       work: work,
+      sessions: singlePluginSessionRepository(
+        plugin: FakeBridgePlugin(),
+        sessionDao: db.sessionDao,
+        projectsDao: db.projectsDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+      ),
       notices: notices,
       mutations: mutations,
     );
     profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
-    await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
+    sesori = await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
+  });
+
+  test("leaves idle members without open work alone", () async {
+    await addMember(sessionId: "idle", role: SesoriAgentRole.agent);
+
+    await notify(cutOff: const {});
+
+    expect(told(), isEmpty);
+  });
+
+  test("tells an idle member whose sub-agent the restart cut off, with the usual guidance", () async {
+    for (final (id, parent) in [("child", "sesori"), ("grandchild", "child")]) {
+      await recordSessionBinding(
+        database: db,
+        sessionId: id,
+        backendSessionId: "backend-$id",
+        pluginId: "fake",
+        projectId: "/scratch",
+        parentSessionId: parent,
+      );
+    }
+
+    await notify(cutOff: const {"child", "grandchild"});
+
+    expect(told(), ["sesori"]);
+    expect(notices.sent.single.notice.guidance, RestartNoticeService.guidance);
+    expect(mutations.cleared, isEmpty);
   });
 
   test("tells Sesori and each active agent with open work, after its turn", () async {
+    await addWork(agent: sesori);
     await addWork(
       agent: await addMember(sessionId: "busy", role: SesoriAgentRole.agent),
     );
@@ -126,7 +163,7 @@ void main() {
 
     await notify(cutOff: const {"paused", "retired"});
 
-    expect(told(), ["sesori"]);
+    expect(told(), isEmpty);
   });
 
   test("tells an agent whose turn was cut off exactly once, with or without open work", () async {
@@ -141,6 +178,7 @@ void main() {
   });
 
   test("tells a cut-off member its interruption came from the restart, and others the usual guidance", () async {
+    await addWork(agent: sesori);
     await addWork(
       agent: await addMember(sessionId: "busy", role: SesoriAgentRole.agent),
     );
@@ -207,6 +245,7 @@ void main() {
   });
 
   test("tells only the members on the plugin that became ready", () async {
+    await addWork(agent: sesori);
     await addWork(
       agent: await addMember(sessionId: "other", role: SesoriAgentRole.agent, pluginId: "codex"),
     );
@@ -219,6 +258,7 @@ void main() {
   });
 
   test("sends nothing to an agent paused while the notice waited", () async {
+    await addWork(agent: sesori);
     final agent = await addMember(sessionId: "agent", role: SesoriAgentRole.agent);
     await addWork(agent: agent);
     notices.beforeBuild = (sessionId) async {
