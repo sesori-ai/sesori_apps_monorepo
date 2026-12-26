@@ -192,6 +192,31 @@ void main() {
     });
   });
 
+  testWidgets("a save confirmed while the closed sheet slides away leaves the page open", (tester) async {
+    final saved = Completer<SecretUpdateResult>();
+    when(() => cubit.update(secretId: "s1", title: "Sentry: shop", note: null)).thenAnswer((_) => saved.future);
+    await pump(
+      tester,
+      state: SecretsReady(secrets: [_token], pending: const {}),
+    );
+    await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
+    await tester.pumpAndSettle();
+    final name = find.byKey(const Key("secret-edit-name"));
+    await tester.enterText(name, "Sentry: shop");
+    await tester.tap(find.byKey(const Key("secret-edit-save")));
+    await tester.pump();
+    Navigator.of(tester.element(name)).pop();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(name, findsOneWidget);
+    saved.complete(SecretUpdateResult.saved);
+    await tester.pumpAndSettle();
+
+    expect(name, findsNothing);
+    expect(find.byType(SecretsSettingsView), findsOneWidget);
+  });
+
   for (final (menuItem, button) in [("edit", "secret-edit-save"), ("remove", "secret-remove-confirm")]) {
     testWidgets("$menuItem still works after another secret above it was removed", (tester) async {
       when(
