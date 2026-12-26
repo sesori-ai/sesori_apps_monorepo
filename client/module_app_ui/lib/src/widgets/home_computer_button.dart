@@ -48,9 +48,9 @@ VoidCallback? _manageComputersFrom({required BuildContext context, required Home
 /// the current computer first, since the button does not name it.
 ///
 /// It holds its place in every state, so the bar never shifts. Until a
-/// computer is named it shows no dot. It stays tappable: without a named one
-/// it still opens the menu when the account has computers, as when the app
-/// works on one that was removed, and otherwise a tap says why there is none.
+/// computer is named it shows no dot. It stays tappable: it opens the menu
+/// whenever the account has computers, also when the app works on one that was
+/// removed, and otherwise a tap says why there is none.
 class const HomeComputerButton({
   super.key,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -91,7 +91,7 @@ class const HomeComputerButton({
               key: const Key("home-computer"),
               icon: TablerRegular.device_laptop,
               semanticLabel: label,
-              onPressed: name == null && !hasComputers
+              onPressed: !hasComputers
                   ? () =>
                         PregoPopupAlertPresenter.of(
                           context,

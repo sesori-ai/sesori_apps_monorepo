@@ -198,6 +198,21 @@ void main() {
       expect(find.text('No computer connected. Tap "How to start it".'), findsOneWidget);
     });
 
+    testWidgets("says so when the only computer was removed while the app still names it", (tester) async {
+      final computers = [_bridge(id: "a", name: "Studio Mac")];
+      when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => computers);
+      mockRegisteredBridgesService.emitBridges(bridges: computers);
+      await pumpHome(tester);
+      mockRegisteredBridgesService.emitBridges(bridges: const []);
+      await tester.pumpAndSettle();
+      expect(find.text("Studio Mac is offline"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("home-computer")));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('No computer connected. Tap "How to start it".'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets("says it is still looking while the lookup runs", (tester) async {
       final lookup = Completer<List<BridgeSummary>>();
       when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) => lookup.future);
