@@ -176,7 +176,7 @@ participates.
   "Why is this needed?", the install/start commands behind a collapsed "Prefer the terminal?" disclosure, and
   "Need help?" at the bottom; copy/share hand off the command unchanged. After about two minutes on the screen a
   quiet "Still waiting?" checklist appears last, below the terminal commands so it never moves them (Sesori open on the computer, the same account
-  there, the computer online, pull down to check again).
+  there, the computer online, pull down to check again). It goes away once the computer connects.
 - When the computer connects, the same screen says so in place: the ring arrives, the field flares once, the
   label and headline turn to "Connected" and "Your computer is connected.", and "Listening for your computer" to
   "Connected", with one light haptic. About 1.6

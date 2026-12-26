@@ -847,6 +847,19 @@ void main() {
     });
   }
 
+  testWidgets("a connected computer takes the Still waiting? checklist away", (tester) async {
+    await launch(tester);
+    await showConnectScreen(tester);
+    await tester.pump(ConnectBridgeChecklist.stillWaitingAfter);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Still waiting?"), findsOneWidget);
+
+    await connectComputer(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("CONNECTED"), findsOneWidget);
+    expect(find.text("Still waiting?"), findsNothing);
+  });
+
   testWidgets("a computer lost after Sesori's chat loaded mid-arrival ends the arrival on the chat", (tester) async {
     await launch(tester);
     await showConnectScreen(tester);

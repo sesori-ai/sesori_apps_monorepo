@@ -150,11 +150,15 @@ class const PregoInputField({
               horizontal: _inputHorizontalPadding,
               vertical: _inputVerticalPadding,
             ),
-            suffixIcon: trailing,
+            // Without it, the desktop theme's compact density and smaller type
+            // would shrink a one-line field below 44pt.
+            suffixIcon:
+                trailing ??
+                (multiline ? null : const SizedBox(width: _inputHorizontalPadding, height: _trailingSlotSize)),
             // Reserve the full touch target rather than Material's 48pt suffix
             // minimum, which would stretch the pill past its 44pt height.
-            suffixIconConstraints: const BoxConstraints(
-              minWidth: _trailingSlotSize,
+            suffixIconConstraints: BoxConstraints(
+              minWidth: trailing == null ? 0 : _trailingSlotSize,
               minHeight: _trailingSlotSize,
             ),
             enabledBorder: _border(radius: radius, color: colors.borderPrimary),
