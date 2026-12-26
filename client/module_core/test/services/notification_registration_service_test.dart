@@ -11,6 +11,7 @@ import "package:sesori_dart_core/src/platform/notification_open_request.dart";
 import "package:sesori_dart_core/src/platform/push_messaging_source.dart";
 import "package:sesori_dart_core/src/platform/push_notification_message.dart";
 import "package:sesori_dart_core/src/platform/system_settings_opener.dart";
+import "package:sesori_dart_core/src/repositories/notification_ask_repository.dart";
 import "package:sesori_dart_core/src/repositories/notification_repository.dart";
 import "package:sesori_dart_core/src/services/notification_registration_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -21,6 +22,7 @@ import "../helpers/test_helpers.dart";
 void main() {
   group("NotificationRegistrationService", () {
     late RecordingNotificationRepository repository;
+    late _FakeNotificationAskRepository askRepository;
     late FakeAuthSession authSession;
     late FakePushMessagingSource pushMessagingSource;
     late FakeLifecycleSource lifecycleSource;
@@ -31,6 +33,7 @@ void main() {
     setUp(() {
       operations = <String>[];
       repository = RecordingNotificationRepository(operations: operations);
+      askRepository = _FakeNotificationAskRepository(operations: operations);
       authSession = FakeAuthSession(initialState: _authenticatedState());
       pushMessagingSource = FakePushMessagingSource(
         fid: "fid-1",
@@ -41,6 +44,7 @@ void main() {
       clock = _FakeClock();
       service = NotificationRegistrationService(
         repository: repository,
+        askRepository: askRepository,
         authSession: authSession,
         pushMessagingSource: pushMessagingSource,
         lifecycleSource: lifecycleSource,
@@ -203,6 +207,7 @@ void main() {
         // Built inside the fake zone so its queue runs on fake time.
         final service = NotificationRegistrationService(
           repository: repository,
+          askRepository: askRepository,
           authSession: authSession,
           pushMessagingSource: pushMessagingSource,
           lifecycleSource: lifecycleSource,
@@ -463,7 +468,74 @@ void main() {
 
       expect(repository.sentPermissions, equals([NotificationPermission.granted]));
     });
+
+    for (final (name, platform, permission, asked, canRequest, expected) in [
+      ("iOS before asking", DevicePlatform.ios, NotificationPermission.unknown, false, true, true),
+      ("iOS refused", DevicePlatform.ios, NotificationPermission.denied, false, true, false),
+      ("iOS granted", DevicePlatform.ios, NotificationPermission.granted, false, true, false),
+      ("Android before asking", DevicePlatform.android, NotificationPermission.denied, false, true, true),
+      ("Android asked before", DevicePlatform.android, NotificationPermission.denied, true, true, false),
+      ("Android granted", DevicePlatform.android, NotificationPermission.granted, false, true, false),
+      ("a build that may not ask", DevicePlatform.ios, NotificationPermission.unknown, false, false, false),
+    ]) {
+      test("${expected ? "asks" : "does not ask"} for the permission: $name", () async {
+        final source = FakePushMessagingSource(fid: "fid-1", devicePlatform: platform, operations: operations)
+          ..permission = permission
+          ..canRequestPermission = canRequest;
+        addTearDown(source.dispose);
+        askRepository.asked = asked;
+        final service = NotificationRegistrationService(
+          repository: repository,
+          askRepository: askRepository,
+          authSession: authSession,
+          pushMessagingSource: source,
+          lifecycleSource: lifecycleSource,
+          systemSettingsOpener: const _NoOpSystemSettingsOpener(),
+        );
+        addTearDown(service.dispose);
+
+        expect(await service.shouldAskPermission(), expected);
+      });
+    }
+
+    test("asking remembers it, then re-sends the registration with the new permission", () async {
+      pushMessagingSource.permission = NotificationPermission.denied;
+      await service.start();
+      await _settle();
+      operations.clear();
+      pushMessagingSource.permissionAfterRequest = NotificationPermission.granted;
+
+      await service.askPermission();
+
+      expect(operations, equals(["mark-asked", "request-permission", "register:fid-1"]));
+      expect(repository.sentPermissions, equals([NotificationPermission.denied, NotificationPermission.granted]));
+      expect(await service.shouldAskPermission(), isFalse);
+    });
+
+    test("asking sends nothing when the permission stays the same", () async {
+      pushMessagingSource.permission = NotificationPermission.denied;
+      await service.start();
+      await _settle();
+      pushMessagingSource.permissionAfterRequest = NotificationPermission.denied;
+
+      await service.askPermission();
+
+      expect(repository.sentPermissions, equals([NotificationPermission.denied]));
+    });
   });
+}
+
+class _FakeNotificationAskRepository({required final List<String> operations}) implements NotificationAskRepository {
+  bool asked = false;
+
+  @override
+  Future<bool> wasAsked() async => asked;
+
+  @override
+  Future<void> markAsked() async {
+    asked = true;
+    operations.add("mark-asked");
+  }
 }
 
 class _FakeClock() implements ClockProvider {
@@ -564,6 +636,18 @@ class FakePushMessagingSource({
   bool failNextUnregister = false;
   NotificationPermission permission = NotificationPermission.granted;
   bool failPermissionRead = false;
+
+  /// What the user answers the OS prompt with.
+  NotificationPermission permissionAfterRequest = NotificationPermission.granted;
+
+  @override
+  bool canRequestPermission = true;
+
+  @override
+  Future<void> requestPermission() async {
+    operations.add("request-permission");
+    permission = permissionAfterRequest;
+  }
 
   @override
   Future<NotificationPermission> notificationPermission() async {

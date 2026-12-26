@@ -27,6 +27,13 @@ abstract interface class PushMessagingSource() {
   /// settings at any time.
   Future<NotificationPermission> notificationPermission();
 
+  /// Whether this build may show the OS permission prompt.
+  bool get canRequestPermission;
+
+  /// Shows the OS permission prompt, if the OS still allows one, and returns
+  /// once the user answered.
+  Future<void> requestPermission();
+
   Stream<PushNotificationMessage> get foregroundMessageStream;
 
   Future<NotificationOpenRequest?> getInitialNotificationOpen();

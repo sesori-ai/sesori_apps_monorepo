@@ -3,6 +3,7 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart" show DevicePlatform;
 
 import "../capabilities/server_connection/connection_service.dart" show ClockProvider;
 import "../foundation/models/notification_permission.dart";
@@ -10,6 +11,7 @@ import "../logging/logging.dart";
 import "../platform/lifecycle_source.dart";
 import "../platform/push_messaging_source.dart";
 import "../platform/system_settings_opener.dart";
+import "../repositories/notification_ask_repository.dart";
 import "../repositories/notification_repository.dart";
 
 /// How long logout cleanup may hold the sync queue. The unregister request has
@@ -24,6 +26,7 @@ const _registrationRefreshAge = Duration(hours: 24);
 @lazySingleton
 class NotificationRegistrationService({
   required final NotificationRepository _repository,
+  required final NotificationAskRepository _askRepository,
   required final AuthSession _authSession,
   required final PushMessagingSource _pushMessagingSource,
   required final LifecycleSource _lifecycleSource,
@@ -103,6 +106,30 @@ class NotificationRegistrationService({
   Future<NotificationPermission> notificationPermission() => _readPermission();
 
   Future<void> openNotificationSettings() => _systemSettingsOpener.openNotificationSettings();
+
+  /// Whether to ask the user for the OS notification permission: once per
+  /// installation, and only while the OS would still show its prompt.
+  Future<bool> shouldAskPermission() async {
+    if (!_pushMessagingSource.canRequestPermission || await _askRepository.wasAsked()) return false;
+    return switch (await _readPermission()) {
+      NotificationPermission.granted => false,
+      NotificationPermission.unknown => true,
+      // Android reports denied before its first prompt too; elsewhere it means
+      // the user refused.
+      NotificationPermission.denied => switch (_pushMessagingSource.devicePlatform) {
+        DevicePlatform.android => true,
+        DevicePlatform.ios || DevicePlatform.macos || DevicePlatform.windows || DevicePlatform.linux => false,
+      },
+    };
+  }
+
+  /// Shows the OS permission prompt and tells the server when the answer
+  /// changed the permission.
+  Future<void> askPermission() async {
+    await _askRepository.markAsked();
+    await _pushMessagingSource.requestPermission();
+    await _enqueueSync(_refreshRegistration);
+  }
 
   /// Restores push registration when local auth remains after logout fails.
   Future<void> resumeRegistrationAfterFailedLogout() {

@@ -40,6 +40,12 @@ class NoOpPushMessagingSource() implements PushMessagingSource {
   Future<NotificationPermission> notificationPermission() async => NotificationPermission.unknown;
 
   @override
+  bool get canRequestPermission => false;
+
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
   Stream<PushNotificationMessage> get foregroundMessageStream => const Stream<PushNotificationMessage>.empty();
 
   @override

@@ -205,6 +205,8 @@ import 'package:sesori_dart_core/src/repositories/legal_repository.dart'
 import 'package:sesori_dart_core/src/repositories/mcp_repository.dart' as _i349;
 import 'package:sesori_dart_core/src/repositories/message_image_repository.dart'
     as _i531;
+import 'package:sesori_dart_core/src/repositories/notification_ask_repository.dart'
+    as _i485;
 import 'package:sesori_dart_core/src/repositories/notification_preferences_repository.dart'
     as _i458;
 import 'package:sesori_dart_core/src/repositories/notification_repository.dart'
@@ -566,6 +568,11 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i534.InboxSectionsStore(persister: gh<_i903.PersisterRepository>()),
     );
+    gh.lazySingleton<_i485.NotificationAskRepository>(
+      () => _i485.NotificationAskRepository(
+        persister: gh<_i903.PersisterRepository>(),
+      ),
+    );
     gh.lazySingleton<_i720.OpenSesoriProfileStore>(
       () => _i720.OpenSesoriProfileStore(
         persister: gh<_i903.PersisterRepository>(),
@@ -759,6 +766,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
+        askRepository: gh<_i485.NotificationAskRepository>(),
         authSession: gh<_i442.AuthSession>(),
         pushMessagingSource: gh<_i330.PushMessagingSource>(),
         lifecycleSource: gh<_i904.LifecycleSource>(),

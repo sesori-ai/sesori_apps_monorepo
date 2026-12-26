@@ -136,26 +136,22 @@ void main() {
   });
 
   test("initialize shares the same in-flight work across concurrent callers", () async {
-    final permissionCompleter = Completer<NotificationSettings>();
-    when(
-      () => messaging.requestPermission(alert: true, badge: true, sound: true),
-    ).thenAnswer((_) => permissionCompleter.future);
+    final presentationCompleter = Completer<void>();
     when(
       () => messaging.setForegroundNotificationPresentationOptions(
         alert: false,
         badge: false,
         sound: false,
       ),
-    ).thenAnswer((_) async {});
+    ).thenAnswer((_) => presentationCompleter.future);
     when(() => messaging.getInitialMessage()).thenAnswer((_) async => null);
 
     final first = source.initialize();
     final second = source.initialize();
-    permissionCompleter.complete(FakeNotificationSettings());
+    presentationCompleter.complete();
 
     await Future.wait([first, second]);
 
-    verify(() => messaging.requestPermission(alert: true, badge: true, sound: true)).called(1);
     verify(
       () => messaging.setForegroundNotificationPresentationOptions(
         alert: false,
@@ -166,22 +162,8 @@ void main() {
     verify(() => messaging.getInitialMessage()).called(1);
   });
 
-  test("initialize skips the permission prompt when it must not request permission", () async {
-    await source.dispose();
-    source = FirebasePushMessagingSource.test(
-      messaging: messaging,
-      installations: installations,
-      requestsPermission: false,
-    );
-    when(
-      () => messaging.setForegroundNotificationPresentationOptions(
-        alert: false,
-        badge: false,
-        sound: false,
-      ),
-    ).thenAnswer((_) async {});
-    when(() => messaging.getInitialMessage()).thenAnswer((_) async => null);
-
+  test("asks for the permission only when told to, never in initialize", () async {
+    _stubInitialization(messaging);
     await source.initialize();
 
     verifyNever(
@@ -191,7 +173,20 @@ void main() {
         sound: any(named: "sound"),
       ),
     );
-    verify(() => messaging.getInitialMessage()).called(1);
+
+    await source.requestPermission();
+    verify(() => messaging.requestPermission(alert: true, badge: true, sound: true)).called(1);
+  });
+
+  test("a build whose driver cannot answer the prompt may not request it", () async {
+    expect(source.canRequestPermission, isTrue);
+    final unattended = FirebasePushMessagingSource.test(
+      messaging: messaging,
+      installations: installations,
+      requestsPermission: false,
+    );
+    addTearDown(unattended.dispose);
+    expect(unattended.canRequestPermission, isFalse);
   });
 
   test("forwards foreground messages from the injected static adapter", () async {

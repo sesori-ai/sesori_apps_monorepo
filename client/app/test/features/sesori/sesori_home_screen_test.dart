@@ -65,6 +65,8 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 
 class _MockFeedbackPromptCubit() extends MockCubit<FeedbackPromptPresentation> implements FeedbackPromptCubit;
 
+class _MockNotificationRegistrationService() extends Mock implements NotificationRegistrationService;
+
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 
 class _MutableConnectionOverlayCubit() extends StubConnectionOverlayCubit {
@@ -151,6 +153,7 @@ void main() {
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
   late _MockFeedbackPromptCubit feedbackPrompt;
+  late _MockNotificationRegistrationService notifications;
   late _MockProjectListCubit projects;
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
@@ -211,6 +214,10 @@ void main() {
     addTearDown(pullRequestStates.close);
     pullRequests = _MockSesoriPullRequestsCubit();
     feedbackPrompt = _MockFeedbackPromptCubit();
+    // Nothing to ask, unless a test says otherwise.
+    notifications = _MockNotificationRegistrationService();
+    when(() => notifications.shouldAskPermission()).thenAnswer((_) async => false);
+    when(() => notifications.askPermission()).thenAnswer((_) async {});
     whenListen(
       pullRequests,
       pullRequestStates.stream,
@@ -307,6 +314,7 @@ void main() {
         BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
         BlocProvider<FeedbackPromptCubit>.value(value: feedbackPrompt),
+        BlocProvider(create: (_) => NotificationAskCubit(service: notifications)),
         BlocProvider<SettingsCubit>.value(value: settings),
         BlocProvider<OmnioVoiceSwitchCubit>.value(value: voiceSwitch),
       ],
@@ -1070,6 +1078,87 @@ void main() {
     verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
+  });
+
+  group("the notifications question", () {
+    const wait = Duration(seconds: 8);
+    final sheet = find.text("Turn on notifications?");
+
+    setUp(() {
+      // As the service does: once asked, never again.
+      var asked = false;
+      when(() => notifications.shouldAskPermission()).thenAnswer((_) async => !asked);
+      when(() => notifications.askPermission()).thenAnswer((_) async => asked = true);
+    });
+
+    for (final (name, close) in [
+      (
+        "Continue",
+        (WidgetTester tester) => tester.tap(find.byKey(const Key("sesori-notification-ask-continue"))),
+      ),
+      ("the scrim", (WidgetTester tester) => tester.tapAt(const Offset(20, 20))),
+      ("a drag down", (WidgetTester tester) => tester.fling(sheet, const Offset(0, 400), 2000)),
+      ("system back", (WidgetTester tester) => tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets("shows once after a moment on the chat, and $name leads to the system prompt", (tester) async {
+        await tester.pumpWidget(app);
+        await tester.pump(wait - const Duration(milliseconds: 100));
+        expect(sheet, findsNothing);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        expect(sheet, findsOneWidget);
+        verifyNever(() => notifications.askPermission());
+
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        verify(() => notifications.askPermission()).called(1);
+
+        await tester.pump(wait);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+      });
+    }
+
+    testWidgets("waits while a page covers home, and shows once home is back", (tester) async {
+      await tester.pumpWidget(app);
+      await tester.pump(const Duration(seconds: 2));
+      final context = tester.element(find.text("the chat"));
+      unawaited(GoRouter.of(context).push(AppRouteDef.settingsHarnesses.path));
+      await tester.pumpAndSettle();
+      await tester.pump(wait);
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+
+      await tester.tap(find.byKey(const Key("close-page")));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      await tester.pump(wait);
+      await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget);
+    });
+
+    testWidgets("never shows in the first run or before a computer answers", (tester) async {
+      await launch(tester);
+      await tester.pump(wait);
+      await pumpFrames(tester);
+      expect(sheet, findsNothing);
+
+      homeStates.add(
+        const SesoriHomeState.firstRun(
+          eligibleHarnesses: [
+            SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+          ],
+          setup: SesoriFirstRunSetup.idle(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(wait);
+      await pumpFrames(tester);
+      expect(find.byType(SesoriFirstRunView), findsOneWidget);
+      expect(sheet, findsNothing);
+      verifyNever(() => notifications.shouldAskPermission());
+    });
   });
 
   testWidgets("an answers card naming one settled To-do opens it read-only in a sheet", (tester) async {

@@ -102,6 +102,10 @@ class const SesoriHomeScreen({
             productAnalyticsService: getIt<ProductAnalyticsService>(),
           ),
         ),
+        // Asks for notifications once the chat has been in front a moment.
+        BlocProvider(
+          create: (_) => NotificationAskCubit(service: getIt<NotificationRegistrationService>()),
+        ),
         // Whether the header shows the developer-only voice button.
         BlocProvider(create: (_) => OmnioVoiceSwitchCubit(repository: getIt<OmnioRepository>())),
         // The weekly allowance line under the header.
@@ -630,6 +634,38 @@ class const _AnimatedBanner({required final bool show}) extends StatelessWidget 
   }
 }
 
+/// Says why Sesori wants to send notifications, before the system asks.
+Future<void> _showNotificationAsk({required BuildContext context}) {
+  final loc = context.loc;
+  final prego = context.prego;
+  return showPregoBottomSheet<void>(
+    context: context,
+    title: loc.sesoriNotificationAskTitle,
+    builder: (sheetContext) => Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: PregoSpacing.x2l,
+        children: [
+          Text(
+            loc.sesoriNotificationAskBody,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+          PregoButtonsSolid(
+            key: const Key("sesori-notification-ask-continue"),
+            label: loc.sesoriNotificationAskContinue,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.lg,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class const _SesoriChatShell({
   super.key,
   required final SesoriProfileSummary profile,
@@ -652,12 +688,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   bool _pullRequestsShown = false;
 
   late final FeedbackPromptCubit _feedbackPrompt;
+  late final NotificationAskCubit _notificationAsk;
   bool _homeInFront = true;
 
   @override
   void initState() {
     super.initState();
     _feedbackPrompt = context.read();
+    _notificationAsk = context.read();
     // A list still loading or failed has shown nothing in this profile yet.
     _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
       SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
@@ -671,6 +709,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     // Runs again whenever a sheet or page opens over home or closes.
     _homeInFront = ModalRoute.isCurrentOf(context) ?? true;
     _reportInbox();
+    _notificationAsk.setChatInFront(isInFront: _homeInFront);
+  }
+
+  /// The system prompt follows however the sheet closes, so no tap or swipe on
+  /// it goes unanswered.
+  Future<void> _askForNotifications() async {
+    await _showNotificationAsk(context: context);
+    await _notificationAsk.ask();
   }
 
   void _reportInbox() => _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
@@ -678,6 +724,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   @override
   void dispose() {
     _feedbackPrompt.setInboxInFront(isInFront: false);
+    _notificationAsk.setChatInFront(isInFront: false);
     super.dispose();
   }
 
@@ -822,8 +869,16 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         OmnioVoiceSwitchChecking() || OmnioVoiceSwitchHidden() => false,
       },
     );
-    return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
-      listener: (_, state) => _onPullRequests(state: state),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
+          listener: (_, state) => _onPullRequests(state: state),
+        ),
+        BlocListener<NotificationAskCubit, NotificationAskState>(
+          listenWhen: (_, state) => state == NotificationAskState.asking,
+          listener: (_, _) => unawaited(_askForNotifications()),
+        ),
+      ],
       // Sesori's ring, over the header and the chat: centred on the Chat tab
       // while the opening runs, then docked before the title on every tab.
       child: SesoriRingHost(

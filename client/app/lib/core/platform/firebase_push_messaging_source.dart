@@ -89,6 +89,14 @@ class FirebasePushMessagingSource implements PushMessagingSource {
   }
 
   @override
+  bool get canRequestPermission => _requestsPermission;
+
+  @override
+  Future<void> requestPermission() async {
+    await _messaging.requestPermission(alert: true, badge: true, sound: true);
+  }
+
+  @override
   Future<void> initialize() async {
     if (_disposed) {
       logw("FirebasePushMessagingSource.initialize() called after dispose");
@@ -99,9 +107,6 @@ class FirebasePushMessagingSource implements PushMessagingSource {
   }
 
   Future<void> _doInitialize() async {
-    if (_requestsPermission) {
-      await _messaging.requestPermission(alert: true, badge: true, sound: true);
-    }
     await _messaging.setForegroundNotificationPresentationOptions(
       alert: false,
       badge: false,

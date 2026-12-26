@@ -234,6 +234,12 @@ class FakePushMessagingSource() implements PushMessagingSource {
   void emitForegroundMessage(PushNotificationMessage message) => _foregroundMessageController.add(message);
 
   @override
+  bool get canRequestPermission => false;
+
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
   DevicePlatform get devicePlatform => DevicePlatform.android;
 
   @override

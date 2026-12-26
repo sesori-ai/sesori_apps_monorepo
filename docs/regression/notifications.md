@@ -83,7 +83,13 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   which opens the OS notification settings for Sesori. The page re-reads the permission when it opens and on every
   resume, so the notice leaves once the user allows notifications and comes back. The notice grows and fades in and
   out, so the preferences below slide instead of jumping. The preferences stay usable below it.
-  There is no prompt anywhere else and no launch nag.
+- The phone never asks for the OS notification permission at startup. It asks once per installation, after Sesori's
+  chat (a computer connected, the first run over) has been in front for 8 seconds, so the question never covers the
+  greeting arriving. A small sheet, "Turn on notifications?" / "So I can tell you when I have a question or need your
+  OK." with **Continue**, comes first, and the system prompt follows however the sheet closes. A page or sheet over home
+  restarts the wait once home is back in front. Someone who already allowed notifications, or refused them on iOS, sees
+  nothing; Android reports the same status before asking and after a refusal, so a device-local flag stops a second ask.
+  After the answer a changed permission is sent to the server at once.
 - A notification opened while unauthenticated defers until authentication, then routes to its session; viewing a
   session cancels its notifications. Both apps open the session page on top of Sesori's home (`/sesori`) through one
   shared routing function, so Back from it returns to Sesori's chat. A notification is one way into a 1.x session's
@@ -188,7 +194,9 @@ value as `unknown`) and the agent toggles, the threshold patch sends its wire va
 write and keeps the previous value when it fails, and the screen's Sesori section toggles `agentUrgent` and saves a
 picked threshold. Permission coverage: the Firebase status maps to `granted`/`denied`/`unknown`, registration sends the
 permission read at that time (`unknown` when the read fails), a resume re-sends only a changed permission or a day-old
-registration and nothing while signed out, and the settings notice appears only while denied, calls Open settings, and
+registration and nothing while signed out, the home's question shows once after its wait and never in the first run or
+under another page, every way of closing it leads to the system prompt, its answer re-sends the registration, and the
+settings notice appears only while denied, calls Open settings, and
 leaves after a resume with permission granted.
 
 Native macOS L2 coverage starts and disposes the bundled observer without sleeping the machine. A separate deterministic
@@ -209,6 +217,7 @@ provider because current payload content leaves the encrypted channel.
 
 - Native power-observer disposal hangs when shutdown races run-loop startup, or the bundled observer cannot register
   for public system-power callbacks.
+- The system's notification prompt shows at startup, without Sesori's own question first, or a second time.
 - Any session pushes when a turn finishes, or the app shows a "Session messages" setting.
 - Notifications for one session do not collapse, a tap opens the wrong session or a child instead of its root, or a
   tap for the session already on screen reloads it.

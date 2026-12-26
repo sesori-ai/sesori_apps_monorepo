@@ -32,6 +32,9 @@ enum BoolPreferenceKey({@override required final String storageKey}) implements 
   hasRegisteredBridges(storageKey: "has_registered_bridges"),
   dedicatedWorktree(storageKey: "new_session_dedicated_worktree_v1"),
 
+  /// Whether the home has asked for the OS notification permission.
+  notificationPermissionAsked(storageKey: "notification_permission_asked_v1"),
+
   /// The developer switch for the Omnio voice test.
   voiceOmnioEnabled(storageKey: "voice_omnio_enabled_v1"),
 }
