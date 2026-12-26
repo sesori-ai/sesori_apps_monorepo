@@ -1063,11 +1063,11 @@ class RenderTranscriptStickyPrompts({
     switch (pin.view) {
       case TranscriptPinStart():
         _paintCut(canvas: canvas, bubble: shown, pin: pin, surface: surface);
-      case TranscriptPinEnd(:final fade) when surface == _PinSurface.card:
+      case TranscriptPinEnd(:final fade, :final cutOpacity) when surface == _PinSurface.card:
         // The end fades out into the fill and the start fades in from it, so
         // the words never jump from one to the other.
         if (fade < 0.5) {
-          _paintTopCut(canvas: canvas, bubble: shown, fade: fade * 2, surface: surface);
+          _paintTopCut(canvas: canvas, bubble: shown, fade: cutOpacity, surface: surface);
         } else {
           _paintCut(canvas: canvas, bubble: shown, pin: pin, surface: surface);
         }

@@ -558,7 +558,8 @@ answer, and on a trackpad while text streams.
 - An opening of the Prompts screen reports no `transcript_prompts_opened` or
   the wrong `entry`.
 - A named run pins as a bubble, the card pin is offset from or sized unlike
-  its row where it takes over, its header is cut while compacted, or its
+  its row where it takes over, a tall one shows a line sliced through while it
+  turns from its end to its start, its header is cut while compacted, or its
   Prompts row shows the expanded template or loses the kind icon or `/name`.
 
 ## Known Limitations
