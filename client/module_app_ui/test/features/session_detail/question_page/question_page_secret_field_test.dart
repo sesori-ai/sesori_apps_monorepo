@@ -20,7 +20,7 @@ PageQuestion _question({required PageSecretForm form}) => PageQuestion(
   title: "Sentry token",
   body: null,
   images: const [],
-  kind: PageQuestionKind.secret(form: form, retention: PageSecretRetention.ephemeral),
+  kind: PageQuestionKind.secret(name: null, note: null, form: form, retention: PageSecretRetention.ephemeral),
   isRequired: false,
 );
 

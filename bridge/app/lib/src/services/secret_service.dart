@@ -58,10 +58,14 @@ class SecretService({
           _ => null,
         };
         switch ((questions[answer.questionId], value)) {
-          case (PageQuestion(:final title, kind: PageSecretInput(:final retention)), final SecretValue value):
+          case (
+            PageQuestion(:final title, kind: PageSecretInput(:final retention, :final name, :final note)),
+            final SecretValue value,
+          ):
             final secret = await keep(
               value: value,
-              title: title,
+              title: name ?? title,
+              note: note,
               retention: retention,
               receiverSessionIds: receiverSessionIds,
             );
@@ -83,13 +87,14 @@ class SecretService({
     return kept;
   }
 
-  /// Keeps [value] as a new secret titled [title], in the store of its
+  /// Keeps [value] as a new secret named [title] with [note], in the store of its
   /// [retention], for [receiverSessionIds] only, and returns it. Throws
   /// [SecretNotKeptException] for a persistent secret the secret store did
   /// not take.
   Future<StoredSecret> keep({
     required SecretValue value,
     required String title,
+    required String? note,
     required PageSecretRetention retention,
     required Set<String> receiverSessionIds,
   }) async {
@@ -97,6 +102,7 @@ class SecretService({
       id: _newId(),
       value: value,
       title: title,
+      note: note,
       retention: retention,
       receiverSessionIds: receiverSessionIds,
       receivedAt: clock.now(),
@@ -126,7 +132,7 @@ class SecretService({
   /// on this start.
   LockedSecret? findLocked({required String id}) => _persistent.findLocked(id: id);
 
-  /// A persistent secret [sessionId] received on a question titled [title],
+  /// A persistent secret named [title] that [sessionId] received,
   /// kept but unusable on this start; asking for it again would make the
   /// user enter it twice.
   LockedSecret? findLockedTitled({required String title, required String sessionId}) => _persistent
@@ -141,6 +147,25 @@ class SecretService({
   Future<void> markUsed({required String id, required DateTime at}) async {
     await _ephemeral.markUsed(id: id, at: at);
     await _persistent.markUsed(id: id, at: at);
+  }
+
+  /// Names the secret [id] [title] and sets its [note]. Does nothing once it
+  /// is gone.
+  Future<void> setLabel({required String id, required String title, required String? note}) async {
+    _ephemeral.setLabel(id: id, title: title, note: note);
+    await _persistent.setLabel(id: id, title: title, note: note);
+  }
+
+  /// Whether another secret than [id], usable or locked, is named [title],
+  /// told apart by neither case nor spacing.
+  bool isNameTaken({required String title, required String id}) {
+    String plain(String name) => name.trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
+    return [
+      for (final secret in all())
+        if (secret.id != id) secret.title,
+      for (final secret in _persistent.locked())
+        if (secret.id != id) secret.title,
+    ].map(plain).contains(plain(title));
   }
 
   /// Sets whether runs with the secret [id] go ahead without asking. Only

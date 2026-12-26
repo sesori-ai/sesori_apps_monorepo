@@ -47,6 +47,10 @@ class EphemeralSecretRepository() {
     }
   }
 
+  void setLabel({required String id, required String title, required String? note}) {
+    if (_secrets[id] case final secret?) _secrets[id] = secret.withLabel(title: title, note: note);
+  }
+
   /// Gives every secret the session [from] received to the session [to]
   /// instead, as when an agent moves to a new session.
   void moveReceiver({required String from, required String to}) {

@@ -89,6 +89,13 @@ sealed class PageQuestionKind with _$PageQuestionKind {
   const factory secret({
     @JsonKey(unknownEnumValue: PageSecretForm.unknown) required PageSecretForm form,
     @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required PageSecretRetention retention,
+
+    /// The name the secret is kept under; null on a page from a bridge that
+    /// kept it under the question's title.
+    required String? name,
+
+    /// What the secret is for, kept with it.
+    required String? note,
   }) = PageSecretInput;
 
   factory fromJson(Map<String, dynamic> json) => _$PageQuestionKindFromJson(json);

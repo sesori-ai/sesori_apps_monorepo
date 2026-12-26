@@ -1566,6 +1566,7 @@ void main() {
 
       StoredSecret secret({required String id, required PageSecretRetention retention, required bool alwaysAllowed}) =>
           StoredSecret(
+            note: null,
             id: id,
             value: const SecretKeyValue(key: "k-123"),
             title: "Shop key",

@@ -20,6 +20,7 @@ import "learning_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
+import "secret_label.dart";
 import "secret_run_service.dart";
 import "secret_service.dart";
 import "session_notice_service.dart";
@@ -1045,7 +1046,7 @@ class DutyService({
   /// Refuses a [script] run with a secret that could hide part of itself
   /// from the user approving it.
   void _checkVisible({required String script}) {
-    if (SecretRunService.hasHiddenCharacters(text: script)) {
+    if (hasHiddenCharacters(text: script)) {
       throw const DutyRefusedException(reason: DutyRefusal.hiddenCharacters);
     }
   }

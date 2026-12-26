@@ -22,10 +22,10 @@ PageDraft _draft({required String title, required PageSecretRetention retention}
       questions: [
         PageQuestionDraft(
           id: "token",
-          title: title,
+          title: "Paste the new token",
           body: null,
           images: const [],
-          kind: PageSecretDraft(form: PageSecretForm.key, retention: retention),
+          kind: PageSecretDraft(name: title, note: null, form: PageSecretForm.key, retention: retention),
           isRequired: true,
         ),
       ],
@@ -63,6 +63,7 @@ void main() {
     final saved = await loadTestSecrets(database: database, storage: storage);
     await saved.save(
       secret: StoredSecret(
+        note: null,
         id: "sec-1",
         value: const SecretKeyValue(key: "sk"),
         title: "GitHub token",

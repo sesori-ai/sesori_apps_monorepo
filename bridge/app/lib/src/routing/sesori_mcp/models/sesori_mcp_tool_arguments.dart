@@ -156,7 +156,9 @@ sealed class PageQuestionArgument with _$PageQuestionArgument {
     required List<PageOptionArgument>? options,
     @Default(false) bool required,
 
-    /// Only for secret questions, which need both.
+    /// Only for secret questions, which need all but the note.
+    @JsonKey(name: "secret_name") required String? secretName,
+    @JsonKey(name: "secret_note") required String? secretNote,
     @JsonKey(name: "secret_form") required PageSecretFormArgument? secretForm,
     @JsonKey(name: "secret_retention") required PageSecretRetentionArgument? secretRetention,
   }) = _PageQuestionArgument;
@@ -584,11 +586,24 @@ sealed class SaveSecretFromCommandArguments with _$SaveSecretFromCommandArgument
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     required String command,
-    required String title,
+    required String name,
+    required String? note,
     required PageSecretRetentionArgument retention,
   }) = _SaveSecretFromCommandArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$SaveSecretFromCommandArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class UpdateSecretArguments with _$UpdateSecretArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "secret_id") required String secretId,
+    required String? name,
+    required String? note,
+  }) = _UpdateSecretArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$UpdateSecretArgumentsFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)

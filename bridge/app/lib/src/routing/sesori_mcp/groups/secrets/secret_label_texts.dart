@@ -1,0 +1,27 @@
+import "../../../../services/secret_label.dart";
+import "secret_tool_group.dart";
+
+/// How an agent names a secret, in every tool that takes a name.
+const String secretNameAdvice =
+    "Name the service, the account and the purpose, so the user still knows the secret months later without the page, "
+    "for example “Gmail app password: name@example.com (mail clean-up)”. Never write “that”, “the new” or only its "
+    "format, and never any part of the value.";
+
+/// What a secret's note is for, in every tool that takes one.
+const String secretNoteAdvice =
+    "an optional note kept with the secret, up to $maxSecretNoteLength characters: where it comes from, what it may "
+    "do, when to replace it. The user sees and can change it. Never any part of the value.";
+
+/// Why a secret's name or note, given as [nameField] and [noteField], was
+/// refused.
+String secretLabelProblemText({
+  required SecretLabelProblem problem,
+  required String nameField,
+  required String noteField,
+}) => switch (problem) {
+  SecretLabelProblem.emptyName => "$nameField is empty.",
+  SecretLabelProblem.nameTooLong => "$nameField is longer than $maxSecretNameLength characters.",
+  SecretLabelProblem.hiddenCharactersInName => "$nameField must be one line of visible characters.",
+  SecretLabelProblem.noteTooLong => "$noteField is longer than $maxSecretNoteLength characters.",
+  SecretLabelProblem.hiddenCharactersInNote => SecretToolGroup.hiddenCharactersText(field: noteField),
+};

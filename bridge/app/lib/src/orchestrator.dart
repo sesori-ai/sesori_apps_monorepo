@@ -314,6 +314,7 @@ import "routing/submit_inbox_page_handler.dart";
 import "routing/submit_page_handler.dart";
 import "routing/unshare_skill_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
+import "routing/update_secret_handler.dart";
 import "routing/update_session_archive_status_handler.dart";
 import "routing/voice_summary_handler.dart";
 import "runtime/plugin_runtime.dart";
@@ -1770,6 +1771,7 @@ class Orchestrator({
         GetSecretsHandler(runs: secretRunService),
         RemoveSecretHandler(runs: secretRunService),
         SetSecretAlwaysAllowedHandler(runs: secretRunService),
+        UpdateSecretHandler(runs: secretRunService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),

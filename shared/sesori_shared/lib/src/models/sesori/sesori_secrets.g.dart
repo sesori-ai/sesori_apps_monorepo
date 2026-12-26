@@ -24,6 +24,7 @@ _SesoriSecretSummary _$SesoriSecretSummaryFromJson(Map json) =>
     _SesoriSecretSummary(
       id: json['id'] as String,
       title: json['title'] as String,
+      note: json['note'] as String?,
       form: $enumDecode(
         _$PageSecretFormEnumMap,
         json['form'],
@@ -46,6 +47,7 @@ Map<String, dynamic> _$SesoriSecretSummaryToJson(
 ) => <String, dynamic>{
   'id': instance.id,
   'title': instance.title,
+  'note': ?instance.note,
   'form': _$PageSecretFormEnumMap[instance.form]!,
   'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
   'askedBy': ?instance.askedBy,
@@ -73,6 +75,21 @@ _RemoveSecretRequest _$RemoveSecretRequestFromJson(Map json) =>
 Map<String, dynamic> _$RemoveSecretRequestToJson(
   _RemoveSecretRequest instance,
 ) => <String, dynamic>{'secretId': instance.secretId};
+
+_UpdateSecretRequest _$UpdateSecretRequestFromJson(Map json) =>
+    _UpdateSecretRequest(
+      secretId: json['secretId'] as String,
+      title: json['title'] as String,
+      note: json['note'] as String?,
+    );
+
+Map<String, dynamic> _$UpdateSecretRequestToJson(
+  _UpdateSecretRequest instance,
+) => <String, dynamic>{
+  'secretId': instance.secretId,
+  'title': instance.title,
+  'note': ?instance.note,
+};
 
 _SetSecretAlwaysAllowedRequest _$SetSecretAlwaysAllowedRequestFromJson(
   Map json,

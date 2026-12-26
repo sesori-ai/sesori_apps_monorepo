@@ -12,6 +12,7 @@ import "../../helpers/secret_test_support.dart";
 import "../../helpers/test_database.dart";
 
 StoredSecret _secret({required String id, required SecretValue value}) => StoredSecret(
+  note: null,
   id: id,
   value: value,
   title: "Secret $id",
@@ -116,6 +117,7 @@ void main() {
       ),
     );
     final other = StoredSecret(
+      note: null,
       id: "other",
       value: const SecretKeyValue(key: "sk-2"),
       title: "Secret other",

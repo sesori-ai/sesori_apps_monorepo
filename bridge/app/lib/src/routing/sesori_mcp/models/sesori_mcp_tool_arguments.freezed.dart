@@ -507,8 +507,8 @@ String toString() {
 mixin _$PageQuestionArgument {
 
  String get id; String get title; String? get body; List<PageImageArgument>? get images; PageQuestionKindArgument get kind;/// Only for single and multiple; text questions take none.
- List<PageOptionArgument>? get options; bool get required;/// Only for secret questions, which need both.
-@JsonKey(name: "secret_form") PageSecretFormArgument? get secretForm;@JsonKey(name: "secret_retention") PageSecretRetentionArgument? get secretRetention;
+ List<PageOptionArgument>? get options; bool get required;/// Only for secret questions, which need all but the note.
+@JsonKey(name: "secret_name") String? get secretName;@JsonKey(name: "secret_note") String? get secretNote;@JsonKey(name: "secret_form") PageSecretFormArgument? get secretForm;@JsonKey(name: "secret_retention") PageSecretRetentionArgument? get secretRetention;
 
 
 
@@ -517,7 +517,7 @@ mixin _$PageQuestionArgument {
 @override
 String toString() {
   final _this = this as PageQuestionArgument;
-  return 'PageQuestionArgument(id: ${_this.id}, title: ${_this.title}, body: ${_this.body}, images: ${_this.images}, kind: ${_this.kind}, options: ${_this.options}, required: ${_this.required}, secretForm: ${_this.secretForm}, secretRetention: ${_this.secretRetention})';
+  return 'PageQuestionArgument(id: ${_this.id}, title: ${_this.title}, body: ${_this.body}, images: ${_this.images}, kind: ${_this.kind}, options: ${_this.options}, required: ${_this.required}, secretName: ${_this.secretName}, secretNote: ${_this.secretNote}, secretForm: ${_this.secretForm}, secretRetention: ${_this.secretRetention})';
 }
 
 
@@ -531,7 +531,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _PageQuestionArgument implements PageQuestionArgument {
-  const _PageQuestionArgument({required this.id, required this.title, required this.body, required  List<PageImageArgument>? images, required this.kind, required  List<PageOptionArgument>? options, this.required = false, @JsonKey(name: "secret_form") required this.secretForm, @JsonKey(name: "secret_retention") required this.secretRetention}): _images = images,_options = options;
+  const _PageQuestionArgument({required this.id, required this.title, required this.body, required  List<PageImageArgument>? images, required this.kind, required  List<PageOptionArgument>? options, this.required = false, @JsonKey(name: "secret_name") required this.secretName, @JsonKey(name: "secret_note") required this.secretNote, @JsonKey(name: "secret_form") required this.secretForm, @JsonKey(name: "secret_retention") required this.secretRetention}): _images = images,_options = options;
   factory _PageQuestionArgument.fromJson(Map<String, dynamic> json) => _$PageQuestionArgumentFromJson(json);
 
 @override final  String id;
@@ -559,7 +559,9 @@ class _PageQuestionArgument implements PageQuestionArgument {
 }
 
 @override@JsonKey() final  bool required;
-/// Only for secret questions, which need both.
+/// Only for secret questions, which need all but the note.
+@override@JsonKey(name: "secret_name") final  String? secretName;
+@override@JsonKey(name: "secret_note") final  String? secretNote;
 @override@JsonKey(name: "secret_form") final  PageSecretFormArgument? secretForm;
 @override@JsonKey(name: "secret_retention") final  PageSecretRetentionArgument? secretRetention;
 
@@ -570,7 +572,7 @@ class _PageQuestionArgument implements PageQuestionArgument {
 
 @override
 String toString() {
-    return 'PageQuestionArgument(id: $id, title: $title, body: $body, images: $images, kind: $kind, options: $options, required: $required, secretForm: $secretForm, secretRetention: $secretRetention)';
+    return 'PageQuestionArgument(id: $id, title: $title, body: $body, images: $images, kind: $kind, options: $options, required: $required, secretName: $secretName, secretNote: $secretNote, secretForm: $secretForm, secretRetention: $secretRetention)';
 }
 
 
@@ -2329,7 +2331,7 @@ String toString() {
 /// @nodoc
 mixin _$SaveSecretFromCommandArguments {
 
- String get command; String get title; PageSecretRetentionArgument get retention;
+ String get command; String get name; String? get note; PageSecretRetentionArgument get retention;
 
 
 
@@ -2338,7 +2340,7 @@ mixin _$SaveSecretFromCommandArguments {
 @override
 String toString() {
   final _this = this as SaveSecretFromCommandArguments;
-  return 'SaveSecretFromCommandArguments(command: ${_this.command}, title: ${_this.title}, retention: ${_this.retention})';
+  return 'SaveSecretFromCommandArguments(command: ${_this.command}, name: ${_this.name}, note: ${_this.note}, retention: ${_this.retention})';
 }
 
 
@@ -2352,11 +2354,12 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _SaveSecretFromCommandArguments implements SaveSecretFromCommandArguments {
-  const _SaveSecretFromCommandArguments({required this.command, required this.title, required this.retention});
+  const _SaveSecretFromCommandArguments({required this.command, required this.name, required this.note, required this.retention});
   factory _SaveSecretFromCommandArguments.fromJson(Map<String, dynamic> json) => _$SaveSecretFromCommandArgumentsFromJson(json);
 
 @override final  String command;
-@override final  String title;
+@override final  String name;
+@override final  String? note;
 @override final  PageSecretRetentionArgument retention;
 
 
@@ -2366,7 +2369,57 @@ class _SaveSecretFromCommandArguments implements SaveSecretFromCommandArguments 
 
 @override
 String toString() {
-    return 'SaveSecretFromCommandArguments(command: $command, title: $title, retention: $retention)';
+    return 'SaveSecretFromCommandArguments(command: $command, name: $name, note: $note, retention: $retention)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$UpdateSecretArguments {
+
+@JsonKey(name: "secret_id") String get secretId; String? get name; String? get note;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UpdateSecretArguments;
+  return 'UpdateSecretArguments(secretId: ${_this.secretId}, name: ${_this.name}, note: ${_this.note})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UpdateSecretArguments implements UpdateSecretArguments {
+  const _UpdateSecretArguments({@JsonKey(name: "secret_id") required this.secretId, required this.name, required this.note});
+  factory _UpdateSecretArguments.fromJson(Map<String, dynamic> json) => _$UpdateSecretArgumentsFromJson(json);
+
+@override@JsonKey(name: "secret_id") final  String secretId;
+@override final  String? name;
+@override final  String? note;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UpdateSecretArguments(secretId: $secretId, name: $name, note: $note)';
 }
 
 

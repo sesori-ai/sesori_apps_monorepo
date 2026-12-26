@@ -18,6 +18,7 @@ final _now = DateTime.now().millisecondsSinceEpoch;
 final _token = SesoriSecretSummary(
   id: "s1",
   title: "Sentry auth token",
+  note: null,
   form: PageSecretForm.key,
   retention: PageSecretRetention.ephemeral,
   askedBy: "Builder",
@@ -30,6 +31,7 @@ final _token = SesoriSecretSummary(
 final _login = SesoriSecretSummary(
   id: "s2",
   title: "Staging login",
+  note: null,
   form: PageSecretForm.usernamePassword,
   retention: PageSecretRetention.ephemeral,
   askedBy: "Tester",

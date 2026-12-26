@@ -113,6 +113,8 @@ PageSecretInput _$PageSecretInputFromJson(Map json) => PageSecretInput(
     json['retention'],
     unknownValue: PageSecretRetention.unknown,
   ),
+  name: json['name'] as String?,
+  note: json['note'] as String?,
   $type: json['type'] as String?,
 );
 
@@ -120,6 +122,8 @@ Map<String, dynamic> _$PageSecretInputToJson(PageSecretInput instance) =>
     <String, dynamic>{
       'form': _$PageSecretFormEnumMap[instance.form]!,
       'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
+      'name': ?instance.name,
+      'note': ?instance.note,
       'type': instance.$type,
     };
 

@@ -83,13 +83,20 @@ void main() {
 
   test("secret questions and answers round trip; future forms and retentions stay unknown", () {
     const kind = PageQuestionKind.secret(
+      name: "Shop admin login: test shop",
+      note: "Reads the orders",
       form: PageSecretForm.usernamePassword,
       retention: PageSecretRetention.ephemeral,
     );
     expect(PageQuestionKind.fromJson(_roundTrip(kind.toJson())), kind);
     expect(
       PageQuestionKind.fromJson({"type": "secret", "form": "future", "retention": "future"}),
-      const PageQuestionKind.secret(form: PageSecretForm.unknown, retention: PageSecretRetention.unknown),
+      const PageQuestionKind.secret(
+        name: null,
+        note: null,
+        form: PageSecretForm.unknown,
+        retention: PageSecretRetention.unknown,
+      ),
     );
     for (final value in const [
       PageAnswerValue.secretKey(key: "fixture-key"),

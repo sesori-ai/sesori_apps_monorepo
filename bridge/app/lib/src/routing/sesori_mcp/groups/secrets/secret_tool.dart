@@ -1,6 +1,8 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/secret_label.dart";
 import "../../../../services/secret_run_service.dart";
+import "secret_label_texts.dart";
 
 /// The tools agents use the secrets users gave them with.
 enum SecretTool({
@@ -50,7 +52,7 @@ enum SecretTool({
         "added to its environment, once the user approves it; there is no Always allow. Its stdout, with outer "
         "whitespace trimmed, becomes the secret's value, read by run_with_secret as SESORI_SECRET; at most "
         "${SecretRunService.maxSavedSecretBytes} bytes, and a login can't be saved this way. Returns at once with a "
-        "run id: Sesori then messages this session with the new secret's id, title and length, or with why nothing "
+        "run id: Sesori then messages this session with the new secret's id, name and length, or with why nothing "
         "was saved (denied, empty or too long output, a non-zero exit with the start of its stderr, the secret "
         "hidden in it, or a timeout after ${SecretRunService.timeoutMinutes} minutes). Withdraw a save still "
         "waiting for approval with withdraw_secret_run. Sesori and its agents only.",
@@ -63,12 +65,12 @@ enum SecretTool({
               "The command, up to ${SecretRunService.maxCommandLength} characters, that prints only the value on "
               "stdout.",
         },
-        "title": {
+        "name": {
           "type": "string",
           "description":
-              "The secret's title, up to ${SecretRunService.maxSecretTitleLength} characters, as the user sees it "
-              "in Settings › Secrets, for example Prod API token.",
+              "The secret's name in Settings › Secrets, up to $maxSecretNameLength characters. $secretNameAdvice",
         },
+        "note": {"type": "string", "description": secretNoteAdvice},
         "retention": {
           "type": "string",
           "enum": ["ephemeral", "persistent"],
@@ -78,7 +80,44 @@ enum SecretTool({
               "one; the inbox instructions say whether this one does.",
         },
       },
-      "required": ["command", "title", "retention"],
+      "required": ["command", "name", "retention"],
+      "additionalProperties": false,
+    },
+  ),
+  listSecrets(
+    wireName: "list_secrets",
+    readOnly: true,
+    description:
+        "List the secrets the user gave you: ids, names, notes and who asked for each, never the values. Sesori sees "
+        "those of every agent. Sesori and its agents only.",
+    inputSchema: {"type": "object", "properties": <String, Object?>{}, "additionalProperties": false},
+  ),
+  updateSecret(
+    wireName: "update_secret",
+    readOnly: false,
+    description:
+        "Change a secret's name or note, for example when the name doesn't say what it is for. An agent changes its "
+        "own secrets, Sesori those of every agent. The user reads the name when approving a run, so it must say what "
+        "the secret really is, and no other secret may have it. The value and the user's Always allow stay as they "
+        "are. Sesori and its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "secret_id": {"type": "string", "description": "The secret's id; list_secrets shows it."},
+        "name": {
+          "type": "string",
+          "description":
+              "The new name, up to $maxSecretNameLength characters; leave it out to keep the old one. "
+              "$secretNameAdvice",
+        },
+        "note": {
+          "type": "string",
+          "description":
+              "The new note, or none to take it away; leave it out to keep the old one. It is "
+              "$secretNoteAdvice",
+        },
+      },
+      "required": ["secret_id"],
       "additionalProperties": false,
     },
   ),

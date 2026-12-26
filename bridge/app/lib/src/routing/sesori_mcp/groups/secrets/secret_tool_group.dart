@@ -1,15 +1,17 @@
-import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention, SesoriSecretSummary;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../services/secret_label.dart";
 import "../../../../services/secret_run_service.dart";
 import "../../../../services/secret_run_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../in_app_tool_texts.dart";
+import "secret_label_texts.dart";
 import "secret_tool.dart";
 
-/// `run_with_secret`, `save_secret_from_command`, `forget_secret` and
-/// `withdraw_secret_run`: agents run commands with the secrets users gave
+/// `run_with_secret`, `save_secret_from_command`, `list_secrets`,
+/// `update_secret`, `forget_secret` and `withdraw_secret_run`: agents run commands with the secrets users gave
 /// them, and save a command's output as a secret, after the user approves.
 class SecretToolGroup({required final SecretRunService _runs}) implements SesoriToolGroup {
   /// Why [field], run with a secret, was refused for its hidden characters.
@@ -37,7 +39,8 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
       "result, so don't poll for it; withdraw a run you no longer need while it waits for approval with "
       "withdraw_secret_run. save_secret_from_command saves what a command prints, such as a value sops decrypts, "
       "as a new secret for you without you seeing it; prefer it to asking the user for a value you can read "
-      "yourself. Otherwise ask the user for a secret only with a secret question on a question page "
+      "yourself. list_secrets shows the secrets you have; give one with an unclear name a better one with "
+      "update_secret. Otherwise ask the user for a secret only with a secret question on a question page "
       "(file_question_page, kind secret; an agent asks Sesori to file one for it), never in chat, a text question "
       "or a To-do.";
 
@@ -54,6 +57,15 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
 
   @override
   Future<void> dispose() async {}
+
+  static String _line(SesoriSecretSummary secret) =>
+      "- ${secret.title} (id: ${secret.id}, "
+      "${secret.expiresAt == null ? "persistent" : "ephemeral"}, "
+      "asked by ${secret.askedBy ?? "an agent that is gone"})"
+      "${switch (secret.note) {
+        final note? => "\n  note: ${note.replaceAll("\n", "\n  ")}",
+        null => "",
+      }}";
 
   @override
   Future<SesoriToolResult> call({
@@ -82,7 +94,8 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           final runId = await _runs.saveFromCommand(
             caller: caller,
             command: args.command,
-            title: args.title,
+            title: args.name.trim(),
+            note: optionalToolText(value: args.note),
             retention: switch (args.retention) {
               PageSecretRetentionArgument.ephemeral => PageSecretRetention.ephemeral,
               PageSecretRetentionArgument.persistent => PageSecretRetention.persistent,
@@ -94,6 +107,27 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
                 "id, or with why nothing was saved. If you no longer need it before they answer, withdraw it with "
                 "withdraw_secret_run.",
           );
+        case SecretTool.listSecrets:
+          final list = await _runs.listFor(caller: caller);
+          return SesoriToolSuccess(
+            text: list.secrets.isEmpty ? "No secrets." : list.secrets.map(_line).join("\n"),
+          );
+        case SecretTool.updateSecret:
+          final args = _arguments.parse(json: arguments, fromJson: UpdateSecretArguments.fromJson);
+          final name = optionalToolText(value: args.name);
+          final note = optionalToolText(value: args.note);
+          if (name == null && note == null) return const SesoriToolFailure(text: "Give a name, a note or both.");
+          await _runs.updateFor(
+            caller: caller,
+            secretId: args.secretId,
+            title: name,
+            note: switch (note) {
+              null => null,
+              "none" => (text: null),
+              final text => (text: text),
+            },
+          );
+          return const SesoriToolSuccess(text: "Updated the secret. The user sees it in Settings › Secrets.");
         case SecretTool.forgetSecret:
           final args = _arguments.parse(json: arguments, fromJson: ForgetSecretArguments.fromJson);
           final cancelled = await _runs.forget(caller: caller, secretId: args.secretId);
@@ -126,9 +160,9 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           SecretRunRefusal.sessionGone => callerGoneText,
           SecretRunRefusal.persistentSecret =>
             "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",
-          SecretRunRefusal.emptyTitle => "title is empty.",
-          SecretRunRefusal.titleTooLong => "title is longer than ${SecretRunService.maxSecretTitleLength} characters.",
-          SecretRunRefusal.hiddenCharactersInTitle => hiddenCharactersText(field: "title"),
+          SecretRunRefusal.nameTaken =>
+            "Another secret already has that name. The user tells secrets apart by it when approving runs, so say what "
+                "is different about this one.",
           SecretRunRefusal.persistentUnavailable =>
             "This computer can't keep secrets past a day: use retention ephemeral (kept 1 day in memory, lost when "
                 "the bridge restarts).",
@@ -136,6 +170,10 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
             "No run of that id from this session waits for the user's approval. It may have started, ended, been "
                 "answered or been withdrawn already; nothing changed.",
         },
+      );
+    } on SecretLabelRefusedException catch (error) {
+      return SesoriToolFailure(
+        text: secretLabelProblemText(problem: error.problem, nameField: "name", noteField: "note"),
       );
     } on SecretStoreLockedException catch (error) {
       return SesoriToolFailure(text: const SecretRunTextBuilder().locked(secretTitle: error.secretTitle));

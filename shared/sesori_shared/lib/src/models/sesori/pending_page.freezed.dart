@@ -437,11 +437,16 @@ int get hashCode => runtimeType.hashCode;
 @JsonSerializable()
 
 class PageSecretInput implements PageQuestionKind {
-  const PageSecretInput({@JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention,  String? $type}): $type = $type ?? 'secret';
+  const PageSecretInput({@JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.name, required this.note,  String? $type}): $type = $type ?? 'secret';
   factory PageSecretInput.fromJson(Map<String, dynamic> json) => _$PageSecretInputFromJson(json);
 
 @JsonKey(unknownEnumValue: PageSecretForm.unknown) final  PageSecretForm form;
 @JsonKey(unknownEnumValue: PageSecretRetention.unknown) final  PageSecretRetention retention;
+/// The name the secret is kept under; null on a page from a bridge that
+/// kept it under the question's title.
+ final  String? name;
+/// What the secret is for, kept with it.
+ final  String? note;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -455,13 +460,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretInput&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretInput&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.name, name) || other.name == name)&&(identical(other.note, note) || other.note == note));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,form,retention);
+    return Object.hash(runtimeType,form,retention,name,note);
 }
 
 

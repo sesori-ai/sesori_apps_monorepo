@@ -144,6 +144,14 @@ class PersistentSecretRepository._({
     }
   }
 
+  /// Names the secret [id] [title] and sets its [note], changing nothing
+  /// else. Does nothing once that secret is gone.
+  Future<void> setLabel({required String id, required String title, required String? note}) async {
+    if (!_secrets.containsKey(id)) return;
+    await _dao.setLabel(id: id, title: title, note: note);
+    if (_secrets[id] case final secret?) _secrets[id] = secret.withLabel(title: title, note: note);
+  }
+
   /// Gives every secret the session [from] received, locked ones too, to the
   /// session [to] instead. It writes only the database, so it may run in a
   /// transaction that rolls back: once that commits, [publishReceiverMove]
@@ -199,6 +207,7 @@ class PersistentSecretRepository._({
     id: row.id,
     value: value,
     title: row.title,
+    note: row.note,
     retention: PageSecretRetention.persistent,
     receiverSessionIds: row.receiverSessionIds,
     receivedAt: DateTime.fromMillisecondsSinceEpoch(row.receivedAt, isUtc: true),
@@ -212,6 +221,7 @@ class PersistentSecretRepository._({
   static PersistentSecretDto _row({required StoredSecret secret}) => PersistentSecretDto(
     id: secret.id,
     title: secret.title,
+    note: secret.note,
     form: secret.value.form.name,
     receiverSessionIds: secret.receiverSessionIds,
     receivedAt: secret.receivedAt.millisecondsSinceEpoch,

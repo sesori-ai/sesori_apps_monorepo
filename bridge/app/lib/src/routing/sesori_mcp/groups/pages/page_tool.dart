@@ -1,5 +1,8 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/secret_label.dart";
+import "../secrets/secret_label_texts.dart";
+
 /// The page tools Sesori's MCP server offers.
 enum PageTool({
   required final String wireName,
@@ -151,6 +154,16 @@ const Map<String, Object?> _questionPageQuestionSchema = {
       "type": "string",
       "enum": ["key", "username_password"],
       "description": "secret only, and required for it: key for one value such as an API key or token, username_password for a login.",
+    },
+    "secret_name": {
+      "type": "string",
+      "description":
+          "secret only, and required for it: the name the secret is kept under, up to $maxSecretNameLength "
+          "characters. $secretNameAdvice",
+    },
+    "secret_note": {
+      "type": "string",
+      "description": "secret only: $secretNoteAdvice",
     },
     "secret_retention": {
       "type": "string",
