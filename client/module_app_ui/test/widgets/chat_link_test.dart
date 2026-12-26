@@ -13,7 +13,7 @@ import "package:theme_prego/module_prego.dart";
 const _message =
     "PR https://github.com/acme/widgets/pull/12, site https://docs.flutter.dev/ui, "
     "[the guide](https://example.com/guide), code `lib/src/path.dart:12`, "
-    "lock `lib/pubspec.lock` and [mail](mailto:team@example.com).";
+    "lock `lib/pubspec.lock`, [notes](</Users/me/My Project/Café.md:4>) and [mail](mailto:team@example.com).";
 
 Widget _bare(Widget child) => child;
 
@@ -270,6 +270,7 @@ void main() {
     (label: "widgets PR #12", entry: "Copy link", target: "https://github.com/acme/widgets/pull/12"),
     (label: "the guide", entry: "Copy link", target: "https://example.com/guide"),
     (label: "path.dart (line 12)", entry: "Copy path", target: "lib/src/path.dart"),
+    (label: "Café.md (line 4)", entry: "Copy path", target: "/Users/me/My Project/Café.md"),
   ]) {
     testWidgets("a right-click on $label starts the menu with $entry, which copies the target", (tester) async {
       String? copied;

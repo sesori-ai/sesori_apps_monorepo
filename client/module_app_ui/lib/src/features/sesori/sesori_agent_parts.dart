@@ -153,8 +153,8 @@ class const SesoriAgentMark({super.key}) extends StatelessWidget {
   );
 }
 
-/// Markdown an agent wrote, such as a skill, in the chat's styles. Links and
-/// images stay inert: the page has nowhere to open them.
+/// Markdown an agent wrote, such as a skill, in the chat's styles. Images
+/// stay hidden: the page has nowhere to open them.
 class const SesoriAgentMarkdown({
   super.key,
   required final String data,
