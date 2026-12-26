@@ -697,6 +697,9 @@ void main() {
     final chat = find.ancestor(of: find.text("the chat"), matching: find.byType(SafeArea)).first;
     expect(MediaQuery.paddingOf(tester.element(chat)).bottom, 34);
 
+    expect(find.bySemanticsLabel("Chat"), findsOneWidget);
+    expect(find.bySemanticsLabel("Inbox"), findsOneWidget);
+
     await tester.tap(inbox.first);
     await tester.pumpAndSettle();
     final page = tester.element(find.byType(SesoriInboxView));
