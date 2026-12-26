@@ -74,6 +74,14 @@ class RenderTranscriptPromptSlot({
     markNeedsPaint();
   }
 
+  final _mask = LayerHandle<ShaderMaskLayer>();
+
+  @override
+  void dispose() {
+    _mask.layer = null;
+    super.dispose();
+  }
+
   @override
   bool get alwaysNeedsCompositing => _pinnedEnd != null;
 
@@ -97,7 +105,7 @@ class RenderTranscriptPromptSlot({
   void paint(PaintingContext context, Offset offset) {
     final end = _pinnedEnd;
     if (_hidden || end == null) {
-      layer = null;
+      _mask.layer = null;
       if (!_hidden) super.paint(context, offset);
       return;
     }
@@ -111,8 +119,8 @@ class RenderTranscriptPromptSlot({
         Colors.white.withValues(alpha: 1 - end.cutOpacity),
       ],
     ).createShader(Rect.fromLTRB(0, clearFrom - transcriptPinCutFade, size.width, clearFrom));
-    final mask = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
-    layer = mask
+    final mask = _mask.layer ??= ShaderMaskLayer();
+    mask
       ..shader = shader
       ..maskRect = offset & size
       ..blendMode = BlendMode.dstIn;
