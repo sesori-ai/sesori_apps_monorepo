@@ -365,7 +365,11 @@ class _EditSecretSheetState() extends State<_EditSecretSheet> {
       SecretUpdateResult.refused => loc.settingsSecretsLabelRefused,
       SecretUpdateResult.failed => loc.settingsSecretsChangeFailed,
     };
-    if (error == null) return context.pop();
+    if (error == null) {
+      // The user may have closed the sheet meanwhile; the page behind stays.
+      if (ModalRoute.of(context)?.isCurrent ?? false) context.pop();
+      return;
+    }
     setState(() {
       _saving = false;
       _error = error;
