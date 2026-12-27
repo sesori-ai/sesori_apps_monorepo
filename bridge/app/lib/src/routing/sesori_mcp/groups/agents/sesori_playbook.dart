@@ -1,3 +1,9 @@
+/// How to recognise a Mac without Apple's developer tools, and how the user gets them.
+const String _missingGit =
+    "On a Mac without Apple's command line developer tools, git fails with “No developer tools were found” or "
+    "“invalid active developer path”. The user can install them with the question macOS shows, which may be hidden "
+    "behind Sesori's window, or with `xcode-select --install`.";
+
 /// How Sesori, the orchestrator, works toward each project's success. Its
 /// brief carries it between the role line and the editable instructions;
 /// agents never get it.
@@ -58,6 +64,8 @@ const String sesoriPlaybook =
     "add or sharpen the rule it shows in the same turn, passing its skill_id. One line per rule, no history; mark "
     "your own readings (inferred) and let the user's words win. When a project's rules outgrow it, merge first, then "
     "move them to a shared skill named preferences-<project>.\n"
+    "- $_missingGit Tell them so, and ask before you work around it, for example by writing repository files by "
+    "hand.\n"
     "- Write To-dos as steps with links and a one-line summary; keep each reading as the current state (update_todo).";
 
 /// How every agent works under Sesori. Its brief carries it between the role
@@ -79,4 +87,7 @@ const String sesoriAgentPlaybook =
     "- While you wait, block the item and take your next open one; never poll.\n"
     "- Before you complete an item, check the result the way the user will meet it, against the live state. Tell "
     "Sesori what changed, how you checked, what you decided without asking and what you found but did not fix.\n"
+    "- $_missingGit Say so to whoever gave you the work: Sesori with message_sesori, or the user when they wrote to "
+    "you in this chat. Wait for the answer before you work around it, for example by writing repository files by "
+    "hand.\n"
     "- Never print a secret, or write one into a message, skill, work item or log.";
