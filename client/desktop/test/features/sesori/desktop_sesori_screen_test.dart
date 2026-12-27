@@ -1639,7 +1639,7 @@ void main() {
       await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
       await tester.pumpAndSettle();
       final agentRow = find.byKey(const Key("sesori-agent-seo"));
-      expect(await dragAcross(tester, find.descendant(of: agentRow, matching: find.text("Codex · idle"))), "Codex ");
+      expect(await dragAcross(tester, find.descendant(of: agentRow, matching: find.text("idle · Codex"))), "idle ·");
       await tester.tap(agentRow);
       await tester.pumpAndSettle();
       expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)), findsOneWidget);

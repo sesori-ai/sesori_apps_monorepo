@@ -283,6 +283,70 @@ void main() {
     expect(openedSesoriWork, 1);
   });
 
+  testWidgets("each name follows the dot of its state, and the state leads the line under it", (tester) async {
+    final cubit = _MockAgentsCubit();
+    when(() => cubit.state).thenReturn(
+      AgentsState.loaded(
+        sesori: null,
+        agents: [
+          const AgentsRow(agent: _seo, activity: SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: null),
+          AgentsRow(
+            agent: _seo.copyWith(id: "docs", name: "Docs"),
+            activity: const SesoriAgentActivity.awaitingInput(),
+            nextDueAt: null,
+          ),
+          AgentsRow(
+            agent: _seo.copyWith(id: "news", name: "News"),
+            activity: const SesoriAgentActivity.idle(),
+            nextDueAt: null,
+          ),
+          const AgentsRow(agent: _billing, activity: SesoriAgentActivity.idle(), nextDueAt: null),
+        ],
+        retired: [_seo.copyWith(id: "old", name: "Old", retiredAt: 7)],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(
+          createCubit: () => cubit,
+          onOpenAgent: ({required agent}) {},
+          onOpenSesori: () {},
+          onOpenSesoriWork: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final colors = PregoDesignSystem.light.colors;
+    Finder inRow(String key, Finder finder) => find.descendant(of: find.byKey(Key(key)), matching: finder);
+    for (final (key, color, filled, line) in [
+      ("sesori-agents-sesori", colors.fgQuaternary, true, "restarting · Orchestrator"),
+      ("sesori-agent-seo", colors.fgSuccessSecondary, true, "working · 2 sub-tasks · Codex"),
+      ("sesori-agent-docs", colors.waitingDot, true, "waiting for you · Codex"),
+      ("sesori-agent-news", colors.fgQuaternary, true, "idle · Codex"),
+      ("sesori-agent-billing", colors.fgQuaternary, false, "paused by Sesori · card expired · Codex"),
+    ]) {
+      final dot = tester.widget<PregoStatusDot>(inRow(key, find.byType(PregoStatusDot)));
+      expect((dot.color, dot.filled), (color, filled), reason: key);
+      expect(inRow(key, find.text(line)), findsOneWidget);
+    }
+    expect(inRow("sesori-agent-old", find.byType(PregoStatusDot)), findsNothing);
+    for (final (key, word, color) in [
+      ("sesori-agent-seo", "working", colors.textPrimary),
+      ("sesori-agent-docs", "waiting for you", colors.textPrimary),
+      ("sesori-agent-news", "idle", null),
+    ]) {
+      final line = tester.widget<Text>(inRow(key, find.textContaining(word))).textSpan;
+      TextStyle? wordStyle;
+      line?.visitChildren((span) {
+        if (span is! TextSpan || span.text != word) return true;
+        wordStyle = span.style;
+        return false;
+      });
+      expect(wordStyle?.color, color, reason: key);
+    }
+  });
+
   testWidgets("Agents lists retired agents under Retired, and each still opens its page", (tester) async {
     final cubit = _MockAgentsCubit();
     when(() => cubit.state).thenReturn(
@@ -306,7 +370,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Retired"), findsOneWidget);
-    expect(find.textContaining("· retired"), findsOneWidget);
+    expect(find.text("retired · Codex"), findsOneWidget);
     await tester.tap(find.byKey(const Key("sesori-agent-billing")));
     expect(opened, ["billing"]);
   });
@@ -358,7 +422,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining("waiting for you"), findsOneWidget);
+    expect(find.text("waiting for you · Codex"), findsOneWidget);
+    expect(
+      tester.widget<PregoStatusDot>(find.byType(PregoStatusDot)).color,
+      PregoDesignSystem.light.colors.waitingDot,
+    );
   });
 
   testWidgets("an agent's page opens on its Work tab, beside Skills, with no Messages tab", (tester) async {

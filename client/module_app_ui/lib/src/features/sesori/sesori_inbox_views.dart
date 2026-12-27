@@ -1062,6 +1062,7 @@ class const SesoriTodoPage({
   Widget build(BuildContext context) {
     return PregoGlassScaffold(
       title: _todoTitle(todo: todo, loc: context.loc),
+      titleLeading: null,
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       slivers: [

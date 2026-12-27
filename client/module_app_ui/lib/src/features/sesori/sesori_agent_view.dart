@@ -188,12 +188,19 @@ class _AgentPageState() extends State<_AgentPage> {
         AgentDetailLoaded(:final agent) => agent.name,
         _ => widget.name ?? loc.sesoriAgents,
       },
+      titleLeading: switch (state) {
+        AgentDetailLoaded(:final agent, :final activity) => sesoriAgentDot(
+          state: SesoriAgentState.ofAgent(agent: agent, activity: activity),
+          colors: context.prego.colors,
+        ),
+        AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
+      },
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       subtitleText: switch (state) {
         AgentDetailLoaded(:final agent, :final activity) => [
+          ...sesoriAgentStateParts(loc: loc, agent: agent, activity: activity),
           PregoBrandLogo.displayNameFor(agent.pluginId),
-          sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
         ].join(" · "),
         _ => null,
       },

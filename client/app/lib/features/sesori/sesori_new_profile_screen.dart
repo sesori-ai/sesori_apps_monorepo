@@ -20,6 +20,7 @@ class const SesoriNewProfileScreen({super.key}) extends StatelessWidget {
       child: Builder(
         builder: (context) => PregoGlassScaffold(
           title: context.loc.sesoriNewProfile,
+          titleLeading: null,
           titleKeptSuffix: null,
           titleMode: PregoTopNavigationTitleMode.inline,
           slivers: [

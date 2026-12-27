@@ -159,6 +159,7 @@ class const NotificationSettingsView({
           child: SizedBox(height: MediaQuery.paddingOf(context).bottom + PregoSpacing.xl),
         ),
       ],
+      titleLeading: null,
       titleKeptSuffix: null,
     );
   }

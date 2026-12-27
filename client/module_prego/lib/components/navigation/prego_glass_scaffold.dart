@@ -84,6 +84,10 @@ class const PregoGlassScaffold({
   /// the bar's own muted style. Inline mode only.
   final String? subtitleText,
 
+  /// Optional mark before the inline [title], such as a status dot. Inline
+  /// mode only.
+  required final Widget? titleLeading,
+
   /// Kept whole when a long inline [title] ending with it is cut (see
   /// [PregoKeptSuffixText]). Inline mode only.
   required final String? titleKeptSuffix,
@@ -267,6 +271,7 @@ class _PregoGlassScaffoldState() extends State<PregoGlassScaffold> {
       title: widget.title,
       subtitle: widget.subtitle,
       subtitleText: widget.subtitleText,
+      titleLeading: widget.titleLeading,
       titleKeptSuffix: widget.titleKeptSuffix,
       titleMode: widget.titleMode,
       scrollController: _scrollController,
