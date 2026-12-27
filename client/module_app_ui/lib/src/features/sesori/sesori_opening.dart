@@ -296,7 +296,7 @@ class _OpeningViewState() extends State<_OpeningView> {
                 return ListView(
                   reverse: true,
                   shrinkWrap: true,
-                  padding: EdgeInsets.fromLTRB(
+                  padding: EdgeInsetsDirectional.fromSTEB(
                     sideInset,
                     topInset + PregoSpacing.x3l,
                     sideInset,
