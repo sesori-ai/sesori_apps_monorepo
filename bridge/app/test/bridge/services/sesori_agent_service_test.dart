@@ -3175,6 +3175,20 @@ void main() {
     expect(sesoriPlaybook, isNot(contains("add it to their work lists or message them")));
   });
 
+  test("the playbook takes the user's own request for an agent as the approval", () {
+    expect(
+      sesoriPlaybook,
+      allOf([
+        contains("When the user asks for an agent or a helper, that request is the approval"),
+        contains("Propose a new agent that is your own idea on a question page (file_question_page)"),
+      ]),
+    );
+  });
+
+  test("the playbook points the user to the Inbox for question pages", () {
+    expect(sesoriPlaybook, contains("Question pages wait in the user's Inbox, so say “Inbox” when you mention one"));
+  });
+
   test("the playbook reads the preferences skill before asking and updates it after each answer", () {
     expect(
       sesoriPlaybook,

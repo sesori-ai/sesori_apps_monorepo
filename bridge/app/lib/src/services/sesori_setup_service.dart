@@ -112,7 +112,8 @@ class SesoriSetupService({
   /// agreed to share yet.
   static String _knownFoldersRule({required List<KnownProjectFolder> folders}) {
     if (folders.isEmpty) {
-      return "No project folder is known on this computer: look for none, and say nothing about folders.\n";
+      return "No project folder is known on this computer: look for none, name only the AI tools in your line, and never "
+          "mention folders to the user, not even that you found none.\n";
     }
     final lines = [
       for (final (:path, :uncommittedChanges) in folders)
@@ -155,8 +156,8 @@ class SesoriSetupService({
       "found, such as a helper that finishes a folder's unfinished changes. Its first option is that offer, worded as "
       "the action a tap takes and naming the helper's job, such as “Start a helper that finishes the sign-up form”; "
       "two or three more options are your other ideas, worded the same way. With no project folder found, the offer "
-      "is “Show me an example”. The user's pick approves exactly what its words say and nothing more. Then follow "
-      "“How you work” in your brief (get_brief).";
+      "is “Show me an example”, and its question's body says nothing about folders. The user's pick approves exactly "
+      "what its words say and nothing more. Then follow “How you work” in your brief (get_brief).";
 
   /// The opening notice's guidance for a new profile's orchestrator: [_brief]
   /// and the first run, which names what Sesori found, asks before it reads
