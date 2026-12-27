@@ -59,6 +59,15 @@ void main() {
     });
   }
 
+  testWidgets("a device language without date data gets American English dates", (tester) async {
+    final context = await _pumpContext(tester, platformLocale: const Locale("lb", "LU"));
+    final day = DateTime(2026, 12, 17, 15, 5);
+
+    expect(context.dateFormatFor(skeleton: "MMMEd").format(day), "Thu, Dec 17");
+    expect(context.dateFormatFor(skeleton: "yMd").format(day), "12/17/2026");
+    expect(context.formatTimeOfDay(day.millisecondsSinceEpoch).replaceAll("\u202f", " "), "3:05 PM");
+  });
+
   group("formatTimestampCompact", () {
     testWidgets("uses the user's full platform locale for old session dates", (tester) async {
       final date = DateTime(DateTime.now().year - 1, 7, 8);
