@@ -549,6 +549,9 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
         return;
       }
       await _muse.decideApproval(request: params, choiceId: choiceId);
+    } on TimeoutException catch (error, stack) {
+      // A slow reply doesn't mean the answer got lost, so the turn goes on.
+      Log.w("[muse-serve] Muse did not confirm the answer to approval ${params.approvalId}", error, stack);
     } on Object catch (error, stack) {
       Log.w("[muse-serve] approval ${params.approvalId} was not answered", error, stack);
       // Muse already settled a withdrawn approval, so its turn goes on.

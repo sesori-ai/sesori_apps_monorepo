@@ -95,7 +95,19 @@ void main() {
   );
 
   group("live", () {
-    setUp(() => start(readOnly: false));
+    /// Lets requests sent from now on time out at once instead of after a minute.
+    var skipTimeouts = false;
+
+    setUp(() {
+      skipTimeouts = false;
+      return runZoned(
+        () => start(readOnly: false),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, duration, callback) =>
+              parent.createTimer(zone, skipTimeouts ? Duration.zero : duration, callback),
+        ),
+      );
+    });
 
     test("initialize asks for session MCP and advertises load, list and images", () async {
       final initialize = muse.process.written.firstWhere((frame) => frame["method"] == "initialize");
@@ -581,6 +593,17 @@ void main() {
         await muse.answer(method: "turn/interrupt", result: const <String, dynamic>{});
 
         await failure;
+      });
+
+      test("lets the turn go on when Muse only confirms the answer late", () async {
+        await ask(choices: [allow], outcome: {"outcome": "selected", "optionId": "allow_once"});
+        skipTimeouts = true;
+        await muse.next(method: "approval/decide");
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(muse.methods, isNot(contains("turn/interrupt")));
+        completeTurn(terminal: "completed");
+
+        expect(await prompting, {"stopReason": "end_turn"});
       });
 
       test("shows no error when the user is already stopping the turn", () async {
