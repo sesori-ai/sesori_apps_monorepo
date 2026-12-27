@@ -46,8 +46,6 @@ enum FullDiskAccessHost() {
       "System Settings › General › Sharing › Remote Login › Allow full disk access for remote users",
   };
 
-  /// Fits the steps in two lines of an 80-column terminal. macOS shows its red
-  /// warning for every app that is added by hand.
   String explanation({required FullDiskAccessSteps steps}) {
     final instructions = switch ((this, steps)) {
       (remoteLogin, FullDiskAccessSteps.turnOnInList || FullDiskAccessSteps.addByHand) =>
@@ -55,8 +53,8 @@ enum FullDiskAccessHost() {
       (terminalApp || bridgeBinary, FullDiskAccessSteps.turnOnInList) =>
         "Turn it on in $settingsPath (not in the list? press + and choose it), then $restart.",
       (terminalApp || bridgeBinary, FullDiskAccessSteps.addByHand) =>
-        'Privacy & Security › Full Disk Access: press +, choose it, then "Bypass System Protections" '
-            "(red warning is normal); $restart.",
+        'In $settingsPath, press + and choose $subject, then "Bypass System Protections" '
+            "(the red warning is normal). Then $restart.",
     };
     return "Full Disk Access is off for $subject.\n"
         "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"

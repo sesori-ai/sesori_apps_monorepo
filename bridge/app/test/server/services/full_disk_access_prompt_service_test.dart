@@ -22,8 +22,8 @@ const _terminalBlock =
 const _terminalAddByHandBlock =
     "Full Disk Access is off for your terminal app.\n"
     "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
-    'Privacy & Security › Full Disk Access: press +, choose it, then "Bypass System Protections" '
-    "(red warning is normal); reopen the terminal and sesori-bridge.\n"
+    "In System Settings › Privacy & Security › Full Disk Access, press + and choose your terminal app, "
+    'then "Bypass System Protections" (the red warning is normal). Then reopen the terminal and sesori-bridge.\n'
     "Open System Settings now? [y/N]";
 
 const _sshExplanation =
