@@ -1,5 +1,4 @@
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:intl/intl.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -31,14 +30,14 @@ class const _Line({required final List<HarnessWeeklyAllowance> allowances}) exte
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final resetFormat = DateFormat.E(loc.localeName).add_jm();
+    final weekday = context.dateFormatFor(skeleton: "E");
     final details = [
       for (final allowance in allowances)
         switch (allowance.resetsAt) {
           final resetsAt? => loc.weeklyAllowanceDetail(
             allowance.displayName,
             allowance.percentLeft,
-            resetFormat.format(resetsAt),
+            "${weekday.format(resetsAt)} ${context.formatTimeOfDay(resetsAt.millisecondsSinceEpoch)}",
           ),
           null => loc.weeklyAllowanceDetailNoReset(allowance.displayName, allowance.percentLeft),
         },
