@@ -6,8 +6,8 @@ import "package:flutter/services.dart";
 /// Apple keeps the region and custom formats apart from the language, and
 /// Flutter's locale carries only the language: English with a Bulgarian region
 /// reports `en_US`, so intl would format month/day. Patterns are keyed by intl
-/// skeleton (`yMd`, `Md`, `MMMd`, `yMMMd`, `jm`) and are empty on other
-/// platforms, where the platform locale already carries the region.
+/// skeleton (`yMd`, `MMMd`, `yMMMd`, `jm`) and are empty on other platforms,
+/// where the platform locale already carries the region.
 abstract final class PregoSystemDatePatterns() {
   static const _channel = MethodChannel("theme_prego/date_patterns");
 
@@ -36,19 +36,6 @@ abstract final class PregoSystemDatePatterns() {
     }
   }
 
-  /// Takes the OS patterns; the yearless month/day comes from the short date,
-  /// which is where a custom format such as `d/M/yy` lives.
   @visibleForTesting
-  static void debugSetPatterns(Map<String, String> patterns) {
-    final shortDate = patterns["yMd"];
-    final monthDay = shortDate == null ? null : _withoutYear(shortDate);
-    _patterns = {...patterns, "Md": ?monthDay};
-  }
-
-  // ponytail: drops a leading or trailing year and its separator, which covers
-  // every short date format in CLDR; anything else falls back to intl's `Md`.
-  static String? _withoutYear(String pattern) {
-    final stripped = pattern.replaceFirst(RegExp(r"^y+[^A-Za-z']*|[^A-Za-z']*y+$"), "");
-    return stripped.isEmpty || stripped.contains("y") ? null : stripped;
-  }
+  static void debugSetPatterns(Map<String, String> patterns) => _patterns = patterns;
 }

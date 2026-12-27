@@ -2,21 +2,19 @@ import "dart:ui" as ui;
 
 import "package:intl/intl.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/module_prego.dart";
 
+import "../../extensions/device_date_format.dart";
 import "../../l10n/app_localizations.dart";
 
 /// The words the Agents page and Calendar use for a duty's schedule.
 class DutyScheduleFormatter({required final AppLocalizations loc, required final DateTime Function() now}) {
-  // The device clock style (24-hour or not), as the rest of the app shows times:
-  // Apple's pattern, else the platform locale, which carries the region there.
-  late final DateFormat _time = DateFormat(
-    PregoSystemDatePatterns.patterns["jm"] ?? "jm",
-    ui.PlatformDispatcher.instance.locale.toString(),
-  );
-  late final DateFormat _date = DateFormat.MMMd(loc.localeName);
-  late final DateFormat _dateWithYear = DateFormat.yMMMd(loc.localeName);
-  late final DateFormat _weekday = DateFormat.E(loc.localeName);
+  late final DateFormat _time = _format(skeleton: "jm");
+  late final DateFormat _date = _format(skeleton: "MMMd");
+  late final DateFormat _dateWithYear = _format(skeleton: "yMMMd");
+  late final DateFormat _weekday = _format(skeleton: "E");
+
+  static DateFormat _format({required String skeleton}) =>
+      deviceDateFormat(skeleton: skeleton, deviceLocale: ui.PlatformDispatcher.instance.locale);
 
   /// A duty's [schedule] in [timeZone], naming the zone when the duty's next
   /// fire, [nextDueAt], does not land on the schedule's time of day on this

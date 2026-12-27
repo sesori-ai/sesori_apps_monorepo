@@ -40,14 +40,24 @@ void main() {
     expect(label, isNot(contains("ago")));
   });
 
-  testWidgets("a German phone gives its order and clock, never German words in the English app", (tester) async {
-    final context = await _pumpContext(tester, platformLocale: const Locale("de", "DE"));
-    final thursday = DateTime(2026, 12, 17, 15);
+  for (final (locale, weekdayAndDate, date, time) in [
+    (const Locale("en", "US"), "Thu, Dec 17", "Dec 17", "3:05 PM"),
+    (const Locale("en", "GB"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("de", "DE"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("pt", "BR"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("he", "IL"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("ko", "KR"), "Thu, Dec 17", "Dec 17", "3:05 PM"),
+    (const Locale("ja", "JP"), "Thu, Dec 17", "Dec 17", "15:05"),
+  ]) {
+    testWidgets("a $locale device sets only the date order and the clock of English dates", (tester) async {
+      final context = await _pumpContext(tester, platformLocale: locale);
+      final day = DateTime(2026, 12, 17, 15, 5);
 
-    expect(context.dateFormatFor(skeleton: "E").format(thursday), "Thu");
-    expect(context.dateFormatFor(skeleton: "MMMd").format(thursday), "17. Dec");
-    expect(context.formatTimeOfDay(thursday.millisecondsSinceEpoch), "15:00");
-  });
+      expect(context.dateFormatFor(skeleton: "MMMEd").format(day), weekdayAndDate);
+      expect(context.dateFormatFor(skeleton: "MMMd").format(day), date);
+      expect(context.formatTimeOfDay(day.millisecondsSinceEpoch).replaceAll("\u202f", " "), time);
+    });
+  }
 
   group("formatTimestampCompact", () {
     testWidgets("uses the user's full platform locale for old session dates", (tester) async {
@@ -64,31 +74,16 @@ void main() {
       expect(americanLabel, "7/8/${date.year}");
     });
 
-    testWidgets("follows the OS short date where the platform locale misses the region", (tester) async {
-      PregoSystemDatePatterns.debugSetPatterns({"yMd": "d/M/yy"});
+    testWidgets("follows the OS date order where the platform locale misses the region", (tester) async {
+      PregoSystemDatePatterns.debugSetPatterns({"MMMd": "d MMM"});
       addTearDown(() => PregoSystemDatePatterns.debugSetPatterns(const {}));
       final now = DateTime.now();
       final lastYear = DateTime(now.year - 1, 6, 29);
-      final older = now.subtract(const Duration(days: 40));
-      final olderYear = older.year == now.year ? "" : "/${older.year % 100}";
 
       final context = await _pumpContext(tester);
 
-      expect(context.formatTimestampCompact(ms: lastYear.millisecondsSinceEpoch), "29/6/${(now.year - 1) % 100}");
-      expect(context.formatTimestampCompact(ms: older.millisecondsSinceEpoch), "${older.day}/${older.month}$olderYear");
+      expect(context.formatTimestampCompact(ms: lastYear.millisecondsSinceEpoch), "29/06/${now.year - 1}");
     });
-  });
-
-  test("the yearless OS pattern drops a leading or trailing year only", () {
-    String? monthDay(String shortDate) {
-      PregoSystemDatePatterns.debugSetPatterns({"yMd": shortDate});
-      return PregoSystemDatePatterns.patterns["Md"];
-    }
-
-    addTearDown(() => PregoSystemDatePatterns.debugSetPatterns(const {}));
-    expect(monthDay("d/M/yy"), "d/M");
-    expect(monthDay("y. MM. dd."), "MM. dd.");
-    expect(monthDay("d.MM.yy 'г'."), isNull);
   });
 
   group("formatMessageTimestamp", () {

@@ -8,6 +8,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../extensions/device_date_format.dart";
 import "../../l10n/app_localizations.dart";
 
 /// Gives a waiting Inbox row its menu, on a long-press or a secondary click:
@@ -40,7 +41,7 @@ class const SesoriInboxItemMenu({
     // settles while it is open, and the cubit then turns the tap away.
     final presenter = PregoPopupAlertPresenter.of(context);
     final now = DateTime.now();
-    final time = _clockTime();
+    final time = _format(skeleton: "jm");
     return [
       // A snoozed item comes back unread anyway.
       if (item.readAt != null && item.snoozedUntil == null)
@@ -73,7 +74,7 @@ class const SesoriInboxItemMenu({
           },
           subtitle: switch (choice) {
             InboxSnoozeChoice.nextWeek =>
-              "${DateFormat.E(loc.localeName).format(choice.until(now: now))} "
+              "${_format(skeleton: "E").format(choice.until(now: now))} "
                   "${time.format(choice.until(now: now))}",
             InboxSnoozeChoice.inAnHour || InboxSnoozeChoice.tomorrow => time.format(choice.until(now: now)),
           },
@@ -112,7 +113,7 @@ class const SesoriInboxItemMenu({
 /// this week, or on a date.
 String sesoriInboxBackLabel({required int snoozedUntil, required DateTime now, required AppLocalizations loc}) {
   final until = DateTime.fromMillisecondsSinceEpoch(snoozedUntil);
-  final time = _clockTime().format(until);
+  final time = _format(skeleton: "jm").format(until);
   // Rounded, as a day across a DST change is 23 or 25 hours.
   final days =
       (DateTime(until.year, until.month, until.day).difference(DateTime(now.year, now.month, now.day)).inHours / 24)
@@ -120,11 +121,10 @@ String sesoriInboxBackLabel({required int snoozedUntil, required DateTime now, r
   return switch (days) {
     <= 0 => loc.sesoriInboxBackToday(time),
     1 => loc.sesoriInboxBackTomorrow(time),
-    < 7 => loc.sesoriInboxBackOn(DateFormat.E(loc.localeName).format(until), time),
-    _ => loc.sesoriInboxBackOn(DateFormat.MMMd(loc.localeName).format(until), time),
+    < 7 => loc.sesoriInboxBackOn(_format(skeleton: "E").format(until), time),
+    _ => loc.sesoriInboxBackOn(_format(skeleton: "MMMd").format(until), time),
   };
 }
 
-/// The device clock style (24-hour or not), as the rest of the app shows times.
-DateFormat _clockTime() =>
-    DateFormat(PregoSystemDatePatterns.patterns["jm"] ?? "jm", ui.PlatformDispatcher.instance.locale.toString());
+DateFormat _format({required String skeleton}) =>
+    deviceDateFormat(skeleton: skeleton, deviceLocale: ui.PlatformDispatcher.instance.locale);
