@@ -75,6 +75,28 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false, Widget? su
 const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
 
 void main() {
+  testWidgets("the weekly allowance's reset time follows a 24-hour device", (tester) async {
+    PregoSystemDatePatterns.debugSetPatterns({"jm": "HH:mm"});
+    addTearDown(() => PregoSystemDatePatterns.debugSetPatterns(const {}));
+    final allowances = _MockWeeklyAllowanceCubit();
+    when(() => allowances.state).thenReturn([
+      HarnessWeeklyAllowance(
+        pluginId: "codex",
+        displayName: "Codex",
+        percentLeft: 80,
+        resetsAt: DateTime(2026, 12, 17, 15),
+      ),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        child: BlocProvider<WeeklyAllowanceCubit>.value(value: allowances, child: const WeeklyAllowanceLine()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel("Codex: 80% of the weekly allowance left, resets Thu 15:00"), findsOneWidget);
+  });
+
   testWidgets("the weekly allowance line spans the header under its title and buttons", (tester) async {
     final allowances = _MockWeeklyAllowanceCubit();
     when(() => allowances.state).thenReturn([
