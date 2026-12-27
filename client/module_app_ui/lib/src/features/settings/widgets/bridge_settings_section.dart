@@ -9,7 +9,6 @@ import "../../../extensions/build_context_x.dart";
 import "../../../widgets/bridge_update_sheet.dart";
 import "../../../widgets/computer_menu.dart";
 import "../../session_detail/widgets/yolo_chip.dart";
-import "agent_tools_settings_section.dart";
 import "computer_settings_entry.dart";
 import "desktop_restart_row.dart";
 import "host_update_row.dart";
@@ -19,7 +18,7 @@ import "settings_section.dart";
 const double _offlineRowsOpacity = 0.4;
 
 /// The computer the app works on, followed by the settings that apply to that
-/// computer only, then its agent tools.
+/// computer only.
 class const BridgeSettingsSection({
   super.key,
   required final String title,
@@ -129,7 +128,6 @@ class const BridgeSettingsSection({
               ),
             ],
           ),
-          const AgentToolsSettingsSection(),
         ],
       ),
     );

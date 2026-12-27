@@ -34,14 +34,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 
 ### Bridge
 
-- The group is `pr_monitor`, on by default, and follows the Sesori MCP's gating: listed only while it and
-  `agent-tools` are on, fixed per token at mint. While either is off the poll ticks do nothing, no report or reminder
-  goes out, and the watches stay stored; they are left out of `Session.pullRequestWatches` and
-  `GET /pull-request-watches`. Turning the group off republishes every watched session at once; turning it on polls
-  the due PRs first, then republishes them, so they come back with fresh statuses.
-- A session Sesori runs itself (its orchestrator or one of its agents) keeps the group whatever the toggles say, as
-  its token does: while the toggle is off, a PR it watches still polls and reports, and its watches stay listed.
-  Reports advance per PR, so another session watching the same PR hears it too.
+- The group is `pr_monitor`, and every session gets it: nothing turns it off, and an "off" a v1.16 bridge stored no
+  longer counts. Reports advance per PR, so another session watching the same PR hears it too.
 - A watch belongs to the caller's root session, as wake-ups do, so a sub-agent's watch reports to its root. The
   bridge resolves its `gh api user` login once, retrying after a failure, before the first watch. `watch_pr` refuses
   a merged or closed PR, and a second watch from the same session answers with the first one's status. The first
@@ -241,8 +235,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - The app lists only the open Sesori profile's PRs: `GET /pull-request-watches?profile=<id>` joined with the
   profile's agents, so each PR is tagged with the agent whose session watches it, else Sesori. Watches are per
   session, so when several sessions of one owner watch the same PR it lists once, carrying each of them; it shows the
-  watch of a session with auto-merge on, since the bridge merges while any watcher has it. Sesori's own sessions keep
-  the group whatever the toggles say, so their watches show even with the PR monitor off. Nothing shows before Sesori
+  watch of a session with auto-merge on, since the bridge merges while any watcher has it. Nothing shows before Sesori
   is set up on the computer, and PRs watched only by 1.x sessions outside a profile show nowhere in the app (v1.16
   apps still list them). The list loads when a profile opens, again on every reconnect and on each
   `pullRequestWatches.changed` event; a profile switch clears it until the new profile's loads.
@@ -336,8 +329,7 @@ checks were run before the PRs tab existed, so they are not repeated here.
 Vary who watches (Sesori, an agent, both, a sub-agent and its root), when activity lands (during the quiet window,
 while CI runs, mid-turn, while the bridge is stopped), and the ending (merge, close, a deleted repository, `gh`
 signed out). On the app, flip the Auto-merge switch quickly several times, stop a PR while a reload lands, switch
-profiles with a card open, reconnect with the PRs tab open, and toggle the group and the master switch while watches
-stand. Use only scratch repositories and fixture text.
+profiles with a card open, and reconnect with the PRs tab open. Use only scratch repositories and fixture text.
 
 ## Failure Signals
 
@@ -411,13 +403,6 @@ stand. Use only scratch repositories and fixture text.
   that poll and before the merge request can still merge into the new base.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
-- On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh
-  My Pi and GitHub Copilot until the process restarts), a toggle leaves the skill loaded; its text says to skip tools
-  that are missing.
-- OpenCode lists the Sesori tools once per folder, so after the toggle goes off a new session in an already-used folder
-  still lists the PR tools; calling one is refused with "Unknown tool" (accepted 2026-12-11).
-- The skill bundle is one file for every session and follows the toggle only, so with the toggle off Sesori's own
-  sessions get no PR-monitor skill; they read the same text through `get_guide`.
 - Polling, not webhooks: a report waits for the next 60-second poll, and each poll costs about one GraphQL point, so
   50 watched PRs use about 3,000 of the 5,000 points an hour.
 - `gh` must be on the bridge's PATH; a supervised desktop bridge gets the user's login-shell environment.

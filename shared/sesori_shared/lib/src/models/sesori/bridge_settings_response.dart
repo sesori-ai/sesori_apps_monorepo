@@ -25,11 +25,9 @@ sealed class BridgeSettingsResponse with _$BridgeSettingsResponse {
     // Remove once public apps older than v2.0.0 are unsupported.
     required bool? warmUpPluginsOnSessionOpen,
 
-    /// The master switch for Sesori's tools: while it is off, sessions get
-    /// none of [toolGroups], whatever their own switches say.
-    // COMPATIBILITY 2026-11-25 (v1.16.0): v1.15.0 bridges omit the master switch along with toolGroups, so its state
-    // is unknown, and the app hides the Agent tools section for them. Remove null handling and require a bool once
-    // the minimum supported bridge always sends it.
+    /// The 1.x master switch for Sesori's tools, which are always on now.
+    // COMPATIBILITY 2026-12-28 (v2.0.0): v1.16 bridges still send it and v1.16 apps show their Agent tools section
+    // when it is set, so bridges send null. Remove with toolGroups once v1.16 apps and bridges are unsupported.
     required bool? agentToolsEnabled,
 
     /// The bridge's Sesori tool groups, in the order it serves them. A new

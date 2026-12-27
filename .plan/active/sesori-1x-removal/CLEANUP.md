@@ -53,12 +53,15 @@ Each entry: what it is, where it lives, and why it is still needed.
   non-pivot sessions still ask through them on computers with no profile. The `pages` group switches off for a
   computer at Sesori setup (Q2 and 73, PLAN.md Later phases) and goes at 1.x end of support (70).
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
-- The toggle-based grant for non-pivot sessions (the `agent-tools` master
-  switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
-  and `mint` adding the groups that are on to every launch): 1.x sessions
-  still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
-  (the groups with a switch, unlike `agents`) goes with them. Q2 and 58 (PLAN.md, Later phases) switch this off
-  for a computer at Sesori setup; the code goes at 1.x end of support (70).
+- The switches for Sesori's tools, dead since 2.0 (the tools are always on, and nothing reads or shows the switches):
+  `BridgeSettings.agentTools`, `agentToolGroups` and `BridgeAgentToolGroupSettings`, `ToolGroupSettingsService`,
+  `updateAgentTools` and `updateToolGroup`, the `agentTools` and `toolGroup` updates of `PATCH /settings`,
+  `BridgeSettingsResponse.agentToolsEnabled` and `toolGroups`, and in the client the agent-tools parts of
+  `BridgeSettingsCubit`, its state, service and repository. The app side can go right after 2.0; the wire fields
+  stay while v1.16 apps or bridges are supported.
+- The grant for non-pivot sessions (`SesoriToolGroupIds.toggled` narrowing `SesoriMcpAccessService.groupsFor`, and
+  `mint` adding those groups to every launch): 1.x sessions still get their tools this way. Q2 and 58 (PLAN.md, Later
+  phases) switch this off for a computer at Sesori setup; the code goes at 1.x end of support (70).
 - Bridge routes that lost their last caller in the new app (step 27): the
   scheduled-task routes `GET /scheduled-tasks` and `POST /scheduled-task/runs`,
   `/scheduled-task/create`, `/scheduled-task/update`, `/scheduled-task/enabled`,

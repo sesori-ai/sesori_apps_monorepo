@@ -80,7 +80,7 @@ void main() {
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false, supportsSessionOverride: true),
           warmUpPluginsOnSessionOpen: true,
-          agentToolsEnabled: true,
+          agentToolsEnabled: null,
           toolGroups: [
             BridgeToolGroupSetting(id: "tasks", title: "Fake", summary: "Agents can fake.", enabled: true),
           ],
@@ -174,7 +174,7 @@ void main() {
         sleepPreventionService: sleepPrevention,
       ).routeForTest(makeRequest("GET", "/settings"));
       final read = BridgeSettingsResponse.fromJson(jsonDecodeMap(settings.body ?? fail("missing body")));
-      expect(read.agentToolsEnabled, isFalse);
+      expect(read.agentToolsEnabled, isNull);
       expect(read.toolGroups.single.enabled, isTrue);
     });
 

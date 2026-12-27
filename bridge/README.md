@@ -101,14 +101,8 @@ browsing, or another plugin.
 
 ### Sesori agent tools
 
-The bridge serves its own MCP tools to the agents in the sessions it launches, in
-groups that can be turned off one by one, here or in the app's bridge settings:
-
-```bash
-sesori-bridge config agent-tools off        # every group
-sesori-bridge config tool-group             # lists tasks, pages, wake_ups and pr_monitor
-sesori-bridge config tool-group pr_monitor off
-```
+The bridge serves its own MCP tools to the agents in the sessions it launches.
+They are always on.
 
 The `pr_monitor` group needs the optional [GitHub CLI](https://cli.github.com)
 (`gh`), signed in with `gh auth login`. Without it the rest of the bridge works,

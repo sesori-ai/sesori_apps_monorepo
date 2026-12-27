@@ -1792,54 +1792,6 @@ abstract class AppLocalizations {
   /// **'Retry internal builds setting'**
   String get settingsReleaseTrackRetry;
 
-  /// Heading of the settings section with the switches for the tools Sesori gives agents on the connected computer.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent tools'**
-  String get settingsAgentToolsSection;
-
-  /// Master switch row in the Agent tools section; while it is off, agents get none of the tools listed below it.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori tools'**
-  String get settingsAgentToolsTitle;
-
-  /// No description provided for @settingsAgentToolsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Lets agents on this computer use the tools below.'**
-  String get settingsAgentToolsDescription;
-
-  /// Quiet line under the Agent tools switches: running harness processes keep the tools they started with.
-  ///
-  /// In en, this message translates to:
-  /// **'Changes apply to sessions started or resumed afterwards.'**
-  String get settingsAgentToolsFootnote;
-
-  /// Answer to a tap on a dimmed tool group switch while the Sesori tools master switch is off.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on Sesori tools to use {group}.'**
-  String settingsAgentToolsOff(String group);
-
-  /// No description provided for @settingsAgentToolsUpdateFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t save the change. Check your connection and try again.'**
-  String get settingsAgentToolsUpdateFailed;
-
-  /// No description provided for @settingsAgentToolsUncertain.
-  ///
-  /// In en, this message translates to:
-  /// **'The update status is unknown. Refresh before trying again.'**
-  String get settingsAgentToolsUncertain;
-
-  /// No description provided for @settingsAgentToolsRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh agent tool settings'**
-  String get settingsAgentToolsRetry;
-
   /// No description provided for @harnessManagementDefaultsSection.
   ///
   /// In en, this message translates to:

@@ -50,8 +50,7 @@ abstract class const BridgePluginDescriptor() {
   bool get supportsPromptAttachments => false;
 
   /// Whether this plugin gives the sessions it launches Sesori's own MCP
-  /// tools through [PluginHost.sesoriMcp] while the bridge's `agent-tools` setting
-  /// is on. Only then does a scheduled run's prompt ask the agent to use them.
+  /// tools through [PluginHost.sesoriMcp]. Only then does a scheduled run's prompt ask the agent to use them.
   /// A started plugin whose backend can be too old for them says so through
   /// `SesoriToolsPluginApi`.
   bool get injectsSesoriTools => false;

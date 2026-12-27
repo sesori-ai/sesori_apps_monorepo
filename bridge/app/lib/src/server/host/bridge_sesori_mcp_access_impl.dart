@@ -12,8 +12,7 @@ class BridgeSesoriMcpAccessImpl({
   required final Uri _url,
   required final SesoriMcpGrantRepository _grants,
 
-  /// The tool groups on in bridge settings, read at each launch; none while
-  /// the `agent-tools` master switch is off.
+  /// The tool groups every launch gets.
   required final Set<SesoriToolGroupId> Function() _enabledToolGroups,
 
   /// Whether Sesori is set up with any profile, read at each launch.

@@ -59,7 +59,9 @@ class BridgeSettingsRepository({
       // a missing value as an outdated bridge, so bridges report it on. Remove once public apps older than v2.0.0 are
       // unsupported.
       warmUpPluginsOnSessionOpen: true,
-      agentToolsEnabled: settings.agentTools,
+      // COMPATIBILITY 2026-12-28 (v2.0.0): Sesori's tools are always on. v1.16 apps show their switches when this is
+      // set and hide them when it is missing. Remove once public apps older than v2.0.0 are unsupported.
+      agentToolsEnabled: null,
       // ReleaseTrackSettingsService adds it for an install that updates itself.
       releaseTrack: null,
       // SleepPreventionService adds it, with whether the wake lock holds.

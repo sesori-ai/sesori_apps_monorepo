@@ -1020,32 +1020,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsReleaseTrackRetry => 'Retry internal builds setting';
 
   @override
-  String get settingsAgentToolsSection => 'Agent tools';
-
-  @override
-  String get settingsAgentToolsTitle => 'Sesori tools';
-
-  @override
-  String get settingsAgentToolsDescription => 'Lets agents on this computer use the tools below.';
-
-  @override
-  String get settingsAgentToolsFootnote => 'Changes apply to sessions started or resumed afterwards.';
-
-  @override
-  String settingsAgentToolsOff(String group) {
-    return 'Turn on Sesori tools to use $group.';
-  }
-
-  @override
-  String get settingsAgentToolsUpdateFailed => 'Couldn\'t save the change. Check your connection and try again.';
-
-  @override
-  String get settingsAgentToolsUncertain => 'The update status is unknown. Refresh before trying again.';
-
-  @override
-  String get settingsAgentToolsRetry => 'Refresh agent tool settings';
-
-  @override
   String get harnessManagementDefaultsSection => 'Global harness settings';
 
   @override

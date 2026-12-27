@@ -13,10 +13,11 @@ Map<String, dynamic> _$StartSessionProcessStartedToJson(
   StartSessionProcessStarted instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-StartSessionProcessRefused _$StartSessionProcessRefusedFromJson(Map json) => StartSessionProcessRefused(
-  message: json['message'] as String?,
-  $type: json['type'] as String?,
-);
+StartSessionProcessRefused _$StartSessionProcessRefusedFromJson(Map json) =>
+    StartSessionProcessRefused(
+      message: json['message'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$StartSessionProcessRefusedToJson(
   StartSessionProcessRefused instance,
