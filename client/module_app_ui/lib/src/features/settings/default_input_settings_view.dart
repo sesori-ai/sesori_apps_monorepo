@@ -49,6 +49,7 @@ class const DefaultInputSettingsView({
           ),
         ),
       ],
+      titleLeading: null,
       titleKeptSuffix: null,
     );
   }

@@ -108,6 +108,7 @@ class const HarnessSettingsDetailView({
             PregoButtonsIconGlass(icon: TablerRegular.x, semanticLabel: context.loc.settingsClose, onPressed: onClose),
         ],
         slivers: [content],
+        titleLeading: null,
         titleKeptSuffix: null,
       ),
     };

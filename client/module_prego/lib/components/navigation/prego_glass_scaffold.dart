@@ -86,7 +86,7 @@ class const PregoGlassScaffold({
 
   /// Optional mark before the inline [title], such as a status dot. Inline
   /// mode only.
-  final Widget? titleLeading,
+  required final Widget? titleLeading,
 
   /// Kept whole when a long inline [title] ending with it is cut (see
   /// [PregoKeptSuffixText]). Inline mode only.

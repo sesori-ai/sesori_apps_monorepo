@@ -44,6 +44,7 @@ class const SettingsChromePage({
       banner: connectionBanner,
       onRefresh: onRefresh,
       slivers: slivers,
+      titleLeading: null,
       titleKeptSuffix: null,
     ),
     // These pages' slivers inset their top by 10, so all tabs start at one height.

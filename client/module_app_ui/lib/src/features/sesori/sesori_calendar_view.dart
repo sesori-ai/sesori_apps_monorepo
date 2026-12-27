@@ -41,6 +41,7 @@ class const _CalendarPage() extends StatelessWidget {
     final state = context.watch<CalendarCubit>().state;
     return PregoGlassScaffold(
       title: loc.sesoriCalendar,
+      titleLeading: null,
       titleKeptSuffix: null,
       onRefresh: () => _refresh(context: context),
       slivers: switch (state) {

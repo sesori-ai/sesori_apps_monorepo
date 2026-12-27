@@ -95,7 +95,7 @@ class const PregoTopNavigation({
 
   /// Optional mark before the centred [title], such as a status dot (inline
   /// mode).
-  final Widget? titleLeading,
+  required final Widget? titleLeading,
 
   /// Kept whole when a long [title] ending with it is cut (see
   /// [PregoKeptSuffixText]), in inline mode; null cuts the title at its end.

@@ -15,6 +15,7 @@ Widget _harness() {
       automaticallyImplyLeading: false,
       floatingActionButton: SizedBox(key: _fabKey, width: 120, height: 52),
       slivers: [SliverToBoxAdapter(child: SizedBox(height: 10))],
+      titleLeading: null,
       titleKeptSuffix: null,
     ),
   );
@@ -50,6 +51,7 @@ void main() {
               ),
             ),
           ],
+          titleLeading: null,
           titleKeptSuffix: null,
         ),
       ),
@@ -82,6 +84,7 @@ void main() {
               ),
             ),
           ],
+          titleLeading: null,
           titleKeptSuffix: null,
         ),
       ),

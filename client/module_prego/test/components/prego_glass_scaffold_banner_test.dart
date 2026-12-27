@@ -41,6 +41,7 @@ Widget _harness({
         ),
         ...?extraSlivers,
       ],
+      titleLeading: null,
       titleKeptSuffix: null,
     ),
   );

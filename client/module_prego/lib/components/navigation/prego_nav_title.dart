@@ -24,7 +24,7 @@ class const PregoNavTitle({
   required final String title,
 
   /// Optional mark before the title, such as a status dot; the pair is centred.
-  final Widget? leading,
+  required final Widget? leading,
 
   /// Optional muted second line. A `null` or empty value renders the title on
   /// its own.

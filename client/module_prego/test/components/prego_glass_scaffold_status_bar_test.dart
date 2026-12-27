@@ -10,6 +10,7 @@ Widget _harness({required PregoDesignSystem prego}) {
       title: "Title",
       automaticallyImplyLeading: false,
       slivers: [SliverToBoxAdapter(child: SizedBox(height: 10))],
+      titleLeading: null,
       titleKeptSuffix: null,
     ),
   );
@@ -45,6 +46,7 @@ void main() {
               ),
             ),
           ],
+          titleLeading: null,
           titleKeptSuffix: null,
         ),
       ),
@@ -81,6 +83,7 @@ void main() {
                     ),
                   ),
                 ],
+                titleLeading: null,
                 titleKeptSuffix: null,
               ),
             ),

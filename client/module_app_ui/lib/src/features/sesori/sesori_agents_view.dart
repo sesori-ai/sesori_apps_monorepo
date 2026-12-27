@@ -65,6 +65,7 @@ class const SesoriAgentsPage({
     final state = context.watch<AgentsCubit>().state;
     return PregoGlassScaffold(
       title: loc.sesoriAgents,
+      titleLeading: null,
       titleKeptSuffix: null,
       onRefresh: () => _refresh(context: context),
       slivers: switch (state) {

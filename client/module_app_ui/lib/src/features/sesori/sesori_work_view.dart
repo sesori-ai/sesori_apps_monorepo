@@ -40,6 +40,7 @@ class const _SesoriWorkPage() extends StatelessWidget {
     final state = context.watch<SesoriWorkCubit>().state;
     return PregoGlassScaffold(
       title: loc.sesoriWorkListTitle,
+      titleLeading: null,
       titleKeptSuffix: null,
       onRefresh: () => _refresh(context: context),
       slivers: switch (state) {
