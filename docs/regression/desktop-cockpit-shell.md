@@ -107,7 +107,8 @@ home's states and first run in
 
 ### Lost bridge
 
-- Sesori's page opens straight into the chat shape until Sesori loads, then cross-fades into the live chat without
+- Sesori's page (once its first setup is behind this install; see
+  [sesori-home-and-first-run.md](sesori-home-and-first-run.md)) opens straight into the chat shape until Sesori loads, then cross-fades into the live chat without
   moving: the placeholder (`SesoriChatPlaceholder`: composer and transcript column at their chat widths, shimmer rows)
   sits beside the side panel at its saved width, hidden state and tab (`DesktopSesoriPendingPanel`, whose tabs answer
   why they wait), with the panel toggle, resize and shortcuts working. The toolbar's profile switcher opens its menu;

@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:test/test.dart";
@@ -51,24 +52,118 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.status, next);
       expect(cubit.state.showPrompt, isFalse);
-      // Revoking and granting again in one run keeps the run's denial.
-      expect(cubit.state.deniedThisRun, isTrue);
+      expect(cubit.state.justGranted, next == FileAccessStatus.granted);
     });
   }
 
-  test("a grant after a denial this run shows the setup's granted state until it is put away", () async {
-    await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.deniedThisRun, isTrue);
-    expect(cubit.state.showsSetup, isTrue);
-    status = FileAccessStatus.granted;
-    focus.add(WindowHostState.focused);
-    await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.status, FileAccessStatus.granted);
-    expect(cubit.state.deniedThisRun, isTrue);
-    expect(cubit.state.showsSetup, isTrue);
-    cubit.dismiss();
-    expect(cubit.state.deniedThisRun, isTrue);
-    expect(cubit.state.showsSetup, isFalse);
+  test("a grant after a denial says so for a moment, then the setup moves on by itself", () {
+    fakeAsync((async) {
+      final cubit = FileAccessCubit(permission: permission, windowHost: window);
+      async.flushMicrotasks();
+      expect(cubit.state.showsSetup, isTrue);
+
+      status = FileAccessStatus.granted;
+      focus.add(WindowHostState.focused);
+      async.flushMicrotasks();
+      expect(cubit.state.justGranted, isTrue);
+      expect(cubit.state.showsSetup, isTrue);
+
+      // Coming back to the app in that moment does not hold it longer.
+      async.elapse(const Duration(seconds: 1));
+      focus.add(WindowHostState.focused);
+      async.elapse(FileAccessCubit.grantedHold - const Duration(seconds: 1));
+      expect(cubit.state.justGranted, isFalse);
+      expect(cubit.state.showsSetup, isFalse);
+      unawaited(cubit.close());
+      async.flushMicrotasks();
+    });
+  });
+
+  group("the setup's wait for access", () {
+    /// Runs [body] on a cubit that found access denied, after the setup's
+    /// Open System Settings was pressed. [checks] counts from there.
+    void waiting(void Function(FakeAsync async, FileAccessCubit cubit, int Function() checks) body) =>
+        fakeAsync((async) {
+          var checks = 0;
+          final cubit = FileAccessCubit(permission: permission, windowHost: window);
+          async.flushMicrotasks();
+          when(permission.check).thenAnswer((_) async {
+            checks++;
+            return status;
+          });
+          unawaited(cubit.openSystemSettingsAndWait());
+          async.flushMicrotasks();
+          expect(cubit.state.waiting, isTrue);
+          verify(permission.openSystemSettings).called(1);
+          body(async, cubit, () => checks);
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+          expect(async.periodicTimerCount, 0);
+        });
+
+    test("checks again and again without focus, and moves on once access is on", () {
+      waiting((async, cubit, checks) {
+        focus.add(WindowHostState.unfocused);
+        async.elapse(FileAccessCubit.waitingCheckInterval * 3);
+        expect(checks(), 3);
+        expect(cubit.state.waiting, isTrue);
+
+        status = FileAccessStatus.granted;
+        async.elapse(FileAccessCubit.waitingCheckInterval);
+        expect(cubit.state.waiting, isFalse);
+        expect(cubit.state.justGranted, isTrue);
+        expect(async.periodicTimerCount, 0);
+
+        async.elapse(FileAccessCubit.grantedHold);
+        expect(cubit.state.showsSetup, isFalse);
+        async.elapse(FileAccessCubit.waitingCheckInterval * 3);
+        expect(checks(), 4);
+      });
+    });
+
+    for (final (name, end) in <(String, void Function(FileAccessCubit))>[
+      ("Not now", (cubit) => cubit.dismiss()),
+      ("the screen going away", (cubit) => cubit.stopWaiting()),
+      ("the app closing", (cubit) => unawaited(cubit.close())),
+    ]) {
+      test("$name ends it", () {
+        waiting((async, cubit, checks) {
+          end(cubit);
+          async.elapse(FileAccessCubit.waitingCheckInterval * 3);
+          expect(checks(), 0);
+          expect(async.periodicTimerCount, 0);
+        });
+      });
+    }
+
+    test("a second press keeps one check going", () {
+      waiting((async, cubit, checks) {
+        unawaited(cubit.openSystemSettingsAndWait());
+        async.elapse(FileAccessCubit.waitingCheckInterval);
+        expect(checks(), 1);
+      });
+    });
+
+    test("System Settings that did not open leaves it waiting", () {
+      when(permission.openSystemSettings).thenThrow(StateError("launcher"));
+      waiting((async, cubit, checks) {
+        async.elapse(FileAccessCubit.waitingCheckInterval);
+        expect(checks(), 1);
+        expect(cubit.state.waiting, isTrue);
+      });
+    });
+
+    test("nothing is checked again before it, nor from the docked card's button", () {
+      fakeAsync((async) {
+        final cubit = FileAccessCubit(permission: permission, windowHost: window);
+        unawaited(cubit.openSystemSettings());
+        async.elapse(const Duration(minutes: 1));
+        expect(cubit.state.waiting, isFalse);
+        expect(async.periodicTimerCount, 0);
+        unawaited(cubit.close());
+        async.flushMicrotasks();
+      });
+    });
   });
 
   test("access granted from the start never shows the setup", () async {
@@ -76,17 +171,17 @@ void main() {
     status = FileAccessStatus.granted;
     cubit = FileAccessCubit(permission: permission, windowHost: window);
     await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.deniedThisRun, isFalse);
+    expect(cubit.state.justGranted, isFalse);
     expect(cubit.state.showsSetup, isFalse);
   });
 
   for (final next in [FileAccessStatus.unknown, FileAccessStatus.unsupported]) {
-    test("$next never shows the setup nor counts as a denial", () async {
+    test("$next never shows the setup", () async {
       await cubit.close();
       status = next;
       cubit = FileAccessCubit(permission: permission, windowHost: window);
       await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.deniedThisRun, isFalse);
+      expect(cubit.state.justGranted, isFalse);
       expect(cubit.state.showsSetup, isFalse);
     });
   }
@@ -97,7 +192,6 @@ void main() {
     status = FileAccessStatus.granted;
     focus.add(WindowHostState.focused);
     await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.deniedThisRun, isTrue);
     expect(cubit.state.showsSetup, isFalse);
   });
 

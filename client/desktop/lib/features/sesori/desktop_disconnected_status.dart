@@ -103,7 +103,29 @@ class const DesktopDisconnectedStatus({
       unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
 }
 
-/// Over the chat's shimmering rows: once a launch of this computer's bridge
+/// The page while the first setup may still be ahead and the computer has not
+/// said yet: the app's plain loading look, promising neither a chat nor a
+/// setup. While this computer's bridge starts, a slow start says so.
+class const DesktopSetupCheckView({super.key}) extends StatelessWidget {
+  /// How far below the spinner's centre the slow-start line sits, doubled.
+  static const double _lineOffset = PregoSpacing.x5l * 2;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const Center(child: PregoActivityIndicator(color: null)),
+      if (DesktopDisconnectedStatus.startsThisComputer(context: context))
+        const Padding(
+          padding: EdgeInsets.only(top: _lineOffset),
+          child: _SlowStartLine(),
+        ),
+    ],
+  );
+}
+
+/// Over the chat's shimmering rows, or under the spinner of
+/// [DesktopSetupCheckView]: once a launch of this computer's bridge
 /// has gone on for [delay] without the app reaching it (a registration retry,
 /// say), a line fades in to say it is still under way. A normal start
 /// connects well before then, so it never shows.

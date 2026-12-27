@@ -206,7 +206,12 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false, deniedThisRun: false),
+      initialState: const FileAccessState(
+        status: FileAccessStatus.unsupported,
+        dismissed: false,
+        waiting: false,
+        justGranted: false,
+      ),
     );
     when(fileAccess.openSystemSettings).thenAnswer((_) async {});
     authGateCubit = _MockAuthGateCubit();
@@ -695,7 +700,8 @@ void main() {
         initialState: FileAccessState(
           status: status,
           dismissed: true,
-          deniedThisRun: status == FileAccessStatus.denied,
+          waiting: false,
+          justGranted: false,
         ),
       );
       await open(tester: tester, tab: DesktopSettingsTab.bridge);

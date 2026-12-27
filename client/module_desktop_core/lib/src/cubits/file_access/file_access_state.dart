@@ -4,20 +4,31 @@ class const FileAccessState({
   required final FileAccessStatus status,
   required final bool dismissed,
 
-  /// Whether a check this run found access denied. It stays set for the rest
-  /// of the run, so a later grant can be told from access that was always on.
-  required final bool deniedThisRun,
+  /// Whether the user went to System Settings from the first setup's screen,
+  /// which now waits for access and moves on by itself once it is on.
+  required final bool waiting,
+
+  /// Whether access just turned on after a denial, so the first setup says so
+  /// for a moment before it moves on. Access that was always on never sets it.
+  required final bool justGranted,
 }) {
   bool get showPrompt => status == FileAccessStatus.denied && !dismissed;
 
   /// Whether the first run's Full Disk Access screen stands before the picker:
-  /// asking while access is denied, or saying it is on once a grant follows a
-  /// denial this run, until the user puts it away.
+  /// asking while access is denied, or saying for a moment that it is on.
   bool get showsSetup =>
       !dismissed &&
       switch (status) {
         FileAccessStatus.denied => true,
-        FileAccessStatus.granted => deniedThisRun,
+        FileAccessStatus.granted => justGranted,
         FileAccessStatus.unknown || FileAccessStatus.unsupported => false,
       };
+
+  FileAccessState copyWith({FileAccessStatus? status, bool? dismissed, bool? waiting, bool? justGranted}) =>
+      FileAccessState(
+        status: status ?? this.status,
+        dismissed: dismissed ?? this.dismissed,
+        waiting: waiting ?? this.waiting,
+        justGranted: justGranted ?? this.justGranted,
+      );
 }

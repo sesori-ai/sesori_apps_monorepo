@@ -47,33 +47,69 @@ $SesoriHomeStateCopyWith(SesoriHomeState _, $Res Function(SesoriHomeState) __);
 
 
 class SesoriHomeLoading implements SesoriHomeState {
-  const SesoriHomeLoading();
+  const SesoriHomeLoading({required this.setupUnconfirmed});
   
 
+ final  bool setupUnconfirmed;
 
-
+/// Create a copy of SesoriHomeState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriHomeLoadingCopyWith<SesoriHomeLoading> get copyWith => _$SesoriHomeLoadingCopyWithImpl<SesoriHomeLoading>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeLoading);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeLoading&&(identical(other.setupUnconfirmed, setupUnconfirmed) || other.setupUnconfirmed == setupUnconfirmed));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,setupUnconfirmed);
+}
 
 @override
 String toString() {
-    return 'SesoriHomeState.loading()';
+    return 'SesoriHomeState.loading(setupUnconfirmed: $setupUnconfirmed)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $SesoriHomeLoadingCopyWith<$Res> implements $SesoriHomeStateCopyWith<$Res> {
+  factory $SesoriHomeLoadingCopyWith(SesoriHomeLoading value, $Res Function(SesoriHomeLoading) _then) = _$SesoriHomeLoadingCopyWithImpl;
+@useResult
+$Res call({
+ bool setupUnconfirmed
+});
 
 
+
+
+}
+/// @nodoc
+class _$SesoriHomeLoadingCopyWithImpl<$Res>
+    implements $SesoriHomeLoadingCopyWith<$Res> {
+  _$SesoriHomeLoadingCopyWithImpl(this._self, this._then);
+
+  final SesoriHomeLoading _self;
+  final $Res Function(SesoriHomeLoading) _then;
+
+/// Create a copy of SesoriHomeState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? setupUnconfirmed = null,}) {
+  return _then(SesoriHomeLoading(
+setupUnconfirmed: null == setupUnconfirmed ? _self.setupUnconfirmed : setupUnconfirmed // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 /// @nodoc
 

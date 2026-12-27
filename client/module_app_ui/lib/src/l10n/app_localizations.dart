@@ -202,6 +202,12 @@ abstract class AppLocalizations {
   /// **'Come back here. Sesori notices on its own.'**
   String get desktopFileAccessSetupStepReturn;
 
+  /// Beside a small spinner under Open System Settings on the Full Disk Access screen, once that button was pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Full Disk Access. Sesori continues by itself once it\'s on.'**
+  String get desktopFileAccessSetupWaiting;
+
   /// Quiet note under Not now on the Full Disk Access screen; the status row lives in the desktop Settings' Bridge page.
   ///
   /// In en, this message translates to:
@@ -219,12 +225,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agents won\'t stop for folder prompts any more.'**
   String get desktopFileAccessSetupGrantedBody;
-
-  /// Leaves the Full Disk Access screen's granted state for the AI picker.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get desktopFileAccessSetupContinue;
 
   /// Desktop control tooltip with its available platform-specific keyboard shortcut.
   ///

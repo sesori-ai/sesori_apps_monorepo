@@ -35,6 +35,13 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   new-profile page. The computer switcher and Settings (and so sign-out) work from the first frame. A
   short landscape page clips the rows from the top rather than overflowing. The connection banner shows its usual
   states over the placeholder.
+- While Sesori's first setup may still be ahead, that wait shows only the app's plain spinner instead: no chat
+  placeholder, panel, panel toggle or docked Full Disk Access card, so a new user goes from sign-in to the setup without
+  seeing the chat. It applies from a signed-out launch or a sign-out until Sesori's chat first opens on this install,
+  relaunches included (`SesoriSetupStore`); an install signed in all along never sees it. On the desktop it also covers
+  this computer's own bridge starting, with the slow-start line under the spinner after 10 s; a start that fails or
+  stops shows the usual recovery. On the phone the computer switcher and Settings stay above it. An offline computer,
+  a failed load and the connect checklist show as usual.
 - A registered computer that is offline shows in the same chat shape: the rows fade out and a centred status names the
   computer ("<name> is offline", last seen when known) with "Sesori's chat picks up here once it's back.", Try again
   (reconnects; spins and takes no second tap while it runs) and How to start it, a sheet with the start instructions,
@@ -132,8 +139,14 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   on Sesori. macOS may ask for your password.", "Come back here. Sesori notices on its own."), the primary Open
   System Settings, the link Not now, and the note "You can turn it on later in Settings › Bridge."
   - Not now goes to the picker for the rest of the run, and also hides the docked file-access card for the run.
-  - Access turned on this run (detected when the window regains focus) turns the icon into a tick with "You're all
-    set", "Agents won't stop for folder prompts any more." and Continue, which goes to the picker.
+  - Open System Settings fades in a small spinner with "Waiting for Full Disk Access. Sesori continues by itself once
+    it's on." under it; the line's room is always kept, so nothing moves, and both buttons stay. While it shows, access
+    is checked every 3 s, also while Sesori is in the background. The checks stop once access is on, on Not now, or
+    when the screen goes away. The docked card's and Settings' own buttons start no such checks.
+  - Access turned on this run (found by those checks, or when the window regains focus) turns the screen into a tick
+    with "You're all set" and "Agents won't stop for folder prompts any more." for 1.5 s, then the picker opens without
+    a click. When macOS quits and reopens Sesori instead, it opens past this screen. Reopened without access, the
+    screen asks again, without the waiting line until the button is pressed.
   - A probe result of unknown or unsupported, and every platform other than macOS, go straight to the picker; a
     denied result arriving while the picker is up and no pick has started brings the screen in. Once a pick is getting
     ready the screen never replaces "Getting ‹tool› ready".

@@ -58,6 +58,8 @@ Future<void> main(List<String> arguments) async {
   await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
   await PregoSystemDatePatterns.load();
 
+  // Known by the time the sign-in gate lets the home show.
+  unawaited(getIt<SesoriSetupStore>().load());
   logi("Desktop startup: reading appearance and input preferences");
   final AppearanceMode initialAppearance = await getIt<AppearanceStore>().read();
   final ChatInputMode initialChatInputMode = await getIt<ChatInputModeStore>().read();

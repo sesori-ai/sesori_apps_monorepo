@@ -31,12 +31,19 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart" show testProjectSummary;
 import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
-    show ConnectArrivalHold, ConnectBridgeChecklist;
+    show ConnectArrivalHold, ConnectBridgeChecklist, ConnectSetupSlivers;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart" show PregoButtonsSolid;
 import "package:theme_prego/module_prego.dart"
-    show PregoDesignSystem, PregoHaloField, PregoPresence, PregoPresencePhase, PregoSkeletonBar, TablerRegular;
+    show
+        PregoActivityIndicator,
+        PregoDesignSystem,
+        PregoHaloField,
+        PregoPresence,
+        PregoPresencePhase,
+        PregoSkeletonBar,
+        TablerRegular;
 
 import "../../helpers/test_helpers.dart"
     show
@@ -353,7 +360,7 @@ void main() {
 
   /// Pumps the home on its first frame, still waiting on the computer.
   Future<void> launch(WidgetTester tester) async {
-    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading());
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading(setupUnconfirmed: false));
     await tester.pumpWidget(app);
   }
 
@@ -371,6 +378,23 @@ void main() {
     projectStates.add(const ProjectListState.loading());
     await tester.pump();
   }
+
+  testWidgets("while the first setup may still be ahead, only a spinner waits, then the connect screen", (
+    tester,
+  ) async {
+    final spinner = find.byType(PregoActivityIndicator);
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading(setupUnconfirmed: true));
+    await tester.pumpWidget(app);
+    await tester.pump(const Duration(seconds: 1));
+    expect(spinner, findsOneWidget);
+    expect(find.byType(SesoriChatPlaceholder), findsNothing);
+    expect(find.byType(HomeComputerButton), findsOneWidget);
+    expect(find.byType(SettingsGearButton), findsOneWidget);
+
+    await showConnectScreen(tester);
+    expect(spinner, findsNothing);
+    expect(find.byType(ConnectSetupSlivers), findsOneWidget);
+  });
 
   for (final (name, homeState) in [
     (
@@ -392,8 +416,8 @@ void main() {
   }
 
   for (final (name, offline, homeState) in [
-    ("loads", false, const SesoriHomeState.loading()),
-    ("is offline", true, const SesoriHomeState.loading()),
+    ("loads", false, const SesoriHomeState.loading(setupUnconfirmed: false)),
+    ("is offline", true, const SesoriHomeState.loading(setupUnconfirmed: false)),
     ("failed to load", false, const SesoriHomeState.loadFailed()),
   ]) {
     testWidgets("while Sesori's chat $name, another computer and Settings are a tap away", (tester) async {

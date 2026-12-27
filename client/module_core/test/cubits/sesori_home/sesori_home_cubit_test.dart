@@ -11,6 +11,8 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
+class _MockSesoriSetupStore() extends Mock implements SesoriSetupStore;
+
 const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
 const _main = SesoriProfileSummary(
   id: "main",
@@ -55,6 +57,7 @@ void main() {
   late _MockSesoriProfileService profileService;
   late _MockInboxRepository inboxRepository;
   late MockConnectionService connectionService;
+  late _MockSesoriSetupStore setupStore;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
   late StreamController<InboxCounts> countChanges;
@@ -65,6 +68,7 @@ void main() {
       profileService: profileService,
       inboxRepository: inboxRepository,
       connectionService: connectionService,
+      setupStore: setupStore,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -74,6 +78,9 @@ void main() {
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
     connectionService = MockConnectionService();
+    setupStore = _MockSesoriSetupStore();
+    when(() => setupStore.isUnconfirmed).thenReturn(false);
+    when(setupStore.confirm).thenAnswer((_) async {});
     computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
@@ -150,9 +157,30 @@ void main() {
       SesoriHomeState.chat(profile: _main, counts: storedCounts["main"]),
       const SesoriHomeState.chat(profile: _work, counts: null),
       SesoriHomeState.chat(profile: _work, counts: storedCounts["work"]),
-      const SesoriHomeState.loading(),
+      const SesoriHomeState.loading(setupUnconfirmed: false),
       const SesoriHomeState.loadFailed(),
     ]);
+  });
+
+  test("says the setup is unconfirmed until Sesori's chat first opens", () async {
+    var unconfirmed = true;
+    when(() => setupStore.isUnconfirmed).thenAnswer((_) => unconfirmed);
+    when(setupStore.confirm).thenAnswer((_) async => unconfirmed = false);
+    final cubit = createCubit();
+    expect(cubit.state, const SesoriHomeState.loading(setupUnconfirmed: true));
+
+    computer.add(_notSetUp);
+    await pumpEventQueue();
+    verifyNever(setupStore.confirm);
+
+    computer.add(_ready(profile: _main));
+    await pumpEventQueue();
+    verify(setupStore.confirm).called(1);
+
+    // Another computer, still loading, opens on the chat's placeholder.
+    computer.add(const SesoriComputerState.pending());
+    await pumpEventQueue();
+    expect(cubit.state, const SesoriHomeState.loading(setupUnconfirmed: false));
   });
 
   test("takes the open profile's count changes and ignores other profiles'", () async {

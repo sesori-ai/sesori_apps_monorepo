@@ -56,7 +56,9 @@ class _FirstRunHandOffState() extends State<FirstRunHandOff> {
   Widget build(BuildContext context) {
     final connect = widget.surface is SesoriHomeSurfaceConnectSetup;
     final firstRun = widget.surface is SesoriHomeSurfaceFirstRun;
-    final hostsField = connect || firstRun || _handingOff;
+    // The page that waits to know whether a setup comes next sits between them.
+    final checking = widget.surface is SesoriHomeSurfaceCheckingSetup;
+    final hostsField = connect || checking || firstRun || _handingOff;
     return Stack(
       children: [
         // The field fades in and out with the first run; once settled it
@@ -68,8 +70,10 @@ class _FirstRunHandOffState() extends State<FirstRunHandOff> {
                 ? LayoutBuilder(
                     builder: (context, constraints) => PregoHaloField(
                       arrived: connect && widget.arrived,
-                      settled: !connect && !firstRun,
-                      presenceAt: connect ? null : _presenceAt(context: context, height: constraints.maxHeight),
+                      settled: _handingOff,
+                      presenceAt: connect || checking
+                          ? null
+                          : _presenceAt(context: context, height: constraints.maxHeight),
                     ),
                   )
                 : const SizedBox.shrink(),

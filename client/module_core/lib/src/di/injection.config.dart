@@ -235,6 +235,8 @@ import 'package:sesori_dart_core/src/repositories/sesori_opening_repository.dart
     as _i453;
 import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
     as _i108;
+import 'package:sesori_dart_core/src/repositories/sesori_setup_store.dart'
+    as _i395;
 import 'package:sesori_dart_core/src/repositories/session_launch_repository.dart'
     as _i818;
 import 'package:sesori_dart_core/src/repositories/session_repository.dart'
@@ -474,6 +476,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i217.RegisteredBridgesStore>(
       () => _i217.RegisteredBridgesStore(
+        persister: gh<_i903.PersisterRepository>(),
+        authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i395.SesoriSetupStore>(
+      () => _i395.SesoriSetupStore(
         persister: gh<_i903.PersisterRepository>(),
         authSession: gh<_i442.AuthSession>(),
       ),

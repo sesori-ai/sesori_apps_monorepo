@@ -11,10 +11,26 @@ import "file_access_state.dart";
 /// One application-run presentation owner; no persisted permission or dismissal.
 class FileAccessCubit({required final FileAccessPermission permission, required final WindowHost windowHost})
     extends Cubit<FileAccessState> {
+  /// How often access is checked while the first setup waits for it.
+  static const Duration waitingCheckInterval = Duration(seconds: 3);
+
+  /// How long the first setup says access is on before it moves on.
+  static const Duration grantedHold = Duration(milliseconds: 1500);
+
   late final StreamSubscription<WindowHostState> _subscription;
+  Timer? _waitingChecks;
+  Timer? _grantedHold;
   int _checkGeneration = 0;
 
-  this : super(const FileAccessState(status: FileAccessStatus.unknown, dismissed: false, deniedThisRun: false)) {
+  this
+    : super(
+        const FileAccessState(
+          status: FileAccessStatus.unknown,
+          dismissed: false,
+          waiting: false,
+          justGranted: false,
+        ),
+      ) {
     _subscription = windowHost.states.listen((event) {
       if (event == WindowHostState.focused) unawaited(refresh());
     });
@@ -31,16 +47,43 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
       status = FileAccessStatus.unknown;
     }
     if (isClosed || generation != _checkGeneration) return;
+    final turnedOn = status == FileAccessStatus.granted && state.status == FileAccessStatus.denied;
+    if (status != FileAccessStatus.denied) _waitingChecks?.cancel();
     emit(
-      FileAccessState(
+      state.copyWith(
         status: status,
-        dismissed: state.dismissed,
-        deniedThisRun: state.deniedThisRun || status == FileAccessStatus.denied,
+        waiting: state.waiting && status == FileAccessStatus.denied,
+        justGranted: status == FileAccessStatus.granted && (turnedOn || state.justGranted),
       ),
     );
+    if (turnedOn) {
+      _grantedHold?.cancel();
+      _grantedHold = Timer(grantedHold, () => emit(state.copyWith(justGranted: false)));
+    }
   }
 
-  void dismiss() => emit(FileAccessState(status: state.status, dismissed: true, deniedThisRun: state.deniedThisRun));
+  void dismiss() {
+    _waitingChecks?.cancel();
+    emit(state.copyWith(dismissed: true, waiting: false));
+  }
+
+  /// Opens System Settings from the first setup's screen, which then waits for
+  /// access until it is on, the user picks Not now, or [stopWaiting].
+  Future<void> openSystemSettingsAndWait() async {
+    _waitingChecks?.cancel();
+    // An exception to "never poll" the owner asked for: macOS does not tell an
+    // app that its access changed, and the setup has to move on while System
+    // Settings, not Sesori, has the focus.
+    _waitingChecks = Timer.periodic(waitingCheckInterval, (_) => unawaited(refresh()));
+    emit(state.copyWith(waiting: true));
+    await openSystemSettings();
+  }
+
+  /// Ends the wait once the screen that shows it is gone.
+  void stopWaiting() {
+    _waitingChecks?.cancel();
+    if (!isClosed && state.waiting) emit(state.copyWith(waiting: false));
+  }
 
   Future<void> openSystemSettings() async {
     try {
@@ -53,6 +96,8 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
   @override
   Future<void> close() async {
     _checkGeneration++;
+    _waitingChecks?.cancel();
+    _grantedHold?.cancel();
     await _subscription.cancel();
     await super.close();
   }

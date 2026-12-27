@@ -47,6 +47,7 @@ class const SesoriHomeScreen({
             profileService: getIt<SesoriProfileService>(),
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
+            setupStore: getIt<SesoriSetupStore>(),
           ),
         ),
         // Installs a tool in the first run, and lives with the home so its page
@@ -199,6 +200,12 @@ class const SesoriHomeView({
         arrived: arrived,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
+      ),
+      SesoriHomeSurfaceCheckingSetup() => underHeader(
+        child: const Center(
+          key: ValueKey("checkingSetup"),
+          child: PregoActivityIndicator(color: null),
+        ),
       ),
       // A paired computer opens on the chat at once, in its placeholder until
       // the computer answers.
@@ -364,6 +371,7 @@ Future<void> _openProfiles({required BuildContext context}) {
     newProfileBlockedNote: () => switch (SesoriHomeSurface.of(home: home.state, projects: projects.state)) {
       SesoriHomeSurfacePendingChat(:final reason) => _pendingNote(loc: loc, reason: reason),
       SesoriHomeSurfaceChat() ||
+      SesoriHomeSurfaceCheckingSetup() ||
       SesoriHomeSurfaceConnectSetup() ||
       SesoriHomeSurfaceFirstRun() ||
       SesoriHomeSurfaceBridgeUpdate() => null,

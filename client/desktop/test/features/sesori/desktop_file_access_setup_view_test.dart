@@ -2,31 +2,37 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop/features/sesori/desktop_file_access_setup_view.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _Taps() {
   int opened = 0;
   int notNow = 0;
-  int continued = 0;
+  int gone = 0;
 }
 
-Widget _view({required bool granted, required _Taps taps, Brightness brightness = Brightness.light}) =>
-    PregoInteractionScope(
-      mode: PregoInteractionMode.pointer,
-      child: MaterialApp(
-        theme: buildPregoDesktopThemeData(brightness: brightness),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: DesktopFileAccessSetupView(
-            granted: granted,
-            onOpenSettings: () => taps.opened++,
-            onNotNow: () => taps.notNow++,
-            onContinue: () => taps.continued++,
-          ),
-        ),
+Widget _view({
+  required bool granted,
+  required _Taps taps,
+  bool waiting = false,
+  Brightness brightness = Brightness.light,
+}) => PregoInteractionScope(
+  mode: PregoInteractionMode.pointer,
+  child: MaterialApp(
+    theme: buildPregoDesktopThemeData(brightness: brightness),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: DesktopFileAccessSetupView(
+        granted: granted,
+        waiting: waiting,
+        onOpenSettings: () => taps.opened++,
+        onNotNow: () => taps.notNow++,
+        onGone: () => taps.gone++,
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   testWidgets("asks for Full Disk Access with the steps, Open System Settings and Not now", (tester) async {
@@ -40,26 +46,76 @@ void main() {
     expect(find.text("Turn on Sesori. macOS may ask for your password."), findsOneWidget);
     expect(find.text("Come back here. Sesori notices on its own."), findsOneWidget);
     expect(find.text("You can turn it on later in Settings › Bridge."), findsOneWidget);
-    expect(find.byKey(const Key("desktop-file-access-setup-continue")), findsNothing);
 
     await tester.tap(find.byKey(const Key("desktop-file-access-setup-open")));
+    await tester.ensureVisible(find.byKey(const Key("desktop-file-access-setup-not-now")));
+    await tester.pump();
     await tester.tap(find.byKey(const Key("desktop-file-access-setup-not-now")));
-    expect((taps.opened, taps.notNow, taps.continued), (1, 1, 0));
+    expect((taps.opened, taps.notNow, taps.gone), (1, 1, 0));
   });
 
-  testWidgets("says access is on and continues", (tester) async {
+  testWidgets("says access is on, with nothing to press", (tester) async {
     final taps = _Taps();
     await tester.pumpWidget(_view(granted: true, taps: taps));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key("desktop-file-access-setup-granted")), findsOneWidget);
     expect(find.text("You're all set"), findsOneWidget);
     expect(find.text("Agents won't stop for folder prompts any more."), findsOneWidget);
     expect(find.byKey(const Key("desktop-file-access-setup-open")), findsNothing);
     expect(find.byKey(const Key("desktop-file-access-setup-not-now")), findsNothing);
+    expect(find.byType(PregoButtonsSolid), findsNothing);
+  });
 
-    await tester.tap(find.byKey(const Key("desktop-file-access-setup-continue")));
-    expect((taps.opened, taps.notNow, taps.continued), (0, 0, 1));
+  testWidgets("the waiting line fades in under the button without moving anything", (tester) async {
+    const waiting = "Waiting for Full Disk Access. Sesori continues by itself once it's on.";
+    final semantics = tester.ensureSemantics();
+    final taps = _Taps();
+    await tester.pumpWidget(_view(granted: false, taps: taps));
+    await tester.pumpAndSettle();
+    List<Rect> places() => [
+      for (final finder in [
+        find.text("Keep agents going while you're away"),
+        find.byKey(const Key("desktop-file-access-setup-open")),
+        find.text(waiting),
+        find.byKey(const Key("desktop-file-access-setup-not-now")),
+        find.text("You can turn it on later in Settings › Bridge."),
+      ])
+        tester.getRect(finder),
+    ];
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byKey(const Key("desktop-file-access-setup-waiting")),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+    final before = places();
+    expect(opacity(), 0);
+    expect(find.byType(PregoActivityIndicator), findsNothing);
+    expect(find.semantics.byLabel(waiting), findsNothing);
+
+    await tester.pumpWidget(_view(granted: false, waiting: true, taps: taps));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacity(), allOf(greaterThan(0), lessThan(1)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opacity(), 1);
+    expect(find.byType(PregoActivityIndicator), findsOneWidget);
+    expect(find.semantics.byLabel(waiting), findsOne);
+    expect(places(), before);
+
+    // Both buttons stay.
+    await tester.tap(find.byKey(const Key("desktop-file-access-setup-open")));
+    await tester.ensureVisible(find.byKey(const Key("desktop-file-access-setup-not-now")));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key("desktop-file-access-setup-not-now")));
+    expect((taps.opened, taps.notNow, taps.gone), (1, 1, 0));
+
+    await tester.pumpWidget(const SizedBox());
+    expect(taps.gone, 1);
+    semantics.dispose();
   });
 
   for (final brightness in Brightness.values) {
