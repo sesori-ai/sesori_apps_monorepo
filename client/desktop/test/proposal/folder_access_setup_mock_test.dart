@@ -6,7 +6,6 @@ import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
-import "package:sesori_desktop/features/sesori/desktop_file_access_setup_view.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "folder_access_setup_view.dart";
@@ -57,12 +56,11 @@ void main() {
     ),
     (
       "4-all-allowed",
-      DesktopFileAccessSetupView(
-        granted: true,
-        waiting: false,
-        onOpenSettings: () {},
-        onNotNow: () {},
-        onGone: () {},
+      const FolderAccessSetupView(
+        step: FolderAccessStep.allAllowed,
+        desktop: FolderAccess.allowed,
+        documents: FolderAccess.allowed,
+        downloads: FolderAccess.allowed,
       ),
     ),
   ];

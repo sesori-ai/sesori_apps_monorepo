@@ -10,12 +10,12 @@ enum FolderAccess() {
   off,
 }
 
-/// Which step of the ask the screen is in. All folders allowed is the shipped
-/// `DesktopFileAccessSetupView` with `granted: true`, so it is not one here.
+/// Which step of the ask the screen is in.
 enum FolderAccessStep() {
   ask,
   waiting,
   refused,
+  allAllowed,
 }
 
 /// Proposal only, never merged: the first-setup screen when Sesori opens the
@@ -34,6 +34,7 @@ class const FolderAccessSetupView({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
+    final allAllowed = step == FolderAccessStep.allAllowed;
     final cardDecoration = BoxDecoration(
       color: prego.colors.bgSurface2,
       border: Border.all(color: prego.colors.borderSecondary),
@@ -52,87 +53,97 @@ class const FolderAccessSetupView({
               children: [
                 Center(
                   child: DecoratedBox(
-                    decoration: cardDecoration,
+                    decoration: allAllowed
+                        ? cardDecoration.copyWith(color: prego.colors.bgSuccessPrimary)
+                        : cardDecoration,
                     child: SizedBox.square(
                       dimension: _badgeSize,
                       child: Icon(
-                        TablerRegular.shield_lock,
+                        allAllowed ? TablerRegular.circle_check : TablerRegular.shield_lock,
                         size: _badgeIconSize,
-                        color: prego.colors.fgBrandPrimary,
+                        color: allAllowed ? prego.colors.fgSuccessPrimary : prego.colors.fgBrandPrimary,
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.x3l),
                 Text(
-                  loc.desktopFileAccessSetupTitle,
+                  allAllowed ? loc.desktopFileAccessSetupGrantedTitle : loc.desktopFileAccessSetupTitle,
                   textAlign: TextAlign.center,
                   style: prego.textTheme.displayXs.medium.copyWith(color: prego.colors.textPrimary),
                 ),
                 const SizedBox(height: PregoSpacing.md),
                 Text(
-                  "When an agent opens a protected folder, macOS asks on this Mac. If you're on your phone, "
-                  "nobody can answer, and the agent waits.\nAllow the folders now, so nobody has to answer later.",
+                  allAllowed
+                      ? "Agents won't stop to ask for Desktop, Documents and Downloads."
+                      : "When an agent opens one of these folders, macOS asks on this Mac. If you're on your phone, "
+                            "nobody can answer, and the agent waits.\nAllow the folders now, so nobody has to answer later.",
                   textAlign: TextAlign.center,
                   style: prego.textTheme.textLg.regular.copyWith(color: prego.colors.textTertiary),
                 ),
-                const SizedBox(height: PregoSpacing.x3l),
-                DecoratedBox(
-                  decoration: cardDecoration,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.lg),
-                    child: Column(
-                      children: [
-                        _FolderRow(name: "Desktop", access: desktop),
-                        _FolderRow(name: "Documents", access: documents),
-                        _FolderRow(name: "Downloads", access: downloads),
-                      ],
+                if (!allAllowed) ...[
+                  const SizedBox(height: PregoSpacing.x3l),
+                  DecoratedBox(
+                    decoration: cardDecoration,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.lg),
+                      child: Column(
+                        children: [
+                          _FolderRow(name: "Desktop", access: desktop),
+                          _FolderRow(name: "Documents", access: documents),
+                          _FolderRow(name: "Downloads", access: downloads),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: PregoSpacing.x3l),
-                Center(
-                  child: PregoButtonsSolid(
-                    label: switch (step) {
-                      FolderAccessStep.ask || FolderAccessStep.waiting => "Allow folders",
-                      FolderAccessStep.refused => "Continue",
-                    },
-                    hierarchy: PregoButtonsSolidHierarchy.primary,
-                    size: PregoButtonsSolidSize.lg,
-                    onPressed: () {},
+                  const SizedBox(height: PregoSpacing.x3l),
+                  Center(
+                    child: PregoButtonsSolid(
+                      label: switch (step) {
+                        FolderAccessStep.ask || FolderAccessStep.waiting => "Allow folders",
+                        FolderAccessStep.refused || FolderAccessStep.allAllowed => "Continue",
+                      },
+                      hierarchy: PregoButtonsSolidHierarchy.primary,
+                      size: PregoButtonsSolidSize.lg,
+                      onPressed: () {},
+                    ),
                   ),
-                ),
-                const SizedBox(height: PregoSpacing.md),
-                _WaitingLine(shown: step == FolderAccessStep.waiting),
-                const SizedBox(height: PregoSpacing.md),
-                Center(
-                  child: PregoButtonsSolid(
-                    label: loc.desktopFileAccessNotNow,
-                    hierarchy: PregoButtonsSolidHierarchy.link,
-                    size: PregoButtonsSolidSize.sm,
-                    onPressed: () {},
+                  const SizedBox(height: PregoSpacing.md),
+                  _WaitingLine(shown: step == FolderAccessStep.waiting),
+                  const SizedBox(height: PregoSpacing.md),
+                  Center(
+                    // Continue does the same after a refusal; its room stays.
+                    child: Visibility.maintain(
+                      visible: step != FolderAccessStep.refused,
+                      child: PregoButtonsSolid(
+                        label: loc.desktopFileAccessNotNow,
+                        hierarchy: PregoButtonsSolidHierarchy.link,
+                        size: PregoButtonsSolidSize.sm,
+                        onPressed: () {},
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: PregoSpacing.xs),
-                Text(
-                  "You can allow them later in Settings › Bridge.",
-                  textAlign: TextAlign.center,
-                  style: note,
-                ),
-                const SizedBox(height: PregoSpacing.x5l),
-                Center(
-                  child: PregoButtonsSolid(
-                    label: "Give full access instead",
-                    hierarchy: PregoButtonsSolidHierarchy.tertiary,
-                    size: PregoButtonsSolidSize.xs,
-                    onPressed: () {},
+                  const SizedBox(height: PregoSpacing.xs),
+                  Text(
+                    "You can allow them later in Settings › Bridge.",
+                    textAlign: TextAlign.center,
+                    style: note,
                   ),
-                ),
-                Text(
-                  "Reaches everything, such as iCloud Drive and external drives.\nTakes a few steps in System Settings.",
-                  textAlign: TextAlign.center,
-                  style: note,
-                ),
+                  const SizedBox(height: PregoSpacing.x5l),
+                  Center(
+                    child: PregoButtonsSolid(
+                      label: "Give full access instead",
+                      hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                      size: PregoButtonsSolidSize.xs,
+                      onPressed: () {},
+                    ),
+                  ),
+                  Text(
+                    "Covers network and external drives too.\nTakes about ten steps and your password in System Settings.",
+                    textAlign: TextAlign.center,
+                    style: note,
+                  ),
+                ],
               ],
             ),
           ),
@@ -172,6 +183,8 @@ class const _FolderRow({required final String name, required final FolderAccess 
               Text("Allowed", style: status.copyWith(color: prego.colors.textSecondary)),
             ],
             FolderAccess.off => [
+              Icon(TablerRegular.circle_minus, size: _iconSize, color: prego.colors.textTertiary),
+              const SizedBox(width: PregoSpacing.sm),
               Text("Off", style: status.copyWith(color: prego.colors.textTertiary)),
               Transform.translate(
                 offset: const Offset(_linkInset, 0),
