@@ -7,12 +7,12 @@ read the computer's scheduled tasks, their runs and a run's transcript, propose 
 their phone, send the user a page of questions, set wake-ups for their own session (outside a Sesori profile; Sesori's
 own sessions set one-off duties instead), and have the bridge watch a GitHub pull request
 ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
-The tools come in groups the user can turn off one by one: `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents`, `messages`, `work`, `inbox`, `duties`, `learning` and `secrets` groups have no switch and reach only Sesori's own
+The tools come in groups. Every session gets `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
+`agents`, `messages`, `work`, `inbox`, `duties`, `learning` and `secrets` groups reach only Sesori's own
 sessions, its orchestrator and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
-that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
-whether launches get a token at all.
+that names the calling session. The tools are always on: neither the app nor
+`sesori-bridge config` has a switch for them.
 
 Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor (2026.09.23 and newer) and OpenCode (2.2.0 and newer)
 sessions get the server. On Antigravity, a user session's `session/new`, `session/load` and `session/resume` also name
@@ -104,25 +104,20 @@ own, because there a session given one breaks the profile's own servers
   `initialize`, `ping` and list tools, but every tool call answers that the session is not linked yet.
 - A bound token resolves to the Sesori session that holds its plugin and backend session id, read from the session row
   at each call. A token never resolves to another plugin's session with the same backend id.
-- With `agent-tools` off, `SesoriMcpAccess.mint()` returns null until Sesori is set up, so no launch gets a
-  token. The setting is read at each launch; a CLI change needs a bridge restart. The app sets it too: `GET /settings` sends `agentToolsEnabled` and
-  `PATCH /settings` takes an `agentTools` update, which leaves each group's own switch as it was. v1.15.0 bridges omit
-  the field, which reads as unknown, so the app shows no Agent tools section for them and never sends the update.
-- The tools come in groups (`tasks`, `pages`, `wake_ups`, `pr_monitor`), each on unless listed in `agentToolGroups.disabled`, set
-  with `sesori-bridge config tool-group <id> on|off` or the settings route (`GET /settings` lists `toolGroups` with
-  each id, title, summary and state; `PATCH /settings` takes a `toolGroup` update). A token holds the groups that were
-  on when it was minted, and `mint()` returns null when none is. `tools/list` and the `initialize` instructions cover
-  only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
-  exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
+- Sesori's tools are always on, and every launch mints `tasks`, `pages`, `wake_ups` and `pr_monitor`. `agentTools: false`
+  and `agentToolGroups` in a config a v1.16 bridge wrote are not read, and the next saved setting drops them.
+  `sesori-bridge config agent-tools` and `config tool-group` are gone.
+- `GET /settings` sends `agentToolsEnabled: null`, so v1.16 apps show no Agent tools section for this bridge and never
+  send its updates. This app shows none for any bridge, v1.16 ones included.
+- `tools/list` and the `initialize` instructions cover only the token's groups, and a call to another group's tool is
+  the same -32602 "Unknown tool" as a name that does not exist.
 - Once Sesori is set up, every launch also mints `pr_monitor`, `agents`, `messages`, `work`, `inbox`, `duties`,
-  `learning` and `secrets`, even with `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its
+  `learning` and `secrets`. A session Sesori runs itself (its orchestrator or one of its
   agents) gets those eight groups and only those, so no `schedule_wakeup`: it sets a one-off duty instead; any
-  other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
-  it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
-  a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
-  groups outside the narrowed grant are refused. `agents`, `messages`, `work` and `inbox` have no switch, so a bound
-  non-pivot session
-  never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
+  other session is narrowed to `tasks`, `pages`, `wake_ups` and `pr_monitor` once its launch is bound. Before binding, a launch lists every group it was minted with, so
+  a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups; calls to
+  groups outside the narrowed grant are refused. A bound non-pivot session never reaches `agents`, `messages`, `work` or
+  `inbox`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor an
   agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `update_agent`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
   `list_profiles` and `move_agent` refuse an agent, and `pause_self` refuses the orchestrator. The orchestrator reaches
@@ -1020,12 +1015,7 @@ own, because there a session given one breaks the profile's own servers
   it. A failed cancel says so and keeps the wake-up. Older bridges send no wake-ups, so the chip never offers them.
 - The `pr_monitor` group's watches, their reports, auto-merge and its Allow cards, `configure_pr_monitor`, and
   Sesori's PRs tab are covered in [pull request monitor](pull-request-monitor.md).
-- Settings (phone and desktop) shows an Agent tools section after the connected bridge's settings when the bridge
-  sends the master switch and its groups: a "Sesori tools" master switch, then one switch per group with its title
-  and summary, and a note that changes apply to sessions started or resumed afterwards. With the master off the
-  group rows dim, keep their own state, and a tap on one says to turn Sesori tools on first. A saving switch shows a
-  spinner, a failed save says so on its row, and an uncertain one offers a refresh on the master row. While the
-  bridge reconnects the last switches stay, dimmed; v1.15.0 bridges get no section.
+- Settings (phone and desktop) has no Agent tools section and no switch for any tool group.
 - A run's final reply (`list_task_runs`) is the agent's last text in the newest turn a user prompt started, read from
   the newest 10 messages. A turn a notice started is skipped, so the agent's answer to a notice never replaces the
   run's reply and a Sesori row is never one. A later same-session run's reply replaces it.
@@ -1040,7 +1030,7 @@ own, because there a session given one breaks the profile's own servers
   tool results are cut to a short excerpt.
 - Transcript content, prompts and tool arguments are never logged.
 - A scheduled run's text prompt opens with a bridge-owned note naming the task and asking the agent to propose
-  improvements through `update_task`, at most one per run. The note is added only while `agent-tools` and the `tasks` tool group are on and the
+  improvements through `update_task`, at most one per run. The note is added only when the
   task's harness declares that it injects the server (`BridgePluginDescriptor.injectsSesoriTools`); every plugin
   declares false until its injection step (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity
   and Cursor declare true; Hermes declares true from 1.0.8, and before it only while its active profile has no MCP servers of its own). A command task gets no note. The note goes to the harness only: the run's
@@ -1144,7 +1134,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   archived session, outlives its 10-minute limit, or its output is readable by other users or kept past seven days.
 - A session stays armed after its last wake-up is gone or its task stops continuing in it, or an older bridge's
   session reads as not armed instead of unreported.
-- A tool outside the token's groups is listed or runs, or a group turned off is listed in sessions launched after.
+- A tool outside the token's groups is listed or runs.
+- A computer whose 1.x config turned the tools off, all or by group, gets fewer tools than others.
 - An `agents` tool runs for a session Sesori does not run, an agent creates, resumes, retires, merges or moves agents,
   or an orchestrator reaches another profile's agent.
 - A retired or merged agent still gets messages, work changes, duty items, wake-ups or PR reports, keeps a running
@@ -1231,9 +1222,6 @@ task to its start and compare it with the app's view of the session. Use fixture
   fails after the database moved keeps the database moved and names the file; a crash between claiming a move
   decision and the move leaves nothing moved and Sesori untold; a message the agent sent before a move reaches the
   target profile's Sesori. Retiring is final: there is no un-retire.
-- A toggle reaches a running harness only at its next launch or resume. A skill loaded per process stays until the
-  process restarts (Oh My Pi, GitHub Copilot) or the app-server's next thread start, resume or fork (Codex); its text
-  says to skip tools that are missing.
 - OpenCode, Antigravity and Hermes have no skill seam, so `get_guide` is their only guide path.
 - A bridge restart drops waiting task requests; the phone's modal for one then fails to reply. Pages are kept in the
   bridge database and survive it. It also drops an outcome
@@ -1287,7 +1275,7 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `SesoriBridgeMcpApi`), relaying JSON-RPC to the endpoint. `initialize` and `tools/list` use one unbound token per
   socket; each `tools/call` uses its root session's own token: the plugin walks the `_meta`
   `ai.opencode/sessionID` session's `parentID` up to the root, so a subagent acts as its root, and binds the token on
-  the root's first call. A call without a session id or while agent tools are off gets a tool error. Sockets open on
+  the root's first call. A call without a session id gets a tool error. Sockets open on
   session activity, before a Sesori prompt or command (waiting up to 5 seconds for the listing), and for every loaded
   folder when the event stream reconnects; they close on bridge shutdown or after an hour without activity.
   Covered by `v2_sesori_tools_service_test.dart` and the descriptor's 2.2.0 version gate.

@@ -1285,8 +1285,7 @@ class SessionRepository({
   /// Whether [pluginId] takes image parts inline.
   bool inlineImagesSupported({required String pluginId}) => _runtime.supportsPromptAttachments(pluginId: pluginId);
 
-  /// Whether [pluginId]'s sessions get Sesori's own tools when the bridge's
-  /// `agent-tools` setting is on.
+  /// Whether [pluginId]'s sessions get Sesori's own tools.
   bool sesoriToolsSupported({required String pluginId}) => _runtime.injectsSesoriTools(pluginId: pluginId);
 
   /// Where each harness keeps its session history on this computer, for

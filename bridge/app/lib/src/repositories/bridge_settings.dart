@@ -241,11 +241,8 @@ class const BridgeSettings({
         isPresent: json.containsKey('pullRequestRefreshIntervalSeconds'),
         rawValue: json['pullRequestRefreshIntervalSeconds'],
       ),
-      agentTools: json['agentTools'] != false,
-      agentToolGroups: switch (json['agentToolGroups']) {
-        final Map<String, dynamic> groups => BridgeAgentToolGroupSettings.fromJson(groups),
-        _ => const BridgeAgentToolGroupSettings(),
-      },
+      // COMPATIBILITY 2026-12-28 (v2.0.0): Sesori's tools are always on. v1.16 bridges could store `agentTools: false`
+      // and `agentToolGroups`, which nothing can turn back on, so both are left unread and the next save drops them.
       checkIns: _parseCheckIns(isPresent: json.containsKey('checkIns'), rawValue: json['checkIns']),
     );
   }

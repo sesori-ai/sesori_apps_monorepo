@@ -16,8 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BridgeSettingsResponse {
 
- PullRequestRefreshSettingsResponse? get pullRequestRefresh; YoloSettingsResponse get yolo; bool? get warmUpPluginsOnSessionOpen;/// The master switch for Sesori's tools: while it is off, sessions get
-/// none of [toolGroups], whatever their own switches say.
+ PullRequestRefreshSettingsResponse? get pullRequestRefresh; YoloSettingsResponse get yolo; bool? get warmUpPluginsOnSessionOpen;/// The 1.x master switch for Sesori's tools, which are always on now.
  bool? get agentToolsEnabled;/// The bridge's Sesori tool groups, in the order it serves them. A new
 /// session or resume picks up a change.
  List<BridgeToolGroupSetting> get toolGroups;/// The release channel the bridge's auto-updater follows, or null for a
@@ -144,8 +143,7 @@ class _BridgeSettingsResponse implements BridgeSettingsResponse {
 @override final  PullRequestRefreshSettingsResponse? pullRequestRefresh;
 @override final  YoloSettingsResponse yolo;
 @override final  bool? warmUpPluginsOnSessionOpen;
-/// The master switch for Sesori's tools: while it is off, sessions get
-/// none of [toolGroups], whatever their own switches say.
+/// The 1.x master switch for Sesori's tools, which are always on now.
 @override final  bool? agentToolsEnabled;
 /// The bridge's Sesori tool groups, in the order it serves them. A new
 /// session or resume picks up a change.

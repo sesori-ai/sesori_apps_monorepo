@@ -102,8 +102,6 @@ In addition to flags, the bridge supports subcommands:
 | `help` | Show the help message (also available via `--help` or `-h`) |
 | `config track [stable\|internal]` | Show or set the update track. With no argument, prints the current track. A self-updating bridge also shows it in the app's bridge settings as "Internal builds". Either way, a change applies from the next bridge start. |
 | `config yolo [on\|off]` | Show or set automatic permission approval. With no argument, prints the current mode. |
-| `config agent-tools [on\|off]` | Show or set whether harness sessions get Sesori's own tools for agents. With no argument, prints the current mode. |
-| `config tool-group [<id> [on\|off]]` | Show or set one group of Sesori's agent tools (`tasks`, `pages`, `wake_ups`, `pr_monitor`). With no id, lists every group's state. Restart the bridge to apply. |
 | `config plugins` | List known plugin eligibility and preserved unknown disabled IDs. |
 | `config plugins enable <id>` | Remove a known plugin from the denylist. Restart the bridge to apply. |
 | `config plugins disable <id>` | Add a known plugin to the denylist. Restart the bridge to apply. |
@@ -116,8 +114,7 @@ In addition to flags, the bridge supports subcommands:
 {
   "sleepPrevention": "always",
   "yolo": false,
-  "releaseTrack": "stable",
-  "agentTools": true
+  "releaseTrack": "stable"
 }
 ```
 
@@ -135,18 +132,9 @@ Opening a session, including Sesori's chat, asks the bridge to start that
 session's harness in the background, so the first later operation is less
 likely to pay the cold-start delay. This always happens and has no setting.
 
-`"agentTools"` defaults to `true`. When enabled, the bridge serves Sesori's own
-MCP tools, such as reading scheduled tasks and their runs, to agents in harness
-sessions it launches, over a loopback-only endpoint with a per-launch token.
-Use `sesori-bridge config agent-tools off` to stop offering them; restart a
-running bridge after a CLI change. The app's bridge settings set it too, as
-"Sesori tools", with no restart.
-
-While `agentTools` is on, each tool group can be turned off on its own with
-`sesori-bridge config tool-group <id> off` or from the app's bridge settings,
-which stores it in `"agentToolGroups": {"disabled": ["<id>"]}`. Unknown ids are
-kept and ignored. A session's tools are fixed when its harness launches, so a
-change applies to sessions started or resumed afterwards.
+The bridge serves Sesori's own MCP tools, such as reading scheduled tasks and
+their runs, to agents in the harness sessions it launches, over a loopback-only
+endpoint with a per-launch token. They are always on.
 
 The `pr_monitor` group lets agents have the bridge watch GitHub pull requests.
 It needs the [GitHub CLI](https://cli.github.com) (`gh`) on the bridge's PATH,
