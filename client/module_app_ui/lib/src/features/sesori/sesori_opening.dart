@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -25,8 +26,14 @@ import "sesori_ring_host.dart";
 ///
 /// The shell's [SesoriRingHost] draws the ring: the opening reports where it
 /// sits through [SesoriRingHost.reporterOf].
-class const SesoriOpening({super.key, required final String sessionId, required final Widget child})
-    extends StatefulWidget {
+class const SesoriOpening({
+  super.key,
+  required final String sessionId,
+
+  /// How wide the chat's transcript gets: Sesori's lines keep to its column.
+  required final double transcriptWidth,
+  required final Widget child,
+}) extends StatefulWidget {
   /// The ring's size while it sits above the lines.
   static const ringDiameter = SesoriRingHost.centredDiameter;
 
@@ -53,7 +60,12 @@ class _SesoriOpeningState() extends State<SesoriOpening> {
   // changed on every build.
   Widget _transcript({required SessionDetailLoaded state, required Widget transcript}) => PregoSizeObserver(
     onSizeChanged: (size) => _room.value = size.height,
-    child: _OpeningTranscript(sessionId: widget.sessionId, state: state, transcript: transcript),
+    child: _OpeningTranscript(
+      sessionId: widget.sessionId,
+      state: state,
+      transcriptWidth: widget.transcriptWidth,
+      transcript: transcript,
+    ),
   );
 
   /// Sesori's first-run question sits right over the composer, as a one-tap
@@ -110,6 +122,7 @@ enum _Presentation() {
 class const _OpeningTranscript({
   required final String sessionId,
   required final SessionDetailLoaded state,
+  required final double transcriptWidth,
   required final Widget transcript,
 }) extends StatefulWidget {
   @override
@@ -202,6 +215,7 @@ class _OpeningTranscriptState() extends State<_OpeningTranscript> {
           key: const ValueKey(_Presentation.opening),
           sessionId: widget.sessionId,
           state: state,
+          transcriptWidth: widget.transcriptWidth,
         ),
         _Presentation.transcript => KeyedSubtree(
           key: const ValueKey(_Presentation.transcript),
@@ -241,8 +255,12 @@ List<_OpeningLine> _linesOf({required SessionDetailLoaded state}) => [
     },
 ];
 
-class const _OpeningView({super.key, required final String sessionId, required final SessionDetailLoaded state})
-    extends StatefulWidget {
+class const _OpeningView({
+  super.key,
+  required final String sessionId,
+  required final SessionDetailLoaded state,
+  required final double transcriptWidth,
+}) extends StatefulWidget {
   @override
   State<_OpeningView> createState() => _OpeningViewState();
 }
@@ -272,38 +290,48 @@ class _OpeningViewState() extends State<_OpeningView> {
           // there, so the last line stays above the card as it shows and grows.
           child: Align(
             alignment: Alignment.topCenter,
-            child: ListView(
-              reverse: true,
-              shrinkWrap: true,
-              padding: EdgeInsets.fromLTRB(
-                PregoSpacing.xl,
-                topInset + PregoSpacing.x3l,
-                PregoSpacing.xl,
-                TranscriptBottomInset.of(context) + PregoSpacing.xl,
-              ),
-              // Reversed, the list lays out from its bottom: Sesori's newest
-              // words first, the ring last.
-              children: [
-                // The ring's glow spreads half its size beyond it, so it keeps that room.
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
-                  child: Center(child: SesoriRingSlot(sessionId: widget.sessionId)),
-                ),
-                for (final line in lines)
-                  _PacedLine(
-                    key: ValueKey(line.id),
-                    delay: switch (initialOrder.indexOf(line.id)) {
-                      -1 => Duration.zero,
-                      final order => SesoriOpening.lineInterval * order,
-                    },
-                    child: switch (line) {
-                      _HarnessLine(:final harnessName) => SesoriNoticeDivider(label: loc.sesoriHarnessSet(harnessName)),
-                      _TextLine(:final text, :final streaming) => TextPartWidget(text: text, isStreaming: streaming),
-                    },
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final sideInset = math.max(0.0, (constraints.maxWidth - widget.transcriptWidth) / 2) + PregoSpacing.xl;
+                return ListView(
+                  reverse: true,
+                  shrinkWrap: true,
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    sideInset,
+                    topInset + PregoSpacing.x3l,
+                    sideInset,
+                    TranscriptBottomInset.of(context) + PregoSpacing.xl,
                   ),
-                // A turn that waits to retry says so, as the transcript does.
-                if (retryMessage != null) RetryErrorMessageCard(message: retryMessage),
-              ].reversed.toList(),
+                  // Reversed, the list lays out from its bottom: Sesori's newest
+                  // words first, the ring last.
+                  children: [
+                    // The ring's glow spreads half its size beyond it, so it keeps that room.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: SesoriOpening.ringDiameter / 2),
+                      child: Center(child: SesoriRingSlot(sessionId: widget.sessionId)),
+                    ),
+                    for (final line in lines)
+                      _PacedLine(
+                        key: ValueKey(line.id),
+                        delay: switch (initialOrder.indexOf(line.id)) {
+                          -1 => Duration.zero,
+                          final order => SesoriOpening.lineInterval * order,
+                        },
+                        child: switch (line) {
+                          _HarnessLine(:final harnessName) => SesoriNoticeDivider(
+                            label: loc.sesoriHarnessSet(harnessName),
+                          ),
+                          _TextLine(:final text, :final streaming) => TextPartWidget(
+                            text: text,
+                            isStreaming: streaming,
+                          ),
+                        },
+                      ),
+                    // A turn that waits to retry says so, as the transcript does.
+                    if (retryMessage != null) RetryErrorMessageCard(message: retryMessage),
+                  ].reversed.toList(),
+                );
+              },
             ),
           ),
         ),

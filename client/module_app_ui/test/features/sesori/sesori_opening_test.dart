@@ -30,6 +30,7 @@ const _composerText = "THE COMPOSER";
 const _firstLine = "Claude Code and Codex are ready on Studio Mac.";
 const _headerKey = Key("header");
 const _headerHeight = 54.0;
+const _transcriptWidth = 960.0;
 const _foundLine =
     "Projects: web-app has unfinished changes; garden-notes has none; two more folders have no recorded state.";
 const _secondLine = "Want a quick recap of where you left off?";
@@ -111,6 +112,21 @@ void main() {
       expect(_centredRing, findsOneWidget);
       expect(find.text(_firstLine), findsOneWidget);
       expect(find.text(_transcriptText), findsNothing);
+    });
+
+    testWidgets("in a wide window Sesori's lines keep to the transcript's column", (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [_reply(id: "a1", text: _firstLine)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(tester.getTopLeft(find.text(_firstLine)).dx, (1600 - _transcriptWidth) / 2 + PregoSpacing.xl);
     });
 
     testWidgets("a chat the user already acted in on this device shows the transcript", (tester) async {
@@ -1175,6 +1191,7 @@ Widget _app({
               chatInView: chatInView,
               child: SesoriOpening(
                 sessionId: "ses-1",
+                transcriptWidth: _transcriptWidth,
                 child: Builder(
                   builder: (context) {
                     final scope = SessionDetailOpeningScope.maybeOf(context);

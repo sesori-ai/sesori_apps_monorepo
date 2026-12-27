@@ -67,6 +67,7 @@ class const SesoriChatSession({
       create: (_) => SesoriOpeningCubit(repository: getIt<SesoriOpeningRepository>(), sessionId: sessionId),
       child: SesoriOpening(
         sessionId: sessionId,
+        transcriptWidth: double.infinity,
         child: _chat(context: context),
       ),
     );
