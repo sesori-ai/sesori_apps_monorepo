@@ -1,3 +1,4 @@
+import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart" show FontLoader, rootBundle;
@@ -488,6 +489,44 @@ void main() {
     expect(taps.harnessPages, ["cursor"]);
     expect(find.text("Other AI tools"), findsNothing);
   });
+
+  testWidgets("on desktop, the Other options card hovers and opens right up to its edge", (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 960)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _view(
+        harnesses: _harnesses(),
+        taps: _Taps(),
+        otherTools: SesoriOtherToolsPresentation.menu,
+        mode: PregoInteractionMode.pointer,
+      ),
+    );
+    await _settle(tester);
+
+    final card = find.byKey(const Key("sesori-first-run-other-options"));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    final rect = tester.getRect(card);
+    // Inside the border, on what used to be the card's padding.
+    final edge = rect.centerLeft + const Offset(4, 0);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: edge);
+    await tester.pump();
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final hover = find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate((widget) => widget is IgnorePointer && widget.child is DecoratedBox),
+      );
+      expect(tester.getRect(hover), rect);
+    }
+
+    await mouse.down(edge);
+    await mouse.up();
+    await _settle(tester);
+    expect(find.text("Other AI tools"), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.android}));
 
   testWidgets("getting ready waits with the ring in place of the choices", (tester) async {
     _phone(tester);
