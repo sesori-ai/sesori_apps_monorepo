@@ -331,14 +331,14 @@ class const CursorPluginDescriptor({
 
     /// What to tell the user when nothing usable was found and Sesori can
     /// install the runtime itself.
-    String missingRuntimeHint() {
+    String? missingRuntimeHint() {
       if (!_supportsManagedInstall(config: config)) {
         return "Install the Cursor CLI locally, then retry setup detection.";
       }
       const inventory = ManagedRuntimeInventory(manifest: CursorRuntimeManifest());
       return inventory.hasOutdatedVersion(stateDirectory: stateDirectory)
           ? "This bridge needs a newer Cursor CLI. Install it from Sesori to update the managed runtime."
-          : "Install the Cursor CLI from Sesori, or install it locally and retry setup detection.";
+          : null;
     }
 
     final ManagedRuntimeSelected selected;

@@ -579,7 +579,7 @@ final class const ClaudePluginDescriptor({
 
   PluginSetupRuntimeMissing _runtimeMissing(PluginConfig config) => PluginSetupRuntimeMissing(
     actionHint: _binaryOverride(config) == null
-        ? "Claude Code isn't installed on this computer."
+        ? null
         : "Claude Code isn't at its configured path. Fix the path, then restart the bridge.",
   );
 

@@ -3018,6 +3018,23 @@ void main() {
     expect(progress.last.phase, PluginInstallPhase.completed);
   });
 
+  test("a missing runtime without a setup hint gets no generic one", () {
+    final repository = _IdleLifecycleRepository(initialState: const PluginRuntimeBlocked());
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupRuntimeMissing(actionHint: null)},
+    );
+    addTearDown(service.dispose);
+
+    final one = service.managementSnapshot.plugins.single;
+    expect(one.runtimeState, shared.PluginRuntimeState.blocked);
+    expect(one.actionHint, isNull);
+  });
+
   test("startup does not admit an upgrade after disposal begins during its PATH probe", () async {
     final upgradeGate = Completer<void>();
     final repository =

@@ -1,4 +1,7 @@
+import "dart:math" as math;
+
 import "package:cupertino_ui/cupertino_ui.dart" show CupertinoActivityIndicator;
+import "package:flutter/rendering.dart";
 import "package:material_ui/material_ui.dart";
 
 import "../../interactions/prego_interaction_scope.dart";
@@ -251,7 +254,7 @@ class PregoButtonsSolid extends StatefulWidget {
   /// without an inset, so it lines up with the text around it.
   final bool contentAtStart;
 
-  /// A label too wide for the button wraps onto more lines and the button
+  /// A label too wide for the button wraps evenly onto more lines and the button
   /// grows taller, instead of the default one line that ends in an ellipsis.
   /// For a button whose words must always show in full, such as a screen's
   /// main choice at large text sizes.
@@ -398,6 +401,16 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
 
     final List<Widget> children = [];
 
+    final label = Text(
+      widget.label ?? '',
+      style: textStyle,
+      // Only a wrapped label lines up its lines; a cut-off one keeps its
+      // line at the start of its box, as it always has.
+      textAlign: widget.labelWraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
+      maxLines: widget.labelWraps ? null : 1,
+      overflow: widget.labelWraps ? null : TextOverflow.ellipsis,
+    );
+
     // Flexible so a label wider than the button's constraints truncates on
     // one line with an ellipsis, or wraps when [labelWraps], instead of
     // overflowing the Row. Loose fit in a min-size Row stays legal in
@@ -405,15 +418,7 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
     final labelWidget = Flexible(
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: flush ? 0 : PregoSpacing.xxs, end: PregoSpacing.xxs),
-        child: Text(
-          widget.label ?? '',
-          style: textStyle,
-          // Only a wrapped label lines up its lines; a cut-off one keeps its
-          // line at the start of its box, as it always has.
-          textAlign: widget.labelWraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
-          maxLines: widget.labelWraps ? null : 1,
-          overflow: widget.labelWraps ? null : TextOverflow.ellipsis,
-        ),
+        child: widget.labelWraps ? _BalancedLines(child: label) : label,
       ),
     );
 
@@ -1045,5 +1050,55 @@ class const _LoadingSpinner({required final Color color, required final double s
           valueColor: AlwaysStoppedAnimation<Color>(color),
         );
     }
+  }
+}
+
+/// A label on as few lines as it needs, broken evenly instead of leaving one
+/// word alone on the last line.
+class const _BalancedLines({required super.child}) extends SingleChildRenderObjectWidget {
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBalancedLines();
+}
+
+class _RenderBalancedLines() extends RenderProxyBox {
+  /// [constraints] narrowed to the least width that needs no more lines and
+  /// breaks no word.
+  BoxConstraints _balanced({required RenderBox label, required BoxConstraints constraints}) {
+    if (!constraints.hasBoundedWidth) return constraints;
+    final height = label.getDryLayout(constraints).height;
+    if (height <= label.getDryLayout(const BoxConstraints()).height) return constraints;
+    var narrow = math.max(constraints.minWidth, label.getMinIntrinsicWidth(double.infinity));
+    var fits = constraints.maxWidth;
+    while (fits - narrow > 1) {
+      final middle = (narrow + fits) / 2;
+      if (label.getDryLayout(constraints.copyWith(maxWidth: middle)).height > height) {
+        narrow = middle;
+      } else {
+        fits = middle;
+      }
+    }
+    return constraints.copyWith(maxWidth: fits);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final label = child;
+    if (label == null) return super.computeDryLayout(constraints);
+    return label.getDryLayout(_balanced(label: label, constraints: constraints));
+  }
+
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) {
+    final label = child;
+    if (label == null) return null;
+    return label.getDryBaseline(_balanced(label: label, constraints: constraints), baseline);
+  }
+
+  @override
+  void performLayout() {
+    final label = child;
+    if (label == null) return super.performLayout();
+    label.layout(_balanced(label: label, constraints: constraints), parentUsesSize: true);
+    size = label.size;
   }
 }

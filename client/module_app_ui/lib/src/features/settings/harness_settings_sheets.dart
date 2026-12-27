@@ -853,35 +853,6 @@ String _timeoutLabel({required BuildContext context, required int minutes}) {
   return minutes <= 0 ? context.loc.harnessesNoIdleTimeout : context.loc.harnessesIdleTimeoutMinutes(minutes);
 }
 
-String _setupStatus({required BuildContext context, required PluginSetupState state}) => switch (state) {
-  PluginSetupState.notInspected => context.loc.harnessesSetupNotInspected,
-  PluginSetupState.ready => context.loc.harnessesSetupReady,
-  PluginSetupState.runtimeMissing => context.loc.harnessesSetupRuntimeMissing,
-  // The bridge offers no runtime update action; the user updates the harness.
-  PluginSetupState.runtimeOutdated => context.loc.harnessesSetupUnavailable,
-  PluginSetupState.authenticationRequired => context.loc.harnessesSetupAuthenticationRequired,
-  PluginSetupState.unavailable => context.loc.harnessesSetupUnavailable,
-  PluginSetupState.unknown => context.loc.harnessesStatusUnknown,
-};
-
-String _runtimeStatus({required BuildContext context, required PluginRuntimeState state}) => switch (state) {
-  PluginRuntimeState.disabled => context.loc.harnessesStatusDisabled,
-  PluginRuntimeState.blocked => context.loc.harnessesStatusBlocked,
-  PluginRuntimeState.dormant => context.loc.harnessesStatusDormant,
-  PluginRuntimeState.starting => context.loc.harnessesStatusStarting,
-  PluginRuntimeState.active => context.loc.harnessesStatusActive,
-  PluginRuntimeState.degraded => context.loc.harnessesStatusDegraded,
-  PluginRuntimeState.stopping => context.loc.harnessesStatusStopping,
-  PluginRuntimeState.failed => context.loc.harnessesStatusFailed,
-  PluginRuntimeState.unknown => context.loc.harnessesStatusUnknown,
-};
-
-String _workStatus({required BuildContext context, required PluginManagementWorkState state}) => switch (state) {
-  PluginManagementWorkState.idle => context.loc.harnessesWorkIdle,
-  PluginManagementWorkState.busy => context.loc.harnessesWorkBusy,
-  PluginManagementWorkState.unknown => context.loc.harnessesStatusUnknown,
-};
-
 /// Asks for the new account's optional name, then starts its sign-in, which
 /// opens the usual authentication sheet.
 Future<void> _addAccount({

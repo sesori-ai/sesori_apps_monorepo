@@ -53,9 +53,12 @@ from the app or management API, or at bridge start when Sesori manages an older 
   [Google's terms](https://antigravity.google/terms) and
   [Antigravity documentation](https://antigravity.google/docs/) before explicitly choosing Install. A configured
   `--antigravity-bin` remains authoritative and removes the managed action. In the client, the overview download icon
-  opens harness detail without issuing Install; detail presents setup guidance before its explicit installation button.
+  opens harness detail without issuing Install; detail shows Google's terms before its explicit installation button.
   See [operator setup](../ANTIGRAVITY.md).
   Artifacts are checksum-verified, and no partial binary or package is adopted.
+- Fixed requirement: installing Claude Code directly from Sesori, with Anthropic's official installer, stays in the
+  first setup and on Claude Code's settings page, on phone and desktop. Never remove it, hide it or replace it with a
+  command to copy.
 - Claude Code has no Sesori-managed copy. Install runs Anthropic's official installer unmodified on the computer
   (`https://claude.ai/install.sh` through bash, `install.ps1` through PowerShell), which verifies its own download,
   picks the current version and places `claude` in `~/.local/bin`. The bridge gives it 20 minutes, reports no size, and
@@ -119,7 +122,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   unverified pinned directory that the next install replaces.
 - A failed upgrade changes nothing: an older supported runtime stays selected and ready,
   and a harness whose only managed runtime was below the minimum stays runtime-missing
-  with its install hint. Failure detail stays in the bridge log.
+  with the hint that the bridge needs a newer runtime. Failure detail stays in the bridge log.
 - While an install runs, the management row reports it as in progress, so a client that
   connected after its progress events still shows the harness as installing with no
   Install action, and its open sessions say "<Harness> is installing…" instead of asking

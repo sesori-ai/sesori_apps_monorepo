@@ -277,7 +277,7 @@ final class const CopilotPluginDescriptor({
     }
     return PluginSetupRuntimeMissing(
       actionHint: supportsManagedInstall
-          ? "Install GitHub Copilot from Sesori, or install it locally and retry setup detection."
+          ? null
           : "Install GitHub Copilot CLI locally, authenticate with `copilot login`, then retry setup detection.",
     );
   }

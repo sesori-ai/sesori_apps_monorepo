@@ -237,9 +237,7 @@ void main() {
         stateDirectory: tempState.path,
       );
 
-      expect(result, isA<PluginSetupRuntimeMissing>());
-      expect(result.actionHint, contains("Install OpenCode from Sesori"));
-      expect(result.actionHint, isNot(contains("newer OpenCode")));
+      expect(result, const PluginSetupRuntimeMissing(actionHint: null));
     });
 
     test("reports unknown without exposing unrecognized command output", () async {

@@ -589,11 +589,12 @@ class const OpenCodePluginDescriptor({
     /// What to tell the user when no usable runtime was found and Sesori can
     /// install one: a superseded managed install needs updating, anything else
     /// needs a first install.
-    String missingRuntimeHint() {
+    String? missingRuntimeHint() {
+      if (!_supportsManagedInstall(config: config)) return "Install OpenCode locally, then retry setup detection.";
       const inventory = ManagedRuntimeInventory(manifest: manifest);
       return inventory.hasOutdatedVersion(stateDirectory: stateDirectory)
           ? "This bridge needs a newer OpenCode. Install it from Sesori to update the managed runtime."
-          : "Install OpenCode from Sesori, or install it locally and retry setup detection.";
+          : null;
     }
 
     final selection =

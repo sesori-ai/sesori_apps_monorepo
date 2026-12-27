@@ -237,7 +237,8 @@ void main() {
         stateDirectory: "/state",
       );
 
-      _expectNonReady<PluginSetupRuntimeMissing>(status);
+      // Installing from Sesori is all there is to do, so there is no hint.
+      expect(status, const PluginSetupRuntimeMissing(actionHint: null));
     });
 
     test("uses PATH presence rather than shell text to classify failures", () async {
@@ -264,7 +265,7 @@ void main() {
         stateDirectory: "/state",
       );
 
-      _expectNonReady<PluginSetupRuntimeMissing>(missing);
+      expect(missing, const PluginSetupRuntimeMissing(actionHint: null));
       _expectNonReady<PluginSetupUnknown>(ambiguous);
     });
 

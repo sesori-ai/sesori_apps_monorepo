@@ -1255,7 +1255,7 @@ void main() {
     expect(find.text("Runtime"), findsNothing);
     expect(find.text("Work"), findsNothing);
     expect(find.text("Blocked"), findsNothing);
-    expect(find.text("Busy"), findsNothing);
+    expect(find.text("Working"), findsNothing);
     expect(find.text("20 min"), findsNothing);
 
     await tester.tap(_switchFor("future-harness"));
@@ -1502,7 +1502,7 @@ void main() {
     expect(find.byKey(const Key("harness_management_default_timeout")), findsNothing);
     expect(find.text("Runtime"), findsNothing);
     expect(find.text("Work"), findsNothing);
-    expect(find.text("Idle"), findsNothing);
+    expect(find.text("Ready to use"), findsNothing);
     expect(find.text("Version"), findsOneWidget);
     expect(find.text("9.8.7"), findsOneWidget);
 
@@ -1528,8 +1528,8 @@ void main() {
     await _showDetail(tester, "future-harness");
     expect(find.text("Version"), findsOneWidget);
     expect(find.text("9.8.7"), findsOneWidget);
-    expect(find.text("Running"), findsNothing);
-    expect(find.text("Idle"), findsNWidgets(2));
+    expect(find.text("Working"), findsNothing);
+    expect(find.text("Ready to use"), findsOneWidget);
     expect(find.byKey(const Key("harness_management_restart_future-harness")), findsOneWidget);
     expect(find.byKey(const Key("harness_management_timeout_future-harness")), findsOneWidget);
     expect(find.text("20 min"), findsOneWidget);
@@ -1555,8 +1555,8 @@ void main() {
     expect(find.byKey(const Key("harness_management_restart_opencode")), findsNothing);
     expect(find.byKey(const Key("harness_management_timeout_opencode")), findsNothing);
     expect(find.byKey(const Key("harness_management_default_timeout")), findsNothing);
-    expect(find.text("Running"), findsNothing);
-    expect(find.text("Idle"), findsNWidgets(2));
+    expect(find.text("Working"), findsNothing);
+    expect(find.text("Ready to use"), findsOneWidget);
     expect(find.text("Version"), findsNothing);
 
     snapshots.add(
@@ -1621,7 +1621,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text("Running"), findsNothing);
+    expect(find.text("Working"), findsNothing);
     expect(find.text("Work"), findsNothing);
     expect(find.text("Unknown"), findsOneWidget);
   });

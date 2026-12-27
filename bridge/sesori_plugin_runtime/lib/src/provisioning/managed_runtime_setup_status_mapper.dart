@@ -42,9 +42,7 @@ final class const ManagedRuntimeSetupStatusMapper() {
           when _isUnknown(rejection: primaryRejection) || _isUnknown(rejection: managedRejection) =>
         PluginSetupUnknown(actionHint: "$name setup could not be determined. Verify the local CLI and retry."),
       ManagedRuntimeAutomaticNotSelected() => PluginSetupRuntimeMissing(
-        actionHint: supportsManagedInstall
-            ? "Install $name from Sesori, or install it locally and retry setup detection."
-            : "Install $name locally, then retry setup detection.",
+        actionHint: supportsManagedInstall ? null : "Install $name locally, then retry setup detection.",
       ),
     };
   }

@@ -52,30 +52,69 @@ bool _showOverviewStatus({required PluginManagementMetadata plugin, required Plu
       (plugin.runtimeState != PluginRuntimeState.active || plugin.workState != PluginManagementWorkState.idle);
 }
 
-String _status({
-  required BuildContext context,
+/// How a status's dot reads beside its words.
+enum _StatusTone() {
+  /// The harness can take a task now.
+  ready,
+
+  /// The harness is on a task.
+  working,
+
+  /// An installation runs.
+  installing,
+
+  /// The harness can't run until the user acts.
+  error,
+
+  /// Anything else, which the words explain.
+  neutral;
+
+  Color dotColor({required PregoColors colors}) => switch (this) {
+    _StatusTone.ready || _StatusTone.working => colors.fgSuccessPrimary,
+    _StatusTone.installing => colors.fgBrandPrimary,
+    _StatusTone.error => colors.fgErrorPrimary,
+    _StatusTone.neutral => colors.textTertiary,
+  };
+}
+
+/// The harness's status in words, with its dot's tone. Only a harness that
+/// could take a task now is ready.
+({String label, _StatusTone tone}) _status({
+  required AppLocalizations loc,
   required PluginManagementMetadata plugin,
   required PluginInstallState? install,
 }) {
-  if (install is PluginInstallInProgress) return context.loc.harnessesInstallingStatus;
-  if (plugin.setup.state == PluginSetupState.runtimeMissing) return context.loc.harnessesNotInstalled;
-  if (_isBeingChecked(plugin: plugin)) return context.loc.harnessesSetupChecking;
-  if (plugin.setup.state != PluginSetupState.ready) return _setupStatus(context: context, state: plugin.setup.state);
-  if (plugin.runtimeState == PluginRuntimeState.disabled) return context.loc.harnessesStatusDisabled;
-  return switch (plugin.runtimeState) {
-    PluginRuntimeState.active => switch (plugin.workState) {
-      PluginManagementWorkState.busy => context.loc.harnessesStatusRunning,
-      PluginManagementWorkState.idle => context.loc.harnessesStatusIdle,
-      PluginManagementWorkState.unknown => context.loc.harnessesStatusUnknown,
+  if (install is PluginInstallInProgress) {
+    return (label: loc.harnessesInstallingStatus, tone: _StatusTone.installing);
+  }
+  return switch (plugin.setup.state) {
+    PluginSetupState.runtimeMissing => (label: loc.harnessesNotInstalled, tone: _StatusTone.error),
+    PluginSetupState.notInspected => (
+      label: _isBeingChecked(plugin: plugin) ? loc.harnessesSetupChecking : loc.harnessesSetupNotInspected,
+      tone: _StatusTone.neutral,
+    ),
+    // The bridge offers no runtime update action; the user updates the harness.
+    PluginSetupState.runtimeOutdated ||
+    PluginSetupState.unavailable => (label: loc.harnessesSetupUnavailable, tone: _StatusTone.neutral),
+    // The same words as the signed-out login's row in Accounts.
+    PluginSetupState.authenticationRequired => (label: loc.harnessAccountsSignedOut, tone: _StatusTone.neutral),
+    PluginSetupState.unknown => (label: loc.harnessesStatusUnknown, tone: _StatusTone.neutral),
+    PluginSetupState.ready => switch (plugin.runtimeState) {
+      PluginRuntimeState.active => switch (plugin.workState) {
+        PluginManagementWorkState.busy => (label: loc.harnessesStatusWorking, tone: _StatusTone.working),
+        PluginManagementWorkState.idle => (label: loc.harnessesStatusReady, tone: _StatusTone.ready),
+        PluginManagementWorkState.unknown => (label: loc.harnessesStatusUnknown, tone: _StatusTone.neutral),
+      },
+      // The bridge starts a harness that isn't running as soon as a task needs it.
+      PluginRuntimeState.dormant => (label: loc.harnessesStatusReady, tone: _StatusTone.ready),
+      PluginRuntimeState.disabled => (label: loc.harnessesStatusDisabled, tone: _StatusTone.neutral),
+      PluginRuntimeState.blocked => (label: loc.harnessesStatusBlocked, tone: _StatusTone.neutral),
+      PluginRuntimeState.starting => (label: loc.harnessesStatusStarting, tone: _StatusTone.neutral),
+      PluginRuntimeState.degraded => (label: loc.harnessesStatusDegraded, tone: _StatusTone.neutral),
+      PluginRuntimeState.stopping => (label: loc.harnessesStatusStopping, tone: _StatusTone.neutral),
+      PluginRuntimeState.failed => (label: loc.harnessesStatusFailed, tone: _StatusTone.neutral),
+      PluginRuntimeState.unknown => (label: loc.harnessesStatusUnknown, tone: _StatusTone.neutral),
     },
-    PluginRuntimeState.disabled ||
-    PluginRuntimeState.blocked ||
-    PluginRuntimeState.dormant ||
-    PluginRuntimeState.starting ||
-    PluginRuntimeState.degraded ||
-    PluginRuntimeState.stopping ||
-    PluginRuntimeState.failed ||
-    PluginRuntimeState.unknown => _runtimeStatus(context: context, state: plugin.runtimeState),
   };
 }
 
@@ -93,29 +132,22 @@ class const _HarnessStatus({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final group = _group(plugin: plugin, install: install);
-    final color = install is PluginInstallInProgress
-        ? context.prego.colors.fgBrandPrimary
-        : plugin.setup.state == PluginSetupState.runtimeMissing || install is PluginInstallFailed
-        ? context.prego.colors.fgErrorPrimary
-        : group == _HarnessGroup.enabled && plugin.workState == PluginManagementWorkState.busy
-        ? context.prego.colors.fgSuccessPrimary
-        : context.prego.colors.textTertiary;
+    final (:label, :tone) = _status(loc: context.loc, plugin: plugin, install: install);
+    final color = (install is PluginInstallFailed ? _StatusTone.error : tone).dotColor(colors: context.prego.colors);
     final status = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        PregoBreathing(
+          active: tone == _StatusTone.working,
+          child: Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
         ),
         const SizedBox(width: PregoSpacing.md),
         Flexible(
-          child: Text(
-            overview && install is PluginInstallFailed
-                ? context.loc.harnessesInstallationFailed
-                : _status(context: context, plugin: plugin, install: install),
-          ),
+          child: Text(overview && install is PluginInstallFailed ? context.loc.harnessesInstallationFailed : label),
         ),
       ],
     );
