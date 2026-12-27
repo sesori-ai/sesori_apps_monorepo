@@ -455,7 +455,8 @@ class AgentToolGroup({
       AgentWorktreeRefusal.folderNotFound => "folder does not exist.",
       AgentWorktreeRefusal.folderNotDirectory => "folder is not a directory.",
       AgentWorktreeRefusal.projectless => "You work in no project; pass folder, the git repository to use.",
-      AgentWorktreeRefusal.notGitRepository => "That folder is not a git repository with at least one commit.",
+      AgentWorktreeRefusal.notGitRepository =>
+        "That folder is not a git repository with at least one commit, or git isn't installed on this computer.",
       AgentWorktreeRefusal.pathTaken =>
         "Something is already at that branch's worktree path; list_worktrees shows the worktrees you made.",
       AgentWorktreeRefusal.noBase => "The default branch could not be found; pass base.",
