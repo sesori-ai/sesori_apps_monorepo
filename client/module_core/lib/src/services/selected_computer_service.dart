@@ -70,22 +70,27 @@ class SelectedComputerService({
     await _connectionService.retarget(bridgeId: bridgeId);
   }
 
-  /// Leaves the removed computer [bridgeId] when the app still works on it.
-  /// Returns the computer to move to: the most recently seen other computer
-  /// that is online, else the most recently seen other one. When none remains,
-  /// forgets the target, so the app connects to the next computer set up, as on
-  /// a first setup. Returns `null` then, and when the app works elsewhere.
+  /// Leaves the removed computer [bridgeId]. Returns the computer to move to
+  /// when the app still works on it: the most recently seen other computer that
+  /// is online, else the most recently seen other one. `null` when the app works
+  /// elsewhere. When none remains, `null` too, and the target is forgotten, so
+  /// the app connects to the next computer set up, as on a first setup.
   /// [wasCurrent] says whether it was the current computer without being the
   /// stored target, as the list's first.
   Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async {
     // The user may have switched away from it, or to it, while the removal ran.
     final target = await targetBridgeId();
-    if (target != bridgeId && (target != null || !wasCurrent)) return null;
     final others = _registeredBridgesService.bridges.value.where((bridge) => bridge.id != bridgeId);
     if (others.isEmpty) {
+      // Any other target is gone too, except this computer's own bridge, which
+      // may have registered before the list knows it.
+      final localId = _activeBridgeLocality.localBridgeId;
+      if (localId != null && target == localId) return null;
+      forgetPick();
       await _connectionService.retarget(bridgeId: null);
       return null;
     }
+    if (target != bridgeId && (target != null || !wasCurrent)) return null;
     final online = others.where((bridge) => bridge.status == BridgeRegistrationStatus.active).firstOrNull;
     return (online ?? others.firstOrNull)?.id;
   }

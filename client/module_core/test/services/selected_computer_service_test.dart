@@ -154,8 +154,12 @@ void main() {
       verify(() => connection.retarget(bridgeId: null)).called(1);
     });
 
-    test("keeps the target when the removed computer was not it", () async {
-      expect(await replacement(bridges: const [], removed: "removed", stored: "other", wasCurrent: false), isNull);
+    test("with no computer left, keeps only this computer's own bridge as the target", () async {
+      when(() => connection.currentStatus).thenReturn(const ConnectionStatus.disconnected());
+      await build(stored: "gone", local: "local").leaveRemoved(bridgeId: "removed", wasCurrent: false);
+      verify(() => connection.retarget(bridgeId: null)).called(1);
+
+      await build(stored: "local", local: "local").leaveRemoved(bridgeId: "removed", wasCurrent: false);
       verifyNever(() => connection.retarget(bridgeId: any(named: "bridgeId")));
     });
   });
