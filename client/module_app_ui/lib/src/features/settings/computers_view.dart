@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../widgets/computer_menu.dart";
+import "../../widgets/remote_failure_view.dart";
 import "widgets/settings_window_page.dart";
 
 /// Vertical inset between the nav bar and the list.
@@ -46,6 +47,7 @@ class const ComputersView({
   @override
   Widget build(BuildContext context) {
     final state = context.watch<ComputerSwitcherCubit>().state;
+    final motion = context.isReducedMotion ? Duration.zero : PregoMotion.gentle;
     final busyId = switch (context.watch<ComputersCubit>().state) {
       ComputersRenaming(:final bridgeId) || ComputersRemoving(:final bridgeId) => bridgeId,
       ComputersIdle() || ComputersRenameFailed() || ComputersRemoveFailed() => null,
@@ -75,9 +77,14 @@ class const ComputersView({
               PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
             ),
             sliver: SliverToBoxAdapter(
-              child: state.computers.isEmpty && context.read<ComputersCubit>().hasNoComputer
-                  ? _NoComputer(onConnectComputer: onConnectComputer)
-                  : PregoGroupedRows(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The last row closes in here while what follows fades in.
+                  AnimatedOpacity(
+                    opacity: state.computers.isEmpty ? 0 : 1,
+                    duration: motion,
+                    child: PregoGroupedRows(
                       children: [
                         // A removed row closes while the rows below it rise into its
                         // place; the rows above it stay still.
@@ -103,6 +110,28 @@ class const ComputersView({
                         ),
                       ],
                     ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: motion,
+                    switchInCurve: PregoMotion.standardCurve,
+                    switchOutCurve: PregoMotion.exitCurve,
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                    child: state.computers.isNotEmpty
+                        ? const SizedBox.shrink()
+                        : switch (context.watch<ComputerListCubit>().state) {
+                            RegisteredBridgesPending() => const _LoadingComputers(),
+                            RegisteredBridgesLoaded() => _NoComputer(onConnectComputer: onConnectComputer),
+                            RegisteredBridgesLoadFailed(:final reason) => RemoteFailureView(
+                              reason: reason,
+                              title: context.loc.computersLoadFailed,
+                              retryLabel: context.loc.computersRetry,
+                              onRetry: context.read<ComputerListCubit>().retry,
+                            ),
+                          },
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -122,6 +151,20 @@ class const ComputersView({
     );
     if (replacement == null) return;
     onSwitchComputer(bridgeId: replacement, source: ComputerSwitchSource.computersPage);
+  }
+}
+
+/// Stands in for the rows until the account's computers have loaded.
+class const _LoadingComputers() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.loc.computersLoading,
+      child: const Padding(
+        padding: EdgeInsetsDirectional.only(top: PregoSpacing.x4l),
+        child: Center(child: PregoActivityIndicator(color: null)),
+      ),
+    );
   }
 }
 

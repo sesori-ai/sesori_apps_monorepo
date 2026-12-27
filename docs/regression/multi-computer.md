@@ -68,9 +68,11 @@ area documents linked below own the detail.
   dispatcher with source `computers_page`, even when the page was closed meanwhile; on desktop the Settings window
   closes first. When no other computer remains, the app forgets it: Sesori's
   home goes back to the setup page, the computer button answers that no computer is connected yet, the Computers page
-  says "No computer connected yet." (the phone adds "Connect your computer", which opens the setup page), and the next
-  computer set up on the account connects by itself, as on a first setup. A
-  computer that came online while the confirmation was open is kept. On desktop, Remove… on
+  says "No computer connected yet." (the phone adds "Connect your computer", which opens the setup page) as the last row
+  closes, and the next computer set up on the account connects by itself, as on a first setup. A
+  computer that came online while the confirmation was open is kept. Until the account's list has arrived the page
+  shows a spinner, and after a failed first load "Couldn't load your computers" with Retry, never that there is no
+  computer. On desktop, Remove… on
   "This computer" removes nothing: a dialog explains that the computer in use can't be removed and that turning off
   its bridge makes it unreachable from every device, this one included, with "Turn off bridge" (the bridge's own
   off control, hidden while the bridge is off or stopping) above Close.

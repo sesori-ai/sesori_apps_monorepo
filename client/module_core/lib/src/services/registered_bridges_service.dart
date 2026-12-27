@@ -7,11 +7,13 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../errors/api_error_remote_failure_x.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
 import "../repositories/bridge_repository.dart";
 import "../repositories/models/analytics_delivery_result.dart";
 import "../repositories/registered_bridges_store.dart";
+import "models/registered_bridges_load.dart";
 import "product_analytics_service.dart";
 
 /// Reactive owner of the "this account has at least one registered bridge"
@@ -82,6 +84,10 @@ class RegisteredBridgesService({
   /// connection, so [getRegisteredBridges] can answer without the network.
   bool _bridgesCurrent = false;
 
+  final BehaviorSubject<RegisteredBridgesLoad> _load = BehaviorSubject<RegisteredBridgesLoad>.seeded(
+    const RegisteredBridgesPending(),
+  );
+
   /// The latest presence notice per bridge id on the live connection. It wins
   /// over every fetched list, because the relay reports a change to the auth
   /// server asynchronously: a fetch that started before a notice, or the
@@ -136,6 +142,10 @@ class RegisteredBridgesService({
   /// successful fetch; starts empty and returns to empty on logout.
   ValueStream<List<BridgeSummary>> get bridges => _bridges.stream;
 
+  /// Whether [bridges] is the auth server's answer yet. A later refetch that
+  /// fails keeps the last list, so it stays loaded.
+  ValueStream<RegisteredBridgesLoad> get load => _load.stream;
+
   /// Resolves whether the account has any registered bridge, latching a positive
   /// answer for the rest of the run. Concurrent calls are coalesced into a
   /// single resolution.
@@ -183,6 +193,7 @@ class RegisteredBridgesService({
   Future<List<BridgeSummary>> _fetchRegisteredBridges() async {
     final generation = _authGeneration;
     final mutationGeneration = _mutationGeneration;
+    if (_load.value is RegisteredBridgesLoadFailed) _emitLoad(load: const RegisteredBridgesPending());
     try {
       final response = await _bridgeRepository.getRegisteredBridges();
       // A logout during the in-flight request retires this result: the account
@@ -194,6 +205,7 @@ class RegisteredBridgesService({
           if (mutationGeneration != _mutationGeneration) return _bridges.value;
           if (data.isEmpty) {
             _emitBridges(bridges: const []);
+            _emitLoad(load: const RegisteredBridgesLoaded());
             return const [];
           }
           // Latch the positive answer so future transitions skip the network.
@@ -206,13 +218,16 @@ class RegisteredBridgesService({
           final sorted = _withPresence(bridges: _sortedByRecency(bridges: data));
           _bridgesCurrent = true;
           _emitBridges(bridges: sorted);
+          _emitLoad(load: const RegisteredBridgesLoaded());
           return sorted;
         case ErrorResponse(:final error):
           logw("Failed to fetch registered bridges: ${error.toString()}");
+          _emitLoadFailed(reason: error.remoteFailureReason);
           return const [];
       }
     } on Object catch (error, stackTrace) {
       logw("Failed to fetch registered bridges (unexpected error)", error, stackTrace);
+      if (generation == _authGeneration) _emitLoadFailed(reason: RemoteFailureReason.unknown);
       return const [];
     }
   }
@@ -393,7 +408,16 @@ class RegisteredBridgesService({
     if (!_bridges.isClosed) _bridges.add(bridges);
   }
 
+  void _emitLoad({required RegisteredBridgesLoad load}) {
+    if (!_load.isClosed) _load.add(load);
+  }
+
+  void _emitLoadFailed({required RemoteFailureReason reason}) {
+    if (_load.value is! RegisteredBridgesLoaded) _emitLoad(load: RegisteredBridgesLoadFailed(reason: reason));
+  }
+
   void _reset() {
+    _emitLoad(load: const RegisteredBridgesPending());
     _bridgesCurrent = false;
     _presence.clear();
     if (_bridges.value.isNotEmpty) _emitBridges(bridges: const []);
@@ -410,5 +434,6 @@ class RegisteredBridgesService({
     _presenceSubscription = null;
     await _isRegistered.close();
     await _bridges.close();
+    await _load.close();
   }
 }

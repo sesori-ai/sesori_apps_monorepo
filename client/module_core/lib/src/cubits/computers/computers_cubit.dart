@@ -19,11 +19,6 @@ class ComputersCubit({
 }) extends Cubit<ComputersState> {
   this : super(const ComputersIdle());
 
-  /// Whether the account has no computer, as far as is known. An empty list
-  /// alone also stands for one that could not be loaded.
-  bool get hasNoComputer =>
-      _registeredBridgesService.bridges.value.isEmpty && !_registeredBridgesService.isRegistered.value;
-
   /// Names [computer] [name]. A blank name, or its hostname, clears its
   /// nickname so the hostname names it again; an unchanged name sends nothing.
   Future<void> rename({required BridgeSummary computer, required String name}) async {

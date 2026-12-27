@@ -423,6 +423,9 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
           ),
         ),
         BlocProvider(
+          create: (_) => ComputerListCubit(registeredBridgesService: getIt<RegisteredBridgesService>()),
+        ),
+        BlocProvider(
           create: (_) => ComputersCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
             selectedComputerService: getIt<SelectedComputerService>(),

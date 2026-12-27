@@ -521,6 +521,18 @@
   "@computersTitle": {
     "description": "Title of the page that lists every computer on the account, opened from 'Manage computers…'."
   },
+  "computersLoading": "Loading your computers",
+  "@computersLoading": {
+    "description": "Screen-reader label of the spinner on the Computers page"
+  },
+  "computersLoadFailed": "Couldn't load your computers",
+  "@computersLoadFailed": {
+    "description": "Title on the Computers page when the list could not be loaded; the reason and a retry button follow"
+  },
+  "computersRetry": "Retry",
+  "@computersRetry": {
+    "description": "Button that loads the Computers page's list again"
+  },
   "computersEmpty": "No computer connected yet.",
   "@computersEmpty": {
     "description": "Shown on the Computers page when the account has no computer, for example after the only one was removed."

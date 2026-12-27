@@ -988,6 +988,24 @@ abstract class AppLocalizations {
   /// **'Computers'**
   String get computersTitle;
 
+  /// Screen-reader label of the spinner on the Computers page
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your computers'**
+  String get computersLoading;
+
+  /// Title on the Computers page when the list could not be loaded; the reason and a retry button follow
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your computers'**
+  String get computersLoadFailed;
+
+  /// Button that loads the Computers page's list again
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get computersRetry;
+
   /// Shown on the Computers page when the account has no computer, for example after the only one was removed.
   ///
   /// In en, this message translates to:
