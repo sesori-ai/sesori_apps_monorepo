@@ -99,7 +99,7 @@ void main() {
       isA<PluginSetupRuntimeMissing>().having(
         (status) => status.actionHint,
         "hint",
-        "Install Runtime from Sesori, or install it locally and retry setup detection.",
+        isNull,
       ),
     );
     expect(

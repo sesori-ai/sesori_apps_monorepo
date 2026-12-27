@@ -241,7 +241,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
         }
         return PluginSetupRuntimeMissing(
           actionHint: _supportsManagedInstall(config: config)
-              ? "Install the Sesori DeepSeek adapter from Sesori, or install it locally and retry setup detection."
+              ? null
               : "Install the Sesori DeepSeek adapter locally, then retry setup detection.",
         );
     }

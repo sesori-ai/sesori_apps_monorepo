@@ -654,9 +654,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   joined, and an emptied section closes with its last row rather than disappearing under it;
   reduced motion keeps the same result without the transition.
 - Harness names and the separate download target open details without starting installation;
-  detail installs only from its "Install ‹harness›" button. A not-installed harness that Sesori can
-  install shows no hint about installing it by hand; a hint stays where Sesori can't install the
-  harness, or when it links to terms to read first (Antigravity). Switches send
+  detail installs only from its "Install ‹harness›" button. The page shows any setup hint the
+  bridge sends, without reading its text. The harness's plugin sends none when it isn't installed and
+  Sesori's own install is all there is to do; it sends one where Sesori can't install the harness, or
+  when there is more to know first (Antigravity's terms, a bridge that needs a newer runtime). Switches send
   actual enable/disable intent and retain the bridge's
   known enabled preference while blocked by setup or another operation; unknown runtime
   has no inferred switch. A harness whose runtime is not installed shows its switch off and

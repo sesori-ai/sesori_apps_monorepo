@@ -61,6 +61,9 @@ final class const _VersionedPluginSetupReady({@override required final String ru
 }
 
 /// No usable backend runtime was found.
+///
+/// [actionHint] is null when Sesori's own install is all there is to do, since
+/// apps show every hint they get next to that install.
 final class const PluginSetupRuntimeMissing({@override required final String? actionHint}) extends PluginSetupStatus {
   this : assert(actionHint != "", "PluginSetupRuntimeMissing.actionHint must not be empty");
 

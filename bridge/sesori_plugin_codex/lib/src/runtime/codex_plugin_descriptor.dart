@@ -459,10 +459,11 @@ class const CodexPluginDescriptor({
     const manifest = CodexRuntimeManifest();
     const inventory = ManagedRuntimeInventory(manifest: manifest);
 
-    String missingRuntimeHint() {
+    String? missingRuntimeHint() {
+      if (!_supportsManagedInstall(config: config)) return "Install Codex locally, then retry setup detection.";
       return inventory.hasOutdatedVersion(stateDirectory: stateDirectory)
           ? "This bridge needs a newer Codex. Install it from Sesori to update the managed runtime."
-          : "Install Codex from Sesori, or install it locally and retry setup detection.";
+          : null;
     }
 
     final selection = await _selectRuntime(

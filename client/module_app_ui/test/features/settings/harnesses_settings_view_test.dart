@@ -1059,34 +1059,33 @@ void main() {
     expect(find.byType(PregoBottomSheet), findsNothing);
   });
 
-  testWidgets("a setup hint shows only where Sesori can't install, or when it links to terms", (tester) async {
+  testWidgets("a missing harness shows its install and any hint its plugin gives", (tester) async {
     phone(tester: tester);
-    const hint = "Install the harness locally.";
-    const terms = "Review the terms (https://example.test/terms), then install from Sesori.";
+    const hint = "Review the provider's terms, then install from Sesori.";
     final missing = _plugin(
       id: "missing",
       runtime: PluginRuntimeState.blocked,
       setup: PluginSetupState.runtimeMissing,
-    ).copyWith(actionHint: hint);
+    ).copyWith(actionHint: null);
     publish(plugins: [missing]);
     await tester.pumpWidget(app(detailId: "missing"));
     await tester.pumpAndSettle();
-    expect(find.text(hint), findsNothing);
+    expect(find.byKey(const Key("harness_management_action_hint_missing")), findsNothing);
     // The button is the card's only "Install …"; no title repeats it.
     final install = find.text("Install ${missing.setup.displayName}");
     expect(install, findsOneWidget);
     expect(find.text("Install this harness on your connected computer to use it in Sesori."), findsOneWidget);
     verifyNever(() => service.command(pluginId: "missing", request: const PluginLifecycleCommandRequest.install()));
 
-    publish(plugins: [missing.copyWith(actionHint: terms)]);
+    publish(plugins: [missing.copyWith(actionHint: hint)]);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
-    expect(find.text(terms), findsOneWidget);
+    expect(find.text(hint), findsOneWidget);
     expect(install, findsOneWidget);
 
     publish(
       plugins: [
-        missing.copyWith(managementCapabilities: {PluginManagementCapability.lifecycle}),
+        missing.copyWith(actionHint: hint, managementCapabilities: {PluginManagementCapability.lifecycle}),
       ],
     );
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

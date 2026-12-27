@@ -1638,7 +1638,13 @@ class PluginLifecycleService({
       },
       mcpScopes: {for (final scope in plugin.mcpScopes) _mapMcpScope(scope: scope)},
       // The user has nothing to do while the check runs.
-      actionHint: _isBeingChecked(snapshot) ? null : setup.actionHint ?? _managementActionHint(snapshot.state),
+      actionHint: _isBeingChecked(snapshot)
+          ? null
+          // A missing runtime without a hint needs only Sesori's own install,
+          // which the bridge console says nothing about.
+          : setup.state == PluginSetupState.runtimeMissing
+          ? setup.actionHint
+          : setup.actionHint ?? _managementActionHint(snapshot.state),
       failureReason: _failureReason(snapshot: snapshot),
       accounts: _accountsByPluginId[plugin.id] ?? const [],
       computerAccountEmail: _computerAccountEmails[plugin.id],

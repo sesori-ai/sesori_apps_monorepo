@@ -122,7 +122,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   unverified pinned directory that the next install replaces.
 - A failed upgrade changes nothing: an older supported runtime stays selected and ready,
   and a harness whose only managed runtime was below the minimum stays runtime-missing
-  with its install hint. Failure detail stays in the bridge log.
+  with the hint that the bridge needs a newer runtime. Failure detail stays in the bridge log.
 - While an install runs, the management row reports it as in progress, so a client that
   connected after its progress events still shows the harness as installing with no
   Install action, and its open sessions say "<Harness> is installing…" instead of asking

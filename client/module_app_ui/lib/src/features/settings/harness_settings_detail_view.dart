@@ -197,18 +197,10 @@ class const _HarnessControlCard({
     final controlHold = busyHold ?? (authenticationForThisHarness ? _HarnessHold.signInOpen : null);
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
-    // Nor is there a hint to do by hand what this page offers itself: the
-    // sign-in in Accounts, or the installation below.
+    // Nor is there a hint to sign in by hand where the Accounts section offers
+    // the sign-in itself.
     final signsInHere = supportsAuthentication && plugin.setup.state == PluginSetupState.authenticationRequired;
-    final installsHere = showInstall && plugin.setup.state == PluginSetupState.runtimeMissing;
-    final setupHint = plugin.actionHint ?? plugin.setup.actionHint;
-    // Terms to read before installing stay above the install button. Only a
-    // hint that links to them has them.
-    final actionHint = switch (setupHint) {
-      null => null,
-      final hint when installsHere => hint.contains("https://") ? hint : null,
-      final hint => failureReason != null || signsInHere ? null : hint,
-    };
+    final actionHint = failureReason != null || signsInHere ? null : plugin.actionHint ?? plugin.setup.actionHint;
     // The service reports an install as in-flight from the moment its command
     // is issued until the bridge's terminal event, so this covers the window
     // before the first progress event without borrowing the generic action
