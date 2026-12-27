@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -10,6 +11,7 @@ import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 class _Launcher() extends Mock implements UrlLauncher;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final settings = Uri.parse("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
   late _Launcher launcher;
   setUp(() {
@@ -35,6 +37,39 @@ void main() {
     when(() => launcher.launch(settings)).thenAnswer((_) async => false);
     await expectLater(permission.openSystemSettings(), throwsStateError);
   });
+
+  for (final isMacOS in [true, false]) {
+    test("the guide reaches the runner only on macOS: $isMacOS", () async {
+      final calls = <MethodCall>[];
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(IoFileAccessPermission.guideChannel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(IoFileAccessPermission.guideChannel, null));
+      final permission = IoFileAccessPermission.forTesting(
+        urlLauncher: launcher,
+        isMacOS: isMacOS,
+        operatingSystemVersion: "Version 27.3.1 (Build 26C91)",
+        probe: ({required filePath}) async {},
+      );
+      await permission.showGuide(guide: (title: "title", steps: ["open", "drag"], dragAfter: 1));
+      await permission.hideGuide();
+      expect(calls, [
+        if (isMacOS) ...[
+          isMethodCall(
+            "show",
+            arguments: {
+              "title": "title",
+              "steps": ["open", "drag"],
+              "dragAfter": 1,
+            },
+          ),
+          isMethodCall("hide", arguments: null),
+        ],
+      ]);
+    });
+  }
 
   for (final code in [1, 13, 2, 5]) {
     test("errno $code distinguishes denied from indeterminate access", () async {

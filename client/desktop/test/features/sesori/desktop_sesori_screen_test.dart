@@ -77,7 +77,10 @@ void main() {
     ),
   );
 
-  setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
+  setUpAll(() {
+    registerFallbackValue(const DesktopSidePanelLayout());
+    registerFallbackValue((title: "", steps: <String>[], dragAfter: 0));
+  });
 
   /// Whether Sesori's opening is done on this device: a return visit.
   var openingDone = true;
@@ -545,7 +548,7 @@ void main() {
       tester,
     ) async {
       accessIs(access: FileAccessState.denied);
-      when(fileAccess.openSystemSettingsAndWait).thenAnswer((_) async {});
+      when(() => fileAccess.openSystemSettingsAndWait(guide: any(named: "guide"))).thenAnswer((_) async {});
       viewThisComputer();
       await showFirstRun(
         tester,
@@ -560,7 +563,13 @@ void main() {
       await tester.ensureVisible(open);
       await tester.pumpAndSettle();
       await tester.tap(open);
-      verify(fileAccess.openSystemSettingsAndWait).called(1);
+      final guide =
+          verify(
+                () => fileAccess.openSystemSettingsAndWait(guide: captureAny(named: "guide")),
+              ).captured.single
+              as FullDiskAccessGuide;
+      expect(guide.steps, hasLength(4));
+      expect(guide.steps[guide.dragAfter], "Drag Sesori into the window that opens, then press Add.");
       final notNow = find.byKey(const Key("desktop-file-access-setup-not-now"));
       await tester.ensureVisible(notNow);
       await tester.pumpAndSettle();

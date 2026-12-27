@@ -155,6 +155,7 @@ void main() {
     }
     await font.load();
     registerFallbackValue(AppearanceMode.system);
+    registerFallbackValue((title: "", steps: <String>[], dragAfter: 0));
     registerFallbackValue(RouteStack(paths: const []));
     registerFallbackValue(ChatInputMode.voiceFirst);
     registerFallbackValue(DesktopTextSize.standard);
@@ -209,7 +210,7 @@ void main() {
       const Stream<FileAccessState>.empty(),
       initialState: FileAccessState.unsupported,
     );
-    when(fileAccess.openSystemSettings).thenAnswer((_) async {});
+    when(() => fileAccess.openSystemSettings(guide: any(named: "guide"))).thenAnswer((_) async {});
     authGateCubit = _MockAuthGateCubit();
     whenListen(
       authGateCubit,
@@ -703,7 +704,16 @@ void main() {
         await Scrollable.ensureVisible(tester.element(title), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(title);
-        verify(fileAccess.openSystemSettings).called(1);
+        final guide =
+            verify(
+                  () => fileAccess.openSystemSettings(guide: captureAny(named: "guide")),
+                ).captured.single
+                as FullDiskAccessGuide;
+        expect(guide.steps, [
+          "Open Full Disk Access.",
+          "Drag Sesori into the list.",
+          "Turn it on. macOS may ask for your password.",
+        ]);
         final accessOff = switch (access) {
           FileAccessState.denied || FileAccessState.waiting || FileAccessState.dismissed => true,
           FileAccessState.unknown ||

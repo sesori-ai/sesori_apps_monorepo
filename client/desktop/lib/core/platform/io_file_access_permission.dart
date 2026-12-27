@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "package:flutter/foundation.dart" show visibleForTesting;
+import "package:flutter/services.dart";
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
@@ -33,6 +34,10 @@ class IoFileAccessPermission.forTesting({
   @visibleForTesting
   static const protectedFilePath = "/Library/Application Support/com.apple.TCC/TCC.db";
 
+  /// The runner's panel beside System Settings; see `FullDiskAccessGuide.swift`.
+  @visibleForTesting
+  static const guideChannel = MethodChannel("sesori/full_disk_access_guide");
+
   @override
   late final FullDiskAccessSteps steps = FullDiskAccessSteps.forMacOSVersion(
     operatingSystemVersion: _operatingSystemVersion,
@@ -58,6 +63,21 @@ class IoFileAccessPermission.forTesting({
       Uri.parse("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"),
     );
     if (!opened) throw StateError("Could not open macOS Full Disk Access settings");
+  }
+
+  @override
+  Future<void> showGuide({required FullDiskAccessGuide guide}) async {
+    if (!_isMacOS) return;
+    await guideChannel.invokeMethod<void>("show", {
+      "title": guide.title,
+      "steps": guide.steps,
+      "dragAfter": guide.dragAfter,
+    });
+  }
+
+  @override
+  Future<void> hideGuide() async {
+    if (_isMacOS) await guideChannel.invokeMethod<void>("hide");
   }
 
   static Future<void> _openProtectedFile({required String filePath}) async {

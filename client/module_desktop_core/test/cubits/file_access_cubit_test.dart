@@ -8,6 +8,8 @@ import "package:test/test.dart";
 class _Permission() extends Mock implements FileAccessPermission;
 class _Window() extends Mock implements WindowHost;
 
+const FullDiskAccessGuide _guide = (title: "title", steps: ["open", "drag"], dragAfter: 1);
+
 void main() {
   late _Permission permission;
   late _Window window;
@@ -22,6 +24,8 @@ void main() {
     status = FileAccessStatus.denied;
     when(permission.check).thenAnswer((_) async => status);
     when(permission.openSystemSettings).thenAnswer((_) async {});
+    when(() => permission.showGuide(guide: _guide)).thenAnswer((_) async {});
+    when(permission.hideGuide).thenAnswer((_) async {});
     when(() => window.states).thenAnswer((_) => focus.stream);
     cubit = FileAccessCubit(permission: permission, windowHost: window);
   });
@@ -34,7 +38,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(cubit.state.showPrompt, isTrue);
     cubit.dismiss();
-    await cubit.openSystemSettings();
+    await cubit.openSystemSettings(guide: _guide);
     focus.add(WindowHostState.unfocused);
     focus.add(WindowHostState.focused);
     await Future<void>.delayed(Duration.zero);
@@ -94,7 +98,7 @@ void main() {
             checks++;
             return status;
           });
-          unawaited(cubit.openSystemSettingsAndWait());
+          unawaited(cubit.openSystemSettingsAndWait(guide: _guide));
           async.flushMicrotasks();
           expect(cubit.state, FileAccessState.waiting);
           verify(permission.openSystemSettings).called(1);
@@ -140,7 +144,7 @@ void main() {
 
     test("a second press keeps one check going", () {
       waiting((async, cubit, checks) {
-        unawaited(cubit.openSystemSettingsAndWait());
+        unawaited(cubit.openSystemSettingsAndWait(guide: _guide));
         async.elapse(FileAccessCubit.waitingCheckInterval);
         expect(checks(), 1);
       });
@@ -158,7 +162,7 @@ void main() {
     test("nothing is checked again before it, nor from the docked card's button", () {
       fakeAsync((async) {
         final cubit = FileAccessCubit(permission: permission, windowHost: window);
-        unawaited(cubit.openSystemSettings());
+        unawaited(cubit.openSystemSettings(guide: _guide));
         async.elapse(const Duration(minutes: 1));
         expect(cubit.state, FileAccessState.denied);
         expect(async.periodicTimerCount, 0);
@@ -230,12 +234,27 @@ void main() {
     expect(cubit.state, FileAccessState.denied);
   });
 
+  test("the guide shows beside System Settings and goes when access arrives or Not now is picked", () async {
+    await cubit.openSystemSettings(guide: _guide);
+    verifyInOrder([permission.openSystemSettings, () => permission.showGuide(guide: _guide)]);
+    verifyNever(permission.hideGuide);
+    cubit.dismiss();
+    verify(permission.hideGuide).called(1);
+
+    status = FileAccessStatus.granted;
+    await cubit.refresh();
+    verify(permission.hideGuide).called(1);
+    await cubit.openSystemSettings(guide: _guide);
+    verifyNever(() => permission.showGuide(guide: _guide));
+  });
+
   test("a failed probe and a failed settings launch leave it unknown", () async {
     when(permission.check).thenThrow(StateError("probe"));
     await cubit.refresh();
     expect(cubit.state, FileAccessState.unknown);
     when(permission.openSystemSettings).thenThrow(StateError("launcher"));
-    await cubit.openSystemSettings();
+    await cubit.openSystemSettings(guide: _guide);
     expect(cubit.state, FileAccessState.unknown);
+    verifyNever(() => permission.showGuide(guide: _guide));
   });
 }

@@ -42,7 +42,10 @@ class const DesktopFileAccessCard({super.key, required final bool shown}) extend
               Wrap(
                 spacing: PregoSpacing.sm,
                 children: [
-                  TextButton(onPressed: cubit.openSystemSettings, child: Text(loc.desktopFileAccessOpenSettings)),
+                  TextButton(
+                    onPressed: () => cubit.openSystemSettings(guide: loc.desktopFileAccessGuide(steps: cubit.steps)),
+                    child: Text(loc.desktopFileAccessOpenSettings),
+                  ),
                   TextButton(
                     onPressed: cubit.dismiss,
                     style: TextButton.styleFrom(foregroundColor: context.prego.colors.textSecondary),

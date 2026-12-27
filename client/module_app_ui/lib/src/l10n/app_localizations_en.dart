@@ -100,6 +100,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFileAccessSetupGrantedBody => 'Agents won\'t stop for folder prompts any more.';
 
   @override
+  String get desktopFileAccessGuideTitle => 'Give Sesori Full Disk Access';
+
+  @override
+  String get desktopFileAccessGuideOpenAndAdd => 'Open Full Disk Access and press +.';
+
+  @override
+  String get desktopFileAccessGuideDragToWindow => 'Drag Sesori into the window that opens, then press Add.';
+
+  @override
+  String get desktopFileAccessGuideBypass =>
+      'Choose “Bypass System Protections” and confirm each item. The red warning is macOS\'s normal one.';
+
+  @override
+  String get desktopFileAccessGuideTurnOnWithPassword => 'Turn on Full Disk Access and enter your password.';
+
+  @override
+  String get desktopFileAccessGuideOpen => 'Open Full Disk Access.';
+
+  @override
+  String get desktopFileAccessGuideDragToList => 'Drag Sesori into the list.';
+
+  @override
+  String get desktopFileAccessGuideTurnOn => 'Turn it on. macOS may ask for your password.';
+
+  @override
   String desktopShortcutHint(String label, String shortcut) {
     return '$label ($shortcut)';
   }

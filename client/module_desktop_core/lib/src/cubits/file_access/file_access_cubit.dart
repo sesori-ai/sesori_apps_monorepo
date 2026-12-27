@@ -44,6 +44,7 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
       status = FileAccessStatus.unknown;
     }
     if (isClosed || generation != _checkGeneration) return;
+    if (status == FileAccessStatus.granted) unawaited(permission.hideGuide());
     final previous = state;
     final next = switch (status) {
       FileAccessStatus.unknown => FileAccessState.unknown,
@@ -67,19 +68,20 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
   void dismiss() {
     _waitingChecks?.cancel();
     _dismissed = true;
+    unawaited(permission.hideGuide());
     if (state.showPrompt) emit(FileAccessState.dismissed);
   }
 
   /// Opens System Settings from the first setup's screen, which then waits for
   /// access until it is on, the user picks Not now, or [stopWaiting].
-  Future<void> openSystemSettingsAndWait() async {
+  Future<void> openSystemSettingsAndWait({required FullDiskAccessGuide guide}) async {
     _waitingChecks?.cancel();
     // An exception to "never poll" the owner asked for: macOS does not tell an
     // app that its access changed, and the setup has to move on while System
     // Settings, not Sesori, has the focus.
     _waitingChecks = Timer.periodic(waitingCheckInterval, (_) => unawaited(refresh()));
     emit(FileAccessState.waiting);
-    await openSystemSettings();
+    await openSystemSettings(guide: guide);
   }
 
   /// Ends the wait once the screen that shows it is gone.
@@ -88,9 +90,11 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
     if (!isClosed && state == FileAccessState.waiting) emit(FileAccessState.denied);
   }
 
-  Future<void> openSystemSettings() async {
+  /// Opens System Settings, with [guide] beside it while access is not on.
+  Future<void> openSystemSettings({required FullDiskAccessGuide guide}) async {
     try {
       await permission.openSystemSettings();
+      if (state != FileAccessState.granted) await permission.showGuide(guide: guide);
     } on Object catch (error, stackTrace) {
       logw("Failed to open desktop file-access settings", error, stackTrace);
     }

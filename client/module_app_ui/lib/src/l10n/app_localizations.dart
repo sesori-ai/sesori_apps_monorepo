@@ -256,6 +256,54 @@ abstract class AppLocalizations {
   /// **'Agents won\'t stop for folder prompts any more.'**
   String get desktopFileAccessSetupGrantedBody;
 
+  /// Title of the small panel beside macOS System Settings that shows how to turn on Full Disk Access.
+  ///
+  /// In en, this message translates to:
+  /// **'Give Sesori Full Disk Access'**
+  String get desktopFileAccessGuideTitle;
+
+  /// First step in the panel beside System Settings, on macOS 27.3 and later.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Full Disk Access and press +.'**
+  String get desktopFileAccessGuideOpenAndAdd;
+
+  /// Second step in the panel on macOS 27.3 and later; Sesori's icon to drag sits under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag Sesori into the window that opens, then press Add.'**
+  String get desktopFileAccessGuideDragToWindow;
+
+  /// Third step in the panel on macOS 27.3 and later. The quoted text is macOS's own label.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Bypass System Protections” and confirm each item. The red warning is macOS\'s normal one.'**
+  String get desktopFileAccessGuideBypass;
+
+  /// Last step in the panel on macOS 27.3 and later.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Full Disk Access and enter your password.'**
+  String get desktopFileAccessGuideTurnOnWithPassword;
+
+  /// First step in the panel beside System Settings, before macOS 27.3.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Full Disk Access.'**
+  String get desktopFileAccessGuideOpen;
+
+  /// Second step in the panel before macOS 27.3; Sesori's icon to drag sits under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag Sesori into the list.'**
+  String get desktopFileAccessGuideDragToList;
+
+  /// Last step in the panel before macOS 27.3.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on. macOS may ask for your password.'**
+  String get desktopFileAccessGuideTurnOn;
+
   /// Desktop control tooltip with its available platform-specific keyboard shortcut.
   ///
   /// In en, this message translates to:

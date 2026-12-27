@@ -847,7 +847,8 @@ class const _DesktopBridgeSettingsPage({
                             message: loc.desktopFileAccessOpenSettings,
                             child: const Icon(TablerRegular.external_link),
                           ),
-                          onTap: access.openSystemSettings,
+                          onTap: () =>
+                              access.openSystemSettings(guide: loc.desktopFileAccessGuide(steps: access.steps)),
                         ),
                       PregoGroupedRow(
                         iconDot: null,

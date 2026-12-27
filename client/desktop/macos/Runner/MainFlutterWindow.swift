@@ -22,6 +22,7 @@ class MainFlutterWindow: NSWindow {
     ApplicationTermination.shared.attach(messenger: messenger)
     SparkleUpdater.shared.attach(messenger: messenger)
     MenuBarAppearance.shared.attach(messenger: messenger)
+    FullDiskAccessGuide.shared.attach(messenger: messenger)
     DesktopFirebaseAnalyticsChannel.attach(messenger: messenger)
     DesktopCrashlyticsChannel.attach(messenger: messenger)
     appMenuChannel = FlutterMethodChannel(name: "sesori/app_menu", binaryMessenger: messenger)

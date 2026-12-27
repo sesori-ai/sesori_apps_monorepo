@@ -32,6 +32,7 @@
 		5E5A2C052F00A00100D1A001 /* ApplicationTermination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2C042F00A00100D1A001 /* ApplicationTermination.swift */; };
 		5E5A2C072F00A00100D1A001 /* SparkleUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2C062F00A00100D1A001 /* SparkleUpdater.swift */; };
 		5E5A2C092F00A00100D1A001 /* MenuBarAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2C082F00A00100D1A001 /* MenuBarAppearance.swift */; };
+		5E5A2C0B2F00A00100D1A001 /* FullDiskAccessGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2C0A2F00A00100D1A001 /* FullDiskAccessGuide.swift */; };
 		5E5A2D012F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2D022F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift */; };
 		5E5A2D032F00A00100D1A001 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5E5A2D042F00A00100D1A001 /* FirebaseAnalytics */; };
 		5E5A2D052F00A00100D1A001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E5A2D062F00A00100D1A001 /* FirebaseCore */; };
@@ -86,6 +87,7 @@
 		5E5A2C042F00A00100D1A001 /* ApplicationTermination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationTermination.swift; sourceTree = "<group>"; };
 		5E5A2C062F00A00100D1A001 /* SparkleUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleUpdater.swift; sourceTree = "<group>"; };
 		5E5A2C082F00A00100D1A001 /* MenuBarAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAppearance.swift; sourceTree = "<group>"; };
+		5E5A2C0A2F00A00100D1A001 /* FullDiskAccessGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullDiskAccessGuide.swift; sourceTree = "<group>"; };
 		5E5A2D022F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFirebaseAnalyticsChannel.swift; sourceTree = "<group>"; };
 		5E5A2D092F00A00100D1A001 /* DesktopFirebase-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DesktopFirebase-Info.plist"; sourceTree = "<group>"; };
 		5E5A2D0B2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopCrashlyticsChannel.swift; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				5E5A2C042F00A00100D1A001 /* ApplicationTermination.swift */,
 				5E5A2C062F00A00100D1A001 /* SparkleUpdater.swift */,
 				5E5A2C082F00A00100D1A001 /* MenuBarAppearance.swift */,
+				5E5A2C0A2F00A00100D1A001 /* FullDiskAccessGuide.swift */,
 				5E5A2D022F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift */,
 				5E5A2D0B2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift */,
 				5E5A2D0F2F00A00100D1A001 /* DesktopFirebaseApp.swift */,
@@ -399,6 +402,7 @@
 				5E5A2C052F00A00100D1A001 /* ApplicationTermination.swift in Sources */,
 				5E5A2C072F00A00100D1A001 /* SparkleUpdater.swift in Sources */,
 				5E5A2C092F00A00100D1A001 /* MenuBarAppearance.swift in Sources */,
+				5E5A2C0B2F00A00100D1A001 /* FullDiskAccessGuide.swift in Sources */,
 				5E5A2D012F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift in Sources */,
 				5E5A2D0A2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift in Sources */,
 				5E5A2D0E2F00A00100D1A001 /* DesktopFirebaseApp.swift in Sources */,
