@@ -4,6 +4,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "../../core/di/injection.dart";
+import "../../core/widgets/desktop_transcript_width.dart";
 
 /// Sesori's chat on desktop, with its opening until the user acts there.
 class const DesktopSesoriChatOpening({super.key, required final String sessionId, required final Widget child})
@@ -11,6 +12,6 @@ class const DesktopSesoriChatOpening({super.key, required final String sessionId
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => SesoriOpeningCubit(repository: getIt<SesoriOpeningRepository>(), sessionId: sessionId),
-    child: SesoriOpening(sessionId: sessionId, child: child),
+    child: SesoriOpening(sessionId: sessionId, transcriptWidth: desktopTranscriptWidth, child: child),
   );
 }

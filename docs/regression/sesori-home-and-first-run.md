@@ -184,7 +184,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - A new orchestrator chat opens calmly (`SesoriOpening`): Sesori's ring sits centred (80 pt) above its first lines,
   only harness dividers and Sesori's own text show, and the lines arrive one at a time (lines already there when the
   opening shows are paced `PregoMotion.gentle` apart; under reduced motion each fades in over 300 ms with no lift).
-  The lines are selectable. An error in the first turn shows the normal transcript.
+  The lines are selectable and keep to the transcript's column in a wide desktop window. An error in the first turn
+  shows the normal transcript.
 - The ring speaks while Sesori's text streams: glow and colour only (a travelling sweep, a shimmer, colours azure →
   cyan → violet), never a change of shape or line width. Every streamed text part restarts a 500 ms hold, so short
   pauses never interrupt it; a chat that leaves mid-hold stops it. The docked ring speaks the same way. Light mode
