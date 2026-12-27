@@ -2571,6 +2571,124 @@ void main() {
       await subscription.cancel();
     });
 
+    group("a reply a Stop cuts off", () {
+      late List<BridgeSseEvent> events;
+      late StreamSubscription<BridgeSseEvent> subscription;
+
+      setUp(() async {
+        events = [];
+        subscription = harness.plugin.events.listen(events.add);
+        await harness.createSession();
+        await waitForFrame(harness.processes.single, "user");
+      });
+      tearDown(() => subscription.cancel());
+
+      Future<void> stopWhile(FakeClaudeProcess process, {required List<Map<String, Object?>> lateFrames}) async {
+        final abort = harness.plugin.abortSession(
+          sessionId: testSessionId,
+          subAgents: PluginAbortSubAgentPolicy.stop,
+          useAtomicStop: false,
+          knownSubAgentSessionIds: const {},
+        );
+        await _waitForControl(process, "interrupt");
+        [...lateFrames, _interruptRecord(), _interruptedResult()].forEach(process.emit);
+        await abort;
+        await pump();
+      }
+
+      // Without the prompts' own texts.
+      List<String> fullTexts() => [
+        for (final event in events.whereType<BridgeSseMessagePartUpdated>())
+          if (!const {"", "hello", "again"}.contains(event.part.text)) event.part.text,
+      ];
+
+      test("keeps its text, once per reply across two Stops in a row", () async {
+        _startReply(id: "msg-1", text: "first par").forEach(harness.processes.single.emit);
+        await pump();
+        await stopWhile(
+          harness.processes.single,
+          lateFrames: [_reply(id: "msg-1", text: "first partial")],
+        );
+        expect(fullTexts(), ["first partial"]);
+
+        await harness.plugin.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prm_second",
+          sessionId: testSessionId,
+          parts: const [PluginPromptPart.text(text: "again")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        final second = harness.processes.last;
+        await _waitForUserText(second, "again");
+        _startReply(id: "msg-2", text: "second par").forEach(second.emit);
+        await pump();
+        await stopWhile(
+          second,
+          lateFrames: [_reply(id: "msg-2", text: "second partial")],
+        );
+        expect(fullTexts(), ["first partial", "second partial"]);
+      });
+
+      test("does not go on, start another reply or look busy from late output", () async {
+        _startReply(id: "msg-1", text: "first par").forEach(harness.processes.single.emit);
+        await pump();
+        events.clear();
+        await stopWhile(
+          harness.processes.single,
+          lateFrames: [
+            _blockEvent({
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {"type": "text_delta", "text": "tial"},
+            }),
+            _reply(id: "msg-1", text: "first partial"),
+            ..._startReply(id: "msg-late", text: "late"),
+            _reply(id: "filler-message", text: "No response requested."),
+          ],
+        );
+
+        expect(fullTexts(), ["first partial"]);
+        expect(events.whereType<BridgeSseMessagePartDelta>(), isEmpty);
+        expect(
+          events.whereType<BridgeSseMessageUpdated>().map((event) => event.info.id),
+          ["msg-1", "interrupt-record"],
+        );
+        expect(
+          events.whereType<BridgeSseSessionStatus>().map((event) => event.status),
+          everyElement(isA<PluginSessionStatusIdle>()),
+        );
+        expect((await harness.plugin.getSessionStatuses())[testSessionId], isNot(isA<PluginSessionStatusBusy>()));
+      });
+
+      test("stays empty when no text had come", () async {
+        await stopWhile(
+          harness.processes.single,
+          lateFrames: [_reply(id: "filler-message", text: "No response requested.")],
+        );
+
+        expect(fullTexts(), isEmpty);
+        expect(
+          events.whereType<BridgeSseMessageUpdated>().map((event) => event.info.id),
+          isNot(contains("filler-message")),
+        );
+      });
+
+      test("is unlike one that finished, whose full text is sent once at its block's end", () async {
+        final process = harness.processes.single;
+        _startReply(id: "msg-1", text: "whole").forEach(process.emit);
+        process.emit(_reply(id: "msg-1", text: "whole"));
+        process.emit(_blockEvent({"type": "content_block_stop", "index": 0}));
+        process.emit(_result());
+        await pump();
+
+        expect(fullTexts(), ["whole"]);
+      });
+    });
+
     test("a process exit surfaces a launched sub-agent as cancelled", () async {
       final events = <BridgeSseEvent>[];
       final subscription = harness.plugin.events.listen(events.add);
@@ -3300,6 +3418,46 @@ Map<String, Object?> _interruptRecord() => {
   "uuid": "interrupt-record",
   "timestamp": "2026-08-09T10:00:00Z",
   "message": _interruptMessage,
+};
+
+Map<String, Object?> _blockEvent(Map<String, Object?> event) => {
+  "type": "stream_event",
+  "session_id": testSessionId,
+  "uuid": "stream-event",
+  "parent_tool_use_id": null,
+  "event": event,
+};
+
+/// The frames of a reply that streamed [text] and is still going.
+List<Map<String, Object?>> _startReply({required String id, required String text}) => [
+  _blockEvent({
+    "type": "message_start",
+    "message": {"id": id, "model": "claude-opus-5"},
+  }),
+  _blockEvent({
+    "type": "content_block_start",
+    "index": 0,
+    "content_block": {"type": "text", "text": ""},
+  }),
+  _blockEvent({
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": {"type": "text_delta", "text": text},
+  }),
+];
+
+Map<String, Object?> _reply({required String id, required String text}) => {
+  "type": "assistant",
+  "session_id": testSessionId,
+  "uuid": "reply-$id",
+  "parent_tool_use_id": null,
+  "message": {
+    "id": id,
+    "model": "claude-opus-5",
+    "content": [
+      {"type": "text", "text": text},
+    ],
+  },
 };
 
 Map<String, Object?> _interruptedResult() => {
