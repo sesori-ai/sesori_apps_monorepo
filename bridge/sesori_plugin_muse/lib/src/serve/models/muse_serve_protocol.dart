@@ -563,9 +563,23 @@ sealed class MuseApprovalSubject with _$MuseApprovalSubject {
     required String? command,
     required String? path,
     required String? target,
+    required List<MuseApprovalStage>? stages,
   }) = _MuseApprovalSubject;
 
   factory fromJson(Map<String, dynamic> json) => _$MuseApprovalSubjectFromJson(json);
+}
+
+/// One part of a chained shell command. Muse asks about each part that needs
+/// an answer on its own.
+@Freezed(fromJson: true, toJson: false)
+sealed class MuseApprovalStage with _$MuseApprovalStage {
+  const factory({
+    required MuseApprovalRequirementRef requirementId,
+    required int position,
+    required int totalStages,
+  }) = _MuseApprovalStage;
+
+  factory fromJson(Map<String, dynamic> json) => _$MuseApprovalStageFromJson(json);
 }
 
 /// `approval/request` server-request params. Muse sends it again for each

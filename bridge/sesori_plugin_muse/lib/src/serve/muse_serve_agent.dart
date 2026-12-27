@@ -529,7 +529,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
           toolCall: MuseAcpPermissionToolCall(
             toolCallId: params.toolCallId,
             title: subject.command ?? subject.path ?? subject.target ?? params.toolName,
-            kind: params.toolName,
+            kind: _approvalLabel(params: params),
           ),
           options: options,
         ).toJson(),
@@ -565,6 +565,16 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
     } finally {
       if (_approvals[params.approvalId] == requestId) _approvals.remove(params.approvalId);
     }
+  }
+
+  /// The tool, and for a chained command which part of it is asked about, since
+  /// Muse sends the whole command with each part.
+  static String _approvalLabel({required MuseApprovalRequestParams params}) {
+    final current = params.currentRequirementId.sourceIndex;
+    final part = params.subject.stages?.where((s) => s.requirementId.sourceIndex == current).firstOrNull;
+    return part == null || part.totalStages < 2
+        ? params.toolName
+        : "${params.toolName} · part ${part.position} of ${part.totalStages}";
   }
 
   /// Stops a turn that waits on an approval nobody can answer, and fails its

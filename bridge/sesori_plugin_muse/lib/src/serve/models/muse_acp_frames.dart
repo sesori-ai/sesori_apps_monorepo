@@ -298,6 +298,7 @@ sealed class MuseAcpUpdate with _$MuseAcpUpdate {
     required String? title,
     required MuseAcpToolStatus status,
     required List<MuseAcpToolContent>? content,
+    @JsonKey(name: "_meta") required MuseAcpToolMeta meta,
   }) = MuseAcpToolCallUpdate;
 
   const factory sessionInfoUpdate({required String title}) = MuseAcpSessionInfoUpdate;

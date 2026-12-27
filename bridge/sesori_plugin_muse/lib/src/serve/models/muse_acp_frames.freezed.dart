@@ -3146,7 +3146,7 @@ Map<String, dynamic> toJson() {
 @JsonSerializable(createFactory: false)
 
 class MuseAcpToolCallUpdate implements MuseAcpUpdate {
-  const MuseAcpToolCallUpdate({required this.toolCallId, required this.title, required this.status, required  List<MuseAcpToolContent>? content,  String? $type}): _content = content,$type = $type ?? 'tool_call_update';
+  const MuseAcpToolCallUpdate({required this.toolCallId, required this.title, required this.status, required  List<MuseAcpToolContent>? content, @JsonKey(name: "_meta") required this.meta,  String? $type}): _content = content,$type = $type ?? 'tool_call_update';
   
 
  final  String toolCallId;
@@ -3161,6 +3161,7 @@ class MuseAcpToolCallUpdate implements MuseAcpUpdate {
   return EqualUnmodifiableListView(value);
 }
 
+@JsonKey(name: "_meta") final  MuseAcpToolMeta meta;
 
 @JsonKey(name: 'sessionUpdate')
 final String $type;

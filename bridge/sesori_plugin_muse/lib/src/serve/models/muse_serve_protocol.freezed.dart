@@ -4016,7 +4016,7 @@ as String,
 /// @nodoc
 mixin _$MuseApprovalSubject {
 
- String get kind; String? get command; String? get path; String? get target;
+ String get kind; String? get command; String? get path; String? get target; List<MuseApprovalStage>? get stages;
 /// Create a copy of MuseApprovalSubject
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4028,20 +4028,20 @@ $MuseApprovalSubjectCopyWith<MuseApprovalSubject> get copyWith => _$MuseApproval
 @override
 bool operator ==(Object other) {
   final _this = this as MuseApprovalSubject;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseApprovalSubject&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.target, _this.target) || other.target == _this.target));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseApprovalSubject&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.target, _this.target) || other.target == _this.target)&&const DeepCollectionEquality().equals(other.stages, _this.stages));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MuseApprovalSubject;
-  return Object.hash(runtimeType,_this.kind,_this.command,_this.path,_this.target);
+  return Object.hash(runtimeType,_this.kind,_this.command,_this.path,_this.target,const DeepCollectionEquality().hash(_this.stages));
 }
 
 @override
 String toString() {
   final _this = this as MuseApprovalSubject;
-  return 'MuseApprovalSubject(kind: ${_this.kind}, command: ${_this.command}, path: ${_this.path}, target: ${_this.target})';
+  return 'MuseApprovalSubject(kind: ${_this.kind}, command: ${_this.command}, path: ${_this.path}, target: ${_this.target}, stages: ${_this.stages})';
 }
 
 
@@ -4052,7 +4052,7 @@ abstract mixin class $MuseApprovalSubjectCopyWith<$Res>  {
   factory $MuseApprovalSubjectCopyWith(MuseApprovalSubject value, $Res Function(MuseApprovalSubject) _then) = _$MuseApprovalSubjectCopyWithImpl;
 @useResult
 $Res call({
- String kind, String? command, String? path, String? target
+ String kind, String? command, String? path, String? target, List<MuseApprovalStage>? stages
 });
 
 
@@ -4069,13 +4069,14 @@ class _$MuseApprovalSubjectCopyWithImpl<$Res>
 
 /// Create a copy of MuseApprovalSubject
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? command = freezed,Object? path = freezed,Object? target = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? command = freezed,Object? path = freezed,Object? target = freezed,Object? stages = freezed,}) {
   return _then(MuseApprovalSubject(
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as String,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String?,path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String?,target: freezed == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,stages: freezed == stages ? _self.stages : stages // ignore: cast_nullable_to_non_nullable
+as List<MuseApprovalStage>?,
   ));
 }
 
@@ -4087,13 +4088,22 @@ as String?,
 @JsonSerializable(createToJson: false)
 
 class _MuseApprovalSubject implements MuseApprovalSubject {
-  const _MuseApprovalSubject({required this.kind, required this.command, required this.path, required this.target});
+  const _MuseApprovalSubject({required this.kind, required this.command, required this.path, required this.target, required  List<MuseApprovalStage>? stages}): _stages = stages;
   factory _MuseApprovalSubject.fromJson(Map<String, dynamic> json) => _$MuseApprovalSubjectFromJson(json);
 
 @override final  String kind;
 @override final  String? command;
 @override final  String? path;
 @override final  String? target;
+ final  List<MuseApprovalStage>? _stages;
+@override List<MuseApprovalStage>? get stages {
+  final value = _stages;
+  if (value == null) return null;
+  if (_stages is EqualUnmodifiableListView) return _stages;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 
 /// Create a copy of MuseApprovalSubject
 /// with the given fields replaced by the non-null parameter values.
@@ -4105,18 +4115,18 @@ _$MuseApprovalSubjectCopyWith<_MuseApprovalSubject> get copyWith => __$MuseAppro
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseApprovalSubject&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.command, command) || other.command == command)&&(identical(other.path, path) || other.path == path)&&(identical(other.target, target) || other.target == target));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseApprovalSubject&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.command, command) || other.command == command)&&(identical(other.path, path) || other.path == path)&&(identical(other.target, target) || other.target == target)&&const DeepCollectionEquality().equals(other.stages, _stages));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,kind,command,path,target);
+    return Object.hash(runtimeType,kind,command,path,target,const DeepCollectionEquality().hash(_stages));
 }
 
 @override
 String toString() {
-    return 'MuseApprovalSubject(kind: $kind, command: $command, path: $path, target: $target)';
+    return 'MuseApprovalSubject(kind: $kind, command: $command, path: $path, target: $target, stages: $stages)';
 }
 
 
@@ -4127,7 +4137,7 @@ abstract mixin class _$MuseApprovalSubjectCopyWith<$Res> implements $MuseApprova
   factory _$MuseApprovalSubjectCopyWith(_MuseApprovalSubject value, $Res Function(_MuseApprovalSubject) _then) = __$MuseApprovalSubjectCopyWithImpl;
 @override @useResult
 $Res call({
- String kind, String? command, String? path, String? target
+ String kind, String? command, String? path, String? target, List<MuseApprovalStage>? stages
 });
 
 
@@ -4144,13 +4154,156 @@ class __$MuseApprovalSubjectCopyWithImpl<$Res>
 
 /// Create a copy of MuseApprovalSubject
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? command = freezed,Object? path = freezed,Object? target = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? command = freezed,Object? path = freezed,Object? target = freezed,Object? stages = freezed,}) {
   return _then(_MuseApprovalSubject(
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as String,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String?,path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String?,target: freezed == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,stages: freezed == stages ? _self._stages : stages // ignore: cast_nullable_to_non_nullable
+as List<MuseApprovalStage>?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$MuseApprovalStage {
+
+ MuseApprovalRequirementRef get requirementId; int get position; int get totalStages;
+/// Create a copy of MuseApprovalStage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseApprovalStageCopyWith<MuseApprovalStage> get copyWith => _$MuseApprovalStageCopyWithImpl<MuseApprovalStage>(this as MuseApprovalStage, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MuseApprovalStage;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseApprovalStage&&(identical(other.requirementId, _this.requirementId) || other.requirementId == _this.requirementId)&&(identical(other.position, _this.position) || other.position == _this.position)&&(identical(other.totalStages, _this.totalStages) || other.totalStages == _this.totalStages));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as MuseApprovalStage;
+  return Object.hash(runtimeType,_this.requirementId,_this.position,_this.totalStages);
+}
+
+@override
+String toString() {
+  final _this = this as MuseApprovalStage;
+  return 'MuseApprovalStage(requirementId: ${_this.requirementId}, position: ${_this.position}, totalStages: ${_this.totalStages})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseApprovalStageCopyWith<$Res>  {
+  factory $MuseApprovalStageCopyWith(MuseApprovalStage value, $Res Function(MuseApprovalStage) _then) = _$MuseApprovalStageCopyWithImpl;
+@useResult
+$Res call({
+ MuseApprovalRequirementRef requirementId, int position, int totalStages
+});
+
+
+
+
+}
+/// @nodoc
+class _$MuseApprovalStageCopyWithImpl<$Res>
+    implements $MuseApprovalStageCopyWith<$Res> {
+  _$MuseApprovalStageCopyWithImpl(this._self, this._then);
+
+  final MuseApprovalStage _self;
+  final $Res Function(MuseApprovalStage) _then;
+
+/// Create a copy of MuseApprovalStage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? requirementId = null,Object? position = null,Object? totalStages = null,}) {
+  return _then(MuseApprovalStage(
+requirementId: null == requirementId ? _self.requirementId : requirementId // ignore: cast_nullable_to_non_nullable
+as MuseApprovalRequirementRef,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as int,totalStages: null == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _MuseApprovalStage implements MuseApprovalStage {
+  const _MuseApprovalStage({required this.requirementId, required this.position, required this.totalStages});
+  factory _MuseApprovalStage.fromJson(Map<String, dynamic> json) => _$MuseApprovalStageFromJson(json);
+
+@override final  MuseApprovalRequirementRef requirementId;
+@override final  int position;
+@override final  int totalStages;
+
+/// Create a copy of MuseApprovalStage
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MuseApprovalStageCopyWith<_MuseApprovalStage> get copyWith => __$MuseApprovalStageCopyWithImpl<_MuseApprovalStage>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseApprovalStage&&(identical(other.requirementId, requirementId) || other.requirementId == requirementId)&&(identical(other.position, position) || other.position == position)&&(identical(other.totalStages, totalStages) || other.totalStages == totalStages));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,requirementId,position,totalStages);
+}
+
+@override
+String toString() {
+    return 'MuseApprovalStage(requirementId: $requirementId, position: $position, totalStages: $totalStages)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MuseApprovalStageCopyWith<$Res> implements $MuseApprovalStageCopyWith<$Res> {
+  factory _$MuseApprovalStageCopyWith(_MuseApprovalStage value, $Res Function(_MuseApprovalStage) _then) = __$MuseApprovalStageCopyWithImpl;
+@override @useResult
+$Res call({
+ MuseApprovalRequirementRef requirementId, int position, int totalStages
+});
+
+
+
+
+}
+/// @nodoc
+class __$MuseApprovalStageCopyWithImpl<$Res>
+    implements _$MuseApprovalStageCopyWith<$Res> {
+  __$MuseApprovalStageCopyWithImpl(this._self, this._then);
+
+  final _MuseApprovalStage _self;
+  final $Res Function(_MuseApprovalStage) _then;
+
+/// Create a copy of MuseApprovalStage
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? requirementId = null,Object? position = null,Object? totalStages = null,}) {
+  return _then(_MuseApprovalStage(
+requirementId: null == requirementId ? _self.requirementId : requirementId // ignore: cast_nullable_to_non_nullable
+as MuseApprovalRequirementRef,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as int,totalStages: null == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
