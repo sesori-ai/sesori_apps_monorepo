@@ -46,7 +46,12 @@ ShapeBorder requestOptionShape({required PregoDesignSystem prego, required bool 
 
 /// An option's radio or checkbox colour, visible on the card in both modes.
 Color requestOptionMarkColor({required PregoDesignSystem prego, required bool isSelected}) =>
-    isSelected ? prego.colors.fgBrandPrimaryAlt : prego.colors.fgQuaternary;
+    switch ((isSelected, prego.colors.brightness)) {
+      (false, _) => prego.colors.fgQuaternary,
+      (true, Brightness.light) => prego.colors.fgBrandPrimaryAlt,
+      // On the solid blue card.
+      (true, Brightness.dark) => prego.colors.textPrimary,
+    };
 
 /// The text style of an option's description, below its label. A selected
 /// option's card is solid blue in dark mode, too close to the secondary grey.
@@ -54,6 +59,11 @@ TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego, requi
     prego.textTheme.textXs.regular.copyWith(
       color: isSelected ? prego.colors.textPrimary : prego.colors.textSecondary,
     );
+
+/// How a link in an option's description differs from the page's links: blue
+/// can't be read on a selected card's solid blue in dark mode.
+TextStyle? requestOptionLinkStyle({required PregoDesignSystem prego, required bool isSelected}) =>
+    isSelected && prego.colors.brightness == Brightness.dark ? TextStyle(color: prego.colors.textPrimary) : null;
 
 /// One option of a question: a radio for a single choice, a checkbox for a
 /// multiple choice. [description] sits below the label, set in

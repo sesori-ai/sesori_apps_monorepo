@@ -420,7 +420,7 @@ class const _ApprovalDetail({
                     ],
                   ),
                   // The bridge describes an action this app does not know.
-                  SesoriApprovalUnknown() => QuestionPageMarkdown(data: todo.details, textStyle: null),
+                  SesoriApprovalUnknown() => QuestionPageMarkdown(data: todo.details, textStyle: null, linkStyle: null),
                 },
               ],
             ),

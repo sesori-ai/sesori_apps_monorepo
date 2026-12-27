@@ -890,7 +890,9 @@ class const _DeclineQuestionTile({
                   Text(
                     isSelected ? loc.questionModalQuestionDeclinedHint : loc.questionModalDeclineQuestionHint,
                     style: prego.textTheme.textXs.regular.copyWith(
-                      color: prego.colors.textSecondary,
+                      color: isSelected && prego.colors.brightness == Brightness.dark
+                          ? prego.colors.textPrimary
+                          : prego.colors.textSecondary,
                     ),
                   ),
                 ],
