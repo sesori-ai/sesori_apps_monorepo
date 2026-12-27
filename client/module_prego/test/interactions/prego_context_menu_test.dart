@@ -41,7 +41,7 @@ void main() {
                 menuWidth: 200,
                 spotlight: PregoMenuSpotlight.listRow,
                 onOpenChanged: null,
-                entriesBuilder: () {
+                entriesBuilder: ({required byLongPress}) {
                   selectionAtPress.add(area.currentState?.selectedText);
                   return [
                     PregoMenuItem(
@@ -179,7 +179,7 @@ void main() {
         menuWidth: 200,
         spotlight: PregoMenuSpotlight.listRow,
         onOpenChanged: null,
-        entriesBuilder: () => [
+        entriesBuilder: ({required byLongPress}) => [
           PregoMenuItem(title: title, subtitle: null, isSelected: false, shortcutLabel: null, onTap: () {}),
         ],
         builder: (context, menuOpen) => child,
@@ -239,7 +239,7 @@ void main() {
                     menuWidth: 200,
                     spotlight: PregoMenuSpotlight.listRow,
                     onOpenChanged: changes.add,
-                    entriesBuilder: () => [
+                    entriesBuilder: ({required byLongPress}) => [
                       PregoMenuItem(title: "Act", subtitle: null, isSelected: false, shortcutLabel: null, onTap: () {}),
                     ],
                     builder: (context, menuOpen) => const Text(_text),

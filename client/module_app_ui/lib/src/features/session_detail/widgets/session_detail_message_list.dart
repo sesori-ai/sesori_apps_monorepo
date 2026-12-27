@@ -4,6 +4,7 @@ import "package:clock/clock.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -453,9 +454,17 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   bool _pinchStartedFollowing = false;
   bool _pinchDetachSuppressed = false;
 
-  /// Whether an open message's menu, not the reader, detached the list: it
-  /// follows again once the menu closes, and offers no jump meanwhile.
-  bool _heldByMenu = false;
+  /// While a message's menu is open or text is selected, the list is held as
+  /// a detached one is, so nothing changes or moves under either. It catches up
+  /// once both are gone, unless the reader has scrolled away meanwhile.
+  ///
+  /// All of it holds still, not only the message with the selection: Flutter
+  /// keeps a selection's ends relative to the scroll offset, so rows changing
+  /// below would carry a drag's other end onto other words.
+  bool _menuOpen = false;
+  bool _selecting = false;
+
+  final _selectionArea = GlobalKey<PregoReadableSelectionAreaState>();
 
   /// The last prompt index the list was given, kept while a refresh fetches
   /// it again so the unloaded prompt's pin stays put meanwhile.
@@ -573,7 +582,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       if (_hasNewTransientSubmission(oldWidget: oldWidget)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || _follow.following) return;
-          unawaited(_follow.animateToEdge());
+          unawaited(_returnToLatest());
         });
       }
     }
@@ -669,6 +678,31 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         _snapshot ??= _freezeLive();
       }
     });
+    // Back at the latest edge with the selection scrolled out of view, nothing
+    // on screen would say why the list holds still.
+    final area = _selectionArea.currentState;
+    if (_selecting && _follow.followsOnceReleased && area != null && !area.showsNestedSelection) area.clearSelection();
+  }
+
+  /// Whether the transcript has moved on since the list froze.
+  bool _snapshotIsBehind() => switch (_snapshot) {
+    final frozen? =>
+      !listEquals(frozen.messages, widget.messages) ||
+          !mapEquals(frozen.streamingText, widget.streamingText) ||
+          !listEquals(frozen.children, widget.children) ||
+          !mapEquals(frozen.childStatuses, widget.childStatuses) ||
+          !listEquals(frozen.backgroundCommands, widget.backgroundCommands) ||
+          frozen.retryErrorMessage != widget.retryErrorMessage ||
+          frozen.isBusy != widget.isBusy ||
+          frozen.interruptedTurn != widget.interruptedTurn,
+    null => false,
+  };
+
+  /// Glides to the newest message and follows it, dropping a selection, which
+  /// would keep the list held.
+  Future<void> _returnToLatest() {
+    _selectionArea.currentState?.clearSelection();
+    return _follow.animateToEdge();
   }
 
   _DetachedSnapshot _freezeLive() => (
@@ -1022,7 +1056,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     );
   }
 
-  void _onPinchPointerDown() => _pinchStartedFollowing = _follow.following;
+  void _onPinchPointerDown() => _pinchStartedFollowing = _follow.followsOnceReleased;
 
   /// Keeps a list that followed when the pinch began following while it
   /// pinches, undoing a trackpad pan-zoom start's detach.
@@ -1475,14 +1509,16 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
 
     return FollowDetachScrollable(
       tracker: _follow,
-      detachedOverlayBuilder: _heldByMenu
+      // Held at the latest edge, the list offers the jump only once a selection
+      // keeps something new out of view.
+      detachedOverlayBuilder: _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
           ? null
           : (ctx) => Builder(
               builder: (context) {
                 return JumpToEdgePill(
                   tapTargetKey: _kJumpToLatestKey,
                   label: loc.sessionDetailJumpToLatest,
-                  onTap: () => _follow.animateToEdge(),
+                  onTap: _returnToLatest,
                   // Lift the pill clear of the floating composer overlaid
                   // below.
                   bottomInset: TranscriptBottomInset.of(context),
@@ -1523,136 +1559,143 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           // the selection's, which only a double-tap drag uses.
           // Its own selection, not a desktop page's: an island in the page's area.
           child: SelectionContainer.disabled(
-            child: PregoReadableSelectionArea(
-              child: PregoHorizontalDragGestureDetector(
-                behavior: HitTestBehavior.translucent,
-                supportedDevices: _kRevealPointerDevices,
-                onHorizontalDragDown: _onRevealDragDown,
-                onHorizontalDragStart: _onRevealDragStart,
-                onHorizontalDragUpdate: _onRevealDragUpdate,
-                onHorizontalDragEnd: _onRevealDragEnd,
-                onHorizontalDragCancel: _onRevealDragCancel,
-                pendingRejectionSlop: _kRevealPendingRejectionSlop,
-                direction: PregoHorizontalDragDirection.left,
-                dragStartBehavior: DragStartBehavior.down,
-                child: Stack(
-                  children: [
-                    PregoNestedSelectionHighlight(
-                      moved: _rowsMoved,
-                      child: TranscriptLaidOutListView(
-                        key: _kListViewKey,
-                        onLaidOut: _onRowsLaidOut,
-                        detached: () => !_follow.following,
-                        rowsLeaving: () => _leavingRows.isNotEmpty,
-                        onCarriedToNewestEnd: _follow.reattach,
-                        reverse: true,
-                        controller: _follow.scrollController,
-                        padding: EdgeInsetsDirectional.only(
-                          start: widget.horizontalInset,
-                          end: widget.horizontalInset,
-                          top: 8 + widget.topInset,
-                          // The list view adds the floating controls' height itself.
-                          bottom: 8,
-                        ),
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        itemCount: rowIds.length,
-                        findChildIndexCallback: (key) {
-                          if (key case ValueKey<String>(value: final keyValue)) {
-                            final rowId = keyValue == _kLaunchRowId ? _launchSlotRowId ?? keyValue : keyValue;
-                            final domainIndex = rowIds.indexOf(rowId);
-                            return domainIndex < 0 ? null : rowIds.length - domainIndex - 1;
-                          }
-                          return null;
-                        },
-                        itemBuilder: (context, index) {
-                          final entryId = rowIds[rowIds.length - index - 1];
-                          final leavingRow = _leavingRows[entryId];
-                          final row = _builtRows[entryId] =
-                              leavingRow ??
-                              _buildRow(
-                                entryId: entryId,
-                                messages: messages,
-                                indexById: indexById,
-                                transientSubmissions: transientSubmissions,
-                                transcript: transcript,
-                                streamingText: streamingText,
-                                retryErrorMessage: retryErrorMessage,
-                                activity: activity,
-                              );
-                          return TranscriptRowReporter(
-                            key: ValueKey(entryId == _launchSlotRowId ? _kLaunchRowId : entryId),
-                            rowId: entryId,
-                            onMount: _onRowMount,
-                            onUnmount: _onRowUnmount,
-                            child: PregoSelectionOnlyInNestedAreas(
-                              child: SentBubbleArrival(
-                                // Not the old rows a glide back to the latest edge builds on its way.
-                                arriving: !previousRowIndexById.containsKey(entryId),
-                                child: TranscriptPresence(
-                                  entering: enteringRowIds.contains(entryId) && !_easedInRowIds.contains(entryId),
-                                  exiting: leavingRow != null && !_waitingRowIds.contains(entryId),
-                                  onEntered: () => _easedInRowIds.add(entryId),
-                                  onExited: () => _onRowLeft(rowId: entryId),
-                                  child: row,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, event) => _onKeyEvent(event: event),
+              child: PregoReadableSelectionArea(
+                key: _selectionArea,
+                onSelectingChanged: _onSelectingChanged,
+                child: PregoHorizontalDragGestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  supportedDevices: _kRevealPointerDevices,
+                  onHorizontalDragDown: _onRevealDragDown,
+                  onHorizontalDragStart: _onRevealDragStart,
+                  onHorizontalDragUpdate: _onRevealDragUpdate,
+                  onHorizontalDragEnd: _onRevealDragEnd,
+                  onHorizontalDragCancel: _onRevealDragCancel,
+                  pendingRejectionSlop: _kRevealPendingRejectionSlop,
+                  direction: PregoHorizontalDragDirection.left,
+                  dragStartBehavior: DragStartBehavior.down,
+                  child: Stack(
+                    children: [
+                      PregoNestedSelectionHighlight(
+                        moved: _rowsMoved,
+                        child: TranscriptLaidOutListView(
+                          key: _kListViewKey,
+                          onLaidOut: _onRowsLaidOut,
+                          detached: () => !_follow.following,
+                          rowsLeaving: () => _leavingRows.isNotEmpty,
+                          onCarriedToNewestEnd: _follow.reattach,
+                          reverse: true,
+                          controller: _follow.scrollController,
+                          padding: EdgeInsetsDirectional.only(
+                            start: widget.horizontalInset,
+                            end: widget.horizontalInset,
+                            top: 8 + widget.topInset,
+                            // The list view adds the floating controls' height itself.
+                            bottom: 8,
+                          ),
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemCount: rowIds.length,
+                          findChildIndexCallback: (key) {
+                            if (key case ValueKey<String>(value: final keyValue)) {
+                              final rowId = keyValue == _kLaunchRowId ? _launchSlotRowId ?? keyValue : keyValue;
+                              final domainIndex = rowIds.indexOf(rowId);
+                              return domainIndex < 0 ? null : rowIds.length - domainIndex - 1;
+                            }
+                            return null;
+                          },
+                          itemBuilder: (context, index) {
+                            final entryId = rowIds[rowIds.length - index - 1];
+                            final leavingRow = _leavingRows[entryId];
+                            final row = _builtRows[entryId] =
+                                leavingRow ??
+                                _buildRow(
+                                  entryId: entryId,
+                                  messages: messages,
+                                  indexById: indexById,
+                                  transientSubmissions: transientSubmissions,
+                                  transcript: transcript,
+                                  streamingText: streamingText,
+                                  retryErrorMessage: retryErrorMessage,
+                                  activity: activity,
+                                );
+                            return TranscriptRowReporter(
+                              key: ValueKey(entryId == _launchSlotRowId ? _kLaunchRowId : entryId),
+                              rowId: entryId,
+                              onMount: _onRowMount,
+                              onUnmount: _onRowUnmount,
+                              child: PregoSelectionOnlyInNestedAreas(
+                                child: SentBubbleArrival(
+                                  // Not the old rows a glide back to the latest edge builds on its way.
+                                  arriving: !previousRowIndexById.containsKey(entryId),
+                                  child: TranscriptPresence(
+                                    entering: enteringRowIds.contains(entryId) && !_easedInRowIds.contains(entryId),
+                                    exiting: leavingRow != null && !_waitingRowIds.contains(entryId),
+                                    onEntered: () => _easedInRowIds.add(entryId),
+                                    onExited: () => _onRowLeft(rowId: entryId),
+                                    child: row,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    Positioned.fill(
-                      // The copies' code blocks scroll sideways; the list must not
-                      // read their scrolls as its own.
-                      child: SelectionContainer.disabled(
-                        // The pins select on their own, apart from the rows they copy.
-                        child: NotificationListener<Notification>(
-                          onNotification: (notification) =>
-                              notification is ScrollNotification || notification is ScrollMetricsNotification,
-                          child: ValueListenableBuilder(
-                            valueListenable: _stickyOpenerIds,
-                            builder: (context, openerIds, _) => TranscriptStickyPromptOverlay(
-                              key: _stickyKey,
-                              messages: [for (final openerId in openerIds) ?_userMessagesById[openerId]],
-                              // The rows' own shapes, frozen with them while detached, so a pin never disagrees with its row.
-                              promptTurnShapes: switch (snap) {
-                                final frozen? => widget.promptTurnShapes.copyWith(messages: frozen.messageShapes),
-                                null => widget.promptTurnShapes,
-                              },
-                              unloaded: unloadedPin,
-                              horizontalInset: widget.horizontalInset,
-                              onLayout: _layOutSticky,
-                              onTap: _onPinTap,
+                      Positioned.fill(
+                        // The copies' code blocks scroll sideways; the list must not
+                        // read their scrolls as its own.
+                        child: SelectionContainer.disabled(
+                          // The pins select on their own, apart from the rows they copy.
+                          child: NotificationListener<Notification>(
+                            onNotification: (notification) =>
+                                notification is ScrollNotification || notification is ScrollMetricsNotification,
+                            child: ValueListenableBuilder(
+                              valueListenable: _stickyOpenerIds,
+                              builder: (context, openerIds, _) => TranscriptStickyPromptOverlay(
+                                key: _stickyKey,
+                                messages: [for (final openerId in openerIds) ?_userMessagesById[openerId]],
+                                // The rows' own shapes, frozen with them while detached, so a pin never disagrees with its row.
+                                promptTurnShapes: switch (snap) {
+                                  final frozen? => widget.promptTurnShapes.copyWith(messages: frozen.messageShapes),
+                                  null => widget.promptTurnShapes,
+                                },
+                                unloaded: unloadedPin,
+                                horizontalInset: widget.horizontalInset,
+                                onLayout: _layOutSticky,
+                                onTap: _onPinTap,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    // Beside the pin, clear of its bubble, which keeps to the right, or
-                    // of its card, which keeps to the left.
-                    if (_pinLoad case final pinLoad?)
-                      Positioned(
-                        left: pinLoad.invocation == null
-                            ? widget.horizontalInset + UserMessageBubble.margin.left
-                            : null,
-                        right: pinLoad.invocation == null
-                            ? null
-                            : widget.horizontalInset + UserMessageBubble.margin.right,
-                        top: widget.topInset + _kPinGap + UserMessageBubble.padding,
-                        child: IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity: _showsPinLoadSpinner ? 1 : 0,
-                            duration: transcriptMotionDuration,
-                            child: Semantics(
-                              liveRegion: _showsPinLoadSpinner,
-                              label: _showsPinLoadSpinner ? loc.transcriptPromptsLoading : null,
-                              child: const SizedBox.square(dimension: 16, child: PregoActivityIndicator(color: null)),
+                      // Beside the pin, clear of its bubble, which keeps to the right, or
+                      // of its card, which keeps to the left.
+                      if (_pinLoad case final pinLoad?)
+                        Positioned(
+                          left: pinLoad.invocation == null
+                              ? widget.horizontalInset + UserMessageBubble.margin.left
+                              : null,
+                          right: pinLoad.invocation == null
+                              ? null
+                              : widget.horizontalInset + UserMessageBubble.margin.right,
+                          top: widget.topInset + _kPinGap + UserMessageBubble.padding,
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: _showsPinLoadSpinner ? 1 : 0,
+                              duration: transcriptMotionDuration,
+                              child: Semantics(
+                                liveRegion: _showsPinLoadSpinner,
+                                label: _showsPinLoadSpinner ? loc.transcriptPromptsLoading : null,
+                                child: const SizedBox.square(dimension: 16, child: PregoActivityIndicator(color: null)),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1693,12 +1736,17 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     if (entryId == _kWorkingRowId) {
       return _revealable(
         createdAtMs: null,
-        child: _workingRow(
-          activity: activity,
-          // Below the waking prompt, the next step follows its message and so
-          // opens a card of its own.
-          stepJoinsShownCard:
-              _wakingPromptRowId == null && _stepJoinsShownCard(messages: messages, transcript: transcript),
+        // Held by a selection, work that ends hides here at once; its room folds
+        // only as the list catches up, which would move the text above.
+        child: Visibility.maintain(
+          visible: !_selecting || widget.isBusy,
+          child: _workingRow(
+            activity: activity,
+            // Below the waking prompt, the next step follows its message and so
+            // opens a card of its own.
+            stepJoinsShownCard:
+                _wakingPromptRowId == null && _stepJoinsShownCard(messages: messages, transcript: transcript),
+          ),
         ),
       );
     }
@@ -2104,7 +2152,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       variant: PregoPopupAlertsNotificationsVariant.warning,
       duration: PregoPopupAlertPresenter.defaultDuration,
     );
-    if (!refusal.locksContinue && !_follow.following) await _follow.animateToEdge();
+    if (!refusal.locksContinue && !_follow.following) await _returnToLatest();
   }
 
   /// An agent reply's card, with its message menu.
@@ -2307,7 +2355,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }
 
   void _onRevealDragDown(DragDownDetails details) {
-    _revealStartedFollowing = _follow.following;
+    _revealStartedFollowing = _follow.followsOnceReleased;
   }
 
   void _onRevealDragStart(DragStartDetails details) {
@@ -2340,18 +2388,40 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// holds it: a reply streaming in at the newest edge would otherwise grow the
   /// spotlit message past its cut-out and carry it out from under the menu.
   bool _onMessageMenuOpened(TranscriptMessageMenuOpened notification) {
-    if (!_follow.following) return true;
-    _heldByMenu = true;
-    _follow.detach();
+    setState(() => _menuOpen = true);
+    _updateHeld();
     unawaited(
       notification.closed.then((_) {
-        if (!mounted || !_heldByMenu) return;
-        _heldByMenu = false;
-        _follow.reattach();
+        // The menu's Select text selects after this frame. Released earlier, the
+        // text it selects would change under it.
+        WidgetsBinding.instance
+          ..addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() => _menuOpen = false);
+            _updateHeld();
+          })
+          ..ensureVisualUpdate();
       }),
     );
     return true;
   }
+
+  void _onSelectingChanged(bool selecting) {
+    if (!mounted) return;
+    setState(() => _selecting = selecting);
+    _updateHeld();
+  }
+
+  /// Escape drops the selection, which holds the focus inside the list.
+  KeyEventResult _onKeyEvent({required KeyEvent event}) {
+    if (!_selecting || event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _selectionArea.currentState?.clearSelection();
+    return KeyEventResult.handled;
+  }
+
+  void _updateHeld() => _follow.hold(held: _menuOpen || _selecting);
 
   bool _onScrollNotification(Notification notification) {
     // Nearing the oldest edge prefetches the older page, so paging back through

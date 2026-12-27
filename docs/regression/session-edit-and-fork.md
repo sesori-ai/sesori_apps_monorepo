@@ -370,7 +370,11 @@ not loaded yet.
 - Copy copies the wrong message, stale streaming text, or the whole message
   while a part of it was selected.
 - Select text leaves nothing selected, or the selection vanishes as the menu
-  closes.
+  closes, also while a reply streams and for an older message.
+- While a reply streams, a selection's handles or toolbar vanish at the next
+  word, its highlight moves to other words, or Copy copies other words.
+- The transcript stays held with no text selected, or new content is held back
+  without Jump to latest showing.
 - A tap, scroll, peek, pinch or code-block scroll opens the menu.
 - An edit removes the edited prompt's echo, or leaves a removed message on
   screen until reload.

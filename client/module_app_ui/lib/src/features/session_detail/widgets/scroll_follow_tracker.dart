@@ -29,7 +29,7 @@ enum ScrollFollowEdge() {
 ///
 /// Design rules (enforced by deliberately small API surface):
 ///
-/// - A single `_following` flag is the only state. No `_userScrollActive`
+/// - `_following` is the only state derived from events, and [hold] only masks it. No `_userScrollActive`
 ///   flag, no race-prone captures of old pixels/maxScrollExtent.
 /// - The tracker never rewrites `position.pixels` except when the
 ///   caller explicitly asks via [animateToEdge] or [scheduleJumpToEdge].
@@ -58,7 +58,21 @@ class ScrollFollowTracker({
   double? _glideTarget;
 
   /// Whether the scrollable is currently pinned to [edge].
-  bool get following => _following;
+  bool get following => _following && !_held;
+
+  /// Whether the scrollable follows [edge] as soon as nothing holds it.
+  bool get followsOnceReleased => _following;
+
+  bool _held = false;
+
+  /// Keeps the scrollable from following while [held], as under an open menu
+  /// or a text selection. Scrolling still detaches and reattaches it, which
+  /// then decides whether it follows once released.
+  void hold({required bool held}) {
+    final wasFollowing = following;
+    _held = held;
+    if (following != wasFollowing) notifyListeners();
+  }
 
   /// Immediately enter detached mode if not already detached.
   void detach() {
@@ -186,11 +200,11 @@ class ScrollFollowTracker({
   /// native sliver offset correction usually keeps `pixels` at `0` as
   /// new newest items are appended, but calling this guarantees it.
   void scheduleJumpToEdge() {
-    if (!_following || _snapScheduled) return;
+    if (!following || _snapScheduled) return;
     _snapScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _snapScheduled = false;
-      if (!_following || _glideTarget != null || !scrollController.hasClients) return;
+      if (!following || _glideTarget != null || !scrollController.hasClients) return;
       final position = scrollController.position;
       final target = _edgeOffset(metrics: position);
       if ((position.pixels - target).abs() > 0.5) {

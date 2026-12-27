@@ -9065,6 +9065,476 @@ void main() {
     );
   });
 
+  group("a text selection while a reply streams", () {
+    const older = "An older answer to keep";
+    const start = "The streaming answer begins here";
+    final messages = [
+      for (var i = 0; i < 12; i++) _message(messageId: "h$i", role: "user", text: "History $i", createdAtMs: i),
+      _message(messageId: "u0", role: "user", text: "A prompt", createdAtMs: 100),
+      _message(messageId: "a0", role: "assistant", text: older, createdAtMs: 200),
+      _message(messageId: "u1", role: "user", text: "Another prompt", createdAtMs: 300),
+      _message(messageId: "a1", role: "assistant", text: start, createdAtMs: 400),
+    ];
+    var text = start;
+
+    PregoReadableSelectionAreaState transcriptArea(WidgetTester tester) => tester.state(
+      find.ancestor(of: find.byKey(_listViewKey), matching: find.byType(PregoReadableSelectionArea)),
+    );
+
+    _SessionDetailMessageListHarnessState harnessOf(WidgetTester tester) =>
+        tester.state(find.byType(_SessionDetailMessageListHarness));
+
+    /// Streams [words] more words into the newest reply, one every 240 ms.
+    Future<void> stream(WidgetTester tester, {required int words}) async {
+      for (var word = 0; word < words; word++) {
+        text = [text, if (word % 6 == 5) "\n\nparagraph" else " word"].join();
+        harnessOf(tester).updateStreamingText(partId: "a1-part", text: text);
+        for (var frame = 0; frame < 15; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+    }
+
+    Future<void> pumpStreaming(WidgetTester tester) async {
+      text = start;
+      await _pumpTurns(tester, messages: messages);
+      harnessOf(tester).setBusy(true);
+      await stream(tester, words: 3);
+    }
+
+    Finder shown(String prefix) => find.textContaining(prefix, findRichText: true).first;
+
+    Future<void> selectText(WidgetTester tester, {required String prefix}) async {
+      await tester.longPress(shown(prefix));
+      await stream(tester, words: 3);
+      await tester.tap(find.text("Select text"));
+      await tester.pump();
+    }
+
+    for (final (name, prefix) in [("the streaming message", start), ("an older message", older)]) {
+      testWidgets("Select text selects $name, and the selection stays on its words", (tester) async {
+        await pumpStreaming(tester);
+        await selectText(tester, prefix: prefix);
+        await stream(tester, words: 2);
+        final selected = transcriptArea(tester).selectedText;
+        expect(selected, startsWith(prefix));
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+        final top = tester.getTopLeft(shown(prefix)).dy;
+
+        await stream(tester, words: 80);
+        expect(transcriptArea(tester).selectedText, selected);
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+        expect(tester.getTopLeft(shown(prefix)).dy, top);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    for (final (name, prefix) in [("the streaming message", start), ("an older message", older)]) {
+      testWidgets("a selection made in $name between two words stays on its words", (tester) async {
+        await pumpStreaming(tester);
+        await tester.longPress(shown(prefix));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Select text"));
+        await tester.pumpAndSettle();
+        final selected = transcriptArea(tester).selectedText;
+        expect(selected, startsWith(prefix));
+
+        await stream(tester, words: 80);
+        expect(transcriptArea(tester).selectedText, selected);
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    testWidgets("a handle dragged after more text arrived shortens the selection from where it was", (tester) async {
+      await pumpStreaming(tester);
+      await selectText(tester, prefix: older);
+      await stream(tester, words: 40);
+      expect(transcriptArea(tester).selectedText, older);
+
+      final handle = await tester.startGesture(tester.getTopLeft(shown(older)) + const Offset(0, 4));
+      await tester.pump();
+      await handle.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await handle.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await handle.up();
+      await tester.pumpAndSettle();
+      final selected = transcriptArea(tester).selectedText;
+      expect(selected, isNot(older));
+      expect(older, endsWith(selected ?? "nothing"));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    List<String> recordCopies(WidgetTester tester) {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call case MethodCall(method: "Clipboard.setData", arguments: {"text": final String value})) {
+          copied.add(value);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      return copied;
+    }
+
+    /// Whether the list shows the newest text and rests on it, with no jump offered.
+    void expectCaughtUp(WidgetTester tester) {
+      expect(find.textContaining(text.split("\n\n").last, findRichText: true), findsWidgets);
+      expect(_position(tester).pixels, 0);
+      expect(find.byKey(_jumpToLatestKey), findsNothing);
+    }
+
+    testWidgets("the working row goes as soon as the work ends", (tester) async {
+      await _pumpTurns(tester, messages: messages);
+      harnessOf(tester).setBusy(true);
+      await tester.pump();
+      // It waits out the short gap an ending turn leaves.
+      await tester.pump(const Duration(seconds: 3));
+      bool workingShows() => Visibility.of(tester.element(find.byType(TranscriptWorkingRow)));
+      transcriptArea(tester).selectAll();
+      await tester.pump();
+      await tester.pump();
+      expect(workingShows(), isTrue);
+      final text = tester.getRect(shown(older));
+      harnessOf(tester).setBusy(false);
+      await tester.pump();
+      expect(workingShows(), isFalse);
+      expect(tester.getRect(shown(older)), text);
+      expect(transcriptArea(tester).selectedText, isNotNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    group("once the selection ends, the reply catches up:", () {
+      Future<void> holdSelection(WidgetTester tester, {required String prefix}) async {
+        await pumpStreaming(tester);
+        await selectText(tester, prefix: prefix);
+        await stream(tester, words: 80);
+        expect(transcriptArea(tester).selectedText, startsWith(prefix));
+        expect(
+          find.text("paragraph word word word word word"),
+          findsNothing,
+          reason: "the list holds still",
+        );
+      }
+
+      for (final (name, end) in <(String, Future<void> Function(WidgetTester))>[
+        ("a tap on another message", (tester) => tester.tap(shown(older))),
+        (
+          "a tap between the messages",
+          (tester) async {
+            final top = tester.getRect(shown(start)).top;
+            await tester.tapAt(Offset(400, top - 6));
+          },
+        ),
+        ("a tap on the selected message", (tester) => tester.tap(shown(start))),
+        ("a tap on Jump to latest", (tester) => tester.tap(find.byKey(_jumpToLatestKey))),
+      ]) {
+        testWidgets(name, (tester) async {
+          await holdSelection(tester, prefix: start);
+          await end(tester);
+          await stream(tester, words: 3);
+          expect(transcriptArea(tester).selectedText, isNull);
+          expectCaughtUp(tester);
+
+          await stream(tester, words: 12);
+          expectCaughtUp(tester);
+        }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+      }
+
+      testWidgets("Copy in the selection toolbar", (tester) async {
+        final copied = recordCopies(tester);
+        await holdSelection(tester, prefix: start);
+        final selected = transcriptArea(tester).selectedText;
+        await tester.tap(find.text("Copy"));
+        await stream(tester, words: 3);
+        expect(copied, [selected]);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+      testWidgets("Copy selected text in the message's menu", (tester) async {
+        final copied = recordCopies(tester);
+        await holdSelection(tester, prefix: older);
+        await tester.longPress(shown(older));
+        await stream(tester, words: 3);
+        await tester.tap(find.text("Copy selected text"));
+        await stream(tester, words: 3);
+        expect(copied, [older]);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("a refresh after a lost connection replacing the transcript", (tester) async {
+        await holdSelection(tester, prefix: older);
+        harnessOf(tester).setRefreshing(refreshing: true);
+        await tester.pump();
+        harnessOf(tester)
+          ..replaceMessages([_message(messageId: "new", role: "assistant", text: "All new", createdAtMs: 900)])
+          ..clearStreamingText()
+          ..setBusy(false)
+          ..setRefreshing(refreshing: false);
+        await tester.pumpAndSettle();
+        if (transcriptArea(tester).selectedText != null) {
+          expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+          await tester.tap(find.byKey(_jumpToLatestKey));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text("All new"), findsOneWidget);
+        expect(find.text(older), findsNothing);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("the selected message leaving the transcript", (tester) async {
+        await holdSelection(tester, prefix: older);
+        harnessOf(tester).removeMessage("a0");
+        await stream(tester, words: 6);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("the reply may have ended meanwhile", (tester) async {
+        await holdSelection(tester, prefix: start);
+        final selected = transcriptArea(tester).selectedText;
+        harnessOf(tester)
+          ..replaceMessages([
+            ...messages.where((message) => message.info.id != "a1"),
+            _message(messageId: "a1", role: "assistant", text: text, createdAtMs: 400),
+          ])
+          ..clearStreamingText()
+          ..setBusy(false);
+        await tester.pumpAndSettle();
+        expect(transcriptArea(tester).selectedText, selected);
+        expect(find.byKey(_jumpToLatestKey), findsOneWidget, reason: "the rest of the reply is out of view");
+
+        await tester.tap(shown(older));
+        await tester.pumpAndSettle();
+        expectCaughtUp(tester);
+        final reply = find.descendant(of: _messageKey("a1"), matching: find.byType(PregoReadableSelectionArea));
+        tester.state<PregoReadableSelectionAreaState>(reply.first).selectAll();
+        await tester.pump();
+        expect(transcriptArea(tester).selectedText, text.replaceAll("\n\n", "\n"), reason: "nothing is missing");
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("a reader who scrolled away stays there", (tester) async {
+        await holdSelection(tester, prefix: older);
+        await tester.dragFrom(const Offset(20, 300), const Offset(0, 60));
+        await stream(tester, words: 4);
+        final pixels = _position(tester).pixels;
+        expect(pixels, greaterThan(20));
+        expect(transcriptArea(tester).selectedText, older);
+
+        transcriptArea(tester).clearSelection();
+        await stream(tester, words: 4);
+        expect(_position(tester).pixels, pixels);
+        expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("Jump to latest shows for the streaming message growing alone", (tester) async {
+        await pumpStreaming(tester);
+        await tester.longPress(shown(start));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Select text"));
+        await tester.pumpAndSettle();
+        expect(find.byKey(_jumpToLatestKey), findsNothing, reason: "nothing new is hidden yet");
+        await stream(tester, words: 1);
+        expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      for (final (name, change) in <(String, void Function(_SessionDetailMessageListHarnessState))>[
+        ("an error", (harness) => harness.setRetryErrorMessage("Overloaded")),
+        ("the session finishing", (harness) => harness.setBusy(false)),
+      ]) {
+        testWidgets("Jump to latest shows for $name alone, and leads to it", (tester) async {
+          await pumpStreaming(tester);
+          transcriptArea(tester).selectAll();
+          await tester.pump();
+          await tester.pump();
+          expect(find.byKey(_jumpToLatestKey), findsNothing);
+          change(harnessOf(tester));
+          await tester.pump();
+          expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+          await tester.tap(find.byKey(_jumpToLatestKey));
+          await stream(tester, words: 3);
+          expect(transcriptArea(tester).selectedText, isNull);
+          expectCaughtUp(tester);
+        }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+      }
+
+      testWidgets("sending a message shows it", (tester) async {
+        await holdSelection(tester, prefix: older);
+        harnessOf(tester).sendDirectly(_textSubmission(promptId: "prm_sent", text: "Sent meanwhile"));
+        await stream(tester, words: 3);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expect(find.text("Sent meanwhile"), findsOneWidget);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("coming back to the latest edge with it scrolled out of view", (tester) async {
+        await pumpStreaming(tester);
+        await stream(tester, words: 120);
+        Future<void> scroll(double dy) async {
+          await tester.dragFrom(const Offset(20, 300), Offset(0, dy));
+          await tester.pumpAndSettle();
+        }
+
+        while (find.text(older).evaluate().isEmpty || tester.getTopLeft(shown(older)).dy < 100) {
+          await scroll(200);
+        }
+        await tester.longPress(shown(older));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Select text"));
+        await tester.pumpAndSettle();
+        expect(transcriptArea(tester).selectedText, older);
+
+        await scroll(-100);
+        expect(transcriptArea(tester).selectedText, older);
+        for (var i = 0; i < 30 && _position(tester).pixels > 0; i++) {
+          await scroll(-200);
+        }
+        await stream(tester, words: 3);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets("leaving and reopening the chat with it open", (tester) async {
+        await holdSelection(tester, prefix: start);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await pumpStreaming(tester);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    });
+
+    testWidgets("Jump to latest hides under a menu, and shows as it closes with the reply over", (tester) async {
+      await pumpStreaming(tester);
+      await selectText(tester, prefix: older);
+      await stream(tester, words: 3);
+      final pill = find.byKey(_jumpToLatestKey);
+      expect(pill, findsOneWidget);
+
+      await tester.longPress(shown(older));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(pill, findsNothing, reason: "as the menu opens, with nothing new arriving");
+      await stream(tester, words: 3);
+      harnessOf(tester).setBusy(false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(pill, findsNothing);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Copy selected text"), findsNothing);
+      expect(transcriptArea(tester).selectedText, older);
+      expect(pill, findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("selecting in a list already held hides the working row of work that ended", (tester) async {
+      await _pumpTurns(tester, messages: messages);
+      harnessOf(tester).setBusy(true);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.dragFrom(const Offset(20, 300), const Offset(0, 60));
+      await tester.pump(const Duration(seconds: 1));
+      harnessOf(tester).setBusy(false);
+      await tester.pump(const Duration(seconds: 1));
+      bool workingShows() => Visibility.of(tester.element(find.byType(TranscriptWorkingRow)));
+      expect(workingShows(), isTrue);
+      transcriptArea(tester).selectAll();
+      await tester.pump();
+      await tester.pump();
+      expect(workingShows(), isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("Cmd+C on a phone's keyboard keeps the selection", (tester) async {
+      final copied = recordCopies(tester);
+      await pumpStreaming(tester);
+      await selectText(tester, prefix: older);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await stream(tester, words: 3);
+      expect(copied, [older]);
+      expect(transcriptArea(tester).selectedText, older);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("Copy without a selection copies the whole message as it stands", (tester) async {
+      final copied = recordCopies(tester);
+      await pumpStreaming(tester);
+      await tester.longPress(shown(start));
+      await tester.pump(const Duration(milliseconds: 400));
+      final asShown = text;
+      await stream(tester, words: 8);
+      await tester.tap(find.text("Copy"));
+      await stream(tester, words: 3);
+
+      expect(copied, [asShown]);
+      expectCaughtUp(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    group("with a mouse", () {
+      Future<void> pumpPointerStreaming(WidgetTester tester) async {
+        text = start;
+        await _pumpPointerTurns(tester, messages: messages);
+        harnessOf(tester).setBusy(true);
+        await stream(tester, words: 3);
+      }
+
+      testWidgets("a drag across messages stays on its words until a click clears it", (tester) async {
+        await pumpPointerStreaming(tester);
+        final drag = await tester.startGesture(
+          tester.getTopLeft(shown(older)) + const Offset(1, 5),
+          kind: PointerDeviceKind.mouse,
+        );
+        await stream(tester, words: 1);
+        await drag.moveTo(tester.getTopLeft(shown(older)) + const Offset(60, 5));
+        await stream(tester, words: 2);
+        await drag.moveTo(tester.getTopRight(shown(start)) + const Offset(-1, 5));
+        await stream(tester, words: 2);
+        final selected = transcriptArea(tester).selectedText;
+        expect(selected, startsWith("$older\nAnother prompt\n$start"));
+        await drag.up();
+        final top = tester.getTopLeft(shown(start)).dy;
+
+        await stream(tester, words: 80);
+        expect(transcriptArea(tester).selectedText, selected);
+        expect(tester.getTopLeft(shown(start)).dy, top);
+
+        await tester.tap(shown(older), kind: PointerDeviceKind.mouse);
+        await stream(tester, words: 3);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+      testWidgets("Escape drops it, and Cmd+C does not", (tester) async {
+        await pumpPointerStreaming(tester);
+        final word = tester.getTopLeft(shown(older)) + const Offset(20, 5);
+        await tester.tapAt(word, kind: PointerDeviceKind.mouse);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(word, kind: PointerDeviceKind.mouse);
+        await stream(tester, words: 9);
+        expect(transcriptArea(tester).selectedText, "An");
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await stream(tester, words: 2);
+        expect(transcriptArea(tester).selectedText, "An");
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await stream(tester, words: 3);
+        expect(transcriptArea(tester).selectedText, isNull);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+      testWidgets("a click that selects nothing holds nothing", (tester) async {
+        await pumpPointerStreaming(tester);
+        await tester.tap(shown(older), kind: PointerDeviceKind.mouse);
+        await stream(tester, words: 9);
+        expectCaughtUp(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    });
+  });
+
   group("a turn that ends early", () {
     final prompt = _message(messageId: "prompt", role: "user", text: "Write a story", createdAtMs: 100);
     final reply = _message(messageId: "reply", role: "assistant", text: "Half a story", createdAtMs: 200);

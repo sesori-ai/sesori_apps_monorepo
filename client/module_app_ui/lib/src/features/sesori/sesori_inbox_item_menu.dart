@@ -29,7 +29,7 @@ class const SesoriInboxItemMenu({
       menuWidth: _menuWidth,
       spotlight: PregoMenuSpotlight.listRow,
       onOpenChanged: null,
-      entriesBuilder: () => _entries(context: context),
+      entriesBuilder: ({required byLongPress}) => _entries(context: context),
       builder: (context, _) => child,
     );
   }
