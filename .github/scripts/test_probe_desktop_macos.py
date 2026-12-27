@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from probe_desktop_macos import probe
+from probe_desktop_macos import probe, remove_app
 
 
 class MacProbeSafetyTests(unittest.TestCase):
@@ -81,6 +81,16 @@ class MacProbeSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Existing login registration"):
                 probe(app=Path("app"), fixture=Path("fixture"), output=Path("output"))
             execute.assert_not_called()
+
+    def test_removal_retries_when_a_file_appears_meanwhile(self):
+        busy = OSError(66, "Directory not empty")
+        with patch("probe_desktop_macos.time.sleep"), \
+                patch("probe_desktop_macos.shutil.rmtree", side_effect=[busy, None]) as rmtree:
+            remove_app(Path("/Applications/Sesori.app"))
+        self.assertEqual(rmtree.call_count, 2)
+        with patch("probe_desktop_macos.time.sleep"), \
+                patch("probe_desktop_macos.shutil.rmtree", side_effect=busy), self.assertRaises(OSError):
+            remove_app(Path("/Applications/Sesori.app"))
 
 
 if __name__ == "__main__":
