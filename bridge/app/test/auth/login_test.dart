@@ -353,6 +353,23 @@ void main() {
           throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
         );
       });
+
+      test('running out of time while the server holds a request is an unfinished sign-in', () async {
+        final hold = Completer<void>();
+        final authServer = await _OAuthLongPollTestServer.start(statusResponses: [], statusHold: hold.future);
+        addTearDown(authServer.close);
+        addTearDown(hold.complete);
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          pollTimeout: const Duration(milliseconds: 200),
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
+        );
+      });
     });
   });
 
@@ -663,6 +680,7 @@ class _OAuthLongPollTestServer._({
   required final HttpServer _server,
   required final String authUrl,
   required List<AuthSessionStatusResponse> statusResponses,
+  required final Future<void>? _statusHold,
 }) {
   final List<AuthSessionStatusResponse> _statusResponses = List.of(statusResponses);
   final http.Client client = http.Client();
@@ -678,12 +696,14 @@ class _OAuthLongPollTestServer._({
   static Future<_OAuthLongPollTestServer> start({
     String authUrl = 'https://example.com/github-login',
     required List<AuthSessionStatusResponse> statusResponses,
+    Future<void>? statusHold,
   }) async {
     final server = await HttpServer.bind('127.0.0.1', 0);
     return _OAuthLongPollTestServer._(
       server: server,
       authUrl: authUrl,
       statusResponses: statusResponses,
+      statusHold: statusHold,
     );
   }
 
@@ -707,6 +727,7 @@ class _OAuthLongPollTestServer._({
         await request.response.close();
       } else if (request.uri.path == '/auth/session/status' && request.method == 'GET') {
         statusRequests.add(await _recordRequest(request));
+        await _statusHold;
         final status = _statusResponses.isEmpty
             ? const AuthSessionStatusResponse.pending()
             : _statusResponses.removeAt(0);

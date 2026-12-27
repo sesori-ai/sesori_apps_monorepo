@@ -214,7 +214,14 @@ class LoginOAuthService({
         final remaining = _pollTimeout - stopwatch.elapsed;
         if (remaining <= Duration.zero) break;
         final requestTimeout = remaining < _perRequestTimeout ? remaining : _perRequestTimeout;
-        final status = await _api.getOAuthSessionStatus(sessionToken: sessionToken).timeout(requestTimeout);
+        final AuthSessionStatusResponse status;
+        try {
+          status = await _api.getOAuthSessionStatus(sessionToken: sessionToken).timeout(requestTimeout);
+        } on TimeoutException {
+          // The server holds each request, so the sign-in's own time usually ends inside one.
+          if (requestTimeout == remaining) break;
+          rethrow;
+        }
 
         switch (status) {
           case AuthSessionStatusResponsePending():

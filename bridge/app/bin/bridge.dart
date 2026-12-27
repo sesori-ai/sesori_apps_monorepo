@@ -37,6 +37,7 @@ import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
 import 'package:sesori_bridge/src/runtime/bridge_runtime_runner.dart';
 import 'package:sesori_bridge/src/runtime/plugin_cli_options_mapper.dart';
 import 'package:sesori_bridge/src/runtime/plugin_registry.dart';
+import 'package:sesori_bridge/src/runtime/terminal_failure_reporter.dart';
 import 'package:sesori_bridge/src/server/api/process_id_lookup_api.dart';
 import 'package:sesori_bridge/src/server/api/system_process_api.dart';
 import 'package:sesori_bridge/src/server/api/terminal_prompt_api.dart';
@@ -155,8 +156,9 @@ class RunCommand() extends cli.Command<void> {
     _crashRecordStorage.dataDirectory = options.dataDirectory;
     Log.level = LogLevel.values.byName(options.logLevelName);
     if (options.isQuietTerminal) {
-      final logFile = _logFile = BridgeLogFile(dataDirectory: options.dataDirectory);
+      final logFile = BridgeLogFile(dataDirectory: options.dataDirectory);
       Log.sink = logFile.write;
+      _failureReporter = TerminalFailureReporter(logFile: logFile);
     }
 
     if (options.isSupervised) {
@@ -176,7 +178,7 @@ class RunCommand() extends cli.Command<void> {
     final exitCode = await BridgeRuntimeRunner.run(
       options: options,
       pluginConfigs: pluginConfigs,
-      logFile: _logFile,
+      terminalFailureReporter: _failureReporter,
     );
     exit(exitCode);
   }
@@ -792,14 +794,14 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
 /// Where an uncaught error leaves its crash record for the desktop supervisor.
 final BridgeCrashRecordStorage _crashRecordStorage = BridgeCrashRecordStorage();
 
-/// Where a quiet terminal's log goes; null when logs go to stderr.
-BridgeLogFile? _logFile;
+/// Ends a quiet terminal's bridge; null when logs go to stderr.
+TerminalFailureReporter? _failureReporter;
 
 /// Installed before anything else runs, so every uncaught error is recorded.
 Future<void> main(List<String> args) => BridgeCrashListener(
   storage: _crashRecordStorage,
   now: DateTime.now,
-  logFile: () => _logFile,
+  failureReporter: () => _failureReporter,
 ).run(body: () => _runCli(args: args));
 
 Future<void> _runCli({required List<String> args}) async {

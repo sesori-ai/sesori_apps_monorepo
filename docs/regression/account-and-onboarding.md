@@ -46,7 +46,10 @@ participates.
   failed start (wrong password three times, no network, a cancelled or unfinished browser sign-in, another running
   bridge) ends with one sentence that says what to do and "Details: <path>", without a stack trace; a cause the bridge
   doesn't know gets a general sentence. The file holds the typed cause and stack trace. A log file that can't be
-  written never stops the bridge; the hint then names `--log-level debug`. Ctrl+C in a running bridge prints nothing.
+  written never stops the bridge: one line says so, once, and the hint then names `--log-level debug`. Ctrl+C in a
+  running bridge prints nothing.
+- After about five minutes without reaching Sesori, a person's terminal prints "Can't reach Sesori. Still trying." with
+  the details path, once, and "Connected to Sesori again." when it is back. Shorter breaks and time asleep print nothing.
 - The desktop app's bridge, a service, redirected output and an explicit `--log-level` keep the log on stderr and write
   no file. The desktop upgrade checks in `.github/scripts` read "Authenticated as " and "Waiting for relay events..."
   from the desktop bridge's output.

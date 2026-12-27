@@ -82,10 +82,10 @@ import "../foundation/process_runner_command_executor.dart";
 import "../foundation/relay_client.dart";
 import "../foundation/sesori_mcp_server.dart";
 import "../listeners/catalog_import_console_listener.dart";
+import "../listeners/offline_terminal_listener.dart";
 import "../models/bridge_config.dart";
 import "../orchestrator.dart";
 import "../persistence/bridge_diagnostics.dart";
-import "../persistence/bridge_log_file.dart";
 import "../repositories/app_client_status_repository.dart";
 import "../repositories/app_onboarding_state_repository.dart";
 import "../repositories/bridge_settings.dart";
@@ -144,7 +144,6 @@ import "../updater/services/update_reconciliation_service.dart";
 import "../updater/services/update_service.dart";
 import "../updater/updater_composition.dart";
 import "bridge_cli_options.dart";
-import "bridge_failure_message.dart";
 import "bridge_runtime.dart";
 import "bridge_runtime_auth.dart";
 import "bridge_runtime_server_exception.dart";
@@ -153,6 +152,7 @@ import "plugin_generation_factory.dart";
 import "plugin_registry.dart";
 import "plugin_runtime.dart";
 import "runtime_provision_formatter.dart";
+import "terminal_failure_reporter.dart";
 
 enum _PhoneConnectionWaitOutcome() {
   connected,
@@ -172,8 +172,8 @@ class const BridgeRuntimeRunner._() {
     required BridgeCliOptions options,
     required Map<BridgePluginDescriptor, PluginConfig> pluginConfigs,
 
-    /// Where a quiet terminal's log goes; null when logs go to stderr.
-    required BridgeLogFile? logFile,
+    /// Ends a quiet terminal's bridge; null when logs go to stderr.
+    required TerminalFailureReporter? terminalFailureReporter,
   }) async {
     // Scheduled-task times are wall-clock times in the zone a device reported,
     // which can be a legacy link name such as `Asia/Calcutta` or `UTC`, so load
@@ -519,7 +519,7 @@ class const BridgeRuntimeRunner._() {
         managedExecutablePath: managedRuntimePaths.binaryPath,
       );
       if (runtimeOwnershipError != null) {
-        logFile == null ? Log.e(runtimeOwnershipError) : Console.error(runtimeOwnershipError);
+        terminalFailureReporter == null ? Log.e(runtimeOwnershipError) : Console.error(runtimeOwnershipError);
         return 1;
       }
 
@@ -1074,6 +1074,15 @@ class const BridgeRuntimeRunner._() {
 
       // start() synchronously subscribes local route-trigger listeners before
       // the debug server can expose mutation routes.
+      if (terminalFailureReporter != null) {
+        final offlineListener = OfflineTerminalListener(
+          connectionState: relayClient.connectionState,
+          reporter: terminalFailureReporter,
+          clock: clock,
+        );
+        shutdownCoordinator.add(disposable: offlineListener.dispose);
+        offlineListener.start();
+      }
       final sessionStart = activeRuntime.session.start();
       sessionStart.ignore();
       sessionRun = activeRuntime.session.waitUntilStopped();
@@ -1168,13 +1177,8 @@ class const BridgeRuntimeRunner._() {
       // contention sentinel so the GUI shows "another bridge is running — take
       // over?" instead of misreading the abort as a crash and backoff-
       // respawning a helper that would just re-prompt forever.
-      if (logFile != null) {
-        reportBridgeFailure(
-          logFile: logFile,
-          message: bridgeFailureMessage(error: error),
-          error: error,
-          stackTrace: stackTrace,
-        );
+      if (terminalFailureReporter != null) {
+        terminalFailureReporter.reportFailure(error: error, stackTrace: stackTrace);
         return 1;
       }
       Log.e("$error");
@@ -1184,13 +1188,8 @@ class const BridgeRuntimeRunner._() {
       }
       return 1;
     } catch (error, stackTrace) {
-      if (logFile != null) {
-        reportBridgeFailure(
-          logFile: logFile,
-          message: bridgeFailureMessage(error: error),
-          error: error,
-          stackTrace: stackTrace,
-        );
+      if (terminalFailureReporter != null) {
+        terminalFailureReporter.reportFailure(error: error, stackTrace: stackTrace);
         return 1;
       }
       if (error is TokenRefreshException && error.statusCode == 401) {

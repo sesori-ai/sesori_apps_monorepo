@@ -5,7 +5,7 @@ import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/auth/login_email_api.dart";
 import "package:sesori_bridge/src/auth/login_oauth_service.dart";
 import "package:sesori_bridge/src/persistence/bridge_log_file.dart";
-import "package:sesori_bridge/src/runtime/bridge_failure_message.dart";
+import "package:sesori_bridge/src/runtime/terminal_failure_reporter.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console, Log;
 import "package:test/test.dart";
 
@@ -27,9 +27,7 @@ void main() {
     Log.sink = logFile.write;
 
     final output = await captureOutput(
-      () async => reportBridgeFailure(
-        logFile: logFile,
-        message: bridgeFailureMessage(error: StateError("typed cause")),
+      () async => TerminalFailureReporter(logFile: logFile).reportFailure(
         error: StateError("typed cause"),
         stackTrace: StackTrace.fromString("#0 startOfTheTrace"),
       ),
@@ -42,7 +40,7 @@ void main() {
     expect(File(logPath()).readAsStringSync(), allOf(contains("typed cause"), contains("#0 startOfTheTrace")));
   });
 
-  test("a log file that can't be written changes nothing but the hint", () async {
+  test("a log file that can't be written is told once and never stops the bridge", () async {
     File(p.join(dataDirectory.path, "logs")).writeAsStringSync("in the way");
     final logFile = BridgeLogFile(dataDirectory: dataDirectory.path);
     Log.sink = logFile.write;
@@ -51,15 +49,16 @@ void main() {
       Log.i("starting");
       Console.message("Your Sesori bridge is running");
       final error = StateError("typed cause");
-      reportBridgeFailure(
-        logFile: logFile,
-        message: bridgeFailureMessage(error: error),
+      TerminalFailureReporter(logFile: logFile).reportFailure(
         error: error,
         stackTrace: StackTrace.empty,
       );
     });
 
-    expect(output, startsWith("Your Sesori bridge is running\n"));
+    final lines = output.split("\n");
+    expect(lines.first, matches(r"^Sesori can't write its log file \(.+\)\. The bridge keeps running\.$"));
+    expect(lines[1], "Your Sesori bridge is running");
+    expect("can't write its log file".allMatches(output), hasLength(1));
     expect(output, isNot(contains("typed cause")));
     expect(output, endsWith("run `sesori-bridge --log-level debug`.\n"));
   });
@@ -86,20 +85,21 @@ void main() {
   });
 
   test("only a known failure names its cause", () {
+    final reporter = TerminalFailureReporter(logFile: BridgeLogFile(dataDirectory: dataDirectory.path));
     final offline = http.ClientException("Connection refused");
     for (final error in [offline, EmailLoginExceptionImpl(message: "network", cause: offline)]) {
-      expect(bridgeFailureMessage(error: error), startsWith("Couldn't reach Sesori."));
+      expect(reporter.messageFor(error: error), startsWith("Couldn't reach Sesori."));
     }
     expect(
-      bridgeFailureMessage(error: EmailLoginExceptionImpl(message: "status 500", cause: null)),
+      reporter.messageFor(error: EmailLoginExceptionImpl(message: "status 500", cause: null)),
       startsWith("The sign-in didn't work."),
     );
     expect(
-      bridgeFailureMessage(
+      reporter.messageFor(
         error: const OAuthLoginException(failure: OAuthLoginFailure.denied, message: "authorization denied"),
       ),
       startsWith("The sign-in was cancelled."),
     );
-    expect(bridgeFailureMessage(error: const SocketException("Address in use")), contains("unexpected problem"));
+    expect(reporter.messageFor(error: const SocketException("Address in use")), contains("unexpected problem"));
   });
 }

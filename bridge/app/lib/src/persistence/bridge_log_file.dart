@@ -4,14 +4,15 @@ import "dart:io";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show redactSecrets;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console;
 
 import "../foundation/data_directory_hardening.dart";
 
 /// Keeps the log of a bridge whose terminal shows only text for the person
 /// reading it, so a problem that already happened can still be looked up.
 ///
-/// Nothing here throws and no failure is logged: the log itself is what failed,
-/// and the bridge must run without it.
+/// Nothing here throws: the bridge must run without its log file. The first
+/// failed write is told on stderr, since the log itself is what failed.
 class BridgeLogFile({
   required final String dataDirectory,
 
@@ -20,6 +21,7 @@ class BridgeLogFile({
 }) {
   /// Whether the last write reached the file.
   bool _works = false;
+  bool _warned = false;
 
   String get _path => p.join(dataDirectory, "logs", "bridge.log");
 
@@ -38,8 +40,16 @@ class BridgeLogFile({
       }
       file.writeAsBytesSync(line, mode: FileMode.append);
       _works = true;
-    } on Object {
+    } on Object catch (error) {
       _works = false;
+      if (_warned) return;
+      _warned = true;
+      final reason = switch (error) {
+        FileSystemException(:final osError?) => osError.message,
+        FileSystemException(:final message) => message,
+        _ => "$error",
+      };
+      Console.warning("Sesori can't write its log file ($reason). The bridge keeps running.");
     }
   }
 }
