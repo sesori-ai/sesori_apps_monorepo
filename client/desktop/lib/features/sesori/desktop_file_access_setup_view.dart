@@ -1,11 +1,12 @@
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 /// The macOS first run's Full Disk Access screen, before the AI picker.
 ///
-/// It asks while access is denied: why agents need it, the three steps, Open
+/// It asks while access is denied: why agents need it, the [steps], Open
 /// System Settings, and Not now. While [waiting], a line under the button says
 /// Sesori moves on by itself once access is on. [granted] then says it is, for
 /// the moment before the setup moves on. Laid out like the picker it stands in
@@ -14,6 +15,7 @@ class const DesktopFileAccessSetupView({
   super.key,
   required final bool granted,
   required final bool waiting,
+  required final FullDiskAccessSteps steps,
   required final VoidCallback onOpenSettings,
   required final VoidCallback onNotNow,
 
@@ -42,8 +44,17 @@ class _DesktopFileAccessSetupViewState() extends State<DesktopFileAccessSetupVie
     final granted = widget.granted;
     final steps = [
       loc.desktopFileAccessSetupStepOpen,
-      loc.desktopFileAccessSetupStepTurnOn,
-      loc.desktopFileAccessSetupStepReturn,
+      ...switch (widget.steps) {
+        FullDiskAccessSteps.turnOnInList => [
+          loc.desktopFileAccessSetupStepTurnOn,
+          loc.desktopFileAccessSetupStepReturn,
+        ],
+        FullDiskAccessSteps.addByHand => [
+          loc.desktopFileAccessSetupStepAdd,
+          loc.desktopFileAccessSetupStepBypass,
+          loc.desktopFileAccessSetupStepPasswordReturn,
+        ],
+      },
     ];
     final cardDecoration = BoxDecoration(
       color: prego.colors.bgSurface2,

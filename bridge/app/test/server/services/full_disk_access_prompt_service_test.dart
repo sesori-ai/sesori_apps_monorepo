@@ -9,13 +9,21 @@ import "package:sesori_bridge/src/server/repositories/terminal_prompt_repository
 import "package:sesori_bridge/src/server/services/full_disk_access_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show StartAbortController;
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 import "package:test/test.dart";
 
 const _terminalBlock =
     "Full Disk Access is off for your terminal app.\n"
     "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
-    "Turn it on in System Settings › Privacy & Security › Full Disk Access, then reopen the terminal and start "
-    "sesori-bridge again.\n"
+    "Turn it on in System Settings › Privacy & Security › Full Disk Access (not in the list? press + and choose it), "
+    "then reopen the terminal and sesori-bridge.\n"
+    "Open System Settings now? [y/N]";
+
+const _terminalAddByHandBlock =
+    "Full Disk Access is off for your terminal app.\n"
+    "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
+    'Privacy & Security › Full Disk Access: press +, choose it, then "Bypass System Protections" '
+    "(red warning is normal); reopen the terminal and sesori-bridge.\n"
     "Open System Settings now? [y/N]";
 
 const _sshExplanation =
@@ -26,7 +34,11 @@ const _sshExplanation =
 
 const _terminalLine =
     "Full Disk Access is off for your terminal app: agents may wait at macOS prompts. "
-    "Turn it on in System Settings › Privacy & Security › Full Disk Access.";
+    "Turn it on (or add it with +) in System Settings › Privacy & Security › Full Disk Access.";
+
+const _terminalAddByHandLine =
+    "Full Disk Access is off for your terminal app: agents may wait at macOS prompts. "
+    'Add it with +, then "Bypass System Protections", in System Settings › Privacy & Security › Full Disk Access.';
 
 const _sshLine =
     "Full Disk Access is off for Remote Login (sshd-keygen-wrapper): agents may wait at macOS prompts. "
@@ -34,7 +46,7 @@ const _sshLine =
 
 const _binaryLine =
     "Full Disk Access is off for sesori-bridge (~/.local/share/sesori/bin/sesori-bridge): agents may wait at macOS "
-    "prompts. Turn it on in System Settings › Privacy & Security › Full Disk Access.";
+    "prompts. Turn it on (or add it with +) in System Settings › Privacy & Security › Full Disk Access.";
 
 const _settingsUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
@@ -45,9 +57,11 @@ void main() {
 
   FullDiskAccessPromptService service({
     PlatformOs platform = PlatformOs.macos,
+    FullDiskAccessSteps steps = FullDiskAccessSteps.turnOnInList,
     Map<String, String> environment = const {},
   }) => FullDiskAccessPromptService(
     platform: platform,
+    steps: steps,
     environment: environment,
     prompt: TerminalPromptRepository(api: terminal),
     systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),
@@ -129,6 +143,26 @@ void main() {
       expect(terminal.readCount, 0);
       expect(terminal.lines, [_binaryLine]);
       expect(processRunner.calls, isEmpty);
+    });
+  });
+
+  group("on macOS 27.3 and later", () {
+    const steps = FullDiskAccessSteps.addByHand;
+
+    test("the ask and the reminder say how to add the terminal app", () async {
+      await service(steps: steps).remind(accessOpen: false, interactiveLogin: true);
+      await service(steps: steps).remind(accessOpen: false, interactiveLogin: false);
+
+      expect(terminal.prompts, [_terminalAddByHandBlock]);
+      expect(terminal.lines, [_terminalAddByHandLine]);
+    });
+
+    test("Remote Login keeps its own switch", () async {
+      final ssh = service(steps: steps, environment: {"SSH_TTY": "/dev/ttys003"});
+      await ssh.remind(accessOpen: false, interactiveLogin: true);
+      await ssh.remind(accessOpen: false, interactiveLogin: false);
+
+      expect(terminal.lines, [_sshExplanation, _sshLine]);
     });
   });
 

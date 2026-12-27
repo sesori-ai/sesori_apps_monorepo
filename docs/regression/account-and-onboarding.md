@@ -112,17 +112,23 @@ participates.
   "sesori-bridge (~/.local/share/sesori/bin/sesori-bridge)" (no terminal).
   - Right after an interactive login in that run (a fresh browser or email login, never stored or refreshed tokens)
     with a terminal attached, it prints "Full Disk Access is off for ‹subject›.", "Without it, macOS stops agents at
-    folder prompts you can't answer from your phone.", "Turn it on in ‹settings path›, then ‹restart›." and asks
-    "Open System Settings now? [y/N]". Only y or yes opens Privacy & Security › Full Disk Access; Enter, any other
+    folder prompts you can't answer from your phone.", the steps, and asks "Open System Settings now?
+    [y/N]". Below macOS 27.3, or when the version can't be read, the steps are "Turn it on in ‹settings path› (not in
+    the list? press + and choose it), then ‹restart›."; from 27.3, "Privacy & Security › Full Disk Access: press +,
+    choose it, then "Bypass System Protections" (red warning is normal); ‹restart›." Either fits two lines of an
+    80-column terminal. Only y or yes opens Privacy & Security › Full Disk Access; Enter, any other
     answer and EOF go on. The settings path is "System Settings › Privacy & Security › Full Disk Access", and the
-    restart is "reopen the terminal and start sesori-bridge again".
-  - Over SSH, after a fresh interactive login with a TTY, it prints the same three lines with the path "System
+    restart is "reopen the terminal and sesori-bridge".
+  - Over SSH, after a fresh interactive login with a TTY, on every macOS version it prints the same first two lines, then "Turn it on in ‹settings path›,
+    then ‹restart›." with the path "System
     Settings › General › Sharing › Remote Login › Allow full disk access for remote users" and "start sesori-bridge
     again", but asks nothing and opens nothing: the pane would open on a screen the user can't see.
   - Ctrl+C or SIGTERM at the question stops the bridge at once, without Enter; a y typed as shutdown starts opens
     nothing, and a start already being stopped skips the question.
   - Every other start without access prints one line and never waits: "Full Disk Access is off for ‹subject›:
-    agents may wait at macOS prompts. Turn it on in ‹settings path›." That covers stored or refreshed tokens, SSH
+    agents may wait at macOS prompts. ‹steps›." The steps are "Turn it on (or add it with +) in ‹settings path›." below macOS
+    27.3, "Add it with +, then "Bypass System Protections", in ‹settings path›." from 27.3, and "Turn it on in ‹settings
+    path›." for Remote Login on every version. That covers stored or refreshed tokens, SSH
     without a TTY, and a bridge with no terminal.
   - Granted access, the desktop's supervised bridge (its own screen asks), Linux and Windows print nothing.
 - Production mobile imports released native auth/OAuth state before restoration,

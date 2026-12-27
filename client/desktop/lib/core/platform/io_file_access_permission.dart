@@ -4,6 +4,7 @@ import "package:flutter/foundation.dart" show visibleForTesting;
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 
 @visibleForTesting
 typedef ProtectedFileProbe = Future<void> Function({required String filePath});
@@ -13,10 +14,16 @@ typedef ProtectedFileProbe = Future<void> Function({required String filePath});
 class IoFileAccessPermission.forTesting({
   required final UrlLauncher _urlLauncher,
   required final bool _isMacOS,
+  required final String _operatingSystemVersion,
   required final ProtectedFileProbe _probe,
 }) implements FileAccessPermission {
   new({required UrlLauncher urlLauncher})
-    : this.forTesting(urlLauncher: urlLauncher, isMacOS: Platform.isMacOS, probe: _openProtectedFile);
+    : this.forTesting(
+        urlLauncher: urlLauncher,
+        isMacOS: Platform.isMacOS,
+        operatingSystemVersion: Platform.operatingSystemVersion,
+        probe: _openProtectedFile,
+      );
 
   @visibleForTesting
   this;
@@ -25,6 +32,11 @@ class IoFileAccessPermission.forTesting({
   /// only with Full Disk Access. The per-user copy is absent on some installs.
   @visibleForTesting
   static const protectedFilePath = "/Library/Application Support/com.apple.TCC/TCC.db";
+
+  @override
+  late final FullDiskAccessSteps steps = FullDiskAccessSteps.forMacOSVersion(
+    operatingSystemVersion: _operatingSystemVersion,
+  );
 
   @override
   Future<FileAccessStatus> check() async {

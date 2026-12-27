@@ -218,12 +218,14 @@ and keep native close/quit behavior safe.
   its page, once the page has loaded: never while it still connects, nor while the first setup may still be ahead (the
   plain spinner in [sesori-home-and-first-run.md](sesori-home-and-first-run.md)). The card, titled "Full Disk Access", reads "When an
   agent opens a protected folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent
-  waits. Full Disk Access lets it carry on.", with Open System Settings
-  and Not now. It never shows on the first run, which has its own screen
+  waits. Full Disk Access lets it carry on.", with a quiet line of steps, Open System Settings
+  and Not now. The line is "Turn on Sesori in the list. Not there? Press + and choose it." below macOS 27.3 or when
+  the version can't be read, and "Press + under the list, choose Sesori, then “Bypass System Protections”. The red
+  warning is macOS's normal one." from 27.3. It never shows on the first run, which has its own screen
   ([sesori-home-and-first-run.md](sesori-home-and-first-run.md)). Open System Settings never grants access or
   restarts a helper. macOS judges the bridge by the app that runs it, and its own Quit & Reopen restarts both.
   Not now hides the card for this app run; Settings → Bridge → This computer
-  retains the status/action. Focus return rechecks without polling. The probe
+  retains the status/action, with the same line of steps while access is off. Focus return rechecks without polling. The probe
   opens/closes a protected file read-only without reading its contents; expected
   permission failures mean denied, other failures remain logged unknown.
   Other platforms perform no probe and show no permission row/card. Neither

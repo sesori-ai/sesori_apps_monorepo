@@ -136,9 +136,14 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   yet, goes straight to the picker, since access granted here can't help it). It uses the first run's column and
   staggered reveal: an icon tile, "Keep agents going while you're away", the body "When an agent opens a protected
   folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent waits. Full Disk Access
-  lets it carry on.", a card of three steps ("Open System Settings › Privacy & Security › Full Disk Access.", "Turn
-  on Sesori. macOS may ask for your password.", "Come back here. Sesori notices on its own."), the primary Open
+  lets it carry on.", a card of numbered steps (below), the primary Open
   System Settings, the link Not now, and the note "You can turn it on later in Settings › Bridge."
+  - The steps follow the macOS version. Below 27.3, or when it can't be read: "Open System Settings › Privacy &
+    Security › Full Disk Access.", "Turn on Sesori. Not in the list? Press + and choose it. macOS may ask for your
+    password.", "Come back here. Sesori notices on its own." From 27.3: the same first step, "Press + under the list
+    and choose Sesori in Applications.", "Choose “Bypass System Protections”, confirm each item, then turn on Full Disk
+    Access. The red warning is macOS's normal one for full access.", "Enter your password and come back here. Sesori
+    notices on its own."
   - Not now goes to the picker for the rest of the run, and also hides the docked file-access card for the run.
   - Open System Settings fades in a small spinner with "Waiting for Full Disk Access. Sesori continues by itself once
     it's on." under it; the line's room is always kept, so nothing moves, and both buttons stay. While it shows, access

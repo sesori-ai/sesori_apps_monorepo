@@ -16,6 +16,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/widgets/desktop_title_line.dart";
+import "../sesori/desktop_file_access_steps_line.dart";
 import "desktop_attention_preference_section.dart";
 import "desktop_general_settings_screen.dart";
 import "desktop_harnesses_settings_screen.dart";
@@ -838,9 +839,8 @@ class const _DesktopBridgeSettingsPage({
                           title: Text(loc.desktopFileAccessTitle),
                           subtitle: Text(switch (access.state) {
                             FileAccessState.justGranted || FileAccessState.granted => loc.desktopFileAccessGranted,
-                            FileAccessState.denied ||
-                            FileAccessState.waiting ||
-                            FileAccessState.dismissed => loc.desktopFileAccessDenied,
+                            FileAccessState.denied || FileAccessState.waiting || FileAccessState.dismissed =>
+                              "${loc.desktopFileAccessDenied}\n${loc.desktopFileAccessStepsLine(steps: access.steps)}",
                             FileAccessState.unknown || FileAccessState.unsupported => loc.desktopFileAccessUnknown,
                           }),
                           trailing: Tooltip(

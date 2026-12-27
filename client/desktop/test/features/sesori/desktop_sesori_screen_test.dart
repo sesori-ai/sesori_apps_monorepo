@@ -194,6 +194,7 @@ void main() {
       initialState: const ProjectListState.loaded(projects: []),
     );
     fileAccess = _MockFileAccessCubit();
+    when(() => fileAccess.steps).thenReturn(FullDiskAccessSteps.addByHand);
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
@@ -555,9 +556,15 @@ void main() {
       expect(picker, findsNothing);
       expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
 
-      await tester.tap(find.byKey(const Key("desktop-file-access-setup-open")));
+      final open = find.byKey(const Key("desktop-file-access-setup-open"));
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
       verify(fileAccess.openSystemSettingsAndWait).called(1);
-      await tester.tap(find.byKey(const Key("desktop-file-access-setup-not-now")));
+      final notNow = find.byKey(const Key("desktop-file-access-setup-not-now"));
+      await tester.ensureVisible(notNow);
+      await tester.pumpAndSettle();
+      await tester.tap(notNow);
       verify(fileAccess.dismiss).called(1);
     });
 
@@ -1234,6 +1241,7 @@ void main() {
     final card = find.byKey(const Key("desktop-file-access-card"));
     expect(card, findsOneWidget);
     expect(find.text("Open System Settings"), findsOneWidget);
+    expect(find.textContaining("Press + under the list, choose Sesori"), findsOneWidget);
     // Docked: the chat ends where the card's band starts, so the composer stays clear.
     expect(tester.getRect(chat).bottom, lessThanOrEqualTo(tester.getRect(card).top));
   });

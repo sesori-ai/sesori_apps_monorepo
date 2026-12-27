@@ -38,6 +38,19 @@ purpose-string wording: the user picked set A, which #3501 shipped.
 - **D7. The command-line setup asks too** on macOS, skippable, as its own small
   phase-1 step (step 3). It touches only the bridge, not the installer.
 
+## Decisions (2026-12-27)
+
+- **D8. Keep asking for Full Disk Access.** The user: "no. full system access is
+  what I want to request." The idea of asking for three folders instead is
+  dropped.
+- **D9. The steps follow the macOS version** (`FullDiskAccessSteps`), in the
+  setup screen, the docked card, the Settings row and the terminal. On 27.3 and
+  later Sesori is never in the list by itself (tested on 27.3.1): the user adds
+  it with +, picks "Bypass System Protections" and passes a red warning. Below
+  27.3, or when the version can't be read, we don't know whether Sesori is
+  listed, so the steps cover both. Remote Login keeps its own switch and text.
+  This replaces the step wording quoted further down.
+
 ## Prior decisions this builds on
 
 - **desktop-ux D9** (`.plan/completed/desktop-ux/PLAN.md:194-204`, shipped):

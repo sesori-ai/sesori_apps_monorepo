@@ -53,6 +53,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFileAccessUnknown => 'Access could not be confirmed';
 
   @override
+  String get desktopFileAccessStepsTurnOnInList => 'Turn on Sesori in the list. Not there? Press + and choose it.';
+
+  @override
+  String get desktopFileAccessStepsAddByHand =>
+      'Press + under the list, choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.';
+
+  @override
   String get desktopFileAccessSetupTitle => 'Keep agents going while you\'re away';
 
   @override
@@ -63,10 +70,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFileAccessSetupStepOpen => 'Open System Settings › Privacy & Security › Full Disk Access.';
 
   @override
-  String get desktopFileAccessSetupStepTurnOn => 'Turn on Sesori. macOS may ask for your password.';
+  String get desktopFileAccessSetupStepTurnOn =>
+      'Turn on Sesori. Not in the list? Press + and choose it. macOS may ask for your password.';
 
   @override
   String get desktopFileAccessSetupStepReturn => 'Come back here. Sesori notices on its own.';
+
+  @override
+  String get desktopFileAccessSetupStepAdd => 'Press + under the list and choose Sesori in Applications.';
+
+  @override
+  String get desktopFileAccessSetupStepBypass =>
+      'Choose “Bypass System Protections”, confirm each item, then turn on Full Disk Access. The red warning is macOS\'s normal one for full access.';
+
+  @override
+  String get desktopFileAccessSetupStepPasswordReturn =>
+      'Enter your password and come back here. Sesori notices on its own.';
 
   @override
   String get desktopFileAccessSetupWaiting => 'Waiting for Full Disk Access. Sesori continues by itself once it\'s on.';

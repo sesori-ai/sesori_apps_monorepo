@@ -26,6 +26,7 @@ lib/
     ├── transcript/      Prompt-turn and transcript search helpers
     ├── voice/           Dictation types
     ├── notifications/   Session notification identifiers
+    ├── platform/        macOS version rules shared by the bridge and the desktop app
     ├── search/          Title matching
     ├── session_options/ Selection calculator for a backend's options catalog
     ├── reporting/       Failure reporter interface
