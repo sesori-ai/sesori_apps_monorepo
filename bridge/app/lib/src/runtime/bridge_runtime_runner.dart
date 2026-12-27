@@ -952,7 +952,6 @@ class const BridgeRuntimeRunner._() {
           homeAccess: homeAccess,
         );
         filesystemAccessOk = await diagnostics.checkFilesystemAccess();
-        await diagnostics.checkGitAvailable();
       } on Object catch (error, stackTrace) {
         Log.w("Startup diagnostics failed; continuing without a degraded-access warning", error, stackTrace);
       }
