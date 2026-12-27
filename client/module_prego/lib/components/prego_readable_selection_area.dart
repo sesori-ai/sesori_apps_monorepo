@@ -21,6 +21,10 @@ import "../interactions/prego_press_menu_action.dart";
 /// rest of a subtree, such as a row's chrome, out of the outer area's selection.
 /// An area under a [SelectionContainer.disabled] is an island again.
 ///
+/// [onSelectingChanged] says when an outermost area starts to have text
+/// selected and when it no longer has any, however that ends. A click selects
+/// no text.
+///
 /// A [page] area makes a whole desktop page selectable, as desktop apps are.
 /// Areas nested in it join it as above. A press on the page's selectable text
 /// reaches its gestures, as a press on a nested area's text does, and a click
@@ -32,6 +36,7 @@ class const PregoReadableSelectionArea({
   required final Widget child,
   final bool preserveEmptyLines = false,
   final bool page = false,
+  final ValueChanged<bool>? onSelectingChanged,
 }) extends StatefulWidget {
   /// Invisible selectable content used by callers that need a blank source
   /// line to survive the selection-container boundary.
@@ -73,6 +78,15 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     final outer? => _selectionDelegate.getSelectedContent() == null ? null : outer.selectedText,
     null => _selectionDelegate.getSelectedContent()?.plainText,
   };
+
+  /// Whether any text selected in the areas nested in this one is in its view,
+  /// rather than scrolled out of it.
+  bool get showsNestedSelection {
+    final box = context.findRenderObject();
+    if (box is! RenderBox) return false;
+    final view = Offset.zero & box.size;
+    return _selectionDelegate.nested.any((area) => area.selectedRectsIn(box).any(view.overlaps));
+  }
 
   /// Keeps the selection while [keep] is on, though the area loses the focus,
   /// as it does to a menu opened on its text. Losing the focus otherwise
@@ -162,7 +176,16 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   }
 
   _ReadableSelectionContainerDelegate _newSelectionDelegate() =>
-      _ReadableSelectionContainerDelegate(preserveEmptyLines: widget.preserveEmptyLines);
+      _ReadableSelectionContainerDelegate(preserveEmptyLines: widget.preserveEmptyLines)..addListener(_reportSelecting);
+
+  bool _selecting = false;
+
+  void _reportSelecting() {
+    final selecting = _selectionDelegate.value.status == SelectionStatus.uncollapsed;
+    if (selecting == _selecting) return;
+    _selecting = selecting;
+    widget.onSelectingChanged?.call(selecting);
+  }
 
   /// Whether [build] has given [_selectionDelegate] to a [SelectionContainer].
   bool _built = false;
@@ -683,8 +706,8 @@ class _RenderNestedSelectionHighlight({
     final right = areas.map((area) => area.bounds.right).reduce(max);
     final firstArea = areas.reduce((a, b) => b.bounds.top < a.bounds.top ? b : a).area;
     final lastArea = areas.reduce((a, b) => b.bounds.bottom > a.bounds.bottom ? b : a).area;
-    final firstLine = _line(rects: _selectedRects(area: firstArea), atTop: true);
-    final lastLine = _line(rects: _selectedRects(area: lastArea), atTop: false);
+    final firstLine = _line(rects: firstArea.selectedRectsIn(this), atTop: true);
+    final lastLine = _line(rects: lastArea.selectedRectsIn(this), atTop: false);
     if (firstLine == null || lastLine == null) return null;
     // A part scrolled sideways, such as a code block's, can end beyond the edges.
     final start = firstLine.left.clamp(left, right);
@@ -696,21 +719,6 @@ class _RenderNestedSelectionHighlight({
       ..addRect(Rect.fromLTRB(start, firstLine.top, right, firstLine.bottom))
       ..addRect(Rect.fromLTRB(left, firstLine.bottom, right, lastLine.top))
       ..addRect(Rect.fromLTRB(left, lastLine.top, end, lastLine.bottom));
-  }
-
-  /// The selected text's boxes in [area], in this box's coordinates.
-  List<Rect> _selectedRects({required _ReadableSelectionContainerDelegate area}) {
-    final boxes = <Rect>[];
-    for (final selectable in area.selectables) {
-      final rects = selectable.value.selectionRects;
-      if (rects.isEmpty || !_inTree(selectable: selectable)) continue;
-      final transform = selectable.getTransformTo(this);
-      for (final rect in rects) {
-        final box = MatrixUtils.transformRect(transform, rect);
-        if (box.isFinite && !box.isEmpty) boxes.add(box);
-      }
-    }
-    return boxes;
   }
 
   /// The extent of the topmost or bottommost line among [rects]: every box
@@ -862,6 +870,21 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
       }
     }
     return null;
+  }
+
+  /// The selected text's boxes in [ancestor]'s coordinates.
+  List<Rect> selectedRectsIn(RenderObject ancestor) {
+    final boxes = <Rect>[];
+    for (final selectable in selectables) {
+      final rects = selectable.value.selectionRects;
+      if (rects.isEmpty || !_inTree(selectable: selectable)) continue;
+      final transform = selectable.getTransformTo(ancestor);
+      for (final rect in rects) {
+        final box = MatrixUtils.transformRect(transform, rect);
+        if (box.isFinite && !box.isEmpty) boxes.add(box);
+      }
+    }
+    return boxes;
   }
 
   void update({required bool preserveEmptyLines}) {

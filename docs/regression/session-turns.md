@@ -1147,7 +1147,18 @@ defaults and queued client sends coherent.
   edge, then whole lines, then from the near edge to the end point. It bridges
   the gaps between lines, paragraphs, list items and messages, with no patch
   per line or per bullet, and it stays on the text in the same frame while a
-  drag auto-scrolls, a reply streams in, or the timestamp peek slides the rows.
+  drag auto-scrolls or the timestamp peek slides the rows.
+- While transcript text is selected, the whole list holds still, so a streaming
+  reply never moves the highlight, its handles or toolbar, or changes what Copy
+  copies. Jump to latest appears as soon as anything new is held back, also at
+  the bottom and also when only the streaming reply grew. The list catches up
+  once the selection is gone: a tap or click elsewhere, Escape, Copy selected
+  text on a phone, Jump to latest, sending a message, a refresh that removes the
+  selected message, or, while following, scrolling the selection out of view.
+  The reply ending keeps the selection, and on desktop so does Cmd/Ctrl+C.
+  Permission requests, questions and the Stop button sit outside the list and
+  stay live; the working row hides as soon as the work ends. A click that selects
+  nothing holds nothing.
 - Selecting across user, assistant, or reasoning text copies the rendered
   content with readable structure: each transition between vertically stacked
   Markdown blocks contributes exactly one line break regardless of their visual

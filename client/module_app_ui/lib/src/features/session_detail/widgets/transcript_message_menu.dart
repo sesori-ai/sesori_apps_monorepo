@@ -16,7 +16,8 @@ class const TranscriptMessageMenuOpened({required final Future<void> closed}) ex
 ///
 /// It ends with Copy and Select text. Copy copies [copyText], or reads "Copy
 /// selected text" and copies only the selection while some of the message's
-/// text is selected; the selection stays, menu open or closed. Select text selects
+/// text is selected; the selection stays, menu open or closed, except that
+/// copying it by touch drops it. Select text selects
 /// all of the message's text, with the handles and toolbar a long-press
 /// selection had, when the message hands its selection area the key. The
 /// message's own actions go before them.
@@ -106,7 +107,7 @@ class _TranscriptMessageMenuState() extends State<TranscriptMessageMenu> {
           subtitle: null,
           isSelected: false,
           shortcutLabel: null,
-          onTap: () => unawaited(_copy(text: copyText)),
+          onTap: () => unawaited(_copy(text: copyText, dropsSelection: selected != null)),
         ),
       if (area != null)
         PregoMenuItem(
@@ -120,8 +121,12 @@ class _TranscriptMessageMenuState() extends State<TranscriptMessageMenu> {
     ];
   }
 
-  Future<void> _copy({required String text}) async {
+  Future<void> _copy({required String text, required bool dropsSelection}) async {
     if (!await copyTextToClipboard(text: text, operation: "transcript message") || !mounted) return;
+    // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
+    if (dropsSelection && PregoInteractionScope.of(context) == PregoInteractionMode.touch) {
+      _selectionArea.currentState?.clearSelection();
+    }
     PregoPopupAlertPresenter.of(context).show(
       title: context.loc.sessionDetailMessageCopied,
       variant: PregoPopupAlertsNotificationsVariant.success,
