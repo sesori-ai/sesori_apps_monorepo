@@ -17,6 +17,8 @@ import "package:sesori_dart_core/src/testing/test_helpers.dart" show FakeLifecyc
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+const _config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: "here");
+
 void main() {
   group("ForegroundNotificationDispatcher", () {
     late FakeNotificationPreferencesService preferencesService;
@@ -24,6 +26,7 @@ void main() {
     late FakePushMessagingSource pushMessagingSource;
     late _MockRouteSource routeSource;
     late FakeLifecycleSource lifecycleSource;
+    late MockConnectionService connectionService;
     late ForegroundNotificationDispatcher dispatcher;
 
     setUp(() {
@@ -34,10 +37,11 @@ void main() {
       when(() => routeSource.currentLocation).thenReturn("/sessions/project-1/session-1");
       when(() => routeSource.isRouteCovered).thenReturn(false);
       lifecycleSource = FakeLifecycleSource();
-      final connectionService = MockConnectionService();
+      connectionService = MockConnectionService();
       when(() => connectionService.currentStatus).thenReturn(
-        const ConnectionStatus.bridgeOffline(
-          config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: "here"),
+        const ConnectionStatus.connected(
+          config: _config,
+          health: HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false),
         ),
       );
       dispatcher = ForegroundNotificationDispatcher(
@@ -193,6 +197,12 @@ void main() {
 
       test("shows while the app is not in focus", () async {
         lifecycleSource.emitState(LifecycleState.inactive);
+        await push(data: {..._sessionIds, "bridgeId": "here"});
+        expect(localNotificationClient.shownNotifications, hasLength(1));
+      });
+
+      test("shows without a live connection, as the page gets no updates", () async {
+        when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.connectionLost(config: _config));
         await push(data: {..._sessionIds, "bridgeId": "here"});
         expect(localNotificationClient.shownNotifications, hasLength(1));
       });

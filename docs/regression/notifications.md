@@ -71,9 +71,11 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   while signed out or during logout sends nothing, and an FID retired at sign-out is never retried for the next
   sign-in.
 - With the app open, a push shows one banner, the app's own, on Android and iOS alike. A push for the session or agent
-  whose page is in front shows none: on the connected computer, with no other page, sheet or dialog over it, and the
-  app in focus. Everything else shows the banner, also a push that names another computer or none. Foreground rendering needs the category enabled plus title and body; an unknown
-  category and a preference read failure both default to enabled. Preferences are per account and cleared on account switch.
+  whose page is in front shows none: with a live connection to its computer, with no other page, sheet or dialog over
+  it, and the app in focus. Everything else shows the banner, also a push that names another computer or none, or one
+  that arrives without a live connection. Foreground rendering needs the category enabled plus title and body; an
+  unknown category and a preference read failure both default to enabled. Preferences are per account and cleared on
+  account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
   device's inbox threshold, which opens a sheet with Off / Urgent only / High and urgent (marked Default) / Normal and
   above / All, then the **Alerts you asked for** (`agentRequested`) and **Urgent alerts**

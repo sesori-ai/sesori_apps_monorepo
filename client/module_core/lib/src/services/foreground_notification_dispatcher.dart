@@ -85,14 +85,15 @@ class ForegroundNotificationDispatcher({
   }
 
   /// Whether the person is looking at the session or agent page the
-  /// notification would open: on its own computer, with nothing over it and the
-  /// app in focus. When in doubt it is not, so the banner shows.
+  /// notification would open: with a live connection to its computer, nothing over
+  /// it and the app in focus. When in doubt it is not, so the banner shows.
   bool _isOnScreen({required NotificationData data}) {
     final currentLocation = _routeSource.currentLocation;
     if (currentLocation == null || _routeSource.isRouteCovered) return false;
     if (_lifecycleSource.lifecycleState != LifecycleState.resumed) return false;
     final bridgeId = data.bridgeId;
-    if (bridgeId == null || bridgeId != _connectionService.currentStatus.targetBridgeId) return false;
+    final connection = _connectionService.currentStatus;
+    if (bridgeId == null || connection is! ConnectionConnected || connection.config.bridgeId != bridgeId) return false;
     final location = Uri.parse(currentLocation);
     final target = NotificationOpenTarget.of(
       projectId: data.projectId,
