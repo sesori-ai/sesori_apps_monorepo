@@ -70,8 +70,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   the registration itself failed while signed in, the next resume retries that FID without asking FCM again. A resume
   while signed out or during logout sends nothing, and an FID retired at sign-out is never retried for the next
   sign-in.
-- Foreground rendering needs the category enabled plus title and body; an unknown category and a preference read
-  failure both default to enabled. Preferences are per account and cleared on account switch.
+- With the app open, a push shows one banner, the app's own, on Android and iOS alike. A push for the session or agent
+  whose page is on screen shows none. Foreground rendering needs the category enabled plus title and body; an unknown
+  category and a preference read failure both default to enabled. Preferences are per account and cleared on account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
   device's inbox threshold, which opens a sheet with Off / Urgent only / High and urgent (marked Default) / Normal and
   above / All, then the **Alerts you asked for** (`agentRequested`) and **Urgent alerts**
@@ -235,6 +236,7 @@ provider because current payload content leaves the encrypted channel.
   accepts a missing or mismatched account binding, carries alerts across an account-ending auth transition, loses a
   Linux launch callback during initialization, never retries a transient initialization failure, or fails to focus and
   open the display session when clicked.
+- A push with the app open shows no banner or two, or a banner covers the chat it is about.
 - A disabled category renders in the foreground, an unknown category is dropped, or a send failure surfaces as a
   failed session action.
 - Payload content or routing metadata differs from the current mapping.

@@ -7,6 +7,7 @@ import "package:sesori_dart_core/src/platform/local_notification_client.dart";
 import "package:sesori_dart_core/src/platform/notification_open_request.dart";
 import "package:sesori_dart_core/src/platform/push_messaging_source.dart";
 import "package:sesori_dart_core/src/platform/push_notification_message.dart";
+import "package:sesori_dart_core/src/platform/route_source.dart";
 import "package:sesori_dart_core/src/services/foreground_notification_dispatcher.dart";
 import "package:sesori_dart_core/src/services/notification_preferences_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -17,16 +18,19 @@ void main() {
     late FakeNotificationPreferencesService preferencesService;
     late RecordingLocalNotificationClient localNotificationClient;
     late FakePushMessagingSource pushMessagingSource;
+    late _MockRouteSource routeSource;
     late ForegroundNotificationDispatcher dispatcher;
 
     setUp(() {
       preferencesService = FakeNotificationPreferencesService();
       localNotificationClient = RecordingLocalNotificationClient();
       pushMessagingSource = FakePushMessagingSource();
+      routeSource = _MockRouteSource();
       dispatcher = ForegroundNotificationDispatcher(
         notificationPreferencesService: preferencesService,
         localNotificationClient: localNotificationClient,
         pushMessagingSource: pushMessagingSource,
+        routeSource: routeSource,
       );
     });
 
@@ -136,6 +140,31 @@ void main() {
       ]);
     });
 
+    for (final (name, location, ids, shown) in [
+      ("the open session", "/sessions/project-1/session-1?sessionTitle=Plan", _sessionIds, false),
+      ("another session", "/sessions/project-1/session-2", _sessionIds, true),
+      ("a session shown read-only", "/sessions/project-1/session-1?readOnly=true", _sessionIds, true),
+      ("the open agent", "/sesori/agents/agent-1?name=Rowan", _agentIds, false),
+      ("another agent", "/sesori/agents/agent-2", _agentIds, true),
+      ("Sesori itself on the home", "/sesori", const <String, dynamic>{}, true),
+    ]) {
+      test("a push for $name is ${shown ? "shown" : "not shown"}", () async {
+        when(() => routeSource.currentLocation).thenReturn(location);
+        await dispatcher.start();
+
+        pushMessagingSource.emitForegroundMessage(
+          PushNotificationMessage(
+            data: {"category": "ai_interaction", ...ids},
+            title: "Weekly planning",
+            body: "Which day works best?",
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(localNotificationClient.shownNotifications, hasLength(shown ? 1 : 0));
+      });
+    }
+
     test("disabled category suppresses local notification", () async {
       preferencesService.enabledCategories[NotificationCategory.aiInteraction] = false;
       await dispatcher.start();
@@ -158,6 +187,11 @@ void main() {
     });
   });
 }
+
+const _sessionIds = <String, dynamic>{"projectId": "project-1", "sessionId": "session-1"};
+const _agentIds = <String, dynamic>{"agentId": "agent-1"};
+
+class _MockRouteSource() extends Mock implements RouteSource;
 
 class FakeNotificationPreferencesService() extends Mock implements NotificationPreferencesService {
   final Map<NotificationCategory, bool> enabledCategories = <NotificationCategory, bool>{};

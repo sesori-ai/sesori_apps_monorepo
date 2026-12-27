@@ -5,8 +5,11 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../logging/logging.dart";
 import "../platform/local_notification_client.dart";
+import "../platform/notification_open_request.dart";
 import "../platform/push_messaging_source.dart";
 import "../platform/push_notification_message.dart";
+import "../platform/route_source.dart";
+import "../routing/app_routes.dart";
 import "notification_preferences_service.dart";
 
 @lazySingleton
@@ -14,6 +17,7 @@ class ForegroundNotificationDispatcher({
   required NotificationPreferencesService notificationPreferencesService,
   required final LocalNotificationClient _localNotificationClient,
   required final PushMessagingSource _pushMessagingSource,
+  required final RouteSource _routeSource,
 }) {
   final NotificationPreferencesService _preferencesService = notificationPreferencesService;
   StreamSubscription<PushNotificationMessage>? _foregroundMessageSubscription;
@@ -52,6 +56,10 @@ class ForegroundNotificationDispatcher({
       return;
     }
 
+    if (_isOnScreen(data: notificationData)) {
+      return;
+    }
+
     final title = message.title;
     final body = message.body;
     if (title == null || title.isEmpty || body == null || body.isEmpty) {
@@ -69,6 +77,32 @@ class ForegroundNotificationDispatcher({
       bridgeId: notificationData.bridgeId,
       agentId: notificationData.agentId,
     );
+  }
+
+  /// Whether the session or agent page the notification would open is the one
+  /// the person is looking at.
+  bool _isOnScreen({required NotificationData data}) {
+    final currentLocation = _routeSource.currentLocation;
+    if (currentLocation == null) return false;
+    final location = Uri.parse(currentLocation);
+    final target = NotificationOpenTarget.of(
+      projectId: data.projectId,
+      sessionId: data.sessionId,
+      sessionTitle: null,
+      agentId: data.agentId,
+    );
+    return switch (target) {
+      NotificationOpenSession(:final projectId, :final sessionId) => AppRouteSessionDetail(
+        projectId: projectId,
+        projectName: null,
+        sessionId: sessionId,
+        sessionTitle: null,
+        readOnly: false,
+      ).showsEditableLocation(location: location),
+      NotificationOpenAgent(:final agentId) =>
+        location.path == Uri.parse(AppRouteSesoriAgent(agentId: agentId, name: null).buildPath()).path,
+      NotificationOpenHome() => false,
+    };
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters
