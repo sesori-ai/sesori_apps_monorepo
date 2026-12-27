@@ -105,15 +105,21 @@ class const PregoTopNavigationSheets({
       height: controlsRowHeight,
       child: NavigationToolbar(
         centerMiddle: isCenter,
+        // The title carries its own gap to the side buttons, as in
+        // PregoTopNavigation.
+        middleSpacing: 0,
         // NavigationToolbar stretches its leading slot full-height and
         // top-aligns it, which would squash the circular glass button; wrap in
         // an [Align] (widthFactor 1) to keep it its natural size, centred.
         leading: leading == null ? null : Align(widthFactor: 1, child: leading),
-        middle: _SheetTitle(
-          title: title,
-          subtitle: subtitle,
-          alignment: alignment,
-          lineHeight: _titleLineHeight,
+        middle: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
+          child: _SheetTitle(
+            title: title,
+            subtitle: subtitle,
+            alignment: alignment,
+            lineHeight: _titleLineHeight,
+          ),
         ),
         trailing: trailing,
       ),

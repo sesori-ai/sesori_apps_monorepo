@@ -856,6 +856,56 @@ void main() {
     expect(tester.getSize(find.byKey(const Key("sesori-agent-ai-chip"))).width, lessThanOrEqualTo(320));
   });
 
+  testWidgets("a long agent name keeps clear of the buttons beside it at the desktop panel's width", (tester) async {
+    final font = FontLoader("packages/theme_prego/Satoshi Prego");
+    for (final weight in ["Regular", "Medium", "Bold"]) {
+      font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+    }
+    await tester.runAsync(font.load);
+    // DesktopSidePanelLayout's default width.
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final (name, isCut) in [
+      // Centred, it would end right at the pause button.
+      ("Invoice helper", false),
+      ("Quarterly invoice reconciliation and reminder helper", true),
+    ]) {
+      final cubit = _MockAgentDetailCubit();
+      when(() => cubit.state).thenReturn(loaded.copyWith(agent: _seo.copyWith(name: name)));
+      await tester.pumpWidget(_app(child: const SizedBox.shrink()));
+      // Pushed, as the panel does, so the bar has its back button.
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => SesoriAgentView(
+                aiWrites: testAiWrites(),
+                loadModels: _noModels,
+                createCubit: () => cubit,
+                name: name,
+                openSession: _noSession,
+                openExternalLink: _noLink,
+              ),
+            ),
+          );
+      await tester.pumpAndSettle();
+
+      final title = tester.getRect(find.byType(PregoNavTitle));
+      final back = tester.getRect(find.widgetWithIcon(PregoButtonsIconGlass, TablerRegular.chevron_left));
+      final pause = tester.getRect(find.widgetWithIcon(PregoButtonsIconGlass, TablerRegular.player_pause));
+      expect(title.left - back.right, greaterThanOrEqualTo(PregoSpacing.xl), reason: name);
+      expect(pause.left - title.right, greaterThanOrEqualTo(PregoSpacing.xl), reason: name);
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(name), matching: find.byType(RichText)),
+      );
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.didExceedMaxLines, isCut, reason: name);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets("a retired agent's AI chip still shows what it ran on, and a tap says it is retired", (tester) async {
     final cubit = await openAgent(tester, state: loaded.copyWith(agent: _seo.copyWith(retiredAt: 1)));
     expect(aiChipText("Codex · GPT-6.3 Astra · High"), findsOneWidget);
