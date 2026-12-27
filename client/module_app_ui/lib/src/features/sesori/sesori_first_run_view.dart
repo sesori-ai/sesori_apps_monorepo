@@ -322,6 +322,17 @@ class const _NothingReadyChoices({
 
 /// A first-run card. A [lifted] card holds the pick Sesori suggests most.
 class const _Card({required final Widget child, required final bool lifted}) extends StatelessWidget {
+  static const EdgeInsets padding = EdgeInsets.all(PregoSpacing.lg + PregoSpacing.xxs);
+
+  @override
+  Widget build(BuildContext context) => _CardSurface(
+    lifted: lifted,
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+/// A [_Card]'s background and border, without its padding.
+class const _CardSurface({required final Widget child, required final bool lifted}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.prego.colors;
@@ -331,7 +342,7 @@ class const _Card({required final Widget child, required final bool lifted}) ext
         borderRadius: BorderRadius.circular(PregoRadius.x3l),
         border: Border.all(color: lifted ? colors.borderPrimary : colors.borderSecondary),
       ),
-      child: Padding(padding: const EdgeInsets.all(PregoSpacing.lg + PregoSpacing.xxs), child: child),
+      child: child,
     );
   }
 }
@@ -569,30 +580,34 @@ class const _OtherOptionsCard({required final _OtherTools others}) extends State
         key: const Key("sesori-first-run-other-options"),
         onTap: open,
         borderRadius: BorderRadius.circular(PregoRadius.x3l),
-        containerBuilder: (child) => _Card(lifted: false, child: child),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _LogoStack(harnesses: others.harnesses, size: 18),
-            const SizedBox(height: PregoSpacing.md),
-            const Spacer(),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    loc.sesoriFirstRunOtherOptions,
-                    style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+        containerBuilder: (child) => _CardSurface(lifted: false, child: child),
+        // The padding sits inside the press area, so hover, ripple and clicks reach the card's edge.
+        child: Padding(
+          padding: _Card.padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _LogoStack(harnesses: others.harnesses, size: 18),
+              const SizedBox(height: PregoSpacing.md),
+              const Spacer(),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      loc.sesoriFirstRunOtherOptions,
+                      style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+                    ),
                   ),
-                ),
-                Icon(others.chevron, size: 16, color: prego.colors.fgQuaternary),
-              ],
-            ),
-            const SizedBox(height: PregoSpacing.xxs),
-            Text(
-              loc.sesoriFirstRunMoreTools(others.harnesses.length),
-              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
-            ),
-          ],
+                  Icon(others.chevron, size: 16, color: prego.colors.fgQuaternary),
+                ],
+              ),
+              const SizedBox(height: PregoSpacing.xxs),
+              Text(
+                loc.sesoriFirstRunMoreTools(others.harnesses.length),
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+              ),
+            ],
+          ),
         ),
       ),
     );
