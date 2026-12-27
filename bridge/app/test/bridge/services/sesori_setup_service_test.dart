@@ -765,8 +765,20 @@ void main() {
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
 
       final guidance = notices.delivered.single.notice.guidance;
-      expect(guidance, contains("No project folder is known on this computer: look for none"));
-      expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
+      expect(
+        guidance,
+        contains(
+          "No project folder is known on this computer: look for none, name only the AI tools in your line, and never "
+          "mention folders to the user, not even that you found none.",
+        ),
+      );
+      expect(
+        guidance,
+        contains(
+          "With no project folder found, the offer is “Show me an example”, and its question's body says nothing about "
+          "folders.",
+        ),
+      );
     });
 
     test("with Full Disk Access, the bridge lists no folders itself", () async {
@@ -1093,7 +1105,13 @@ void expectOpeningVoice({required String guidance}) {
     ),
   );
   expect(guidance, contains("The user's pick approves exactly what its words say and nothing more."));
-  expect(guidance, contains("With no project folder found, the offer is “Show me an example”."));
+  expect(
+    guidance,
+    contains(
+      "With no project folder found, the offer is “Show me an example”, and its question's body says nothing about "
+      "folders.",
+    ),
+  );
 }
 
 /// Stores the orchestrator's session as the real service does: the session

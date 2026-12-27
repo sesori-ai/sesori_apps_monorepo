@@ -147,9 +147,11 @@ own, because there a session given one breaks the profile's own servers
 - The orchestrator's `get_brief` puts a fixed "How you work" playbook between its role line and its instructions; the
   user cannot edit it and agents never get it. It has Sesori keep a `success-<project>` skill per project, revised
   through its existing `skill_id`, keep proposing the agents, duties and work that close the gap, propose new agents
-  and duties on a question page and create them only once the user approves (work for existing agents needs no
-  approval, and is handed over with `message_agent`'s `work_item`; `add_work_item` with `agent_id` is only for list
-  edits that need no message), keep its own promises and expected results as items on its own list blocked on what it
+  of its own idea on a question page and create them only once the user approves (the user's own request for an agent
+  or helper is the approval, so it is created without asking again; duties need no approval; work for existing agents
+  needs none either, and is handed over with `message_agent`'s `work_item`; `add_work_item` with `agent_id` is only for
+  list edits that need no message), say "Inbox" when it mentions a question page, as only the two first-run pages
+  marked with `opening` show in the chat, keep its own promises and expected results as items on its own list blocked on what it
   waits for, tag a page or To-do for one agent with `for_agent` and link it on that agent's item (a page mixing agents
   is Sesori's to split and relay), message an agent with the replacement when withdrawing a page or To-do it waits on,
   never relay again an answer marked "already sent to it", propose moving an agent to another profile with
@@ -191,7 +193,8 @@ own, because there a session given one breaks the profile's own servers
   project, files the first offer, and once the user has picked, one page proposing a team, its duties and those
   definitions; no agent or duty exists before the user approves. The first offer (`opening` `offer`) is one
   single-choice page whose first option is one concrete thing Sesori can do now, worded as the action a tap takes and
-  naming the helper's job, with two or three other ideas; with no project folder found it is "Show me an example".
+  naming the helper's job, with two or three other ideas; with no project folder found it is "Show me an example" and
+  its body says nothing about folders (without Full Disk Access, the found line then names only the AI tools).
   The pick approves exactly what its words say. The stores come from each harness's descriptor (`sessionHistoryStore`), resolved as the harness
   resolves them and listed with their absolute paths only when they exist: Claude Code's `projects` folder
   (`CLAUDE_CONFIG_DIR`), Codex's `sessions` (`CODEX_HOME`), OpenCode's database (`OPENCODE_DB`, `XDG_DATA_HOME`, none
