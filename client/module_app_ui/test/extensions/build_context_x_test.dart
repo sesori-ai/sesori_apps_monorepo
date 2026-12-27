@@ -40,6 +40,15 @@ void main() {
     expect(label, isNot(contains("ago")));
   });
 
+  testWidgets("a German phone gives its order and clock, never German words in the English app", (tester) async {
+    final context = await _pumpContext(tester, platformLocale: const Locale("de", "DE"));
+    final thursday = DateTime(2026, 12, 17, 15);
+
+    expect(context.dateFormatFor(skeleton: "E").format(thursday), "Thu");
+    expect(context.dateFormatFor(skeleton: "MMMd").format(thursday), "17. Dec");
+    expect(context.formatTimeOfDay(thursday.millisecondsSinceEpoch), "15:00");
+  });
+
   group("formatTimestampCompact", () {
     testWidgets("uses the user's full platform locale for old session dates", (tester) async {
       final date = DateTime(DateTime.now().year - 1, 7, 8);
