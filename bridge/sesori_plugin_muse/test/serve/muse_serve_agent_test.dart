@@ -208,6 +208,7 @@ void main() {
       expect(updates[1]["_meta"], {"museTool": "mcp__sesori_bridge__list_tasks"});
       expect(updates[1]["status"], "in_progress");
       expect(updates[2]["status"], "completed");
+      expect(updates[2]["_meta"], {"museTool": "mcp__sesori_bridge__list_tasks"});
       expect(updates[2]["content"], [
         {
           "type": "content",
@@ -502,6 +503,32 @@ void main() {
       expect(decide["choiceId"], "session");
       expect(decide["requirementId"], {"approvalId": "01a26c10-0000-7000-8000-000000000001", "sourceIndex": 0});
     });
+
+    for (final (stages, label) in [(1, "bash"), (3, "bash · part 3 of 3")]) {
+      test("an approval for a command of $stages part(s) is labelled '$label'", () async {
+        final params = approvalRequest();
+        final approvalId = params["approvalId"];
+        params["currentRequirementId"] = {"approvalId": approvalId, "sourceIndex": stages - 1};
+        params["subject"] = {
+          "kind": "shell",
+          "command": "a; b; c",
+          "stages": [
+            for (var i = 0; i < stages; i++)
+              {
+                "requirementId": {"approvalId": approvalId, "sourceIndex": i},
+                "position": i + 1,
+                "totalStages": stages,
+              },
+          ],
+        };
+        muse.process.emit({"jsonrpc": "2.0", "id": 78, "method": "approval/request", "params": params});
+        await pumpEventQueue();
+
+        final toolCall = permissionRequests.single.params["toolCall"] as Map<String, dynamic>;
+        expect(toolCall["kind"], label);
+        expect(toolCall["title"], "a; b; c");
+      });
+    }
 
     // Muse 1.5.1 offers only "Allow once" and "Reject" (abort) for a shell command.
     for (final (answer, result) in [

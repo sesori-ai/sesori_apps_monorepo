@@ -69,6 +69,8 @@ abstract final class MuseAcpUpdateMapper() {
     title: _toolTitle(item: item),
     status: _toolStatus(status: item.status),
     content: _toolContent(item: item),
+    // Muse never reports a refused command as started, so this names the step.
+    meta: MuseAcpToolMeta(museTool: item.tool),
   );
 
   static String? _toolTitle({required MuseItem item}) => switch (item.status) {
