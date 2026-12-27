@@ -117,7 +117,7 @@ class const BridgeRuntimeAuthService({
   }) async {
     try {
       final username = await _authRepository.fetchUsername(accessToken: accessToken);
-      Console.message('Authenticated as $username');
+      Console.status('Authenticated as $username');
     } catch (error) {
       Log.w('Authenticated (unable to fetch profile username: $error)');
     }

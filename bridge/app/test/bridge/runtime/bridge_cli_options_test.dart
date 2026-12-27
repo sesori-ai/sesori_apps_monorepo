@@ -161,9 +161,19 @@ void main() {
       expect(options.isSupervised, isFalse);
     });
   });
+
+  test("only a person's terminal is quiet", () {
+    bool isQuiet({required List<String> args, required bool hasTerminal}) =>
+        _parseOptions(args: args, hasTerminal: hasTerminal).isQuietTerminal;
+
+    expect(isQuiet(args: const [], hasTerminal: true), isTrue);
+    expect(isQuiet(args: const [], hasTerminal: false), isFalse, reason: "a service or redirected output");
+    expect(isQuiet(args: const ["--log-level", "info"], hasTerminal: true), isFalse, reason: "an explicit level");
+    expect(isQuiet(args: const ["--control-url", "ws://127.0.0.1:9/ctrl"], hasTerminal: true), isFalse);
+  });
 }
 
-BridgeCliOptions _parseOptions({required List<String> args}) {
+BridgeCliOptions _parseOptions({required List<String> args, bool hasTerminal = false}) {
   // Only the core options the RunCommand parser registers. Plugin-owned
   // options (e.g. opencode's --port/--password) are intentionally absent:
   // BridgeCliOptions must not read them, or selecting a plugin that doesn't
@@ -190,5 +200,6 @@ BridgeCliOptions _parseOptions({required List<String> args}) {
     environment: const {"HOME": "/test/home"},
     defaultAuthUrl: "https://api.sesori.com",
     defaultDataDirectory: "/default/sesori-data",
+    hasTerminal: hasTerminal,
   );
 }

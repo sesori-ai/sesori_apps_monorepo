@@ -128,6 +128,19 @@ bool _isWindowsSubsystemForLinux(Map<String, String> env) {
   }
 }
 
+enum OAuthLoginFailure() {
+  denied,
+  expired,
+  failed,
+}
+
+/// A browser sign-in that ended without an account.
+class const OAuthLoginException({required final OAuthLoginFailure failure, required final String message})
+    implements Exception {
+  @override
+  String toString() => "OAuthLoginException: $message";
+}
+
 class LoginOAuthService({
   required final AuthApi _api,
   required final AuthClientType _clientType,
@@ -225,15 +238,18 @@ class LoginOAuthService({
               lastProvider: provider,
             );
           case AuthSessionStatusResponseDenied():
-            throw Exception("authorization denied");
+            throw const OAuthLoginException(failure: OAuthLoginFailure.denied, message: "authorization denied");
           case AuthSessionStatusResponseExpired():
-            throw Exception("authorization expired");
+            throw const OAuthLoginException(failure: OAuthLoginFailure.expired, message: "authorization expired");
           case AuthSessionStatusResponseError(:final message):
-            throw Exception("authorization failed: $message");
+            throw OAuthLoginException(failure: OAuthLoginFailure.failed, message: "authorization failed: $message");
         }
       }
 
-      throw TimeoutException("timed out waiting for authorization", _pollTimeout);
+      throw OAuthLoginException(
+        failure: OAuthLoginFailure.expired,
+        message: "timed out waiting for authorization after $_pollTimeout",
+      );
     } finally {
       stopwatch.stop();
     }

@@ -350,7 +350,7 @@ void main() {
 
         expect(
           service.performOAuthLogin(provider: AuthProvider.google),
-          throwsA(isA<TimeoutException>()),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
         );
       });
     });

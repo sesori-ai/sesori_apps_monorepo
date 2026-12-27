@@ -68,7 +68,7 @@ Bridge core flags:
 | `--log-level` | `info` | Minimum **diagnostic log** level (written to stderr): `verbose`, `debug`, `info`, `warning`, `error` |
 | `--version` | — | Print the bridge version and exit |
 
-> `--log-level` controls **diagnostic logging only**. Logs are written to stderr and can be silenced freely. User-facing messages — login prompts, the authorization URL and code, startup status, "Authenticated as…" — are written to stdout and are **always shown regardless of `--log-level`**, so the bridge stays operable even with logging disabled (`--log-level error`, or redirecting stderr with `2>/dev/null`).
+> `--log-level` controls **diagnostic logging only**. Logs are written to stderr and can be silenced freely. When a person runs the bridge in a terminal without `--log-level`, the info log goes to `<data dir>/logs/bridge.log` instead (5 MiB plus one older file, owner-only, secrets redacted), along with the status lines written through `Console.status`; the desktop app's bridge, services and redirected output write no file. User-facing messages — login prompts, the authorization URL and code, startup status — are written to stdout and are **always shown regardless of `--log-level`**, so the bridge stays operable even with logging disabled (`--log-level error`, or redirecting stderr with `2>/dev/null`).
 
 Every registered plugin always contributes its namespaced options. Run `--help`
 to see their combined options. The OpenCode plugin adds:

@@ -26,6 +26,10 @@ class Log._() {
   /// Current minimum log level. Defaults to [LogLevel.info].
   static LogLevel level = LogLevel.info;
 
+  /// Receives every log line instead of stderr. Set once at startup when a
+  /// person reads the terminal; null writes to stderr.
+  static void Function(String text)? sink;
+
   /// Log a verbose-level message (most detailed tracing).
   static void v(String message) => _write(LogLevel.verbose, message, null, null);
 
@@ -72,7 +76,12 @@ class Log._() {
       buffer.write(st.toString());
     }
 
-    // All diagnostic logs go to stderr so the log stream stays separate from
+    if (sink case final sink?) {
+      sink(buffer.toString());
+      return;
+    }
+
+    // All other diagnostic logs go to stderr so the log stream stays separate from
     // user-facing output (which [Console] writes to stdout) and can be
     // silenced without making the bridge unoperable.
     stderr.writeln(_colorizeForLevel(msgLevel: msgLevel, text: buffer.toString()));

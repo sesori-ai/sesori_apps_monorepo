@@ -85,6 +85,7 @@ import "../listeners/catalog_import_console_listener.dart";
 import "../models/bridge_config.dart";
 import "../orchestrator.dart";
 import "../persistence/bridge_diagnostics.dart";
+import "../persistence/bridge_log_file.dart";
 import "../repositories/app_client_status_repository.dart";
 import "../repositories/app_onboarding_state_repository.dart";
 import "../repositories/bridge_settings.dart";
@@ -143,6 +144,7 @@ import "../updater/services/update_reconciliation_service.dart";
 import "../updater/services/update_service.dart";
 import "../updater/updater_composition.dart";
 import "bridge_cli_options.dart";
+import "bridge_failure_message.dart";
 import "bridge_runtime.dart";
 import "bridge_runtime_auth.dart";
 import "bridge_runtime_server_exception.dart";
@@ -169,6 +171,9 @@ class const BridgeRuntimeRunner._() {
   static Future<int> run({
     required BridgeCliOptions options,
     required Map<BridgePluginDescriptor, PluginConfig> pluginConfigs,
+
+    /// Where a quiet terminal's log goes; null when logs go to stderr.
+    required BridgeLogFile? logFile,
   }) async {
     // Scheduled-task times are wall-clock times in the zone a device reported,
     // which can be a legacy link name such as `Asia/Calcutta` or `UTC`, so load
@@ -514,7 +519,7 @@ class const BridgeRuntimeRunner._() {
         managedExecutablePath: managedRuntimePaths.binaryPath,
       );
       if (runtimeOwnershipError != null) {
-        Log.e(runtimeOwnershipError);
+        logFile == null ? Log.e(runtimeOwnershipError) : Console.error(runtimeOwnershipError);
         return 1;
       }
 
@@ -1156,13 +1161,17 @@ class const BridgeRuntimeRunner._() {
         return 0;
       }
       rethrow;
-    } on BridgeRuntimeServerException catch (error) {
+    } on BridgeRuntimeServerException catch (error, stackTrace) {
       // Same-machine single-live contention: another bridge is running (or
       // holds the startup mutex) and this bridge did not replace it. Standalone
       // keeps today's loud abort (exit 1). Supervised exits with the dedicated
       // contention sentinel so the GUI shows "another bridge is running — take
       // over?" instead of misreading the abort as a crash and backoff-
       // respawning a helper that would just re-prompt forever.
+      if (logFile != null) {
+        reportBridgeFailure(logFile: logFile, error: error, stackTrace: stackTrace);
+        return 1;
+      }
       Log.e("$error");
       if (options.isSupervised) {
         requestedSupervisedExit = BridgeSupervisedExitCode.bridgeContention;
@@ -1170,6 +1179,10 @@ class const BridgeRuntimeRunner._() {
       }
       return 1;
     } catch (error, stackTrace) {
+      if (logFile != null) {
+        reportBridgeFailure(logFile: logFile, error: error, stackTrace: stackTrace);
+        return 1;
+      }
       if (error is TokenRefreshException && error.statusCode == 401) {
         // The saved sign-in expired or was revoked while running. Stop instead
         // of retrying a refresh that can never succeed; the next start signs in.

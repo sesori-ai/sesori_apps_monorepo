@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "ansi_color.dart";
+import "log.dart";
 
 /// User-facing console output for the bridge and its plugins.
 ///
@@ -16,6 +17,10 @@ import "ansi_color.dart";
 class Console._() {
   /// Writes a user-facing message to stdout, followed by a newline.
   static void message(String text) => stdout.writeln(text);
+
+  /// Writes a progress line that programs read but a person doesn't need: to
+  /// the log when [Log.sink] is set, otherwise to stdout like [message].
+  static void status(String text) => Log.sink == null ? message(text) : Log.i(text);
 
   /// Writes a user-facing warning to stderr in yellow, followed by a newline.
   static void warning(String text) => stderr.writeln(

@@ -90,11 +90,12 @@ You will see something like:
 
 ```
 Login successful! Welcome, <username>
-Relay:  https://relay.sesori.com
-Waiting for relay events...
 
 Open Sesori on your phone to continue.
 ```
+
+Technical details go to `~/.local/share/sesori/logs/bridge.log` (Windows: `%LOCALAPPDATA%\sesori\logs\bridge.log`). To
+see them in the terminal instead, start with `sesori-bridge --log-level info`.
 
 ## 5. Connect the app
 

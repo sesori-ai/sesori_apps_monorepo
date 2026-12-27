@@ -15,6 +15,11 @@ class const BridgeCliOptions({
   required final int? debugPort,
   required final String logLevelName,
 
+  /// Whether a person reads this terminal: logs then go to a file and only
+  /// [Console] text is shown. False for the desktop app's bridge, a service,
+  /// redirected output and an explicit `--log-level`.
+  required final bool isQuietTerminal,
+
   /// Loopback control-channel URL supplied by a GUI supervisor via
   /// `--control-url`. `null` in standalone mode. See [isSupervised].
   required final String? controlUrl,
@@ -41,6 +46,7 @@ class const BridgeCliOptions({
     required Map<String, String> environment,
     required String defaultAuthUrl,
     required String defaultDataDirectory,
+    required bool hasTerminal,
   }) {
     final authBackendUrl = resolveAuthBackendUrl(
       authBackendFlag: results.option("auth-backend"),
@@ -69,6 +75,7 @@ class const BridgeCliOptions({
       dataDirectory: dataDirectory,
       debugPort: debugPortRaw == null ? null : int.tryParse(debugPortRaw),
       logLevelName: _optionWithDefault(results: results, name: "log-level"),
+      isQuietTerminal: hasTerminal && controlUrl == null && !results.wasParsed("log-level"),
       controlUrl: controlUrl,
       hostKeyOverride: hostKeyOverride,
     );
