@@ -10,7 +10,6 @@ import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dar
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/agent_worktree_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_worktree.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -145,7 +144,6 @@ void main() {
         worktreesDirectory: root,
         projectsDao: db.projectsDao,
         gitApi: GitCliApi(
-          streamingProcessRunner: const StreamingProcessRunner(),
           processRunner: ProcessRunner(),
           gitPathExists: ({required String gitPath}) =>
               FileSystemEntity.typeSync(gitPath) != FileSystemEntityType.notFound,
@@ -761,7 +759,7 @@ class _Projects({required final AppDatabase db}) implements ProjectMutationServi
     if (type != FileSystemEntityType.directory) return const OpenProjectPathNotDirectory();
     await db.projectsDao.insertProjectsIfMissing(projectIds: [path]);
     return OpenProjectSuccess(
-      project: Project(id: path, name: null, path: path, time: null, voiceGlossaryKey: null),
+      project: Project(id: path, name: null, path: path, time: null),
     );
   }
 

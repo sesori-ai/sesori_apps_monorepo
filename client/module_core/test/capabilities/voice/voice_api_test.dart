@@ -6,7 +6,6 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/voice/voice_api.dart";
 import "package:sesori_dart_core/testing.dart";
-import "package:sesori_shared/sesori_shared.dart" show ProjectGlossaryKey;
 import "package:test/test.dart";
 
 void main() {
@@ -29,18 +28,14 @@ void main() {
       return audioFile.path;
     }
 
-    test("success: sends multipart request with optional opaque context", () async {
+    test("success: sends the audio as a multipart request", () async {
       final audioPath = await createAudioPath();
-      final glossaryKey = ProjectGlossaryKey.parse(
-        value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-      );
 
       when(
         () => mockAuthenticatedHttpApiClient.postMultipart<String>(
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.success("transcribed text"));
@@ -48,7 +43,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: glossaryKey,
       );
 
       expect(
@@ -65,7 +59,6 @@ void main() {
           captureAny(),
           fromJson: captureAny(named: "fromJson"),
           createFiles: captureAny(named: "createFiles"),
-          fields: captureAny(named: "fields"),
           timeout: captureAny(named: "timeout"),
         ),
       ).captured;
@@ -83,38 +76,7 @@ void main() {
       expect(multipartFile.field, "audio");
       expect(multipartFile.filename, "clip.m4a");
 
-      expect(captured[3], {"projectKey": glossaryKey.value});
-      expect(captured[4], const Duration(seconds: 30));
-    });
-
-    test("omits multipart project context when no key is available", () async {
-      final audioPath = await createAudioPath();
-      when(
-        () => mockAuthenticatedHttpApiClient.postMultipart<String>(
-          any(),
-          fromJson: any(named: "fromJson"),
-          createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
-          timeout: any(named: "timeout"),
-        ),
-      ).thenAnswer((_) async => ApiResponse.success("transcribed text"));
-
-      await voiceApi.transcribe(
-        audioFilePath: audioPath,
-        mimeType: "audio/mp4",
-        projectGlossaryKey: null,
-      );
-
-      final fields = verify(
-        () => mockAuthenticatedHttpApiClient.postMultipart<String>(
-          any(),
-          fromJson: any(named: "fromJson"),
-          createFiles: any(named: "createFiles"),
-          fields: captureAny(named: "fields"),
-          timeout: any(named: "timeout"),
-        ),
-      ).captured.single;
-      expect(fields, isNull);
+      expect(captured[3], const Duration(seconds: 30));
     });
 
     test("API error: parses authoritative retryability from the failure body", () async {
@@ -128,7 +90,6 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(apiError));
@@ -136,7 +97,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: null,
       );
 
       expect(
@@ -173,7 +133,6 @@ void main() {
         final result = await voiceApi.transcribe(
           audioFilePath: audioPath,
           mimeType: "audio/mp4",
-          projectGlossaryKey: null,
         );
 
         expect(
@@ -198,7 +157,6 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -208,7 +166,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: null,
       );
 
       expect(
@@ -228,7 +185,6 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -238,7 +194,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: null,
       );
 
       expect(
@@ -258,7 +213,6 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.jsonParsing(jsonString: "not json", innerError: null)));
@@ -266,7 +220,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: null,
       );
 
       expect(
@@ -284,7 +237,6 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -294,7 +246,6 @@ void main() {
       final result = await voiceApi.transcribe(
         audioFilePath: audioPath,
         mimeType: "audio/mp4",
-        projectGlossaryKey: null,
       );
 
       expect(

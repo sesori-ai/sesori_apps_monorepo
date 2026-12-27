@@ -2,7 +2,6 @@ import "package:http/http.dart" as http;
 import "package:sesori_bridge/src/api/models/app_client_status_response.dart";
 import "package:sesori_bridge/src/api/models/generate_session_metadata_response.dart";
 import "package:sesori_bridge/src/api/models/product_analytics_preference_response.dart";
-import "package:sesori_bridge/src/api/models/project_glossary_response.dart";
 import "package:sesori_bridge/src/api/models/record_first_session_request.dart";
 import "package:sesori_bridge/src/api/models/record_harness_turn_usage_request.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
@@ -136,24 +135,6 @@ class _FakeSesoriServerApi({final Object? failure}) implements SesoriServerApi {
 
   @override
   Future<AppClientStatusResponse> getAppClientStatus({required String accessToken}) => throw UnimplementedError();
-
-  @override
-  Future<ProjectGlossaryWordsResponse> getProjectGlossary({
-    required ProjectGlossaryKey projectKey,
-    required AbortSignal abortSignal,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<ProjectGlossaryAddedWordsResponse> addProjectGlossaryWords({
-    required ProjectGlossaryWordsRequest request,
-    required AbortSignal abortSignal,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<ProjectGlossaryRemovedWordsResponse> removeProjectGlossaryWords({
-    required ProjectGlossaryWordsRequest request,
-    required AbortSignal abortSignal,
-  }) => throw UnimplementedError();
 
   @override
   Future<void> recordFirstSession({

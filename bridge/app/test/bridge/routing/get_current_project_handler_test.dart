@@ -3,9 +3,6 @@ import "dart:convert";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/get_current_project_handler.dart";
-import "package:sesori_bridge/src/services/project_details_service.dart";
-import "package:sesori_bridge/src/services/project_glossary_population_service.dart";
-import "package:sesori_bridge/src/services/project_glossary_scope_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -26,7 +23,7 @@ void main() {
       db = createTestDatabase();
       await db.projectsDao.insertProjectsIfMissing(projectIds: ["/tmp/project"]);
       await db.projectsDao.setActivity(projectId: "/tmp/project", createdAt: 101, updatedAt: 202);
-      final projectDetailsService = ProjectDetailsService(
+      handler = GetCurrentProjectHandler(
         projectRepository: singlePluginProjectRepository(
           gitCliApi: FakeGitCliApi(),
           projectsDao: db.projectsDao,
@@ -34,10 +31,7 @@ void main() {
           unseenCalculator: const SessionUnseenCalculator(),
           filesystemApi: FakeFilesystemApi(),
         ),
-        projectGlossaryScopeService: _NoGlossaryScopeService(),
-        projectGlossaryPopulationService: _UnusedGlossaryPopulationService(),
       );
-      handler = GetCurrentProjectHandler(projectDetailsService: projectDetailsService);
     });
 
     tearDown(() async {
@@ -116,17 +110,4 @@ void main() {
       expect(plugin.lastGetCurrentProjectProjectId, isNot(equals("/unknown")));
     });
   });
-}
-
-final class _NoGlossaryScopeService() implements ProjectGlossaryScopeService {
-  @override
-  Future<ProjectGlossaryScope?> resolve({required String projectPath}) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-final class _UnusedGlossaryPopulationService() implements ProjectGlossaryPopulationService {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

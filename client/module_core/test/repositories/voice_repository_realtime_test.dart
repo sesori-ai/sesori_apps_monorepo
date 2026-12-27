@@ -33,7 +33,7 @@ void main() {
       tokenProvider: FakeRealtimeVoiceTokenProvider(token: token),
       channelConnector: ({required uri, required headers}) => channel,
     ),
-  ).openRealtime(sampleRate: VoiceRealtimeSampleRate.hz16000, projectKey: null);
+  ).openRealtime(sampleRate: VoiceRealtimeSampleRate.hz16000);
 
   Future<VoiceRealtimeConnection> openUpgraded() {
     channel.upgrade.complete();
@@ -94,7 +94,7 @@ void main() {
       );
 
       await expectLater(
-        repository.openRealtime(sampleRate: VoiceRealtimeSampleRate.hz16000, projectKey: null),
+        repository.openRealtime(sampleRate: VoiceRealtimeSampleRate.hz16000),
         throwsA(
           isA<NetworkVoiceError>().having(
             (error) => error.innerError,

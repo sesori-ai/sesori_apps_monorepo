@@ -7,8 +7,8 @@ for transcription, and sends the words when the release finishes them; sliding o
 prompt field instead. A voice-first or text-first preference decides which control leads. The desktop composer stays
 text-first and adds the mic as an extra control on the same pipeline: one click starts listening, and a second click in
 the same place or Enter sends; the pencil or Shift+Enter puts the words in the prompt field, and the X or Escape
-cancels. The device microphone and transcription endpoint are external. The bridge independently prepares optional
-project-scoped vocabulary from bounded local evidence; no backend plugin participates. When the voice mode switch turns
+cancels. The device microphone and transcription endpoint are external. The bridge and
+its backend plugins take no part. When the voice mode switch turns
 live on and the host can stream, the same gestures run over a realtime socket instead of an upload. On a phone the Firebase
 Remote Config key `voice_live_enabled` controls the switch. On desktop the build fixes it: the `internal` channel runs live,
 and `stable` records first.
@@ -29,12 +29,6 @@ the server. Desktop always uses the server.
   incomplete recording.
 - Starting, recording, transcribing, and cancelling are mutually exclusive composer interactions; input from a stale
   interaction cannot reset or append text into a newer one.
-- Each composer requests current-project context in the background, and starts with the key its project had earlier in
-  this app run on the same computer. It asks again for later interactions when it still has no key, and uses only a
-  validated, bridge-issued opaque glossary key: at the start of a live dictation, or at each upload of a recording, so a
-  key that arrives while recording or before a retry still counts. An answer without a key keeps the known one. Missing,
-  pending, invalid, unsupported, or failed context remains unscoped without delaying capture, raw project identity never
-  reaches auth, and the client log says whether each transcription used a glossary.
 - While recording the composer shows live amplitude, holds a stable layout, keeps the screen awake, and offers
   drag-to-cancel; recording reaches a maximum duration and signals auto-stop instead of running indefinitely.
 - Initial cancel stops the recorder, releases the wake lock, attempts audio-file deletion, and invalidates any
@@ -79,7 +73,7 @@ the server. Desktop always uses the server.
 - Android runs a dictation whenever the device has an on-device recognizer and never checks the language. A recognizer
   with no model for its language rejects the dictation, which uses the server, and the app requests that model in the
   background for a later one.
-- There is no auto-detect, and the project glossary does not apply.
+- There is no auto-detect.
 - An on-device engine that won't start during the hold falls back to a recording for the server, like a live session
   that can't start. After a release there is nothing left to record, so it shows a failure.
   One that fails mid-dictation lands the words so far in the box with the cut-off notice, or shows a failure with no
@@ -180,19 +174,8 @@ the server. Desktop always uses the server.
 - Successful transcription reports one content-free analytics event whose closed `finish` says how it ended: `sent`,
   `edited` or `cut_off`, and whose closed `mode` says how it actually ran: `live`, `on_device` or `after_recording`, which
   a fallback counts as. No audio, transcript, or prompt text reaches logs or analytics.
-- A successful current-project load starts a best-effort bridge glossary refresh when that glossary is due: at most once
-  every 24 hours, 10 minutes after a failure, and shared by worktrees of one repository. Refreshes run one at a time and
-  never delay the route response, recording, or transcription. A bridge restart allows one more refresh, and the bridge
-  log records each refresh with its word counts, never the words.
 - Apps older than v1.10.1 still send `project_view`. The bridge decodes it, with a project id or null, and ignores it:
   no reply, no warning, and later requests are still answered.
-- A current-project response carries the project's glossary key from its first load; a failed key lookup leaves it
-  out without failing the route.
-- Glossary population derives an exact opaque repository or bridge-local scope, scans bounded local Git/filesystem
-  evidence, filters credential-shaped content before tokenization, and reconciles at most 100 deterministic terms. Terms
-  are whole ASCII identifiers; common English words and their simple inflections, generic scaffolding names, hash/serial
-  fragments, and a plural beside its singular are dropped. Only the opaque scope and filtered terms leave the bridge.
-  Scope, scan, or publication failure leaves voice input available without an updated glossary.
 - The preference defaults to voice-first, persists, and falls back to voice-first on a corrupt or unknown stored
   value.
 - Mobile Settings lists Default input under Preferences, directly after Notifications. The keyboard row shows the live
@@ -232,7 +215,7 @@ the server. Desktop always uses the server.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included because microphone and transcription setup is too expensive for a heartbeat. |
-| L2 Routine | Automated, mobile client and bridge, no plugin, fake recorder, HTTP client, Git, and filesystem: permission denial, concurrent-start rejection, zero-byte rejection, cancel invalidating an in-flight upload, authoritative true/false/omitted/malformed retryability mapping, retained-artifact Retry/Discard and retry cancellation, serialized send-time abandonment including an active retry, available/pending/invalid opaque project context, a key arriving mid-recording, a remembered key per computer and project, terminal/missing cleanup, max-duration signalling, deletion failure logging, draft voice-span and input-mode derivation, the dictated marker on sends with plain restored drafts and titles, the current-project glossary trigger with its daily and after-failure refresh limits, the first-load glossary key and its failed lookup, legacy `project_view` accepted and ignored, serialized bounded inference with common-word and fragment filtering, exact-scope reconciliation, shutdown cancellation, and live dictation over a fake socket: the mode decision at the hold, the socket starting with the microphone and closing when that start fails or is dropped, `ready` before the microphone is up, the held audio and a release before ready, the backlog's pace and its stops, every fallback, the cut-off and limit endings, and cancel and close at each stage. On-device over a fake engine: the choice of engine under both switches, `voice_on_device_enabled` unset and false, a model arriving between holds, a start that fails or comes late, a failure mid-dictation and after release with its original cause kept, the 15-second limit after release, and spacing with and without word spaces. Automated, widget level with a fake cubit: the live-word panel, a composer mounting mid-dictation, the slide-out fade, the cancel's fade and drop, reduced motion, a tentative word brightening after its unchanged half second, easing dim again when the server changes it while the words before it stay put, a spacing-only update or a word confirmed partway through leaving it alone, and the glide: the bubble's handover with one copy on every frame, the five-frame fallback above the composer, the screen or row going mid-glide, the box holding its text back, and no travel under reduced motion. The release hint centred over the composer with a trailing control that fades in place, takes no focus, and doesn't move. Per frame through a hold: the press's dissolve, a release or cancel, and a pointer shell's Send and X, with the hint and waveform never visibly over what returns, quick taps with no empty blink or jump, pressing again mid-release, reduced motion, and the composer's eased height at large text. A hold's screen reader nodes, the hint and the touch pencil, leaving on the frame of release and of a screen reader's stop, and the touch mic and voice-first pill reading as disabled with no tap while transcribing or awaiting retry. Text-first's mic and waveform holding still per frame through a hold, its release and a slide up, at small widths and large text, with send fading in place, inert to touch, focus and screen reader, under both reduced motion settings too, and back with the text after a cancel. Voice-first's keyboard, stop and send buttons holding their place unclipped per frame through a hold, its release and a cancel, at small widths and large text, inert to touch, focus and screen reader, under both reduced motion settings too, with the waveform opening into their room and their return waiting for its end to clear; the room matching each button's real width, disabled and awaiting words included; send disabled while words are on their way; and a tap in the return's unseen first 132 ms after a cancel or inserted words sending nothing, stopping nothing and opening nothing. The screen reader label of voice-first's hold surface while transcribing and finishing, and on every composer icon button its own name and tap on its own node, with no tooltip on the pill, touch and pointer, at rest and busy; a semantic tap on the keyboard button opening typing, on the pill toggling recording, and the keyboard button taking none during a hold; its tooltip still showing on long-press and hover. Desktop's hint: identical position on every frame of a dictation and its cancelled or empty ending, with and without the attach action, its tap target, text cursor and single screen reader label; on touch it stays in its row. Voice-first's stop button per frame as work starts and ends, at small widths and large text: uncut in its place, the keyboard button and words gliding, its fade only once the keyboard button has cleared, no touch, focus or screen reader tap until it shows or once it goes, its empty room taking a hold, flipping again mid-fade with no jump, work changing mid-hold, and both reduced motion settings. A transcription's end per frame in every layout, touch and pointer, and a live finish's on touch: the words clear before what rests returns with no frame showing both, an ending mid-fade retracing with no wait, the shimmer's timing from a release with a trailing control, a failure's Retry showing from the first frame, and a press after words landed still dissolving. Send and stop per frame in text-first, voice-first and a pointer shell as typing clears and returns, and in text-first as work starts and ends: one spot, stop's fade over a held send that keeps its look, turned back midway by typing or busy with one copy of each and no restart, no touch or screen reader tap until the current button shows and none on the outgoing one, a double tap on send, a press lifted after its button left on both touch platforms, a press's scale through the swap, and reduced motion keeping the fade. Send's disabled and enabled looks per frame on text-first's typing pill: the enabled look over a disabled one at full strength with its colour moving one way, one screen reader node with the current state, a tap from the first enabled frame and none while disabled or fading out, turned back midway with no restart, a press's scale through the change on iOS, its release after a send, a fade out under an arriving stop, and both reduced motion settings keeping it. |
+| L2 Routine | Automated, mobile client and bridge, no plugin, fake recorder and HTTP client: permission denial, concurrent-start rejection, zero-byte rejection, cancel invalidating an in-flight upload, authoritative true/false/omitted/malformed retryability mapping, retained-artifact Retry/Discard and retry cancellation, serialized send-time abandonment including an active retry, terminal/missing cleanup, max-duration signalling, deletion failure logging, draft voice-span and input-mode derivation, the dictated marker on sends with plain restored drafts and titles, legacy `project_view` accepted and ignored, and live dictation over a fake socket: the mode decision at the hold, the socket starting with the microphone and closing when that start fails or is dropped, `ready` before the microphone is up, the held audio and a release before ready, the backlog's pace and its stops, every fallback, the cut-off and limit endings, and cancel and close at each stage. On-device over a fake engine: the choice of engine under both switches, `voice_on_device_enabled` unset and false, a model arriving between holds, a start that fails or comes late, a failure mid-dictation and after release with its original cause kept, the 15-second limit after release, and spacing with and without word spaces. Automated, widget level with a fake cubit: the live-word panel, a composer mounting mid-dictation, the slide-out fade, the cancel's fade and drop, reduced motion, a tentative word brightening after its unchanged half second, easing dim again when the server changes it while the words before it stay put, a spacing-only update or a word confirmed partway through leaving it alone, and the glide: the bubble's handover with one copy on every frame, the five-frame fallback above the composer, the screen or row going mid-glide, the box holding its text back, and no travel under reduced motion. The release hint centred over the composer with a trailing control that fades in place, takes no focus, and doesn't move. Per frame through a hold: the press's dissolve, a release or cancel, and a pointer shell's Send and X, with the hint and waveform never visibly over what returns, quick taps with no empty blink or jump, pressing again mid-release, reduced motion, and the composer's eased height at large text. A hold's screen reader nodes, the hint and the touch pencil, leaving on the frame of release and of a screen reader's stop, and the touch mic and voice-first pill reading as disabled with no tap while transcribing or awaiting retry. Text-first's mic and waveform holding still per frame through a hold, its release and a slide up, at small widths and large text, with send fading in place, inert to touch, focus and screen reader, under both reduced motion settings too, and back with the text after a cancel. Voice-first's keyboard, stop and send buttons holding their place unclipped per frame through a hold, its release and a cancel, at small widths and large text, inert to touch, focus and screen reader, under both reduced motion settings too, with the waveform opening into their room and their return waiting for its end to clear; the room matching each button's real width, disabled and awaiting words included; send disabled while words are on their way; and a tap in the return's unseen first 132 ms after a cancel or inserted words sending nothing, stopping nothing and opening nothing. The screen reader label of voice-first's hold surface while transcribing and finishing, and on every composer icon button its own name and tap on its own node, with no tooltip on the pill, touch and pointer, at rest and busy; a semantic tap on the keyboard button opening typing, on the pill toggling recording, and the keyboard button taking none during a hold; its tooltip still showing on long-press and hover. Desktop's hint: identical position on every frame of a dictation and its cancelled or empty ending, with and without the attach action, its tap target, text cursor and single screen reader label; on touch it stays in its row. Voice-first's stop button per frame as work starts and ends, at small widths and large text: uncut in its place, the keyboard button and words gliding, its fade only once the keyboard button has cleared, no touch, focus or screen reader tap until it shows or once it goes, its empty room taking a hold, flipping again mid-fade with no jump, work changing mid-hold, and both reduced motion settings. A transcription's end per frame in every layout, touch and pointer, and a live finish's on touch: the words clear before what rests returns with no frame showing both, an ending mid-fade retracing with no wait, the shimmer's timing from a release with a trailing control, a failure's Retry showing from the first frame, and a press after words landed still dissolving. Send and stop per frame in text-first, voice-first and a pointer shell as typing clears and returns, and in text-first as work starts and ends: one spot, stop's fade over a held send that keeps its look, turned back midway by typing or busy with one copy of each and no restart, no touch or screen reader tap until the current button shows and none on the outgoing one, a double tap on send, a press lifted after its button left on both touch platforms, a press's scale through the swap, and reduced motion keeping the fade. Send's disabled and enabled looks per frame on text-first's typing pill: the enabled look over a disabled one at full strength with its colour moving one way, one screen reader node with the current state, a tap from the first enabled frame and none while disabled or fading out, turned back midway with no restart, a press's scale through the change on iOS, its release after a send, a fade out under an arriving stop, and both reduced motion settings keeping it. |
 | L3 Release | Mobile and macOS desktop client E2E: [recording and preference navigation](#client-release-coverage-l3). |
 | L4 Extended | Client end to end on iOS: change harness availability from another surface while recording and while transcription is pending; no text or send lands after the block, and voice returns only after session prerequisites recover. Client end to end on the release-target client platform: background or system interruption, permission revoked between interactions, offline async upload failure followed by successful Retry without re-recording, explicit retryable and terminal server outcomes, older-server omission fallback, discard/disposal cleanup, wake lock released on every path. |
 | L5 Full | Real device microphone and live transcription endpoint on every supported mobile platform: audible speech yields usable text, a near-maximum recording auto-stops and still transcribes, iOS haptics and system sounds stay audible while recording, music from another app keeps playing when a chat opens, and live words keep up with speech with first words not clipped, on a real microphone. |
@@ -283,7 +266,6 @@ interruptions such as a call.
   abandonment duplicates a submission or lets a retry finish into the cleared composer; cleanup is not attempted on
   terminal paths; a deletion failure is unlogged; or the wake lock stays held.
 - Audio is uploaded despite denied permission, or denial is reported as a generic network or server failure.
-- A project glossary contains connector or everyday English words, or exceeds 100 terms.
 - A cut-off, failed, cancelled or retried dictation sends by itself, a feedback-sheet dictation sends by itself, or a
   message with surviving voice text is classified as typed.
 - A hold waits for the voice mode, a switch change alters a dictation already running, a live failure offers Retry, a
@@ -303,10 +285,8 @@ interruptions such as a call.
   second click misses because the control moved.
 - A dictated message reaches the agent unmarked, a typed message or slash command is marked, or the marker appears in a
   draft or a generated title.
-- Any audio, transcript, or prompt content reaches logs or analytics; raw project identity, project paths, repository
-  origins, filenames, or metadata source text reach auth voice transport; glossary failure blocks recording or
-  transcription; or concurrent
-  triggers run overlapping local scans.
+- Any audio, transcript, or prompt content reaches logs or analytics; or project identity, paths, repository origins or file
+  names reach auth voice transport.
 
 ## Known Limitations
 
@@ -314,8 +294,7 @@ interruptions such as a call.
   wording. Simulators and fakes cannot prove real capture, iOS audio-session behavior, or haptics; those stay partial
   without L5.
 - Server transcription is unavailable while unauthenticated or offline, which is expected degraded behavior. A phone
-  with on-device support and its model still transcribes. The bridge has
-  no voice capability beyond the glossary.
+  with on-device support and its model still transcribes.
 - Desktop capture is unverified on device: the macOS feel check has not been run yet and is pending a check on a
   build from `main` after merge. Windows records through Media Foundation and is unverified. Linux needs
   `parecord` and `ffmpeg` on the PATH; the DEB and RPM packages recommend them on a fresh install (an upgrade may not
@@ -329,8 +308,6 @@ interruptions such as a call.
 - A microphone slow to send its first frame after `ready`, such as behind the first permission prompt, meets the server's
   `audio_timeout` and the dictation falls back to a recording. The auth server's `REALTIME_FIRST_AUDIO_TIMEOUT_MS`
   defaults to 5 seconds.
-- A live dictation takes the glossary key when the microphone starts, so a key that first loads during that start applies
-  from the next dictation; this one runs without it.
 - A very long live dictation lays out its whole text once per update; no slowdown showed at about 100 words, and much
   longer text is unmeasured. A route pushed mid-dictation followed by a window resize can trip an assert while the live
   words' portal is open (flutter/flutter#192030).
@@ -348,9 +325,8 @@ interruptions such as a call.
 `client/module_app_ui/test/features/session_detail/widgets/prompt_input_pointer_voice_test.dart`,
 `client/module_app_ui/test/features/session_detail/widgets/prompt_input_live_words_test.dart`,
 `client/module_app_ui/test/features/session_detail/widgets/composer_live_words_glide_test.dart`,
-`client/module_core/test/{capabilities,cubits,repositories,services}/`, and bridge glossary tests under
-`bridge/app/test/{bridge,listeners}/`; production code under `client/module_app_ui/lib/src/platform/voice/`,
+`client/module_core/test/{capabilities,cubits,repositories,services}/`, and
+`bridge/app/test/bridge/orchestrator_registration_test.dart` for `project_view`; production code under `client/module_app_ui/lib/src/platform/voice/`,
 `client/module_app_ui/lib/src/features/session_detail/widgets/`, `client/app/lib/features/session_detail/widgets/`,
 `client/desktop/lib/core/widgets/desktop_composer_presentation_scope.dart`,
-`client/module_core/lib/src/{capabilities,cubits,platform,repositories,services}/`, and
-`bridge/app/lib/src/{listeners,repositories,services}/`.
+and `client/module_core/lib/src/{capabilities,cubits,platform,repositories,services}/`.

@@ -551,7 +551,7 @@ void main() {
 
   test("create_agent works in its folder's catalog project", () async {
     projects.outcomes["/work/site"] = const OpenProjectSuccess(
-      project: Project(id: "/work/site-id", name: null, path: "/work/site", time: null, voiceGlossaryKey: null),
+      project: Project(id: "/work/site-id", name: null, path: "/work/site", time: null),
     );
     projects.outcomes["/work/missing"] = const OpenProjectDirectoryNotFound();
     projects.outcomes["/work/file.txt"] = const OpenProjectPathNotDirectory();

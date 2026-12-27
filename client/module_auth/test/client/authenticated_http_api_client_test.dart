@@ -644,7 +644,6 @@ void main() {
           fromJson: any(named: "fromJson"),
           files: any(named: "files"),
           headers: any(named: "headers"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -667,7 +666,6 @@ void main() {
           fromJson: any(named: "fromJson"),
           files: any(named: "files"),
           headers: any(named: "headers"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).called(1);
@@ -684,7 +682,6 @@ void main() {
           fromJson: any(named: "fromJson"),
           files: any(named: "files"),
           headers: any(named: "headers"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async {
@@ -715,7 +712,6 @@ void main() {
           fromJson: any(named: "fromJson"),
           files: any(named: "files"),
           headers: captureAny(named: "headers"),
-          fields: any(named: "fields"),
           timeout: any(named: "timeout"),
         ),
       ).called(2);

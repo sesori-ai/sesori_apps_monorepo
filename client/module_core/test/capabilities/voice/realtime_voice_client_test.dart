@@ -38,7 +38,7 @@ void main() {
 
     Future<RealtimeVoiceSession> openUpgraded() {
       channel.upgrade.complete();
-      return client.open(sampleRate: _sampleRate, projectKey: null);
+      return client.open(sampleRate: _sampleRate);
     }
 
     Future<RealtimeVoiceSession> openStreaming() async {
@@ -69,7 +69,7 @@ void main() {
     });
 
     test("the token goes only in the upgrade header, and start is first, after the upgrade", () async {
-      final opening = client.open(sampleRate: VoiceRealtimeSampleRate.hz24000, projectKey: null);
+      final opening = client.open(sampleRate: VoiceRealtimeSampleRate.hz24000);
       await pumpEventQueue();
       expect(channel.outbound, isEmpty);
 
@@ -90,9 +90,7 @@ void main() {
       fakeAsync((async) {
         Object? failure;
         unawaited(
-          client
-              .open(sampleRate: _sampleRate, projectKey: null)
-              .then<void>((_) {}, onError: (Object error) => failure = error),
+          client.open(sampleRate: _sampleRate).then<void>((_) {}, onError: (Object error) => failure = error),
         );
 
         async.elapse(const Duration(seconds: 9));
@@ -107,7 +105,7 @@ void main() {
     });
 
     test("a failed upgrade closes the socket and sends nothing", () async {
-      final opening = client.open(sampleRate: _sampleRate, projectKey: null);
+      final opening = client.open(sampleRate: _sampleRate);
       await pumpEventQueue();
 
       channel.upgrade.completeError(WebSocketChannelException("offline"));
@@ -275,7 +273,7 @@ void main() {
         });
 
         await expectLater(
-          client.open(sampleRate: _sampleRate, projectKey: null),
+          client.open(sampleRate: _sampleRate),
           throwsA(
             isA<RealtimeVoiceUpgradeRejectedException>()
                 .having((error) => error.statusCode, "statusCode", status)
@@ -289,7 +287,7 @@ void main() {
       await server.close(force: true);
 
       await expectLater(
-        client.open(sampleRate: _sampleRate, projectKey: null),
+        client.open(sampleRate: _sampleRate),
         throwsA(isA<RealtimeVoiceConnectionException>()),
       );
     });
@@ -312,7 +310,7 @@ void main() {
         });
       });
 
-      final session = await client.open(sampleRate: _sampleRate, projectKey: null);
+      final session = await client.open(sampleRate: _sampleRate);
       final seen = <RealtimeVoiceEvent>[];
       await for (final event in session.events) {
         seen.add(event);
@@ -339,7 +337,7 @@ void main() {
     test("a close before ready is a failure carrying the real close code", () async {
       unawaited(serve(onFrame: (socket, _) => unawaited(socket.close(1011))));
 
-      final session = await client.open(sampleRate: _sampleRate, projectKey: null);
+      final session = await client.open(sampleRate: _sampleRate);
       final events = await session.events.toList();
 
       expect(
@@ -351,7 +349,7 @@ void main() {
     test("a protocol violation closes the socket normally, with no stray error", () async {
       final closed = serve(onFrame: (socket, _) => socket.add('{"type":"paused"}'));
 
-      final session = await client.open(sampleRate: _sampleRate, projectKey: null);
+      final session = await client.open(sampleRate: _sampleRate);
       final events = await session.events.toList();
 
       expect((events.single as RealtimeVoiceConnectionFailedEvent).exception, isA<RealtimeVoiceProtocolException>());
@@ -367,7 +365,7 @@ void main() {
         },
       );
 
-      final session = await client.open(sampleRate: _sampleRate, projectKey: null);
+      final session = await client.open(sampleRate: _sampleRate);
       await session.events.firstWhere((event) => event is RealtimeVoiceReadyEvent);
       await session.cancel();
 

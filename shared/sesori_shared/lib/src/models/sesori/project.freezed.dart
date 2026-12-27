@@ -349,7 +349,7 @@ $ProjectTimeCopyWith<$Res>? get time {
 /// @nodoc
 mixin _$Project {
 
- String get id; String? get name; String get path; ProjectTime? get time; bool get hasUnseenChanges; bool get directoryMissing; bool get supportsDedicatedWorktrees;@ProjectGlossaryKeyJsonConverter() ProjectGlossaryKey? get voiceGlossaryKey;
+ String get id; String? get name; String get path; ProjectTime? get time; bool get hasUnseenChanges; bool get directoryMissing; bool get supportsDedicatedWorktrees;
 /// Create a copy of Project
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -363,20 +363,20 @@ $ProjectCopyWith<Project> get copyWith => _$ProjectCopyWithImpl<Project>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Project;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Project&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.hasUnseenChanges, _this.hasUnseenChanges) || other.hasUnseenChanges == _this.hasUnseenChanges)&&(identical(other.directoryMissing, _this.directoryMissing) || other.directoryMissing == _this.directoryMissing)&&(identical(other.supportsDedicatedWorktrees, _this.supportsDedicatedWorktrees) || other.supportsDedicatedWorktrees == _this.supportsDedicatedWorktrees)&&(identical(other.voiceGlossaryKey, _this.voiceGlossaryKey) || other.voiceGlossaryKey == _this.voiceGlossaryKey));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Project&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.hasUnseenChanges, _this.hasUnseenChanges) || other.hasUnseenChanges == _this.hasUnseenChanges)&&(identical(other.directoryMissing, _this.directoryMissing) || other.directoryMissing == _this.directoryMissing)&&(identical(other.supportsDedicatedWorktrees, _this.supportsDedicatedWorktrees) || other.supportsDedicatedWorktrees == _this.supportsDedicatedWorktrees));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Project;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.path,_this.time,_this.hasUnseenChanges,_this.directoryMissing,_this.supportsDedicatedWorktrees,_this.voiceGlossaryKey);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.path,_this.time,_this.hasUnseenChanges,_this.directoryMissing,_this.supportsDedicatedWorktrees);
 }
 
 @override
 String toString() {
   final _this = this as Project;
-  return 'Project(id: ${_this.id}, name: ${_this.name}, path: ${_this.path}, time: ${_this.time}, hasUnseenChanges: ${_this.hasUnseenChanges}, directoryMissing: ${_this.directoryMissing}, supportsDedicatedWorktrees: ${_this.supportsDedicatedWorktrees}, voiceGlossaryKey: ${_this.voiceGlossaryKey})';
+  return 'Project(id: ${_this.id}, name: ${_this.name}, path: ${_this.path}, time: ${_this.time}, hasUnseenChanges: ${_this.hasUnseenChanges}, directoryMissing: ${_this.directoryMissing}, supportsDedicatedWorktrees: ${_this.supportsDedicatedWorktrees})';
 }
 
 
@@ -387,7 +387,7 @@ abstract mixin class $ProjectCopyWith<$Res>  {
   factory $ProjectCopyWith(Project value, $Res Function(Project) _then) = _$ProjectCopyWithImpl;
 @useResult
 $Res call({
- String id, String? name, String path, ProjectTime? time, bool hasUnseenChanges, bool directoryMissing, bool supportsDedicatedWorktrees,@ProjectGlossaryKeyJsonConverter() ProjectGlossaryKey? voiceGlossaryKey
+ String id, String? name, String path, ProjectTime? time, bool hasUnseenChanges, bool directoryMissing, bool supportsDedicatedWorktrees
 });
 
 
@@ -404,7 +404,7 @@ class _$ProjectCopyWithImpl<$Res>
 
 /// Create a copy of Project
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? path = null,Object? time = freezed,Object? hasUnseenChanges = null,Object? directoryMissing = null,Object? supportsDedicatedWorktrees = null,Object? voiceGlossaryKey = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? path = null,Object? time = freezed,Object? hasUnseenChanges = null,Object? directoryMissing = null,Object? supportsDedicatedWorktrees = null,}) {
   return _then(Project(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -413,8 +413,7 @@ as String,time: freezed == time ? _self.time : time // ignore: cast_nullable_to_
 as ProjectTime?,hasUnseenChanges: null == hasUnseenChanges ? _self.hasUnseenChanges : hasUnseenChanges // ignore: cast_nullable_to_non_nullable
 as bool,directoryMissing: null == directoryMissing ? _self.directoryMissing : directoryMissing // ignore: cast_nullable_to_non_nullable
 as bool,supportsDedicatedWorktrees: null == supportsDedicatedWorktrees ? _self.supportsDedicatedWorktrees : supportsDedicatedWorktrees // ignore: cast_nullable_to_non_nullable
-as bool,voiceGlossaryKey: freezed == voiceGlossaryKey ? _self.voiceGlossaryKey : voiceGlossaryKey // ignore: cast_nullable_to_non_nullable
-as ProjectGlossaryKey?,
+as bool,
   ));
 }
 /// Create a copy of Project
@@ -438,7 +437,7 @@ $ProjectTimeCopyWith<$Res>? get time {
 @JsonSerializable()
 
 class _Project implements Project {
-  const _Project({required this.id, required this.name, required this.path, required this.time, this.hasUnseenChanges = false, this.directoryMissing = false, this.supportsDedicatedWorktrees = true, @ProjectGlossaryKeyJsonConverter() required this.voiceGlossaryKey});
+  const _Project({required this.id, required this.name, required this.path, required this.time, this.hasUnseenChanges = false, this.directoryMissing = false, this.supportsDedicatedWorktrees = true});
   factory _Project.fromJson(Map<String, dynamic> json) => _$ProjectFromJson(json);
 
 @override final  String id;
@@ -448,7 +447,6 @@ class _Project implements Project {
 @override@JsonKey() final  bool hasUnseenChanges;
 @override@JsonKey() final  bool directoryMissing;
 @override@JsonKey() final  bool supportsDedicatedWorktrees;
-@override@ProjectGlossaryKeyJsonConverter() final  ProjectGlossaryKey? voiceGlossaryKey;
 
 /// Create a copy of Project
 /// with the given fields replaced by the non-null parameter values.
@@ -463,18 +461,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Project&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.path, path) || other.path == path)&&(identical(other.time, time) || other.time == time)&&(identical(other.hasUnseenChanges, hasUnseenChanges) || other.hasUnseenChanges == hasUnseenChanges)&&(identical(other.directoryMissing, directoryMissing) || other.directoryMissing == directoryMissing)&&(identical(other.supportsDedicatedWorktrees, supportsDedicatedWorktrees) || other.supportsDedicatedWorktrees == supportsDedicatedWorktrees)&&(identical(other.voiceGlossaryKey, voiceGlossaryKey) || other.voiceGlossaryKey == voiceGlossaryKey));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Project&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.path, path) || other.path == path)&&(identical(other.time, time) || other.time == time)&&(identical(other.hasUnseenChanges, hasUnseenChanges) || other.hasUnseenChanges == hasUnseenChanges)&&(identical(other.directoryMissing, directoryMissing) || other.directoryMissing == directoryMissing)&&(identical(other.supportsDedicatedWorktrees, supportsDedicatedWorktrees) || other.supportsDedicatedWorktrees == supportsDedicatedWorktrees));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,path,time,hasUnseenChanges,directoryMissing,supportsDedicatedWorktrees,voiceGlossaryKey);
+    return Object.hash(runtimeType,id,name,path,time,hasUnseenChanges,directoryMissing,supportsDedicatedWorktrees);
 }
 
 @override
 String toString() {
-    return 'Project(id: $id, name: $name, path: $path, time: $time, hasUnseenChanges: $hasUnseenChanges, directoryMissing: $directoryMissing, supportsDedicatedWorktrees: $supportsDedicatedWorktrees, voiceGlossaryKey: $voiceGlossaryKey)';
+    return 'Project(id: $id, name: $name, path: $path, time: $time, hasUnseenChanges: $hasUnseenChanges, directoryMissing: $directoryMissing, supportsDedicatedWorktrees: $supportsDedicatedWorktrees)';
 }
 
 
@@ -485,7 +483,7 @@ abstract mixin class _$ProjectCopyWith<$Res> implements $ProjectCopyWith<$Res> {
   factory _$ProjectCopyWith(_Project value, $Res Function(_Project) _then) = __$ProjectCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? name, String path, ProjectTime? time, bool hasUnseenChanges, bool directoryMissing, bool supportsDedicatedWorktrees,@ProjectGlossaryKeyJsonConverter() ProjectGlossaryKey? voiceGlossaryKey
+ String id, String? name, String path, ProjectTime? time, bool hasUnseenChanges, bool directoryMissing, bool supportsDedicatedWorktrees
 });
 
 
@@ -502,7 +500,7 @@ class __$ProjectCopyWithImpl<$Res>
 
 /// Create a copy of Project
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? path = null,Object? time = freezed,Object? hasUnseenChanges = null,Object? directoryMissing = null,Object? supportsDedicatedWorktrees = null,Object? voiceGlossaryKey = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? path = null,Object? time = freezed,Object? hasUnseenChanges = null,Object? directoryMissing = null,Object? supportsDedicatedWorktrees = null,}) {
   return _then(_Project(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -511,8 +509,7 @@ as String,time: freezed == time ? _self.time : time // ignore: cast_nullable_to_
 as ProjectTime?,hasUnseenChanges: null == hasUnseenChanges ? _self.hasUnseenChanges : hasUnseenChanges // ignore: cast_nullable_to_non_nullable
 as bool,directoryMissing: null == directoryMissing ? _self.directoryMissing : directoryMissing // ignore: cast_nullable_to_non_nullable
 as bool,supportsDedicatedWorktrees: null == supportsDedicatedWorktrees ? _self.supportsDedicatedWorktrees : supportsDedicatedWorktrees // ignore: cast_nullable_to_non_nullable
-as bool,voiceGlossaryKey: freezed == voiceGlossaryKey ? _self.voiceGlossaryKey : voiceGlossaryKey // ignore: cast_nullable_to_non_nullable
-as ProjectGlossaryKey?,
+as bool,
   ));
 }
 

@@ -214,7 +214,7 @@ import 'package:sesori_dart_core/src/repositories/open_sesori_profile_store.dart
 import 'package:sesori_dart_core/src/repositories/page_draft_repository.dart'
     as _i556;
 import 'package:sesori_dart_core/src/repositories/permission_repository.dart'
-    as _i679;
+    as _i680;
 import 'package:sesori_dart_core/src/repositories/plugin_repository.dart'
     as _i337;
 import 'package:sesori_dart_core/src/repositories/product_analytics_event_repository.dart'
@@ -358,7 +358,7 @@ import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
     as _i18;
 import 'package:sesori_dart_core/src/services/sse_event_tracker.dart' as _i508;
 import 'package:sesori_dart_core/src/services/voice_transcription_service.dart'
-    as _i680;
+    as _i679;
 import 'package:sesori_persistence/sesori_persistence.dart' as _i903;
 import 'package:sesori_shared/sesori_shared.dart' as _i553;
 
@@ -794,6 +794,13 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i679.VoiceTranscriptionService>(
+      () => _i679.VoiceTranscriptionService(
+        repository: gh<_i107.VoiceRepository>(),
+        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
+        capture: gh<_i359.VoiceCapture>(),
+      ),
+    );
     gh.lazySingleton<_i959.ConnectionNotificationObservationService>(
       () => _i959.ConnectionNotificationObservationService(
         connectionService: gh<_i369.ConnectionService>(),
@@ -1068,8 +1075,8 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
-    gh.lazySingleton<_i679.PermissionRepository>(
-      () => _i679.PermissionRepository(api: gh<_i232.PermissionApi>()),
+    gh.lazySingleton<_i680.PermissionRepository>(
+      () => _i680.PermissionRepository(api: gh<_i232.PermissionApi>()),
     );
     gh.lazySingleton<_i815.WeeklyAllowanceRepository>(
       () => _i815.WeeklyAllowanceRepository(
@@ -1147,15 +1154,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i573.CatalogRescanService(
         pluginRepository: gh<_i337.PluginRepository>(),
         managementService: gh<_i110.PluginManagementService>(),
-        connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
-    gh.lazySingleton<_i680.VoiceTranscriptionService>(
-      () => _i680.VoiceTranscriptionService(
-        repository: gh<_i107.VoiceRepository>(),
-        projectRepository: gh<_i80.ProjectRepository>(),
-        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
-        capture: gh<_i359.VoiceCapture>(),
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );

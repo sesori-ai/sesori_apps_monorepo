@@ -3,12 +3,9 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show HealthResponse, Project, ProjectGlossaryKey;
 import "package:test/test.dart";
 
 class MockVoiceRepository() extends Mock implements VoiceRepository;
-
-class MockProjectRepository() extends Mock implements ProjectRepository;
 
 class MockVoiceModeRepository() extends Mock implements VoiceModeRepository;
 
@@ -16,20 +13,11 @@ class MockVoiceCapture() extends Mock implements VoiceCapture;
 
 class MockVoiceCaptureSession() extends Mock implements VoiceCaptureSession;
 
-class MockConnectionService() extends Mock implements ConnectionService;
-
-ConnectionStatus _connectedTo({required String bridgeId}) => ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: bridgeId),
-  health: const HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
-);
-
 void main() {
   late MockVoiceRepository repository;
-  late MockProjectRepository projectRepository;
   late MockVoiceModeRepository voiceModeRepository;
   late MockVoiceCapture capture;
   late MockVoiceCaptureSession captureSession;
-  late MockConnectionService connectionService;
   late VoiceTranscriptionService service;
   late VoiceTranscriptionSession session;
 
@@ -41,7 +29,6 @@ void main() {
 
   setUp(() {
     repository = MockVoiceRepository();
-    projectRepository = MockProjectRepository();
     voiceModeRepository = MockVoiceModeRepository();
     when(() => voiceModeRepository.onDeviceEnabled).thenReturn(false);
     when(() => voiceModeRepository.mode).thenReturn(const VoiceModeAfterRecording());
@@ -63,19 +50,14 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.success(transcript: "hello"));
-    connectionService = MockConnectionService();
-    when(() => connectionService.currentStatus).thenReturn(_connectedTo(bridgeId: "computer-a"));
     service = VoiceTranscriptionService(
       repository: repository,
-      projectRepository: projectRepository,
       voiceModeRepository: voiceModeRepository,
       capture: capture,
-      connectionService: connectionService,
     );
-    session = service.createSession(projectId: null, allowLive: false);
+    session = service.createSession(allowLive: false);
   });
 
   test("creates one distinct platform session for each composer", () {
@@ -84,8 +66,8 @@ void main() {
     var created = 0;
     when(capture.createSession).thenAnswer((_) => created++ == 0 ? firstCapture : secondCapture);
 
-    final first = service.createSession(projectId: null, allowLive: false);
-    final second = service.createSession(projectId: null, allowLive: false);
+    final first = service.createSession(allowLive: false);
+    final second = service.createSession(allowLive: false);
 
     expect(identical(first, second), isFalse);
     expect(created, 2);
@@ -104,7 +86,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: artifact.path,
         mimeType: artifact.mimeType,
-        projectGlossaryKey: null,
       ),
     ).called(1);
     verify(captureSession.releaseOperation).called(1);
@@ -112,362 +93,6 @@ void main() {
 
     await service.start(session: session);
     verify(captureSession.start).called(1);
-  });
-
-  test("forwards an available opaque project glossary key", () async {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-    when(
-      () => projectRepository.getProject(projectId: "project-1"),
-    ).thenAnswer(
-      (_) async => ApiResponse.success(
-        Project(
-          id: "project-1",
-          name: "Project",
-          path: "/project",
-          time: null,
-          voiceGlossaryKey: glossaryKey,
-        ),
-      ),
-    );
-    final scopedSession = service.createSession(projectId: "project-1", allowLive: false);
-    await untilCalled(() => projectRepository.getProject(projectId: "project-1"));
-    await Future<void>.delayed(Duration.zero);
-
-    await service.start(session: scopedSession);
-    await service.stopAndTranscribe(session: scopedSession);
-
-    verify(
-      () => repository.transcribe(
-        audioFilePath: artifact.path,
-        mimeType: artifact.mimeType,
-        projectGlossaryKey: glossaryKey,
-      ),
-    ).called(1);
-  });
-
-  test("a pending project context keeps the active interaction unscoped", () async {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-    final projectResponse = Completer<ApiResponse<Project>>();
-    when(
-      () => projectRepository.getProject(projectId: "project-1"),
-    ).thenAnswer((_) => projectResponse.future);
-    final scopedSession = service.createSession(projectId: "project-1", allowLive: false);
-    await untilCalled(() => projectRepository.getProject(projectId: "project-1"));
-
-    await service.start(session: scopedSession);
-    await service.stopAndTranscribe(session: scopedSession);
-    projectResponse.complete(
-      ApiResponse.success(
-        Project(
-          id: "project-1",
-          name: "Project",
-          path: "/project",
-          time: null,
-          voiceGlossaryKey: glossaryKey,
-        ),
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    await service.start(session: scopedSession);
-    await service.stopAndTranscribe(session: scopedSession);
-
-    final forwardedKeys = verify(
-      () => repository.transcribe(
-        audioFilePath: artifact.path,
-        mimeType: artifact.mimeType,
-        projectGlossaryKey: captureAny(named: "projectGlossaryKey"),
-      ),
-    ).captured;
-    expect(forwardedKeys, [null, glossaryKey]);
-  });
-
-  group("remembered project glossary keys", () {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-
-    ApiResponse<Project> projectAnswer({required ProjectGlossaryKey? key}) => ApiResponse.success(
-      Project(id: "project-1", name: "Project", path: "/project", time: null, voiceGlossaryKey: key),
-    );
-
-    Future<void> learnKey() async {
-      when(
-        () => projectRepository.getProject(projectId: "project-1"),
-      ).thenAnswer((_) async => projectAnswer(key: glossaryKey));
-      service.createSession(projectId: "project-1", allowLive: false);
-      await Future<void>.delayed(Duration.zero);
-    }
-
-    Future<ProjectGlossaryKey?> uploadedKey({required VoiceTranscriptionSession from}) async {
-      await service.start(session: from);
-      await service.stopAndTranscribe(session: from);
-      return verify(
-            () => repository.transcribe(
-              audioFilePath: artifact.path,
-              mimeType: artifact.mimeType,
-              projectGlossaryKey: captureAny(named: "projectGlossaryKey"),
-            ),
-          ).captured.single
-          as ProjectGlossaryKey?;
-    }
-
-    void leaveBridgeUnanswered() {
-      when(
-        () => projectRepository.getProject(projectId: "project-1"),
-      ).thenAnswer((_) => Completer<ApiResponse<Project>>().future);
-    }
-
-    test("a new composer has the key before the bridge answers, and still asks", () async {
-      await learnKey();
-      leaveBridgeUnanswered();
-      clearInteractions(projectRepository);
-
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-
-      verify(() => projectRepository.getProject(projectId: "project-1")).called(1);
-      expect(await uploadedKey(from: next), glossaryKey);
-    });
-
-    test("another computer does not get the key", () async {
-      await learnKey();
-      leaveBridgeUnanswered();
-      when(() => connectionService.currentStatus).thenReturn(_connectedTo(bridgeId: "computer-b"));
-
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-
-      expect(await uploadedKey(from: next), isNull);
-    });
-
-    test("an answer is remembered for the computer that was asked", () async {
-      final answer = Completer<ApiResponse<Project>>();
-      when(() => projectRepository.getProject(projectId: "project-1")).thenAnswer((_) => answer.future);
-      service.createSession(projectId: "project-1", allowLive: false);
-      when(() => connectionService.currentStatus).thenReturn(_connectedTo(bridgeId: "computer-b"));
-      answer.complete(projectAnswer(key: glossaryKey));
-      await Future<void>.delayed(Duration.zero);
-      leaveBridgeUnanswered();
-
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-
-      expect(await uploadedKey(from: next), isNull);
-    });
-
-    test("an answer without a key keeps the known one", () async {
-      await learnKey();
-      when(
-        () => projectRepository.getProject(projectId: "project-1"),
-      ).thenAnswer((_) async => projectAnswer(key: null));
-
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(await uploadedKey(from: next), glossaryKey);
-    });
-
-    test("a known key does not ask again for each dictation", () async {
-      await learnKey();
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-      await Future<void>.delayed(Duration.zero);
-      clearInteractions(projectRepository);
-
-      await uploadedKey(from: next);
-
-      verifyNever(() => projectRepository.getProject(projectId: "project-1"));
-    });
-
-    test("nothing is remembered while disconnected", () async {
-      when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
-      await learnKey();
-      leaveBridgeUnanswered();
-      when(() => connectionService.currentStatus).thenReturn(_connectedTo(bridgeId: "computer-a"));
-
-      final next = service.createSession(projectId: "project-1", allowLive: false);
-
-      expect(await uploadedKey(from: next), isNull);
-    });
-  });
-
-  group("setProject", () {
-    final oneKey = ProjectGlossaryKey.parse(value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ");
-    final twoKey = ProjectGlossaryKey.parse(value: "prj_v1_2yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ");
-
-    ApiResponse<Project> answer({required String projectId, required ProjectGlossaryKey key}) => ApiResponse.success(
-      Project(id: projectId, name: projectId, path: "/$projectId", time: null, voiceGlossaryKey: key),
-    );
-
-    Future<ProjectGlossaryKey?> uploadedKey({required VoiceTranscriptionSession from}) async {
-      await service.start(session: from);
-      await service.stopAndTranscribe(session: from);
-      return verify(
-            () => repository.transcribe(
-              audioFilePath: artifact.path,
-              mimeType: artifact.mimeType,
-              projectGlossaryKey: captureAny(named: "projectGlossaryKey"),
-            ),
-          ).captured.single
-          as ProjectGlossaryKey?;
-    }
-
-    test("dictation next uses the new project's key", () async {
-      when(
-        () => projectRepository.getProject(projectId: "project-1"),
-      ).thenAnswer((_) async => answer(projectId: "project-1", key: oneKey));
-      when(
-        () => projectRepository.getProject(projectId: "project-2"),
-      ).thenAnswer((_) async => answer(projectId: "project-2", key: twoKey));
-      final moving = service.createSession(projectId: "project-1", allowLive: false);
-      await Future<void>.delayed(Duration.zero);
-
-      service.setProject(session: moving, projectId: "project-2");
-      await Future<void>.delayed(Duration.zero);
-
-      expect(await uploadedKey(from: moving), twoKey);
-    });
-
-    test("a recording under way when the project changes uploads with its own project's key", () async {
-      when(
-        () => projectRepository.getProject(projectId: "project-1"),
-      ).thenAnswer((_) async => answer(projectId: "project-1", key: oneKey));
-      when(
-        () => projectRepository.getProject(projectId: "project-2"),
-      ).thenAnswer((_) async => answer(projectId: "project-2", key: twoKey));
-      final moving = service.createSession(projectId: "project-1", allowLive: false);
-      await Future<void>.delayed(Duration.zero);
-
-      await service.start(session: moving);
-      service.setProject(session: moving, projectId: "project-2");
-      await Future<void>.delayed(Duration.zero);
-      await service.stopAndTranscribe(session: moving);
-
-      verify(
-        () => repository.transcribe(
-          audioFilePath: artifact.path,
-          mimeType: artifact.mimeType,
-          projectGlossaryKey: oneKey,
-        ),
-      ).called(1);
-      clearInteractions(repository);
-      expect(await uploadedKey(from: moving), twoKey);
-    });
-
-    test("the old project's late answer neither scopes the session nor blocks the new one's", () async {
-      final oneAnswer = Completer<ApiResponse<Project>>();
-      final twoAnswer = Completer<ApiResponse<Project>>();
-      when(() => projectRepository.getProject(projectId: "project-1")).thenAnswer((_) => oneAnswer.future);
-      when(() => projectRepository.getProject(projectId: "project-2")).thenAnswer((_) => twoAnswer.future);
-      final moving = service.createSession(projectId: "project-1", allowLive: false);
-
-      service.setProject(session: moving, projectId: "project-2");
-      verify(() => projectRepository.getProject(projectId: "project-2")).called(1);
-      oneAnswer.complete(answer(projectId: "project-1", key: oneKey));
-      await Future<void>.delayed(Duration.zero);
-      expect(await uploadedKey(from: moving), isNull);
-
-      twoAnswer.complete(answer(projectId: "project-2", key: twoKey));
-      await Future<void>.delayed(Duration.zero);
-      clearInteractions(repository);
-      expect(await uploadedKey(from: moving), twoKey);
-    });
-  });
-
-  test("a key that arrives during the recording reaches the upload", () async {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-    final projectResponse = Completer<ApiResponse<Project>>();
-    when(
-      () => projectRepository.getProject(projectId: "project-1"),
-    ).thenAnswer((_) => projectResponse.future);
-    final scopedSession = service.createSession(projectId: "project-1", allowLive: false);
-    await untilCalled(() => projectRepository.getProject(projectId: "project-1"));
-
-    await service.start(session: scopedSession);
-    projectResponse.complete(
-      ApiResponse.success(
-        Project(
-          id: "project-1",
-          name: "Project",
-          path: "/project",
-          time: null,
-          voiceGlossaryKey: glossaryKey,
-        ),
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    await service.stopAndTranscribe(session: scopedSession);
-
-    verify(
-      () => repository.transcribe(
-        audioFilePath: artifact.path,
-        mimeType: artifact.mimeType,
-        projectGlossaryKey: glossaryKey,
-      ),
-    ).called(1);
-  });
-
-  test("refreshes missing context for a later interaction without delaying capture", () async {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-    final refreshRequested = Completer<void>();
-    final refreshResponse = Completer<ApiResponse<Project>>();
-    var requestCount = 0;
-    when(
-      () => projectRepository.getProject(projectId: "project-1"),
-    ).thenAnswer((_) {
-      requestCount++;
-      if (requestCount == 1) {
-        return Future.value(
-          ApiResponse.success(
-            const Project(
-              id: "project-1",
-              name: "Project",
-              path: "/project",
-              time: null,
-              voiceGlossaryKey: null,
-            ),
-          ),
-        );
-      }
-      refreshRequested.complete();
-      return refreshResponse.future;
-    });
-    final scopedSession = service.createSession(projectId: "project-1", allowLive: false);
-    await untilCalled(() => projectRepository.getProject(projectId: "project-1"));
-    await Future<void>.delayed(Duration.zero);
-
-    await service.start(session: scopedSession);
-    await refreshRequested.future;
-    await service.stopAndTranscribe(session: scopedSession);
-    refreshResponse.complete(
-      ApiResponse.success(
-        Project(
-          id: "project-1",
-          name: "Project",
-          path: "/project",
-          time: null,
-          voiceGlossaryKey: glossaryKey,
-        ),
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-
-    await service.start(session: scopedSession);
-    await service.stopAndTranscribe(session: scopedSession);
-
-    final forwardedKeys = verify(
-      () => repository.transcribe(
-        audioFilePath: artifact.path,
-        mimeType: artifact.mimeType,
-        projectGlossaryKey: captureAny(named: "projectGlossaryKey"),
-      ),
-    ).captured;
-    expect(forwardedKeys, [null, glossaryKey]);
-    expect(requestCount, 2);
   });
 
   test("shares one in-flight prewarm attempt per composer session", () async {
@@ -537,10 +162,9 @@ void main() {
         () => repository.transcribe(
           audioFilePath: any(named: "audioFilePath"),
           mimeType: any(named: "mimeType"),
-          projectGlossaryKey: any(named: "projectGlossaryKey"),
         ),
       ).thenAnswer((_) async => outcome);
-      final candidateSession = service.createSession(projectId: null, allowLive: false);
+      final candidateSession = service.createSession(allowLive: false);
 
       await service.start(session: candidateSession);
       await expectLater(
@@ -558,7 +182,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer(
       (_) async => attempts++ == 0
@@ -580,72 +203,9 @@ void main() {
       () => repository.transcribe(
         audioFilePath: artifact.path,
         mimeType: artifact.mimeType,
-        projectGlossaryKey: null,
       ),
     ).called(2);
     verify(() => captureSession.deleteArtifact(artifact: artifact)).called(1);
-  });
-
-  test("a retry uses a key that arrived after the first attempt", () async {
-    final glossaryKey = ProjectGlossaryKey.parse(
-      value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
-    );
-    final projectResponse = Completer<ApiResponse<Project>>();
-    when(
-      () => projectRepository.getProject(projectId: "project-1"),
-    ).thenAnswer((_) => projectResponse.future);
-    var attempts = 0;
-    when(
-      () => repository.transcribe(
-        audioFilePath: any(named: "audioFilePath"),
-        mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
-      ),
-    ).thenAnswer(
-      (_) async => switch (attempts++) {
-        0 => const VoiceTranscriptionOutcome.networkFailure(),
-        1 => const VoiceTranscriptionOutcome.success(transcript: "retried"),
-        _ => const VoiceTranscriptionOutcome.success(transcript: "next interaction"),
-      },
-    );
-    final scopedSession = service.createSession(projectId: "project-1", allowLive: false);
-    await untilCalled(() => projectRepository.getProject(projectId: "project-1"));
-
-    await service.start(session: scopedSession);
-    await expectLater(
-      service.stopAndTranscribe(session: scopedSession),
-      throwsA(isA<NetworkVoiceError>()),
-    );
-    projectResponse.complete(
-      ApiResponse.success(
-        Project(
-          id: "project-1",
-          name: "Project",
-          path: "/project",
-          time: null,
-          voiceGlossaryKey: glossaryKey,
-        ),
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-
-    expect(await service.retry(session: scopedSession), "retried");
-    await service.start(session: scopedSession);
-    expect(
-      (await service.stopAndTranscribe(session: scopedSession)).transcript,
-      "next interaction",
-    );
-
-    final forwardedKeys = verify(
-      () => repository.transcribe(
-        audioFilePath: artifact.path,
-        mimeType: artifact.mimeType,
-        projectGlossaryKey: captureAny(named: "projectGlossaryKey"),
-      ),
-    ).captured;
-    expect(forwardedKeys, [null, glossaryKey, glossaryKey]);
-    verify(captureSession.start).called(2);
-    verify(captureSession.stop).called(2);
   });
 
   test("cancellation during capture release cannot strand a retained artifact", () async {
@@ -655,7 +215,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.networkFailure());
 
@@ -686,7 +245,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) {
       attempts++;
@@ -723,7 +281,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.networkFailure());
 
@@ -744,7 +301,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.networkFailure());
     when(() => captureSession.artifactExists(artifact: artifact)).thenAnswer((_) async => false);
@@ -769,7 +325,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.networkFailure());
 
@@ -814,7 +369,6 @@ void main() {
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) => response.future);
 

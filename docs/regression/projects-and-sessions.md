@@ -162,7 +162,8 @@ must hold until 1.x support ends.
 
 - `GET /projects` lists visible projects with `kind`, `sessionCount` (top-level non-archived sessions) and
   `directoryMissing` (an asynchronous probe; a probe that fails or takes over 2 s reads as present and is logged).
-  The 2.0 app still calls it, and `POST /project/current`, for the inventory below.
+  The 2.0 app still calls it for the inventory below.
+- `POST /project/current` answers one project. It carries no dictation key since v2.0.0; v1.16 apps then dictate without one.
 - `POST /project/open`, `/project/create`, `/project/hide` (409 for "No project"), `/project/name`, and
   `/filesystem/suggestions` and `/filesystem/directory` (with drive and volume listing) serve 1.x Add project, rename,
   hide and the folder browser.

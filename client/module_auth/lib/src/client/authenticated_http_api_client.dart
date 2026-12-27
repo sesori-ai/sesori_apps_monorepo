@@ -206,7 +206,6 @@ class AuthenticatedHttpApiClient(
     required T Function(dynamic json) fromJson,
     required Future<List<http.MultipartFile>> Function() createFiles,
     Map<String, String>? headers,
-    Map<String, String>? fields,
     Duration? timeout,
   }) {
     return _withAuth(
@@ -218,7 +217,6 @@ class AuthenticatedHttpApiClient(
           fromJson: fromJson,
           files: files,
           headers: _withAuthHeader(headers, token: token),
-          fields: fields,
           timeout: timeout,
         );
       },

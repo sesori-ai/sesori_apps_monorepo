@@ -3,7 +3,6 @@ import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_shared/sesori_shared.dart" show ProjectGlossaryKey;
 
 import "../api/on_device_speech_api.dart";
 import "../capabilities/voice/realtime_voice_client.dart";
@@ -31,12 +30,10 @@ class VoiceRepository({
   Future<VoiceTranscriptionOutcome> transcribe({
     required String audioFilePath,
     required String mimeType,
-    required ProjectGlossaryKey? projectGlossaryKey,
   }) async {
     final response = await _api.transcribe(
       audioFilePath: audioFilePath,
       mimeType: mimeType,
-      projectGlossaryKey: projectGlossaryKey,
     );
     return switch (response) {
       VoiceTranscriptionApiSuccess(:final transcript) => VoiceTranscriptionOutcome.success(
@@ -56,10 +53,9 @@ class VoiceRepository({
   /// A disabled server rejects the upgrade with 404, so it is a [ServerVoiceError].
   Future<VoiceRealtimeConnection> openRealtime({
     required VoiceRealtimeSampleRate sampleRate,
-    required ProjectGlossaryKey? projectKey,
   }) async {
     try {
-      final session = await _realtimeClient.open(sampleRate: sampleRate, projectKey: projectKey);
+      final session = await _realtimeClient.open(sampleRate: sampleRate);
       return _ServerVoiceConnection(session: session);
     } on RealtimeVoiceException catch (error, stackTrace) {
       Error.throwWithStackTrace(_mapRealtimeException(exception: error), stackTrace);

@@ -3,7 +3,6 @@ import "dart:io";
 
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_protocol.dart";
-import "package:sesori_shared/sesori_shared.dart" show ProjectGlossaryKey;
 import "package:test/test.dart";
 
 Map<String, Object?> _jsonObject({required Object? value}) => switch (value) {
@@ -20,20 +19,17 @@ void main() {
   RealtimeVoiceServerEvent parseValid(String name) => parseRealtimeVoiceEvent(frame: jsonEncode(valid[name]));
 
   group("client frames", () {
-    test("start matches the fixture for every sample rate and for a project key", () {
-      final startCases = <String, ({VoiceRealtimeSampleRate sampleRate, ProjectGlossaryKey? projectKey})>{
-        "startNullProject16000": (sampleRate: VoiceRealtimeSampleRate.hz16000, projectKey: null),
-        "start24000": (sampleRate: VoiceRealtimeSampleRate.hz24000, projectKey: null),
-        "start44100WithProject": (
-          sampleRate: VoiceRealtimeSampleRate.hz44100,
-          projectKey: ProjectGlossaryKey.parse(value: "prj_v1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
-        ),
-        "start48000": (sampleRate: VoiceRealtimeSampleRate.hz48000, projectKey: null),
+    test("start matches the fixture for every sample rate", () {
+      final startCases = <String, VoiceRealtimeSampleRate>{
+        "startNullProject16000": VoiceRealtimeSampleRate.hz16000,
+        "start24000": VoiceRealtimeSampleRate.hz24000,
+        "start44100": VoiceRealtimeSampleRate.hz44100,
+        "start48000": VoiceRealtimeSampleRate.hz48000,
       };
-      expect(startCases.values.map((value) => value.sampleRate), unorderedEquals(VoiceRealtimeSampleRate.values));
+      expect(startCases.values, unorderedEquals(VoiceRealtimeSampleRate.values));
 
-      for (final MapEntry(key: name, :value) in startCases.entries) {
-        final encoded = encodeRealtimeVoiceStart(sampleRate: value.sampleRate, projectKey: value.projectKey);
+      for (final MapEntry(key: name, value: sampleRate) in startCases.entries) {
+        final encoded = encodeRealtimeVoiceStart(sampleRate: sampleRate);
         expect(jsonDecode(encoded), valid[name], reason: name);
       }
     });
@@ -41,14 +37,6 @@ void main() {
     test("finish and cancel match the fixture", () {
       expect(jsonDecode(realtimeVoiceFinishFrame), valid["finish"]);
       expect(jsonDecode(realtimeVoiceCancelFrame), valid["cancel"]);
-    });
-
-    test("the fixture's invalid project key cannot be built", () {
-      final badStart = _jsonObject(value: invalid["badProjectKey"]);
-      expect(
-        ProjectGlossaryKey.tryParse(value: badStart["projectKey"] as String? ?? fail("no bad project key")),
-        isNull,
-      );
     });
   });
 

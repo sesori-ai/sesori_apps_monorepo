@@ -7,7 +7,6 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/worktree_repository.dart";
 import "package:sesori_bridge/src/services/worktree_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -41,7 +40,6 @@ void main() {
           worktreesDirectory: "/worktrees",
           projectsDao: projectsDao,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: processRunner,
             gitPathExists: ({required String gitPath}) => gitDirectoryExists,
           ),
@@ -636,7 +634,6 @@ void main() {
           worktreesDirectory: "/worktrees",
           projectsDao: db.projectsDao,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: processRunner,
             gitPathExists: ({required String gitPath}) => true,
           ),
@@ -751,7 +748,6 @@ void main() {
           worktreesDirectory: "/worktrees",
           projectsDao: db.projectsDao,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: processRunner,
             gitPathExists: ({required String gitPath}) => true,
           ),
@@ -930,7 +926,6 @@ void main() {
           worktreesDirectory: p.join(root.path, "worktrees"),
           projectsDao: db.projectsDao,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: ProcessRunner(),
             gitPathExists: ({required String gitPath}) =>
                 FileSystemEntity.typeSync(gitPath) != FileSystemEntityType.notFound,
@@ -1009,7 +1004,6 @@ WorktreeRepository _worktreeRepository({
     projectsDao: projectsDao,
     filesystemApi: filesystemApi,
     gitApi: GitCliApi(
-      streamingProcessRunner: const StreamingProcessRunner(),
       processRunner: processRunner,
       gitPathExists: ({required String gitPath}) => true,
     ),

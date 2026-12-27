@@ -112,21 +112,6 @@ class AdaptiveSessionRouterTestHarness() {
         ),
       ),
     );
-    when(
-      () => projectRepository.getProject(projectId: any(named: "projectId")),
-    ).thenAnswer((invocation) async {
-      final projectId = invocation.namedArguments[#projectId] as String;
-      return ApiResponse.success(
-        Project(
-          id: projectId,
-          name: "Project One",
-          path: "/$projectId",
-          time: null,
-          supportsDedicatedWorktrees: true,
-          voiceGlossaryKey: null,
-        ),
-      );
-    });
     when(pluginRepository.listPlugins).thenAnswer(
       (_) async => ApiResponse.success(
         PluginDiscoverySnapshot(

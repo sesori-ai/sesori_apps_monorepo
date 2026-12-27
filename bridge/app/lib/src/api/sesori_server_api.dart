@@ -3,13 +3,7 @@ import "dart:convert";
 
 import "package:http/http.dart" as http;
 import "package:sesori_shared/sesori_shared.dart"
-    show
-        GenerateSessionMetadataRequest,
-        GenerateVoiceSummaryRequest,
-        GenerateVoiceSummaryResponse,
-        ProjectGlossaryKey,
-        ProjectGlossaryWordsRequest,
-        jsonDecodeMap;
+    show GenerateSessionMetadataRequest, GenerateVoiceSummaryRequest, GenerateVoiceSummaryResponse, jsonDecodeMap;
 
 import "../auth/token_refresher.dart";
 import "../foundation/abortable_request.dart";
@@ -17,7 +11,6 @@ import "../foundation/auth_backend_url.dart";
 import "models/app_client_status_response.dart";
 import "models/generate_session_metadata_response.dart";
 import "models/product_analytics_preference_response.dart";
-import "models/project_glossary_response.dart";
 import "models/record_first_session_request.dart";
 import "models/record_harness_turn_usage_request.dart";
 
@@ -166,65 +159,6 @@ class SesoriServerApi({
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw SesoriServerApiException(method: "POST", statusCode: response.statusCode, uri: uri);
     }
-  }
-
-  Future<ProjectGlossaryWordsResponse> getProjectGlossary({
-    required ProjectGlossaryKey projectKey,
-    required AbortSignal abortSignal,
-  }) async {
-    final uri = Uri.parse("$_authBackendUrl/voice/glossary").replace(
-      queryParameters: {"projectKey": projectKey.value},
-    );
-    final response = await _sendAuthenticatedRequest(
-      method: "GET",
-      uri: uri,
-      body: null,
-      abortSignal: abortSignal,
-    );
-    return _parseJsonResponse<ProjectGlossaryWordsResponse>(
-      method: "GET",
-      uri: uri,
-      response: response,
-      fromJson: ProjectGlossaryWordsResponse.fromJson,
-    );
-  }
-
-  Future<ProjectGlossaryAddedWordsResponse> addProjectGlossaryWords({
-    required ProjectGlossaryWordsRequest request,
-    required AbortSignal abortSignal,
-  }) async {
-    final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendAuthenticatedRequest(
-      method: "POST",
-      uri: uri,
-      body: jsonEncode(request.toJson()),
-      abortSignal: abortSignal,
-    );
-    return _parseJsonResponse<ProjectGlossaryAddedWordsResponse>(
-      method: "POST",
-      uri: uri,
-      response: response,
-      fromJson: ProjectGlossaryAddedWordsResponse.fromJson,
-    );
-  }
-
-  Future<ProjectGlossaryRemovedWordsResponse> removeProjectGlossaryWords({
-    required ProjectGlossaryWordsRequest request,
-    required AbortSignal abortSignal,
-  }) async {
-    final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendAuthenticatedRequest(
-      method: "DELETE",
-      uri: uri,
-      body: jsonEncode(request.toJson()),
-      abortSignal: abortSignal,
-    );
-    return _parseJsonResponse<ProjectGlossaryRemovedWordsResponse>(
-      method: "DELETE",
-      uri: uri,
-      response: response,
-      fromJson: ProjectGlossaryRemovedWordsResponse.fromJson,
-    );
   }
 
   Future<GenerateVoiceSummaryResponse> generateVoiceSummary({

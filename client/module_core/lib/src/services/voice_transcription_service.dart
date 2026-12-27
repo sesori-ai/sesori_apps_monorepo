@@ -2,18 +2,13 @@ import "dart:async";
 import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
-import "package:sesori_auth/sesori_auth.dart" show ErrorResponse, SuccessResponse;
-import "package:sesori_shared/sesori_shared.dart" show Project, ProjectGlossaryKey;
 
-import "../capabilities/server_connection/connection_service.dart";
-import "../capabilities/server_connection/models/connection_status.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_mode.dart";
 import "../foundation/models/voice/voice_transcription_error.dart";
 import "../logging/logging.dart";
 import "../platform/voice_capture.dart";
-import "../repositories/project_repository.dart";
 import "../repositories/voice_mode_repository.dart";
 import "../repositories/voice_repository.dart";
 import "live_dictation_run.dart";
@@ -24,42 +19,18 @@ const _recorderPrewarmTimeout = Duration(seconds: 2);
 @lazySingleton
 class VoiceTranscriptionService({
   required final VoiceRepository _repository,
-  required final ProjectRepository _projectRepository,
   required final VoiceModeRepository _voiceModeRepository,
   required final VoiceCapture _capture,
-  required final ConnectionService _connectionService,
 }) {
-  // Lets a new composer start with the key its project had last time, because a
-  // live dictation can't wait for the bridge to answer.
-  final Map<({String computerId, String projectId}), ProjectGlossaryKey> _rememberedProjectGlossaryKeys = {};
-
   /// [allowLive] is false where dictation keeps recording first, whatever the
   /// voice mode says. A change of mode applies from the next session.
-  VoiceTranscriptionSession createSession({required String? projectId, required bool allowLive}) {
+  VoiceTranscriptionSession createSession({required bool allowLive}) {
     final session = VoiceTranscriptionSession._(
       captureSession: _capture.createSession(),
-      projectId: projectId == null || projectId.trim().isEmpty ? null : projectId,
       allowLive: allowLive,
     );
-    session._projectGlossaryKey = _rememberedProjectGlossaryKey(projectId: session._projectId);
-    // Asks even with a remembered key: this request is also what keeps the
-    // project's glossary refreshed on the bridge.
-    _loadProjectGlossaryKeyIfIdle(session: session);
     if (allowLive) unawaited(_loadLiveAvailability(session: session));
     return session;
-  }
-
-  /// Moves [session] to [projectId] for dictation started from now on: it drops
-  /// the old project's glossary key, and an answer still on its way for that
-  /// project, and asks for the new one's. A recording under way, or one kept
-  /// for a retry, still uploads with its own project's key.
-  void setProject({required VoiceTranscriptionSession session, required String? projectId}) {
-    final normalized = projectId == null || projectId.trim().isEmpty ? null : projectId;
-    if (normalized == session._projectId) return;
-    session._projectId = normalized;
-    session._projectGlossaryKey = _rememberedProjectGlossaryKey(projectId: normalized);
-    session._projectGlossaryKeyLoad = null;
-    _loadProjectGlossaryKeyIfIdle(session: session);
   }
 
   /// Both answers can take seconds, so a hold never waits for them (D26). The
@@ -89,69 +60,6 @@ class VoiceTranscriptionService({
     }
     return session._canRunLive && liveEnabled ? VoiceDictationMode.live : VoiceDictationMode.afterRecording;
   }
-
-  ProjectGlossaryKey? _rememberedProjectGlossaryKey({required String? projectId}) {
-    final computerId = _connectionService.currentStatus.targetBridgeId;
-    if (projectId == null || computerId == null) return null;
-    return _rememberedProjectGlossaryKeys[(computerId: computerId, projectId: projectId)];
-  }
-
-  void _loadProjectGlossaryKeyIfIdle({required VoiceTranscriptionSession session}) {
-    final projectId = session._projectId;
-    if (projectId == null ||
-        session._projectGlossaryKeyLoad != null ||
-        session._state is _VoiceSessionClosing ||
-        session._state is _VoiceSessionDisposed) {
-      return;
-    }
-
-    late final Future<void> tracked;
-    tracked = _loadProjectGlossaryKey(session: session, projectId: projectId).whenComplete(() {
-      if (identical(session._projectGlossaryKeyLoad, tracked)) {
-        session._projectGlossaryKeyLoad = null;
-      }
-    });
-    session._projectGlossaryKeyLoad = tracked;
-  }
-
-  Future<void> _loadProjectGlossaryKey({
-    required VoiceTranscriptionSession session,
-    required String projectId,
-  }) async {
-    // Read before asking, so the answer is remembered for the computer it came from.
-    final computerId = _connectionService.currentStatus.targetBridgeId;
-    try {
-      final response = await _projectRepository.getProject(projectId: projectId);
-      if (session._state is _VoiceSessionClosing || session._state is _VoiceSessionDisposed) return;
-      switch (response) {
-        case SuccessResponse(data: Project(voiceGlossaryKey: final key?)):
-          if (computerId != null) {
-            _rememberedProjectGlossaryKeys[(computerId: computerId, projectId: projectId)] = key;
-          }
-          // The session may have moved to another project while this one answered.
-          if (session._projectId == projectId) session._projectGlossaryKey = key;
-        case SuccessResponse():
-          // No key in this answer, so whatever is already known stays.
-          break;
-        case ErrorResponse(:final error):
-          logw("Could not load optional project voice context; continuing unscoped", error);
-      }
-    } catch (error, stackTrace) {
-      logw("Could not load optional project voice context; continuing unscoped", error, stackTrace);
-    }
-  }
-
-  void _logProjectGlossaryUse({required ProjectGlossaryKey? key}) {
-    final glossary = key == null ? "no project glossary" : "the project glossary";
-    logi("Transcribing with $glossary");
-  }
-
-  /// The glossary key for the dictation [session] last started, in the project
-  /// it started in.
-  ProjectGlossaryKey? _dictationGlossaryKey({required VoiceTranscriptionSession session}) =>
-      session._dictationProjectId == session._projectId
-      ? session._projectGlossaryKey
-      : _rememberedProjectGlossaryKey(projectId: session._dictationProjectId);
 
   Stream<double> amplitudeStream({required VoiceTranscriptionSession session}) =>
       session._captureSession.amplitudeStream;
@@ -216,8 +124,6 @@ class VoiceTranscriptionService({
   Future<void> _start({required VoiceTranscriptionSession session}) async {
     final generation = ++session._generation;
     session._state = const _VoiceSessionStarting();
-    session._dictationProjectId = session._projectId;
-    if (session._projectGlossaryKey == null) _loadProjectGlossaryKeyIfIdle(session: session);
     // Read once, here: the dictation keeps this mode whatever the switches do next.
     final mode = _chooseMode(session: session);
     // The model may have finished downloading, which the next hold can then use.
@@ -234,15 +140,11 @@ class VoiceTranscriptionService({
         case VoiceDictationMode.afterRecording:
           await _startFileCapture(session: session, generation: generation, fellBackFromLive: false);
         case VoiceDictationMode.live:
-          _logProjectGlossaryUse(key: session._projectGlossaryKey);
           await _startLiveCapture(
             session: session,
             generation: generation,
             mode: mode,
-            connecting: _repository.openRealtime(
-              sampleRate: voiceCapturePcmSampleRate,
-              projectKey: session._projectGlossaryKey,
-            ),
+            connecting: _repository.openRealtime(sampleRate: voiceCapturePcmSampleRate),
           );
         case VoiceDictationMode.onDeviceLive || VoiceDictationMode.onDeviceHidden:
           await _startLiveCapture(
@@ -504,13 +406,10 @@ class VoiceTranscriptionService({
     required bool releaseCaptureOperation,
   }) async {
     VoiceTranscriptionError? retainedFailure;
-    final glossaryKey = _dictationGlossaryKey(session: session);
-    _logProjectGlossaryUse(key: glossaryKey);
     try {
       final outcome = await _repository.transcribe(
         audioFilePath: artifact.path,
         mimeType: artifact.mimeType,
-        projectGlossaryKey: glossaryKey,
       );
       if (!_ownsGeneration(session: session, generation: generation)) {
         throw VoiceTranscriptionError.cancelled();
@@ -748,7 +647,6 @@ class VoiceTranscriptionService({
 
 class VoiceTranscriptionSession._({
   required final VoiceCaptureSession _captureSession,
-  required var String? _projectId,
   required final bool _allowLive,
 }) {
   final StreamController<void> _maxDurationReachedController = StreamController<void>.broadcast();
@@ -759,12 +657,7 @@ class VoiceTranscriptionSession._({
   Future<void>? _startFuture;
   Future<VoiceRecordingArtifact>? _stopFuture;
   Future<void>? _cancelFuture;
-  Future<void>? _projectGlossaryKeyLoad;
   Timer? _maxDurationTimer;
-  ProjectGlossaryKey? _projectGlossaryKey;
-
-  /// The project the last dictation started in, whose key its upload carries.
-  String? _dictationProjectId;
 
   /// False until the voice mode says live and this host can stream, which is also
   /// the answer for a session that doesn't allow live.

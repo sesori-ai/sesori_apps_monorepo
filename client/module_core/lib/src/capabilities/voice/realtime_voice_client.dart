@@ -5,7 +5,6 @@ import "dart:typed_data";
 import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_shared/sesori_shared.dart" show ProjectGlossaryKey;
 import "package:web_socket_channel/io.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
@@ -54,7 +53,6 @@ class RealtimeVoiceClient._({
   /// Throws a [RealtimeVoiceException] if the token read or the upgrade fails.
   Future<RealtimeVoiceSession> open({
     required VoiceRealtimeSampleRate sampleRate,
-    required ProjectGlossaryKey? projectKey,
   }) async {
     final sinceOpen = Stopwatch()..start();
     final String? token;
@@ -85,7 +83,7 @@ class RealtimeVoiceClient._({
       unawaited(session.cancel());
       Error.throwWithStackTrace(_upgradeFailure(error: error), stackTrace);
     }
-    channel.sink.add(encodeRealtimeVoiceStart(sampleRate: sampleRate, projectKey: projectKey));
+    channel.sink.add(encodeRealtimeVoiceStart(sampleRate: sampleRate));
     return session;
   }
 
