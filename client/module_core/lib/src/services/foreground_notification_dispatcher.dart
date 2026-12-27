@@ -3,7 +3,10 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
 import "../logging/logging.dart";
+import "../platform/lifecycle_source.dart";
 import "../platform/local_notification_client.dart";
 import "../platform/notification_open_request.dart";
 import "../platform/push_messaging_source.dart";
@@ -18,6 +21,8 @@ class ForegroundNotificationDispatcher({
   required final LocalNotificationClient _localNotificationClient,
   required final PushMessagingSource _pushMessagingSource,
   required final RouteSource _routeSource,
+  required final LifecycleSource _lifecycleSource,
+  required final ConnectionService _connectionService,
 }) {
   final NotificationPreferencesService _preferencesService = notificationPreferencesService;
   StreamSubscription<PushNotificationMessage>? _foregroundMessageSubscription;
@@ -79,11 +84,15 @@ class ForegroundNotificationDispatcher({
     );
   }
 
-  /// Whether the session or agent page the notification would open is the one
-  /// the person is looking at.
+  /// Whether the person is looking at the session or agent page the
+  /// notification would open: on its own computer, with nothing over it and the
+  /// app in focus. When in doubt it is not, so the banner shows.
   bool _isOnScreen({required NotificationData data}) {
     final currentLocation = _routeSource.currentLocation;
-    if (currentLocation == null) return false;
+    if (currentLocation == null || _routeSource.isRouteCovered) return false;
+    if (_lifecycleSource.lifecycleState != LifecycleState.resumed) return false;
+    final bridgeId = data.bridgeId;
+    if (bridgeId == null || bridgeId != _connectionService.currentStatus.targetBridgeId) return false;
     final location = Uri.parse(currentLocation);
     final target = NotificationOpenTarget.of(
       projectId: data.projectId,

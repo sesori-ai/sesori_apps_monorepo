@@ -543,6 +543,9 @@ class FakeRouteSource() implements RouteSource {
   @override
   String? currentLocation;
 
+  @override
+  bool get isRouteCovered => false;
+
   final BehaviorSubject<AppRouteDef?> _currentRoute = BehaviorSubject.seeded(null);
 
   @override

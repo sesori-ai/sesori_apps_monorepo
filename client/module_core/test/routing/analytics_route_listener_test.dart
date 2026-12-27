@@ -16,6 +16,9 @@ class _FakeRouteSource({required AppRouteDef? initialRoute}) implements RouteSou
   @override
   String? currentLocation;
 
+  @override
+  bool get isRouteCovered => false;
+
   void emit({required AppRouteDef? route}) => routes.add(route);
 
   Future<void> dispose() => routes.close();

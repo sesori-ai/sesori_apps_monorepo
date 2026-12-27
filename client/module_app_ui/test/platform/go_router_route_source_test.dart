@@ -170,4 +170,26 @@ void main() {
       );
     }
   });
+
+  for (final useRootNavigator in [true, false]) {
+    testWidgets("a dialog over a session covers its route (root navigator: $useRootNavigator)", (tester) async {
+      await pumpRouter(tester);
+      router.go("/sessions/p1/s1");
+      await tester.pumpAndSettle();
+      expect(routeSource.isRouteCovered, isFalse);
+
+      showDialog<void>(
+        context: tester.element(find.text("session detail")),
+        useRootNavigator: useRootNavigator,
+        builder: (_) => const Text("dialog"),
+      );
+      await tester.pumpAndSettle();
+      expect(routeSource.isRouteCovered, isTrue);
+      expect(find.text("dialog"), findsOneWidget);
+
+      Navigator.of(tester.element(find.text("dialog"))).pop();
+      await tester.pumpAndSettle();
+      expect(routeSource.isRouteCovered, isFalse);
+    });
+  }
 }
