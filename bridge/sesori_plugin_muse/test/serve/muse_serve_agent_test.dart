@@ -95,7 +95,19 @@ void main() {
   );
 
   group("live", () {
-    setUp(() => start(readOnly: false));
+    /// Lets requests sent from now on time out at once instead of after a minute.
+    var skipTimeouts = false;
+
+    setUp(() {
+      skipTimeouts = false;
+      return runZoned(
+        () => start(readOnly: false),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, duration, callback) =>
+              parent.createTimer(zone, skipTimeouts ? Duration.zero : duration, callback),
+        ),
+      );
+    });
 
     test("initialize asks for session MCP and advertises load, list and images", () async {
       final initialize = muse.process.written.firstWhere((frame) => frame["method"] == "initialize");
@@ -516,6 +528,95 @@ void main() {
         expect(decide["choiceId"], "abort");
       });
     }
+
+    group("an approval nobody can answer", () {
+      late Future<Object?> prompting;
+
+      Future<void> ask({required List<Map<String, dynamic>> choices, required Map<String, dynamic> outcome}) async {
+        await newSession();
+        final (:answer) = await prompt(
+          blocks: [
+            {"type": "text", "text": "hi"},
+          ],
+        );
+        prompting = answer;
+        final params = approvalRequest()
+          ..["turnId"] = fixtureTurnId
+          ..["availableChoices"] = choices;
+        muse.process.emit({"jsonrpc": "2.0", "id": 80, "method": "approval/request", "params": params});
+        await pumpEventQueue();
+        acp.respondToServerRequest(id: permissionRequests.single.id, result: {"outcome": outcome});
+      }
+
+      Future<void> failDecision() async {
+        final decide = await muse.next(method: "approval/decide");
+        muse.process.emit({
+          "jsonrpc": "2.0",
+          "id": decide["id"],
+          "error": {"code": -32603, "message": "broken"},
+        });
+      }
+
+      Matcher failsWith({required String message}) =>
+          throwsA(isA<AcpRpcException>().having((error) => error.message, "message", message));
+
+      const allow = {"choiceId": "allow_once", "decision": "approved", "label": "Allow once", "scope": "once"};
+
+      test("stops the turn when Muse offers no refusal", () async {
+        await ask(
+          choices: [
+            allow,
+            {"choiceId": "nope", "decision": "renamed", "label": "Reject", "scope": "once"},
+          ],
+          outcome: {"outcome": "cancelled"},
+        );
+        final failure = expectLater(
+          prompting,
+          failsWith(message: "Muse didn't offer a way to refuse this, so the turn was stopped."),
+        );
+        final interrupt = await muse.next(method: "turn/interrupt");
+        // Muse may end the turn before it answers the interrupt.
+        completeTurn(terminal: "cancelled");
+        muse.process.emit({"jsonrpc": "2.0", "id": interrupt["id"], "result": const <String, dynamic>{}});
+
+        await failure;
+        expect((interrupt["params"] as Map<String, dynamic>)["turnId"], fixtureTurnId);
+      });
+
+      test("stops the turn when the answer can't be sent", () async {
+        await ask(choices: [allow], outcome: {"outcome": "selected", "optionId": "allow_once"});
+        final failure = expectLater(
+          prompting,
+          failsWith(message: "Your answer didn't reach Muse, so the turn was stopped."),
+        );
+        await failDecision();
+        await muse.answer(method: "turn/interrupt", result: const <String, dynamic>{});
+
+        await failure;
+      });
+
+      test("lets the turn go on when Muse only confirms the answer late", () async {
+        await ask(choices: [allow], outcome: {"outcome": "selected", "optionId": "allow_once"});
+        skipTimeouts = true;
+        await muse.next(method: "approval/decide");
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(muse.methods, isNot(contains("turn/interrupt")));
+        completeTurn(terminal: "completed");
+
+        expect(await prompting, {"stopReason": "end_turn"});
+      });
+
+      test("shows no error when the user is already stopping the turn", () async {
+        await ask(choices: [allow], outcome: {"outcome": "selected", "optionId": "allow_once"});
+        acp.notify(method: "session/cancel", params: {"sessionId": fixtureSessionId});
+        await failDecision();
+        await muse.answer(method: "turn/interrupt", result: const <String, dynamic>{});
+        await pumpEventQueue();
+        completeTurn(terminal: "cancelled");
+
+        expect(await prompting, {"stopReason": "cancelled"});
+      });
+    });
 
     test("an approval Muse settles itself is withdrawn from the plugin", () async {
       muse.process.emit({"jsonrpc": "2.0", "id": 78, "method": "approval/request", "params": approvalRequest()});

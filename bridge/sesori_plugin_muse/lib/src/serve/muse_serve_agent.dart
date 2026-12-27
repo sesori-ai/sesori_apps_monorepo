@@ -46,7 +46,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
 
   /// The MCP roster each session was started or resumed with here.
   final Map<String, String> _attached = {};
-  final Map<String, ({String sessionId, Completer<MuseTurnCompletedParams> completion})> _turns = {};
+  final Map<String, ({String sessionId, bool stopping, Completer<MuseTurnCompletedParams> completion})> _turns = {};
 
   /// Sessions with a `turn/start` sent and not yet acknowledged, and what
   /// arrived for them meanwhile: a Stop, or the turn's own completion.
@@ -290,7 +290,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
     if (_earlyCompletions.remove(ack.turnId) case final done?) {
       completion.complete(done);
     } else {
-      _turns[ack.turnId] = (sessionId: sessionId, completion: completion);
+      _turns[ack.turnId] = (sessionId: sessionId, stopping: stopped, completion: completion);
     }
     _earlyCompletions.removeWhere((_, done) => done.sessionId == sessionId);
     if (stopped) unawaited(_interrupt(sessionId: sessionId, turnId: ack.turnId));
@@ -340,12 +340,15 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
       Log.i("[muse-serve] stopped waiting for $sessionId's compaction; Muse may still finish it");
       compaction.complete(null);
     }
-    final turnIds = [
-      for (final MapEntry(key: turnId, :value) in _turns.entries)
-        if (value.sessionId == sessionId) turnId,
+    final turns = [
+      for (final MapEntry(key: turnId, value: turn) in _turns.entries)
+        if (turn.sessionId == sessionId) (turnId: turnId, completion: turn.completion),
     ];
-    if (turnIds.isEmpty && _awaitingAck.contains(sessionId)) _cancelOnAck.add(sessionId);
-    for (final turnId in turnIds) {
+    if (turns.isEmpty && _awaitingAck.contains(sessionId)) _cancelOnAck.add(sessionId);
+    for (final (:turnId, :completion) in turns) {
+      _turns[turnId] = (sessionId: sessionId, stopping: true, completion: completion);
+    }
+    for (final (:turnId, completion: _) in turns) {
       await _interrupt(sessionId: sessionId, turnId: turnId);
     }
   }
@@ -538,14 +541,39 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
       final choiceId = outcome.outcome == MuseAcpPermissionOutcomeKind.selected ? outcome.optionId : refusal?.choiceId;
       if (choiceId == null) {
         Log.w("[muse-serve] approval ${params.approvalId} offers no way to refuse it");
+        await _failTurn(
+          sessionId: params.sessionId,
+          turnId: params.turnId,
+          message: "Muse didn't offer a way to refuse this, so the turn was stopped.",
+        );
         return;
       }
       await _muse.decideApproval(request: params, choiceId: choiceId);
+    } on TimeoutException catch (error, stack) {
+      // A slow reply doesn't mean the answer got lost, so the turn goes on.
+      Log.w("[muse-serve] Muse did not confirm the answer to approval ${params.approvalId}", error, stack);
     } on Object catch (error, stack) {
       Log.w("[muse-serve] approval ${params.approvalId} was not answered", error, stack);
+      // Muse already settled a withdrawn approval, so its turn goes on.
+      if (_approvals[params.approvalId] == requestId) {
+        await _failTurn(
+          sessionId: params.sessionId,
+          turnId: params.turnId,
+          message: "Your answer didn't reach Muse, so the turn was stopped.",
+        );
+      }
     } finally {
       if (_approvals[params.approvalId] == requestId) _approvals.remove(params.approvalId);
     }
+  }
+
+  /// Stops a turn that waits on an approval nobody can answer, and fails its
+  /// prompt with [message]. A turn the user is already stopping just ends.
+  Future<void> _failTurn({required String sessionId, required String turnId, required String message}) async {
+    if (_turns[turnId]?.stopping ?? false) return;
+    final turn = _turns.remove(turnId);
+    await _interrupt(sessionId: sessionId, turnId: turnId);
+    turn?.completion.completeError(_AcpError(code: _internalError, message: message));
   }
 
   static MuseAcpPermissionOptionKind? _allowKind({required MuseApprovalDecision decision}) => switch (decision) {
