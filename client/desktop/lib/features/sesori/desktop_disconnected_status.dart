@@ -117,7 +117,7 @@ class const DesktopSetupCheckView({super.key}) extends StatelessWidget {
       const Center(child: PregoActivityIndicator(color: null)),
       if (DesktopDisconnectedStatus.startsThisComputer(context: context))
         const Padding(
-          padding: EdgeInsets.only(top: _lineOffset),
+          padding: EdgeInsetsDirectional.only(top: _lineOffset),
           child: _SlowStartLine(),
         ),
     ],
