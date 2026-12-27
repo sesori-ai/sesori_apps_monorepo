@@ -63,9 +63,7 @@ TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego, requi
 /// How a link in an option's description differs from the page's links: blue
 /// can't be read on a selected card's solid blue in dark mode.
 TextStyle? requestOptionLinkStyle({required PregoDesignSystem prego, required bool isSelected}) =>
-    isSelected && prego.colors.brightness == Brightness.dark
-    ? TextStyle(color: prego.colors.textPrimary)
-    : null;
+    isSelected && prego.colors.brightness == Brightness.dark ? TextStyle(color: prego.colors.textPrimary) : null;
 
 /// One option of a question: a radio for a single choice, a checkbox for a
 /// multiple choice. [description] sits below the label, set in
