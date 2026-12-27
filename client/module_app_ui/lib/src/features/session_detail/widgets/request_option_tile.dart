@@ -48,9 +48,12 @@ ShapeBorder requestOptionShape({required PregoDesignSystem prego, required bool 
 Color requestOptionMarkColor({required PregoDesignSystem prego, required bool isSelected}) =>
     isSelected ? prego.colors.fgBrandPrimaryAlt : prego.colors.fgQuaternary;
 
-/// The text style of an option's description, below its label.
-TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego}) =>
-    prego.textTheme.textXs.regular.copyWith(color: prego.colors.textSecondary);
+/// The text style of an option's description, below its label. A selected
+/// option's card is solid blue in dark mode, too close to the secondary grey.
+TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego, required bool isSelected}) =>
+    prego.textTheme.textXs.regular.copyWith(
+      color: isSelected ? prego.colors.textPrimary : prego.colors.textSecondary,
+    );
 
 /// One option of a question: a radio for a single choice, a checkbox for a
 /// multiple choice. [description] sits below the label, set in

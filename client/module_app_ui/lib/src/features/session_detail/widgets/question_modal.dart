@@ -444,17 +444,23 @@ class _QuestionModalState() extends State<QuestionModal> {
 
                             // Option tiles
                             ...info.options.map(
-                              (option) => RequestOptionTile(
-                                label: option.label,
-                                description: option.description.isEmpty
-                                    ? null
-                                    : Text(option.description, style: requestOptionDescriptionStyle(prego: prego)),
-                                isMultiple: info.multiple,
-                                isSelected: !draft.isDeclined && draft.selectedLabels.contains(option.label),
-                                onTap: () => _onOptionTap(label: option.label),
-                                badge: null,
-                                footer: null,
-                              ),
+                              (option) {
+                                final isSelected = !draft.isDeclined && draft.selectedLabels.contains(option.label);
+                                return RequestOptionTile(
+                                  label: option.label,
+                                  description: option.description.isEmpty
+                                      ? null
+                                      : Text(
+                                          option.description,
+                                          style: requestOptionDescriptionStyle(prego: prego, isSelected: isSelected),
+                                        ),
+                                  isMultiple: info.multiple,
+                                  isSelected: isSelected,
+                                  onTap: () => _onOptionTap(label: option.label),
+                                  badge: null,
+                                  footer: null,
+                                );
+                              },
                             ),
 
                             // Custom answer tile

@@ -392,7 +392,10 @@ class const _Options({
             description: switch (option.description) {
               final description? => QuestionPageMarkdown(
                 data: description,
-                textStyle: requestOptionDescriptionStyle(prego: prego),
+                textStyle: requestOptionDescriptionStyle(
+                  prego: prego,
+                  isSelected: selected.contains(option.id),
+                ),
               ),
               null => null,
             },
