@@ -11,8 +11,10 @@ import plistlib
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 from package_desktop_macos import execute
@@ -29,6 +31,8 @@ SHARED_DATA_ROOT = Path.home() / ".local/share/sesori"
 ATTACHMENTS_ROOT = Path.home() / "Library/Application Support/Sesori Attachments"
 WINDOW_WAIT_SECONDS = 45.0
 WINDOW_POLL_INTERVAL_SECONDS = 1.0
+# A window that is on screen but not painted yet has 1 colour in its middle; a painted one had 402.
+DRAWN_WINDOW_COLORS = 16
 PROCESS_PATTERN = (
     r"/Sesori\.app/Contents/MacOS/|/bridge/app/build/cli/bundle/bin/bridge|"
     r"/Contents/Helpers/bridge/bin/bridge|sesori-bridge"
@@ -439,6 +443,35 @@ def wait_for_visible_window(
         time.sleep(min(WINDOW_POLL_INTERVAL_SECONDS, remaining))
 
 
+def middle_colors(*, bitmap: bytes) -> int:
+    """Count the distinct colours in the middle half of a BMP file."""
+    offset = struct.unpack_from("<I", bitmap, 10)[0]
+    width, height = struct.unpack_from("<ii", bitmap, 18)
+    pixel = struct.unpack_from("<H", bitmap, 28)[0] // 8
+    stride = (width * pixel + 3) // 4 * 4
+    colors: set[bytes] = set()
+    for y in range(abs(height) // 4, abs(height) * 3 // 4):
+        row = bitmap[offset + y * stride + width // 4 * pixel : offset + y * stride + width * 3 // 4 * pixel]
+        colors.update(row[i : i + pixel] for i in range(0, len(row), pixel))
+    return len(colors)
+
+
+def capture_drawn_window(*, label: str, window_id: str, output: Path, log: Path) -> None:
+    """Take the evidence picture once the window has painted its content."""
+    picture = output / f"{label}-installed-gui.png"
+    deadline = time.monotonic() + WINDOW_WAIT_SECONDS
+    while True:
+        execute(command=["screencapture", "-x", "-l", window_id, str(picture)], log=log)
+        with tempfile.TemporaryDirectory() as directory:
+            bitmap = Path(directory) / "window.bmp"
+            execute(command=["sips", "-s", "format", "bmp", str(picture), "--out", str(bitmap)], log=log)
+            if middle_colors(bitmap=bitmap.read_bytes()) > DRAWN_WINDOW_COLORS:
+                return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{label}: installed desktop window stayed blank for {WINDOW_WAIT_SECONDS:.0f} seconds")
+        time.sleep(WINDOW_POLL_INTERVAL_SECONDS)
+
+
 def launch_and_quit(*, label: str, inspector: Path, quitter: Path, output: Path, log: Path) -> None:
     launcher_log = output / f"{label}-launcher.log"
     app_log = output / f"{label}-installed-gui.log"
@@ -468,10 +501,7 @@ def launch_and_quit(*, label: str, inspector: Path, quitter: Path, output: Path,
             launcher=launcher,
             output=output,
         )
-        execute(
-            command=["screencapture", "-x", "-l", window_id, str(output / f"{label}-installed-gui.png")],
-            log=log,
-        )
+        capture_drawn_window(label=label, window_id=window_id, output=output, log=log)
         record_helper_off_observation(label=label, output=output)
         quit_result = subprocess.run([str(quitter), str(app_pid)], text=True, capture_output=True, check=False)
         (output / f"{label}-quit.log").write_text(quit_result.stdout + quit_result.stderr, encoding="utf-8")

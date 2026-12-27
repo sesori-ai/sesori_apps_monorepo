@@ -3,6 +3,7 @@ import inspect
 import json
 import os
 import re
+import struct
 import subprocess
 from pathlib import Path
 import tempfile
@@ -12,6 +13,7 @@ from unittest.mock import Mock, patch
 from qualify_desktop_macos_upgrade import (
     INSTALLED_HELPER,
     PINNED_RETAINED_BASELINES,
+    capture_drawn_window,
     installed_helper_processes,
     launch_and_quit,
     load_candidate,
@@ -466,6 +468,39 @@ class MacosUpgradeWindowTests(unittest.TestCase):
 
 
 class MacosUpgradeHelperProcessTests(unittest.TestCase):
+    def capture(self, *, pictures: list[bytes], clock: list[float]) -> int:
+        """Run the capture against prepared bitmaps and return how many pictures it took."""
+        taken = 0
+
+        def fake_execute(*, command: list[str], log: Path) -> None:
+            nonlocal taken
+            if command[0] == "sips":
+                Path(command[-1]).write_bytes(pictures[taken])
+                taken += 1
+
+        with (
+            patch("qualify_desktop_macos_upgrade.execute", side_effect=fake_execute),
+            patch("qualify_desktop_macos_upgrade.time.monotonic", side_effect=clock),
+            patch("qualify_desktop_macos_upgrade.time.sleep"),
+        ):
+            capture_drawn_window(label="previous", window_id="7", output=Path("out"), log=Path("log"))
+        return taken
+
+    @staticmethod
+    def bitmap(*, painted: bool) -> bytes:
+        size = 16
+        header = struct.pack("<2sIHHIIiiHH24x", b"BM", 0, 0, 0, 54, 40, size, size, 1, 32)
+        pixels = [index if painted else 0 for index in range(size * size)]
+        return header + struct.pack(f"<{size * size}I", *pixels)
+
+    def test_capture_waits_until_the_window_is_painted(self):
+        blank, painted = self.bitmap(painted=False), self.bitmap(painted=True)
+        self.assertEqual(self.capture(pictures=[blank, blank, painted], clock=[0.0, 1.0, 2.0]), 3)
+
+    def test_capture_refuses_a_window_that_stays_blank(self):
+        with self.assertRaisesRegex(RuntimeError, "stayed blank"):
+            self.capture(pictures=[self.bitmap(painted=False)] * 2, clock=[0.0, 1.0, 46.0])
+
     def test_launch_observes_helper_before_invoking_quit(self):
         source = inspect.getsource(launch_and_quit)
         observation = source.index("record_helper_off_observation(label=label, output=output)")

@@ -17,8 +17,7 @@ client's update steps shown wherever a feature needs a newer bridge.
   already-attempted commits skip before store queries. Desktop joins the product cycle:
   desktop-only changes qualify, while unrelated documentation batches skip. Product
   changes before an unrelated tip commit still qualify. A rolling `internal-release-attempt`
-  tag is written before version validation or builds, preventing automatic retries once a job started a step.
-  An attempt whose unsuccessful jobs never started a step, in any re-run attempt, is retried by the next scheduled run, up to 3 failed runs per commit.
+  tag is written before version validation or builds, preventing automatic retries after failure or cancellation.
   Manual GitHub dispatch from `main` with `automatic=false` can retry. Non-main dispatches fail before
   build-number queries or mobile uploads so the main-only macOS signing environment
   cannot leave partial store uploads. Release tags, serialized release concurrency and
@@ -271,7 +270,7 @@ client's update steps shown wherever a feature needs a newer bridge.
 | L5 Full | Both installers and the npm bootstrap on every supported platform and architecture, the npm fallback to the tagged release asset, an end-to-end upgrade from a prior release on both tracks, the update command including force, and the documented uninstall contract. Packaged or external. |
 
 L3 release coverage includes scheduled-gate tests for batched changes,
-tagged/attempted skips, failure suppression, runner-only retries and their cap, main-only manual retries and marker-write
+tagged/attempted skips, failure suppression, main-only manual retries and marker-write
 failure without store calls. Store-note tests cover release ranges, failed attempts,
 immutable targets, Unicode and exact omission counts at both length limits. The release
 artifact set and checksum manifest are complete and basename-keyed, and a managed
@@ -299,8 +298,8 @@ after apply. Use a throwaway machine when mutating an install root.
   hides a release published minutes earlier.
 - The restart is offered for a systemd unit that would not start the bridge again, or the
   bridge exits before its 202 leaves.
-- Store builds starting on every merge, a commit retried automatically after an unsuccessful job
-  started a step, more than 3 automatic attempts for a commit whose jobs never started a step, an unrelated batch consuming uploads, or a relevant change
+- Store builds starting on every merge, repeated automatic uploads for the same
+  attempted commit, an unrelated batch consuming uploads, or a relevant change
   hidden behind an unrelated tip commit being missed.
 - A build starting before its attempt marker is persisted, a manual branch run
   moving main's marker, or an incomplete all-platform build being promoted as a release.
