@@ -3,6 +3,7 @@ library;
 
 export 'components/alerts/prego_inline_alerts_notifications.dart';
 export 'components/alerts/prego_popup_alerts_notifications.dart';
+export 'components/badges/prego_status_dot.dart';
 export 'components/badges/prego_tag.dart';
 export 'components/buttons/prego_button_semantics.dart';
 export 'components/buttons/prego_buttons_icon_glass.dart';

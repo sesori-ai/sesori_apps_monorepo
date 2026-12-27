@@ -8,7 +8,6 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
-import "package:sesori_app_ui/src/features/sesori/sesori_agent_parts.dart" show SesoriAgentDot;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -327,11 +326,11 @@ void main() {
       ("sesori-agent-news", colors.fgQuaternary, true, "idle · Codex"),
       ("sesori-agent-billing", colors.fgQuaternary, false, "paused by Sesori · card expired · Codex"),
     ]) {
-      final dot = tester.widget<SesoriAgentDot>(inRow(key, find.byType(SesoriAgentDot)));
+      final dot = tester.widget<PregoStatusDot>(inRow(key, find.byType(PregoStatusDot)));
       expect((dot.color, dot.filled), (color, filled), reason: key);
       expect(inRow(key, find.text(line)), findsOneWidget);
     }
-    expect(inRow("sesori-agent-old", find.byType(SesoriAgentDot)), findsNothing);
+    expect(inRow("sesori-agent-old", find.byType(PregoStatusDot)), findsNothing);
     for (final (key, word, color) in [
       ("sesori-agent-seo", "working", colors.textPrimary),
       ("sesori-agent-docs", "waiting for you", colors.textPrimary),
@@ -425,7 +424,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("waiting for you · Codex"), findsOneWidget);
     expect(
-      tester.widget<SesoriAgentDot>(find.byType(SesoriAgentDot)).color,
+      tester.widget<PregoStatusDot>(find.byType(PregoStatusDot)).color,
       PregoDesignSystem.light.colors.waitingDot,
     );
   });

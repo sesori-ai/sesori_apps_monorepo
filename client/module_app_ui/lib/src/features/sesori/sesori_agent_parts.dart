@@ -43,32 +43,13 @@ enum SesoriAgentState() {
 }
 
 /// The dot before the name of an agent in [state]; null when it has none.
-SesoriAgentDot? sesoriAgentDot({required SesoriAgentState state, required PregoColors colors}) => switch (state) {
-  SesoriAgentState.working => SesoriAgentDot(color: colors.fgSuccessSecondary, filled: true),
-  SesoriAgentState.awaitingInput => SesoriAgentDot(color: colors.waitingDot, filled: true),
-  SesoriAgentState.idle || SesoriAgentState.restarting => SesoriAgentDot(color: colors.fgQuaternary, filled: true),
-  SesoriAgentState.paused => SesoriAgentDot(color: colors.fgQuaternary, filled: false),
+PregoStatusDot? sesoriAgentDot({required SesoriAgentState state, required PregoColors colors}) => switch (state) {
+  SesoriAgentState.working => PregoStatusDot(color: colors.fgSuccessSecondary, filled: true),
+  SesoriAgentState.awaitingInput => PregoStatusDot(color: colors.waitingDot, filled: true),
+  SesoriAgentState.idle || SesoriAgentState.restarting => PregoStatusDot(color: colors.fgQuaternary, filled: true),
+  SesoriAgentState.paused => PregoStatusDot(color: colors.fgQuaternary, filled: false),
   SesoriAgentState.retired => null,
 };
-
-/// An agent's state as a dot, or a ring when not [filled]. Silent for screen
-/// readers: the state stands in words beside it.
-class const SesoriAgentDot({super.key, required final Color color, required final bool filled})
-    extends StatelessWidget {
-  static const double _size = 8;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: _size,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: filled ? color : null,
-        border: filled ? null : Border.all(color: color, width: 1.5),
-      ),
-    ),
-  );
-}
 
 /// An agent's name on one line, after the dot of its [state].
 class const SesoriAgentName({super.key, required final String name, required final SesoriAgentState state})
