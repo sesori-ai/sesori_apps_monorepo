@@ -144,14 +144,23 @@ SesoriHomeState _toHomeState({
     eligibleHarnesses: eligibleHarnesses,
     setup: switch (previous) {
       SesoriHomeFirstRun(:final setup) => setup,
-      _ => const SesoriFirstRunSetup.idle(),
+      SesoriHomeLoading() ||
+      SesoriHomeBridgeUpdateRequired() ||
+      SesoriHomeLoadFailed() ||
+      SesoriHomeChat() ||
+      null => const SesoriFirstRunSetup.idle(),
     },
   ),
   SesoriComputerReady(:final openProfile) => SesoriHomeState.chat(
     profile: openProfile,
     counts: switch (previous) {
       SesoriHomeChat(:final counts?) when counts.profileId == openProfile.id => counts,
-      _ => null,
+      SesoriHomeLoading() ||
+      SesoriHomeBridgeUpdateRequired() ||
+      SesoriHomeLoadFailed() ||
+      SesoriHomeFirstRun() ||
+      SesoriHomeChat() ||
+      null => null,
     },
   ),
 };
