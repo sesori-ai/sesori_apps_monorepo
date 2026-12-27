@@ -138,7 +138,8 @@ and keep native close/quit behavior safe.
   or fails to initialize, the window is shown so the app remains reachable.
 - On a proven tray host, native close hides the window immediately, including
   during bridge lifecycle work, removes the macOS app from the Dock while it is
-  hidden, and Open restores/focuses it and returns it to the Dock. Without a
+  hidden, and Open restores/focuses it and returns it to the Dock. On macOS,
+  opening Sesori again from the Dock, Finder or Spotlight does the same. Without a
   usable tray host, close defers safe Quit until active lifecycle work settles
   instead of dropping the request or leaving an invisible process.
 - Window position and size persist under desktop-owned application data. Startup
