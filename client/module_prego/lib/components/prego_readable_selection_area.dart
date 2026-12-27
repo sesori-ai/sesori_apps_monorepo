@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/scheduler.dart";
@@ -272,7 +273,17 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
             onPressed();
           },
         ),
-      ...region.contextMenuButtonItems,
+      for (final item in region.contextMenuButtonItems)
+        // Flutter's Copy drops the selection on Android but keeps it on iOS.
+        if (item.type == ContextMenuButtonType.copy && defaultTargetPlatform == TargetPlatform.iOS)
+          item.copyWith(
+            onPressed: () {
+              item.onPressed?.call();
+              _clearSelection();
+            },
+          )
+        else
+          item,
     ];
     final SelectionGeometry(startSelectionPoint: start, endSelectionPoint: end) = _selectionDelegate.value;
     if (start != null && end != null) {

@@ -26,8 +26,9 @@ class const PregoContextMenu({
   super.key,
 
   /// Builds the menu's entries as the press lands, before the open menu
-  /// takes the focus (which clears a text selection inside the item).
-  required final List<PregoMenuEntry> Function() entriesBuilder,
+  /// takes the focus (which clears a text selection inside the item), told
+  /// whether a long-press opens it rather than a secondary click.
+  required final List<PregoMenuEntry> Function({required bool byLongPress}) entriesBuilder,
   required final double menuWidth,
 
   /// The sharp cut-out a long-press menu keeps around the item. A pointer
@@ -68,7 +69,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 
   /// Opens the menu for a press at [pressedAt], null when assistive technology
   /// opens it for the whole item.
-  void _open({required VoidCallback openMenu, required Offset? pressedAt}) {
+  void _open({required VoidCallback openMenu, required Offset? pressedAt, required bool byLongPress}) {
     final pressed = pressedAt == null ? null : PregoPressMenuAction.at(context: context, globalPosition: pressedAt);
     _entries = [
       if (pressed != null)
@@ -80,7 +81,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
           shortcutLabel: null,
           onTap: pressed.onPressed,
         ),
-      ...widget.entriesBuilder(),
+      ...widget.entriesBuilder(byLongPress: byLongPress),
     ];
     openMenu();
   }
@@ -108,20 +109,21 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
           ),
           (recognizer) => recognizer.onLongPressStart = (details) {
             unawaited(HapticFeedback.lightImpact());
-            _open(openMenu: openMenu, pressedAt: details.globalPosition);
+            _open(openMenu: openMenu, pressedAt: details.globalPosition, byLongPress: true);
           },
         ),
         PregoSecondaryClickGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<PregoSecondaryClickGestureRecognizer>(
               () => PregoSecondaryClickGestureRecognizer(debugOwner: this),
               (recognizer) =>
-                  recognizer.onSecondaryClick = () => _open(openMenu: openMenu, pressedAt: recognizer.clickedAt),
+                  recognizer.onSecondaryClick = () =>
+                      _open(openMenu: openMenu, pressedAt: recognizer.clickedAt, byLongPress: false),
             ),
       },
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        onLongPress: () => _open(openMenu: openMenu, pressedAt: null),
+        onLongPress: () => _open(openMenu: openMenu, pressedAt: null, byLongPress: true),
         child: widget.builder(context, _menuOpen),
       ),
     ),

@@ -1562,7 +1562,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
             child: Focus(
               canRequestFocus: false,
               skipTraversal: true,
-              onKeyEvent: _onKeyEvent,
+              onKeyEvent: (_, event) => _onKeyEvent(event: event),
               child: PregoReadableSelectionArea(
                 key: _selectionArea,
                 onSelectingChanged: _onSelectingChanged,
@@ -2388,7 +2388,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// holds it: a reply streaming in at the newest edge would otherwise grow the
   /// spotlit message past its cut-out and carry it out from under the menu.
   bool _onMessageMenuOpened(TranscriptMessageMenuOpened notification) {
-    _menuOpen = true;
+    setState(() => _menuOpen = true);
     _updateHeld();
     unawaited(
       notification.closed.then((_) {
@@ -2397,7 +2397,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         WidgetsBinding.instance
           ..addPostFrameCallback((_) {
             if (!mounted) return;
-            _menuOpen = false;
+            setState(() => _menuOpen = false);
             _updateHeld();
           })
           ..ensureVisualUpdate();
@@ -2407,12 +2407,13 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }
 
   void _onSelectingChanged(bool selecting) {
-    _selecting = selecting;
+    if (!mounted) return;
+    setState(() => _selecting = selecting);
     _updateHeld();
   }
 
   /// Escape drops the selection, which holds the focus inside the list.
-  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent event) {
+  KeyEventResult _onKeyEvent({required KeyEvent event}) {
     if (!_selecting || event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }

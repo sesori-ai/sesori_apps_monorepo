@@ -1152,10 +1152,13 @@ defaults and queued client sends coherent.
   reply never moves the highlight, its handles or toolbar, or changes what Copy
   copies. Jump to latest appears as soon as anything new is held back, also at
   the bottom and also when only the streaming reply grew. The list catches up
-  once the selection is gone: a tap or click elsewhere, Escape, Copy selected
-  text on a phone, Jump to latest, sending a message, a refresh that removes the
-  selected message, or, while following, scrolling the selection out of view.
-  The reply ending keeps the selection, and on desktop so does Cmd/Ctrl+C.
+  once the selection is gone: a tap or click elsewhere, Escape, copying from the
+  toolbar or the message's menu on a phone, Jump to latest, sending a message, a
+  refresh that removes the selected message, or, while following, scrolling the
+  selection out of view. An open message menu hides Jump to latest, which is
+  back as the menu closes on text still selected, also once the reply is over.
+  The reply ending keeps the selection, and so does Cmd/Ctrl+C. On desktop,
+  Copy selected text in the menu keeps it too.
   Permission requests, questions and the Stop button sit outside the list and
   stay live; the working row hides as soon as the work ends. A click that selects
   nothing holds nothing.

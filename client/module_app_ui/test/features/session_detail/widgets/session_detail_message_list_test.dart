@@ -9239,13 +9239,16 @@ void main() {
         }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
       }
 
-      testWidgets("Copy on Android, which clears it", (tester) async {
+      testWidgets("Copy in the selection toolbar", (tester) async {
+        final copied = recordCopies(tester);
         await holdSelection(tester, prefix: start);
+        final selected = transcriptArea(tester).selectedText;
         await tester.tap(find.text("Copy"));
         await stream(tester, words: 3);
+        expect(copied, [selected]);
         expect(transcriptArea(tester).selectedText, isNull);
         expectCaughtUp(tester);
-      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
 
       testWidgets("Copy selected text in the message's menu", (tester) async {
         final copied = recordCopies(tester);
@@ -9399,6 +9402,60 @@ void main() {
         expectCaughtUp(tester);
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     });
+
+    testWidgets("Jump to latest hides under a menu, and shows as it closes with the reply over", (tester) async {
+      await pumpStreaming(tester);
+      await selectText(tester, prefix: older);
+      await stream(tester, words: 3);
+      final pill = find.byKey(_jumpToLatestKey);
+      expect(pill, findsOneWidget);
+
+      await tester.longPress(shown(older));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(pill, findsNothing, reason: "as the menu opens, with nothing new arriving");
+      await stream(tester, words: 3);
+      harnessOf(tester).setBusy(false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(pill, findsNothing);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Copy selected text"), findsNothing);
+      expect(transcriptArea(tester).selectedText, older);
+      expect(pill, findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("selecting in a list already held hides the working row of work that ended", (tester) async {
+      await _pumpTurns(tester, messages: messages);
+      harnessOf(tester).setBusy(true);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.dragFrom(const Offset(20, 300), const Offset(0, 60));
+      await tester.pump(const Duration(seconds: 1));
+      harnessOf(tester).setBusy(false);
+      await tester.pump(const Duration(seconds: 1));
+      bool workingShows() => Visibility.of(tester.element(find.byType(TranscriptWorkingRow)));
+      expect(workingShows(), isTrue);
+      transcriptArea(tester).selectAll();
+      await tester.pump();
+      await tester.pump();
+      expect(workingShows(), isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("Cmd+C on a phone's keyboard keeps the selection", (tester) async {
+      final copied = recordCopies(tester);
+      await pumpStreaming(tester);
+      await selectText(tester, prefix: older);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await stream(tester, words: 3);
+      expect(copied, [older]);
+      expect(transcriptArea(tester).selectedText, older);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets("Copy without a selection copies the whole message as it stands", (tester) async {
       final copied = recordCopies(tester);
