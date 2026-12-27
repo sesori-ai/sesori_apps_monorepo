@@ -712,7 +712,11 @@
   "connectionLostReconnect": "Reconnect",
   "connectionRefused": "Sesori couldn't connect securely to your computer.",
   "@connectionRefused": {
-    "description": "Shown under Connection lost when the app refuses the computer's relay handshake, for every refusal reason."
+    "description": "Shown under Connection lost when the app refuses the computer's relay handshake, unless the computer needs an update."
+  },
+  "connectionRefusedNeedsUpdate": "Update Sesori on your computer, then reconnect.",
+  "@connectionRefusedNeedsUpdate": {
+    "description": "Shown under Connection lost when the computer runs a Sesori version too old for the app's secure connection."
   },
   "connectionReconnectingTitle": "Reconnecting…",
   "bridgeDisconnectedTitle": "Bridge disconnected",
