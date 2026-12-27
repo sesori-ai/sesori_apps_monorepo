@@ -1169,7 +1169,12 @@ class const BridgeRuntimeRunner._() {
       // over?" instead of misreading the abort as a crash and backoff-
       // respawning a helper that would just re-prompt forever.
       if (logFile != null) {
-        reportBridgeFailure(logFile: logFile, error: error, stackTrace: stackTrace);
+        reportBridgeFailure(
+          logFile: logFile,
+          message: bridgeFailureMessage(error: error),
+          error: error,
+          stackTrace: stackTrace,
+        );
         return 1;
       }
       Log.e("$error");
@@ -1180,7 +1185,12 @@ class const BridgeRuntimeRunner._() {
       return 1;
     } catch (error, stackTrace) {
       if (logFile != null) {
-        reportBridgeFailure(logFile: logFile, error: error, stackTrace: stackTrace);
+        reportBridgeFailure(
+          logFile: logFile,
+          message: bridgeFailureMessage(error: error),
+          error: error,
+          stackTrace: stackTrace,
+        );
         return 1;
       }
       if (error is TokenRefreshException && error.statusCode == 401) {

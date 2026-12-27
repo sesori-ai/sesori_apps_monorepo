@@ -7,11 +7,18 @@ import "../auth/token_refresh_exception.dart";
 import "../persistence/bridge_log_file.dart";
 import "bridge_runtime_server_exception.dart";
 
+const unexpectedBridgeFailureMessage = "Sesori stopped because of an unexpected problem. Run `sesori-bridge` again.";
+
 /// Ends a quiet terminal's bridge with one sentence for the person reading it,
 /// and keeps the cause and stack trace in [logFile].
-void reportBridgeFailure({required BridgeLogFile logFile, required Object error, required StackTrace stackTrace}) {
+void reportBridgeFailure({
+  required BridgeLogFile logFile,
+  required String message,
+  required Object error,
+  required StackTrace stackTrace,
+}) {
   Log.e("Bridge startup or session failed", error, stackTrace);
-  Console.error("\n${bridgeFailureMessage(error: error)}\n${logFile.detailsHint}");
+  Console.error("\n$message\n${logFile.detailsHint}");
 }
 
 /// What went wrong and what to do next. A failure not known here gets a general
@@ -29,5 +36,5 @@ String bridgeFailureMessage({required Object error}) => switch (error) {
   EmailLoginExceptionImpl() => "The sign-in didn't work. Run `sesori-bridge` again to sign in.",
   TokenRefreshException(statusCode: 401) => "Your Sesori sign-in has expired. Run `sesori-bridge` again to sign in.",
   BridgeRuntimeServerException(:final message) => message,
-  _ => "Sesori stopped because of an unexpected problem. Run `sesori-bridge` again.",
+  _ => unexpectedBridgeFailureMessage,
 };

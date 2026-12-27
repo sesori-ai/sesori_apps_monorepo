@@ -41,7 +41,14 @@ class BridgeCrashListener({
           if (_crashing) {
             Log.e("Unhandled exception", error, stackTrace);
           } else {
-            reportBridgeFailure(logFile: logFile, error: error, stackTrace: stackTrace);
+            // It can come from any part of the bridge, so its type doesn't
+            // tell what went wrong.
+            reportBridgeFailure(
+              logFile: logFile,
+              message: unexpectedBridgeFailureMessage,
+              error: error,
+              stackTrace: stackTrace,
+            );
           }
         } else {
           stderr

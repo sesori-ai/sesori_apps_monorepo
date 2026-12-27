@@ -29,6 +29,7 @@ void main() {
     final output = await captureOutput(
       () async => reportBridgeFailure(
         logFile: logFile,
+        message: bridgeFailureMessage(error: StateError("typed cause")),
         error: StateError("typed cause"),
         stackTrace: StackTrace.fromString("#0 startOfTheTrace"),
       ),
@@ -49,7 +50,13 @@ void main() {
     final output = await captureOutput(() async {
       Log.i("starting");
       Console.message("Your Sesori bridge is running");
-      reportBridgeFailure(logFile: logFile, error: StateError("typed cause"), stackTrace: StackTrace.empty);
+      final error = StateError("typed cause");
+      reportBridgeFailure(
+        logFile: logFile,
+        message: bridgeFailureMessage(error: error),
+        error: error,
+        stackTrace: StackTrace.empty,
+      );
     });
 
     expect(output, startsWith("Your Sesori bridge is running\n"));
@@ -69,6 +76,14 @@ void main() {
       expect(FileStat.statSync(path).mode & 0x3f, 0, reason: "only the user can read $path");
     }
   }, testOn: "!windows");
+
+  test("a scan in another isolate logs to the file too", () async {
+    Log.sink = BridgeLogFile(dataDirectory: dataDirectory.path).write;
+
+    await Log.runInIsolate(() => Log.w("unreadable transcript"));
+
+    expect(File(logPath()).readAsStringSync(), contains("unreadable transcript"));
+  });
 
   test("only a known failure names its cause", () {
     final offline = http.ClientException("Connection refused");

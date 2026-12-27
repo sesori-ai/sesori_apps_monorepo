@@ -1,4 +1,6 @@
+import "dart:async";
 import "dart:io";
+import "dart:isolate";
 
 import "ansi_color.dart";
 
@@ -29,6 +31,18 @@ class Log._() {
   /// Receives every log line instead of stderr. Set once at startup when a
   /// person reads the terminal; null writes to stderr.
   static void Function(String text)? sink;
+
+  /// Runs [body] in a new isolate that logs like this one: [level] and [sink]
+  /// are not shared between isolates.
+  static Future<T> runInIsolate<T>(FutureOr<T> Function() body) {
+    final callerLevel = level;
+    final callerSink = sink;
+    return Isolate.run(() {
+      level = callerLevel;
+      sink = callerSink;
+      return body();
+    });
+  }
 
   /// Log a verbose-level message (most detailed tracing).
   static void v(String message) => _write(LogLevel.verbose, message, null, null);
