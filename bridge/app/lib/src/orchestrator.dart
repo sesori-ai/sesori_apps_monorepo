@@ -2629,9 +2629,9 @@ class OrchestratorSession._({
         .listen((token) => unawaited(_reauthenticateRelay()))
         .addTo(_subscriptions);
 
-    Console.message("Relay:  ${config.relayURL}");
+    Console.status("Relay:  ${config.relayURL}");
     // The desktop upgrade checks in .github/scripts wait for this exact line.
-    Console.message("Waiting for relay events...");
+    Console.status("Waiting for relay events...");
 
     await _serveRelayConnections(
       readiness: readiness,

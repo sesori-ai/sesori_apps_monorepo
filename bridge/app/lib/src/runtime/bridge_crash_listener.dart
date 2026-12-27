@@ -2,9 +2,11 @@ import "dart:async";
 import "dart:io";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show BridgeCrashRecord;
 
 import "../persistence/bridge_crash_record_storage.dart";
+import "terminal_failure_reporter.dart";
 
 /// Listens for errors that reach the bridge's root zone and ends the process,
 /// after leaving a [BridgeCrashRecord] for the desktop supervisor.
@@ -14,6 +16,9 @@ import "../persistence/bridge_crash_record_storage.dart";
 class BridgeCrashListener({
   required final BridgeCrashRecordStorage _storage,
   required final DateTime Function() _now,
+
+  /// Ends a quiet terminal's bridge, once a command chose that.
+  required final TerminalFailureReporter? Function() _failureReporter,
 }) {
   /// The exit code the Dart VM uses for an unhandled exception.
   static const int unhandledExceptionExitCode = 255;
@@ -31,10 +36,18 @@ class BridgeCrashListener({
       },
       // ignore: no_slop_linter/prefer_required_named_parameters, runZonedGuarded error callbacks are positional
       (Object error, StackTrace stackTrace) {
-        stderr
-          ..writeln("Unhandled exception:")
-          ..writeln(error)
-          ..writeln(stackTrace);
+        if (_failureReporter() case final reporter?) {
+          if (_crashing) {
+            Log.e("Unhandled exception", error, stackTrace);
+          } else {
+            reporter.reportCrash(error: error, stackTrace: stackTrace);
+          }
+        } else {
+          stderr
+            ..writeln("Unhandled exception:")
+            ..writeln(error)
+            ..writeln(stackTrace);
+        }
         // Only the first error is recorded and ends the process; later ones
         // are usually its fallout while stderr flushes.
         if (_crashing) return;

@@ -294,6 +294,7 @@ BridgeCliOptions _options({required String authBackendUrl}) {
     dataDirectory: '/tmp/sesori-test-data',
     debugPort: null,
     logLevelName: 'info',
+    isQuietTerminal: false,
     controlUrl: null,
     hostKeyOverride: null,
   );

@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:isolate";
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
@@ -107,13 +106,11 @@ class CodexCatalogRepository({required final CodexRolloutApi _rolloutApi}) {
     _deletedDuringScan.clear();
     // Locals only: the isolate must not copy this repository's cache.
     final rolloutApi = _rolloutApi;
-    final logLevel = Log.level;
     final known = {
       for (final MapEntry(:key, :value) in _rollouts.entries)
         if (value.parsed case final parsed?) key: parsed.shortFileLength,
     };
-    final scan = await Isolate.run(() {
-      Log.level = logLevel;
+    final scan = await Log.runInIsolate(() {
       return _scanRollouts(rolloutApi: rolloutApi, known: known);
     });
     if (scan == null) return false;

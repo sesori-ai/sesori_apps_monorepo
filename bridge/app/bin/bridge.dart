@@ -24,6 +24,7 @@ import 'package:sesori_bridge/src/foundation/process_group_isolation.dart';
 import 'package:sesori_bridge/src/foundation/process_runner.dart';
 import 'package:sesori_bridge/src/foundation/process_runner_command_executor.dart';
 import 'package:sesori_bridge/src/persistence/bridge_crash_record_storage.dart';
+import 'package:sesori_bridge/src/persistence/bridge_log_file.dart';
 import 'package:sesori_bridge/src/repositories/app_onboarding_state_repository.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings_repository.dart';
@@ -36,6 +37,7 @@ import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
 import 'package:sesori_bridge/src/runtime/bridge_runtime_runner.dart';
 import 'package:sesori_bridge/src/runtime/plugin_cli_options_mapper.dart';
 import 'package:sesori_bridge/src/runtime/plugin_registry.dart';
+import 'package:sesori_bridge/src/runtime/terminal_failure_reporter.dart';
 import 'package:sesori_bridge/src/server/api/process_id_lookup_api.dart';
 import 'package:sesori_bridge/src/server/api/system_process_api.dart';
 import 'package:sesori_bridge/src/server/api/terminal_prompt_api.dart';
@@ -102,7 +104,7 @@ class RunCommand() extends cli.Command<void> {
         'log-level',
         defaultsTo: 'info',
         allowed: ['verbose', 'debug', 'info', 'warning', 'error'],
-        help: 'Minimum log level',
+        help: 'Minimum log level. Without it, a bridge in a terminal logs to logs/bridge.log in the data directory',
       )
       // Supervised mode: the desktop GUI passes the loopback control-channel
       // URL here. Hidden because it is an internal GUI↔helper contract, not a
@@ -144,6 +146,7 @@ class RunCommand() extends cli.Command<void> {
         environment: Platform.environment,
         defaultAuthUrl: _defaultAuthURL,
         defaultDataDirectory: sesoriDataDirectory(),
+        hasTerminal: stdout.hasTerminal && stderr.hasTerminal,
       );
     } on ArgParserException catch (e) {
       usageException(e.message);
@@ -152,6 +155,11 @@ class RunCommand() extends cli.Command<void> {
     }
     _crashRecordStorage.dataDirectory = options.dataDirectory;
     Log.level = LogLevel.values.byName(options.logLevelName);
+    if (options.isQuietTerminal) {
+      final logFile = BridgeLogFile(dataDirectory: options.dataDirectory);
+      Log.sink = logFile.write;
+      _failureReporter = TerminalFailureReporter(logFile: logFile);
+    }
 
     if (options.isSupervised) {
       // Establish ownership before sleep prevention or any other long-lived
@@ -170,6 +178,7 @@ class RunCommand() extends cli.Command<void> {
     final exitCode = await BridgeRuntimeRunner.run(
       options: options,
       pluginConfigs: pluginConfigs,
+      terminalFailureReporter: _failureReporter,
     );
     exit(exitCode);
   }
@@ -785,9 +794,15 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
 /// Where an uncaught error leaves its crash record for the desktop supervisor.
 final BridgeCrashRecordStorage _crashRecordStorage = BridgeCrashRecordStorage();
 
+/// Ends a quiet terminal's bridge; null when logs go to stderr.
+TerminalFailureReporter? _failureReporter;
+
 /// Installed before anything else runs, so every uncaught error is recorded.
-Future<void> main(List<String> args) =>
-    BridgeCrashListener(storage: _crashRecordStorage, now: DateTime.now).run(body: () => _runCli(args: args));
+Future<void> main(List<String> args) => BridgeCrashListener(
+  storage: _crashRecordStorage,
+  now: DateTime.now,
+  failureReporter: () => _failureReporter,
+).run(body: () => _runCli(args: args));
 
 Future<void> _runCli({required List<String> args}) async {
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {

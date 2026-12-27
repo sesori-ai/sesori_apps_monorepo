@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console, Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 class CatalogImportConsoleListener({required final Stream<CatalogImportProgress> _progress}) {
@@ -23,11 +23,11 @@ class CatalogImportConsoleListener({required final Stream<CatalogImportProgress>
     switch (progress) {
       case CatalogImportEnumerating(:final pluginId):
         if (_lastPhase != CatalogImportEnumerating) {
-          Console.message("Importing $pluginId catalog...");
+          Console.status("Importing $pluginId catalog...");
         }
       case CatalogImportCommitting(:final pluginId):
         if (_lastPhase != CatalogImportCommitting) {
-          Console.message("Publishing $pluginId catalog...");
+          Console.status("Publishing $pluginId catalog...");
         }
       case CatalogImportCompleted(
         :final pluginId,
@@ -35,7 +35,7 @@ class CatalogImportConsoleListener({required final Stream<CatalogImportProgress>
         :final sessionsImported,
         :final newItems,
       ):
-        Console.message(
+        Console.status(
           [
             "Imported $pluginId catalog: $projectsImported project(s), $sessionsImported session(s) written.",
             ?_newItemsSentence(newItems),
@@ -44,11 +44,13 @@ class CatalogImportConsoleListener({required final Stream<CatalogImportProgress>
         _lastPhase = null;
         return;
       case CatalogImportCancelled(:final pluginId):
-        Console.warning("Cancelled $pluginId catalog import.");
+        final text = "Cancelled $pluginId catalog import.";
+        Log.sink == null ? Console.warning(text) : Log.w(text);
         _lastPhase = null;
         return;
       case CatalogImportFailed(:final pluginId, :final message):
-        Console.error("Failed to import $pluginId catalog: $message");
+        final text = "Failed to import $pluginId catalog: $message";
+        Log.sink == null ? Console.error(text) : Log.e(text);
         _lastPhase = null;
         return;
     }

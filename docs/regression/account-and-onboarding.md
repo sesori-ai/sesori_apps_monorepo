@@ -36,11 +36,23 @@ participates.
   for each login failure reason, except a declined browser page, which the
   desktop words as a call to choose another way.
 - Email sign-in in the terminal bridge says "Wrong email or password. Try again." and asks again, three tries in all;
-  an address or password with the wrong form counts as wrong too. The last one, and any other failed email sign-in,
-  ends the bridge with one "Sign-in failed." line and no stack trace. In a terminal, an account that has used the app
+  an address or password with the wrong form counts as wrong too. In a terminal, an account that has used the app
   before then reads "Open Sesori on your phone to continue."; a new account gets the QR code and the waiting line
   instead. When the first phone connects, both read "Connected. Continue on your phone, and keep this window open
   while you use Sesori.", once per run. The desktop app's bridge and one without a terminal print neither line.
+- A person's terminal shows only text meant for them: the banner, sign-in, the running and phone lines, and warnings
+  they can act on. Shutdown phases, catalog imports, "Authenticated as" and "Waiting for relay events..." go to
+  `logs/bridge.log` in the data directory: at most two 5 MiB files, readable by the user only, secrets redacted. A
+  failed start (wrong password three times, no network, a cancelled or unfinished browser sign-in, another running
+  bridge) ends with one sentence that says what to do and "Details: <path>", without a stack trace; a cause the bridge
+  doesn't know gets a general sentence. The file holds the typed cause and stack trace. A log file that can't be
+  written never stops the bridge: one line says so, once, and the hint then names `--log-level debug`. Ctrl+C in a
+  running bridge prints nothing.
+- After about five minutes without reaching Sesori, a person's terminal prints "Can't reach Sesori. Still trying." with
+  the details path, once, and "Connected to Sesori again." when it is back. Shorter breaks and time asleep print nothing.
+- The desktop app's bridge, a service, redirected output and an explicit `--log-level` keep the log on stderr and write
+  no file. The desktop upgrade checks in `.github/scripts` read "Authenticated as " and "Waiting for relay events..."
+  from the desktop bridge's output.
 - The desktop offers GitHub, Apple and Google through the browser and email
   inline, above a legal line whose Terms of Use and Privacy Policy links open in
   the browser. From 820 points wide a brand panel sits beside the sign-in column;

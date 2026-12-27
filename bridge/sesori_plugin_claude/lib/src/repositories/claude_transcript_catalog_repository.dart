@@ -1,5 +1,3 @@
-import "dart:isolate";
-
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show normalizeProjectDirectory, stripSystemContext;
@@ -51,7 +49,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
   Future<PluginSessionActivityResult> readRootSessionActivity({required String sessionId}) {
     if (!_uuidPattern.hasMatch(sessionId)) return Future.value(const PluginSessionActivityUnavailable());
     final transcriptApi = _transcriptApi;
-    return Isolate.run(() {
+    return Log.runInIsolate(() {
       final path = transcriptApi.findRootTranscriptPath(sessionId: sessionId);
       final stat = path == null ? null : transcriptApi.statFile(path: path);
       if (path == null || stat == null) return const PluginSessionActivityUnavailable();
@@ -123,10 +121,8 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     _deletedDuringScan.clear();
     // Locals only: the isolate must not copy this repository's cache.
     final transcriptApi = _transcriptApi;
-    final logLevel = Log.level;
     final known = {for (final MapEntry(:key, :value) in _transcripts.entries) key: value.stamp};
-    final scan = await Isolate.run(() {
-      Log.level = logLevel;
+    final scan = await Log.runInIsolate(() {
       return _scanTranscripts(transcriptApi: transcriptApi, known: known);
     });
     _transcripts.removeWhere((path, _) => !scan.present.contains(path));
@@ -149,7 +145,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     final path = await findTranscriptPath(sessionId: sessionId);
     if (path == null) throw StateError("Claude transcript not found for session $sessionId");
     final transcriptApi = _transcriptApi;
-    return await Isolate.run(
+    return await Log.runInIsolate(
       () => _activeBranch(
         records: transcriptApi.readTranscript(transcriptPath: path),
       ).expand(_mapHistoryRecords).toList(growable: false),
@@ -165,7 +161,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     final path = await findTranscriptPath(sessionId: sessionId);
     if (path == null) return null;
     final transcriptApi = _transcriptApi;
-    return await Isolate.run(
+    return await Log.runInIsolate(
       () => transcriptApi
           .readTailRecordsContaining(transcriptPath: path, text: "task-notification")
           .map(_mapTranscriptRecord)
@@ -179,7 +175,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     final path = await findTranscriptPath(sessionId: sessionId);
     if (path == null) return const ClaudeRewindUnavailable(reason: ClaudeRewindRefusal.notOnActiveBranch);
     final transcriptApi = _transcriptApi;
-    return await Isolate.run(
+    return await Log.runInIsolate(
       () => _rewindPointBefore(
         records: transcriptApi.readTranscript(transcriptPath: path),
         messageId: messageId,
@@ -209,7 +205,7 @@ class ClaudeTranscriptCatalogRepository({required final ClaudeTranscriptApi _tra
     }
     final forkPath = p.join(p.dirname(path), "$forkSessionId.jsonl");
     final transcriptApi = _transcriptApi;
-    return await Isolate.run(() {
+    return await Log.runInIsolate(() {
       final prefix = _forkPrefix(
         entries: transcriptApi.readTranscriptEntries(transcriptPath: path),
         messageId: throughMessageId,
