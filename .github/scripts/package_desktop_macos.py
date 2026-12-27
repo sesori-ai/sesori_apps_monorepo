@@ -15,6 +15,8 @@ from qualify_desktop import ROOT, inventory, run
 
 ENTITLEMENTS = ROOT / "client/desktop/macos/Runner/Release.entitlements"
 BRIDGE_ENTITLEMENTS = ROOT / "client/desktop/macos/Bridge.entitlements"
+# Finder's layout of the installer window; its README says how to change it.
+DMG_LAYOUT = ROOT / "client/desktop/macos/dmg/layout.DS_Store"
 SPARKLE = Path("Contents/Frameworks/Sparkle.framework/Versions/B")
 # Sparkle's nested executables, inside-out in its documented signing order.
 SPARKLE_HELPERS = tuple(SPARKLE / name for name in (
@@ -167,6 +169,7 @@ def package(*, app: Path, output: Path, arch: str, identity: str, keychain: Path
     volume.mkdir()
     execute(command=["ditto", str(staged), str(volume / "Sesori.app")], log=log)
     (volume / "Applications").symlink_to("/Applications", target_is_directory=True)
+    shutil.copyfile(DMG_LAYOUT, volume / ".DS_Store")
     dmg = output / f"Sesori-macos-{arch}.dmg"
     create_dmg(volume=volume, dmg=dmg, log=log)
     execute(command=["codesign", "--sign", identity, "--keychain", str(keychain), "--timestamp", str(dmg)], log=log)
