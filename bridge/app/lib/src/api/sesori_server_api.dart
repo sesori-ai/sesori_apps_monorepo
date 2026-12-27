@@ -243,7 +243,7 @@ class SesoriServerApi({
   Future<http.Response> _sendAuthenticatedRequest({
     required String method,
     required Uri uri,
-    required String? body,
+    required String body,
     required AbortSignal abortSignal,
   }) async {
     final response = await _sendAuthenticatedAttempt(
@@ -267,7 +267,7 @@ class SesoriServerApi({
   Future<http.Response> _sendAuthenticatedAttempt({
     required String method,
     required Uri uri,
-    required String? body,
+    required String body,
     required bool forceRefresh,
     required AbortSignal abortSignal,
   }) async {
@@ -282,7 +282,7 @@ class SesoriServerApi({
       url: uri,
       headers: {
         "Authorization": "Bearer $accessToken",
-        if (body != null) "Content-Type": "application/json",
+        "Content-Type": "application/json",
       },
       body: body,
       deadline: _requestDeadline,
