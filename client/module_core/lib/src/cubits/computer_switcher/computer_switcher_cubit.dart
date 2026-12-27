@@ -55,6 +55,9 @@ class ComputerSwitcherCubit({
     });
     _statusSubscription = _connectionService.status
         .skip(1)
+        // A disconnected status names no target, which does not unpick the
+        // computer; an unpinned connection has forgotten it.
+        .where((status) => status is! ConnectionDisconnected)
         .listen((status) => _adoptTarget(targetId: status.targetBridgeId));
     _localIdSubscription = _activeBridgeLocality.localBridgeIdStream.listen((localId) {
       if (localId == state.localId) return;
@@ -104,13 +107,12 @@ class ComputerSwitcherCubit({
 
   Future<void> _readStoredTarget() async {
     final targetId = await _selectedComputerService.targetBridgeId();
-    if (isClosed || state.targetId != null) return;
+    if (isClosed || targetId == null || state.targetId != null) return;
     _adoptTarget(targetId: targetId);
   }
 
   void _adoptTarget({required String? targetId}) {
-    // A status without a target (disconnected) does not unpick the computer.
-    if (targetId == null || targetId == state.targetId) return;
+    if (targetId == state.targetId) return;
     emit(
       ComputerSwitcherState(
         computers: state.computers,
