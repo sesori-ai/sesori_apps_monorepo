@@ -628,6 +628,24 @@ void main() {
       verify(() => bridgeRepository.getRegisteredBridges()).called(1);
     });
 
+    test("only removing the last computer opens the latch, and a new one closes it again", () async {
+      final service = await buildListed();
+      when(() => bridgeRepository.deleteBridge(bridgeId: any(named: "bridgeId")))
+          .thenAnswer((_) async => ApiResponse.success(null));
+
+      await service.remove(bridgeId: "a");
+      expect(service.isRegistered.value, isTrue);
+
+      await service.remove(bridgeId: "b");
+      expect(service.isRegistered.value, isFalse);
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer((_) async => ApiResponse.success(const []));
+      expect(await service.hasRegisteredBridges(), isFalse);
+
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer((_) async => ApiResponse.success([laptop]));
+      expect(await service.hasRegisteredBridges(), isTrue);
+      expect(service.isRegistered.value, isTrue);
+    });
+
     test("a failure leaves the list unchanged, is returned, and reports nothing", () async {
       final failure = ApiError.nonSuccessCode(errorCode: 503, rawErrorString: "offline");
       when(

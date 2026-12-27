@@ -38,6 +38,10 @@ class const ComputersView({
   /// nothing while the bridge is off. `null` on a surface without a bridge of
   /// its own (the phone).
   required final WidgetBuilder? localBridgeTurnOffActionBuilder,
+
+  /// Opens the page that sets a computer up, offered while there is none.
+  /// `null` on a surface without that page (the desktop).
+  required final VoidCallback? onConnectComputer,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -71,32 +75,34 @@ class const ComputersView({
               PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
             ),
             sliver: SliverToBoxAdapter(
-              child: PregoGroupedRows(
-                children: [
-                  // A removed row closes while the rows below it rise into its
-                  // place; the rows above it stay still.
-                  PregoAnimatedList<BridgeSummary>(
-                    items: state.computers,
-                    itemKey: (computer) => ValueKey(computer.id),
-                    itemBuilder: (context, index, computer) => PregoGroupedRowPosition(
-                      isLast: index == state.computers.length - 1,
-                      child: _ComputerRow(
-                        key: ValueKey("computers-row-${computer.id}"),
-                        computer: computer,
-                        isCurrent: computer.id == state.currentId,
-                        isThisComputer: state.isThisComputer(bridgeId: computer.id),
-                        canRemove: state.canRemove(bridgeId: computer.id),
-                        isBusy: computer.id == busyId,
-                        isActionRunning: busyId != null,
-                        localBridgeTurnOffActionBuilder: localBridgeTurnOffActionBuilder,
-                        onSwitch: () =>
-                            onSwitchComputer(bridgeId: computer.id, source: ComputerSwitchSource.computersPage),
-                        onRemove: () => unawaited(_remove(context: context, bridgeId: computer.id)),
-                      ),
+              child: state.computers.isEmpty && context.read<ComputersCubit>().hasNoComputer
+                  ? _NoComputer(onConnectComputer: onConnectComputer)
+                  : PregoGroupedRows(
+                      children: [
+                        // A removed row closes while the rows below it rise into its
+                        // place; the rows above it stay still.
+                        PregoAnimatedList<BridgeSummary>(
+                          items: state.computers,
+                          itemKey: (computer) => ValueKey(computer.id),
+                          itemBuilder: (context, index, computer) => PregoGroupedRowPosition(
+                            isLast: index == state.computers.length - 1,
+                            child: _ComputerRow(
+                              key: ValueKey("computers-row-${computer.id}"),
+                              computer: computer,
+                              isCurrent: computer.id == state.currentId,
+                              isThisComputer: state.isThisComputer(bridgeId: computer.id),
+                              canRemove: state.canRemove(bridgeId: computer.id),
+                              isBusy: computer.id == busyId,
+                              isActionRunning: busyId != null,
+                              localBridgeTurnOffActionBuilder: localBridgeTurnOffActionBuilder,
+                              onSwitch: () =>
+                                  onSwitchComputer(bridgeId: computer.id, source: ComputerSwitchSource.computersPage),
+                              onRemove: () => unawaited(_remove(context: context, bridgeId: computer.id)),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],
@@ -116,6 +122,36 @@ class const ComputersView({
     );
     if (replacement == null) return;
     onSwitchComputer(bridgeId: replacement, source: ComputerSwitchSource.computersPage);
+  }
+}
+
+/// Stands in for the rows while the account has no computer.
+class const _NoComputer({required final VoidCallback? onConnectComputer}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Padding(
+      padding: const EdgeInsets.only(top: 80),
+      child: Column(
+        spacing: PregoSpacing.lg,
+        children: [
+          Icon(TablerRegular.device_laptop, size: 40, color: prego.colors.fgTertiary),
+          Text(
+            context.loc.computersEmpty,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+          ),
+          if (onConnectComputer case final onConnectComputer?)
+            PregoButtonsSolid(
+              label: context.loc.projectsOnboardingConnectLabel,
+              hierarchy: PregoButtonsSolidHierarchy.primary,
+              type: PregoButtonsSolidType.regular,
+              size: PregoButtonsSolidSize.lg,
+              onPressed: onConnectComputer,
+            ),
+        ],
+      ),
+    );
   }
 }
 

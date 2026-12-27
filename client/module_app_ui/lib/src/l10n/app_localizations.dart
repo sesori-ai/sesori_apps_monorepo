@@ -988,6 +988,12 @@ abstract class AppLocalizations {
   /// **'Computers'**
   String get computersTitle;
 
+  /// Shown on the Computers page when the account has no computer, for example after the only one was removed.
+  ///
+  /// In en, this message translates to:
+  /// **'No computer connected yet.'**
+  String get computersEmpty;
+
   /// Accessibility label of the '⋯' button on a row of the Computers page, which opens that computer's actions. The name is the computer's name.
   ///
   /// In en, this message translates to:

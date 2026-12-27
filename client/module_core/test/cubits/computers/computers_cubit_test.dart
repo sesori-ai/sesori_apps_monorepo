@@ -17,13 +17,13 @@ void main() {
     registeredBridges = MockRegisteredBridgesService();
     selectedComputer = _MockSelectedComputerService();
     when(
-      () => selectedComputer.replacementAfterRemoving(
+      () => selectedComputer.leaveRemoved(
         bridgeId: any(named: "bridgeId"),
         wasCurrent: any(named: "wasCurrent"),
       ),
     ).thenAnswer((_) async => null);
     when(
-      () => selectedComputer.replacementAfterRemoving(bridgeId: "current", wasCurrent: true),
+      () => selectedComputer.leaveRemoved(bridgeId: "current", wasCurrent: true),
     ).thenAnswer((_) async => "next");
   });
 
@@ -117,7 +117,7 @@ void main() {
     response.complete(ApiResponse.success(null));
     expect(await remove, isNull);
     expect(cubit.state, isA<ComputersIdle>());
-    verify(() => selectedComputer.replacementAfterRemoving(bridgeId: "a", wasCurrent: false)).called(1);
+    verify(() => selectedComputer.leaveRemoved(bridgeId: "a", wasCurrent: false)).called(1);
   });
 
   test("removing the computer the app works on returns its replacement", () async {
@@ -149,7 +149,7 @@ void main() {
     expect(await cubit.remove(bridgeId: "current", isCurrent: true), isNull);
     expect(cubit.state, isA<ComputersRemoveFailed>().having((state) => state.bridgeId, "bridgeId", "current"));
     verifyNever(
-      () => selectedComputer.replacementAfterRemoving(
+      () => selectedComputer.leaveRemoved(
         bridgeId: any(named: "bridgeId"),
         wasCurrent: any(named: "wasCurrent"),
       ),

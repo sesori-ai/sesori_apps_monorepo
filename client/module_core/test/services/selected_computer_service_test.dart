@@ -76,7 +76,7 @@ void main() {
     verify(() => connection.retarget(bridgeId: "unknown")).called(1);
   });
 
-  group("replacementAfterRemoving", () {
+  group("leaveRemoved", () {
     Future<String?> replacement({
       required List<BridgeSummary> bridges,
       required String removed,
@@ -85,7 +85,7 @@ void main() {
     }) {
       registeredBridges.emitBridges(bridges: bridges);
       when(() => connection.currentStatus).thenReturn(const ConnectionStatus.disconnected());
-      return build(stored: stored, local: null).replacementAfterRemoving(bridgeId: removed, wasCurrent: wasCurrent);
+      return build(stored: stored, local: null).leaveRemoved(bridgeId: removed, wasCurrent: wasCurrent);
     }
 
     final two = [testBridgeSummary(id: "removed"), testBridgeSummary(id: "other")];
@@ -139,7 +139,7 @@ void main() {
       );
     });
 
-    test("is null when no other computer remains", () async {
+    test("forgets the target when no other computer remains", () async {
       expect(
         await replacement(
           bridges: [testBridgeSummary(id: "removed")],
@@ -149,7 +149,14 @@ void main() {
         ),
         isNull,
       );
-      expect(await replacement(bridges: const [], removed: "removed", stored: null, wasCurrent: true), isNull);
+      verify(() => connection.retarget(bridgeId: null)).called(1);
+      expect(await replacement(bridges: const [], removed: "removed", stored: "removed", wasCurrent: true), isNull);
+      verify(() => connection.retarget(bridgeId: null)).called(1);
+    });
+
+    test("keeps the target when the removed computer was not it", () async {
+      expect(await replacement(bridges: const [], removed: "removed", stored: "other", wasCurrent: false), isNull);
+      verifyNever(() => connection.retarget(bridgeId: any(named: "bridgeId")));
     });
   });
 

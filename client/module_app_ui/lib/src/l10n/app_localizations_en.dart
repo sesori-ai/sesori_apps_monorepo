@@ -540,6 +540,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computersTitle => 'Computers';
 
   @override
+  String get computersEmpty => 'No computer connected yet.';
+
+  @override
   String computersActions(String name) {
     return 'Actions for $name';
   }

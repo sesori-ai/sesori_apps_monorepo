@@ -83,7 +83,9 @@ void main() {
   Future<ComputerSwitcherCubit> pumpView(
     WidgetTester tester, {
     String targetId = "b",
+    List<BridgeSummary>? computers,
     WidgetBuilder? localBridgeTurnOffActionBuilder,
+    VoidCallback? onConnectComputer,
     required bool pointer,
   }) async {
     final switcherCubit = _MockComputerSwitcherCubit();
@@ -91,7 +93,7 @@ void main() {
       switcherCubit,
       const Stream<ComputerSwitcherState>.empty(),
       initialState: ComputerSwitcherState(
-        computers: [_studio, _workLaptop, _buildBox],
+        computers: computers ?? [_studio, _workLaptop, _buildBox],
         targetId: targetId,
         localId: "a",
         waitingCounts: const {},
@@ -110,6 +112,7 @@ void main() {
               chrome: SettingsPageOwnBar(title: "Computers", connectionBanner: null),
               onSwitchComputer: ({required bridgeId, required source}) => switched.add((bridgeId, source)),
               localBridgeTurnOffActionBuilder: localBridgeTurnOffActionBuilder,
+              onConnectComputer: onConnectComputer,
             ),
           ),
         ),
@@ -139,6 +142,23 @@ void main() {
     await tester.tap(find.byKey(ValueKey("computers-rename-$id")));
     await tester.pumpAndSettle();
   }
+
+  testWidgets("without a computer it says so and offers the setup", (tester) async {
+    when(() => computersCubit.hasNoComputer).thenReturn(true);
+    var connects = 0;
+    await pumpView(tester, computers: const [], onConnectComputer: () => connects++, pointer: false);
+
+    expect(find.text("No computer connected yet."), findsOneWidget);
+    await tester.tap(find.text("Connect your computer"));
+    expect(connects, 1);
+  });
+
+  testWidgets("a list that could not be loaded does not say there is no computer", (tester) async {
+    when(() => computersCubit.hasNoComputer).thenReturn(false);
+    await pumpView(tester, computers: const [], pointer: false);
+
+    expect(find.text("No computer connected yet."), findsNothing);
+  });
 
   testWidgets("shows the hostname only under a name of its own and marks this computer", (tester) async {
     await pumpView(tester, pointer: false);

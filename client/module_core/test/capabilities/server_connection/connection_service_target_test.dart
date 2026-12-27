@@ -265,6 +265,25 @@ void main() {
     expect(service.currentStatus, isA<ConnectionConnected>().having((status) => status.health, "health", healthB));
   });
 
+  test("retarget to none forgets the computer and adopts the next one that appears", () async {
+    final factory = _RecordingRelayClientFactory([
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "new"),
+    ]);
+    final service = buildService(factory: factory);
+    await targetStorage.write(bridgeId: "a");
+    await service.connectWithFreshAuthToken();
+
+    await service.retarget(bridgeId: null);
+
+    expect(targetStorage.stored, isNull);
+    await service.status.firstWhere((status) => status is ConnectionConnected);
+    await pumpEventQueue();
+    expect(factory.bridgeIds, ["a", null]);
+    expect(service.currentStatus.targetBridgeId, "new");
+    expect(targetStorage.stored, "new");
+  });
+
   test("retarget while disconnected only stores the computer", () async {
     final factory = _RecordingRelayClientFactory([]);
     final service = buildService(factory: factory);

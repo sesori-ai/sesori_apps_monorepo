@@ -553,8 +553,10 @@ class ConnectionService(
   /// Stores [bridgeId] as the target computer and, when a connection is
   /// active, reconnects to it. The reconnecting status already carries the new
   /// target, so bridge-scoped caches reset from their status subscription.
-  /// While disconnected, the next connect picks the stored target up.
-  Future<void> retarget({required String bridgeId}) async {
+  /// While disconnected, the next connect picks the stored target up. With
+  /// `null` the connection is unpinned again, as before the first setup, and
+  /// adopts whichever computer appears.
+  Future<void> retarget({required String? bridgeId}) async {
     final config = activeConfig;
     if (config != null) {
       // Detach the previous computer's socket before announcing the new
@@ -566,7 +568,11 @@ class ConnectionService(
       _reconnectImmediately(config: config.copyWith(bridgeId: bridgeId));
     }
     try {
-      await _targetBridgeStorage.write(bridgeId: bridgeId);
+      if (bridgeId == null) {
+        await _targetBridgeStorage.clear();
+      } else {
+        await _targetBridgeStorage.write(bridgeId: bridgeId);
+      }
     } on Object catch (error, stackTrace) {
       loge("Failed to store the target bridge id", error, stackTrace);
     }

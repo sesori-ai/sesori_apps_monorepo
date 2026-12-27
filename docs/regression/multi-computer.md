@@ -66,7 +66,10 @@ area documents linked below own the detail.
   stay still, and reports `computer_managed` with `removed` ([analytics](analytics.md)). Removing the computer the
   app works on then switches to the most recently seen other computer, preferring an online one, through the same
   dispatcher with source `computers_page`, even when the page was closed meanwhile; on desktop the Settings window
-  closes first. When no other computer remains, nothing switches and the phone stays on the offline status. A
+  closes first. When no other computer remains, the app forgets it: Sesori's
+  home goes back to the setup page, the computer button answers that no computer is connected yet, the Computers page
+  says "No computer connected yet." (the phone adds "Connect your computer", which opens the setup page), and the next
+  computer set up on the account connects by itself, as on a first setup. A
   computer that came online while the confirmation was open is kept. On desktop, Remove… on
   "This computer" removes nothing: a dialog explains that the computer in use can't be removed and that turning off
   its bridge makes it unreachable from every device, this one included, with "Turn off bridge" (the bridge's own
@@ -162,7 +165,7 @@ and another while a phone works on the local bridge.
   `computer_switched` carrying a computer name or id.
 - Remove… removing an online computer or the desktop's own, removing without confirmation, the list jumping or
   rows above a removed one moving, a failed removal dropping the row, the app staying on a computer it just
-  removed while another remains, or a removal overriding a switch the user made while it ran.
+  removed, the app waiting for a removed only computer after another was set up, or a removal overriding a switch the user made while it ran.
 - A switch resuming with the previous computer's room key, a reinstalled computer that the app refuses or that
   raises a notice, a reinstall adding a second entry for its new key, or the peek storing a room key.
 - A rename showing on the page but not in the menu, the desktop button's tooltip or Settings, a nickname hiding the

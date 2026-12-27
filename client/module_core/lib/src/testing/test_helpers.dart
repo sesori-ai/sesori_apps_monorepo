@@ -862,7 +862,7 @@ class FakeSelectedComputerService() implements SelectedComputerService {
   Future<void> select({required String bridgeId, required ComputerSwitchSource source}) async {}
 
   @override
-  Future<String?> replacementAfterRemoving({required String bridgeId, required bool wasCurrent}) async => null;
+  Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async => null;
 }
 
 /// [ActiveBridgeLocality] of a surface that supervises no bridge.
