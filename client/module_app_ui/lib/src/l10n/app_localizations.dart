@@ -2356,24 +2356,6 @@ abstract class AppLocalizations {
   /// **'Checking…'**
   String get harnessesSetupChecking;
 
-  /// No description provided for @harnessesSetupReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Ready'**
-  String get harnessesSetupReady;
-
-  /// No description provided for @harnessesSetupRuntimeMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime missing'**
-  String get harnessesSetupRuntimeMissing;
-
-  /// No description provided for @harnessesSetupAuthenticationRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Authentication required'**
-  String get harnessesSetupAuthenticationRequired;
-
   /// No description provided for @harnessesSetupUnavailable.
   ///
   /// In en, this message translates to:
@@ -2392,23 +2374,11 @@ abstract class AppLocalizations {
   /// **'Blocked'**
   String get harnessesStatusBlocked;
 
-  /// No description provided for @harnessesStatusDormant.
-  ///
-  /// In en, this message translates to:
-  /// **'Not running'**
-  String get harnessesStatusDormant;
-
   /// No description provided for @harnessesStatusStarting.
   ///
   /// In en, this message translates to:
   /// **'Starting'**
   String get harnessesStatusStarting;
-
-  /// No description provided for @harnessesStatusActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get harnessesStatusActive;
 
   /// No description provided for @harnessesStatusDegraded.
   ///
@@ -2433,18 +2403,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown'**
   String get harnessesStatusUnknown;
-
-  /// No description provided for @harnessesWorkIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Idle'**
-  String get harnessesWorkIdle;
-
-  /// No description provided for @harnessesWorkBusy.
-  ///
-  /// In en, this message translates to:
-  /// **'Busy'**
-  String get harnessesWorkBusy;
 
   /// No description provided for @settingsSectionAppearance.
   ///
@@ -5980,12 +5938,6 @@ abstract class AppLocalizations {
   /// **'Version'**
   String get harnessesVersionLabel;
 
-  /// No description provided for @harnessesActivityLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Activity'**
-  String get harnessesActivityLabel;
-
   /// No description provided for @harnessesInstallingStatus.
   ///
   /// In en, this message translates to:
@@ -6064,17 +6016,17 @@ abstract class AppLocalizations {
   /// **'Force restart'**
   String get harnessesForceRestartAction;
 
-  /// No description provided for @harnessesStatusIdle.
+  /// No description provided for @harnessesStatusReady.
   ///
   /// In en, this message translates to:
-  /// **'Idle'**
-  String get harnessesStatusIdle;
+  /// **'Ready to use'**
+  String get harnessesStatusReady;
 
-  /// No description provided for @harnessesStatusRunning.
+  /// No description provided for @harnessesStatusWorking.
   ///
   /// In en, this message translates to:
-  /// **'Running'**
-  String get harnessesStatusRunning;
+  /// **'Working'**
+  String get harnessesStatusWorking;
 
   /// Date heading shared by regular and archived session lists.
   ///

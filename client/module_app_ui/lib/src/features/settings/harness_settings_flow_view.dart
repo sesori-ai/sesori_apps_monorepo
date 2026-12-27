@@ -10,6 +10,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
 import "../../utils/copy_text_to_clipboard.dart";
 import "../../widgets/bridge_update_sheet.dart";
 import "widgets/settings_section.dart";

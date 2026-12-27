@@ -1332,15 +1332,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesSetupChecking => 'Checking…';
 
   @override
-  String get harnessesSetupReady => 'Ready';
-
-  @override
-  String get harnessesSetupRuntimeMissing => 'Runtime missing';
-
-  @override
-  String get harnessesSetupAuthenticationRequired => 'Authentication required';
-
-  @override
   String get harnessesSetupUnavailable => 'Unavailable';
 
   @override
@@ -1350,13 +1341,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesStatusBlocked => 'Blocked';
 
   @override
-  String get harnessesStatusDormant => 'Not running';
-
-  @override
   String get harnessesStatusStarting => 'Starting';
-
-  @override
-  String get harnessesStatusActive => 'Active';
 
   @override
   String get harnessesStatusDegraded => 'Needs attention';
@@ -1369,12 +1354,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessesStatusUnknown => 'Unknown';
-
-  @override
-  String get harnessesWorkIdle => 'Idle';
-
-  @override
-  String get harnessesWorkBusy => 'Busy';
 
   @override
   String get settingsSectionAppearance => 'Appearance';
@@ -3545,9 +3524,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesVersionLabel => 'Version';
 
   @override
-  String get harnessesActivityLabel => 'Activity';
-
-  @override
   String get harnessesInstallingStatus => 'Installing';
 
   @override
@@ -3599,10 +3575,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesForceRestartAction => 'Force restart';
 
   @override
-  String get harnessesStatusIdle => 'Idle';
+  String get harnessesStatusReady => 'Ready to use';
 
   @override
-  String get harnessesStatusRunning => 'Running';
+  String get harnessesStatusWorking => 'Working';
 
   @override
   String get archivedSessionsToday => 'Today';

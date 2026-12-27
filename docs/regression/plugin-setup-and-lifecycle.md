@@ -681,14 +681,19 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   dialogs or automatic queue: confirmation and cancellation
   require the exact current attempt, and loading, identity replacement, unsupported/failure
   reset and close fence old completions and sheet callbacks.
-- Running means reported busy session work, not merely an active runtime. Idle or stopped
-  overview entries have no subtitle section, even when the process is alive; disabled
-  entries also omit it unless their runtime is not installed. A dormant harness's detail
-  status reads Not running, never Idle. Installation/setup problems remain visible on eligible entries,
-  and unknown activity is not labelled Running. Global timeout is last; its value remains
-  visible but not editable during per-harness commands, and only its own all-harness update
-  shows progress.
-- Detail reports only known version and idle/busy activity, never a fabricated session count.
+- A harness's status is one row that says whether it can be used. "Ready to use" with a green dot
+  means set up, on and free. A dormant harness reads the same, since the bridge starts any enabled
+  harness when a task needs it. "Working" with a breathing green dot means reported busy session
+  work, not merely an active runtime. Every other state keeps its own words and is never green: "Not
+  installed", "Installing", "Checking…", "Not signed in", "Starting", "Stopping", "Needs attention",
+  "Failed", "Blocked", "Disabled", and "Unknown" when the bridge can't tell whether a running harness
+  is free. After an install the status goes from Installing through Checking… to Ready to use by
+  itself; "Check setup" is never a needed step. The overview uses the same words. Its entries that are
+  ready to use have no subtitle section; disabled entries also omit it unless their runtime is not
+  installed. Installation/setup problems remain visible on eligible entries. Global timeout is last;
+  its value remains visible but not editable during per-harness commands, and only its own all-harness
+  update shows progress.
+- Detail reports only the status and a known version, never a fabricated session count.
   Missing runtime has setup/install content rather than operational actions. Unknown and
   externally managed capabilities remain honest. Individual timeout inheritance, custom
   minutes and no-timeout are all available through the timeout editor.

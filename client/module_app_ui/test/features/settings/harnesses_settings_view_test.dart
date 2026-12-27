@@ -419,7 +419,7 @@ void main() {
     });
   }
 
-  testWidgets("overview shows Running for busy work and omits idle or stopped subtitles", (tester) async {
+  testWidgets("overview shows Working for busy work and omits idle or stopped subtitles", (tester) async {
     phone(tester: tester);
     publish(
       plugins: [
@@ -444,47 +444,102 @@ void main() {
     );
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text("Running"), findsOneWidget);
+    expect(find.text("Working"), findsOneWidget);
     expect(find.text("Unknown"), findsOneWidget);
-    expect(find.text("Idle"), findsNothing);
+    expect(find.text("Ready to use"), findsNothing);
     for (final id in ["idle", "stopped", "disabled"]) {
       final row = tester.widget<PregoGroupedRow>(find.byKey(Key("harnesses_card_$id")));
       expect(row.subtitle, isNull, reason: "$id must not reserve a subtitle section.");
     }
   });
 
-  testWidgets("detail does not equate a started runtime with active session work", (tester) async {
-    phone(tester: tester);
-    publish(plugins: [_ready]);
-    await tester.pumpWidget(app(detailId: "ready"));
-    await tester.pumpAndSettle();
-    for (final (workState, label) in [
-      (PluginManagementWorkState.busy, "Running"),
-      (PluginManagementWorkState.idle, "Idle"),
-      (PluginManagementWorkState.unknown, "Unknown"),
-    ]) {
-      publish(plugins: [_ready.copyWith(workState: workState)]);
+  group("detail status", () {
+    Finder statusRow() => find.widgetWithText(PregoGroupedRow, "Status");
+    Color? dotColor(WidgetTester tester) => switch (tester
+        .widget<Container>(find.descendant(of: statusRow(), matching: find.byType(Container)).last)
+        .decoration) {
+      BoxDecoration(:final color) => color,
+      _ => null,
+    };
+    Future<void> settle(WidgetTester tester) async {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
-      final statusRow = find.widgetWithText(PregoGroupedRow, "Status");
-      expect(find.descendant(of: statusRow, matching: find.text(label)), findsOneWidget);
-      if (workState != PluginManagementWorkState.busy) expect(find.text("Running"), findsNothing);
     }
-  });
 
-  testWidgets("detail names a dormant harness Not running rather than Idle", (tester) async {
-    phone(tester: tester);
-    publish(
-      plugins: [
-        _ready.copyWith(runtimeState: PluginRuntimeState.dormant, workState: PluginManagementWorkState.unknown),
-      ],
-    );
-    await tester.pumpWidget(app(detailId: "ready"));
-    await tester.pumpAndSettle();
-    final statusRow = find.widgetWithText(PregoGroupedRow, "Status");
-    expect(find.descendant(of: statusRow, matching: find.text("Not running")), findsOneWidget);
-    expect(find.text("Idle"), findsNothing);
-    expect(find.text("Dormant"), findsNothing);
+    testWidgets("is green only for a harness that can take a task", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [_ready]);
+      await tester.pumpWidget(app(detailId: "ready"));
+      await tester.pumpAndSettle();
+      final colors = tester.element(statusRow()).prego.colors;
+      PluginManagementMetadata harness({
+        PluginSetupState setup = PluginSetupState.ready,
+        PluginRuntimeState runtime = PluginRuntimeState.active,
+        PluginManagementWorkState work = PluginManagementWorkState.idle,
+      }) => _ready.copyWith(
+        setup: _ready.setup.copyWith(state: setup),
+        runtimeState: runtime,
+        workState: work,
+      );
+      const unknownWork = PluginManagementWorkState.unknown;
+      for (final (plugin, label, color) in [
+        (harness(), "Ready to use", colors.fgSuccessPrimary),
+        // Sesori starts a harness that isn't running when a task needs it.
+        (harness(runtime: PluginRuntimeState.dormant, work: unknownWork), "Ready to use", colors.fgSuccessPrimary),
+        (harness(work: PluginManagementWorkState.busy), "Working", colors.fgSuccessPrimary),
+        (harness(work: unknownWork), "Unknown", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.starting), "Starting", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.stopping), "Stopping", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.degraded), "Needs attention", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.failed), "Failed", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.blocked), "Blocked", colors.textTertiary),
+        (harness(runtime: PluginRuntimeState.disabled), "Disabled", colors.textTertiary),
+        (harness(setup: PluginSetupState.authenticationRequired), "Not signed in", colors.textTertiary),
+        (harness(setup: PluginSetupState.runtimeMissing), "Not installed", colors.fgErrorPrimary),
+      ]) {
+        publish(plugins: [plugin]);
+        await settle(tester);
+        expect(
+          find.descendant(of: statusRow(), matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+        expect(dotColor(tester), color, reason: label);
+        final breathing = tester.widget<PregoBreathing>(
+          find.descendant(of: statusRow(), matching: find.byType(PregoBreathing)),
+        );
+        expect(breathing.active, label == "Working", reason: label);
+        expect(find.text("Activity"), findsNothing, reason: label);
+      }
+    });
+
+    testWidgets("reaches Ready to use by itself after an install", (tester) async {
+      phone(tester: tester);
+      final missing = _plugin(
+        id: "missing",
+        runtime: PluginRuntimeState.blocked,
+        setup: PluginSetupState.runtimeMissing,
+      );
+      publish(plugins: [missing]);
+      installs.add(const {"missing": PluginInstallState.inProgress(progress: PluginInstallProgress.extracting())});
+      await tester.pumpWidget(app(detailId: "missing"));
+      await tester.pump();
+      expect(find.descendant(of: statusRow(), matching: find.text("Installing")), findsOneWidget);
+
+      publish(
+        plugins: [_plugin(id: "missing", runtime: PluginRuntimeState.starting, setup: PluginSetupState.notInspected)],
+      );
+      installs.add(const {});
+      await settle(tester);
+      expect(find.descendant(of: statusRow(), matching: find.text("Checking…")), findsOneWidget);
+
+      publish(
+        plugins: [_plugin(id: "missing", runtime: PluginRuntimeState.dormant, setup: PluginSetupState.ready)],
+      );
+      await settle(tester);
+      expect(find.descendant(of: statusRow(), matching: find.text("Ready to use")), findsOneWidget);
+      verifyNever(() => service.checkSetup(pluginId: "missing"));
+    });
   });
 
   for (final detail in [false, true]) {

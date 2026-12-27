@@ -139,7 +139,6 @@ class const _HarnessControlCard({
     final runtimeVersion = plugin.setup.runtimeVersion;
     final enabled = plugin.runtimeState.isEnabled;
     final showOperational = setupReady && enabled;
-    final showWork = showOperational && plugin.workState != PluginManagementWorkState.unknown;
     // The advertised capability is authoritative; unavailable does not imply an update.
     final showInstall = _canInstall(plugin: plugin);
     final showRestart = showOperational && supportsLifecycle;
@@ -242,14 +241,6 @@ class const _HarnessControlCard({
           ),
         ),
       if (runtimeVersion != null) ("version", _FactRow(title: loc.harnessesVersionLabel, value: Text(runtimeVersion))),
-      if (showWork)
-        (
-          "activity",
-          _FactRow(
-            title: loc.harnessesActivityLabel,
-            value: Text(_workStatus(context: context, state: plugin.workState)),
-          ),
-        ),
       if (actionHint != null)
         (
           "action_hint",
