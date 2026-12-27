@@ -54,6 +54,11 @@
 
 ## Install in 3 steps
 
+> [!NOTE]
+> The 2.0 phone apps follow in the next few days. Until then, set up Sesori in Sesori Desktop. Your 1.16 phone app keeps working, but shows the old screens. On Windows and servers, the new chat starts with the phone update.
+>
+> Sesori Desktop 2.0 for Linux follows soon. Until then, it shows the old screens.
+
 ### 1. Install Sesori on your computer
 
 **macOS and Linux:** download [Sesori Desktop](https://sesori.com/desktop/), open it and sign in.
