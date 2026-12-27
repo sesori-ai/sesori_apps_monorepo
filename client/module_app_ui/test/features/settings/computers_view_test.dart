@@ -20,6 +20,8 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 
 class _MockComputersCubit() extends MockCubit<ComputersState> implements ComputersCubit;
 
+class _MockComputerListCubit() extends MockCubit<RegisteredBridgesLoad> implements ComputerListCubit;
+
 BridgeSummary _computer({
   required String id,
   required String name,
@@ -58,6 +60,7 @@ final _buildBox = _computer(
 
 void main() {
   late _MockComputersCubit computersCubit;
+  late _MockComputerListCubit listCubit;
   late List<(String, ComputerSwitchSource)> switched;
 
   setUpAll(() => registerFallbackValue(_studio));
@@ -77,21 +80,27 @@ void main() {
         isCurrent: any(named: "isCurrent"),
       ),
     ).thenAnswer((_) async => null);
+    listCubit = _MockComputerListCubit();
     switched = [];
   });
 
   Future<ComputerSwitcherCubit> pumpView(
     WidgetTester tester, {
     String targetId = "b",
+    List<BridgeSummary>? computers,
     WidgetBuilder? localBridgeTurnOffActionBuilder,
+    VoidCallback? onConnectComputer,
+    Stream<ComputerSwitcherState> updates = const Stream.empty(),
+    RegisteredBridgesLoad load = const RegisteredBridgesLoaded(),
     required bool pointer,
   }) async {
+    whenListen(listCubit, const Stream<RegisteredBridgesLoad>.empty(), initialState: load);
     final switcherCubit = _MockComputerSwitcherCubit();
     whenListen(
       switcherCubit,
-      const Stream<ComputerSwitcherState>.empty(),
+      updates,
       initialState: ComputerSwitcherState(
-        computers: [_studio, _workLaptop, _buildBox],
+        computers: computers ?? [_studio, _workLaptop, _buildBox],
         targetId: targetId,
         localId: "a",
         waitingCounts: const {},
@@ -105,11 +114,13 @@ void main() {
             providers: [
               BlocProvider<ComputerSwitcherCubit>.value(value: switcherCubit),
               BlocProvider<ComputersCubit>.value(value: computersCubit),
+              BlocProvider<ComputerListCubit>.value(value: listCubit),
             ],
             child: ComputersView(
               chrome: SettingsPageOwnBar(title: "Computers", connectionBanner: null),
               onSwitchComputer: ({required bridgeId, required source}) => switched.add((bridgeId, source)),
               localBridgeTurnOffActionBuilder: localBridgeTurnOffActionBuilder,
+              onConnectComputer: onConnectComputer,
             ),
           ),
         ),
@@ -123,7 +134,8 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
     );
     await tester.pumpWidget(pointer ? PregoInteractionScope(mode: PregoInteractionMode.pointer, child: app) : app);
-    await tester.pumpAndSettle();
+    // The spinner of a list still loading never settles.
+    load is RegisteredBridgesPending ? await tester.pump() : await tester.pumpAndSettle();
     return switcherCubit;
   }
 
@@ -139,6 +151,58 @@ void main() {
     await tester.tap(find.byKey(ValueKey("computers-rename-$id")));
     await tester.pumpAndSettle();
   }
+
+  testWidgets("the last row closes while the setup takes its place", (tester) async {
+    final updates = StreamController<ComputerSwitcherState>();
+    addTearDown(updates.close);
+    await pumpView(tester, computers: [_studio], updates: updates.stream, pointer: false);
+
+    final rowHeight = tester.getSize(find.byType(PregoGroupedRows)).height;
+    updates.add(const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}));
+    // One frame each for the new list, the row's start and its first tick.
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 120));
+    final closingHeight = tester.getSize(find.byType(PregoGroupedRows)).height;
+    expect(closingHeight, inExclusiveRange(0, rowHeight));
+    expect(find.text("No computer connected yet."), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpAndSettle();
+    expect(find.text(_studio.name), findsNothing);
+    expect(find.text("No computer connected yet."), findsOneWidget);
+  });
+
+  testWidgets("without a computer it says so and offers the setup", (tester) async {
+    var connects = 0;
+    await pumpView(tester, computers: const [], onConnectComputer: () => connects++, pointer: false);
+
+    expect(find.text("No computer connected yet."), findsOneWidget);
+    await tester.tap(find.text("Connect your computer"));
+    expect(connects, 1);
+  });
+
+  testWidgets("a list still loading shows a spinner, not that there is no computer", (tester) async {
+    await pumpView(tester, computers: const [], load: const RegisteredBridgesPending(), pointer: false);
+
+    expect(find.byType(PregoActivityIndicator), findsOneWidget);
+    expect(find.text("No computer connected yet."), findsNothing);
+  });
+
+  testWidgets("a list that could not be loaded says so and offers a retry", (tester) async {
+    await pumpView(
+      tester,
+      computers: const [],
+      load: const RegisteredBridgesLoadFailed(reason: RemoteFailureReason.networkDown),
+      pointer: false,
+    );
+
+    expect(find.text("No computer connected yet."), findsNothing);
+    expect(find.text("Couldn't load your computers"), findsOneWidget);
+    await tester.tap(find.text("Retry"));
+    verify(listCubit.retry).called(1);
+  });
 
   testWidgets("shows the hostname only under a name of its own and marks this computer", (tester) async {
     await pumpView(tester, pointer: false);

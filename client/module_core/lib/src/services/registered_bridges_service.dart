@@ -7,11 +7,13 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../errors/api_error_remote_failure_x.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
 import "../repositories/bridge_repository.dart";
 import "../repositories/models/analytics_delivery_result.dart";
 import "../repositories/registered_bridges_store.dart";
+import "models/registered_bridges_load.dart";
 import "product_analytics_service.dart";
 
 /// Reactive owner of the "this account has at least one registered bridge"
@@ -19,15 +21,15 @@ import "product_analytics_service.dart";
 /// banner is meaningful) and the project list (to pick the bridge-disconnected
 /// recovery flow).
 ///
-/// "Registered" is a one-way latch: an account never reverts from *has a
-/// registered bridge* to *none* (an offline bridge is still registered). The
-/// answer is resolved in three tiers, cheapest first:
+/// "Registered" is a latch that only [remove] opens again, when it takes the
+/// account's last bridge (an offline bridge is still registered). The answer is
+/// resolved in three tiers, cheapest first:
 ///
 ///  1. the in-process latch ([isRegistered]'s current value) answers instantly;
 ///  2. [RegisteredBridgesStore] answers from its in-memory / persisted latch,
 ///     surviving an app restart without a network round-trip;
 ///  3. only when neither is set does [hasRegisteredBridges] fall back to the
-///     auth server via [BridgeRepository], latching a positive answer for good.
+///     auth server via [BridgeRepository], latching a positive answer.
 ///
 /// Two connection events latch the signal without any lookup:
 ///  * a successful E2E connection ([ConnectionConnected]) proves a bridge
@@ -82,6 +84,10 @@ class RegisteredBridgesService({
   /// connection, so [getRegisteredBridges] can answer without the network.
   bool _bridgesCurrent = false;
 
+  final BehaviorSubject<RegisteredBridgesLoad> _load = BehaviorSubject<RegisteredBridgesLoad>.seeded(
+    const RegisteredBridgesPending(),
+  );
+
   /// The latest presence notice per bridge id on the live connection. It wins
   /// over every fetched list, because the relay reports a change to the auth
   /// server asynchronously: a fetch that started before a notice, or the
@@ -127,13 +133,18 @@ class RegisteredBridgesService({
   }
 
   /// The account's registered-bridge latch as a reactive signal. Seeded `false`,
-  /// flips to `true` once known, and resets to `false` on logout. Never emits a
+  /// flips to `true` once known, and resets to `false` on logout or once the
+  /// last bridge is removed. Never emits a
   /// definitive "no bridges" — `false` only means "not yet known".
   ValueStream<bool> get isRegistered => _isRegistered.stream;
 
   /// The account's registered bridges, most recently seen first. Emits each
   /// successful fetch; starts empty and returns to empty on logout.
   ValueStream<List<BridgeSummary>> get bridges => _bridges.stream;
+
+  /// Whether [bridges] is the auth server's answer yet. A later refetch that
+  /// fails keeps the last list, so it stays loaded.
+  ValueStream<RegisteredBridgesLoad> get load => _load.stream;
 
   /// Resolves whether the account has any registered bridge, latching a positive
   /// answer for the rest of the run. Concurrent calls are coalesced into a
@@ -150,7 +161,7 @@ class RegisteredBridgesService({
   Future<bool> _resolve() async {
     final generation = _authGeneration;
     // Tiers 1 & 2: the in-process latch, then the store's in-memory / persisted
-    // latch. A known-positive answer never reverts, so don't touch the network.
+    // latch. A known-positive answer holds, so don't touch the network.
     if (_isRegistered.value) return true;
     if (await _store.hasRegisteredBridges()) {
       if (generation != _authGeneration) return false;
@@ -182,6 +193,7 @@ class RegisteredBridgesService({
   Future<List<BridgeSummary>> _fetchRegisteredBridges() async {
     final generation = _authGeneration;
     final mutationGeneration = _mutationGeneration;
+    if (_load.value is RegisteredBridgesLoadFailed) _emitLoad(load: const RegisteredBridgesPending());
     try {
       final response = await _bridgeRepository.getRegisteredBridges();
       // A logout during the in-flight request retires this result: the account
@@ -193,6 +205,7 @@ class RegisteredBridgesService({
           if (mutationGeneration != _mutationGeneration) return _bridges.value;
           if (data.isEmpty) {
             _emitBridges(bridges: const []);
+            _emitLoad(load: const RegisteredBridgesLoaded());
             return const [];
           }
           // Latch the positive answer so future transitions skip the network.
@@ -205,13 +218,16 @@ class RegisteredBridgesService({
           final sorted = _withPresence(bridges: _sortedByRecency(bridges: data));
           _bridgesCurrent = true;
           _emitBridges(bridges: sorted);
+          _emitLoad(load: const RegisteredBridgesLoaded());
           return sorted;
         case ErrorResponse(:final error):
           logw("Failed to fetch registered bridges: ${error.toString()}");
+          _emitLoadFailed(reason: error.remoteFailureReason);
           return const [];
       }
     } on Object catch (error, stackTrace) {
       logw("Failed to fetch registered bridges (unexpected error)", error, stackTrace);
+      if (generation == _authGeneration) _emitLoadFailed(reason: RemoteFailureReason.unknown);
       return const [];
     }
   }
@@ -243,7 +259,14 @@ class RegisteredBridgesService({
       final remaining = List<BridgeSummary>.unmodifiable(_bridges.value.where((bridge) => bridge.id != bridgeId));
       // An empty list is never current, as after a fetch that finds none, so
       // the next caller asks the server and sees a computer that signs in.
-      if (remaining.isEmpty) _bridgesCurrent = false;
+      // Nothing registered is left to wait for either, so the latch opens and
+      // the app offers the setup again.
+      if (remaining.isEmpty) {
+        await _store.clear();
+        if (generation != _authGeneration) return response;
+        _bridgesCurrent = false;
+        if (!_isRegistered.isClosed) _isRegistered.add(false);
+      }
       _emitBridges(bridges: remaining);
       _afterMutation(action: ComputerManageAction.removed);
     }
@@ -385,7 +408,16 @@ class RegisteredBridgesService({
     if (!_bridges.isClosed) _bridges.add(bridges);
   }
 
+  void _emitLoad({required RegisteredBridgesLoad load}) {
+    if (!_load.isClosed) _load.add(load);
+  }
+
+  void _emitLoadFailed({required RemoteFailureReason reason}) {
+    if (_load.value is! RegisteredBridgesLoaded) _emitLoad(load: RegisteredBridgesLoadFailed(reason: reason));
+  }
+
   void _reset() {
+    _emitLoad(load: const RegisteredBridgesPending());
     _bridgesCurrent = false;
     _presence.clear();
     if (_bridges.value.isNotEmpty) _emitBridges(bridges: const []);
@@ -402,5 +434,6 @@ class RegisteredBridgesService({
     _presenceSubscription = null;
     await _isRegistered.close();
     await _bridges.close();
+    await _load.close();
   }
 }

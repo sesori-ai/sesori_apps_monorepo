@@ -216,8 +216,12 @@ class ProjectInventoryService({
         // the top-nav connection banner owns the messaging. The full-screen
         // bridge-disconnected flow is reserved for when there is nothing to
         // show (launch before the bridge starts, or an empty list whose
-        // onboarding checklist would contradict an offline banner).
-        if (state case ProjectListLoaded(:final projects) when projects.isNotEmpty) break;
+        // onboarding checklist would contradict an offline banner), or when the
+        // account's last computer was removed and its list went with it.
+        if (state case ProjectListLoaded(:final projects)
+            when projects.isNotEmpty && _registeredBridgesService.isRegistered.value) {
+          break;
+        }
         unawaited(_emitBridgeDisconnected(fetchGeneration: null));
       // Keep the current UI. A loaded list keeps hosting the inline connection
       // banner, which owns the ConnectionLost reconnect action;

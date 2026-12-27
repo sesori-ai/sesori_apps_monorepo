@@ -533,7 +533,7 @@ class RecordingSelectedComputerService({required final RecordingRouteDispatcher 
   Future<void> followLocalComputer({required String bridgeId}) async {}
 
   @override
-  Future<String?> replacementAfterRemoving({required String bridgeId, required bool wasCurrent}) async => null;
+  Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async => null;
 
   @override
   void forgetPick() {}

@@ -424,6 +424,9 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
           ),
         ),
         BlocProvider(
+          create: (_) => ComputerListCubit(registeredBridgesService: getIt<RegisteredBridgesService>()),
+        ),
+        BlocProvider(
           create: (_) => ComputersCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
             selectedComputerService: getIt<SelectedComputerService>(),
@@ -736,6 +739,7 @@ class const _DesktopBridgeSettingsTab({
         chrome: SettingsPageInWindowSubpage(title: context.loc.computersTitle, onBack: _back),
         onSwitchComputer: _switchComputer,
         localBridgeTurnOffActionBuilder: (_) => const _TurnOffLocalBridgeAction(),
+        onConnectComputer: null,
       ),
       _BridgeSecretsPage() => BlocProvider(
         create: (_) => SecretsCubit(

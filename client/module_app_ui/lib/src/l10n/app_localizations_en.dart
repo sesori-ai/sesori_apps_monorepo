@@ -559,6 +559,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computersTitle => 'Computers';
 
   @override
+  String get computersLoading => 'Loading your computers';
+
+  @override
+  String get computersLoadFailed => 'Couldn\'t load your computers';
+
+  @override
+  String get computersRetry => 'Retry';
+
+  @override
+  String get computersEmpty => 'No computer connected yet.';
+
+  @override
   String computersActions(String name) {
     return 'Actions for $name';
   }

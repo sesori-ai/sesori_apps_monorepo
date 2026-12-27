@@ -83,6 +83,7 @@ void main() {
       ).thenAnswer((_) async {});
       when(() => mockConnectionService.connectWithFreshAuthToken()).thenAnswer((_) async => true);
       // Default: a fresh account with no registered bridge (setup onboarding).
+      when(() => mockRegisteredBridgesService.isRegistered).thenAnswer((_) => BehaviorSubject.seeded(true));
       when(() => mockRegisteredBridgesService.hasRegisteredBridges()).thenAnswer((_) async => false);
       when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => const []);
       when(
@@ -821,6 +822,24 @@ void main() {
         },
         skip: 1, // constructor's ProjectListLoaded
         expect: () => <ProjectListState>[],
+      );
+
+      blocTest<ProjectListCubit, ProjectListState>(
+        "bridge offline after the last computer was removed leaves the loaded list for the setup",
+        build: () {
+          when(() => mockRegisteredBridgesService.isRegistered).thenAnswer((_) => BehaviorSubject.seeded(false));
+          when(() => mockProjectRepository.listProjects()).thenAnswer(
+            (_) async => ApiResponse.success(Projects(data: [testProjectSummary()])),
+          );
+          return buildCubit();
+        },
+        act: (cubit) async {
+          await Future<void>.delayed(Duration.zero);
+          statusController.add(_bridgeOfflineStatus);
+          await Future<void>.delayed(Duration.zero);
+        },
+        skip: 1, // constructor's ProjectListLoaded
+        expect: () => [const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false)],
       );
 
       blocTest<ProjectListCubit, ProjectListState>(

@@ -6,6 +6,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/foundation/models/product_analytics/product_analytics_event.dart";
+import "package:sesori_dart_core/src/services/models/registered_bridges_load.dart";
 import "package:sesori_dart_core/src/services/registered_bridges_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -373,6 +374,46 @@ void main() {
     });
   });
 
+  group("load", () {
+    test("an empty list counts as loaded only once the server answered", () async {
+      final service = build();
+      expect(service.load.value, isA<RegisteredBridgesPending>());
+
+      await service.getRegisteredBridges();
+      expect(service.load.value, isA<RegisteredBridgesLoaded>());
+
+      authSubject.add(const AuthState.unauthenticated());
+      await _settle();
+      expect(service.load.value, isA<RegisteredBridgesPending>());
+    });
+
+    test("a failed first fetch fails, and another try waits and then loads", () async {
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer(
+        (_) async => ApiResponse.error(ApiError.generic()),
+      );
+      final service = build();
+      await service.getRegisteredBridges();
+      expect(service.load.value, isA<RegisteredBridgesLoadFailed>());
+
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer(
+        (_) async => ApiResponse.success([testBridgeSummary()]),
+      );
+      final retry = service.getRegisteredBridges();
+      expect(service.load.value, isA<RegisteredBridgesPending>());
+      await retry;
+      expect(service.load.value, isA<RegisteredBridgesLoaded>());
+    });
+
+    test("a refetch that fails keeps the list loaded", () async {
+      final service = build();
+      await service.getRegisteredBridges();
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer((_) async => throw Exception("offline"));
+
+      await service.getRegisteredBridges();
+      expect(service.load.value, isA<RegisteredBridgesLoaded>());
+    });
+  });
+
   group("presence notices", () {
     BridgeRegistrationStatus statusOf({required RegisteredBridgesService service, required String id}) =>
         service.bridges.value.singleWhere((bridge) => bridge.id == id).status;
@@ -626,6 +667,24 @@ void main() {
       await service.getRegisteredBridges();
 
       verify(() => bridgeRepository.getRegisteredBridges()).called(1);
+    });
+
+    test("only removing the last computer opens the latch, and a new one closes it again", () async {
+      final service = await buildListed();
+      when(() => bridgeRepository.deleteBridge(bridgeId: any(named: "bridgeId")))
+          .thenAnswer((_) async => ApiResponse.success(null));
+
+      await service.remove(bridgeId: "a");
+      expect(service.isRegistered.value, isTrue);
+
+      await service.remove(bridgeId: "b");
+      expect(service.isRegistered.value, isFalse);
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer((_) async => ApiResponse.success(const []));
+      expect(await service.hasRegisteredBridges(), isFalse);
+
+      when(() => bridgeRepository.getRegisteredBridges()).thenAnswer((_) async => ApiResponse.success([laptop]));
+      expect(await service.hasRegisteredBridges(), isTrue);
+      expect(service.isRegistered.value, isTrue);
     });
 
     test("a failure leaves the list unchanged, is returned, and reports nothing", () async {

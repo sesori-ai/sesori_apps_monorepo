@@ -52,7 +52,7 @@ class ComputersCubit({
 
   /// Removes the computer [bridgeId] from the account. When the app still
   /// works on it, returns the computer to switch to instead, as
-  /// [SelectedComputerService.replacementAfterRemoving] picks it; the switch
+  /// [SelectedComputerService.leaveRemoved] picks it; the switch
   /// itself is the caller's.
   Future<String?> remove({required String bridgeId, required bool isCurrent}) async {
     emit(ComputersRemoving(bridgeId: bridgeId));
@@ -60,7 +60,7 @@ class ComputersCubit({
     // The page may have closed meanwhile; the switch away is still owed.
     if (!isClosed) emit(removed ? const ComputersIdle() : ComputersRemoveFailed(bridgeId: bridgeId));
     if (!removed) return null;
-    return await _selectedComputerService.replacementAfterRemoving(bridgeId: bridgeId, wasCurrent: isCurrent);
+    return await _selectedComputerService.leaveRemoved(bridgeId: bridgeId, wasCurrent: isCurrent);
   }
 
   /// Whether the server removed [bridgeId]; logs why when it did not.

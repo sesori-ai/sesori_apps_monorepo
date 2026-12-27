@@ -172,6 +172,23 @@ void main() {
     expect(cubit.state.targetId, "b");
   });
 
+  test("keeps the target while disconnected and drops it once the connection is unpinned", () async {
+    status.add(_reconnectingTo(bridgeId: "other"));
+    localId.add("local");
+    final cubit = build();
+    expect(cubit.state.viewsAnotherComputer, isTrue);
+
+    status.add(const ConnectionStatus.disconnected());
+    await pumpEventQueue();
+    expect(cubit.state.targetId, "other");
+
+    // Removing the only registered computer unpins the connection.
+    status.add(_reconnectingTo(bridgeId: null));
+    await pumpEventQueue();
+    expect(cubit.state.targetId, isNull);
+    expect(cubit.state.viewsAnotherComputer, isFalse);
+  });
+
   test("this computer is the local one only, and none on a surface without one", () {
     final computers = [testBridgeSummary(id: "local"), testBridgeSummary(id: "other")];
     final desktop = ComputerSwitcherState(
