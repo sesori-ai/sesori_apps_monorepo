@@ -13,8 +13,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "../../core/di/injection.dart";
 import "../../core/desktop_file_access_steps_line.dart";
+import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/widgets/desktop_title_line.dart";
 import "desktop_attention_preference_section.dart";
