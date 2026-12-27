@@ -1271,10 +1271,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   QuestionPageMarkdown(
                     data: todo.title,
                     textStyle: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                    linkStyle: null,
                   ),
                   if (todo.details.trim().isNotEmpty) ...[
                     const SizedBox(height: PregoSpacing.md),
-                    QuestionPageMarkdown(data: todo.details, textStyle: null),
+                    QuestionPageMarkdown(data: todo.details, textStyle: null, linkStyle: null),
                   ],
                   if (notification != null) ...[
                     const SizedBox(height: PregoSpacing.md),
@@ -1341,7 +1342,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                       ),
                       if (question case SesoriInboxTodoQuestionAnswered(:final reply))
                         switch (reply?.trim()) {
-                          final reply? when reply.isNotEmpty => QuestionPageMarkdown(data: reply, textStyle: null),
+                          final reply? when reply.isNotEmpty => QuestionPageMarkdown(
+                            data: reply,
+                            textStyle: null,
+                            linkStyle: null,
+                          ),
                           _ => Text(loc.sesoriTodoAnsweredNoReply, style: secondaryStyle),
                         },
                     ],

@@ -50,8 +50,14 @@ class const QuestionPageLinks({super.key, required final MarkdownTapLinkCallback
 /// the page's own image fields. Links open only when tapped. A single newline
 /// breaks the line, as the writer meant, rather than joining the lines. It is
 /// set in [textStyle], or the chat's text when null.
-class const QuestionPageMarkdown({super.key, required final String data, required final TextStyle? textStyle})
-    extends StatelessWidget {
+class const QuestionPageMarkdown({
+  super.key,
+  required final String data,
+  required final TextStyle? textStyle,
+
+  /// Laid over the chat's link style when given.
+  required final TextStyle? linkStyle,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
@@ -62,7 +68,7 @@ class const QuestionPageMarkdown({super.key, required final String data, require
       softLineBreak: true,
       onTapLink: onTapLink,
       imageBuilder: (_, _, _) => const SizedBox.shrink(),
-      styleSheet: _styleSheet(prego: context.prego, textStyle: textStyle),
+      styleSheet: _styleSheet(prego: context.prego, textStyle: textStyle, linkStyle: linkStyle),
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       inlineSyntaxes: sessionMarkdownInlineSyntaxes,
       builders: buildSessionMarkdownBuilders(
@@ -77,9 +83,13 @@ class const QuestionPageMarkdown({super.key, required final String data, require
 /// The chat's style sheet, with its text, inline spans, headings and blocks
 /// set in [textStyle] when given, so one run of text keeps one size. Inline
 /// code keeps the chat's ratio to its text.
-MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextStyle? textStyle}) {
+MarkdownStyleSheet _styleSheet({
+  required PregoDesignSystem prego,
+  required TextStyle? textStyle,
+  required TextStyle? linkStyle,
+}) {
   final chat = buildChatMessageMarkdownStyleSheet(prego: prego);
-  if (textStyle == null) return chat;
+  if (textStyle == null) return chat.copyWith(a: chat.a?.merge(linkStyle));
   final bold = textStyle.copyWith(fontWeight: chat.strong?.fontWeight);
   final codeSize = switch ((textStyle.fontSize, chat.p?.fontSize)) {
     (final size?, final chatSize?) => size * prego.textTheme.inlineCodeSize / chatSize,
@@ -99,7 +109,7 @@ MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextS
     h5: bold,
     h6: bold,
     code: chat.code?.copyWith(fontSize: codeSize),
-    a: textStyle.copyWith(color: chat.a?.color),
+    a: textStyle.copyWith(color: chat.a?.color).merge(linkStyle),
     em: textStyle.copyWith(fontStyle: FontStyle.italic),
     strong: bold,
     del: textStyle.copyWith(decoration: TextDecoration.lineThrough),
@@ -255,6 +265,7 @@ class const QuestionPageQuestion({
                   key: Key("question-page-body-${question.id}"),
                   data: body,
                   textStyle: questionPageBodyStyle(prego: prego),
+                  linkStyle: null,
                 ),
               ],
             ],
@@ -396,6 +407,7 @@ class const _Options({
                   prego: prego,
                   isSelected: selected.contains(option.id),
                 ),
+                linkStyle: requestOptionLinkStyle(prego: prego, isSelected: selected.contains(option.id)),
               ),
               null => null,
             },
@@ -412,7 +424,12 @@ class const _Options({
                       padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.sm, vertical: 1),
                       child: Text(
                         context.loc.questionPageRecommended,
-                        style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textBrandSecondary),
+                        style: prego.textTheme.textXs.medium.copyWith(
+                          color: switch (prego.colors.brightness) {
+                            Brightness.light => prego.colors.textBrandSecondary,
+                            Brightness.dark => prego.colors.textPrimary,
+                          },
+                        ),
                       ),
                     ),
                   )
