@@ -176,7 +176,7 @@ Ui.prototype.banner = function() {
     "  " +
       this.paint(
         this._c.dim,
-        "Installing the Sesori Bridge \u2014 connect AI coding sessions to your phone"
+        "Installing the Sesori Bridge \u2014 a team of AI agents on your computer"
       )
   );
   this._write("");

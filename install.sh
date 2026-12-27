@@ -168,7 +168,7 @@ print_banner() {
         printf '%s |____/|_____|____/ \\___/|_| \\_\\___|%s\n' "${b}" "${r}"
     fi
     printf '\n'
-    printf '  %s\n' "$(paint "${C_DIM}" "Installing the Sesori Bridge — connect AI coding sessions to your phone")"
+    printf '  %s\n' "$(paint "${C_DIM}" "Installing the Sesori Bridge — a team of AI agents on your computer")"
     printf '\n'
 }
 
