@@ -13,10 +13,9 @@ _BridgeCrashRecord _$BridgeCrashRecordFromJson(Map json) => _BridgeCrashRecord(
   at: DateTime.parse(json['at'] as String),
 );
 
-Map<String, dynamic> _$BridgeCrashRecordToJson(_BridgeCrashRecord instance) =>
-    <String, dynamic>{
-      'type': instance.type,
-      'frames': instance.frames,
-      'bridgeVersion': instance.bridgeVersion,
-      'at': instance.at.toIso8601String(),
-    };
+Map<String, dynamic> _$BridgeCrashRecordToJson(_BridgeCrashRecord instance) => <String, dynamic>{
+  'type': instance.type,
+  'frames': instance.frames,
+  'bridgeVersion': instance.bridgeVersion,
+  'at': instance.at.toIso8601String(),
+};
