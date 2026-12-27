@@ -55,6 +55,10 @@ class SesoriFirstSetupCubit({
   /// The computer was asked to start the open tool, and still can't.
   bool _startTried = false;
 
+  /// The open page came up by itself for a tool being set up elsewhere, such
+  /// as on the computer, so it goes on to the next tool picked there.
+  bool _follows = false;
+
   this : super(const SesoriFirstSetupState.closed()) {
     _subscriptions
       ..add(_profileService.computer.listen(_onComputer))
@@ -122,13 +126,19 @@ class SesoriFirstSetupCubit({
   /// Back to the first run.
   void leave() => _open(page: const SesoriFirstSetupState.closed());
 
-  void _open({required SesoriFirstSetupState page, bool install = false, bool installsByHand = false}) {
+  void _open({
+    required SesoriFirstSetupState page,
+    bool install = false,
+    bool installsByHand = false,
+    bool follows = false,
+  }) {
     _refusal = null;
     _settling = false;
     _starting = false;
     _startTried = false;
     _wantsInstall = install;
     _installsByHand = installsByHand;
+    _follows = follows;
     emit(page);
     _update();
   }
@@ -169,9 +179,20 @@ class SesoriFirstSetupCubit({
     if (current is SesoriFirstSetupChoosing) {
       emit(SesoriFirstSetupState.choosing(installable: _installable));
     }
+    final running = _runningTools();
+    final next = switch (current) {
+      SesoriFirstSetupClosed() => running.firstOrNull,
+      SesoriFirstSetupTool(:final pluginId) when _follows && !running.contains(pluginId) => running.firstOrNull,
+      SesoriFirstSetupChoosing() || SesoriFirstSetupTool() => null,
+    };
+    if (next != null) {
+      return _open(
+        page: SesoriFirstSetupState.tool(pluginId: next, step: const SesoriFirstSetupStep.checking()),
+        follows: true,
+      );
+    }
     final page = switch (current) {
-      SesoriFirstSetupClosed() => _runningTool(),
-      SesoriFirstSetupChoosing() => null,
+      SesoriFirstSetupClosed() || SesoriFirstSetupChoosing() => null,
       SesoriFirstSetupTool(:final pluginId) => pluginId,
     };
     if (page == null) return _runChecks(pluginId: null);
@@ -203,17 +224,17 @@ class SesoriFirstSetupCubit({
     _runChecks(pluginId: missing || unreachable ? page : null);
   }
 
-  /// A tool being installed or signed in to while no tool can start Sesori
+  /// The tools being installed or signed in to while no tool can start Sesori
   /// yet, such as after the app was opened again.
-  String? _runningTool() {
+  List<String> _runningTools() {
     final harnesses = _computer?.eligibleHarnesses ?? const [];
-    if (harnesses.any((harness) => harness.available)) return null;
+    if (harnesses.any((harness) => harness.available)) return const [];
     final installs = _managementService.installStates.value;
     final challenges = _managementService.authenticationChallenges.value;
     return harnesses
         .map((harness) => harness.pluginId)
         .where((id) => installs[id] is PluginInstallInProgress || challenges.containsKey(id))
-        .firstOrNull;
+        .toList();
   }
 
   /// The tools the computer can install.
