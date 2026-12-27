@@ -68,9 +68,9 @@ account and per-bridge ownership, and the connection states the app presents.
   after the re-enroll, or a `ready` that fails verification) and an older
   bridge the app may not reach unsigned stop automatic reconnects: the app
   shows Connection lost with "Sesori couldn't connect securely to your
-  computer." for every refusal reason, also over Sesori's in-chat offline status,
-  and retries only
-  when the user taps Reconnect. The desktop pill shows the same sentence.
+  computer.", or for that older bridge with "Update Sesori on your computer, then
+  reconnect.", also over Sesori's in-chat offline status, and retries only when the
+  user taps Reconnect. The desktop pill shows the same sentence.
 - The app asks for deflated responses on every routed request except the
   connection health check and the attachment fetch. For an asking request the
   bridge deflates the response plaintext inside the encryption, behind a
