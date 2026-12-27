@@ -369,6 +369,7 @@ class const BridgeRuntimeRunner._() {
     );
     final authRepository = AuthRepository(api: authApi);
     final runtimeAuthService = BridgeRuntimeAuthService(
+      terminalPromptRepository: terminalPromptRepository,
       startupRetryService: startupRetryService,
       authRepository: authRepository,
       loginEmailRepository: LoginEmailRepository(

@@ -45,7 +45,7 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
       return TerminalPromptDecision.nonInteractive;
     }
 
-    final rawAnswer = _api.readLine(message: message);
+    final rawAnswer = await _api.readLine(message: message);
     return _isYes(answer: rawAnswer) ? TerminalPromptDecision.replace : TerminalPromptDecision.decline;
   }
 
@@ -54,7 +54,12 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
     return normalized == 'y' || normalized == 'yes';
   }
 
-  ({String email, String password}) promptForEmailCredentials() {
+  /// Returns null at EOF.
+  Future<String?> askLoginMethod() => _api.readLine(
+    message: 'Select login method: [1] GitHub [2] Google [3] Apple [4] Email\nEnter choice (1-4): ',
+  );
+
+  Future<({String email, String password})> promptForEmailCredentials() async {
     if (!_api.isInteractive) {
       // No usable terminal (e.g. a legacy post-update relaunch): fail with clear
       // guidance instead of blocking on stdin for credentials no one can enter.
@@ -64,12 +69,12 @@ class TerminalPromptRepository({required final TerminalPromptApi _api}) implemen
       );
     }
 
-    final email = _api.readLine(message: "Email: ");
+    final email = await _api.readLine(message: "Email: ");
     if (email == null) {
       throw Exception('EOF reached while reading email');
     }
 
-    final password = _api.readLine(
+    final password = await _api.readLine(
       message: "Password: ",
       disableEcho: true, // to not print the pwd to console as user is writing
     );

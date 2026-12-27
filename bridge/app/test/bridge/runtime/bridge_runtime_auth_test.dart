@@ -1,4 +1,5 @@
 import "dart:async";
+import 'dart:io';
 
 import "package:fake_async/fake_async.dart";
 import 'package:http/http.dart' as http;
@@ -12,6 +13,8 @@ import 'package:sesori_bridge/src/auth/token.dart';
 import 'package:sesori_bridge/src/foundation/abortable_request.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_options.dart';
 import 'package:sesori_bridge/src/runtime/bridge_runtime_auth.dart';
+import 'package:sesori_bridge/src/server/api/terminal_prompt_api.dart';
+import 'package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart';
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
 import 'package:sesori_shared/sesori_shared.dart';
 import 'package:test/test.dart';
@@ -45,6 +48,9 @@ void main() {
                 );
               });
               final service = BridgeRuntimeAuthService(
+                terminalPromptRepository: TerminalPromptRepository(
+                  api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+                ),
                 startupRetryService: retry,
                 loginEmailRepository: _FakeLoginEmailRepository(),
                 loginOAuthService: _FakeLoginOAuthService(),
@@ -94,6 +100,9 @@ void main() {
       addTearDown(retry.dispose);
       final timeout = TimeoutException('timed out waiting for authorization');
       final service = BridgeRuntimeAuthService(
+        terminalPromptRepository: TerminalPromptRepository(
+          api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+        ),
         startupRetryService: retry,
         loginEmailRepository: _FakeLoginEmailRepository(),
         loginOAuthService: _FakeLoginOAuthService(error: timeout),
@@ -132,6 +141,9 @@ void main() {
         },
       );
       final service = BridgeRuntimeAuthService(
+        terminalPromptRepository: TerminalPromptRepository(
+          api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+        ),
         startupRetryService: BridgeStartupRetryService(),
         loginEmailRepository: _FakeLoginEmailRepository(),
         loginOAuthService: oauthService,
@@ -182,6 +194,9 @@ void main() {
         ),
       );
       final service = BridgeRuntimeAuthService(
+        terminalPromptRepository: TerminalPromptRepository(
+          api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+        ),
         startupRetryService: BridgeStartupRetryService(),
         loginEmailRepository: _FakeLoginEmailRepository(),
         loginOAuthService: _FakeLoginOAuthService(),
@@ -216,6 +231,9 @@ void main() {
       );
       final oauthService = _FakeLoginOAuthService(error: Exception('authorization denied'));
       final service = BridgeRuntimeAuthService(
+        terminalPromptRepository: TerminalPromptRepository(
+          api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+        ),
         startupRetryService: BridgeStartupRetryService(),
         loginEmailRepository: _FakeLoginEmailRepository(),
         loginOAuthService: oauthService,
@@ -250,6 +268,9 @@ void main() {
         ackError: Exception('ack failed'),
       );
       final service = BridgeRuntimeAuthService(
+        terminalPromptRepository: TerminalPromptRepository(
+          api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+        ),
         startupRetryService: BridgeStartupRetryService(),
         loginEmailRepository: _FakeLoginEmailRepository(),
         loginOAuthService: oauthService,
@@ -305,7 +326,7 @@ class _FakeLoginEmailRepository() implements LoginEmailRepository {
   LoginEmailApi get emailAuthApi => throw UnimplementedError();
 
   @override
-  ({String email, String password}) Function() get promptForCredentials => throw UnimplementedError();
+  Future<({String email, String password})> Function() get promptForCredentials => throw UnimplementedError();
 
   @override
   Future<TokenData> performEmailLogin() {

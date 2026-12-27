@@ -6,14 +6,14 @@ import 'token.dart';
 
 class LoginEmailRepository({
   required final LoginEmailApi emailAuthApi,
-  required final ({String email, String password}) Function() promptForCredentials,
+  required final Future<({String email, String password})> Function() promptForCredentials,
 }) {
   static const _maxAttempts = 3;
 
   /// Asks again after a wrong email or password, up to [_maxAttempts] times.
   Future<TokenData> performEmailLogin() async {
     for (var attempt = 1; ; attempt++) {
-      final credentials = promptForCredentials();
+      final credentials = await promptForCredentials();
       try {
         final (tokens, username) = await _performEmailLoginInternal(
           email: credentials.email,

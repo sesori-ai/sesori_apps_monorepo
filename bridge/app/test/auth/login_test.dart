@@ -486,7 +486,7 @@ void main() {
   });
 
   group('LoginEmailRepository', () {
-    ({String email, String password}) mockPrompt() {
+    Future<({String email, String password})> mockPrompt() async {
       return (email: 'test@example.com', password: 'password123');
     }
 
@@ -508,7 +508,7 @@ void main() {
       final passwords = ['wrong', 'password123'];
       final repository = LoginEmailRepository(
         emailAuthApi: _MockLoginEmailApi(),
-        promptForCredentials: () => (email: 'test@example.com', password: passwords.removeAt(0)),
+        promptForCredentials: () async => (email: 'test@example.com', password: passwords.removeAt(0)),
       );
 
       final tokens = await repository.performEmailLogin();
@@ -521,7 +521,7 @@ void main() {
       final emails = ['name@gmail', 'test@example.com'];
       final repository = LoginEmailRepository(
         emailAuthApi: _MockLoginEmailApi(),
-        promptForCredentials: () => (email: emails.removeAt(0), password: 'password123'),
+        promptForCredentials: () async => (email: emails.removeAt(0), password: 'password123'),
       );
 
       final tokens = await repository.performEmailLogin();

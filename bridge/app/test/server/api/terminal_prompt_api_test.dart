@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:sesori_bridge/src/server/api/terminal_prompt_api.dart';
 import 'package:test/test.dart';
@@ -56,11 +57,59 @@ void main() {
         expect(output.text, 'Open? [y/N]\n');
       });
     });
+
+    group('readLine', () {
+      test('a hidden answer ends its line and brings the echo back', () async {
+        final input = _FakeStdin()..nextLine = 'secret';
+        final output = _FakeStdout();
+        final api = TerminalPromptApi(stdin: input, stdout: output);
+
+        expect(await api.readLine(message: 'Password: ', disableEcho: true), 'secret');
+        expect(output.text, 'Password: \n');
+        expect(input.echoWhileReading, isFalse);
+        expect(input.echoMode, isTrue);
+      });
+
+      test('Ctrl+C ends the program while it waits, and after an answer too', () async {
+        Future<Process> ask() async => await Process.start(Platform.resolvedExecutable, [
+          '--packages=${(await Isolate.packageConfig)?.toFilePath()}',
+          'test/server/api/terminal_prompt_program.dart',
+        ]);
+
+        final waiting = await ask();
+        addTearDown(waiting.kill);
+        final question = waiting.stdout.transform(utf8.decoder).asBroadcastStream();
+        await question.firstWhere((text) => text.contains('Email: '));
+        waiting.kill(ProcessSignal.sigint);
+        expect(await waiting.exitCode, 130);
+        expect(await waiting.stderr.transform(utf8.decoder).join(), isEmpty);
+
+        final answered = await ask();
+        addTearDown(answered.kill);
+        final output = answered.stdout.transform(utf8.decoder).asBroadcastStream();
+        answered.stdin.writeln('a');
+        await output.firstWhere((text) => text.contains('answered'));
+        answered.kill(ProcessSignal.sigint);
+        expect(await answered.exitCode, -ProcessSignal.sigint.signalNumber);
+      }, skip: Platform.isWindows ? 'needs POSIX signals' : null);
+    });
   });
 }
 
 class _FakeStdin() extends Stream<List<int>> implements Stdin {
   final StreamController<List<int>> _controller = StreamController<List<int>>();
+
+  String? nextLine;
+  bool? echoWhileReading;
+
+  @override
+  bool echoMode = true;
+
+  @override
+  String? readLineSync({Encoding encoding = systemEncoding, bool retainNewlines = false}) {
+    echoWhileReading = echoMode;
+    return nextLine;
+  }
 
   bool get hasListener => _controller.hasListener;
 

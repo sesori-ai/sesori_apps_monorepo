@@ -507,7 +507,10 @@ class _FakeTerminalPromptRepository() implements TerminalPromptRepository {
   void showLine({required String message}) => throw UnimplementedError('not used here');
 
   @override
-  ({String email, String password}) promptForEmailCredentials() {
+  Future<String?> askLoginMethod() => throw UnimplementedError('not used here');
+
+  @override
+  Future<({String email, String password})> promptForEmailCredentials() async {
     final newCount = emailPromptCount++;
     return (
       email: "email-$newCount",

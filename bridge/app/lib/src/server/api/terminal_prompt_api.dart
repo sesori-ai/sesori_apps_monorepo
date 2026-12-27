@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 class TerminalPromptApi({
   required final Stdin _stdin,
@@ -45,22 +46,49 @@ class TerminalPromptApi({
     }
   }
 
-  String? readLine({
+  /// Writes [message] and reads one line. The read blocks this isolate, so
+  /// Ctrl+C is handled by a helper isolate, which ends the program.
+  Future<String?> readLine({
     required String message,
     bool disableEcho = false, // disable it for passwords
-  }) {
-    _stdout.write(message);
+  }) async {
+    final hiddenEchoMode = disableEcho ? _stdin.echoMode : null;
+    final ready = ReceivePort();
+    final done = ReceivePort();
+    await Isolate.spawn(
+      _exitOnInterrupt,
+      (ready: ready.sendPort, echoMode: hiddenEchoMode),
+      onExit: done.sendPort,
+    );
+    final Object? stop = await ready.first;
+    if (stop is! SendPort) throw StateError('The Ctrl+C helper sent no stop port');
 
-    if (disableEcho) {
-      final previousEchoMode = _stdin.echoMode;
-      try {
-        _stdin.echoMode = false;
-        return _stdin.readLineSync();
-      } finally {
-        _stdin.echoMode = previousEchoMode;
-      }
-    } else {
+    _stdout.write(message);
+    try {
+      if (hiddenEchoMode != null) _stdin.echoMode = false;
       return _stdin.readLineSync();
+    } finally {
+      if (hiddenEchoMode != null) {
+        _stdin.echoMode = hiddenEchoMode;
+        // The Enter key wasn't echoed either.
+        _stdout.writeln();
+      }
+      stop.send(null);
+      await done.first;
     }
+  }
+
+  static Future<void> _exitOnInterrupt(({SendPort ready, bool? echoMode}) args) async {
+    final stop = ReceivePort();
+    final subscription = ProcessSignal.sigint.watch().listen((_) async {
+      if (args.echoMode case final echoMode?) stdin.echoMode = echoMode;
+      stdout.writeln();
+      await stdout.flush();
+      exit(130);
+    });
+    args.ready.send(stop.sendPort);
+    await stop.first;
+    // Killing the isolate instead would leave Ctrl+C without any handler.
+    await subscription.cancel();
   }
 }
