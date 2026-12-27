@@ -186,7 +186,8 @@ class const SesoriDutySubtitle({super.key, required final String text, required 
 }
 
 /// When something happens, short: the time alone today, else the weekday and
-/// time within a week, else the date and time.
+/// time within a week, else the date and time. A no-break space keeps the time
+/// on the day's line.
 String sesoriWhenText({required BuildContext context, required int ms}) {
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
   final now = DateTime.now();
@@ -194,8 +195,8 @@ String sesoriWhenText({required BuildContext context, required int ms}) {
   final days = DateTime.utc(at.year, at.month, at.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
   final time = context.formatTimeOfDay(ms);
   if (days == 0) return time;
-  if (days > 0 && days < 7) return "${context.dateFormatFor(skeleton: "E").format(at)} $time";
-  return "${context.dateFormatFor(skeleton: "MMMd").format(at)} $time";
+  if (days > 0 && days < 7) return "${context.dateFormatFor(skeleton: "E").format(at)}\u00A0$time";
+  return "${context.dateFormatFor(skeleton: "MMMd").format(at)}\u00A0$time";
 }
 
 /// A name's first two letters in a small circle, as an agent's avatar.
