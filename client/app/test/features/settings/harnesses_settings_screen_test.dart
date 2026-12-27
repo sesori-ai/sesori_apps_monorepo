@@ -491,6 +491,8 @@ void main() {
 
   testWidgets("dismissed authentication stays gated and can be reopened", (tester) async {
     _useTallSurface(tester);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     final secondAuthentication = _authenticationRequired.copyWith(
       setup: _authenticationRequired.setup.copyWith(id: "claude", displayName: "Claude"),
     );
@@ -502,22 +504,21 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _showDetail(tester, "codex");
+    await _showDetail(tester, "codex");
     authenticationChallenges.add({
       "codex": PluginAuthenticationDeviceCodeChallenge(
         verificationUri: Uri.parse("https://auth.example/device"),
         userCode: "ABCD-EFGH",
       ),
     });
-
-    await _showDetail(tester, "codex");
-    await _showDetail(tester, "codex");
     await tester.tap(find.byKey(const Key("harness_authentication_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp("Security notice")), findsOneWidget);
     verifyNever(() => urlLauncher.launch(any(), mode: any(named: "mode")));
     await tester.tap(find.byKey(const Key("harness_authentication_open_browser")));
-    await tester.pump();
+    await tester.pumpAndSettle();
     verify(
       () => urlLauncher.launch(Uri.parse("https://auth.example/device"), mode: UrlLaunchMode.externalApp),
     ).called(1);
@@ -529,7 +530,7 @@ void main() {
     await _expectSignInStillOpen(tester: tester, row: const Key("harness_authentication_claude"));
 
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
     verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
@@ -560,7 +561,7 @@ void main() {
     await tester.pumpAndSettle();
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key("harness_authentication_copy")));
@@ -587,7 +588,7 @@ void main() {
 
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
 
     expect(find.text("Update Sesori to continue this harness login."), findsOneWidget);
@@ -855,7 +856,7 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_authentication_bridge_update")));
     await tester.pumpAndSettle();
 
-    expect(find.text("Log in to harness"), findsNothing);
+    expect(find.text("Log in to Codex"), findsNothing);
     expect(find.text("Update Sesori Bridge"), findsOneWidget);
   });
 
@@ -877,7 +878,7 @@ void main() {
     await tester.pumpAndSettle();
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key("harness_authentication_cancel")));
@@ -892,7 +893,7 @@ void main() {
     expect(find.byKey(const Key("harness_authentication_close")), findsOneWidget);
     await tester.tap(find.byKey(const Key("harness_authentication_close")));
     await tester.pumpAndSettle();
-    expect(find.text("Log in to harness"), findsNothing);
+    expect(find.text("Log in to Codex"), findsNothing);
   });
 
   testWidgets("completed authentication shows success until Done", (tester) async {
@@ -913,7 +914,7 @@ void main() {
     await tester.pumpAndSettle();
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
 
     authenticationTerminal.add((pluginId: "codex", progress: const PluginAuthenticationProgress.completed()));
@@ -923,7 +924,7 @@ void main() {
     expect(find.byKey(const Key("harness_authentication_done")), findsOneWidget);
     await tester.tap(find.byKey(const Key("harness_authentication_done")));
     await tester.pumpAndSettle();
-    expect(find.text("Log in to harness"), findsNothing);
+    expect(find.text("Log in to Codex"), findsNothing);
   });
 
   for (final progress in [
@@ -998,10 +999,7 @@ void main() {
         isA<PluginAuthenticationPresentationSucceeded>(),
       ),
     );
-    final row = tester.widget<PregoGroupedRow>(find.byKey(const Key("harness_authentication_codex")));
-    final startAnotherLogin = row.onTap;
-    expect(startAnotherLogin, isNotNull);
-    startAnotherLogin?.call();
+    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
     await tester.pumpAndSettle();
 
     verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
@@ -1075,7 +1073,7 @@ void main() {
     await tester.pumpAndSettle();
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
 
     authenticationTerminal.add((
@@ -1084,7 +1082,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text("Log in to harness"), findsOneWidget);
+    expect(find.text("Log in to Codex"), findsOneWidget);
     expect(find.byKey(const Key("harness_authentication_retry")), findsOneWidget);
     expect(find.text("Authorization expired."), findsWidgets);
   });
@@ -1115,7 +1113,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text("Log in to harness"), findsOneWidget);
+    expect(find.text("Log in to Codex"), findsOneWidget);
     expect(find.byKey(const Key("harness_authentication_retry")), findsOneWidget);
     expect(find.text("Authorization expired."), findsWidgets);
   });
@@ -1171,10 +1169,10 @@ void main() {
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text("Log in to harness"), findsNothing);
+    expect(find.text("Log in to Codex"), findsNothing);
 
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
     verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
@@ -1203,7 +1201,7 @@ void main() {
     await tester.pumpAndSettle();
     await _showDetail(tester, "codex");
     await _showDetail(tester, "codex");
-    await tester.tap(find.byKey(const Key("harness_authentication_codex")));
+    await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("harness_authentication_cancel")));
     await tester.pump();
@@ -1217,7 +1215,7 @@ void main() {
     cancelResult.complete(const PluginAuthenticationCancelResult.success());
     await tester.pumpAndSettle();
 
-    expect(find.text("Log in to harness"), findsNothing);
+    expect(find.text("Log in to Codex"), findsNothing);
     expect(find.byKey(const Key("harness_authentication_error")), findsOneWidget);
     expect(find.text("Cancellation failed."), findsOneWidget);
   });

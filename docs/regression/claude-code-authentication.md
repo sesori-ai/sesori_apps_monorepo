@@ -14,8 +14,9 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
 ## Required Behavior
 
 - Claude advertises authentication for the PATH binary and an explicit `bin` override alike. The app offers
-  `Log in` only while setup reports authentication required. The setup hint reads "Log in from Sesori, or run
-  `claude auth login` on this machine.", so older apps keep a working instruction.
+  `Log in`, on "This computer's login", only while setup reports authentication required. The setup hint reads "Log in
+  from Sesori, or run `claude auth login` on this machine.", so older apps keep a working instruction; an app that
+  offers `Log in` doesn't show it.
 - Setup reports authentication required whenever `claude auth status` says logged out, even with a custom
   `ANTHROPIC_BASE_URL`: without credentials the CLI sends no request, gateway or not, and gateway credentials
   (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `apiKeyHelper`) already report logged in. The base URL only shapes

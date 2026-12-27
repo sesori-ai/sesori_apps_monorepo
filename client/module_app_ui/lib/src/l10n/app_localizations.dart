@@ -2014,23 +2014,11 @@ abstract class AppLocalizations {
   /// **'Log in'**
   String get harnessAuthenticationLogIn;
 
-  /// No description provided for @harnessAuthenticationViewProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'View sign-in'**
-  String get harnessAuthenticationViewProgress;
-
-  /// No description provided for @harnessAuthenticationDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Authorize this harness from your phone.'**
-  String get harnessAuthenticationDescription;
-
   /// No description provided for @harnessAuthenticationSheetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Log in to harness'**
-  String get harnessAuthenticationSheetTitle;
+  /// **'Log in to {harness}'**
+  String harnessAuthenticationSheetTitle(String harness);
 
   /// No description provided for @harnessAuthenticationSecurityDescription.
   ///
@@ -2134,17 +2122,23 @@ abstract class AppLocalizations {
   /// **'Code copied'**
   String get harnessAuthenticationCodeCopied;
 
+  /// No description provided for @harnessAuthenticationCodeNotCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'The code wasn\'t copied. Enter it by hand on the website.'**
+  String get harnessAuthenticationCodeNotCopied;
+
+  /// Main button of the sign-in sheet that shows a one-time code. One tap copies the code, then opens the provider's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code to clipboard and open secure website'**
+  String get harnessAuthenticationCopyCodeAndOpen;
+
   /// No description provided for @harnessAuthenticationWaiting.
   ///
   /// In en, this message translates to:
   /// **'Waiting for authorization on the bridge…'**
   String get harnessAuthenticationWaiting;
-
-  /// No description provided for @harnessAuthenticationOpenBrowser.
-  ///
-  /// In en, this message translates to:
-  /// **'Open secure website'**
-  String get harnessAuthenticationOpenBrowser;
 
   /// No description provided for @harnessAuthenticationCancel.
   ///
@@ -11332,6 +11326,24 @@ abstract class AppLocalizations {
   /// **'This computer\'s login'**
   String get harnessAccountsComputerLogin;
 
+  /// Under 'This computer's login' while the harness is signed in and its email isn't known.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get harnessAccountsSignedIn;
+
+  /// Under 'This computer's login' while the harness needs a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in'**
+  String get harnessAccountsSignedOut;
+
+  /// Under 'This computer's login' while the setup check can't tell whether the harness is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in status unknown'**
+  String get harnessAccountsSignInUnknown;
+
   /// No description provided for @harnessAccountsAdd.
   ///
   /// In en, this message translates to:
@@ -11410,23 +11422,11 @@ abstract class AppLocalizations {
   /// **'{harness} ({account})'**
   String harnessAccountName(String harness, String account);
 
-  /// Setup row of a harness that needs its own login, reopening the sign-in still open and naming the login it signs in: an account's name, harnessAccountsNewAccount or harnessAccountsComputerLogin.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish sign-in: {target}'**
-  String harnessAccountsFinishSignInFor(String target);
-
   /// Button on the row of the login whose sign-in is still open, reopening that sign-in. Also the row that reopens it when the app no longer knows which login it signs in, such as after the settings were reopened.
   ///
   /// In en, this message translates to:
   /// **'Finish sign-in'**
   String get harnessAccountsFinishSignIn;
-
-  /// Fills harnessAccountsFinishSignInFor for an account being added without a name.
-  ///
-  /// In en, this message translates to:
-  /// **'new account'**
-  String get harnessAccountsNewAccount;
 
   /// Name of the row that stands in for an account being added without a name, until its sign-in completes.
   ///
