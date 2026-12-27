@@ -87,6 +87,7 @@ on:
       - '.github/scripts/package_desktop_macos.py'
       - '.github/scripts/test_package_desktop_macos.py'
       - 'client/desktop/macos/Bridge.entitlements'
+      - 'client/desktop/macos/dmg/**'
       - 'client/desktop/macos/Runner/Info.plist'
       - 'client/module_desktop_core/lib/src/foundation/desktop_update_public_key.dart'
       - '.github/scripts/package_desktop_windows.py'

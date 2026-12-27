@@ -224,6 +224,36 @@ class MacPackagingTests(unittest.TestCase):
         self.assertEqual(commands.call_args.kwargs["command"][:2], ["hdiutil", "detach"])
         self.assertFalse((output / "packaging.json").exists())
 
+    def test_the_dmg_volume_carries_the_window_layout_and_the_zip_does_not(self):
+        staged = {}
+
+        def execute(*, command, log):
+            if command[:2] == ["hdiutil", "create"]:
+                volume = Path(command[command.index("-srcfolder") + 1])
+                staged["names"] = {path.name for path in volume.iterdir()}
+                staged["layout"] = (volume / ".DS_Store").read_bytes()
+                Path(command[-1]).write_bytes(b"dmg")
+            elif command[:3] == ["ditto", "-c", "-k"]:
+                self.assertFalse(list(Path(command[-2]).rglob(".DS_Store")))
+                Path(command[-1]).write_bytes(b"zip")
+            elif command[:3] == ["ditto", "-x", "-k"]:
+                shutil.copytree(self.app, Path(command[-1]) / "Sesori.app")
+            elif command[0] == "ditto":
+                shutil.copytree(command[1], command[2], symlinks=True)
+            return ""
+
+        with mock.patch.object(packaging, "execute", side_effect=execute), \
+                mock.patch.object(packaging, "run", return_value="test-source"), \
+                mock.patch.object(packaging, "sign_app"), mock.patch.object(packaging, "notarize"), \
+                mock.patch.object(packaging, "verify_app", return_value={}):
+            packaging.package(app=self.app, output=self.root / "laid out", arch="arm64",
+                              identity="Expected publisher", keychain=self.keychain, profile="ci-profile")
+        self.assertEqual(staged["names"], {"Sesori.app", "Applications", ".DS_Store"})
+        self.assertEqual(staged["layout"], packaging.DMG_LAYOUT.read_bytes())
+        # Finder finds each item's place by its name.
+        for name in ("Sesori.app", "Applications"):
+            self.assertIn(name.encode("utf-16-be"), staged["layout"])
+
     def test_existing_output_is_never_deleted_or_replaced(self):
         output = self.root / "existing"
         output.mkdir()
