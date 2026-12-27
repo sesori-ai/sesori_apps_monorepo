@@ -4,7 +4,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "desktop_file_access_steps_line.dart";
+import "../../core/desktop_file_access_steps_line.dart";
 
 /// Optional local-computer guidance; never blocks the home pane or remote work.
 /// Docked under Sesori's page while a computer is connected, and at the top of
