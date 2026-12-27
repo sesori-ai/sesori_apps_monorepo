@@ -1059,9 +1059,10 @@ void main() {
     expect(find.byType(PregoBottomSheet), findsNothing);
   });
 
-  testWidgets("setup guidance stays visible with managed installation and manual setup", (tester) async {
+  testWidgets("a setup hint shows only where Sesori can't install, or when it links to terms", (tester) async {
     phone(tester: tester);
-    const hint = "Install the harness locally or use Sesori installation.";
+    const hint = "Install the harness locally.";
+    const terms = "Review the terms (https://example.test/terms), then install from Sesori.";
     final missing = _plugin(
       id: "missing",
       runtime: PluginRuntimeState.blocked,
@@ -1070,9 +1071,18 @@ void main() {
     publish(plugins: [missing]);
     await tester.pumpWidget(app(detailId: "missing"));
     await tester.pumpAndSettle();
-    expect(find.text(hint), findsOneWidget);
-    expect(find.text("Start installation"), findsOneWidget);
+    expect(find.text(hint), findsNothing);
+    // The button is the card's only "Install …"; no title repeats it.
+    final install = find.text("Install ${missing.setup.displayName}");
+    expect(install, findsOneWidget);
+    expect(find.text("Install this harness on your connected computer to use it in Sesori."), findsOneWidget);
     verifyNever(() => service.command(pluginId: "missing", request: const PluginLifecycleCommandRequest.install()));
+
+    publish(plugins: [missing.copyWith(actionHint: terms)]);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text(terms), findsOneWidget);
+    expect(install, findsOneWidget);
 
     publish(
       plugins: [
@@ -1082,7 +1092,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(find.text(hint), findsOneWidget);
-    expect(find.text("Start installation"), findsNothing);
+    expect(install, findsNothing);
   });
 
   testWidgets("a setup hint's command shows as code, without Markdown backticks", (tester) async {
@@ -1090,7 +1100,7 @@ void main() {
     final grok = _plugin(
       id: "grok",
       runtime: PluginRuntimeState.blocked,
-      setup: PluginSetupState.runtimeMissing,
+      setup: PluginSetupState.authenticationRequired,
     ).copyWith(actionHint: "Run `grok login` on this machine, then retry setup detection.");
     publish(plugins: [grok]);
     await tester.pumpWidget(app(detailId: "grok"));
@@ -1497,7 +1507,7 @@ void main() {
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
       expect(find.text("Accounts"), findsNothing);
-      expect(find.text("Start installation"), findsOneWidget);
+      expect(find.text("Install ${missing.setup.displayName}"), findsOneWidget);
 
       publish(
         plugins: [missing.copyWith(setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired))],

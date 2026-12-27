@@ -197,10 +197,18 @@ class const _HarnessControlCard({
     final controlHold = busyHold ?? (authenticationForThisHarness ? _HarnessHold.signInOpen : null);
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
-    // Nor is there a hint to sign in by hand where the Accounts section offers
-    // the sign-in itself.
+    // Nor is there a hint to do by hand what this page offers itself: the
+    // sign-in in Accounts, or the installation below.
     final signsInHere = supportsAuthentication && plugin.setup.state == PluginSetupState.authenticationRequired;
-    final actionHint = failureReason != null || signsInHere ? null : plugin.actionHint ?? plugin.setup.actionHint;
+    final installsHere = showInstall && plugin.setup.state == PluginSetupState.runtimeMissing;
+    final setupHint = plugin.actionHint ?? plugin.setup.actionHint;
+    // Terms to read before installing stay above the install button. Only a
+    // hint that links to them has them.
+    final actionHint = switch (setupHint) {
+      null => null,
+      final hint when installsHere => hint.contains("https://") ? hint : null,
+      final hint => failureReason != null || signsInHere ? null : hint,
+    };
     // The service reports an install as in-flight from the moment its command
     // is issued until the bridge's terminal event, so this covers the window
     // before the first progress event without borrowing the generic action
@@ -878,54 +886,67 @@ class const _HarnessInstallation({
     final loc = context.loc;
     final install = this.install;
     final hold = this.hold;
-    return Padding(
-      padding: const EdgeInsets.all(PregoSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(switch (install) {
-            PluginInstallInProgress() => loc.harnessesInstallingTitle(plugin.setup.displayName),
-            PluginInstallFailed() => loc.harnessesInstallationFailed,
-            null => loc.harnessesInstallTitle(plugin.setup.displayName),
-          }, style: context.prego.textTheme.textMd.medium.copyWith(color: context.prego.colors.textPrimary)),
-          const SizedBox(height: PregoSpacing.md),
-          if (install case PluginInstallInProgress(:final progress)) ...[
-            Text(
-              _installPhase(context: context, progress: progress),
-              style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
-            ),
-            const SizedBox(height: PregoSpacing.md),
-            LinearProgressIndicator(
-              value: _downloadFraction(progress: progress),
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(PregoRadius.xs),
-              color: context.prego.colors.fgBrandPrimary,
-              backgroundColor: context.prego.colors.bgSurface1,
-            ),
-          ] else ...[
-            Text(
-              install is PluginInstallFailed
-                  ? loc.harnessesInstallationFailedDescription
-                  : loc.harnessesInstallDescription,
-              style: context.prego.textTheme.textXs.regular.copyWith(color: context.prego.colors.textSecondary),
-            ),
-            if (_canInstall(plugin: plugin)) ...[
-              const SizedBox(height: PregoSpacing.xl),
-              PregoButtonsSolid(
-                key: Key("harness_management_install_${plugin.setup.id}"),
-                label: install is PluginInstallFailed
-                    ? loc.harnessesRestartInstallation
-                    : loc.harnessesStartInstallation,
-                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                size: PregoButtonsSolidSize.lg,
-                fullWidth: true,
-                onPressed: hold != null
-                    ? () => _showControlHold(context: context, hold: hold)
-                    : () => context.read<PluginManagementCubit>().install(pluginId: plugin.setup.id),
+    // The install button names the installation itself, so a title only says
+    // what became of it.
+    final title = switch (install) {
+      PluginInstallInProgress() => loc.harnessesInstallingTitle(plugin.setup.displayName),
+      PluginInstallFailed() => loc.harnessesInstallationFailed,
+      null => null,
+    };
+    return PregoAnimatedSize(
+      duration: PregoMotion.quick,
+      curve: PregoMotion.standardCurve,
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.all(PregoSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null) ...[
+              Text(
+                title,
+                style: context.prego.textTheme.textMd.medium.copyWith(color: context.prego.colors.textPrimary),
               ),
+              const SizedBox(height: PregoSpacing.md),
+            ],
+            if (install case PluginInstallInProgress(:final progress)) ...[
+              Text(
+                _installPhase(context: context, progress: progress),
+                style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+              ),
+              const SizedBox(height: PregoSpacing.md),
+              LinearProgressIndicator(
+                value: _downloadFraction(progress: progress),
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(PregoRadius.xs),
+                color: context.prego.colors.fgBrandPrimary,
+                backgroundColor: context.prego.colors.bgSurface1,
+              ),
+            ] else ...[
+              Text(
+                install is PluginInstallFailed
+                    ? loc.harnessesInstallationFailedDescription
+                    : loc.harnessesInstallDescription,
+                style: context.prego.textTheme.textXs.regular.copyWith(color: context.prego.colors.textSecondary),
+              ),
+              if (_canInstall(plugin: plugin)) ...[
+                const SizedBox(height: PregoSpacing.xl),
+                PregoButtonsSolid(
+                  key: Key("harness_management_install_${plugin.setup.id}"),
+                  label: install is PluginInstallFailed
+                      ? loc.harnessesRestartInstallation
+                      : loc.harnessesInstallTitle(plugin.setup.displayName),
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.lg,
+                  fullWidth: true,
+                  onPressed: hold != null
+                      ? () => _showControlHold(context: context, hold: hold)
+                      : () => context.read<PluginManagementCubit>().install(pluginId: plugin.setup.id),
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

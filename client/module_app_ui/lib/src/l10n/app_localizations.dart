@@ -2137,7 +2137,7 @@ abstract class AppLocalizations {
   /// No description provided for @harnessAuthenticationWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for authorization on the bridge…'**
+  /// **'Waiting for you to sign in…'**
   String get harnessAuthenticationWaiting;
 
   /// No description provided for @harnessAuthenticationCancel.
@@ -5961,12 +5961,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install this harness on your connected computer to use it in Sesori.'**
   String get harnessesInstallDescription;
-
-  /// No description provided for @harnessesStartInstallation.
-  ///
-  /// In en, this message translates to:
-  /// **'Start installation'**
-  String get harnessesStartInstallation;
 
   /// No description provided for @harnessesRestartInstallation.
   ///

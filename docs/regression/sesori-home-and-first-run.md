@@ -91,7 +91,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
   computer". A Settings link sits under it.
 - The first setup installs a tool and signs in to it on the first run itself, in its column and under the same ring, on
-  phone and desktop. A new user never needs Settings for Claude Code or Codex. Each page names the computer:
+  phone and desktop. A new user never needs Settings for Claude Code or Codex. Fixed requirement: installing Claude
+  Code directly from Sesori, with Anthropic's official installer, stays here and on Claude Code's settings page, on
+  phone and desktop. Never remove it, hide it or replace it with a command to copy. Each page names the computer:
   - **Choice**: "Claude Code or Codex?", Claude Code selected, "Install ‹tool›" (Sign in or Use once it is installed or
     ready), whose installer runs and whose terms apply, and Back.
   - **Installing**: "I'm installing ‹tool› on ‹computer›." Leaving the page doesn't stop it. The running install shows

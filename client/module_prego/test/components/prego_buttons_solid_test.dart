@@ -271,6 +271,30 @@ void main() {
     expect(tester.getSize(buttons.last).height, greaterThan(tester.getSize(buttons.first).height));
   });
 
+  testWidgets("a wrapping label breaks evenly instead of leaving one word alone", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        home: const Scaffold(
+          body: SizedBox(
+            width: 680,
+            child: PregoButtonsSolid(
+              label: "Copy code to clipboard and open secure website",
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              labelWraps: true,
+              onPressed: _noop,
+            ),
+          ),
+        ),
+      ),
+    );
+    final label = tester.renderObject<RenderParagraph>(find.byType(RichText));
+    final secondLine = label.getPositionForOffset(Offset(0, label.size.height - 1)).offset;
+    expect(label.text.toPlainText().substring(secondLine), "and open secure website");
+  });
+
   testWidgets("a focused button activates on Enter and Space", (tester) async {
     var presses = 0;
     await tester.pumpWidget(

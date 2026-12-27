@@ -654,7 +654,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   joined, and an emptied section closes with its last row rather than disappearing under it;
   reduced motion keeps the same result without the transition.
 - Harness names and the separate download target open details without starting installation;
-  setup guidance stays visible before the explicit detail installation button. Switches send
+  detail installs only from its "Install ‹harness›" button. A not-installed harness that Sesori can
+  install shows no hint about installing it by hand; a hint stays where Sesori can't install the
+  harness, or when it links to terms to read first (Antigravity). Switches send
   actual enable/disable intent and retain the bridge's
   known enabled preference while blocked by setup or another operation; unknown runtime
   has no inferred switch. A harness whose runtime is not installed shows its switch off and
@@ -697,6 +699,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   Missing runtime has setup/install content rather than operational actions. Unknown and
   externally managed capabilities remain honest. Individual timeout inheritance, custom
   minutes and no-timeout are all available through the timeout editor.
+- Fixed requirement: Claude Code's settings page installs it directly, with Anthropic's official
+  installer, on phone and desktop, as the first setup does. Never remove it, hide it or replace it
+  with a command to copy.
 - One flow-owned cubit and transient-presentation owner survives overview/detail navigation.
   Opened from Settings, overview and detail show only left Back: detail returns to overview,
   then overview returns to the same Settings page. Opened modally from New Session,

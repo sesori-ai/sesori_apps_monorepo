@@ -1211,7 +1211,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationCopyCodeAndOpen => 'Copy code to clipboard and open secure website';
 
   @override
-  String get harnessAuthenticationWaiting => 'Waiting for authorization on the bridge…';
+  String get harnessAuthenticationWaiting => 'Waiting for you to sign in…';
 
   @override
   String get harnessAuthenticationCancel => 'Cancel login';
@@ -3538,9 +3538,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessesInstallDescription => 'Install this harness on your connected computer to use it in Sesori.';
-
-  @override
-  String get harnessesStartInstallation => 'Start installation';
 
   @override
   String get harnessesRestartInstallation => 'Restart installation';
