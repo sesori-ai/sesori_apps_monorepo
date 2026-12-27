@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 
 import "../../foundation/platform/file_access_permission.dart";
 import "../../foundation/platform/window_host.dart";
@@ -29,6 +30,9 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
     });
     unawaited(refresh());
   }
+
+  /// How the user turns access on; fixed for this computer's macOS version.
+  FullDiskAccessSteps get steps => permission.steps;
 
   Future<void> refresh() async {
     final generation = ++_checkGeneration;

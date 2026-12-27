@@ -203,6 +203,7 @@ void main() {
     );
     logoutCompletions = 0;
     fileAccess = _MockFileAccessCubit();
+    when(() => fileAccess.steps).thenReturn(FullDiskAccessSteps.turnOnInList);
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
@@ -703,6 +704,17 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(title);
         verify(fileAccess.openSystemSettings).called(1);
+        final accessOff = switch (access) {
+          FileAccessState.denied || FileAccessState.waiting || FileAccessState.dismissed => true,
+          FileAccessState.unknown ||
+          FileAccessState.unsupported ||
+          FileAccessState.justGranted ||
+          FileAccessState.granted => false,
+        };
+        expect(
+          find.textContaining("Turn on Sesori in the list. Not there? Press + and choose it."),
+          accessOff ? findsOneWidget : findsNothing,
+        );
         expect(find.text("This computer"), findsOneWidget);
       }
       expect(tester.takeException(), isNull);

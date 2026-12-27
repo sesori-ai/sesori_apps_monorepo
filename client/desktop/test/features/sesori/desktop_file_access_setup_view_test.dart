@@ -2,6 +2,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop/features/sesori/desktop_file_access_setup_view.dart";
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -15,6 +16,7 @@ Widget _view({
   required bool granted,
   required _Taps taps,
   bool waiting = false,
+  FullDiskAccessSteps steps = FullDiskAccessSteps.turnOnInList,
   Brightness brightness = Brightness.light,
 }) => PregoInteractionScope(
   mode: PregoInteractionMode.pointer,
@@ -26,6 +28,7 @@ Widget _view({
       body: DesktopFileAccessSetupView(
         granted: granted,
         waiting: waiting,
+        steps: steps,
         onOpenSettings: () => taps.opened++,
         onNotNow: () => taps.notNow++,
         onGone: () => taps.gone++,
@@ -43,7 +46,10 @@ void main() {
     expect(find.text("Keep agents going while you're away"), findsOneWidget);
     expect(find.textContaining("If you're on your phone, nobody can answer"), findsOneWidget);
     expect(find.text("Open System Settings › Privacy & Security › Full Disk Access."), findsOneWidget);
-    expect(find.text("Turn on Sesori. macOS may ask for your password."), findsOneWidget);
+    expect(
+      find.text("Turn on Sesori. Not in the list? Press + and choose it. macOS may ask for your password."),
+      findsOneWidget,
+    );
     expect(find.text("Come back here. Sesori notices on its own."), findsOneWidget);
     expect(find.text("You can turn it on later in Settings › Bridge."), findsOneWidget);
 
@@ -52,6 +58,31 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key("desktop-file-access-setup-not-now")));
     expect((taps.opened, taps.notNow, taps.gone), (1, 1, 0));
+  });
+
+  testWidgets("says how to add Sesori by hand, in the smallest window with large text", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(560, 480);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_view(granted: false, steps: FullDiskAccessSteps.addByHand, taps: _Taps()));
+    await tester.pumpAndSettle();
+
+    const bypassStep =
+        "Choose “Bypass System Protections”, confirm each item, then turn on Full Disk Access. "
+        "The red warning is macOS's normal one for full access.";
+    for (final step in [
+      "Open System Settings › Privacy & Security › Full Disk Access.",
+      "Press + under the list and choose Sesori in Applications.",
+      bypassStep,
+      "Enter your password and come back here. Sesori notices on its own.",
+    ]) {
+      expect(find.text(step), findsOneWidget);
+    }
+    expect(find.text("4."), findsOneWidget);
+    expect(find.text("5."), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("says access is on, with nothing to press", (tester) async {

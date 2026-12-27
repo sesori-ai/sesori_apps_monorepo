@@ -154,6 +154,7 @@ export "src/models/sesori/voice_summary.dart";
 export "src/models/sesori/weekly_allowance.dart";
 export "src/models/sesori/yolo_settings.dart";
 export "src/notifications/session_notification_id.dart";
+export "src/platform/full_disk_access_steps.dart";
 export "src/protocol/bridge_crash_record.dart";
 export "src/protocol/bridge_supervised_exit_code.dart";
 export "src/protocol/close_codes.dart";

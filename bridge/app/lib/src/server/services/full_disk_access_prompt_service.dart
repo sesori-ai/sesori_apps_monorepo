@@ -1,5 +1,6 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs, isSshSession;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, StartAbortSignal;
+import "package:sesori_shared/sesori_shared.dart" show FullDiskAccessSteps;
 
 import "../repositories/system_settings_repository.dart";
 import "../repositories/terminal_prompt_repository.dart";
@@ -32,7 +33,7 @@ enum FullDiskAccessHost() {
   };
 
   String get restart => switch (this) {
-    FullDiskAccessHost.terminalApp => "reopen the terminal and start sesori-bridge again",
+    FullDiskAccessHost.terminalApp => "reopen the terminal and sesori-bridge",
     FullDiskAccessHost.remoteLogin => "start sesori-bridge again",
     FullDiskAccessHost.bridgeBinary => "restart it",
   };
@@ -45,14 +46,32 @@ enum FullDiskAccessHost() {
       "System Settings › General › Sharing › Remote Login › Allow full disk access for remote users",
   };
 
-  String get explanation =>
-      "Full Disk Access is off for $subject.\n"
-      "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
-      "Turn it on in $settingsPath, then $restart.";
+  String explanation({required FullDiskAccessSteps steps}) {
+    final instructions = switch ((this, steps)) {
+      (remoteLogin, FullDiskAccessSteps.turnOnInList || FullDiskAccessSteps.addByHand) =>
+        "Turn it on in $settingsPath, then $restart.",
+      (terminalApp || bridgeBinary, FullDiskAccessSteps.turnOnInList) =>
+        "Turn it on in $settingsPath (not in the list? press + and choose it), then $restart.",
+      (terminalApp || bridgeBinary, FullDiskAccessSteps.addByHand) =>
+        'In $settingsPath, press + and choose $subject, then "Bypass System Protections" '
+            "(the red warning is normal). Then $restart.",
+    };
+    return "Full Disk Access is off for $subject.\n"
+        "Without it, macOS stops agents at folder prompts you can't answer from your phone.\n"
+        "$instructions";
+  }
 
-  String get reminder =>
-      "Full Disk Access is off for $subject: agents may wait at macOS prompts. "
-      "Turn it on in $settingsPath.";
+  String reminder({required FullDiskAccessSteps steps}) {
+    final instructions = switch ((this, steps)) {
+      (remoteLogin, FullDiskAccessSteps.turnOnInList || FullDiskAccessSteps.addByHand) =>
+        "Turn it on in $settingsPath.",
+      (terminalApp || bridgeBinary, FullDiskAccessSteps.turnOnInList) =>
+        "Turn it on (or add it with +) in $settingsPath.",
+      (terminalApp || bridgeBinary, FullDiskAccessSteps.addByHand) =>
+        'Add it with +, then "Bypass System Protections", in $settingsPath.',
+    };
+    return "Full Disk Access is off for $subject: agents may wait at macOS prompts. $instructions";
+  }
 }
 
 /// Tells a command-line bridge user on macOS that Full Disk Access is off,
@@ -65,6 +84,7 @@ enum FullDiskAccessHost() {
 /// line and never waits.
 class FullDiskAccessPromptService({
   required final PlatformOs _platform,
+  required final FullDiskAccessSteps _steps,
   required final Map<String, String> _environment,
   required final TerminalPromptRepository _prompt,
   required final SystemSettingsRepository _systemSettings,
@@ -84,7 +104,7 @@ class FullDiskAccessPromptService({
     final isInteractive = _prompt.isInteractive;
     final host = FullDiskAccessHost.detect(environment: _environment, isInteractive: isInteractive);
     if (!interactiveLogin || !isInteractive) {
-      _prompt.showLine(message: host.reminder);
+      _prompt.showLine(message: host.reminder(steps: _steps));
       return;
     }
 
@@ -92,13 +112,16 @@ class FullDiskAccessPromptService({
       case FullDiskAccessHost.remoteLogin:
         // System Settings would open on the Mac's own screen, which an SSH
         // user can't see: explain without offering to open it.
-        _prompt.showLine(message: host.explanation);
+        _prompt.showLine(message: host.explanation(steps: _steps));
         return;
       case FullDiskAccessHost.terminalApp:
       case FullDiskAccessHost.bridgeBinary:
         break;
     }
-    final open = await _prompt.askOpenSystemSettings(explanation: host.explanation, cancel: _abortSignal.whenAborted);
+    final open = await _prompt.askOpenSystemSettings(
+      explanation: host.explanation(steps: _steps),
+      cancel: _abortSignal.whenAborted,
+    );
     if (!open || _abortSignal.isAborted) return;
     try {
       await _systemSettings.openFullDiskAccess();

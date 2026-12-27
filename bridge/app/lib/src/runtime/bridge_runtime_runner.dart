@@ -32,7 +32,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         ServerClock,
         StartAbortController;
 import "package:sesori_shared/sesori_shared.dart"
-    show AuthClientType, AuthDeviceInfoBuilder, BridgeKind, BridgeSupervisedExitCode, DeviceInfo, RelayCryptoService;
+    show
+        AuthClientType,
+        AuthDeviceInfoBuilder,
+        BridgeKind,
+        BridgeSupervisedExitCode,
+        DeviceInfo,
+        FullDiskAccessSteps,
+        RelayCryptoService;
 import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:win32/win32.dart" show SetThreadExecutionState;
 
@@ -959,6 +966,7 @@ class const BridgeRuntimeRunner._() {
         // The desktop app asks for its own bridge; a command-line bridge asks here.
         await FullDiskAccessPromptService(
           platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+          steps: FullDiskAccessSteps.forMacOSVersion(operatingSystemVersion: io.Platform.operatingSystemVersion),
           environment: io.Platform.environment,
           prompt: terminalPromptRepository,
           systemSettings: SystemSettingsRepository(api: SystemSettingsApi(processRunner: processRunner)),

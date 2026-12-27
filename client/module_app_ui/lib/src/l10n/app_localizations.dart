@@ -172,6 +172,18 @@ abstract class AppLocalizations {
   /// **'Access could not be confirmed'**
   String get desktopFileAccessUnknown;
 
+  /// Before macOS 27.3: how to turn on Full Disk Access, in one line on the docked home card and the Settings row.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Sesori in the list. Not there? Press + and choose it.'**
+  String get desktopFileAccessStepsTurnOnInList;
+
+  /// macOS 27.3 and later: how to turn on Full Disk Access, in one line on the docked home card and the Settings row. The quoted button is macOS's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Press + under the list, choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.'**
+  String get desktopFileAccessStepsAddByHand;
+
   /// Title of the macOS desktop first run's Full Disk Access screen, shown before the AI picker while access is denied.
   ///
   /// In en, this message translates to:
@@ -184,23 +196,41 @@ abstract class AppLocalizations {
   /// **'When an agent opens a protected folder, macOS asks on this Mac. If you\'re on your phone, nobody can answer, and the agent waits. Full Disk Access lets it carry on.'**
   String get desktopFileAccessSetupBody;
 
-  /// First of the Full Disk Access screen's three steps. Names the macOS System Settings path as macOS shows it.
+  /// First of the Full Disk Access screen's steps. Names the macOS System Settings path as macOS shows it.
   ///
   /// In en, this message translates to:
   /// **'Open System Settings › Privacy & Security › Full Disk Access.'**
   String get desktopFileAccessSetupStepOpen;
 
-  /// Second of the Full Disk Access screen's three steps.
+  /// Second of the Full Disk Access screen's three steps before macOS 27.3.
   ///
   /// In en, this message translates to:
-  /// **'Turn on Sesori. macOS may ask for your password.'**
+  /// **'Turn on Sesori. Not in the list? Press + and choose it. macOS may ask for your password.'**
   String get desktopFileAccessSetupStepTurnOn;
 
-  /// Third of the Full Disk Access screen's three steps: the app re-checks when its window is focused again.
+  /// Third of the Full Disk Access screen's three steps before macOS 27.3: the app re-checks when its window is focused again.
   ///
   /// In en, this message translates to:
   /// **'Come back here. Sesori notices on its own.'**
   String get desktopFileAccessSetupStepReturn;
+
+  /// Second of the Full Disk Access screen's four steps on macOS 27.3 and later.
+  ///
+  /// In en, this message translates to:
+  /// **'Press + under the list and choose Sesori in Applications.'**
+  String get desktopFileAccessSetupStepAdd;
+
+  /// Third of the Full Disk Access screen's four steps on macOS 27.3 and later. The quoted button is macOS's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Bypass System Protections”, confirm each item, then turn on Full Disk Access. The red warning is macOS\'s normal one for full access.'**
+  String get desktopFileAccessSetupStepBypass;
+
+  /// Last of the Full Disk Access screen's four steps on macOS 27.3 and later.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password and come back here. Sesori notices on its own.'**
+  String get desktopFileAccessSetupStepPasswordReturn;
 
   /// Beside a small spinner under Open System Settings on the Full Disk Access screen, once that button was pressed.
   ///

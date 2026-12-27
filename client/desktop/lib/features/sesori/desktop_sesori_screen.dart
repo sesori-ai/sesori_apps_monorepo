@@ -329,6 +329,7 @@ class const DesktopSesoriView({
           key: Key(fileAccessGranted ? "desktop-file-access-setup-granted" : "desktop-file-access-setup"),
           granted: fileAccessGranted,
           waiting: context.select((FileAccessCubit cubit) => cubit.state == FileAccessState.waiting),
+          steps: context.read<FileAccessCubit>().steps,
           onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettingsAndWait()),
           // Puts the screen away for this run, the docked card with it.
           onNotNow: context.read<FileAccessCubit>().dismiss,
