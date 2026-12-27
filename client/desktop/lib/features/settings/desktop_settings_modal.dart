@@ -461,11 +461,11 @@ const double _windowHeight = 724;
 
 /// What the settings window keeps clear around it. On macOS it starts below the
 /// traffic lights, still centred when the space below allows it.
-EdgeInsets _windowMargins({required double windowHeight}) {
+EdgeInsetsDirectional _windowMargins({required double windowHeight}) {
   final top = defaultTargetPlatform == TargetPlatform.macOS
       ? DesktopTitleLineInset.trafficLightsBottom + PregoSpacing.md
       : PregoSpacing.lg;
-  return EdgeInsets.fromLTRB(
+  return EdgeInsetsDirectional.fromSTEB(
     PregoSpacing.lg,
     top,
     PregoSpacing.lg,
