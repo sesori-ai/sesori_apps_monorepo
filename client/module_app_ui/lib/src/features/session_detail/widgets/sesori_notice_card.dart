@@ -173,6 +173,8 @@ class const SesoriNoticeDivider({super.key, required final String label}) extend
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
       child: Row(
+        // A label shorter than its share leaves room over: keep the line centred.
+        mainAxisAlignment: MainAxisAlignment.center,
         spacing: PregoSpacing.md,
         children: [
           const Expanded(child: PregoDivider(flat: true)),
@@ -213,11 +215,13 @@ Widget? sesoriNoticeRow({
         padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
         child: SesoriNoticeCard(icon: icon, title: title, body: body, action: null, onTap: onTap),
       );
+  Widget divider({required String label}) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
+    child: SesoriNoticeDivider(label: dated(label)),
+  );
   return switch (notice) {
-    SesoriNoticeHarnessSet(:final harnessName) => SesoriNoticeDivider(label: dated(loc.sesoriHarnessSet(harnessName))),
-    SesoriNoticeSesoriRestarted(:final harnessName) => SesoriNoticeDivider(
-      label: dated(loc.sesoriRestarted(harnessName)),
-    ),
+    SesoriNoticeHarnessSet(:final harnessName) => divider(label: loc.sesoriHarnessSet(harnessName)),
+    SesoriNoticeSesoriRestarted(:final harnessName) => divider(label: loc.sesoriRestarted(harnessName)),
     // Sesori's findings follow as its reply.
     SesoriNoticeCheckIn() => card(icon: TablerRegular.sun, title: loc.sesoriNoticeCheckIn, body: null, onTap: null),
     SesoriNoticeDutyFired(:final dutyName, :final itemName, :final subtaskCount) => card(
