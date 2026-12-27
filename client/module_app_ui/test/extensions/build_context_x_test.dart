@@ -40,6 +40,25 @@ void main() {
     expect(label, isNot(contains("ago")));
   });
 
+  for (final (locale, weekdayAndDate, date, time) in [
+    (const Locale("en", "US"), "Thu, Dec 17", "Dec 17", "3:05 PM"),
+    (const Locale("en", "GB"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("de", "DE"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("pt", "BR"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("he", "IL"), "Thu 17 Dec", "17 Dec", "15:05"),
+    (const Locale("ko", "KR"), "Thu, Dec 17", "Dec 17", "3:05 PM"),
+    (const Locale("ja", "JP"), "Thu, Dec 17", "Dec 17", "15:05"),
+  ]) {
+    testWidgets("a $locale device sets only the date order and the clock of English dates", (tester) async {
+      final context = await _pumpContext(tester, platformLocale: locale);
+      final day = DateTime(2026, 12, 17, 15, 5);
+
+      expect(context.dateFormatFor(skeleton: "MMMEd").format(day), weekdayAndDate);
+      expect(context.dateFormatFor(skeleton: "MMMd").format(day), date);
+      expect(context.formatTimeOfDay(day.millisecondsSinceEpoch).replaceAll("\u202f", " "), time);
+    });
+  }
+
   group("formatTimestampCompact", () {
     testWidgets("uses the user's full platform locale for old session dates", (tester) async {
       final date = DateTime(DateTime.now().year - 1, 7, 8);
@@ -53,6 +72,11 @@ void main() {
       final americanLabel = americanContext.formatTimestampCompact(ms: date.millisecondsSinceEpoch);
 
       expect(americanLabel, "7/8/${date.year}");
+
+      final swedishContext = await _pumpContext(tester, platformLocale: const Locale("sv", "SE"));
+      final swedishLabel = swedishContext.formatTimestampCompact(ms: date.millisecondsSinceEpoch);
+
+      expect(swedishLabel, "${date.year}-07-08");
     });
 
     testWidgets("follows the OS short date where the platform locale misses the region", (tester) async {

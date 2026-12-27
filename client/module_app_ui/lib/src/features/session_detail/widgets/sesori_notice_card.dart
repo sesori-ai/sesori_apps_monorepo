@@ -1,6 +1,5 @@
 import "dart:async";
 
-import "package:intl/intl.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -207,7 +206,7 @@ Widget? sesoriNoticeRow({
   final loc = context.loc;
   final actions = SesoriChatActions.maybeOf(context);
   String dated(String label) => switch (createdAtMs) {
-    final ms? => "$label · ${DateFormat.MMMd(loc.localeName).format(DateTime.fromMillisecondsSinceEpoch(ms))}",
+    final ms? => "$label · ${context.dateFormatFor(skeleton: "MMMd").format(DateTime.fromMillisecondsSinceEpoch(ms))}",
     null => label,
   };
   Widget card({required IconData icon, required String title, required String? body, required VoidCallback? onTap}) =>

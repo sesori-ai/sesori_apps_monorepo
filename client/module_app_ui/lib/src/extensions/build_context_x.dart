@@ -3,6 +3,7 @@ import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../l10n/app_localizations.dart";
+import "device_date_format.dart";
 
 extension BuildContextLocalization on BuildContext {
   bool get isDarkMode {
@@ -32,18 +33,12 @@ extension BuildContextLocalization on BuildContext {
     return localizations;
   }
 
-  /// The app currently resolves every English-speaking user to the generic
-  /// `en` translation, which loses the device's region. Date formatting uses
-  /// the full platform locale so, for example, `en_GB` does not inherit the
-  /// generic English month/day order.
-  String get _dateFormattingLocale => View.of(this).platformDispatcher.locale.toString();
-
-  /// The OS pattern for [skeleton] where the platform locale misses the
-  /// region (see [PregoSystemDatePatterns]), else intl's pattern for it.
+  /// The device's locale rather than the app's: the app resolves every
+  /// English-speaking user to the generic `en`, which loses the region.
   DateFormat _dateFormat(String skeleton) =>
-      DateFormat(PregoSystemDatePatterns.patterns[skeleton] ?? skeleton, _dateFormattingLocale);
+      deviceDateFormat(skeleton: skeleton, deviceLocale: View.of(this).platformDispatcher.locale);
 
-  /// [skeleton] in the device's region, as this extension formats every date.
+  /// [skeleton] as this extension formats every date (see [deviceDateFormat]).
   DateFormat dateFormatFor({required String skeleton}) => _dateFormat(skeleton);
 
   String formatTimestamp(int ms) {
