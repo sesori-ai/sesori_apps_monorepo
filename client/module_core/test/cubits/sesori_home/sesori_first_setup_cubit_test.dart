@@ -193,6 +193,31 @@ void main() {
     );
   });
 
+  /// The phone's page while the computer installs Claude Code, stops at its
+  /// sign-in and installs Codex instead.
+  Future<void> installAnotherTool() async {
+    installs.add(const {_claude: _running});
+    await pumpEventQueue();
+    installs.add(const {});
+    snapshots.add(_snapshot(state: PluginSetupState.authenticationRequired));
+    await pumpEventQueue();
+    installs.add(const {_codex: _running});
+    await pumpEventQueue();
+  }
+
+  test("a page that follows another device's setup goes on to the next tool installed there", () async {
+    final cubit = await build();
+    await installAnotherTool();
+    expect(cubit.state, const SesoriFirstSetupState.tool(pluginId: _codex, step: installing));
+  });
+
+  test("a tool picked here keeps its page while another device installs another one", () async {
+    final cubit = await build();
+    cubit.open(pluginId: _claude, installsByHand: true);
+    await installAnotherTool();
+    expect(cubit.state, at(const SesoriFirstSetupStep.signIn()));
+  });
+
   test("a running install does not take the page while another tool is ready", () async {
     computer.add(
       _computer(
