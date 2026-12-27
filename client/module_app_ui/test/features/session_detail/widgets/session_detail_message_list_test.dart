@@ -2710,6 +2710,13 @@ void main() {
 
       expect(find.byType(SystemMessageCard), findsNothing);
       expect(find.text("Sesori now runs on Codex"), findsOneWidget);
+      // The line sits in the middle and keeps the side margin the cards have.
+      final chat = tester.getRect(find.byType(_SessionDetailMessageListHarness));
+      final divider = find.byType(SesoriNoticeDivider);
+      final lines = find.descendant(of: divider, matching: find.byType(PregoDivider));
+      final left = tester.getRect(lines.first).left - chat.left;
+      expect(left, greaterThanOrEqualTo(PregoSpacing.xl));
+      expect(chat.right - tester.getRect(lines.last).right, moreOrLessEquals(left));
       expect(find.text("Sesori checked in on its own"), findsOneWidget);
       expect(find.text("SEO learned a skill"), findsOneWidget);
       expect(find.textContaining("“Search Console first”. SEO only.", findRichText: true), findsOneWidget);
