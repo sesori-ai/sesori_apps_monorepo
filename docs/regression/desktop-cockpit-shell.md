@@ -42,6 +42,7 @@ home's states and first run in
   computer is this one gets the bridge controls alone. The bridge controls' Settings opens Settings on Bridge.
   Outside click and Escape dismiss without an action. Multi-computer behavior is in [multi-computer](multi-computer.md).
 - Settings, with ⌘, (Ctrl+, elsewhere) in its tooltip, opens the Settings window on General.
+  On macOS that window starts below the traffic lights at every window size.
 - On macOS the window's top 54 points, the band a page toolbar fills, drag the window on every screen, the signed-out
   login included. A press becomes a drag only after travelling further than a click tolerates, so toolbar controls
   keep their clicks undelayed, and a text selection or a scrollbar still wins its own press. A double-click on the

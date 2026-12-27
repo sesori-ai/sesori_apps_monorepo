@@ -15,6 +15,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/widgets/desktop_title_line.dart";
 import "desktop_attention_preference_section.dart";
 import "desktop_general_settings_screen.dart";
 import "desktop_harnesses_settings_screen.dart";
@@ -249,7 +250,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
             ),
             Center(
               child: Padding(
-                padding: const EdgeInsets.all(PregoSpacing.lg),
+                padding: _windowMargins(windowHeight: MediaQuery.sizeOf(context).height),
                 // Solid in the first frames and gone in the last ones, so the page behind
                 // never reads through it.
                 child: FadeTransition(
@@ -264,7 +265,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                     scale: settle ?? kAlwaysCompleteAnimation,
                     child: SizedBox(
                       width: 780,
-                      height: 724,
+                      height: _windowHeight,
                       child: Material(
                         key: const Key("desktop-settings-modal"),
                         color: colors.bgSecondary,
@@ -455,6 +456,22 @@ IconData _tabIcon({required DesktopSettingsTab tab}) => switch (tab) {
   DesktopSettingsTab.notifications => TablerRegular.bell,
   DesktopSettingsTab.account => TablerRegular.user,
 };
+
+const double _windowHeight = 724;
+
+/// What the settings window keeps clear around it. On macOS it starts below the
+/// traffic lights, still centred when the space below allows it.
+EdgeInsetsDirectional _windowMargins({required double windowHeight}) {
+  final top = defaultTargetPlatform == TargetPlatform.macOS
+      ? DesktopTitleLineInset.trafficLightsBottom + PregoSpacing.md
+      : PregoSpacing.lg;
+  return EdgeInsetsDirectional.fromSTEB(
+    PregoSpacing.lg,
+    top,
+    PregoSpacing.lg,
+    (windowHeight - _windowHeight - top).clamp(PregoSpacing.lg, top),
+  );
+}
 
 /// How far the window's close button sits from the page's top and end edges.
 const double _closeInset = PregoSpacing.md;

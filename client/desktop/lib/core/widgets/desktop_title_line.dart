@@ -23,6 +23,9 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
   /// places them, so what shares their line follows this.
   static const double titleLineCentre = 26;
 
+  /// Where the traffic lights end, down from the window's top: they are 14 high.
+  static const double trafficLightsBottom = titleLineCentre + 7;
+
   /// The gap between the title line's controls, and after the last one.
   static const double _gap = PregoSpacing.xs;
 
