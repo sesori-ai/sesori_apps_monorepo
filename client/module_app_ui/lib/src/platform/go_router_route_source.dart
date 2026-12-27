@@ -1,4 +1,4 @@
-import "package:flutter/foundation.dart";
+import "package:flutter/widgets.dart";
 import "package:go_router/go_router.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -25,6 +25,23 @@ class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) i
 
   @override
   String? get currentLocation => _currentLocation(_routerDelegate.currentConfiguration);
+
+  @override
+  bool get isRouteCovered => [
+    _routerDelegate.navigatorKey,
+    if (_routerDelegate.currentConfiguration.matches.lastOrNull case ShellRouteMatch(:final navigatorKey)) navigatorKey,
+  ].any(_showsPageOutsideRouter);
+
+  /// The router builds its own routes from a [Page]; sheets and dialogs have none.
+  static bool _showsPageOutsideRouter(GlobalKey<NavigatorState> navigatorKey) {
+    var isOutside = false;
+    // Only looks at the top route: true at once pops nothing.
+    navigatorKey.currentState?.popUntil((route) {
+      isOutside = route.settings is! Page;
+      return true;
+    });
+    return isOutside;
+  }
 
   Future<void> dispose() async {
     _routerDelegate.removeListener(_onRouteChanged);

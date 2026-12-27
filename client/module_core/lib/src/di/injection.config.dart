@@ -720,15 +720,6 @@ extension GetItInjectableX on _i174.GetIt {
         api: gh<_i649.AnalyticsReleaseCutoffApi>(),
       ),
     );
-    gh.lazySingleton<_i101.ForegroundNotificationDispatcher>(
-      () => _i101.ForegroundNotificationDispatcher(
-        notificationPreferencesService:
-            gh<_i906.NotificationPreferencesService>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i733.FounderCallRepository>(
       () => _i733.FounderCallRepository(
         configApi: gh<_i298.FounderCallConfigApi>(),
@@ -920,6 +911,18 @@ extension GetItInjectableX on _i174.GetIt {
         repository: gh<_i274.AnalyticsRepository>(),
         attributionRepository: gh<_i993.AttributionRepository>(),
       ),
+    );
+    gh.lazySingleton<_i101.ForegroundNotificationDispatcher>(
+      () => _i101.ForegroundNotificationDispatcher(
+        notificationPreferencesService:
+            gh<_i906.NotificationPreferencesService>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        routeSource: gh<_i366.RouteSource>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i492.AttributionService>(
       () => _i492.AttributionService(

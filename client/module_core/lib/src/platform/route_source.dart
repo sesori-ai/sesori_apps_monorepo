@@ -20,6 +20,10 @@ abstract interface class RouteSource() {
   /// that: `readOnly` alone separates the editable session detail from the
   /// read-only one. Null before the router resolves its first configuration.
   String? get currentLocation;
+
+  /// Whether a sheet, a dialog or another page the router does not know lies
+  /// over the topmost route, which [currentLocation] keeps naming meanwhile.
+  bool get isRouteCovered;
 }
 
 extension RouteSourceX on RouteSource {

@@ -2,31 +2,55 @@ import "dart:async";
 
 import "package:meta/meta.dart";
 import "package:mocktail/mocktail.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/foundation/models/notification_permission.dart";
+import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/platform/local_notification_client.dart";
 import "package:sesori_dart_core/src/platform/notification_open_request.dart";
 import "package:sesori_dart_core/src/platform/push_messaging_source.dart";
 import "package:sesori_dart_core/src/platform/push_notification_message.dart";
+import "package:sesori_dart_core/src/platform/route_source.dart";
 import "package:sesori_dart_core/src/services/foreground_notification_dispatcher.dart";
 import "package:sesori_dart_core/src/services/notification_preferences_service.dart";
+import "package:sesori_dart_core/src/testing/test_helpers.dart" show FakeLifecycleSource, MockConnectionService;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+const _config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: "here");
 
 void main() {
   group("ForegroundNotificationDispatcher", () {
     late FakeNotificationPreferencesService preferencesService;
     late RecordingLocalNotificationClient localNotificationClient;
     late FakePushMessagingSource pushMessagingSource;
+    late _MockRouteSource routeSource;
+    late FakeLifecycleSource lifecycleSource;
+    late MockConnectionService connectionService;
     late ForegroundNotificationDispatcher dispatcher;
 
     setUp(() {
       preferencesService = FakeNotificationPreferencesService();
       localNotificationClient = RecordingLocalNotificationClient();
       pushMessagingSource = FakePushMessagingSource();
+      routeSource = _MockRouteSource();
+      when(() => routeSource.currentLocation).thenReturn("/sessions/project-1/session-1");
+      when(() => routeSource.isRouteCovered).thenReturn(false);
+      lifecycleSource = FakeLifecycleSource();
+      connectionService = MockConnectionService();
+      when(() => connectionService.currentStatus).thenReturn(
+        const ConnectionStatus.connected(
+          config: _config,
+          health: HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false),
+        ),
+      );
       dispatcher = ForegroundNotificationDispatcher(
         notificationPreferencesService: preferencesService,
         localNotificationClient: localNotificationClient,
         pushMessagingSource: pushMessagingSource,
+        routeSource: routeSource,
+        lifecycleSource: lifecycleSource,
+        connectionService: connectionService,
       );
     });
 
@@ -34,7 +58,20 @@ void main() {
       await dispatcher.dispose();
       await pushMessagingSource.dispose();
       await localNotificationClient.dispose();
+      await lifecycleSource.dispose();
     });
+
+    Future<void> push({required Map<String, dynamic> data}) async {
+      await dispatcher.start();
+      pushMessagingSource.emitForegroundMessage(
+        PushNotificationMessage(
+          data: {"category": "ai_interaction", ...data},
+          title: "Weekly planning",
+          body: "Which day works best?",
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+    }
 
     test("foreground messages dispatch local notifications through preferences", () async {
       preferencesService.enabledCategories[NotificationCategory.aiInteraction] = true;
@@ -136,6 +173,48 @@ void main() {
       ]);
     });
 
+    group("a push for the page on screen", () {
+      for (final (name, location, ids, shown) in [
+        ("the open session", "/sessions/project-1/session-1?sessionTitle=Plan", _sessionIds, false),
+        ("another session", "/sessions/project-1/session-2", _sessionIds, true),
+        ("a session shown read-only", "/sessions/project-1/session-1?readOnly=true", _sessionIds, true),
+        ("the open agent", "/sesori/agents/agent-1?name=Rowan", _agentIds, false),
+        ("another agent", "/sesori/agents/agent-2", _agentIds, true),
+        ("Sesori itself on the home", "/sesori", const <String, dynamic>{}, true),
+      ]) {
+        test("$name is ${shown ? "shown" : "not shown"}", () async {
+          when(() => routeSource.currentLocation).thenReturn(location);
+          await push(data: {...ids, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, hasLength(shown ? 1 : 0));
+        });
+      }
+
+      test("shows under a sheet or dialog", () async {
+        when(() => routeSource.isRouteCovered).thenReturn(true);
+        await push(data: {..._sessionIds, "bridgeId": "here"});
+        expect(localNotificationClient.shownNotifications, hasLength(1));
+      });
+
+      test("shows while the app is not in focus", () async {
+        lifecycleSource.emitState(LifecycleState.inactive);
+        await push(data: {..._sessionIds, "bridgeId": "here"});
+        expect(localNotificationClient.shownNotifications, hasLength(1));
+      });
+
+      test("shows without a live connection, as the page gets no updates", () async {
+        when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.connectionLost(config: _config));
+        await push(data: {..._sessionIds, "bridgeId": "here"});
+        expect(localNotificationClient.shownNotifications, hasLength(1));
+      });
+
+      for (final bridgeId in ["elsewhere", null]) {
+        test("shows when it names computer $bridgeId", () async {
+          await push(data: {..._sessionIds, "bridgeId": ?bridgeId});
+          expect(localNotificationClient.shownNotifications, hasLength(1));
+        });
+      }
+    });
+
     test("disabled category suppresses local notification", () async {
       preferencesService.enabledCategories[NotificationCategory.aiInteraction] = false;
       await dispatcher.start();
@@ -158,6 +237,11 @@ void main() {
     });
   });
 }
+
+const _sessionIds = <String, dynamic>{"projectId": "project-1", "sessionId": "session-1"};
+const _agentIds = <String, dynamic>{"agentId": "agent-1"};
+
+class _MockRouteSource() extends Mock implements RouteSource;
 
 class FakeNotificationPreferencesService() extends Mock implements NotificationPreferencesService {
   final Map<NotificationCategory, bool> enabledCategories = <NotificationCategory, bool>{};

@@ -18,6 +18,9 @@ class _EmptyRouteSource() implements RouteSource {
   @override
   String? get currentLocation => null;
 
+  @override
+  bool get isRouteCovered => false;
+
   Future<void> dispose() => _route.close();
 }
 
