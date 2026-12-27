@@ -380,6 +380,25 @@ def exercise(*, inputs: Path, probes: Path, output: Path, desktop: Desktop, arch
                 log.close()
 
 
+def logout_diagnostics(*, pid: int, env: dict[str, str]) -> str:
+    """Describe what is still running, and what the session manager waits for, after a logout that did not finish."""
+    manager = ["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager",
+               "org.gnome.SessionManager"]
+    sections = []
+    for arguments in (
+            ["ps", "-L", "-p", str(pid), "-o", "pid,ppid,tid,stat,wchan:32,etimes,comm"],
+            ["ps", "-u", str(os.getuid()), "-o", "pid,ppid,stat,wchan:32,etimes,args"],
+            ["loginctl", "list-sessions", "--no-legend"],
+            [*manager, "GetInhibitors"],
+            [*manager, "GetClients"],
+            ["journalctl", "--user", "-b", "--no-pager", "-o", "short-precise", "-n", "300"],
+            ["sudo", "journalctl", "-b", "--no-pager", "-o", "short-precise", "-n", "200", "-u", "gdm", "-u", "systemd-logind"],
+    ):
+        result = subprocess.run(arguments, env=env, capture_output=True, text=True, timeout=30)
+        sections.append(f"$ {' '.join(arguments)}\n{result.stdout}{result.stderr}")
+    return "\n".join(sections)
+
+
 def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) -> None:
     """Boot the installed signed app through a real display-manager login of the runner user."""
     require(platform.system() == "Linux" and os.environ.get("GITHUB_ACTIONS") == "true",
@@ -478,7 +497,13 @@ def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) ->
     else:
         run(arguments=["busctl", "--user", "call", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logout"],
             env=env)
-    wait_for(description="application exit at logout", check=lambda: not Path(f"/proc/{pid}").exists())
+    try:
+        wait_for(description="application exit at logout", check=lambda: not Path(f"/proc/{pid}").exists())
+    except TimeoutError:
+        diagnostics = logout_diagnostics(pid=pid, env=env)
+        (output / "logout-timeout.log").write_text(diagnostics)
+        print(diagnostics, flush=True)
+        raise
     leftovers = subprocess.run(["pgrep", "-f", "^/opt/sesori-desktop/"], capture_output=True, text=True, timeout=10)
     require(leftovers.returncode == 1, f"Sesori processes remain after logout: {leftovers.stdout}")
     run(arguments=["sudo", "apt-get", "remove", "--yes", "sesori-desktop"], timeout=120)
