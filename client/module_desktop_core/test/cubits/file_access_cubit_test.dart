@@ -38,21 +38,24 @@ void main() {
     focus.add(WindowHostState.unfocused);
     focus.add(WindowHostState.focused);
     await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.status, FileAccessStatus.denied);
+    expect(cubit.state, FileAccessState.dismissed);
     expect(cubit.state.showPrompt, isFalse);
     verify(permission.check).called(2);
     verify(permission.openSystemSettings).called(1);
   });
 
-  for (final next in [FileAccessStatus.granted, FileAccessStatus.unknown, FileAccessStatus.unsupported]) {
+  for (final (next, state) in [
+    (FileAccessStatus.granted, FileAccessState.justGranted),
+    (FileAccessStatus.unknown, FileAccessState.unknown),
+    (FileAccessStatus.unsupported, FileAccessState.unsupported),
+  ]) {
     test("focus refresh to $next hides the prompt", () async {
       await Future<void>.delayed(Duration.zero);
       status = next;
       focus.add(WindowHostState.focused);
       await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.status, next);
+      expect(cubit.state, state);
       expect(cubit.state.showPrompt, isFalse);
-      expect(cubit.state.justGranted, next == FileAccessStatus.granted);
     });
   }
 
@@ -65,14 +68,14 @@ void main() {
       status = FileAccessStatus.granted;
       focus.add(WindowHostState.focused);
       async.flushMicrotasks();
-      expect(cubit.state.justGranted, isTrue);
+      expect(cubit.state, FileAccessState.justGranted);
       expect(cubit.state.showsSetup, isTrue);
 
       // Coming back to the app in that moment does not hold it longer.
       async.elapse(const Duration(seconds: 1));
       focus.add(WindowHostState.focused);
       async.elapse(FileAccessCubit.grantedHold - const Duration(seconds: 1));
-      expect(cubit.state.justGranted, isFalse);
+      expect(cubit.state, FileAccessState.granted);
       expect(cubit.state.showsSetup, isFalse);
       unawaited(cubit.close());
       async.flushMicrotasks();
@@ -93,7 +96,7 @@ void main() {
           });
           unawaited(cubit.openSystemSettingsAndWait());
           async.flushMicrotasks();
-          expect(cubit.state.waiting, isTrue);
+          expect(cubit.state, FileAccessState.waiting);
           verify(permission.openSystemSettings).called(1);
           body(async, cubit, () => checks);
           unawaited(cubit.close());
@@ -106,12 +109,11 @@ void main() {
         focus.add(WindowHostState.unfocused);
         async.elapse(FileAccessCubit.waitingCheckInterval * 3);
         expect(checks(), 3);
-        expect(cubit.state.waiting, isTrue);
+        expect(cubit.state, FileAccessState.waiting);
 
         status = FileAccessStatus.granted;
         async.elapse(FileAccessCubit.waitingCheckInterval);
-        expect(cubit.state.waiting, isFalse);
-        expect(cubit.state.justGranted, isTrue);
+        expect(cubit.state, FileAccessState.justGranted);
         expect(async.periodicTimerCount, 0);
 
         async.elapse(FileAccessCubit.grantedHold);
@@ -149,7 +151,7 @@ void main() {
       waiting((async, cubit, checks) {
         async.elapse(FileAccessCubit.waitingCheckInterval);
         expect(checks(), 1);
-        expect(cubit.state.waiting, isTrue);
+        expect(cubit.state, FileAccessState.waiting);
       });
     });
 
@@ -158,7 +160,7 @@ void main() {
         final cubit = FileAccessCubit(permission: permission, windowHost: window);
         unawaited(cubit.openSystemSettings());
         async.elapse(const Duration(minutes: 1));
-        expect(cubit.state.waiting, isFalse);
+        expect(cubit.state, FileAccessState.denied);
         expect(async.periodicTimerCount, 0);
         unawaited(cubit.close());
         async.flushMicrotasks();
@@ -171,7 +173,7 @@ void main() {
     status = FileAccessStatus.granted;
     cubit = FileAccessCubit(permission: permission, windowHost: window);
     await Future<void>.delayed(Duration.zero);
-    expect(cubit.state.justGranted, isFalse);
+    expect(cubit.state, FileAccessState.granted);
     expect(cubit.state.showsSetup, isFalse);
   });
 
@@ -181,10 +183,19 @@ void main() {
       status = next;
       cubit = FileAccessCubit(permission: permission, windowHost: window);
       await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.justGranted, isFalse);
       expect(cubit.state.showsSetup, isFalse);
     });
   }
+
+  test("a denial put away stays away after access could not be read for a while", () async {
+    await Future<void>.delayed(Duration.zero);
+    cubit.dismiss();
+    status = FileAccessStatus.unknown;
+    await cubit.refresh();
+    status = FileAccessStatus.denied;
+    await cubit.refresh();
+    expect(cubit.state, FileAccessState.dismissed);
+  });
 
   test("a denial put away keeps the setup away after a later grant", () async {
     await Future<void>.delayed(Duration.zero);
@@ -204,7 +215,7 @@ void main() {
     await cubit.refresh();
     older.complete(FileAccessStatus.denied);
     await pending;
-    expect(cubit.state.status, FileAccessStatus.granted);
+    expect(cubit.state, FileAccessState.justGranted);
   });
 
   test("closed owner unsubscribes and ignores in-flight completion", () async {
@@ -216,15 +227,15 @@ void main() {
     pending.complete(FileAccessStatus.granted);
     await refresh;
     expect(focus.hasListener, isFalse);
-    expect(cubit.state.status, FileAccessStatus.denied);
+    expect(cubit.state, FileAccessState.denied);
   });
 
-  test("probe failure remains unknown; settings failure leaves the prompt usable", () async {
+  test("a failed probe and a failed settings launch leave it unknown", () async {
     when(permission.check).thenThrow(StateError("probe"));
     await cubit.refresh();
-    expect(cubit.state.status, FileAccessStatus.unknown);
+    expect(cubit.state, FileAccessState.unknown);
     when(permission.openSystemSettings).thenThrow(StateError("launcher"));
     await cubit.openSystemSettings();
-    expect(cubit.state.dismissed, isFalse);
+    expect(cubit.state, FileAccessState.unknown);
   });
 }

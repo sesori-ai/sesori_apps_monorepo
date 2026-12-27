@@ -21,16 +21,9 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
   Timer? _waitingChecks;
   Timer? _grantedHold;
   int _checkGeneration = 0;
+  bool _dismissed = false;
 
-  this
-    : super(
-        const FileAccessState(
-          status: FileAccessStatus.unknown,
-          dismissed: false,
-          waiting: false,
-          justGranted: false,
-        ),
-      ) {
+  this : super(FileAccessState.unknown) {
     _subscription = windowHost.states.listen((event) {
       if (event == WindowHostState.focused) unawaited(refresh());
     });
@@ -47,24 +40,30 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
       status = FileAccessStatus.unknown;
     }
     if (isClosed || generation != _checkGeneration) return;
-    final turnedOn = status == FileAccessStatus.granted && state.status == FileAccessStatus.denied;
-    if (status != FileAccessStatus.denied) _waitingChecks?.cancel();
-    emit(
-      state.copyWith(
-        status: status,
-        waiting: state.waiting && status == FileAccessStatus.denied,
-        justGranted: status == FileAccessStatus.granted && (turnedOn || state.justGranted),
-      ),
-    );
-    if (turnedOn) {
+    final previous = state;
+    final next = switch (status) {
+      FileAccessStatus.unknown => FileAccessState.unknown,
+      FileAccessStatus.unsupported => FileAccessState.unsupported,
+      FileAccessStatus.denied when _dismissed => FileAccessState.dismissed,
+      FileAccessStatus.denied when previous == FileAccessState.waiting => FileAccessState.waiting,
+      FileAccessStatus.denied => FileAccessState.denied,
+      FileAccessStatus.granted when previous.showsSetup => FileAccessState.justGranted,
+      FileAccessStatus.granted => FileAccessState.granted,
+    };
+    if (next != FileAccessState.waiting) _waitingChecks?.cancel();
+    emit(next);
+    if (next == FileAccessState.justGranted && previous != FileAccessState.justGranted) {
       _grantedHold?.cancel();
-      _grantedHold = Timer(grantedHold, () => emit(state.copyWith(justGranted: false)));
+      _grantedHold = Timer(grantedHold, () {
+        if (state == FileAccessState.justGranted) emit(FileAccessState.granted);
+      });
     }
   }
 
   void dismiss() {
     _waitingChecks?.cancel();
-    emit(state.copyWith(dismissed: true, waiting: false));
+    _dismissed = true;
+    if (state.showPrompt) emit(FileAccessState.dismissed);
   }
 
   /// Opens System Settings from the first setup's screen, which then waits for
@@ -75,14 +74,14 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
     // app that its access changed, and the setup has to move on while System
     // Settings, not Sesori, has the focus.
     _waitingChecks = Timer.periodic(waitingCheckInterval, (_) => unawaited(refresh()));
-    emit(state.copyWith(waiting: true));
+    emit(FileAccessState.waiting);
     await openSystemSettings();
   }
 
   /// Ends the wait once the screen that shows it is gone.
   void stopWaiting() {
     _waitingChecks?.cancel();
-    if (!isClosed && state.waiting) emit(state.copyWith(waiting: false));
+    if (!isClosed && state == FileAccessState.waiting) emit(FileAccessState.denied);
   }
 
   Future<void> openSystemSettings() async {

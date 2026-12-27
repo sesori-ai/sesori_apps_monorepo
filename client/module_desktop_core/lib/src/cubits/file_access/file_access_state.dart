@@ -1,33 +1,34 @@
-import "package:freezed_annotation/freezed_annotation.dart";
+/// Full Disk Access on this computer, and how far the user is with turning it on.
+enum FileAccessState() {
+  /// Not checked yet, or the check failed.
+  unknown,
 
-import "../../foundation/platform/file_access_permission.dart";
+  /// This platform has no such permission.
+  unsupported,
 
-part "file_access_state.freezed.dart";
+  /// Access is off, and nothing came of asking for it yet.
+  denied,
 
-@Freezed()
-sealed class const FileAccessState._() with _$FileAccessState {
-  const factory({
-    required FileAccessStatus status,
-    required bool dismissed,
+  /// Access is off, and the first setup waits for it: the user went to System
+  /// Settings from its screen, which moves on by itself once access is on.
+  waiting,
 
-    /// Whether the user went to System Settings from the first setup's screen,
-    /// which now waits for access and moves on by itself once it is on.
-    required bool waiting,
+  /// Access is off, and the user picked Not now.
+  dismissed,
 
-    /// Whether access just turned on after a denial, so the first setup says so
-    /// for a moment before it moves on. Access that was always on never sets it.
-    required bool justGranted,
-  }) = _FileAccessState;
+  /// Access just turned on, which the first setup says for a moment before it
+  /// moves on. Access that was always on never passes through this.
+  justGranted,
 
-  bool get showPrompt => status == FileAccessStatus.denied && !dismissed;
+  /// Access is on.
+  granted;
+
+  bool get showPrompt => switch (this) {
+    denied || waiting => true,
+    unknown || unsupported || dismissed || justGranted || granted => false,
+  };
 
   /// Whether the first run's Full Disk Access screen stands before the picker:
-  /// asking while access is denied, or saying for a moment that it is on.
-  bool get showsSetup =>
-      !dismissed &&
-      switch (status) {
-        FileAccessStatus.denied => true,
-        FileAccessStatus.granted => justGranted,
-        FileAccessStatus.unknown || FileAccessStatus.unsupported => false,
-      };
+  /// asking while access is off, or saying for a moment that it is on.
+  bool get showsSetup => showPrompt || this == justGranted;
 }

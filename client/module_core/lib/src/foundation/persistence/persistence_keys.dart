@@ -31,8 +31,8 @@ enum StringPreferenceKey({@override required final String storageKey}) implement
 enum BoolPreferenceKey({@override required final String storageKey}) implements BoolPersistenceKey {
   hasRegisteredBridges(storageKey: "has_registered_bridges"),
 
-  /// Whether this install was signed out and has not reached Sesori's chat since.
-  sesoriSetupUnconfirmed(storageKey: "sesori_setup_unconfirmed_v1"),
+  /// Whether Sesori's chat has opened on this install.
+  sesoriChatOpened(storageKey: "sesori_chat_opened_v1"),
   dedicatedWorktree(storageKey: "new_session_dedicated_worktree_v1"),
 
   /// The developer switch for the Omnio voice test.

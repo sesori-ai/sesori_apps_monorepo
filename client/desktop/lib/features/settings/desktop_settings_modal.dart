@@ -831,15 +831,17 @@ class const _DesktopBridgeSettingsPage({
                   title: loc.desktopSettingsThisComputer,
                   child: PregoGroupedRows(
                     children: [
-                      if (access.state.status != FileAccessStatus.unsupported)
+                      if (access.state != FileAccessState.unsupported)
                         PregoGroupedRow(
                           iconDot: null,
                           icon: TablerRegular.shield,
                           title: Text(loc.desktopFileAccessTitle),
-                          subtitle: Text(switch (access.state.status) {
-                            FileAccessStatus.granted => loc.desktopFileAccessGranted,
-                            FileAccessStatus.denied => loc.desktopFileAccessDenied,
-                            FileAccessStatus.unknown || FileAccessStatus.unsupported => loc.desktopFileAccessUnknown,
+                          subtitle: Text(switch (access.state) {
+                            FileAccessState.justGranted || FileAccessState.granted => loc.desktopFileAccessGranted,
+                            FileAccessState.denied ||
+                            FileAccessState.waiting ||
+                            FileAccessState.dismissed => loc.desktopFileAccessDenied,
+                            FileAccessState.unknown || FileAccessState.unsupported => loc.desktopFileAccessUnknown,
                           }),
                           trailing: Tooltip(
                             message: loc.desktopFileAccessOpenSettings,

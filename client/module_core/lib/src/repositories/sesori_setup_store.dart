@@ -1,71 +1,35 @@
-import "dart:async";
-
 import "package:injectable/injectable.dart";
-import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_persistence/sesori_persistence.dart";
 
 import "../foundation/persistence/persistence_keys.dart";
 import "../logging/logging.dart";
 
-/// Remembers that this install was signed out and has not reached Sesori's
-/// chat since, so the first setup may still be ahead. Until the computer
-/// answers, the home then waits on a neutral page instead of the chat's
-/// placeholder, which a new user should never see.
-///
-/// The mark is stored, as macOS quits and reopens the app in the middle of the
-/// first setup when Full Disk Access turns on. An install without the mark,
-/// such as one that was signed in all along, opens on the chat.
+/// Remembers that Sesori's chat has opened on this install. Until it has, the
+/// first setup may still be ahead, so the home waits for the computer on a
+/// neutral page instead of the chat's placeholder, which a new user should
+/// never see.
 @lazySingleton
-class SesoriSetupStore({
-  required final PersisterRepository _persister,
-  required final AuthSession _authSession,
-}) {
-  late final StreamSubscription<AuthState> _authSubscription;
-  bool _unconfirmed = false;
+class SesoriSetupStore({required final PersisterRepository _persister}) {
+  bool _chatOpened = false;
 
-  this {
-    _authSubscription = _authSession.authStateStream
-        .where((state) => state is AuthUnauthenticated)
-        .listen((_) => unawaited(_mark()));
-  }
+  bool get hasChatOpened => _chatOpened;
 
-  /// Whether Sesori's first setup may still be ahead.
-  bool get isUnconfirmed => _unconfirmed;
-
-  /// Reads the mark at launch, and sets it when nobody is signed in.
+  /// Reads the mark, once at launch and before the home shows.
   Future<void> load() async {
     try {
-      if (await _persister.readBool(key: BoolPreferenceKey.sesoriSetupUnconfirmed) ?? false) {
-        _unconfirmed = true;
-      } else if (!await _authSession.hasLocallyValidSession()) {
-        await _mark();
-      }
+      _chatOpened = await _persister.readBool(key: BoolPreferenceKey.sesoriChatOpened) ?? false;
     } on Object catch (error, stackTrace) {
-      loge("Failed to read whether Sesori's setup is unconfirmed", error, stackTrace);
+      loge("Failed to read whether Sesori's chat has opened", error, stackTrace);
     }
   }
 
-  /// Sesori's chat opened, so the setup is behind this install.
-  Future<void> confirm() async {
-    if (!_unconfirmed) return;
-    _unconfirmed = false;
+  Future<void> markChatOpened() async {
+    if (_chatOpened) return;
+    _chatOpened = true;
     try {
-      await _persister.deleteBool(key: BoolPreferenceKey.sesoriSetupUnconfirmed);
+      await _persister.writeBool(key: BoolPreferenceKey.sesoriChatOpened, value: true);
     } on Object catch (error, stackTrace) {
-      loge("Failed to clear the unconfirmed Sesori setup", error, stackTrace);
+      loge("Failed to store that Sesori's chat has opened", error, stackTrace);
     }
   }
-
-  Future<void> _mark() async {
-    if (_unconfirmed) return;
-    _unconfirmed = true;
-    try {
-      await _persister.writeBool(key: BoolPreferenceKey.sesoriSetupUnconfirmed, value: true);
-    } on Object catch (error, stackTrace) {
-      loge("Failed to store the unconfirmed Sesori setup", error, stackTrace);
-    }
-  }
-
-  @disposeMethod
-  Future<void> dispose() => _authSubscription.cancel();
 }

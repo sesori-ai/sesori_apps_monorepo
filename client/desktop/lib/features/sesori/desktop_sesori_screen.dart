@@ -236,7 +236,7 @@ class const DesktopSesoriView({
     final pendingReason = checksSetup ? null : pendingReasonOf(surface: surface);
     final showsFileAccessSetup = context.select((FileAccessCubit cubit) => cubit.state.showsSetup);
     final fileAccessGranted = context.select(
-      (FileAccessCubit cubit) => cubit.state.status == FileAccessStatus.granted,
+      (FileAccessCubit cubit) => cubit.state == FileAccessState.justGranted || cubit.state == FileAccessState.granted,
     );
     final viewsThisComputer = context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsThisComputer);
     // New profile reads the page's state when tapped, not when its menu
@@ -328,7 +328,7 @@ class const DesktopSesoriView({
         DesktopFileAccessSetupView(
           key: Key(fileAccessGranted ? "desktop-file-access-setup-granted" : "desktop-file-access-setup"),
           granted: fileAccessGranted,
-          waiting: context.select((FileAccessCubit cubit) => cubit.state.waiting),
+          waiting: context.select((FileAccessCubit cubit) => cubit.state == FileAccessState.waiting),
           onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettingsAndWait()),
           // Puts the screen away for this run, the docked card with it.
           onNotNow: context.read<FileAccessCubit>().dismiss,

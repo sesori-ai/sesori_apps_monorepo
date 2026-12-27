@@ -481,13 +481,6 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i395.SesoriSetupStore>(
-      () => _i395.SesoriSetupStore(
-        persister: gh<_i903.PersisterRepository>(),
-        authSession: gh<_i442.AuthSession>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i736.OnDeviceSpeechApi>(
       () => _i736.OnDeviceSpeechApi(source: gh<_i598.OnDeviceSpeechSource>()),
     );
@@ -587,6 +580,9 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i453.SesoriOpeningRepository(
         persister: gh<_i903.PersisterRepository>(),
       ),
+    );
+    gh.lazySingleton<_i395.SesoriSetupStore>(
+      () => _i395.SesoriSetupStore(persister: gh<_i903.PersisterRepository>()),
     );
     gh.lazySingleton<_i507.InstalledAppBuildRepository>(
       () => _i507.InstalledAppBuildRepository(

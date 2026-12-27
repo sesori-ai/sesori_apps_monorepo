@@ -125,7 +125,7 @@ Future<void> _startSesoriApp() {
       _configureFirebaseSdk(
         supportsCrashlytics: firebaseEnabled,
       );
-      unawaited(getIt<SesoriSetupStore>().load());
+      await getIt<SesoriSetupStore>().load();
       return analyticsBootstrap;
     },
     prepareSingularAttributionFn: _prepareSingularAttribution,

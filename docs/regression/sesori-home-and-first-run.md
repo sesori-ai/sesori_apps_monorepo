@@ -37,11 +37,12 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   states over the placeholder.
 - While Sesori's first setup may still be ahead, that wait shows only the app's plain spinner instead: no chat
   placeholder, panel, panel toggle or docked Full Disk Access card, so a new user goes from sign-in to the setup without
-  seeing the chat. It applies from a signed-out launch or a sign-out until Sesori's chat first opens on this install,
-  relaunches included (`SesoriSetupStore`); an install signed in all along never sees it. On the desktop it also covers
-  this computer's own bridge starting, with the slow-start line under the spinner after 10 s; a start that fails or
-  stops shows the usual recovery. On the phone the computer switcher and Settings stay above it. An offline computer,
-  a failed load and the connect checklist show as usual.
+  seeing the chat. It applies until Sesori's chat first opens on this install, signed in or not, so an install
+  updated from 1.x is covered too; from then on it never shows again, not even after a sign-out (`SesoriSetupStore`).
+  On the desktop it also covers this computer's own bridge starting, with the slow-start line under the spinner after
+  10 s; a start that fails or stops shows the usual recovery. On the phone the computer switcher and Settings stay
+  above it. An offline computer, a failed load and the connect checklist show as usual, and with no connection at all
+  the chat's placeholder comes back under the connection banner.
 - A registered computer that is offline shows in the same chat shape: the rows fade out and a centred status names the
   computer ("<name> is offline", last seen when known) with "Sesori's chat picks up here once it's back.", Try again
   (reconnects; spins and takes no second tap while it runs) and How to start it, a sheet with the start instructions,

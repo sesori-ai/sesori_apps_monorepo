@@ -197,12 +197,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(
-        status: FileAccessStatus.unsupported,
-        dismissed: false,
-        waiting: false,
-        justGranted: false,
-      ),
+      initialState: FileAccessState.unsupported,
     );
     bridgeControl = _MockBridgeControlCubit();
     whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
@@ -500,19 +495,18 @@ void main() {
     final grantedScreen = find.byKey(const Key("desktop-file-access-setup-granted"));
     final picker = find.byType(SesoriFirstRunView);
 
-    /// Full Disk Access as [status], as reported this run.
+    /// Full Disk Access as [access] this run.
     void accessIs({
-      required FileAccessStatus status,
-      required bool dismissed,
+      required FileAccessState access,
       Stream<FileAccessState> changes = const Stream<FileAccessState>.empty(),
     }) => whenListen(
       fileAccess,
       changes,
-      initialState: FileAccessState(status: status, dismissed: dismissed, waiting: false, justGranted: false),
+      initialState: access,
     );
 
     testWidgets("asks nothing on another computer's first run, and asks again back on this Mac", (tester) async {
-      accessIs(status: FileAccessStatus.denied, dismissed: false);
+      accessIs(access: FileAccessState.denied);
       final switches = StreamController<ComputerSwitcherState>();
       addTearDown(switches.close);
       whenListen(
@@ -536,7 +530,7 @@ void main() {
     });
 
     testWidgets("asks nothing while it is not known whether the computer is this Mac", (tester) async {
-      accessIs(status: FileAccessStatus.denied, dismissed: false);
+      accessIs(access: FileAccessState.denied);
       await showFirstRun(
         tester,
         harnesses: [harness(pluginId: "claude", name: "Claude Code", reason: null)],
@@ -549,7 +543,7 @@ void main() {
     testWidgets("asks for Full Disk Access on its own screen before the picker, not in the docked card", (
       tester,
     ) async {
-      accessIs(status: FileAccessStatus.denied, dismissed: false);
+      accessIs(access: FileAccessState.denied);
       when(fileAccess.openSystemSettingsAndWait).thenAnswer((_) async {});
       viewThisComputer();
       await showFirstRun(
@@ -568,7 +562,7 @@ void main() {
     });
 
     testWidgets("Not now leads to the picker and keeps the docked card away", (tester) async {
-      accessIs(status: FileAccessStatus.denied, dismissed: true);
+      accessIs(access: FileAccessState.dismissed);
       viewThisComputer();
       await showFirstRun(
         tester,
@@ -583,7 +577,7 @@ void main() {
     testWidgets("a grant shows the granted state, which leads to the picker without a click", (tester) async {
       final changes = StreamController<FileAccessState>();
       addTearDown(changes.close);
-      accessIs(status: FileAccessStatus.denied, dismissed: false, changes: changes.stream);
+      accessIs(access: FileAccessState.denied, changes: changes.stream);
       viewThisComputer();
       await showFirstRun(
         tester,
@@ -592,7 +586,7 @@ void main() {
       expect(grantedScreen, findsNothing);
 
       changes.add(
-        const FileAccessState(status: FileAccessStatus.granted, dismissed: false, waiting: false, justGranted: true),
+        FileAccessState.justGranted,
       );
       await pumpFrames(tester);
       expect(grantedScreen, findsOneWidget);
@@ -602,12 +596,7 @@ void main() {
       verify(fileAccess.stopWaiting).called(1);
 
       changes.add(
-        const FileAccessState(
-          status: FileAccessStatus.granted,
-          dismissed: false,
-          waiting: false,
-          justGranted: false,
-        ),
+        FileAccessState.granted,
       );
       await pumpFrames(tester);
       expect(grantedScreen, findsNothing);
@@ -617,7 +606,7 @@ void main() {
     testWidgets("a denial that arrives after the picker shows takes the picker's place", (tester) async {
       final changes = StreamController<FileAccessState>();
       addTearDown(changes.close);
-      accessIs(status: FileAccessStatus.unknown, dismissed: false, changes: changes.stream);
+      accessIs(access: FileAccessState.unknown, changes: changes.stream);
       viewThisComputer();
       await showFirstRun(
         tester,
@@ -626,14 +615,14 @@ void main() {
       expect(picker, findsOneWidget);
 
       changes.add(
-        const FileAccessState(status: FileAccessStatus.denied, dismissed: false, waiting: false, justGranted: false),
+        FileAccessState.denied,
       );
       await pumpFrames(tester);
       expect(setupScreen, findsOneWidget);
     });
 
     testWidgets("a pick that is setting up keeps Getting ready when a denial arrives", (tester) async {
-      accessIs(status: FileAccessStatus.denied, dismissed: false);
+      accessIs(access: FileAccessState.denied);
       viewThisComputer();
       whenListen(
         home,
@@ -652,13 +641,13 @@ void main() {
       expect(picker, findsOneWidget);
     });
 
-    for (final (reason, status) in [
-      ("access was granted from the start", FileAccessStatus.granted),
-      ("access can't be read", FileAccessStatus.unknown),
-      ("the platform has no such gate", FileAccessStatus.unsupported),
+    for (final (reason, access) in [
+      ("access was granted from the start", FileAccessState.granted),
+      ("access can't be read", FileAccessState.unknown),
+      ("the platform has no such gate", FileAccessState.unsupported),
     ]) {
       testWidgets("goes straight to the picker when $reason", (tester) async {
-        accessIs(status: status, dismissed: false);
+        accessIs(access: access);
         viewThisComputer();
         await showFirstRun(
           tester,
@@ -766,12 +755,7 @@ void main() {
       whenListen(
         fileAccess,
         const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(
-          status: FileAccessStatus.denied,
-          dismissed: false,
-          waiting: false,
-          justGranted: false,
-        ),
+        initialState: FileAccessState.denied,
       );
       whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading(setupUnconfirmed: true));
       whenListen(projectList, const Stream<ProjectListState>.empty(), initialState: projects);
@@ -1243,12 +1227,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(
-        status: FileAccessStatus.denied,
-        dismissed: false,
-        waiting: false,
-        justGranted: false,
-      ),
+      initialState: FileAccessState.denied,
     );
     await pumpPage(tester);
 
@@ -1263,12 +1242,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(
-        status: FileAccessStatus.denied,
-        dismissed: false,
-        waiting: false,
-        justGranted: false,
-      ),
+      initialState: FileAccessState.denied,
     );
     whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loading(setupUnconfirmed: false));
     await pumpPage(tester, settle: false);
@@ -1284,11 +1258,11 @@ void main() {
   for (final (name, state) in [
     (
       "access is granted",
-      const FileAccessState(status: FileAccessStatus.granted, dismissed: false, waiting: false, justGranted: false),
+      FileAccessState.granted,
     ),
     (
       "the user said not now",
-      const FileAccessState(status: FileAccessStatus.denied, dismissed: true, waiting: false, justGranted: false),
+      FileAccessState.dismissed,
     ),
   ]) {
     testWidgets("leaves the connected chat the whole page once $name", (tester) async {

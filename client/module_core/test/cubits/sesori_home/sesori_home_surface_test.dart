@@ -46,6 +46,14 @@ void main() {
       surface(home: home, projects: _paired),
       const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.offline),
     );
+    // With no connection at all, the list fails and the computer never answers.
+    expect(
+      surface(
+        home: home,
+        projects: const ProjectListState.failed(reason: RemoteFailureReason.unknown),
+      ),
+      const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.connecting),
+    );
   });
 
   test("a paired computer out of reach says so in the chat's placeholder, whatever Sesori last showed", () {

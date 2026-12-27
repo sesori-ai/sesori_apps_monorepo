@@ -24,8 +24,8 @@ enum SesoriChatPendingReason() {
 ///
 /// A paired computer opens on the chat at once: its placeholder stands in,
 /// saying why, until the computer answers. While the first setup may still be
-/// ahead, a neutral page waits for that answer instead. Only setting a computer up, Sesori's
-/// first run and a bridge too old for Sesori take the page instead.
+/// ahead, a neutral page waits for that answer instead. Only setting a computer
+/// up, Sesori's first run and a bridge too old for Sesori take the page instead.
 @Freezed()
 sealed class SesoriHomeSurface with _$SesoriHomeSurface {
   /// The open profile's live chat. It stays while the computer is offline,
@@ -64,7 +64,9 @@ sealed class SesoriHomeSurface with _$SesoriHomeSurface {
       (SesoriHomeChat(:final profile, :final counts), _) => SesoriHomeSurface.chat(profile: profile, counts: counts),
       (_, _Disconnected.neverPaired) => const SesoriHomeSurface.connectSetup(),
       (_, _Disconnected.paired) => const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.offline),
-      (SesoriHomeLoading(setupUnconfirmed: true), null) => const SesoriHomeSurface.checkingSetup(),
+      // A list that failed has no connection to wait on, so the page says so.
+      (SesoriHomeLoading(setupUnconfirmed: true), null) when projects is! ProjectListFailed =>
+        const SesoriHomeSurface.checkingSetup(),
       (SesoriHomeLoading(), null) => const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.connecting),
       (SesoriHomeLoadFailed(), null) => const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.loadFailed),
       (SesoriHomeFirstRun(:final eligibleHarnesses, :final setup), null) => SesoriHomeSurface.firstRun(

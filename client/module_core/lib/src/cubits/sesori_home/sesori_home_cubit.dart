@@ -32,10 +32,10 @@ class SesoriHomeCubit({
         _toHomeState(
           computer: _profileService.computer.value,
           previous: null,
-          setupUnconfirmed: _setupStore.isUnconfirmed,
+          setupUnconfirmed: !_setupStore.hasChatOpened,
         ),
       ) {
-    if (state is SesoriHomeChat) unawaited(_setupStore.confirm());
+    if (state is SesoriHomeChat) unawaited(_setupStore.markChatOpened());
     _computerSubscription = _profileService.computer.skip(1).listen(_onComputer);
     _countsSubscription = _inboxRepository.countChanges.listen(_applyCounts);
     // Count changes sent while the app was away are not replayed.
@@ -81,11 +81,11 @@ class SesoriHomeCubit({
 
   void _onComputer(SesoriComputerState computer) {
     final previous = state;
-    if (computer is SesoriComputerReady) unawaited(_setupStore.confirm());
+    if (computer is SesoriComputerReady) unawaited(_setupStore.markChatOpened());
     final next = _toHomeState(
       computer: computer,
       previous: previous,
-      setupUnconfirmed: _setupStore.isUnconfirmed,
+      setupUnconfirmed: !_setupStore.hasChatOpened,
     );
     emit(next);
     final opensProfile = switch ((previous, next)) {
