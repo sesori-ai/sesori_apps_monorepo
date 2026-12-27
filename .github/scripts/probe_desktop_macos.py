@@ -18,6 +18,17 @@ WINDOW_WAIT_SECONDS = 45.0
 WINDOW_POLL_INTERVAL_SECONDS = 2.0
 
 
+def remove_app(app: Path) -> None:
+    # Something can still add a file to a just-closed app while it is deleted ("Directory not empty").
+    for _ in range(2):
+        try:
+            return shutil.rmtree(app)
+        except OSError as error:
+            print(f"Retrying the removal of {app}: {error}")
+            time.sleep(2)
+    shutil.rmtree(app)
+
+
 def probe_platform_fixture(*, fixture: Path, output: Path) -> None:
     # No account, bridge or session services run in this separate test entrypoint.
     for phase in ("write", "read"):
@@ -130,7 +141,7 @@ def probe(*, app: Path, fixture: Path | None, output: Path) -> None:
                         process.wait()
     finally:
         for destination in installed:
-            shutil.rmtree(destination)
+            remove_app(destination)
     print("PASS owned installed-app copies removed; no local user bridge or desktop was touched")
 
 
