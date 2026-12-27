@@ -193,6 +193,10 @@ class const PregoTopNavigation({
     final actions = this.actions;
     return NavigationToolbar(
       centerMiddle: true,
+      // The middle carries its own gap to the side widgets: a centred title
+      // whose edge falls inside middleSpacing is not moved by NavigationToolbar,
+      // so it would touch the button beside it.
+      middleSpacing: 0,
       // NavigationToolbar stretches its leading slot to the full bar height
       // and top-aligns it, which would squash the circular glass back button
       // into an oval. Wrap it in an [Align] (widthFactor 1 so the slot is only
@@ -202,9 +206,17 @@ class const PregoTopNavigation({
       leading: leading == null ? null : Align(widthFactor: 1, child: leading),
       // Inline mode: a fixed, centred title+subtitle (PregoNavTitle).
       // Collapsing mode: the title that fades in as the large title collapses.
-      middle: titleMode == PregoTopNavigationTitleMode.inline
-          ? PregoNavTitle(title: title, leading: titleLeading, subtitle: subtitleText, titleKeptSuffix: titleKeptSuffix)
-          : _buildCollapsedTitle(),
+      middle: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
+        child: titleMode == PregoTopNavigationTitleMode.inline
+            ? PregoNavTitle(
+                title: title,
+                leading: titleLeading,
+                subtitle: subtitleText,
+                titleKeptSuffix: titleKeptSuffix,
+              )
+            : _buildCollapsedTitle(),
+      ),
       trailing: actions == null
           ? null
           : Row(mainAxisSize: MainAxisSize.min, spacing: PregoSpacing.md, children: actions),

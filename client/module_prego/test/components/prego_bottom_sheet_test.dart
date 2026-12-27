@@ -41,6 +41,16 @@ void main() {
       expect(find.byType(PregoTopNavigationSheets), findsOneWidget);
     });
 
+    testWidgets("a centred title of any length keeps clear of the close button", (tester) async {
+      for (var length = 1; length <= 60; length++) {
+        await tester.pumpWidget(_harness(_sheet(title: "W" * length, onClose: () {})));
+
+        final titleRight = tester.getRect(find.text("W" * length)).right;
+        final closeLeft = tester.getRect(find.byType(PregoButtonsIconGlass)).left;
+        expect(closeLeft - titleRight, greaterThanOrEqualTo(PregoSpacing.xl), reason: "$length letters");
+      }
+    });
+
     testWidgets("close button is labelled and invokes onClose", (tester) async {
       var closed = 0;
       await tester.pumpWidget(_harness(_sheet(onClose: () => closed++)));
