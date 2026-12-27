@@ -16,6 +16,8 @@ defaults and queued client sends coherent.
   lifecycle paths, without inventing OAuth cancellation for a native API that
   cannot provide it. See the [MCP matrix](mcp-management.md#regression-levels)
   for the client, concurrency and recorded feel checks.
+- A reply cut off by Stop keeps the text it had, live and after reopening, once.
+  Late output of the stopped turn never makes the chat busy or starts a reply.
 - A terminal quota interruption can offer per-session opt-in through the chat
   hint or overflow menu. Scheduling uses the bridge's observed reset plus two
   minutes and the ordinary prompt path with existing selection and permission

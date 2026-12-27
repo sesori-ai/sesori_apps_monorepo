@@ -383,6 +383,16 @@ final class ClaudeEventDispatcher({
     ];
   }
 
+  /// Maps the frame that closes a reply a Stop cut off. Its block never gets a
+  /// `content_block_stop`, so the text is sent here. Any other assistant frame
+  /// of an interrupted turn, such as the CLI's filler reply, maps to nothing.
+  List<BridgeSseEvent> mapStoppedReply({required String sessionId, required ClaudeAssistantMessage message}) {
+    final openBlocks = _streamedBlocks[message.messageId];
+    if (openBlocks == null || openBlocks.isEmpty) return const [];
+    openBlocks.clear();
+    return _mapAssistant(sessionId: sessionId, message: message);
+  }
+
   List<BridgeSseEvent> _mapAssistant({
     required String sessionId,
     required ClaudeAssistantMessage message,
