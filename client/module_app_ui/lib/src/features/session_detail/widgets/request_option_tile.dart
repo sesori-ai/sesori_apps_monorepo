@@ -64,11 +64,7 @@ TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego, requi
 /// can't be read on a selected card's solid blue in dark mode.
 TextStyle? requestOptionLinkStyle({required PregoDesignSystem prego, required bool isSelected}) =>
     isSelected && prego.colors.brightness == Brightness.dark
-    ? TextStyle(
-        color: prego.colors.textPrimary,
-        decoration: TextDecoration.underline,
-        decorationColor: prego.colors.textPrimary,
-      )
+    ? TextStyle(color: prego.colors.textPrimary)
     : null;
 
 /// One option of a question: a radio for a single choice, a checkbox for a
