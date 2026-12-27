@@ -491,6 +491,32 @@ void main() {
       expect(decide["requirementId"], {"approvalId": "01a26c10-0000-7000-8000-000000000001", "sourceIndex": 0});
     });
 
+    // Muse 1.5.1 offers only "Allow once" and "Reject" (abort) for a shell command.
+    for (final (answer, result) in [
+      ("refused", {"outcome": "selected", "optionId": "abort"}),
+      ("dismissed", {"outcome": "cancelled"}),
+    ]) {
+      test("a $answer approval reaches Muse when its only refusal is abort", () async {
+        final params = approvalRequest()
+          ..["availableChoices"] = [
+            {"choiceId": "allow_once", "decision": "approved", "label": "Allow once", "scope": "once"},
+            {"choiceId": "abort", "decision": "abort", "label": "Reject", "scope": "once", "acceptsFeedback": true},
+          ];
+        muse.process.emit({"jsonrpc": "2.0", "id": 79, "method": "approval/request", "params": params});
+        await pumpEventQueue();
+
+        final ask = permissionRequests.single;
+        expect((ask.params["options"] as List<Object?>).cast<Map<String, dynamic>>().map((option) => option["kind"]), [
+          "allow_once",
+          "reject_once",
+        ]);
+        acp.respondToServerRequest(id: ask.id, result: {"outcome": result});
+        final decide = await muse.answer(method: "approval/decide", result: const <String, dynamic>{});
+
+        expect(decide["choiceId"], "abort");
+      });
+    }
+
     test("an approval Muse settles itself is withdrawn from the plugin", () async {
       muse.process.emit({"jsonrpc": "2.0", "id": 78, "method": "approval/request", "params": approvalRequest()});
       await pumpEventQueue();

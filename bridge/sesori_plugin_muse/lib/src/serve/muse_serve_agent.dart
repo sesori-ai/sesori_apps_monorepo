@@ -496,11 +496,22 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
   }
 
   /// Asks the plugin through `session/request_permission`, then answers Muse
-  /// with `approval/decide`. A dismissed question picks Muse's deny choice.
+  /// with `approval/decide`. A dismissed question picks Muse's refusal, which is
+  /// `abort` where Muse offers no `denied` choice, as for shell commands.
   Future<void> _askApproval({required MuseApprovalRequestParams params}) async {
+    final choices = params.availableChoices;
+    final refusal =
+        choices.where((c) => c.decision == MuseApprovalDecision.denied).firstOrNull ??
+        choices.where((c) => c.decision == MuseApprovalDecision.abort).firstOrNull;
     final options = [
-      for (final choice in params.availableChoices)
-        if (_permissionKind(decision: choice.decision) case final kind?)
+      for (final choice in choices)
+        if (choice.choiceId == refusal?.choiceId)
+          MuseAcpPermissionOption(
+            optionId: choice.choiceId,
+            name: choice.label,
+            kind: MuseAcpPermissionOptionKind.rejectOnce,
+          )
+        else if (_allowKind(decision: choice.decision) case final kind?)
           MuseAcpPermissionOption(optionId: choice.choiceId, name: choice.label, kind: kind),
     ];
     final subject = params.subject;
@@ -524,10 +535,12 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
         final Map<String, dynamic> json => json,
         _ => throw FormatException("request_permission answer is not an object", raw),
       }).outcome;
-      final choiceId = outcome.outcome == MuseAcpPermissionOutcomeKind.selected
-          ? outcome.optionId
-          : params.availableChoices.where((c) => c.decision == MuseApprovalDecision.denied).firstOrNull?.choiceId;
-      if (choiceId != null) await _muse.decideApproval(request: params, choiceId: choiceId);
+      final choiceId = outcome.outcome == MuseAcpPermissionOutcomeKind.selected ? outcome.optionId : refusal?.choiceId;
+      if (choiceId == null) {
+        Log.w("[muse-serve] approval ${params.approvalId} offers no way to refuse it");
+        return;
+      }
+      await _muse.decideApproval(request: params, choiceId: choiceId);
     } on Object catch (error, stack) {
       Log.w("[muse-serve] approval ${params.approvalId} was not answered", error, stack);
     } finally {
@@ -535,11 +548,15 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
     }
   }
 
-  static MuseAcpPermissionOptionKind? _permissionKind({required MuseApprovalDecision decision}) => switch (decision) {
+  static MuseAcpPermissionOptionKind? _allowKind({required MuseApprovalDecision decision}) => switch (decision) {
     MuseApprovalDecision.approved => MuseAcpPermissionOptionKind.allowOnce,
     MuseApprovalDecision.approvedForSession => MuseAcpPermissionOptionKind.allowAlways,
-    MuseApprovalDecision.denied => MuseAcpPermissionOptionKind.rejectOnce,
-    _ => null,
+    MuseApprovalDecision.approvedPolicyAmendment ||
+    MuseApprovalDecision.denied ||
+    MuseApprovalDecision.deniedPolicyAmendment ||
+    MuseApprovalDecision.timedOut ||
+    MuseApprovalDecision.abort ||
+    MuseApprovalDecision.unknown => null,
   };
 
   /// Muse settled the approval itself (another client, a timeout), so the
