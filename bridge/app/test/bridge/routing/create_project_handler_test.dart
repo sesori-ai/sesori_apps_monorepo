@@ -6,7 +6,6 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -63,7 +62,6 @@ void main() {
           projectsDao: db.projectsDao,
           plugin: plugin,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: ProcessRunner(),
             gitPathExists: ({required String gitPath}) =>
                 FileSystemEntity.typeSync(gitPath) != FileSystemEntityType.notFound,

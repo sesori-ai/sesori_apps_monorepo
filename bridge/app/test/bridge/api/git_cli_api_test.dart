@@ -1,17 +1,14 @@
 import "dart:async";
-import "dart:convert";
 import "dart:io";
 
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:test/test.dart";
 
 void main() {
   test("commitAll disables signing for the command-scoped identity", () async {
     final processRunner = _RecordingProcessRunner();
     final api = GitCliApi(
-      streamingProcessRunner: const StreamingProcessRunner(),
       processRunner: processRunner,
       gitPathExists: ({required String gitPath}) => false,
     );
@@ -40,7 +37,6 @@ void main() {
   test("isInsideGitWorkTree queries Git membership", () async {
     final processRunner = _RecordingProcessRunner(stdout: "true\n");
     final api = GitCliApi(
-      streamingProcessRunner: const StreamingProcessRunner(),
       processRunner: processRunner,
       gitPathExists: ({required String gitPath}) => false,
     );
@@ -56,12 +52,10 @@ void main() {
   test("isInsideGitWorkTree distinguishes non-repositories from operational failures", () async {
     final nonRepositoryApi = GitCliApi(
       processRunner: _RecordingProcessRunner(exitCode: 128, stderr: "fatal: not a git repository"),
-      streamingProcessRunner: const StreamingProcessRunner(),
       gitPathExists: ({required String gitPath}) => false,
     );
     final failingApi = GitCliApi(
       processRunner: _RecordingProcessRunner(exitCode: 128, stderr: "fatal: detected dubious ownership"),
-      streamingProcessRunner: const StreamingProcessRunner(),
       gitPathExists: ({required String gitPath}) => true,
     );
 
@@ -72,87 +66,9 @@ void main() {
     );
   });
 
-  test("streams only the requested tracked-file prefix through the injected process boundary", () async {
-    final process = _FakeStreamingProcess(
-      stdoutChunks: [utf8.encode("a.dart\u0000b."), utf8.encode("dart\u0000c.dart\u0000")],
-    );
-    final runner = _FakeStreamingProcessRunner(process);
-    final api = GitCliApi(
-      processRunner: _RecordingProcessRunner(),
-      streamingProcessRunner: runner,
-      gitPathExists: ({required String gitPath}) => true,
-    );
-
-    final paths = await api.listTrackedFiles(projectPath: "/project", maximumPaths: 2);
-
-    expect(paths, ["a.dart", "b.dart"]);
-    expect(runner.executable, "git");
-    expect(runner.arguments, ["ls-files", "--cached", "-z", "--", "."]);
-    expect(runner.workingDirectory, "/project");
-    expect(runner.environment, const {"LC_ALL": "C"});
-  });
-
-  test("tolerates malformed UTF-8 bytes in tracked filenames", () async {
-    final process = _FakeStreamingProcess(
-      stdoutChunks: [
-        [...utf8.encode("good.dart\u0000bad_"), 0xff, ...utf8.encode(".dart\u0000")],
-      ],
-    );
-    final api = GitCliApi(
-      processRunner: _RecordingProcessRunner(),
-      streamingProcessRunner: _FakeStreamingProcessRunner(process),
-      gitPathExists: ({required String gitPath}) => true,
-    );
-
-    final paths = await api.listTrackedFiles(projectPath: "/project", maximumPaths: 10);
-
-    expect(paths, ["good.dart", "bad_\uFFFD.dart"]);
-  });
-
-  test("checks Git failure after reaching the tracked-file limit", () async {
-    final runner = _FakeStreamingProcessRunner(
-      _FakeStreamingProcess(
-        stdoutChunks: [utf8.encode("a.dart\u0000ignored.dart\u0000")],
-        stderrChunks: [utf8.encode("fatal: index read failed")],
-        exitCode: 128,
-      ),
-    );
-    final api = GitCliApi(
-      processRunner: _RecordingProcessRunner(),
-      streamingProcessRunner: runner,
-      gitPathExists: ({required String gitPath}) => true,
-    );
-
-    await expectLater(
-      api.listTrackedFiles(projectPath: "/project", maximumPaths: 1),
-      throwsA(
-        isA<ProcessException>()
-            .having((error) => error.errorCode, "errorCode", 128)
-            .having((error) => error.message, "message", contains("index read failed")),
-      ),
-    );
-  });
-
-  test("rejects a non-positive tracked-file bound before starting Git", () async {
-    final runner = _FakeStreamingProcessRunner(_FakeStreamingProcess(stdoutChunks: const []));
-    final api = GitCliApi(
-      processRunner: _RecordingProcessRunner(),
-      streamingProcessRunner: runner,
-      gitPathExists: ({required String gitPath}) => true,
-    );
-
-    await expectLater(
-      () => api.listTrackedFiles(projectPath: "/unused", maximumPaths: 0),
-      throwsArgumentError,
-    );
-
-    expect(runner.runCount, 0);
-  });
-
   group("hasUncommittedChanges", () {
     GitCliApi api({required ProcessRunner runner}) => GitCliApi(
       processRunner: runner,
-      streamingProcessRunner: const StreamingProcessRunner(),
       gitPathExists: ({required String gitPath}) => true,
     );
 
@@ -220,7 +136,6 @@ void main() {
 
   group("worktrees in a real repository", () {
     final api = GitCliApi(
-      streamingProcessRunner: const StreamingProcessRunner(),
       processRunner: ProcessRunner(),
       gitPathExists: ({required String gitPath}) => true,
     );
@@ -335,55 +250,6 @@ class _RecordingProcessRunner({
   }) {
     throw UnimplementedError();
   }
-}
-
-class _FakeStreamingProcessRunner(final StreamingProcess process) extends StreamingProcessRunner {
-  int runCount = 0;
-  String? executable;
-  List<String>? arguments;
-  String? workingDirectory;
-  Map<String, String>? environment;
-
-  @override
-  Future<T> run<T>({
-    required String executable,
-    required List<String> arguments,
-    required Future<T> Function({required StreamingProcess process}) operation,
-    required String? workingDirectory,
-    required Map<String, String>? environment,
-    Duration? timeout = const Duration(seconds: 15),
-  }) {
-    runCount++;
-    this.executable = executable;
-    this.arguments = arguments;
-    this.workingDirectory = workingDirectory;
-    this.environment = environment;
-    return operation(process: process);
-  }
-}
-
-class _FakeStreamingProcess({
-  required final List<List<int>> stdoutChunks,
-  final List<List<int>> stderrChunks = const [],
-  final int _exitCode = 0,
-}) implements StreamingProcess {
-  @override
-  int get pid => 0;
-
-  @override
-  Stream<List<int>> get stdout => Stream.fromIterable(stdoutChunks);
-
-  @override
-  Stream<List<int>> get stderr => Stream.fromIterable(stderrChunks);
-
-  @override
-  Future<int> get exitCode async => _exitCode;
-
-  @override
-  Future<void> closeStdin() async {}
-
-  @override
-  bool kill() => true;
 }
 
 class _ThrowingProcessRunner({required final Object error}) extends ProcessRunner {

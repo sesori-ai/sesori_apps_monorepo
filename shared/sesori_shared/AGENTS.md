@@ -24,7 +24,7 @@ lib/
     ├── auth/            JWT claim parsing
     ├── issue_report/    Issue-report redactor (known values and credential patterns to placeholders)
     ├── transcript/      Prompt-turn and transcript search helpers
-    ├── voice/           Dictation and project-glossary types
+    ├── voice/           Dictation types
     ├── notifications/   Session notification identifiers
     ├── search/          Title matching
     ├── session_options/ Selection calculator for a backend's options catalog

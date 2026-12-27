@@ -28,7 +28,6 @@ MockVoiceTranscriptionSession stubVoiceTranscriptionService({
   final session = MockVoiceTranscriptionSession();
   when(
     () => service.createSession(
-      projectId: any(named: "projectId"),
       allowLive: any(named: "allowLive"),
     ),
   ).thenReturn(session);

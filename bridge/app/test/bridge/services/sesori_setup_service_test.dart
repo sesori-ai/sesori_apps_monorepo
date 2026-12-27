@@ -13,7 +13,6 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
@@ -715,7 +714,6 @@ void main() {
         filesystem: const FilesystemApi(),
         git: GitCliApi(
           processRunner: _GitStatus(byFolder: {slow: null, broken: 128, fine: 0}),
-          streamingProcessRunner: const StreamingProcessRunner(),
           gitPathExists: ({required gitPath}) => false,
         ),
       );
@@ -747,7 +745,6 @@ void main() {
         filesystem: const FilesystemApi(),
         git: GitCliApi(
           processRunner: _GitStatus(byFolder: const {}),
-          streamingProcessRunner: const StreamingProcessRunner(),
           gitPathExists: ({required gitPath}) => false,
         ),
       );

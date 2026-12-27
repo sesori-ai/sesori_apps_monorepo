@@ -154,12 +154,10 @@ class HttpApiClient(final http.Client _client) implements SafeApiClient {
     required T Function(dynamic json) fromJson,
     required List<http.MultipartFile> files,
     Map<String, String>? headers,
-    Map<String, String>? fields,
     Duration? timeout,
   }) async {
     final request = http.MultipartRequest("POST", url)
       ..headers.addAll(headers ?? {})
-      ..fields.addAll(fields ?? {})
       ..files.addAll(files);
 
     try {

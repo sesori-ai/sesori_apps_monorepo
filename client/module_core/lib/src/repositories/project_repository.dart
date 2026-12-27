@@ -9,8 +9,4 @@ class ProjectRepository({required final ProjectApi _api}) {
   Future<ApiResponse<Projects>> listProjects() {
     return _api.listProjects();
   }
-
-  Future<ApiResponse<Project>> getProject({required String projectId}) {
-    return _api.getProject(projectId: projectId);
-  }
 }

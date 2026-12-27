@@ -11,7 +11,6 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
@@ -95,7 +94,6 @@ void main() {
           worktreesDirectory: "/worktrees",
           projectsDao: db.projectsDao,
           gitApi: GitCliApi(
-            streamingProcessRunner: const StreamingProcessRunner(),
             processRunner: NoopProcessRunner(),
             gitPathExists: ({required String gitPath}) => true,
           ),

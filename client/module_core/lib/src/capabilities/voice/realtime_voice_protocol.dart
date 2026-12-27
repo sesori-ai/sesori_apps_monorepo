@@ -3,13 +3,13 @@
 import "dart:convert";
 
 import "package:collection/collection.dart";
-import "package:sesori_shared/sesori_shared.dart" show ProjectGlossaryKey;
 
 import "../../foundation/models/voice/voice_realtime.dart";
 
 /// Wire format of `/voice/realtime`, protocol v1. The server's
 /// `tests/fixtures/voice-realtime-protocol-v1.json` is the authority, copied to
-/// `test/fixtures/voice_realtime_protocol_v1.json`.
+/// `test/fixtures/voice_realtime_protocol_v1.json` without the starts that
+/// carry a project key, which only apps up to v1.16 send.
 const int realtimeVoiceProtocolVersion = 1;
 
 const int _maxSessionSeconds = 900;
@@ -23,13 +23,12 @@ const int _policyCloseCode = 1008;
 const int _internalCloseCode = 1011;
 const int _unavailableCloseCode = 1013;
 
-String encodeRealtimeVoiceStart({
-  required VoiceRealtimeSampleRate sampleRate,
-  required ProjectGlossaryKey? projectKey,
-}) => jsonEncode({
+String encodeRealtimeVoiceStart({required VoiceRealtimeSampleRate sampleRate}) => jsonEncode({
   "type": "start",
   "protocolVersion": realtimeVoiceProtocolVersion,
-  "projectKey": projectKey?.value,
+  // COMPATIBILITY 2026-12-27 (v2.0.0): The auth server's strict start schema rejects a start without projectKey, though
+  // it accepts null. Remove the field once the deployed server accepts a start that omits it.
+  "projectKey": null,
   "audio": {"encoding": "pcm_s16le", "sampleRate": sampleRate.hertz, "channels": 1},
 });
 

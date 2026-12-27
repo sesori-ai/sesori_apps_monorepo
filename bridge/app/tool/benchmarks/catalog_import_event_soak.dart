@@ -22,7 +22,6 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
-import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/catalog_import_repository.dart";
 import "package:sesori_bridge/src/repositories/home_folder_access_repository.dart";
@@ -196,7 +195,6 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
         unseenCalculator: const SessionUnseenCalculator(),
         filesystemApi: _ExistingFilesystemApi(),
         gitCliApi: GitCliApi(
-          streamingProcessRunner: const StreamingProcessRunner(),
           processRunner: ProcessRunner(),
           gitPathExists: ({required String gitPath}) => false,
         ),

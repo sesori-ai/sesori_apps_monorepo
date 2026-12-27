@@ -1,6 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
-import "../../voice/project_glossary_key.dart";
 import "project_kind.dart";
 
 part "project.freezed.dart";
@@ -74,23 +73,14 @@ sealed class Project with _$Project {
     // behavior the bridge can actually provide.
     // COMPATIBILITY 2026-07-17 (v1.5.2): Old bridges omit this capability. Default to the prior visible-toggle behavior; require the field once public bridges older than v1.5.2 are unsupported.
     @Default(true) bool supportsDedicatedWorktrees,
-    // COMPATIBILITY 2026-08-28 (v1.8.2): Published older bridges omit the nullable glossary key.
-    // Remove omission-specific coverage once public bridges older than v1.8.2 are unsupported.
-    @ProjectGlossaryKeyJsonConverter() required ProjectGlossaryKey? voiceGlossaryKey,
   }) = _Project;
 
-  factory fromJson(Map<String, dynamic> json) {
-    // Invalid optional glossary context must not make the project or voice input unavailable.
-    final rawGlossaryKey = json["voiceGlossaryKey"];
-    final glossaryKey = rawGlossaryKey is String ? ProjectGlossaryKey.tryParse(value: rawGlossaryKey) : null;
-    return _$ProjectFromJson({
-      ...json,
-      // COMPATIBILITY 2026-11-03 (v1.12.0): Bridges older than v1.4.1 omit path and use the directory as id. Pass
-      // the payload's path directly once public bridges older than v1.4.1 are unsupported.
-      "path": json["path"] ?? json["id"],
-      "voiceGlossaryKey": glossaryKey?.value,
-    });
-  }
+  // COMPATIBILITY 2026-11-03 (v1.12.0): Bridges older than v1.4.1 omit path and use the directory as id. Pass
+  // the payload directly once public bridges older than v1.4.1 are unsupported.
+  factory fromJson(Map<String, dynamic> json) => _$ProjectFromJson({
+    ...json,
+    "path": json["path"] ?? json["id"],
+  });
 }
 
 @Freezed(fromJson: true, toJson: true)

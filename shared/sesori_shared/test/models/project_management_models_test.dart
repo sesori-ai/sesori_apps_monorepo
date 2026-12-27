@@ -103,7 +103,6 @@ void main() {
         name: "A",
         path: "/moved/a",
         time: ProjectTime(created: 1, updated: 2),
-        voiceGlossaryKey: null,
       );
       final restored = Project.fromJson(original.toJson());
 
@@ -131,35 +130,30 @@ void main() {
       expect(project.supportsDedicatedWorktrees, isTrue);
     });
 
-    test("decodes and serializes a valid opaque voice glossary key", () {
-      const value = "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ";
-
+    // COMPATIBILITY 2026-12-27 (v2.0.0): Bridges up to v1.16 still answer /project/current with a dictation key.
+    // Remove once public bridges older than v2.0.0 are unsupported.
+    test("ignores the dictation key a v1.16 bridge sends", () {
       final project = Project.fromJson({
         "id": "/projects/a",
         "name": "A",
-        "time": null,
-        "voiceGlossaryKey": value,
+        "path": "/projects/a",
+        "time": {"created": 1, "updated": 2},
+        "hasUnseenChanges": false,
+        "directoryMissing": false,
+        "supportsDedicatedWorktrees": true,
+        "voiceGlossaryKey": "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ",
       });
 
-      expect(project.voiceGlossaryKey, ProjectGlossaryKey.parse(value: value));
-      expect(project.toJson()["voiceGlossaryKey"], value);
-    });
-
-    test("missing or invalid voice glossary context degrades to null", () {
-      final missing = Project.fromJson({
-        "id": "/projects/a",
-        "name": "A",
-        "time": null,
-      });
-      final invalid = Project.fromJson({
-        "id": "/projects/a",
-        "name": "A",
-        "time": null,
-        "voiceGlossaryKey": "/raw/project/path",
-      });
-
-      expect(missing.voiceGlossaryKey, isNull);
-      expect(invalid.voiceGlossaryKey, isNull);
+      expect(
+        project,
+        const Project(
+          id: "/projects/a",
+          name: "A",
+          path: "/projects/a",
+          time: ProjectTime(created: 1, updated: 2),
+        ),
+      );
+      expect(project.toJson(), isNot(contains("voiceGlossaryKey")));
     });
 
     test("ProjectTime ignores the removed initialized field", () {

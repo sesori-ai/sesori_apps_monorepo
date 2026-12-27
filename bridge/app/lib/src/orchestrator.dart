@@ -143,9 +143,6 @@ import "repositories/plugin_lifecycle_repository.dart";
 import "repositories/product_analytics_repository.dart";
 import "repositories/project_activity_repository.dart";
 import "repositories/project_catalog_identity_calculator.dart";
-import "repositories/project_glossary_publication_repository.dart";
-import "repositories/project_glossary_repository.dart";
-import "repositories/project_glossary_scope_repository.dart";
 import "repositories/project_repository.dart";
 import "repositories/prompt_upload_repository.dart";
 import "repositories/provider_repository.dart";
@@ -361,10 +358,6 @@ import "services/permission_auto_approval_service.dart";
 import "services/plugin_lifecycle_service.dart";
 import "services/plugin_warmup_service.dart";
 import "services/project_activity_service.dart";
-import "services/project_details_service.dart";
-import "services/project_glossary_population_service.dart";
-import "services/project_glossary_scope_service.dart";
-import "services/project_glossary_term_calculator.dart";
 import "services/project_initialization_service.dart";
 import "services/project_mutation_service.dart";
 import "services/prompt_part_delivery_service.dart";
@@ -536,7 +529,6 @@ class Orchestrator({
     );
     final gitCliApi = GitCliApi(
       processRunner: _processRunner,
-      streamingProcessRunner: const StreamingProcessRunner(),
       gitPathExists: _gitPathExists,
     );
     final sessionRepository = SessionRepository(
@@ -736,10 +728,6 @@ class Orchestrator({
     final pullRequestRefreshSettingsService = PullRequestRefreshSettingsService(
       bridgeSettingsRepository: _bridgeSettingsRepository,
     );
-    final projectGlossaryScopeService = ProjectGlossaryScopeService(
-      repository: ProjectGlossaryScopeRepository(gitCliApi: gitCliApi),
-      bridgeIdProvider: _bridgeRegistrationService,
-    );
     final sesoriServerApi = SesoriServerApi(
       authBackendUrl: config.authBackendURL,
       client: _httpClient,
@@ -760,19 +748,6 @@ class Orchestrator({
         api: sesoriServerApi,
         platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
       ),
-    );
-    final projectGlossaryPopulationService = ProjectGlossaryPopulationService(
-      glossaryRepository: ProjectGlossaryRepository(
-        gitCliApi: gitCliApi,
-        filesystemApi: const FilesystemApi(),
-      ),
-      termCalculator: const ProjectGlossaryTermCalculator(),
-      publicationRepository: ProjectGlossaryPublicationRepository(api: sesoriServerApi),
-    );
-    final projectDetailsService = ProjectDetailsService(
-      projectRepository: projectRepository,
-      projectGlossaryScopeService: projectGlossaryScopeService,
-      projectGlossaryPopulationService: projectGlossaryPopulationService,
     );
     final projectActivityService = ProjectActivityService(
       projectRepository: projectRepository,
@@ -1654,7 +1629,7 @@ class Orchestrator({
           service: sessionOptionsService,
           pluginIds: pluginComposition.sessionOptionsScopeById.keys.toSet(),
         ),
-        GetCurrentProjectHandler(projectDetailsService: projectDetailsService),
+        GetCurrentProjectHandler(projectRepository: projectRepository),
         GetProjectsHandler(projectActivityService: projectActivityService),
         GetCommandsHandler(sessionRepository: sessionRepository),
         GetSessionStatusesHandler(sessionRepository: sessionRepository),
@@ -1926,7 +1901,6 @@ class Orchestrator({
       failureReporter: _failureReporter,
       sessionRepository: sessionRepository,
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
-      projectGlossaryPopulationService: projectGlossaryPopulationService,
       voiceSummaryService: voiceSummaryService,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
@@ -2121,7 +2095,6 @@ class OrchestratorSession._({
   required final FailureReporter _failureReporter,
   required final SessionRepository _sessionRepository,
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
-  required final ProjectGlossaryPopulationService _projectGlossaryPopulationService,
   required final VoiceSummaryService _voiceSummaryService,
   required final SessionUnseenService _sessionUnseenService,
   required final SessionViewTracker _sessionViewTracker,
@@ -2644,7 +2617,6 @@ class OrchestratorSession._({
     _routedRequestDispatcher.beginShutdown();
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
-    _projectGlossaryPopulationService.beginShutdown();
     _voiceSummaryService.beginShutdown();
     // First, so a tool call or group waiting on the user's Allow ends now
     // instead of holding up the drains below.
@@ -2708,7 +2680,6 @@ class OrchestratorSession._({
     await attempt(_disposeToolGroups);
     await Future.wait([
       attempt(_mcpService.dispose),
-      attempt(_projectGlossaryPopulationService.dispose),
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
       attempt(_dutyService.dispose),
@@ -2925,7 +2896,6 @@ class OrchestratorSession._({
     _routedRequestDispatcher.beginShutdown();
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
-    _projectGlossaryPopulationService.beginShutdown();
     _voiceSummaryService.beginShutdown();
     _permissionApprovalRetryService.stop();
     if (_cancelRequestedAt == null) {

@@ -7,14 +7,11 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/api/on_device_speech_api.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_protocol.dart";
-import "package:sesori_shared/sesori_shared.dart" show HealthResponse, Project, ProjectGlossaryKey;
 import "package:test/test.dart";
 
 import "../capabilities/voice/fake_realtime_voice_channel.dart";
 
 class _MockVoiceRepository() extends Mock implements VoiceRepository;
-
-class _MockProjectRepository() extends Mock implements ProjectRepository;
 
 class _MockVoiceModeRepository() extends Mock implements VoiceModeRepository;
 
@@ -53,8 +50,6 @@ final class _FakeOnDeviceConnection() implements VoiceRealtimeConnection {
   Future<void> cancel() async => cancelled = true;
 }
 
-class _MockConnectionService() extends Mock implements ConnectionService;
-
 class _RecordingSink({required final List<LogRecord> _records}) implements LogSink {
   @override
   void write({required LogRecord record}) => _records.add(record);
@@ -79,7 +74,6 @@ Uint8List _frame({required int fill}) => Uint8List.fromList([fill, fill]);
 void main() {
   late FakeRealtimeVoiceChannel channel;
   late _MockVoiceRepository repository;
-  late _MockConnectionService connectionService;
   late _MockVoiceModeRepository voiceModeRepository;
   late _MockVoiceCaptureSession capture;
   late StreamController<Uint8List> frames;
@@ -96,8 +90,8 @@ void main() {
   });
 
   /// A session whose voice mode and host support have both answered.
-  Future<VoiceTranscriptionSession> createSession({String? projectId}) async {
-    final created = service.createSession(projectId: projectId, allowLive: true);
+  Future<VoiceTranscriptionSession> createSession() async {
+    final created = service.createSession(allowLive: true);
     service.liveEventStream(session: created).listen(events.add);
     await pumpEventQueue();
     return created;
@@ -132,17 +126,6 @@ void main() {
     frames = StreamController<Uint8List>();
     repository = _MockVoiceRepository();
     voiceModeRepository = _MockVoiceModeRepository();
-    connectionService = _MockConnectionService();
-    when(() => connectionService.currentStatus).thenReturn(
-      const ConnectionStatus.connected(
-        config: ServerConnectionConfig(
-          relayUrl: "relay.example.com",
-          authToken: "test-token",
-          bridgeId: "computer",
-        ),
-        health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
-      ),
-    );
     capture = _MockVoiceCaptureSession();
     final platform = _MockVoiceCapture();
     final realRepository = VoiceRepository(
@@ -173,27 +156,22 @@ void main() {
     when(
       () => repository.openRealtime(
         sampleRate: any(named: "sampleRate"),
-        projectKey: any(named: "projectKey"),
       ),
     ).thenAnswer(
       (invocation) => realRepository.openRealtime(
         sampleRate: invocation.namedArguments[#sampleRate] as VoiceRealtimeSampleRate,
-        projectKey: invocation.namedArguments[#projectKey] as ProjectGlossaryKey?,
       ),
     );
     when(
       () => repository.transcribe(
         audioFilePath: any(named: "audioFilePath"),
         mimeType: any(named: "mimeType"),
-        projectGlossaryKey: any(named: "projectGlossaryKey"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.success(transcript: "recorded words"));
     service = VoiceTranscriptionService(
       repository: repository,
-      projectRepository: _MockProjectRepository(),
       voiceModeRepository: voiceModeRepository,
       capture: platform,
-      connectionService: connectionService,
     );
   });
 
@@ -201,7 +179,6 @@ void main() {
     verifyNever(
       () => repository.openRealtime(
         sampleRate: any(named: "sampleRate"),
-        projectKey: any(named: "projectKey"),
       ),
     );
   }
@@ -295,7 +272,7 @@ void main() {
     });
 
     test("a session that doesn't allow live keeps recording first", () async {
-      session = service.createSession(projectId: null, allowLive: false);
+      session = service.createSession(allowLive: false);
       await pumpEventQueue();
       await service.start(session: session);
 
@@ -326,7 +303,7 @@ void main() {
     test("a hold before the mode has answered records, and never waits for the answer", () async {
       final load = Completer<void>();
       when(voiceModeRepository.load).thenAnswer((_) => load.future);
-      session = service.createSession(projectId: null, allowLive: true);
+      session = service.createSession(allowLive: true);
 
       await service.start(session: session);
 
@@ -339,7 +316,7 @@ void main() {
     test("a hold before the host has answered records", () async {
       final support = Completer<bool>();
       when(capture.supportsPcmStream).thenAnswer((_) => support.future);
-      session = service.createSession(projectId: null, allowLive: true);
+      session = service.createSession(allowLive: true);
       await pumpEventQueue();
 
       await service.start(session: session);
@@ -370,7 +347,7 @@ void main() {
     });
 
     test("a surface that keeps recording first neither loads the mode nor goes live", () async {
-      session = service.createSession(projectId: null, allowLive: false);
+      session = service.createSession(allowLive: false);
       await pumpEventQueue();
 
       await service.start(session: session);
@@ -421,60 +398,13 @@ void main() {
   });
 
   group("streaming", () {
-    test("opens at the capture's rate with the interaction's glossary key", () async {
-      final key = ProjectGlossaryKey.parse(value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ");
-      final projects = _MockProjectRepository();
-      final platform = _MockVoiceCapture();
-      when(platform.createSession).thenReturn(capture);
-      when(platform.prewarm).thenAnswer((_) async {});
-      when(() => projects.getProject(projectId: "project")).thenAnswer(
-        (_) async => ApiResponse.success(
-          Project(id: "project", name: "Project", path: "/project", time: null, voiceGlossaryKey: key),
-        ),
-      );
-      service = VoiceTranscriptionService(
-        repository: repository,
-        projectRepository: projects,
-        voiceModeRepository: voiceModeRepository,
-        capture: platform,
-        connectionService: connectionService,
-      );
-      session = await createSession(projectId: "project");
+    test("opens at the capture's rate", () async {
+      session = await createSession();
 
       await service.start(session: session);
       await pumpEventQueue();
 
-      verify(() => repository.openRealtime(sampleRate: voiceCapturePcmSampleRate, projectKey: key)).called(1);
-    });
-
-    test("a remembered key reaches a dictation that starts before the bridge answers", () async {
-      final key = ProjectGlossaryKey.parse(value: "prj_v1_1yuLLmK3NKRJfpiX26q507WHb9ZxINRCpBKCBTgnGlQ");
-      final projects = _MockProjectRepository();
-      final platform = _MockVoiceCapture();
-      when(platform.createSession).thenReturn(capture);
-      when(platform.prewarm).thenAnswer((_) async {});
-      when(() => projects.getProject(projectId: "project")).thenAnswer(
-        (_) async => ApiResponse.success(
-          Project(id: "project", name: "Project", path: "/project", time: null, voiceGlossaryKey: key),
-        ),
-      );
-      service = VoiceTranscriptionService(
-        repository: repository,
-        projectRepository: projects,
-        voiceModeRepository: voiceModeRepository,
-        capture: platform,
-        connectionService: connectionService,
-      );
-      await createSession(projectId: "project");
-      when(
-        () => projects.getProject(projectId: "project"),
-      ).thenAnswer((_) => Completer<ApiResponse<Project>>().future);
-      session = await createSession(projectId: "project");
-
-      await service.start(session: session);
-      await pumpEventQueue();
-
-      verify(() => repository.openRealtime(sampleRate: voiceCapturePcmSampleRate, projectKey: key)).called(1);
+      verify(() => repository.openRealtime(sampleRate: voiceCapturePcmSampleRate)).called(1);
     });
 
     test("holds audio until ready, in order, and then forwards it directly", () async {
@@ -1101,7 +1031,6 @@ void main() {
       verify(
         () => repository.openRealtime(
           sampleRate: voiceCapturePcmSampleRate,
-          projectKey: null,
         ),
       ).called(1);
     }
@@ -1113,10 +1042,8 @@ void main() {
       when(platform.prewarm).thenAnswer((_) => prewarm.future);
       service = VoiceTranscriptionService(
         repository: repository,
-        projectRepository: _MockProjectRepository(),
         voiceModeRepository: voiceModeRepository,
         capture: platform,
-        connectionService: connectionService,
       );
       session = await createSession();
       unawaited(service.prewarm(session: session));
@@ -1561,7 +1488,7 @@ void main() {
         var limitReached = 0;
         late VoiceTranscriptionSession created;
         unawaited(() async {
-          created = service.createSession(projectId: null, allowLive: true);
+          created = service.createSession(allowLive: true);
           service.maxDurationReachedStream(session: created).listen((_) => limitReached++);
           await pumpEventQueue();
           await service.start(session: created);

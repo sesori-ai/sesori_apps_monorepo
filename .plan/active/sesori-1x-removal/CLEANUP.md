@@ -9,12 +9,11 @@ Each entry: what it is, where it lives, and why it is still needed.
 
 ## Bridge
 
-- Project routes, catalog import and the project glossary: v1.16 apps list and
-  open projects through them. Keep `CatalogImportService` (with `rescanAll`),
+- Project routes and catalog import: v1.16 apps list and open projects through
+  them. Keep `CatalogImportService` (with `rescanAll`),
   the session catalog and `SessionRepository.getSessionPage` itself:
   `list_outside_sessions` reads them. Removable with 1.x: the project routes,
-  the import routes, the project glossary and the `POST /sessions/page`
-  route.
+  the import routes and the `POST /sessions/page` route.
 - Fork, send-to-session, pins, new-session defaults and session search: v1.16
   session list and composer features. (The prompt index, `/session/prompts`
   and `/session/prompts/search`, is not 1.x-only: the user kept the prompts
@@ -98,8 +97,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   `/filesystem/directory`, with the shared `OpenProjectRequest`,
   `RenameProjectRequest`, `ProjectIdRequest`, `FilesystemSuggestionsRequest` and
   `FilesystemCreateDirectoryRequest`. v1.16 apps still add, rename and hide
-  projects through them. The app still calls `/projects` and `/project/current`
-  through `ProjectApi` (the inventory below); the project session list
+  projects through them. `/project/current` lost its last caller in this app
+  with the dictation key (2026-12-27); v1.16 apps still load it for their
+  composer. The app still calls `/projects` through `ProjectApi` (the inventory
+  below); the project session list
   (`POST /sessions`) lost its last caller in this app in step 29, with the
   session window.
 - The `session.unseen_changed` SSE event (`SesoriSessionUnseenChanged`) lost its

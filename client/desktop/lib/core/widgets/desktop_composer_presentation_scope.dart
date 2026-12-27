@@ -31,13 +31,12 @@ class const DesktopComposerPresentationScope({
   }
 }
 
-/// Provides the composer's voice input for [projectId].
+/// Provides the composer's voice input.
 ///
 /// Wrap only the composer itself, as the phone does: when the composer leaves
 /// the tree (a blocked or read-only session), the recording closes with it.
 class const DesktopVoiceInputScope({
   super.key,
-  required final String projectId,
   required final Widget child,
 }) extends StatelessWidget {
   @override
@@ -47,7 +46,7 @@ class const DesktopVoiceInputScope({
         final service = getIt<VoiceTranscriptionService>();
         return VoiceInputCubit(
           service: service,
-          session: service.createSession(projectId: projectId, allowLive: true),
+          session: service.createSession(allowLive: true),
         );
       },
       child: child,

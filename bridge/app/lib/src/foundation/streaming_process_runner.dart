@@ -1,4 +1,3 @@
-import "dart:async";
 import "dart:io";
 
 abstract interface class StreamingProcess() {
@@ -18,17 +17,16 @@ abstract interface class StreamingProcess() {
 }
 
 /// Runs a process whose output must be consumed incrementally, while owning
-/// spawn, timeout, and final cleanup at the Foundation boundary.
+/// spawn and final cleanup at the Foundation boundary.
 class const StreamingProcessRunner() {
-  /// Kills the process and throws a `TimeoutException` when [operation] has
-  /// not ended after [timeout]; null leaves ending it to [operation].
+  /// Kills the process once [operation] ends. There is no timeout, so
+  /// [operation] must end by itself.
   Future<T> run<T>({
     required String executable,
     required List<String> arguments,
     required Future<T> Function({required StreamingProcess process}) operation,
     required String? workingDirectory,
     required Map<String, String>? environment,
-    Duration? timeout = const Duration(seconds: 15),
   }) async {
     final ioProcess = await Process.start(
       executable,
@@ -38,14 +36,7 @@ class const StreamingProcessRunner() {
     );
     final process = _IoStreamingProcess(ioProcess);
     try {
-      if (timeout == null) return await operation(process: process);
-      return await operation(process: process).timeout(
-        timeout,
-        onTimeout: () {
-          process.kill();
-          throw TimeoutException("$executable timed out after $timeout", timeout);
-        },
-      );
+      return await operation(process: process);
     } finally {
       process.kill();
     }

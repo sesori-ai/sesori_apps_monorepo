@@ -82,10 +82,8 @@ sealed class ShellCommandApi._({
     arguments: [..._shellArguments, command],
     workingDirectory: workingDirectory,
     environment: environment,
-    // No backstop: the operation always ends at [timeout], and the kill's
-    // tools have their own timeouts. A backstop would also be overdue after a
-    // sleep and could end the run before its own ending.
-    timeout: null,
+    // The runner has no timeout: the operation always ends at [timeout], and the
+    // kill's tools have their own timeouts.
     operation: ({required process}) async {
       final output = capture(stdout: process.stdout, stderr: process.stderr);
       await process.closeStdin();

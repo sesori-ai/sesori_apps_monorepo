@@ -12,10 +12,10 @@
       "projectKey": null,
       "audio": { "encoding": "pcm_s16le", "sampleRate": 24000, "channels": 1 }
     },
-    "start44100WithProject": {
+    "start44100": {
       "type": "start",
       "protocolVersion": 1,
-      "projectKey": "prj_v1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "projectKey": null,
       "audio": { "encoding": "pcm_s16le", "sampleRate": 44100, "channels": 1 }
     },
     "start48000": {
@@ -102,12 +102,6 @@
       "protocolVersion": 1,
       "projectKey": null,
       "audio": { "encoding": "pcm_s16le", "sampleRate": 44100, "channels": 2 }
-    },
-    "badProjectKey": {
-      "type": "start",
-      "protocolVersion": 1,
-      "projectKey": "__INVALID_GLOSSARY_KEY_SENTINEL__",
-      "audio": { "encoding": "pcm_s16le", "sampleRate": 44100, "channels": 1 }
     },
     "unknownControl": { "type": "pause" },
     "finishUnknownField": { "type": "finish", "now": true },

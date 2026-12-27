@@ -189,7 +189,6 @@ class const DesktopSessionDetailView({
                   // Voice lives with the composer, so a block that removes it also
                   // closes any recording.
                   DesktopVoiceInputScope(
-                    projectId: projectId,
                     child: SessionDetailComposerControls(
                       projectId: projectId,
                       sessionId: sessionId,

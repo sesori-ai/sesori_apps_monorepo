@@ -10,12 +10,4 @@ class ProjectApi({required final RelayHttpApiClient _client}) {
     // Heavy users have hundreds of projects; decode off the UI isolate.
     return _client.getDecodedInBackground(path: "/projects", fromJson: Projects.fromJson);
   }
-
-  Future<ApiResponse<Project>> getProject({required String projectId}) {
-    return _client.post(
-      "/project/current",
-      body: ProjectIdRequest(projectId: projectId),
-      fromJson: Project.fromJson,
-    );
-  }
 }

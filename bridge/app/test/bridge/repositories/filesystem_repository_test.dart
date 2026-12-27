@@ -730,10 +730,6 @@ class _PermissionDeniedFilesystemApi() implements FilesystemApi {
   List<String> listEntryNames({required String path}) => throw UnimplementedError();
 
   @override
-  Future<List<String>> listEntryNamesBounded({required String path, required int maximumEntries}) =>
-      throw UnimplementedError();
-
-  @override
   List<int> readFilePrefix({required String path, required int maxBytes}) => throw UnimplementedError();
 
   @override

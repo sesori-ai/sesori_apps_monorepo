@@ -62,8 +62,7 @@ neither shows the row nor fires the automatic prompt.
 - The composer stops at 4,000 characters. A counter appears when 200 or fewer
   remain.
 - A microphone button sits beside **Send feedback**. Holding it records through
-  the shared voice transcription stack, with no project attached. While
-  recording, the counter's slot shows a live waveform and a cancel target:
+  the shared voice transcription stack. While recording, the counter's slot shows a live waveform and a cancel target:
   dragging onto it and releasing, or a hold shorter than 200 ms, discards the
   recording. Releasing elsewhere transcribes, showing "Transcribing..." with a
   cancel button. The transcript is appended to the draft after a space, cut at
