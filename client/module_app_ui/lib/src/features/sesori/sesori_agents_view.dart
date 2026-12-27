@@ -119,6 +119,7 @@ class const _AgentRows({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
+    final sesoriState = SesoriAgentState.ofActivity(activity: loaded.sesori);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -129,15 +130,14 @@ class const _AgentRows({
               key: const Key("sesori-agents-sesori"),
               selectableText: true,
               leading: const SesoriAgentMark(),
-              title: const Text(sesoriName),
-              subtitle: Text(
-                [
-                  loc.sesoriOrchestrator,
-                  switch (loaded.sesori) {
-                    final activity? => sesoriActivityText(loc: loc, activity: activity),
-                    null => loc.sesoriAgentRestarting,
-                  },
-                ].join(" · "),
+              title: SesoriAgentName(name: sesoriName, state: sesoriState),
+              subtitle: SesoriAgentStateLine(
+                state: sesoriState,
+                stateParts: switch (loaded.sesori) {
+                  final activity? => sesoriActivityParts(loc: loc, activity: activity),
+                  null => [loc.sesoriAgentRestarting],
+                },
+                details: [loc.sesoriOrchestrator],
               ),
               trailing: const Icon(TablerRegular.chevron_right),
               onTap: onOpenSesori,
@@ -164,15 +164,17 @@ class const _AgentRows({
                 key: Key("sesori-agent-${agent.id}"),
                 selectableText: true,
                 leading: SesoriAgentInitials(name: agent.name),
-                title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  [
+                title: SesoriAgentName(
+                  name: agent.name,
+                  state: SesoriAgentState.ofAgent(agent: agent, activity: activity),
+                ),
+                subtitle: SesoriAgentStateLine(
+                  state: SesoriAgentState.ofAgent(agent: agent, activity: activity),
+                  stateParts: sesoriAgentStateParts(loc: loc, agent: agent, activity: activity),
+                  details: [
                     PregoBrandLogo.displayNameFor(agent.pluginId),
-                    sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
                     if (nextDueAt != null) loc.sesoriAgentNextFire(sesoriWhenText(context: context, ms: nextDueAt)),
-                  ].join(" · "),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -197,7 +199,7 @@ class const _AgentRows({
                   leading: SesoriAgentInitials(name: agent.name),
                   title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
-                    "${PregoBrandLogo.displayNameFor(agent.pluginId)} · ${loc.sesoriAgentRetired}",
+                    "${loc.sesoriAgentRetired} · ${PregoBrandLogo.displayNameFor(agent.pluginId)}",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

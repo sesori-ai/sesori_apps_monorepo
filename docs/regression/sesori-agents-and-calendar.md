@@ -54,22 +54,27 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 ### Agents list
 
-- The first row is Sesori: its mark, "Orchestrator · <state>", or "restarting" while it has no orchestrator session.
+- The first row is Sesori: its mark, its state's dot, "<state> · Orchestrator", the state "restarting" while it has no
+  orchestrator session.
   Tapping it goes back to Sesori's chat.
 - Under it, "Sesori's work list" ("What Sesori is doing and what's next") opens Sesori's own list on its own page
   (`/sesori/work` on the phone; inside the side panel's Agents tab on desktop).
-- Each agent row, oldest first: initials, name, then harness display name, state and, when it has an enabled scheduled
-  duty, "next: <when>" for the earliest one. Script checks never count as a next fire. A label shows as a tag. When the
+- A small dot stands before the name of Sesori and each agent: green while working, amber while waiting for you, grey
+  while idle or restarting, a grey ring while paused. It never moves, and screen readers read only the word. The words
+  "working" and "waiting for you" are darker than the rest of their line. A long name cuts off after its dot.
+- Each agent row, oldest first: initials, dot, name, then state, harness display name and, when it has an enabled
+  scheduled duty, "next: <when>" for the earliest one ("working · 2 sub-tasks · Claude Code · next: Mon 08:15"). Script checks never count as a next fire. A label shows as a tag. When the
   calendar cannot be read, agents still list, without next fires.
-- Agents Sesori retired list after them under a "Retired" heading, oldest first: initials, name, "<harness> · retired"
-  and a chevron, with no label or next fire. Tapping one opens its page, which still shows its work and skills. An agent merged into another lists here too. The heading is absent when none is retired.
+- Agents Sesori retired list after them under a "Retired" heading, oldest first: initials, name, "retired · <harness>"
+  and a chevron, with no dot, label or next fire. Tapping one opens its page, which still shows its work and skills. An agent merged into another lists here too. The heading is absent when none is retired.
 - An agent Sesori moved to another profile leaves this profile's list at its next load and lists under the target
   profile; its duties show in that profile's Calendar.
 - A footer says Sesori creates, retires and assigns agents.
 
 ### Agent page
 
-- The title is the agent's name (the opener's name while loading), with "<harness> · <state>" under it. Tabs are
+- The title is the agent's name (the opener's name while loading), after the same dot as in the list, with
+  "<state> · <harness>" under it. Tabs are
   Work and Skills; it opens on Work. There is no Messages tab and no Ask Sesori button: the user asks Sesori about an
   agent in Sesori's chat.
 - Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), then "Blocked · N": each blocked
@@ -108,7 +113,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - AI chip: under its name the page always shows one chip with what the agent runs on, like
   `Codex · GPT-6.3 Astra · High · Work` (the account only when it runs on an added one; "Harness default" while its
   session has no model stored). The model reads as the harness's catalog names it, however it was picked, and as its id
-  only when the catalog doesn't list it; until that is read, the chip shows only the harness. The subtitle shows only "Codex · <state>". A tap opens the AI sheet:
+  only when the catalog doesn't list it; until that is read, the chip shows only the harness. The subtitle shows only "<state> · Codex". A tap opens the AI sheet:
   - harness chips (one that can't start answers with its reason), the picked harness's added accounts as chips with
     their emails, and its models. On the agent's own harness a model, effort or account pick applies from its next
     turn.

@@ -15,29 +15,133 @@ import "duty_schedule_formatter.dart";
 /// The orchestrator's name wherever it stands beside its agents.
 const sesoriName = "Sesori";
 
-/// What an agent, or Sesori, is doing: "idle", "working · 2 sub-tasks".
-String sesoriActivityText({required AppLocalizations loc, required SesoriAgentActivity activity}) => switch (activity) {
-  SesoriAgentIdle() => loc.sesoriAgentIdle,
-  SesoriAgentWorking(backgroundTasks: 0) => loc.sesoriAgentWorking,
-  SesoriAgentWorking(:final backgroundTasks) =>
-    "${loc.sesoriAgentWorking} · ${loc.sesoriAgentSubTasks(backgroundTasks)}",
-  SesoriAgentAwaitingInput() => loc.sesoriAgentAwaitingInput,
+/// Where an agent, or Sesori, stands, as its dot shows it.
+enum SesoriAgentState() {
+  working,
+  awaitingInput,
+  idle,
+  paused,
+
+  /// Sesori has no chat until its bridge has started it again.
+  restarting,
+  retired;
+
+  /// The state [activity] alone gives; null while Sesori restarts.
+  static SesoriAgentState ofActivity({required SesoriAgentActivity? activity}) => switch (activity) {
+    null => SesoriAgentState.restarting,
+    SesoriAgentIdle() => SesoriAgentState.idle,
+    SesoriAgentWorking() => SesoriAgentState.working,
+    SesoriAgentAwaitingInput() => SesoriAgentState.awaitingInput,
+  };
+
+  static SesoriAgentState ofAgent({required SesoriAgentSummary agent, required SesoriAgentActivity activity}) =>
+      switch ((agent.retiredAt, agent.pause)) {
+        (_?, _) => SesoriAgentState.retired,
+        (null, _?) => SesoriAgentState.paused,
+        (null, null) => ofActivity(activity: activity),
+      };
+}
+
+/// The dot before the name of an agent in [state]; null when it has none.
+SesoriAgentDot? sesoriAgentDot({required SesoriAgentState state, required PregoColors colors}) => switch (state) {
+  SesoriAgentState.working => SesoriAgentDot(color: colors.fgSuccessSecondary, filled: true),
+  SesoriAgentState.awaitingInput => SesoriAgentDot(color: colors.waitingDot, filled: true),
+  SesoriAgentState.idle || SesoriAgentState.restarting => SesoriAgentDot(color: colors.fgQuaternary, filled: true),
+  SesoriAgentState.paused => SesoriAgentDot(color: colors.fgQuaternary, filled: false),
+  SesoriAgentState.retired => null,
 };
 
-/// An agent's state: retired, paused with its reason, or what it is doing.
-String sesoriAgentStateText({
+/// An agent's state as a dot, or a ring when not [filled]. Silent for screen
+/// readers: the state stands in words beside it.
+class const SesoriAgentDot({super.key, required final Color color, required final bool filled})
+    extends StatelessWidget {
+  static const double _size = 8;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: _size,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? color : null,
+        border: filled ? null : Border.all(color: color, width: 1.5),
+      ),
+    ),
+  );
+}
+
+/// An agent's name on one line, after the dot of its [state].
+class const SesoriAgentName({super.key, required final String name, required final SesoriAgentState state})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: PregoSpacing.sm,
+    children: [
+      ?sesoriAgentDot(state: state, colors: context.prego.colors),
+      Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    ],
+  );
+}
+
+/// The line under an agent's name: its state, which stands out while the agent
+/// works or waits for the user, then [details].
+class const SesoriAgentStateLine({
+  super.key,
+  required final SesoriAgentState state,
+
+  /// The state in words, its first part the state itself.
+  required final List<String> stateParts,
+  required final List<String> details,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final emphasis = switch (state) {
+      SesoriAgentState.working || SesoriAgentState.awaitingInput => TextStyle(color: context.prego.colors.textPrimary),
+      SesoriAgentState.idle ||
+      SesoriAgentState.paused ||
+      SesoriAgentState.restarting ||
+      SesoriAgentState.retired => null,
+    };
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: stateParts.first, style: emphasis),
+          for (final part in [...stateParts.skip(1), ...details]) TextSpan(text: " · $part"),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// What an agent, or Sesori, is doing, in parts: "idle", or "working" and
+/// "2 sub-tasks".
+List<String> sesoriActivityParts({required AppLocalizations loc, required SesoriAgentActivity activity}) =>
+    switch (activity) {
+      SesoriAgentIdle() => [loc.sesoriAgentIdle],
+      SesoriAgentWorking(backgroundTasks: 0) => [loc.sesoriAgentWorking],
+      SesoriAgentWorking(:final backgroundTasks) => [loc.sesoriAgentWorking, loc.sesoriAgentSubTasks(backgroundTasks)],
+      SesoriAgentAwaitingInput() => [loc.sesoriAgentAwaitingInput],
+    };
+
+/// An agent's state in parts: retired, paused with its reason, or what it is
+/// doing.
+List<String> sesoriAgentStateParts({
   required AppLocalizations loc,
   required SesoriAgentSummary agent,
   required SesoriAgentActivity activity,
 }) => switch ((agent.retiredAt, agent.pause)) {
-  (_?, _) => loc.sesoriAgentRetired,
-  (null, final pause?) => switch (pause.pausedBy) {
-    SesoriAgentPausedBy.user => loc.sesoriAgentPausedByYou,
-    SesoriAgentPausedBy.sesori => loc.sesoriAgentPausedBySesori(pause.reason),
-    SesoriAgentPausedBy.self => loc.sesoriAgentPausedByItself(pause.reason),
-    SesoriAgentPausedBy.unknown => loc.sesoriAgentPaused(pause.reason),
-  },
-  (null, null) => sesoriActivityText(loc: loc, activity: activity),
+  (_?, _) => [loc.sesoriAgentRetired],
+  (null, final pause?) => [
+    switch (pause.pausedBy) {
+      SesoriAgentPausedBy.user => loc.sesoriAgentPausedByYou,
+      SesoriAgentPausedBy.sesori => loc.sesoriAgentPausedBySesori(pause.reason),
+      SesoriAgentPausedBy.self => loc.sesoriAgentPausedByItself(pause.reason),
+      SesoriAgentPausedBy.unknown => loc.sesoriAgentPaused(pause.reason),
+    },
+  ],
+  (null, null) => sesoriActivityParts(loc: loc, activity: activity),
 };
 
 /// How often [duty] fires, in a line: "Every day at 9:00 AM", "Checks every

@@ -93,6 +93,10 @@ class const PregoTopNavigation({
   /// title on its own.
   final String? subtitleText,
 
+  /// Optional mark before the centred [title], such as a status dot (inline
+  /// mode).
+  final Widget? titleLeading,
+
   /// Kept whole when a long [title] ending with it is cut (see
   /// [PregoKeptSuffixText]), in inline mode; null cuts the title at its end.
   required final String? titleKeptSuffix,
@@ -199,7 +203,7 @@ class const PregoTopNavigation({
       // Inline mode: a fixed, centred title+subtitle (PregoNavTitle).
       // Collapsing mode: the title that fades in as the large title collapses.
       middle: titleMode == PregoTopNavigationTitleMode.inline
-          ? PregoNavTitle(title: title, subtitle: subtitleText, titleKeptSuffix: titleKeptSuffix)
+          ? PregoNavTitle(title: title, leading: titleLeading, subtitle: subtitleText, titleKeptSuffix: titleKeptSuffix)
           : _buildCollapsedTitle(),
       trailing: actions == null
           ? null

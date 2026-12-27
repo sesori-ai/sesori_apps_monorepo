@@ -23,6 +23,9 @@ class const PregoNavTitle({
   /// Primary title text.
   required final String title,
 
+  /// Optional mark before the title, such as a status dot; the pair is centred.
+  final Widget? leading,
+
   /// Optional muted second line. A `null` or empty value renders the title on
   /// its own.
   final String? subtitle,
@@ -56,7 +59,8 @@ class const PregoNavTitle({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final subtitle = this.subtitle;
-    final titleText = PregoKeptSuffixText(
+    final leading = this.leading;
+    final text = PregoKeptSuffixText(
       text: title,
       keptSuffix: titleKeptSuffix,
       style: prego.textTheme.textLg.bold.copyWith(
@@ -65,6 +69,16 @@ class const PregoNavTitle({
       ),
       textAlign: TextAlign.center,
     );
+    final titleText = leading == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: PregoSpacing.sm,
+            children: [
+              leading,
+              Flexible(child: text),
+            ],
+          );
     // A single line should receive the toolbar's bounds directly, rather than
     // an unbounded vertical constraint from a Column at large text scales.
     if (subtitle == null || subtitle.isEmpty) return titleText;
