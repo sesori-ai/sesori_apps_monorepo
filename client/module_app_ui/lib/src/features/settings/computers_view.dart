@@ -131,7 +131,7 @@ class const _NoComputer({required final VoidCallback? onConnectComputer}) extend
   Widget build(BuildContext context) {
     final prego = context.prego;
     return Padding(
-      padding: const EdgeInsets.only(top: 80),
+      padding: const EdgeInsetsDirectional.only(top: 80),
       child: Column(
         spacing: PregoSpacing.lg,
         children: [
