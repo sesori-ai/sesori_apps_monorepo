@@ -9183,6 +9183,25 @@ void main() {
       expect(find.byKey(_jumpToLatestKey), findsNothing);
     }
 
+    testWidgets("the working row goes as soon as the work ends", (tester) async {
+      await _pumpTurns(tester, messages: messages);
+      harnessOf(tester).setBusy(true);
+      await tester.pump();
+      // It waits out the short gap an ending turn leaves.
+      await tester.pump(const Duration(seconds: 3));
+      bool workingShows() => Visibility.of(tester.element(find.byType(TranscriptWorkingRow)));
+      transcriptArea(tester).selectAll();
+      await tester.pump();
+      await tester.pump();
+      expect(workingShows(), isTrue);
+      final text = tester.getRect(shown(older));
+      harnessOf(tester).setBusy(false);
+      await tester.pump();
+      expect(workingShows(), isFalse);
+      expect(tester.getRect(shown(older)), text);
+      expect(transcriptArea(tester).selectedText, isNotNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     group("once the selection ends, the reply catches up:", () {
       Future<void> holdSelection(WidgetTester tester, {required String prefix}) async {
         await pumpStreaming(tester);
