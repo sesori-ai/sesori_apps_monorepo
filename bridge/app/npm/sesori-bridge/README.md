@@ -1,6 +1,6 @@
 # @sesori/bridge
 
-Bootstrap launcher for the [Sesori Bridge](https://github.com/sesori-ai/sesori_apps_monorepo) — a lightweight CLI that connects an AI coding assistant running on your laptop to the Sesori mobile app via an encrypted relay.
+Bootstrap launcher for the [Sesori Bridge](https://github.com/sesori-ai/sesori_apps_monorepo) — a lightweight CLI that runs on your own computer and connects your AI coding tools to the Sesori apps through an encrypted relay.
 
 This npm package is a **bootstrap launcher**, not the runtime itself. Running `npx @sesori/bridge` installs (or refreshes) a managed native binary under your home directory and tells you how to start it — it does **not** start the bridge:
 
