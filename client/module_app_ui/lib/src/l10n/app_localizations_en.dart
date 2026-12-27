@@ -69,6 +69,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFileAccessSetupStepReturn => 'Come back here. Sesori notices on its own.';
 
   @override
+  String get desktopFileAccessSetupWaiting => 'Waiting for Full Disk Access. Sesori continues by itself once it\'s on.';
+
+  @override
   String get desktopFileAccessSetupLater => 'You can turn it on later in Settings › Bridge.';
 
   @override
@@ -76,9 +79,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopFileAccessSetupGrantedBody => 'Agents won\'t stop for folder prompts any more.';
-
-  @override
-  String get desktopFileAccessSetupContinue => 'Continue';
 
   @override
   String desktopShortcutHint(String label, String shortcut) {

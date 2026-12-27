@@ -4,12 +4,20 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
+import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
+
+class _StoredBools({required final Map<String, bool> stored}) extends Fake implements PersisterRepository {
+  @override
+  Future<bool?> readBool({required BoolPersistenceKey key}) async => stored[key.storageKey];
+}
+
+class _MockSesoriSetupStore() extends Mock implements SesoriSetupStore;
 
 const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
 const _main = SesoriProfileSummary(
@@ -55,6 +63,7 @@ void main() {
   late _MockSesoriProfileService profileService;
   late _MockInboxRepository inboxRepository;
   late MockConnectionService connectionService;
+  late SesoriSetupStore setupStore;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
   late StreamController<InboxCounts> countChanges;
@@ -65,6 +74,7 @@ void main() {
       profileService: profileService,
       inboxRepository: inboxRepository,
       connectionService: connectionService,
+      setupStore: setupStore,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -74,6 +84,9 @@ void main() {
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
     connectionService = MockConnectionService();
+    setupStore = _MockSesoriSetupStore();
+    when(() => setupStore.hasChatOpened).thenReturn(true);
+    when(setupStore.markChatOpened).thenAnswer((_) async {});
     computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
@@ -150,10 +163,49 @@ void main() {
       SesoriHomeState.chat(profile: _main, counts: storedCounts["main"]),
       const SesoriHomeState.chat(profile: _work, counts: null),
       SesoriHomeState.chat(profile: _work, counts: storedCounts["work"]),
-      const SesoriHomeState.loading(),
+      const SesoriHomeState.loading(setupUnconfirmed: false),
       const SesoriHomeState.loadFailed(),
     ]);
   });
+
+  test("says the setup is unconfirmed until Sesori's chat first opens", () async {
+    var opened = false;
+    when(() => setupStore.hasChatOpened).thenAnswer((_) => opened);
+    when(setupStore.markChatOpened).thenAnswer((_) async => opened = true);
+    final cubit = createCubit();
+    expect(cubit.state, const SesoriHomeState.loading(setupUnconfirmed: true));
+
+    computer.add(_notSetUp);
+    await pumpEventQueue();
+    verifyNever(setupStore.markChatOpened);
+
+    computer.add(_ready(profile: _main));
+    await pumpEventQueue();
+    verify(setupStore.markChatOpened).called(1);
+
+    // Another computer, still loading, opens on the chat's placeholder.
+    computer.add(const SesoriComputerState.pending());
+    await pumpEventQueue();
+    expect(cubit.state, const SesoriHomeState.loading(setupUnconfirmed: false));
+  });
+
+  for (final (install, stored, opened) in [
+    ("a fresh install", <String, bool>{}, false),
+    ("a signed-in install updated from 1.x", {BoolPreferenceKey.hasRegisteredBridges.storageKey: true}, false),
+    ("an install whose chat opened before", {BoolPreferenceKey.sesoriChatOpened.storageKey: true}, true),
+  ]) {
+    test("$install ${opened ? "opens on the chat's placeholder" : "waits on the neutral page"}", () async {
+      setupStore = SesoriSetupStore(persister: _StoredBools(stored: stored));
+      await setupStore.load();
+
+      expect(
+        SesoriHomeSurface.of(home: createCubit().state, projects: const ProjectListState.loading()),
+        opened
+            ? const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.connecting)
+            : const SesoriHomeSurface.checkingSetup(),
+      );
+    });
+  }
 
   test("takes the open profile's count changes and ignores other profiles'", () async {
     computer.add(_ready(profile: _main));

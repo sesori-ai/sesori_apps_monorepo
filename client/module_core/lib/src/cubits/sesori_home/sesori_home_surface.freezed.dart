@@ -205,6 +205,38 @@ as SesoriChatPendingReason,
 /// @nodoc
 
 
+class SesoriHomeSurfaceCheckingSetup implements SesoriHomeSurface {
+  const SesoriHomeSurfaceCheckingSetup();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeSurfaceCheckingSetup);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriHomeSurface.checkingSetup()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
 class SesoriHomeSurfaceConnectSetup implements SesoriHomeSurface {
   const SesoriHomeSurfaceConnectSetup();
   

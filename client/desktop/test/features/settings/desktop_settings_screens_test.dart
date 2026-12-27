@@ -206,7 +206,7 @@ void main() {
     whenListen(
       fileAccess,
       const Stream<FileAccessState>.empty(),
-      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false, deniedThisRun: false),
+      initialState: FileAccessState.unsupported,
     );
     when(fileAccess.openSystemSettings).thenAnswer((_) async {});
     authGateCubit = _MockAuthGateCubit();
@@ -687,19 +687,15 @@ void main() {
     expect(tester.getSize(row).height, idleHeight);
   });
 
-  for (final status in FileAccessStatus.values) {
-    testWidgets("Bridge shows local permission $status even after home dismissal", (tester) async {
+  for (final access in FileAccessState.values) {
+    testWidgets("Bridge shows local permission $access", (tester) async {
       whenListen(
         fileAccess,
         const Stream<FileAccessState>.empty(),
-        initialState: FileAccessState(
-          status: status,
-          dismissed: true,
-          deniedThisRun: status == FileAccessStatus.denied,
-        ),
+        initialState: access,
       );
       await open(tester: tester, tab: DesktopSettingsTab.bridge);
-      if (status == FileAccessStatus.unsupported) {
+      if (access == FileAccessState.unsupported) {
         expect(find.text("Full Disk Access"), findsNothing);
       } else {
         final title = find.text("Full Disk Access");

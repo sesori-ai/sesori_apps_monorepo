@@ -8,8 +8,9 @@ part "sesori_home_state.freezed.dart";
 /// What Sesori's home shows for the computer the app works on.
 @Freezed()
 sealed class SesoriHomeState with _$SesoriHomeState {
-  /// The computer has not answered yet.
-  const factory loading() = SesoriHomeLoading;
+  /// The computer has not answered yet. While [setupUnconfirmed], the first
+  /// setup may still be ahead, so nothing says yet that the chat comes next.
+  const factory loading({required bool setupUnconfirmed}) = SesoriHomeLoading;
 
   /// The computer's bridge, at [bridgeVersion], must be updated before it can
   /// run Sesori; [bridgeKind] decides how.

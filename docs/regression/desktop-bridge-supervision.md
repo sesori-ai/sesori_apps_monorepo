@@ -214,7 +214,8 @@ and keep native close/quit behavior safe.
   launch of this computer's bridge until the app reaches it or the supervisor
   leaves starting and running (details in `desktop-cockpit-shell.md`).
 - On macOS, Sesori's home offers optional Full Disk Access guidance for local coding agents in a card docked under
-  its page, once the page has loaded: never while it still connects. The card, titled "Full Disk Access", reads "When an
+  its page, once the page has loaded: never while it still connects, nor while the first setup may still be ahead (the
+  plain spinner in [sesori-home-and-first-run.md](sesori-home-and-first-run.md)). The card, titled "Full Disk Access", reads "When an
   agent opens a protected folder, macOS asks on this Mac. If you're on your phone, nobody can answer, and the agent
   waits. Full Disk Access lets it carry on.", with Open System Settings
   and Not now. It never shows on the first run, which has its own screen

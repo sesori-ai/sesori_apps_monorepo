@@ -29,15 +29,36 @@ void main() {
   test("a launch still waiting on the computer opens the chat's placeholder, not a waiting page", () {
     for (final projects in [const ProjectListState.loading(), _reachable]) {
       expect(
-        surface(home: const SesoriHomeState.loading(), projects: projects),
+        surface(home: const SesoriHomeState.loading(setupUnconfirmed: false), projects: projects),
         const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.connecting),
       );
     }
   });
 
+  test("while the first setup may still be ahead, a waiting launch shows neither the chat nor a setup", () {
+    const home = SesoriHomeState.loading(setupUnconfirmed: true);
+    for (final projects in [const ProjectListState.loading(), _reachable]) {
+      expect(surface(home: home, projects: projects), const SesoriHomeSurface.checkingSetup());
+    }
+    // What is known about the computer still shows, so nobody waits for one out of reach.
+    expect(surface(home: home, projects: _neverPaired), const SesoriHomeSurface.connectSetup());
+    expect(
+      surface(home: home, projects: _paired),
+      const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.offline),
+    );
+    // With no connection at all, the list fails and the computer never answers.
+    expect(
+      surface(
+        home: home,
+        projects: const ProjectListState.failed(reason: RemoteFailureReason.unknown),
+      ),
+      const SesoriHomeSurface.pendingChat(reason: SesoriChatPendingReason.connecting),
+    );
+  });
+
   test("a paired computer out of reach says so in the chat's placeholder, whatever Sesori last showed", () {
     for (final home in [
-      const SesoriHomeState.loading(),
+      const SesoriHomeState.loading(setupUnconfirmed: false),
       const SesoriHomeState.loadFailed(),
       const SesoriHomeState.firstRun(eligibleHarnesses: [_harness], setup: SesoriFirstRunSetup.idle()),
       const SesoriHomeState.bridgeUpdateRequired(bridgeVersion: "1.0.0", bridgeKind: BridgeKind.cli),
@@ -71,7 +92,7 @@ void main() {
 
   test("an account that never paired a computer gets the setup checklist", () {
     expect(
-      surface(home: const SesoriHomeState.loading(), projects: _neverPaired),
+      surface(home: const SesoriHomeState.loading(setupUnconfirmed: false), projects: _neverPaired),
       const SesoriHomeSurface.connectSetup(),
     );
   });

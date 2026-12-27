@@ -9,6 +9,7 @@ import "../../logging/logging.dart";
 import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../repositories/models/skill_share_undo.dart";
+import "../../repositories/sesori_setup_store.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/sesori_profile_service.dart";
 import "sesori_home_state.dart";
@@ -20,12 +21,21 @@ class SesoriHomeCubit({
   required final SesoriProfileService _profileService,
   required final InboxRepository _inboxRepository,
   required final ConnectionService _connectionService,
+  required final SesoriSetupStore _setupStore,
 }) extends Cubit<SesoriHomeState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
-  this : super(_toHomeState(computer: _profileService.computer.value, previous: null)) {
+  this
+    : super(
+        _toHomeState(
+          computer: _profileService.computer.value,
+          previous: null,
+          setupUnconfirmed: !_setupStore.hasChatOpened,
+        ),
+      ) {
+    if (state is SesoriHomeChat) unawaited(_setupStore.markChatOpened());
     _computerSubscription = _profileService.computer.skip(1).listen(_onComputer);
     _countsSubscription = _inboxRepository.countChanges.listen(_applyCounts);
     // Count changes sent while the app was away are not replayed.
@@ -71,7 +81,12 @@ class SesoriHomeCubit({
 
   void _onComputer(SesoriComputerState computer) {
     final previous = state;
-    final next = _toHomeState(computer: computer, previous: previous);
+    if (computer is SesoriComputerReady) unawaited(_setupStore.markChatOpened());
+    final next = _toHomeState(
+      computer: computer,
+      previous: previous,
+      setupUnconfirmed: !_setupStore.hasChatOpened,
+    );
     emit(next);
     final opensProfile = switch ((previous, next)) {
       (SesoriHomeChat(:final profile), SesoriHomeChat(profile: final nextProfile)) => profile.id != nextProfile.id,
@@ -114,26 +129,38 @@ class SesoriHomeCubit({
 
 /// Keeps what [previous] showed that the computer does not report: a setup
 /// still in flight, and the open profile's counts.
-SesoriHomeState _toHomeState({required SesoriComputerState computer, required SesoriHomeState? previous}) =>
-    switch (computer) {
-      SesoriComputerPending() => const SesoriHomeState.loading(),
-      SesoriComputerBridgeOutdated(:final bridgeVersion, :final bridgeKind) => SesoriHomeState.bridgeUpdateRequired(
-        bridgeVersion: bridgeVersion,
-        bridgeKind: bridgeKind,
-      ),
-      SesoriComputerLoadFailed() => const SesoriHomeState.loadFailed(),
-      SesoriComputerNotSetUp(:final eligibleHarnesses) => SesoriHomeState.firstRun(
-        eligibleHarnesses: eligibleHarnesses,
-        setup: switch (previous) {
-          SesoriHomeFirstRun(:final setup) => setup,
-          _ => const SesoriFirstRunSetup.idle(),
-        },
-      ),
-      SesoriComputerReady(:final openProfile) => SesoriHomeState.chat(
-        profile: openProfile,
-        counts: switch (previous) {
-          SesoriHomeChat(:final counts?) when counts.profileId == openProfile.id => counts,
-          _ => null,
-        },
-      ),
-    };
+SesoriHomeState _toHomeState({
+  required SesoriComputerState computer,
+  required SesoriHomeState? previous,
+  required bool setupUnconfirmed,
+}) => switch (computer) {
+  SesoriComputerPending() => SesoriHomeState.loading(setupUnconfirmed: setupUnconfirmed),
+  SesoriComputerBridgeOutdated(:final bridgeVersion, :final bridgeKind) => SesoriHomeState.bridgeUpdateRequired(
+    bridgeVersion: bridgeVersion,
+    bridgeKind: bridgeKind,
+  ),
+  SesoriComputerLoadFailed() => const SesoriHomeState.loadFailed(),
+  SesoriComputerNotSetUp(:final eligibleHarnesses) => SesoriHomeState.firstRun(
+    eligibleHarnesses: eligibleHarnesses,
+    setup: switch (previous) {
+      SesoriHomeFirstRun(:final setup) => setup,
+      SesoriHomeLoading() ||
+      SesoriHomeBridgeUpdateRequired() ||
+      SesoriHomeLoadFailed() ||
+      SesoriHomeChat() ||
+      null => const SesoriFirstRunSetup.idle(),
+    },
+  ),
+  SesoriComputerReady(:final openProfile) => SesoriHomeState.chat(
+    profile: openProfile,
+    counts: switch (previous) {
+      SesoriHomeChat(:final counts?) when counts.profileId == openProfile.id => counts,
+      SesoriHomeLoading() ||
+      SesoriHomeBridgeUpdateRequired() ||
+      SesoriHomeLoadFailed() ||
+      SesoriHomeFirstRun() ||
+      SesoriHomeChat() ||
+      null => null,
+    },
+  ),
+};

@@ -64,6 +64,7 @@ class const DesktopSesoriScreen({
           profileService: getIt<SesoriProfileService>(),
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
+          setupStore: getIt<SesoriSetupStore>(),
         ),
       ),
       // Installs a tool in the first run, and lives with the page so its setup
@@ -217,15 +218,25 @@ class const DesktopSesoriView({
     };
     // This computer's own bridge is set up by the supervised recovery, so a
     // computer never paired is offline like any other here.
+    // While the first setup may still be ahead, this computer's bridge starting
+    // is no more known to end in the chat than one that has not answered.
+    final checksSetup =
+        surface is SesoriHomeSurfaceCheckingSetup ||
+        (home is SesoriHomeLoading &&
+            home.setupUnconfirmed &&
+            DesktopDisconnectedStatus.startsThisComputer(context: context));
     SesoriChatPendingReason? pendingReasonOf({required SesoriHomeSurface surface}) => switch (surface) {
       SesoriHomeSurfacePendingChat(:final reason) => reason,
       SesoriHomeSurfaceConnectSetup() => SesoriChatPendingReason.offline,
-      SesoriHomeSurfaceChat() || SesoriHomeSurfaceFirstRun() || SesoriHomeSurfaceBridgeUpdate() => null,
+      SesoriHomeSurfaceCheckingSetup() ||
+      SesoriHomeSurfaceChat() ||
+      SesoriHomeSurfaceFirstRun() ||
+      SesoriHomeSurfaceBridgeUpdate() => null,
     };
-    final pendingReason = pendingReasonOf(surface: surface);
+    final pendingReason = checksSetup ? null : pendingReasonOf(surface: surface);
     final showsFileAccessSetup = context.select((FileAccessCubit cubit) => cubit.state.showsSetup);
     final fileAccessGranted = context.select(
-      (FileAccessCubit cubit) => cubit.state.status == FileAccessStatus.granted,
+      (FileAccessCubit cubit) => cubit.state == FileAccessState.justGranted || cubit.state == FileAccessState.granted,
     );
     final viewsThisComputer = context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsThisComputer);
     // New profile reads the page's state when tapped, not when its menu
@@ -289,7 +300,10 @@ class const DesktopSesoriView({
       ),
     );
 
+    const checkingSetup = DesktopSetupCheckView(key: ValueKey("checkingSetup"));
     final Widget body = switch (surface) {
+      SesoriHomeSurfaceCheckingSetup() => checkingSetup,
+      _ when checksSetup => checkingSetup,
       SesoriHomeSurfacePendingChat(:final reason) => pendingChat(reason: reason),
       SesoriHomeSurfaceConnectSetup() => pendingChat(reason: SesoriChatPendingReason.offline),
       SesoriHomeSurfaceBridgeUpdate(:final bridgeVersion) => SesoriStatusView(
@@ -312,12 +326,13 @@ class const DesktopSesoriView({
       SesoriHomeSurfaceFirstRun(:final setup)
           when showsFileAccessSetup && viewsThisComputer && setup is! SesoriFirstRunSettingUp =>
         DesktopFileAccessSetupView(
-          key: const Key("desktop-file-access-setup"),
+          key: Key(fileAccessGranted ? "desktop-file-access-setup-granted" : "desktop-file-access-setup"),
           granted: fileAccessGranted,
-          onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettings()),
-          // Both put the screen away for this run, the docked card with it.
+          waiting: context.select((FileAccessCubit cubit) => cubit.state == FileAccessState.waiting),
+          onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettingsAndWait()),
+          // Puts the screen away for this run, the docked card with it.
           onNotNow: context.read<FileAccessCubit>().dismiss,
-          onContinue: context.read<FileAccessCubit>().dismiss,
+          onGone: context.read<FileAccessCubit>().stopWaiting,
         ),
       SesoriHomeSurfaceFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstSetupView(
         key: const ValueKey("firstRun"),
@@ -445,6 +460,7 @@ class const DesktopSesoriView({
                 // loads nothing says yet whether it is one.
                 DesktopFileAccessCard(
                   shown:
+                      !checksSetup &&
                       surface is! SesoriHomeSurfaceFirstRun &&
                       pendingReasonOf(surface: surface) != SesoriChatPendingReason.connecting,
                 ),
