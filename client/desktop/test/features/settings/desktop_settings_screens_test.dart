@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:flutter/gestures.dart" show PointerDeviceKind;
 import "package:flutter/rendering.dart" show RendererBinding;
 import "package:flutter/services.dart" show FontLoader, LogicalKeyboardKey, rootBundle;
@@ -1382,6 +1383,20 @@ void main() {
     expect(find.text("open"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets("the window starts below the macOS window buttons, and stays centred where it fits", (tester) async {
+    final macOS = defaultTargetPlatform == TargetPlatform.macOS;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(560, 480);
+    await open(tester: tester, tab: DesktopSettingsTab.general);
+    Rect bounds() => tester.getRect(find.byKey(const Key("desktop-settings-modal")));
+    expect(bounds(), Rect.fromLTRB(12, macOS ? 41 : 12, 548, 468));
+
+    tester.view.physicalSize = const Size(1280, 960);
+    await tester.pumpAndSettle();
+    expect(bounds(), Rect.fromCenter(center: const Offset(640, 480), width: 780, height: 724));
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows, TargetPlatform.linux}));
 
   for (final scale in [1.0, 2.0, 2.5]) {
     testWidgets("minimum window at ${scale}x keeps tabs reachable and preserves the route", (tester) async {
