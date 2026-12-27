@@ -4,21 +4,24 @@ import "package:intl/intl.dart";
 import "package:theme_prego/module_prego.dart";
 
 /// How the English-only app writes [skeleton] on a device set to
-/// [deviceLocale]: English words, with two things from the device. A device
-/// that puts the month first gets American dates ("Thu, Dec 17"), any other
-/// British ones ("Thu 17 Dec"), and the clock ("jm") is its 24 or 12-hour one.
+/// [deviceLocale]. A date with a weekday or month name is English, American
+/// ("Thu, Dec 17") where the device puts the month first and British
+/// ("Thu 17 Dec") elsewhere. The clock ("jm") is the device's 24 or 12-hour one.
+/// A purely numeric date has no words to translate, so it keeps the device's
+/// own format.
 DateFormat deviceDateFormat({required String skeleton, required Locale deviceLocale}) {
-  // The OS pattern where the locale misses the region, without the words some
-  // languages put in it, such as Portuguese "d 'de' MMM".
-  String patternOf(String skeleton) =>
-      (PregoSystemDatePatterns.patterns[skeleton] ?? DateFormat(skeleton, deviceLocale.toString()).pattern ?? "")
-          .replaceAll(RegExp("'[^']*'"), "");
+  // The OS pattern where the locale misses the region (see [PregoSystemDatePatterns]).
+  DateFormat deviceFormat(String skeleton) =>
+      DateFormat(PregoSystemDatePatterns.patterns[skeleton] ?? skeleton, deviceLocale.toString());
+  // Without the words some languages put in it, such as Portuguese "d 'de' MMM".
+  String fieldsOf(String skeleton) => (deviceFormat(skeleton).pattern ?? "").replaceAll(RegExp("'[^']*'"), "");
 
   if (skeleton == "jm") {
-    final is24Hour = patternOf("jm").contains(RegExp("[Hk]"));
+    final is24Hour = fieldsOf("jm").contains(RegExp("[Hk]"));
     return is24Hour ? DateFormat("HH:mm", "en_GB") : DateFormat.jm("en_US");
   }
-  final monthDay = patternOf("MMMd");
+  if (!skeleton.contains(RegExp("E|MMM"))) return deviceFormat(skeleton);
+  final monthDay = fieldsOf("MMMd");
   final isMonthFirst = monthDay.indexOf(RegExp("[ML]")) < monthDay.indexOf("d");
   return DateFormat(skeleton, isMonthFirst ? "en_US" : "en_GB");
 }
