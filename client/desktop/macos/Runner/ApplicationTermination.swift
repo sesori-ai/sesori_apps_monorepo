@@ -46,6 +46,11 @@ final class ApplicationTermination {
     quitRunning = true
   }
 
+  /// Asks Dart, which tracks the window's state, to show the hidden window.
+  func requestReopen() {
+    channel?.invokeMethod("reopenRequested", arguments: nil)
+  }
+
   func shouldTerminate() -> NSApplication.TerminateReply {
     if terminationApproved {
       return .terminateNow

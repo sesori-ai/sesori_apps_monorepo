@@ -13,7 +13,8 @@ import "macos_termination_channel.dart";
 import "windows_runner_window.dart";
 
 /// Dumb `window_manager` adapter for the Sesori desktop window. It also
-/// relays the macOS runner's system quit requests.
+/// relays the macOS runner's system quit requests and shows the window when the
+/// user opens Sesori again.
 @LazySingleton(as: WindowHost)
 class FlutterWindowHost.forTesting({
   required final Window? Function() _findWindow,
@@ -113,11 +114,15 @@ class FlutterWindowHost.forTesting({
   }
 
   Future<void> _onRunnerCall(MethodCall call) async {
-    // No exit owner listens yet during startup; the runner then quits as before.
-    if (call.method != "quitRequested" || !_events.hasListener) {
-      throw MissingPluginException();
+    switch (call.method) {
+      // No exit owner listens yet during startup; the runner then quits as before.
+      case "quitRequested" when _events.hasListener:
+        _emitEvent(event: WindowHostEvent.quitRequested);
+      case "reopenRequested":
+        await show();
+      default:
+        throw MissingPluginException();
     }
-    _emitEvent(event: WindowHostEvent.quitRequested);
   }
 
   void _onWindowEvent(WindowEvent event) {

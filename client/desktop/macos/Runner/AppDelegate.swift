@@ -16,6 +16,15 @@ class AppDelegate: FlutterAppDelegate {
     return ApplicationTermination.shared.shouldTerminate()
   }
 
+  // Opening Sesori again (Dock, Finder, Spotlight) while its window is hidden
+  // shows the window. AppKit does not bring a hidden window back by itself.
+  override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag {
+      ApplicationTermination.shared.requestReopen()
+    }
+    return true
+  }
+
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }

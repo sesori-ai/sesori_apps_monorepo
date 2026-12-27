@@ -90,17 +90,17 @@ void main() {
     expect(await event, WindowHostEvent.closeRequested);
   });
 
-  test("relays the macOS runner's quit requests until disposed", () async {
-    Future<ByteData?> runnerCall({required String method}) {
-      final Completer<ByteData?> reply = Completer<ByteData?>();
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        terminationChannel.name,
-        terminationChannel.codec.encodeMethodCall(MethodCall(method)),
-        reply.complete,
-      );
-      return reply.future;
-    }
+  Future<ByteData?> runnerCall({required String method}) {
+    final Completer<ByteData?> reply = Completer<ByteData?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      terminationChannel.name,
+      terminationChannel.codec.encodeMethodCall(MethodCall(method)),
+      reply.complete,
+    );
+    return reply.future;
+  }
 
+  test("relays the macOS runner's quit requests until disposed", () async {
     final host = createHost();
     await host.initialize(hidden: true, initialBounds: null, minimumSize: _minimumSize);
     // Before the exit owner listens, the runner is told to quit on its own.
@@ -257,6 +257,18 @@ void main() {
       () => window.show(),
       () => window.focus(),
     ]);
+  });
+
+  test("opening Sesori again shows its hidden window", () async {
+    final host = createHost();
+    addTearDown(host.dispose);
+    await host.initialize(hidden: true, initialBounds: null, minimumSize: _minimumSize);
+    clearInteractions(window);
+
+    expect(await runnerCall(method: "reopenRequested"), isNotNull);
+
+    expect(host.currentState, WindowHostState.focused);
+    verifyInOrder(<void Function()>[() => window.show(), () => window.focus()]);
   });
 
   test("only macOS hides the title bar, and it keeps its traffic lights", () async {
