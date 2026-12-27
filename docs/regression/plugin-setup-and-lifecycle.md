@@ -623,11 +623,16 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   The shared sign-in sheet eases height changes between retry, browser progress and terminal feedback; reduced motion
   presents the same states directly. Native recordings should show no abrupt layout snap during retry or cancellation.
 - Mobile and desktop show login only for authentication-required harnesses that declare the
-  capability. Their shared device-code sheet keeps anti-phishing guidance and the
+  capability, on "This computer's login" in the harness's Accounts section
+  ([harness accounts](harness-accounts.md)). The shared sheet's title names the harness. Its
+  device-code variant keeps anti-phishing guidance and the
   selectable/copyable one-time code visible, opens the external browser only on explicit
-  intent, and separates sheet dismissal from cancellation. Only one harness authentication
+  intent, and separates sheet dismissal from cancellation. One tap on "Copy code to clipboard and
+  open secure website" copies the code, then opens the browser. When the copy fails it still opens,
+  and the sheet says under the code that it wasn't copied. The button's text wraps, never cut or
+  shrunk, at 320 pt and 2x text. Only one harness authentication
   flow can start at a time; an uncertain cancellation challenge can be reopened from its
-  harness row. Terminal progress closes the sheet and refreshes setup.
+  login's row. Terminal progress closes the sheet and refreshes setup.
 - The shared sheet's pasted-code variant names the harness by display name, keeps the same
   anti-phishing guidance, opens the sign-in page only on explicit tap, and submits one code.
   After submission it waits for terminal progress. A code the neutral rule rejects stays

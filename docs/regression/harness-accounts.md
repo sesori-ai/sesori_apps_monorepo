@@ -36,10 +36,19 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
 
 ### Harness settings
 
-- On Claude Code and Codex, Settings > Harnesses > harness detail has an "Accounts" section.
-  - "This computer's login" comes first, then each added account, oldest first.
-  - A Windows bridge shows "Accounts aren't available on Windows yet." (`accountsSupport: unavailableOnThisPlatform`).
-  - A bridge that omits the fields shows no section.
+- Settings > Harnesses > harness detail has an "Accounts" section, the one place to sign in, on every harness Sesori can
+  sign in to: Claude Code, Codex and Antigravity. "Status & setup" has no sign-in row.
+  - It shows only once the harness is installed, and eases in after an install.
+  - "This computer's login" comes first, then each added account, oldest first. Its second line is the login's email, or
+    "Signed in" without one; "Not signed in" while setup reports authentication required; and "Sign-in status unknown"
+    when the setup check can't tell, such as a harness whose setup is unavailable.
+  - Signed out, the row carries "Log in", or "Finish sign-in" when the bridge says one is already running. The hint to
+    sign in by hand is not shown there. A harness Sesori cannot sign in to has no section and keeps its hint.
+  - Antigravity has no added accounts, so it shows only "This computer's login", without "Add account".
+  - A Windows bridge shows "This computer's login" and "Accounts aren't available on Windows yet."
+    (`accountsSupport: unavailableOnThisPlatform`), without "Add account".
+  - A bridge that omits the account fields shows only "This computer's login", and no section on a harness without the
+    authentication capability.
 - "Add account" opens a sheet with one optional Name field, then the usual sign-in sheet.
   - Codex's hint reads "Leave empty to use the account's email" (`accountEmail`). Claude Code's reads "Leave empty to
     name it Account N" (`numbered`).
@@ -64,9 +73,8 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - A new account gets its own row, named after the Name field or "New account", until its sign-in completes. Its
     "Rename" answers "You can rename it once its sign-in finishes."
   - When the app no longer knows which login signs in, such as after the settings were reopened, a "Finish sign-in"
-    row sits above "Add account".
-  - A harness that needs its own login reopens it from the setup row, "Finish sign-in: <name>".
-  - A tap on "Add account", or on the computer "Log in" row, while another sign-in is open answers "Finish or cancel
+    row sits above "Add account". A signed-out computer login, or the only login, carries it instead.
+  - A tap on "Add account", or on the computer's "Log in", while another sign-in is open answers "Finish or cancel
     the current sign-in first." The tap is never ignored.
 - Remove asks `Remove "<name>"?` and shows the session count:
   - "N sessions use this account. They'll use this computer's login from their next turn."

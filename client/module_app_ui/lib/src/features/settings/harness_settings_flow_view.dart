@@ -70,8 +70,9 @@ class const HarnessSettingsFlowView({super.key, required final Widget child}) ex
             },
             listener: (context, state) {
               final challenge = _authenticationChallenge(state: state);
-              if (challenge == null || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-              unawaited(_showAuthenticationSheet(context: context, cubit: cubit));
+              final pluginId = challenge == null ? null : _authenticationPluginId(authentication: challenge);
+              if (pluginId == null || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+              unawaited(_showAuthenticationSheet(context: context, cubit: cubit, pluginId: pluginId));
             },
           ),
         ],
@@ -93,6 +94,26 @@ PluginAuthenticationPresentationState? _authenticationChallenge({
   PluginManagementUnsupported() ||
   PluginManagementFailure() => null,
 };
+
+/// The harness [authentication] signs in to, or null when it names none.
+String? _authenticationPluginId({required PluginAuthenticationPresentationState authentication}) =>
+    switch (authentication) {
+      PluginAuthenticationPresentationIdle() => null,
+      PluginAuthenticationPresentationStarting(:final pluginId) ||
+      PluginAuthenticationPresentationChallenge(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserOpening(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserWaiting(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserFinalizing(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserLaunchFailedState(:final pluginId) ||
+      PluginAuthenticationPresentationCodeRetry(:final pluginId) ||
+      PluginAuthenticationPresentationCodeSubmitting(:final pluginId) ||
+      PluginAuthenticationPresentationCodeSubmitted(:final pluginId) ||
+      PluginAuthenticationPresentationCancelling(:final pluginId) ||
+      PluginAuthenticationPresentationCancellingUncertain(:final pluginId) ||
+      PluginAuthenticationPresentationSucceeded(:final pluginId) ||
+      PluginAuthenticationPresentationCancelled(:final pluginId) => pluginId,
+      PluginAuthenticationPresentationFailed(:final pluginId) => pluginId,
+    };
 
 // Sheets belong to the stable outer flow page, not an offstage overview or a
 // disposable detail page. Navigator removes them when the flow leaves.

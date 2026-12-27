@@ -1142,13 +1142,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationLogIn => 'Log in';
 
   @override
-  String get harnessAuthenticationViewProgress => 'View sign-in';
-
-  @override
-  String get harnessAuthenticationDescription => 'Authorize this harness from your phone.';
-
-  @override
-  String get harnessAuthenticationSheetTitle => 'Log in to harness';
+  String harnessAuthenticationSheetTitle(String harness) {
+    return 'Log in to $harness';
+  }
 
   @override
   String get harnessAuthenticationSecurityDescription =>
@@ -1209,10 +1205,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationCodeCopied => 'Code copied';
 
   @override
-  String get harnessAuthenticationWaiting => 'Waiting for authorization on the bridge…';
+  String get harnessAuthenticationCodeNotCopied => 'The code wasn\'t copied. Enter it by hand on the website.';
 
   @override
-  String get harnessAuthenticationOpenBrowser => 'Open secure website';
+  String get harnessAuthenticationCopyCodeAndOpen => 'Copy code to clipboard and open secure website';
+
+  @override
+  String get harnessAuthenticationWaiting => 'Waiting for authorization on the bridge…';
 
   @override
   String get harnessAuthenticationCancel => 'Cancel login';
@@ -6740,6 +6739,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAccountsComputerLogin => 'This computer\'s login';
 
   @override
+  String get harnessAccountsSignedIn => 'Signed in';
+
+  @override
+  String get harnessAccountsSignedOut => 'Not signed in';
+
+  @override
+  String get harnessAccountsSignInUnknown => 'Sign-in status unknown';
+
+  @override
   String get harnessAccountsAdd => 'Add account';
 
   @override
@@ -6794,15 +6802,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String harnessAccountsFinishSignInFor(String target) {
-    return 'Finish sign-in: $target';
-  }
-
-  @override
   String get harnessAccountsFinishSignIn => 'Finish sign-in';
-
-  @override
-  String get harnessAccountsNewAccount => 'new account';
 
   @override
   String get harnessAccountsNewAccountTitle => 'New account';

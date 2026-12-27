@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -62,11 +63,13 @@ void main() {
   late StreamController<PluginAuthenticationTerminalUpdate> terminal;
   late BehaviorSubject<Map<String, PluginAuthenticationBrowserState>> browserStates;
   late PluginManagementCubit cubit;
+  late _Launcher launcher;
   final opened = <String>[];
 
   setUpAll(() {
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
     registerFallbackValue(const PluginAuthenticationTarget.computer());
+    registerFallbackValue(Uri());
   });
   setUp(() {
     service = _Service();
@@ -87,7 +90,7 @@ void main() {
         request: any(named: "request"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.uncertain());
-    cubit = PluginManagementCubit(service: service, urlLauncher: _Launcher());
+    cubit = PluginManagementCubit(service: service, urlLauncher: launcher = _Launcher());
     opened.clear();
   });
   tearDown(() async {
@@ -790,7 +793,7 @@ void main() {
   });
 
   for (final uncertainCancel in [false, true]) {
-    testWidgets("owned challenge reopens except during global timeout; uncertainCancel=$uncertainCancel", (
+    testWidgets("an open sign-in reopens even during a global timeout update; uncertainCancel=$uncertainCancel", (
       tester,
     ) async {
       phone(tester: tester);
@@ -821,8 +824,8 @@ void main() {
       });
       await tester.pumpWidget(app(detailId: "ready"));
       await tester.pumpAndSettle();
-      final row = find.byKey(const Key("harness_authentication_ready"));
-      expect(tester.widget<PregoGroupedRow>(row).onTap, isNotNull);
+      final finish = find.byKey(const Key("harness_finish_sign_in_computer_ready"));
+      expect(finish, findsOneWidget);
       const input = PluginManagementIdleTimeoutInput.noTimeout();
       const request = PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0);
       final pending = Completer<PluginManagementMutationResult>();
@@ -834,19 +837,13 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
       expect((cubit.state as PluginManagementReady).globalAction, isA<PluginManagementActionInProgress>());
-      // The update holds the sheet back and says so.
-      await tester.tap(row);
-      await tester.pump();
-      expect(find.text("Wait for the current action to finish before signing in."), findsOneWidget);
-      expect(find.byKey(const Key("harness_authentication_code")), findsNothing);
-      await tester.pump(const Duration(seconds: 10));
+      // Reopening its sheet starts nothing, so the update doesn't hold it back.
+      await tester.tap(finish);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
       pending.complete(const PluginManagementMutationResult.uncertain());
       await updating;
       await tester.pumpAndSettle();
-      expect(tester.widget<PregoGroupedRow>(row).onTap, isNotNull);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
       verify(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
           .called(1);
     });
@@ -1356,7 +1353,9 @@ void main() {
       });
     }
 
-    testWidgets("a harness declaring accounts unavailable on this platform shows only the note", (tester) async {
+    testWidgets("a harness declaring accounts unavailable on this platform shows its login and the note", (
+      tester,
+    ) async {
       phone(tester: tester);
       publish(
         plugins: [
@@ -1370,6 +1369,7 @@ void main() {
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
+      expect(find.text("This computer's login"), findsOneWidget);
       expect(find.text("Accounts aren't available on Windows yet."), findsOneWidget);
       expect(find.text("Add account"), findsNothing);
     });
@@ -1429,6 +1429,141 @@ void main() {
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
     }
+
+    testWidgets("the section waits until the harness is installed", (tester) async {
+      phone(tester: tester);
+      final missing = codex.copyWith(
+        setup: codex.setup.copyWith(state: PluginSetupState.runtimeMissing, runtimeVersion: null),
+        runtimeState: PluginRuntimeState.blocked,
+        accounts: const [],
+        managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.authentication},
+      );
+      publish(plugins: [missing]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+      expect(find.text("Accounts"), findsNothing);
+      expect(find.text("Start installation"), findsOneWidget);
+
+      publish(
+        plugins: [missing.copyWith(setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired))],
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text("Accounts"), findsOneWidget);
+      expect(find.text("Log in"), findsOneWidget);
+    });
+
+    for (final (setup, email, subtitle, logIn) in [
+      (PluginSetupState.ready, null, "Signed in", false),
+      (PluginSetupState.ready, "home@example.com", "home@example.com", false),
+      // The bridge may still remember the last login's email.
+      (PluginSetupState.authenticationRequired, "home@example.com", "Not signed in", true),
+      (PluginSetupState.unavailable, null, "Sign-in status unknown", false),
+    ]) {
+      testWidgets("the computer's login reads $subtitle for ${setup.name} setup; email=$email", (tester) async {
+        phone(tester: tester);
+        publish(
+          plugins: [
+            codex.copyWith(
+              setup: codex.setup.copyWith(state: setup),
+              managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.authentication},
+              computerAccountEmail: email,
+            ),
+          ],
+        );
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
+
+        final login = find.byKey(Key("harness_computer_login_${Harness.codex.name}"));
+        expect(find.descendant(of: login, matching: find.text(subtitle)), findsOneWidget);
+        expect(find.descendant(of: login, matching: find.text("Log in")), logIn ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets("a harness without added accounts signs its one login in from the same section", (tester) async {
+      phone(tester: tester);
+      stubStart();
+      publish(
+        plugins: [
+          _ready.copyWith(
+            setup: _ready.setup.copyWith(
+              state: PluginSetupState.authenticationRequired,
+              actionHint: "Log in from Sesori.",
+            ),
+            managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.authentication},
+          ),
+        ],
+      );
+      await tester.pumpWidget(app(detailId: "ready"));
+      await tester.pumpAndSettle();
+
+      expect(find.text("This computer's login"), findsOneWidget);
+      expect(find.text("Add account"), findsNothing);
+      expect(find.text("Log in from Sesori."), findsNothing);
+      await tester.tap(find.text("Log in"));
+      await tester.pump();
+      verify(
+        () => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()),
+      ).called(1);
+      await tester.pumpAndSettle();
+    });
+
+    for (final copies in [true, false]) {
+      testWidgets("one tap copies the code, then opens the website; copies=$copies", (tester) async {
+        phone(tester: tester);
+        final calls = <String>[];
+        when(() => launcher.launch(any())).thenAnswer((_) async {
+          calls.add("open");
+          return true;
+        });
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method != "Clipboard.setData") return null;
+          calls.add("copy");
+          if (!copies) throw PlatformException(code: "denied");
+          return null;
+        });
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await openSignIn(
+          tester: tester,
+          target: const PluginAuthenticationTarget.computer(),
+          plugins: [codex],
+        );
+        await tester.tap(find.text("Finish sign-in"));
+        await tester.pumpAndSettle();
+        expect(find.text("Log in to Codex"), findsOneWidget);
+        await tester.tap(find.text("Copy code to clipboard and open secure website"));
+        await tester.pumpAndSettle();
+
+        expect(calls, ["copy", "open"]);
+        expect(
+          find.text("The code wasn't copied. Enter it by hand on the website."),
+          copies ? findsNothing : findsOneWidget,
+        );
+        expect(find.text("ABCD-EFGH"), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets("a 320 pt phone shows the open sign-in's texts whole", (tester) async {
+      phone(tester: tester);
+      tester.view.physicalSize = const Size(320, 700);
+      await openSignIn(tester: tester, target: const PluginAuthenticationTarget.computer(), plugins: [codex]);
+
+      final login = find.text("This computer's login");
+      final finish = find.byKey(Key("harness_finish_sign_in_computer_${Harness.codex.name}"));
+      expect(tester.getTopLeft(finish).dy, greaterThan(tester.getBottomLeft(login).dy));
+      await tester.tap(finish);
+      await tester.pumpAndSettle();
+      final button = find.descendant(
+        of: find.byKey(const Key("harness_authentication_open_browser")),
+        matching: find.byType(RichText),
+      );
+      expect(tester.renderObject<RenderParagraph>(button).didExceedMaxLines, isFalse);
+      expect(find.ancestor(of: button, matching: find.byType(FittedBox)), findsNothing);
+    });
 
     testWidgets("an open account sign-in puts Finish sign-in on the account's row", (tester) async {
       phone(tester: tester);
@@ -1659,7 +1794,7 @@ void main() {
       ).called(1);
     });
 
-    testWidgets("a dismissed computer sign-in names the computer's login on its row", (tester) async {
+    testWidgets("a dismissed computer sign-in puts Finish sign-in on the computer's row", (tester) async {
       phone(tester: tester);
       publish(
         plugins: [
@@ -1685,13 +1820,11 @@ void main() {
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
-      expect(find.text("View sign-in"), findsNothing);
-      final login = find.byKey(Key("harness_authentication_${Harness.codex.name}"));
-      expect(
-        find.descendant(of: login, matching: find.text("Finish sign-in: This computer's login")),
-        findsOneWidget,
-      );
-      await tester.tap(login);
+      final login = find.byKey(Key("harness_computer_login_${Harness.codex.name}"));
+      final finish = find.descendant(of: login, matching: find.text("Finish sign-in"));
+      expect(finish, findsOneWidget);
+      expect(find.text("Finish sign-in"), findsOneWidget);
+      await tester.tap(finish);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
     });

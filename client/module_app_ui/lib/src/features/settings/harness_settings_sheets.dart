@@ -289,10 +289,11 @@ Future<void> _showForceConfirmation({
 Future<void> _showAuthenticationSheet({
   required BuildContext context,
   required PluginManagementCubit cubit,
+  required String pluginId,
 }) async {
   final showBridgeUpdate = await showPregoModal<bool>(
     context: _flowPresentationContext(context: context),
-    title: context.loc.harnessAuthenticationSheetTitle,
+    title: context.loc.harnessAuthenticationSheetTitle(_harnessName(context: context, pluginId: pluginId)),
     builder: (_) => BlocProvider<PluginManagementCubit>.value(
       value: cubit,
       child: const _AuthenticationSheet(),
@@ -317,6 +318,9 @@ class const _AuthenticationSheet() extends StatefulWidget {
 class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
   final _codeController = TextEditingController();
 
+  /// The one-time code the last copy failed for, so the sheet says so.
+  String? _uncopiedCode;
+
   @override
   void dispose() {
     _codeController.dispose();
@@ -328,12 +332,22 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
     unawaited(context.read<PluginManagementCubit>().submitAuthenticationCode(code: _codeController.text));
   }
 
-  Future<void> _copyCode({required BuildContext context, required String code}) async {
-    if (!await copyTextToClipboard(text: code, operation: "authentication code") || !context.mounted) return;
+  Future<void> _copyCode({required String code}) async {
+    final copied = await copyTextToClipboard(text: code, operation: "authentication code");
+    if (!mounted) return;
+    setState(() => _uncopiedCode = copied ? null : code);
+    if (!copied) return;
     PregoPopupAlertPresenter.of(context).show(
       title: context.loc.harnessAuthenticationCodeCopied,
       variant: PregoPopupAlertsNotificationsVariant.success,
     );
+  }
+
+  /// Opens the page even when the copy fails: the sheet still shows the code.
+  Future<void> _copyCodeAndOpenBrowser({required String code}) async {
+    final cubit = context.read<PluginManagementCubit>();
+    await _copyCode(code: code);
+    await cubit.launchAuthenticationBrowser();
   }
 
   void _close({required bool showBridgeUpdate}) {
@@ -460,7 +474,13 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationPresentationCancelled() ||
       PluginAuthenticationPresentationFailed() => throw StateError("Expected active authentication"),
     };
-    final deviceCode = challenge is PluginAuthenticationDeviceCodeChallenge;
+    final userCode = switch (challenge) {
+      PluginAuthenticationDeviceCodeChallenge(:final userCode) => userCode,
+      PluginAuthenticationBrowserChallenge() ||
+      PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationUnsupportedChallenge() => null,
+    };
+    final deviceCode = userCode != null;
     final updateRequired = challenge is PluginAuthenticationUnsupportedChallenge;
     final retry = presentation is PluginAuthenticationPresentationBrowserLaunchFailedState;
     final ongoingBrowser =
@@ -488,7 +508,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
               style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
             ),
           ),
-          if (challenge case PluginAuthenticationDeviceCodeChallenge(:final userCode)) ...[
+          if (userCode != null) ...[
             const SizedBox(height: PregoSpacing.xl),
             PregoGroupedRows(
               children: [
@@ -501,12 +521,20 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
                   trailing: IconButton(
                     key: const Key("harness_authentication_copy"),
                     tooltip: loc.harnessAuthenticationCopyCode,
-                    onPressed: () => _copyCode(context: context, code: userCode),
+                    onPressed: () => unawaited(_copyCode(code: userCode)),
                     icon: const Icon(TablerRegular.copy),
                   ),
                 ),
               ],
             ),
+            if (_uncopiedCode == userCode) ...[
+              const SizedBox(height: PregoSpacing.md),
+              Text(
+                loc.harnessAuthenticationCodeNotCopied,
+                textAlign: TextAlign.center,
+                style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textErrorPrimary),
+              ),
+            ],
           ],
           const SizedBox(height: PregoSpacing.xl),
           if (ongoingBrowser) ...[
@@ -528,7 +556,8 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
             const SizedBox(height: PregoSpacing.x2l),
             PregoButtonsSolid(
               key: const Key("harness_authentication_open_browser"),
-              label: retry ? loc.harnessAuthenticationRetry : loc.harnessAuthenticationOpenBrowser,
+              label: retry ? loc.harnessAuthenticationRetry : loc.harnessAuthenticationCopyCodeAndOpen,
+              labelWraps: true,
               hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
@@ -536,6 +565,8 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
                   presentation is PluginAuthenticationPresentationCancelling ||
                       presentation is PluginAuthenticationPresentationCancellingUncertain
                   ? null
+                  : userCode != null
+                  ? () => unawaited(_copyCodeAndOpenBrowser(code: userCode))
                   : context.read<PluginManagementCubit>().launchAuthenticationBrowser,
             ),
           ],
