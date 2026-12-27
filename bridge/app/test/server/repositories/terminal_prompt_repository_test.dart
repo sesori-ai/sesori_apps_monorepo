@@ -71,7 +71,7 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
   bool get isInteractive => isInteractiveValue;
 
   @override
-  String? readLine({required String message, bool disableEcho = false}) {
+  Future<String?> readLine({required String message, bool disableEcho = false}) async {
     readCount += 1;
     messages.add(message);
     return answer;
@@ -81,6 +81,6 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
   void writeLine({required String message}) => messages.add(message);
 
   @override
-  Future<String?> readLineUnlessCancelled({required String message, required Future<void> cancel}) async =>
+  Future<String?> readLineUnlessCancelled({required String message, required Future<void> cancel}) =>
       readLine(message: message);
 }

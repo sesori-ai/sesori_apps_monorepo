@@ -48,6 +48,9 @@ participates.
   doesn't know gets a general sentence. The file holds the typed cause and stack trace. A log file that can't be
   written never stops the bridge: one line says so, once, and the hint then names `--log-level debug`. Ctrl+C in a
   running bridge prints nothing.
+- Ctrl+C at a sign-in question (method, email, password) or at the question whether to stop or replace a running bridge
+  ends the program right away without a message and with the terminal's echo on. The text after a hidden password starts
+  on its own line.
 - After about five minutes without reaching Sesori, a person's terminal prints "Can't reach Sesori. Still trying." with
   the details path, once, and "Connected to Sesori again." when it is back. Shorter breaks and time asleep print nothing.
 - The desktop app's bridge, a service, redirected output and an explicit `--log-level` keep the log on stderr and write

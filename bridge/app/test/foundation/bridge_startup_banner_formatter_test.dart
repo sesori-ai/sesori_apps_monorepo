@@ -14,7 +14,7 @@ void main() {
       expect(output, contains("███████╗███████╗███████╗"));
       expect(output, contains("\x1B[0;2m"));
       expect(output, contains("\x1B[38;5;39m\x1B[1mBRIDGE\x1B[0m"));
-      expect(output, contains("v1.8.0  |  AI coding sessions on your phone"));
+      expect(output, contains("v1.8.0  |  A team of AI agents on your computer"));
     });
 
     test("uses the ASCII wordmark when the locale is not UTF-8", () {
@@ -46,7 +46,7 @@ void main() {
       expect(output, contains(" ____  _____ ____   ___  ____  ___"));
       expect(output, isNot(contains("███████╗")));
       expect(output, contains("BRIDGE v1.8.0"));
-      expect(output, isNot(contains("AI coding sessions on your phone")));
+      expect(output, isNot(contains("A team of AI agents on your computer")));
       expect(output?.split("\n").every((line) => line.length <= 40), isTrue);
     });
 

@@ -48,7 +48,7 @@ class BridgeStartupBannerFormatter({
       return null;
     }
     final wordmark = _unicode && terminalColumns >= _maxWidth(_unicodeWordmark) ? _unicodeWordmark : _asciiWordmark;
-    final fullDetail = " v$version  |  AI coding sessions on your phone";
+    final fullDetail = " v$version  |  A team of AI agents on your computer";
     final detail = terminalColumns >= "  BRIDGE$fullDetail".length ? fullDetail : compactDetail;
     final buffer = StringBuffer()..writeln();
     for (final line in wordmark) {

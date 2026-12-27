@@ -234,7 +234,7 @@ class _FakeTerminalPromptApi() implements TerminalPromptApi {
   void Function()? onRead;
 
   @override
-  String? readLine({required String message, bool disableEcho = false}) =>
+  Future<String?> readLine({required String message, bool disableEcho = false}) async =>
       throw StateError("the Full Disk Access ask must not block on readLineSync");
 
   @override

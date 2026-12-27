@@ -7,6 +7,7 @@ import '../auth/auth_repository.dart';
 import '../auth/login_email_repository.dart';
 import '../auth/login_oauth_service.dart';
 import '../auth/token.dart';
+import '../server/repositories/terminal_prompt_repository.dart';
 import '../services/bridge_startup_retry_service.dart';
 import 'bridge_cli_options.dart';
 
@@ -15,6 +16,7 @@ const Duration _oAuthAckTimeout = Duration(seconds: 5);
 class const BridgeRuntimeAuthService({
   required final LoginEmailRepository _loginEmailRepository,
   required final LoginOAuthService _loginOAuthService,
+  required final TerminalPromptRepository _terminalPromptRepository,
   required final AuthRepository _authRepository,
   required final BridgeStartupRetryService _startupRetryService,
   required final Future<TokenData> Function() _loadTokens,
@@ -23,9 +25,7 @@ class const BridgeRuntimeAuthService({
 }) {
   Future<AuthProvider> promptForProvider() async {
     while (true) {
-      stdout.writeln('Select login method: [1] GitHub [2] Google [3] Apple [4] Email');
-      stdout.write('Enter choice (1-4): ');
-      final input = stdin.readLineSync()?.trim();
+      final input = (await _terminalPromptRepository.askLoginMethod())?.trim();
 
       if (input == null) {
         throw Exception('EOF reached while reading login provider choice');
@@ -41,7 +41,7 @@ class const BridgeRuntimeAuthService({
         case '4':
           return AuthProvider.email;
         default:
-          stdout.writeln('Invalid choice. Please enter 1, 2, 3, or 4.');
+          _terminalPromptRepository.showLine(message: 'Invalid choice. Please enter 1, 2, 3, or 4.');
       }
     }
   }
