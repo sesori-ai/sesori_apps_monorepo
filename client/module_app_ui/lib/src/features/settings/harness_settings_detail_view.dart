@@ -200,11 +200,8 @@ class const _HarnessControlCard({
     // A specific start failure reason replaces the generic console hint.
     // Nor is there a hint to sign in by hand where the Accounts section offers
     // the sign-in itself.
-    final actionHint = switch (plugin.setup.state) {
-      PluginSetupState.authenticationRequired when supportsAuthentication => null,
-      _ when failureReason != null => null,
-      _ => plugin.actionHint ?? plugin.setup.actionHint,
-    };
+    final signsInHere = supportsAuthentication && plugin.setup.state == PluginSetupState.authenticationRequired;
+    final actionHint = failureReason != null || signsInHere ? null : plugin.actionHint ?? plugin.setup.actionHint;
     // The service reports an install as in-flight from the moment its command
     // is issued until the bridge's terminal event, so this covers the window
     // before the first progress event without borrowing the generic action
