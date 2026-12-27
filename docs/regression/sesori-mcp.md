@@ -146,7 +146,8 @@ own, because there a session given one breaks the profile's own servers
   say who the member is and how it works. An empty list adds no section.
 - Both fixed "How you work" playbooks, Sesori's and the agents', say what to do on a Mac without Apple's developer
   tools: tell the user to install them (macOS's question, which may be behind Sesori's window, or
-  `xcode-select --install`), and ask before working around the missing git.
+  `xcode-select --install`), and ask before working around the missing git. An agent says it to whoever gave it the
+  work: Sesori through `message_sesori`, or the user who wrote in its chat.
 - The orchestrator's `get_brief` puts a fixed "How you work" playbook between its role line and its instructions; the
   user cannot edit it and agents never get it. It has Sesori keep a `success-<project>` skill per project, revised
   through its existing `skill_id`, keep proposing the agents, duties and work that close the gap, propose new agents

@@ -3185,17 +3185,19 @@ void main() {
     );
   });
 
-  test("both playbooks say what to do when a Mac has no git", () {
-    for (final playbook in [sesoriPlaybook, sesoriAgentPlaybook]) {
+  test(
+    "both playbooks say how the user gets git on a Mac without it, and an agent says it to whoever gave the work",
+    () {
+      for (final playbook in [sesoriPlaybook, sesoriAgentPlaybook]) {
+        expect(playbook, contains("behind Sesori's window, or with `xcode-select --install`."));
+      }
+      expect(sesoriPlaybook, contains("Tell them so, and ask before you work around it"));
       expect(
-        playbook,
-        allOf([
-          contains("which may be hidden behind Sesori's window, or with `xcode-select --install`"),
-          contains("Ask before you work around it, for example by writing repository files by hand.\n- "),
-        ]),
+        sesoriAgentPlaybook,
+        contains("Sesori with message_sesori, or the user when they wrote to you in this chat. Wait for the answer"),
       );
-    }
-  });
+    },
+  );
 
   test("the playbook points the user to the Inbox for question pages", () {
     expect(sesoriPlaybook, contains("Question pages wait in the user's Inbox, so say “Inbox” when you mention one"));
