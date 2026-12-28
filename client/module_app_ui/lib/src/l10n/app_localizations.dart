@@ -8374,18 +8374,6 @@ abstract class AppLocalizations {
   /// **'Resume'**
   String get sesoriAgentResume;
 
-  /// Screen-reader label of the agent page's ⋯ button, which opens its menu.
-  ///
-  /// In en, this message translates to:
-  /// **'More actions'**
-  String get sesoriAgentMoreActions;
-
-  /// Agent page ⋯ menu entry that opens the agent's own session (its chat).
-  ///
-  /// In en, this message translates to:
-  /// **'Open session'**
-  String get sesoriAgentOpenSession;
-
   /// Stands for the model in the agent page's AI chip, like `Codex · Harness default`, when the agent has no model stored yet.
   ///
   /// In en, this message translates to:
@@ -9460,7 +9448,7 @@ abstract class AppLocalizations {
   /// **'Why: {reason}'**
   String sesoriTodoNotificationReason(String reason);
 
-  /// Button on a notification To-do that closes it and opens the chat of the agent that sent the notification, or Sesori's chat when Sesori sent it. It does not dismiss the To-do.
+  /// Button on a notification To-do that closes it and opens the chat of the agent that sent the notification, or Sesori's chat when Sesori sent it. It does not dismiss the To-do. Also the button on an agent's page that opens the agent's chat.
   ///
   /// In en, this message translates to:
   /// **'Open chat'**

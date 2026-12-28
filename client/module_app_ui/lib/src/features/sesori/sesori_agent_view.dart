@@ -205,7 +205,7 @@ class _AgentPageState() extends State<_AgentPage> {
         AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
       },
       actions: switch (state) {
-        AgentDetailLoaded(:final agent, :final activity, :final projectId) => [
+        AgentDetailLoaded(:final agent, :final activity) => [
           if (agent.retiredAt == null) ...[
             if (activity is! SesoriAgentIdle)
               PregoButtonsIconGlass(
@@ -226,33 +226,6 @@ class _AgentPageState() extends State<_AgentPage> {
                 onPressed: () => unawaited(_setPaused(paused: false)),
               ),
           ],
-          PregoAnchorMenu(
-            key: const Key("sesori-agent-menu"),
-            flat: true,
-            placement: PregoMenuPlacement.belowRightAligned,
-            entriesBuilder: () => [
-              PregoMenuItem(
-                key: const Key("sesori-agent-open-session"),
-                title: loc.sesoriAgentOpenSession,
-                subtitle: null,
-                isSelected: false,
-                isEnabled: true,
-                leadingIcon: TablerRegular.message_circle,
-                shortcutLabel: null,
-                onTap: () => widget.openSession(
-                  projectId: projectId,
-                  sessionId: agent.sessionId,
-                  sessionTitle: agent.name,
-                  readOnly: false,
-                ),
-              ),
-            ],
-            triggerBuilder: (context, openMenu) => PregoButtonsIconGlass(
-              icon: TablerRegular.dots,
-              semanticLabel: loc.sesoriAgentMoreActions,
-              onPressed: openMenu,
-            ),
-          ),
         ],
         AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
       },
@@ -265,22 +238,39 @@ class _AgentPageState() extends State<_AgentPage> {
           SliverPadding(
             padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: PregoComposerChip(
-                  key: const Key("sesori-agent-ai-chip"),
-                  icon: TablerRegular.cpu,
-                  label: sesoriAiText(
-                    loc: loc,
-                    pluginId: page.agent.pluginId,
-                    ai: page.ai,
-                    account: page.account,
+              child: Wrap(
+                spacing: PregoSpacing.md,
+                runSpacing: PregoSpacing.md,
+                children: [
+                  PregoComposerChip(
+                    key: const Key("sesori-agent-ai-chip"),
+                    icon: TablerRegular.cpu,
+                    label: sesoriAiText(
+                      loc: loc,
+                      pluginId: page.agent.pluginId,
+                      ai: page.ai,
+                      account: page.account,
+                    ),
+                    showLabel: true,
+                    isWarning: false,
+                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                    onPressed: () => _tapAi(page: page),
                   ),
-                  showLabel: true,
-                  isWarning: false,
-                  surfaceStyle: PregoComposerSurfaceStyle.subtle,
-                  onPressed: () => _tapAi(page: page),
-                ),
+                  PregoComposerChip(
+                    key: const Key("sesori-agent-open-chat"),
+                    icon: TablerRegular.message_circle,
+                    label: loc.sesoriTodoOpenChat,
+                    showLabel: true,
+                    isWarning: false,
+                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                    onPressed: () => widget.openSession(
+                      projectId: page.projectId,
+                      sessionId: page.agent.sessionId,
+                      sessionTitle: page.agent.name,
+                      readOnly: false,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -475,6 +465,9 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
           SesoriDoneWorkSection(
             doneItems: doneItems,
             isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
+            // With nothing going on, what the agent finished is what the page is about.
+            startsUnfolded:
+                open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
           ),
         // Last, since the worktrees load after the page shows: nothing above
         // them moves when they arrive.

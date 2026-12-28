@@ -73,18 +73,27 @@ class const SesoriActiveWorkSections({
   }
 }
 
-/// A work list's Done section, folded until the user unfolds it.
+/// A work list's Done section, folded until the user unfolds it or it
+/// [startsUnfolded]. It also unfolds when [startsUnfolded] turns true on an
+/// open page, but never folds on its own.
 class const SesoriDoneWorkSection({
   super.key,
   required final List<SesoriWorkItem> doneItems,
   required final bool isFirst,
+  required final bool startsUnfolded,
 }) extends StatefulWidget {
   @override
   State<SesoriDoneWorkSection> createState() => _SesoriDoneWorkSectionState();
 }
 
 class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
-  bool _showsDone = false;
+  late bool _showsDone = widget.startsUnfolded;
+
+  @override
+  void didUpdateWidget(SesoriDoneWorkSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.startsUnfolded && !oldWidget.startsUnfolded) _showsDone = true;
+  }
 
   @override
   Widget build(BuildContext context) {

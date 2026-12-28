@@ -4936,12 +4936,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentResume => 'Resume';
 
   @override
-  String get sesoriAgentMoreActions => 'More actions';
-
-  @override
-  String get sesoriAgentOpenSession => 'Open session';
-
-  @override
   String get sesoriAgentModelDefault => 'Harness default';
 
   @override
