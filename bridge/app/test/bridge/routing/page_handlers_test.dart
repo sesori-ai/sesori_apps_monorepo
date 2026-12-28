@@ -257,7 +257,7 @@ void main() {
       );
       final [delivered] = notices.delivered;
       expect(delivered.sessionId, "ses-1");
-      expect(delivered.notice.summary, "You answered “Design pass”.");
+      expect(delivered.notice.summary, "You answered 3 questions on “Design pass”.");
       expect(delivered.notice.reference, SessionNoticePage(requestId: page.id));
     });
 

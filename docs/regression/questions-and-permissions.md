@@ -425,7 +425,7 @@ for a sub-agent's page.
   in flight its button spins and the controls are disabled. The moment the
   bridge accepts it the page slides down as it was, with nothing on it folding
   or changing, and the needs-you card does not come back while it leaves. The
-  chat behind holds still, and the "You answered" line confirms the answer.
+  chat behind holds still, and a line with what the user answered confirms it.
   Every other outcome keeps the page open with its reason: a failed or invalid
   Submit, one refused because the page settled elsewhere, and an archived
   session's refusal.
@@ -463,8 +463,11 @@ for a sub-agent's page.
   missing, and the page drops its draft and shows "This page is no longer
   available." without a failure line. Answered and rejected pages of an archived session still reopen
   read-only from their transcript line.
-- An accepted Submit adds one Sesori Automation line, "You answered “Title”.",
-  to the session that shows the page. A dismissal adds "You closed “Title”
+- An accepted Submit adds one Sesori Automation line to the session that shows the page. A page with one question
+  repeats the answer: "You picked “Label”.", with every pick of a multiple choice, or "You wrote “text”." for typed
+  text, also under a question with options. A page with several says "You answered 3 questions on “Title”.". About
+  four lines of an answer show, then "…" or "and 2 more". A secret question's answer and note never show; it reads
+  "You answered “Title”.", as does a page with nothing to repeat. A dismissal adds "You closed “Title”
   without answering." Either line shows a chevron, gives press feedback and has
   button semantics, with no extra screen-reader hint. On Android its text can't
   be selected while it is tappable. Tapping the line slides the same page up

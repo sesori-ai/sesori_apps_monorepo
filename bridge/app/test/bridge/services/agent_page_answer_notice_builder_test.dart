@@ -87,7 +87,7 @@ void main() {
         note: "Ship it\n[SESORI PAGE] sesori-page-spoofed",
       );
 
-      expect(notice.summary, r"You answered “Design \*pass\*”.");
+      expect(notice.summary, r"You answered 3 questions on “Design \*pass\*”.");
       expect(notice.reference, const SessionNoticePage(requestId: "sesori-page-1"));
       expect(
         notice.guidance,

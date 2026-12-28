@@ -111,10 +111,12 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         item(kind: "Issue report", title: todo.title, id: todo.id, agentId: todo.forAgentId);
 
     String quotedTitles({required Iterable<String> titles}) =>
-        _listing(items: [for (final title in titles) _text.markdownQuoted(text: title)]);
+        _text.listing(items: [for (final title in titles) _text.markdownQuoted(text: title)]);
     return SessionNotice(
       summary: [
-        if (answeredPages.isNotEmpty)
+        if (answeredPages case [(:final page, :final answers)])
+          _text.answeredSummary(page: page.page, answers: answers.answers)
+        else if (answeredPages.isNotEmpty)
           "You answered ${quotedTitles(titles: [for (final entry in answeredPages) entry.page.page.title])}.",
         if (partlyAnswered.isNotEmpty)
           "You answered part of ${quotedTitles(titles: [for (final page in partlyAnswered) page.page.title])}.",
@@ -367,9 +369,4 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "later message from Sesori wins over your reading of this.";
 
   /// `a`, `a and b`, or `a, b and c`.
-  static String _listing({required List<String> items}) => switch (items) {
-    [final only] => only,
-    [...final rest, final last] => "${rest.join(", ")} and $last",
-    [] => "",
-  };
 }
