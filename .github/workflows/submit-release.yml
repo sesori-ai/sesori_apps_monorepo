@@ -11,9 +11,10 @@ name: Submit Release
 # Each desktop platform attaches to the same release only after its own verification;
 # it never changes the bridge/mobile finalizer.
 #
-# Production asks for ONE approval, in the first job (`approve`). Every other job
-# depends on it, and test_release_approval.rb fails when one could run without it.
-# Rerunning failed jobs keeps the approval; "Re-run all jobs" asks again.
+# Production asks for ONE approval (`approve`), right after the read-only `resolve`.
+# Every other job depends on it, and test_release_approval.rb fails when one could
+# run without it. Rerunning failed jobs keeps the approval; rerunning all jobs, or
+# `resolve` alone, asks again.
 #
 # Required prerequisite: the build must have been uploaded by
 # release-all-platforms.yml, which pushes an annotated `v<X>-internal.<N>` tag
@@ -67,29 +68,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The one production approval. bridge-npm-publish.yml looks this job up by name.
-  approve:
-    name: Approve release
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: ${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}
-    permissions:
-      actions: read
-    steps:
-      # GitHub creates a missing environment without any protection, so make sure this one really asked.
-      - name: Require the reviewer rule
-        if: ${{ inputs.track == 'production' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments/release-approval" \
-            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
-
+  # Runs before the approval, so it may only read. Rerunning it reruns `approve` too: nobody can
+  # pick another commit after the approval.
   resolve:
     name: Resolve build → commit
-    needs: approve
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       build_number: ${{ steps.pick.outputs.build_number }}
       commit_sha:   ${{ steps.pick.outputs.commit_sha }}
@@ -140,8 +126,8 @@ jobs:
             echo "::error::No tag v*-internal.${N} found. Build ${N} was either never created by release-all-platforms.yml or its tag was deleted."
             exit 1
           fi
-          SHA=$(git rev-list -n1 "$TAG_NAME")
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+          SHA=$(git rev-list -n1 "refs/tags/$TAG_NAME")
+          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
             echo "::error::Build ${N} was not built from main (${SHA})."
             exit 1
           fi
@@ -188,12 +174,32 @@ jobs:
             echo "- **Version**: \`${VERSION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The one production approval, for exactly the version and commit in its name. bridge-npm-publish.yml
+  # looks this job up by that name.
+  approve:
+    name: Approve release · v${{ needs.resolve.outputs.version }} · ${{ needs.resolve.outputs.commit_sha }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}
+    permissions:
+      actions: read
+    steps:
+      # GitHub creates a missing environment without any protection, so make sure this one really asked.
+      - name: Require the reviewer rule
+        if: ${{ inputs.track == 'production' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/release-approval" \
+            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
   # Read-only: both stores must have the build before either gets a submission,
   # so a wrong number can't stop the run halfway.
   check-builds:
     name: Check the stores have the build
     if: ${{ inputs.platforms != 'bridge-only' }}
-    needs: resolve
+    needs: [resolve, approve]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -517,7 +523,7 @@ jobs:
   build-bridge:
     name: Build bridge (release)
     if: ${{ inputs.track == 'production' }}
-    needs: resolve
+    needs: [resolve, approve]
     uses: ./.github/workflows/_reusable-bridge-build.yml
     with:
       ref: ${{ needs.resolve.outputs.commit_sha }}
@@ -528,7 +534,7 @@ jobs:
   build-desktop-macos:
     name: Build and qualify macOS desktop (release)
     if: inputs.track == 'production' && inputs.platforms != 'bridge-only'
-    needs: resolve
+    needs: [resolve, approve]
     permissions:
       contents: read
       actions: read
@@ -562,7 +568,7 @@ jobs:
   build-desktop-linux:
     name: Build and qualify Linux desktop (release)
     if: inputs.track == 'production' && inputs.platforms != 'bridge-only'
-    needs: resolve
+    needs: [resolve, approve]
     permissions:
       contents: read
       actions: read
@@ -631,13 +637,13 @@ jobs:
 
   tag:
     name: Tag commit
-    needs: [resolve, submit-ios, submit-android, publish-analytics-release-cutoff, build-bridge]
+    needs: [resolve, approve, submit-ios, submit-android, publish-analytics-release-cutoff, build-bridge]
     # Run only if every REQUESTED job succeeded. A skipped store platform or
     # analytics-cutoff publish (one-platform-only, beta, or bridge-only) counts
     # as OK; build-bridge is skipped on beta. For non-bridge-only submits at
     # least one store platform must actually have run.
     if: |
-      always() && needs.resolve.result == 'success' &&
+      always() && needs.resolve.result == 'success' && needs.approve.result == 'success' &&
       (needs.submit-ios.result == 'success' || needs.submit-ios.result == 'skipped') &&
       (needs.submit-android.result == 'success' || needs.submit-android.result == 'skipped') &&
       (needs.publish-analytics-release-cutoff.result == 'success' ||

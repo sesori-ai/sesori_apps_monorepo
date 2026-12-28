@@ -285,7 +285,7 @@ class LinuxWorkflowTest(unittest.TestCase):
         producer = (WORKFLOWS / "desktop-qualification.yml").read_text()
         self.assertIn("inputs.mode == 'linux-packaging' && 'linux' || 'other'", producer)
         linux = producer.split("  linux-distribution:\n", 1)[1].split("  tooling:\n", 1)[0]
-        for expected in ("ref: ${{ inputs.source_sha || github.sha }}", "git merge-base --is-ancestor HEAD origin/main",
+        for expected in ("ref: ${{ inputs.source_sha || github.sha }}", "git merge-base --is-ancestor HEAD refs/remotes/origin/main",
                          "${{ inputs.build_number || github.run_number }}", "build/desktop-bundle/dart-defines.env",
                          "'/.ci-workflow/'", ".ci-workflow/.github/scripts:/scripts:ro"):
             self.assertIn(expected, linux)

@@ -7,7 +7,7 @@ class ReleaseApprovalTest < Minitest::Test
   WORKFLOWS = File.expand_path('../workflows', __dir__)
   APPROVAL = "${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}".freeze
   STORE = "${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}".freeze
-  STATUS_FUNCTION = /\b(always|failure|cancelled)\s*\(/i.freeze
+  STATUS_FUNCTION = /\b(always|success|failure|cancelled)\s*\(/i.freeze
 
   def load(name)
     text = File.read(File.join(WORKFLOWS, name))
@@ -24,9 +24,10 @@ class ReleaseApprovalTest < Minitest::Test
     on.is_a?(Hash) ? on.keys : Array(on)
   end
 
+  # GitHub ignores the case of environment names.
   def environment(job)
     value = job['environment']
-    value.is_a?(Hash) ? value['name'] : value
+    (value.is_a?(Hash) ? value['name'] : value)&.downcase
   end
 
   def condition(job)
@@ -77,11 +78,24 @@ class ReleaseApprovalTest < Minitest::Test
     approve = workflow['jobs'].fetch('approve')
     assert_equal ['workflow_dispatch'], triggers(workflow)
     assert_equal APPROVAL, environment(approve)
-    assert_equal 'Approve release', approve['name']
+    assert_equal 'Approve release · v${{ needs.resolve.outputs.version }} · ${{ needs.resolve.outputs.commit_sha }}',
+                 approve['name']
     assert_nil approve['if']
-    assert_nil approve['needs']
+    assert_equal 'resolve', approve['needs']
     refute approve.key?('continue-on-error')
-    assert_empty ungated(workflow['jobs'], 'approve'), 'These jobs could run without the approval'
+    assert_equal ['resolve'], ungated(workflow['jobs'], 'approve'), 'Other jobs could run without the approval'
+
+    # The approval names what resolve picked, so resolve comes first and must not be able to change anything.
+    resolve = workflow['jobs'].fetch('resolve')
+    assert_equal({ 'contents' => 'read' }, resolve['permissions'])
+    assert_nil resolve['environment']
+    refute_match(/\bsecrets\b/, resolve.to_s)
+  end
+
+  def test_only_the_real_main_branch_counts
+    # A tag may be called origin/main, and git prefers it to the branch.
+    files = Dir.glob(File.join(WORKFLOWS, '*.yml')) + Dir.glob(File.join(__dir__, '*.py'))
+    assert_empty files.select { |file| File.read(file).match?(%r{--is-ancestor.*(?<!refs/remotes/)origin/main}) }
   end
 
   def test_a_rerun_of_an_old_run_cannot_put_an_older_version_back
@@ -146,6 +160,11 @@ class ReleaseApprovalTest < Minitest::Test
                  "(needs.approve.result == 'skipped' && needs.gate.outputs.approved == 'true'))",
                  condition(jobs['publish-platform'])
     assert_equal %w[gate approve], ungated(jobs, 'publish-platform')
+    assert_equal 'Approve npm publish · ${{ needs.gate.outputs.tag }} · ${{ needs.gate.outputs.commit }}',
+                 jobs['approve']['name']
+    %w[publish-platform publish-wrapper].each do |name|
+      assert_equal '${{ needs.gate.outputs.commit }}', jobs[name]['steps'][0]['with']['ref']
+    end
     publishing = jobs.select { |_, job| job.dig('permissions', 'id-token') == 'write' }.keys
     assert_equal %w[publish-platform publish-wrapper], publishing
     assert_nil workflow['permissions']['id-token']
@@ -160,8 +179,9 @@ class ReleaseApprovalTest < Minitest::Test
       'always' => { 'needs' => 'approve', 'if' => 'always()' },
       'either' => { 'needs' => 'approve', 'if' => "always() && needs.approve.result == 'success' || inputs.force" },
       'skipped' => { 'needs' => 'approve', 'if' => "!cancelled() && needs.approve.result != 'failure'" },
+      'success' => { 'needs' => 'approve', 'if' => 'success() || inputs.force' },
       'nested' => { 'needs' => 'approve', 'if' => "always() && (needs.approve.result == 'success' || inputs.force)" }
     }
-    assert_equal %w[other always either skipped nested], ungated(jobs, 'approve')
+    assert_equal %w[other always either skipped success nested], ungated(jobs, 'approve')
   end
 end

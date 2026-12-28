@@ -14,7 +14,8 @@ DIGEST = "c" * 64
 NOW = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc)
 RUN = f"repos/{REPO}/actions/runs/77"
 JOBS = f"{RUN}/jobs?filter=latest&per_page=100"
-COMPARE = f"repos/{REPO}/compare/{HEAD}...main"
+MAIN = f"repos/{REPO}/git/ref/heads/main"
+COMPARE = f"repos/{REPO}/compare/{HEAD}...{'e' * 40}"
 TAG = f"repos/{REPO}/commits/v2.0.1"
 LATEST = f"repos/{REPO}/releases/latest"
 
@@ -25,6 +26,7 @@ def job(name, **changes):
 
 
 START = f"Start npm publish · v2.0.1 · {COMMIT} · {DIGEST}"
+APPROVE = f"Approve release · v2.0.1 · {COMMIT}"
 GOOD = {
     RUN: {
         "path": ".github/workflows/submit-release.yml",
@@ -35,8 +37,9 @@ GOOD = {
         "head_repository": {"full_name": REPO},
         "display_title": "submit · production · both · build 1522",
     },
+    MAIN: {"object": {"sha": "e" * 40}},
     COMPARE: {"status": "ahead"},
-    JOBS: {"total_count": 3, "jobs": [job("Approve release"), job("Tag"),
+    JOBS: {"total_count": 3, "jobs": [job(APPROVE), job("Tag"),
                                       job(START, status="in_progress", conclusion=None)]},
     TAG: {"sha": COMMIT},
     LATEST: {"tag_name": "v2.0.1"},
@@ -60,7 +63,7 @@ class VerifyReleaseRunTest(unittest.TestCase):
         def with_jobs(*jobs):
             return lambda answers: answers.update({JOBS: {"total_count": len(jobs), "jobs": list(jobs)}})
 
-        approved = job("Approve release")
+        approved = job(APPROVE)
         cases = {
             "another workflow": in_run(path=".github/workflows/bridge-npm-publish.yml"),
             "a look-alike workflow": in_run(path=".github/workflows/submit-release.yml.yml"),
@@ -68,12 +71,14 @@ class VerifyReleaseRunTest(unittest.TestCase):
             "another branch": in_run(head_branch="feature"),
             "a fork": in_run(head_repository={"full_name": "someone/sesori_apps_monorepo"}),
             "a beta run": in_run(display_title="submit · beta · both · build 1522"),
-            "a tag called main": lambda answers: answers[COMPARE].update(status="diverged"),
+            "a commit that is not on main": lambda answers: answers[COMPARE].update(status="diverged"),
             "a commit newer than main": lambda answers: answers[COMPARE].update(status="behind"),
             "no approval job": with_jobs(job(START)),
-            "approval still open": with_jobs(job("Approve release", status="waiting", conclusion=None), job(START)),
-            "approval refused": with_jobs(job("Approve release", conclusion="failure"), job(START)),
-            "approval skipped": with_jobs(job("Approve release", conclusion="skipped"), job(START)),
+            "approval still open": with_jobs(job(APPROVE, status="waiting", conclusion=None), job(START)),
+            "approval refused": with_jobs(job(APPROVE, conclusion="failure"), job(START)),
+            "approval skipped": with_jobs(job(APPROVE, conclusion="skipped"), job(START)),
+            "another commit approved": with_jobs(job(APPROVE.replace(COMMIT, "d" * 40)), job(START)),
+            "another version approved": with_jobs(job(APPROVE.replace("2.0.1", "2.0.0")), job(START)),
             "two approval jobs": with_jobs(approved, approved, job(START)),
             "no npm start yet": with_jobs(approved),
             "npm start skipped": with_jobs(approved, job(START, conclusion="skipped")),

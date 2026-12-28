@@ -268,7 +268,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          git merge-base --is-ancestor HEAD origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -418,7 +418,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          git merge-base --is-ancestor HEAD origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -1069,7 +1069,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          git merge-base --is-ancestor HEAD origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
           printf '%s\n' '/.ci-workflow/' >> "$(git rev-parse --git-path info/exclude)"
       - uses: actions/checkout@v7
         with:

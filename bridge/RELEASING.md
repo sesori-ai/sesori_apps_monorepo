@@ -161,7 +161,7 @@ dispatch, so it does not retry an already-attempted build; use GitHub's manual p
 
 ### 3. Submit to production
 
-Run the `Submit Release` workflow (`submit-release.yml`) with the build number to promote. Its first job, `Approve release`, waits for one approval by a reviewer of the `release-approval` environment. Nothing is sent, tagged or published before it, and nothing asks again after it: stores, bridge, npm and computer updates follow on their own, and **Re-run failed jobs** keeps the approval. To stop later steps, cancel the run. For production it rebuilds the bridge from the resolved commit with the clean version, tags `v<X.Y.Z>`, and creates the GitHub release with the six archives plus `checksums.txt`. Use `platforms: bridge-only` for a bridge hotfix that skips the app stores.
+Run the `Submit Release` workflow (`submit-release.yml`) with the build number to promote. It first looks up the version and commit of that build, which changes nothing. The next job, `Approve release`, names both and waits for one approval by a reviewer of the `release-approval` environment. Nothing is sent, tagged or published before it, and nothing asks again after it: stores, bridge, npm and computer updates follow on their own, and **Re-run failed jobs** keeps the approval. Rerunning all jobs, or the lookup alone, asks again. To stop later steps, cancel the run. For production it rebuilds the bridge from the resolved commit with the clean version, tags `v<X.Y.Z>`, and creates the GitHub release with the six archives plus `checksums.txt`. Use `platforms: bridge-only` for a bridge hotfix that skips the app stores.
 
 - `publish_bridge` ticked (default): the release goes live as soon as its files are verified — bridge auto-update reaches all users right away — and npm follows.
 - `publish_bridge` unticked: the release is created as a pre-release, invisible to the auto-updater until you promote it in the GitHub UI. Then publish npm by hand (below).
@@ -176,7 +176,7 @@ Private `macos-packaging` qualification can pin `source_sha` and `build_number` 
 
 Once the release is live, `submit-release.yml` starts `bridge-npm-publish.yml` on `main`. The publish skips its own approval only when `.github/scripts/verify_release_run.py` can prove from GitHub's records that this approved run is publishing exactly this version, commit and `checksums.txt` right now.
 
-To publish npm by hand, for example after promoting a pre-release, choose **Actions → Bridge npm publish → Run workflow** on `main` with the tag and leave `release_run` empty. It waits for a `release-approval` reviewer. Promoting a release never publishes npm by itself.
+To publish npm by hand, for example after promoting a pre-release, choose **Actions → Bridge npm publish → Run workflow** on `main` with the tag and leave `release_run` empty. It waits for a `release-approval` reviewer and publishes exactly the commit and `checksums.txt` found before the approval. Promoting a release never publishes npm by itself.
 
 ### What protects a release
 

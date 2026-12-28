@@ -342,7 +342,7 @@ class NativeInventoryTest(unittest.TestCase):
         self.assertIn("bootstrap --arch arm64", gui)
         self.assertNotIn("secrets.", gui)
         self.assertNotIn("environment:", gui)
-        self.assertIn("git merge-base --is-ancestor HEAD origin/main", gui)
+        self.assertIn("git merge-base --is-ancestor HEAD refs/remotes/origin/main", gui)
         self.assertIn("if: inputs.mode == 'macos-packaging'", gui)
         modes = [gui.index(f"--mode {mode}") for mode in ("gui", "probe")]
         self.assertLess(gui.index("Bootstrap pinned ARM SDK"), modes[0])

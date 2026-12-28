@@ -15,7 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 SUBMIT = ".github/workflows/submit-release.yml"
-APPROVE_JOB = "Approve release"
+APPROVE_JOB = "Approve release · {tag} · {commit}"
 START_JOB = re.compile(r"Start npm publish · (v\d+\.\d+\.\d+) · ([0-9a-f]{40}) · ([0-9a-f]{64})")
 TITLE = re.compile(r"submit · production · (both|ios|android|bridge-only) · build \d+")
 MAX_AGE = timedelta(hours=1)
@@ -39,14 +39,13 @@ def verify(*, api, repo, run_id, tag, now):
     require(run["head_branch"] == "main", "not a run on main")
     require(run["repository"]["full_name"] == run["head_repository"]["full_name"] == repo, "another repository")
     require(TITLE.fullmatch(run["display_title"]), "not a production run")
-    # A tag may also be called "main"; the workflow file itself must be one that main had.
-    require(api(f"repos/{repo}/compare/{run['head_sha']}...main")["status"] in ("ahead", "identical"),
+    # A tag may also be called "main", so ask for the branch; the workflow file itself must be one that main had.
+    main_sha = api(f"repos/{repo}/git/ref/heads/main")["object"]["sha"]
+    require(api(f"repos/{repo}/compare/{run['head_sha']}...{main_sha}")["status"] in ("ahead", "identical"),
             "the run's commit is not on main")
 
     page = api(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     require(page["total_count"] <= len(page["jobs"]), "too many jobs to check")
-    approvals = [job for job in page["jobs"] if job["name"] == APPROVE_JOB]
-    require(len(approvals) == 1 and approvals[0]["conclusion"] == "success", "the run was not approved")
     starts = [(job, match) for job in page["jobs"] if (match := START_JOB.fullmatch(job["name"]))]
     require(len(starts) == 1, "the run did not start an npm publish")
     job, match = starts[0]
@@ -56,6 +55,10 @@ def verify(*, api, repo, run_id, tag, now):
 
     approved_tag, commit, digest = match.groups()
     require(approved_tag == tag, "the run released another version")
+    approvals = [job for job in page["jobs"] if job["name"].startswith("Approve release")]
+    require(len(approvals) == 1 and approvals[0]["conclusion"] == "success"
+            and approvals[0]["name"] == APPROVE_JOB.format(tag=tag, commit=commit),
+            "the run has no approval for this version and commit")
     require(api(f"repos/{repo}/commits/{tag}")["sha"] == commit, "the tag moved to another commit")
     require(api(f"repos/{repo}/releases/latest")["tag_name"] == tag, "not the newest release")
     return commit, digest

@@ -37,8 +37,8 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
       approved: ${{ steps.proof.outputs.approved }}
-      commit: ${{ steps.proof.outputs.commit }}
-      checksums_sha256: ${{ steps.proof.outputs.checksums_sha256 }}
+      commit: ${{ steps.proof.outputs.commit || steps.pin.outputs.commit }}
+      checksums_sha256: ${{ steps.proof.outputs.checksums_sha256 || steps.pin.outputs.checksums_sha256 }}
     permissions:
       contents: read
       actions: read
@@ -85,8 +85,22 @@ jobs:
           python3 .github/scripts/verify_release_run.py --repository "$GITHUB_REPOSITORY" \
             --run-id "$RELEASE_RUN" --tag "$RELEASE_TAG" | tee -a "$GITHUB_OUTPUT"
 
+      # The approval below is for exactly these files, also when a publish job is rerun later.
+      - name: Pin the commit and the release files to approve
+        id: pin
+        if: steps.check.outputs.proceed == 'true' && steps.proof.outputs.approved != 'true'
+        run: |
+          set -euo pipefail
+          git fetch --depth 1 origin "refs/tags/$RELEASE_TAG"
+          commit=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$RUNNER_TEMP"
+          {
+            echo "commit=$commit"
+            echo "checksums_sha256=$(sha256sum "$RUNNER_TEMP/checksums.txt" | cut -d' ' -f1)"
+          } | tee -a "$GITHUB_OUTPUT"
+
   approve:
-    name: Approve npm publish
+    name: Approve npm publish · ${{ needs.gate.outputs.tag }} · ${{ needs.gate.outputs.commit }}
     needs: gate
     if: needs.gate.outputs.proceed == 'true' && needs.gate.outputs.approved != 'true'
     runs-on: ubuntu-latest
@@ -120,11 +134,11 @@ jobs:
       RELEASE_TAG: ${{ needs.gate.outputs.tag }}
     steps:
       # Check out the TAGGED commit (not main) so the package.json manifests
-      # match the version actually being published. An approved release run names
-      # the exact commit: a tag can be moved after the approval.
+      # match the version actually being published. The gate names the exact
+      # commit: a tag can be moved after the approval.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.commit || needs.gate.outputs.tag }}
+          ref: ${{ needs.gate.outputs.commit }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -144,10 +158,8 @@ jobs:
         env:
           APPROVED_CHECKSUMS: ${{ needs.gate.outputs.checksums_sha256 }}
         run: |
-          # Release files can be replaced after the approval; the approved run recorded this digest.
-          if [[ -n "$APPROVED_CHECKSUMS" ]]; then
-            echo "$APPROVED_CHECKSUMS  artifacts/checksums.txt" | sha256sum --check --strict
-          fi
+          # Release files can be replaced after the approval; the approval was for this digest.
+          echo "$APPROVED_CHECKSUMS  artifacts/checksums.txt" | sha256sum --check --strict
 
           checksum_for() {
             local archive_name="$1"
@@ -327,7 +339,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.commit || needs.gate.outputs.tag }}
+          ref: ${{ needs.gate.outputs.commit }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
