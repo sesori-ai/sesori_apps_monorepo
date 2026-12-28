@@ -3427,6 +3427,8 @@ void main() {
           signIn: const AddedMcpNewNoSignIn(),
           access: access,
           toolCount: 1,
+          purpose: null,
+          onStore: null,
         );
     await add(
       name: "Posts",

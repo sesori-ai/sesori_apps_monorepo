@@ -971,6 +971,46 @@ _CallAddedToolArguments _$CallAddedToolArgumentsFromJson(Map json) =>
       return val;
     });
 
+_RequestAddedServerArguments _$RequestAddedServerArgumentsFromJson(Map json) => $checkedCreate(
+  '_RequestAddedServerArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'name',
+        'address',
+        'sign_in',
+        'all_agents',
+        'agent_ids',
+        'purpose',
+        'why',
+        'change_address',
+      ],
+    );
+    final val = _RequestAddedServerArguments(
+      name: $checkedConvert('name', (v) => v as String),
+      address: $checkedConvert('address', (v) => v as String),
+      signIn: $checkedConvert('sign_in', (v) => v as String),
+      allAgents: $checkedConvert('all_agents', (v) => v as bool?),
+      agentIds: $checkedConvert(
+        'agent_ids',
+        (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
+      ),
+      purpose: $checkedConvert('purpose', (v) => v as String?),
+      why: $checkedConvert('why', (v) => v as String),
+      changeAddress: $checkedConvert('change_address', (v) => v as bool?),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'signIn': 'sign_in',
+    'allAgents': 'all_agents',
+    'agentIds': 'agent_ids',
+    'changeAddress': 'change_address',
+  },
+);
+
 _UpdateAddedServerArguments _$UpdateAddedServerArgumentsFromJson(Map json) => $checkedCreate(
   '_UpdateAddedServerArguments',
   json,

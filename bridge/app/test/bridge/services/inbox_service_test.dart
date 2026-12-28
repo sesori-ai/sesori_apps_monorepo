@@ -38,6 +38,7 @@ import "package:sesori_bridge/src/routing/set_inbox_item_read_handler.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
 import "package:sesori_bridge/src/routing/snooze_inbox_item_handler.dart";
 import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
+import "package:sesori_bridge/src/services/added_mcp_setup_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
@@ -2884,7 +2885,7 @@ void main() {
       addTearDown(subscription.cancel);
       pages.countRace = () async => throw StateError("count failed");
 
-      final response = await AnswerApprovalHandler(inbox: service).routeForTest(
+      final response = await AnswerApprovalHandler(inbox: service, setup: _NoSetupService()).routeForTest(
         makeRequest("POST", "/todo/approval", body: jsonEncode({"todoId": todo.id, "decision": "approve"})),
       );
       await pumpEventQueue();
@@ -4489,4 +4490,18 @@ void main() {
       expect(unread.unread, 1, reason: "the To-do is unread again; the snoozed page is not counted");
     });
   });
+}
+
+/// Finds no setup request, so the inbox answers.
+class _NoSetupService() implements AddedMcpSetupService {
+  @override
+  Future<TodoSettleResult?> answerRequest({
+    required String todoId,
+    required SesoriApprovalDecision decision,
+    required String? note,
+    required String? key,
+  }) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

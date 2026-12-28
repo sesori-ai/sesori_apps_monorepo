@@ -54,6 +54,63 @@ enum AddedTool({
       "additionalProperties": false,
     },
   ),
+  requestAddedServer(
+    wireName: "request_added_server",
+    readOnly: false,
+    description:
+        "Ask the user to add a service (MCP server) for your profile, or to change the address of one that is added. "
+        "A request waits in their inbox with exactly what you give here; nothing is added until they allow it, and "
+        "they enter its key there, which you never see. You get one notice with the outcome. A request can't be "
+        "changed: call again with the same name, which replaces it. Use the address from the service's own "
+        "documentation. Sesori only; an agent that needs a service asks you.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "The service's name, in up to 60 characters, such as “Typefully”."},
+        "address": {
+          "type": "string",
+          "description":
+              "The web address of its MCP server, with https. A program that runs on the computer can't be added yet.",
+        },
+        "sign_in": {
+          "type": "string",
+          "enum": ["none", "key"],
+          "description":
+              "“key” when the service needs an API key or token, sent as “Authorization: Bearer”. A service that "
+              "signs in only through the browser can't be added yet.",
+        },
+        "all_agents": {
+          "type": "boolean",
+          "description": "true when you and every agent may use it. Otherwise give agent_ids.",
+        },
+        "agent_ids": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description":
+              "The agents that may use it, by id from list_agents; “${AddedMcpSetupService.sesoriId}” is you.",
+        },
+        "purpose": {
+          "type": "string",
+          "description":
+              "One line on what it is for, in up to ${AddedMcpSetupService.maxPurposeLength} characters, such as "
+              "“drafts and scheduling of social posts”. Each agent that may use it reads it in its brief.",
+        },
+        "why": {
+          "type": "string",
+          "description":
+              "One line for the user on why you ask, in up to ${AddedMcpSetupService.maxWhyLength} characters.",
+        },
+        "change_address": {
+          "type": "boolean",
+          "description":
+              "true to change the address of the added service called name. Its agents and purpose stay, so leave "
+              "those out. The user has to enter its key again.",
+        },
+      },
+      "required": ["name", "address", "sign_in", "why"],
+      "additionalProperties": false,
+    },
+  ),
   updateAddedServer(
     wireName: "update_added_server",
     readOnly: false,

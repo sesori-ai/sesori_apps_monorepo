@@ -73,6 +73,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         if ((todo.kind, todo.state) case (TodoOrdinary() || TodoMcpSignIn(), TodoCantDo(:final note)))
           (todo: todo, note: note),
     ];
+    final setups = [
+      for (final todo in todos)
+        if (todo.kind case TodoApproval(approval: final SesoriApprovalMcpServerSetup setup)) (todo: todo, setup: setup),
+    ];
     final sentReports = [
       for (final todo in reports)
         if (todo.state is TodoDone) todo,
@@ -110,6 +114,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     String reportItem({required Todo todo}) =>
         item(kind: "Issue report", title: todo.title, id: todo.id, agentId: todo.forAgentId);
 
+    String setupItem({required Todo todo}) =>
+        item(kind: "Setup request", title: todo.title, id: todo.id, agentId: todo.forAgentId);
+
     String quotedTitles({required Iterable<String> titles}) =>
         _text.listing(items: [for (final title in titles) _text.markdownQuoted(text: title)]);
     return SessionNotice(
@@ -129,6 +136,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           "You rejected ${quotedTitles(titles: [for (final entry in rejectedPages) entry.page.page.title])}.",
         if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
         if (cantDo.isNotEmpty) "You rejected ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
+        for (final (:todo, setup: _) in setups)
+          "You ${todo.state is TodoDone ? "allowed" : "declined"} ${_text.markdownQuoted(text: todo.title)}.",
         if (sentReports.isNotEmpty)
           "You sent ${quotedTitles(titles: [for (final todo in sentReports) todo.title])} to the Sesori team.",
         if (discardedReports.isNotEmpty)
@@ -182,6 +191,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
               "${todoItem(todo: todo)}: Rejected, the user closed it without doing it; take it as cancelled. Their "
                   "note: ${_text.userText(text: note)}",
           },
+        for (final (:todo, :setup) in setups) "${setupItem(todo: todo)}: ${_setupOutcome(todo: todo, setup: setup)}",
         for (final todo in sentReports) "${reportItem(todo: todo)}: the user sent it to the Sesori team.",
         for (final (:todo, :note) in discardedReports)
           switch (note.trim()) {
@@ -204,6 +214,30 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         ],
       ),
     );
+  }
+
+  String _setupOutcome({required Todo todo, required SesoriApprovalMcpServerSetup setup}) {
+    final name = _text.plainText(text: setup.serverName);
+    final (outcome, note) = switch (todo.state) {
+      TodoDone(:final note) => (
+        setup.replaces == null
+            ? "the user allowed it, so the service $name is added. ${switch (setup.access) {
+                McpServerSetupChosenAgents(:final agents) => "It is for ${agents.map((agent) => agent.name).join(", ")}; the agents among them were told.",
+                McpServerSetupAllAgents() || McpServerSetupAccessUnknown() => "You and all your agents may use it. They read it in their brief, so tell only one whose open work needs it.",
+              }}"
+            : "the user allowed it, so the service $name uses the new address now.",
+        note ?? "",
+      ),
+      TodoCantDo(:final note) => (
+        "the user declined it, so nothing was added or changed. Don't ask again by yourself.",
+        note,
+      ),
+      TodoOpen() || TodoWithdrawn() => throw StateError("The setup request ${todo.id} has no answer"),
+    };
+    return [
+      outcome,
+      if (note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
+    ].join(" ");
   }
 
   /// The user sent the open [todo] back to refine, with [question] holding

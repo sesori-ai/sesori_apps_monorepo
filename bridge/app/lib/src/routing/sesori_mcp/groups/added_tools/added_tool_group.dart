@@ -1,7 +1,9 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../models/added_mcp_call.dart";
+import "../../../../repositories/models/added_mcp_server.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/todo.dart";
 import "../../../../services/added_mcp_setup_service.dart";
 import "../../../../services/added_tool_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
@@ -89,6 +91,10 @@ class AddedToolGroup({
               text: _texts.result(serverName: serverName, result: outcome),
             ),
           };
+        case AddedTool.requestAddedServer:
+          final args = _arguments.parse(json: arguments, fromJson: RequestAddedServerArguments.fromJson);
+          final todo = await _request(caller: caller, args: args);
+          return SesoriToolSuccess(text: _serverTexts.requested(todo: todo));
         case AddedTool.updateAddedServer:
           final args = _arguments.parse(json: arguments, fromJson: UpdateAddedServerArguments.fromJson);
           final giveTo = args.giveTo ?? const [];
@@ -113,6 +119,8 @@ class AddedToolGroup({
       }
     } on AddedMcpSetupRefusedException catch (error) {
       return SesoriToolFailure(text: _serverTexts.refusal(refusal: error.refusal));
+    } on AddedMcpRefusedException catch (error) {
+      return SesoriToolFailure(text: _serverTexts.notStorable(refusal: error.refusal));
     } on AddedToolException catch (error) {
       final problem = _texts.problem(serverName: error.serverName, problem: error.problem);
       return SesoriToolFailure(
@@ -120,9 +128,53 @@ class AddedToolGroup({
           (AddedTool.callAddedTool, AddedToolServerFailed(callMayHaveRun: true)) =>
             "$problem ${AddedToolTextBuilder.mayHaveRun}",
           (AddedTool.callAddedTool, _) => "Nothing was called. $problem",
-          (AddedTool.listAddedTools || AddedTool.updateAddedServer, _) => problem,
+          (AddedTool.listAddedTools || AddedTool.requestAddedServer || AddedTool.updateAddedServer, _) => problem,
         },
       );
     }
+  }
+
+  Future<Todo> _request({required SesoriToolCaller caller, required RequestAddedServerArguments args}) async {
+    final name = requiredToolText(value: args.name, field: "name");
+    final address = requiredToolText(value: args.address, field: "address");
+    final why = requiredToolText(value: args.why, field: "why");
+    final needsKey = switch (args.signIn) {
+      "none" => false,
+      "key" => true,
+      "browser" => throw const InvalidToolArguments(
+        reason: "A service that signs in through the browser can't be added yet.",
+      ),
+      _ => throw const InvalidToolArguments(reason: "sign_in must be none or key."),
+    };
+    final toAll = args.allAgents ?? false;
+    final agentIds = args.agentIds ?? const [];
+    final purpose = optionalToolText(value: args.purpose);
+    if (args.changeAddress ?? false) {
+      if (toAll || agentIds.isNotEmpty || purpose != null) {
+        throw const InvalidToolArguments(
+          reason: "With change_address, leave out all_agents, agent_ids and purpose; update_added_server sets those.",
+        );
+      }
+      return await _setup.requestAddressChange(
+        caller: caller,
+        name: name,
+        address: address,
+        needsKey: needsKey,
+        why: why,
+      );
+    }
+    if (toAll == agentIds.isNotEmpty) {
+      throw const InvalidToolArguments(reason: "Give all_agents or agent_ids, one of them.");
+    }
+    return await _setup.requestServer(
+      caller: caller,
+      name: name,
+      address: address,
+      needsKey: needsKey,
+      toAll: toAll,
+      agentIds: agentIds,
+      purpose: requiredToolText(value: purpose ?? "", field: "purpose"),
+      why: why,
+    );
   }
 }

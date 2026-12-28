@@ -341,6 +341,7 @@ import "server/host/bridge_sesori_tool_store_impl.dart";
 import "server/services/left_behind_process_service.dart";
 import "services/added_mcp_server_service.dart";
 import "services/added_mcp_setup_service.dart";
+import "services/added_mcp_setup_text_builder.dart";
 import "services/added_tool_service.dart";
 import "services/agent_outage_service.dart";
 import "services/agent_outage_text_builder.dart";
@@ -1573,6 +1574,13 @@ class Orchestrator({
       agents: _sesoriAgents,
       notices: sessionNoticeService,
     );
+    final addedMcpSetupService = AddedMcpSetupService(
+      agents: _sesoriAgents,
+      servers: addedMcpServerService,
+      inbox: inboxService,
+      notices: sessionNoticeService,
+      texts: const AddedMcpSetupTextBuilder(text: PageAnswerTextBuilder()),
+    );
     final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);
     final agentOutageService = AgentOutageService(
       agents: _sesoriAgents,
@@ -1659,7 +1667,7 @@ class Orchestrator({
       AddedToolGroup(
         tools: addedToolService,
         texts: const AddedToolTextBuilder(),
-        setup: AddedMcpSetupService(agents: _sesoriAgents, servers: addedMcpServerService),
+        setup: addedMcpSetupService,
         serverTexts: const AddedServerTextBuilder(),
       ),
     ];
@@ -1860,7 +1868,7 @@ class Orchestrator({
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
         AskTodoHandler(inbox: inboxService),
-        AnswerApprovalHandler(inbox: inboxService),
+        AnswerApprovalHandler(inbox: inboxService, setup: addedMcpSetupService),
         GetSecretsHandler(runs: secretRunService),
         RemoveSecretHandler(runs: secretRunService),
         SetSecretAlwaysAllowedHandler(runs: secretRunService),
