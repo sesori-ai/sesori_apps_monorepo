@@ -63,7 +63,7 @@ class StreamingTextService() {
           parts: streaming.values
               .where((part) => part.messageId == message.info.id && part.text.isNotEmpty)
               .map((part) => part.withText(part.text.toString()))
-              .fold(message.parts, _serve),
+              .fold(message.parts, (parts, part) => _serve(parts: parts, served: part)),
         ),
     ];
   }
@@ -74,7 +74,7 @@ class StreamingTextService() {
     (_parts[part.sessionID] ??= {})[part.id] = (messageId: part.messageID, withText: withText, text: StringBuffer());
   }
 
-  List<MessagePart> _serve(List<MessagePart> parts, MessagePart served) {
+  List<MessagePart> _serve({required List<MessagePart> parts, required MessagePart served}) {
     _servedParts.add(served);
     final index = parts.indexWhere((part) => part.id == served.id);
     return index < 0 ? [...parts, served] : ([...parts]..[index] = served);
