@@ -235,8 +235,8 @@ jobs:
           bundler-cache: true
           working-directory: client/app/android
 
-      # Google keeps every uploaded build, also after a newer one replaced it on
-      # the internal track. Its generated APK also names the version.
+      # Google only promotes a build that is still on a track. Its generated APK
+      # also names the version.
       - name: Check Google Play
         if: ${{ inputs.platforms == 'both' || inputs.platforms == 'android' }}
         working-directory: client/app/android
@@ -246,6 +246,7 @@ jobs:
           APK_PATH: ${{ runner.temp }}/build-check.apk
         run: |
           set -euo pipefail
+          bundle exec fastlane check_build_on_track
           bundle exec fastlane download_universal_apk
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           badging=$("$aapt2" dump badging "$APK_PATH")
@@ -381,7 +382,7 @@ jobs:
             echo "- **Version**: v${{ needs.resolve.outputs.version }}"
             echo "- **Commit**: \`${{ needs.resolve.outputs.commit_sha }}\`"
             if [[ "${{ inputs.track }}" == "production" ]]; then
-              echo "- **Next**: App Store review queue. Approve release in App Store Connect after Apple approves."
+              echo "- **Next**: App Store review queue. Apple releases it by itself once approved."
             else
               echo "- **Next**: Apple beta review for external TestFlight groups."
             fi

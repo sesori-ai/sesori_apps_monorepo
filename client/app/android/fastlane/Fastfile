@@ -322,6 +322,27 @@ platform :android do
     end
   end
 
+  # `deploy_internal` leaves only the newest build on the internal track. Google
+  # keeps the older ones, but refused to promote one that was on no track (2.0.1:
+  # "The following APK version codes could not be found").
+  desc "Fail unless VERSION_CODE is on a Play track, so it can be promoted"
+  lane :check_build_on_track do
+    version_code = Integer(ENV.fetch("VERSION_CODE"))
+    _materialize_secret_files
+
+    begin
+      version_codes = _get_all_version_codes
+      unless version_codes.include?(version_code)
+        UI.user_error!("Build #{version_code} is on no Google Play track, so it can't be promoted " \
+                       "(newest there: #{version_codes.max}). Submit the newest build instead.")
+      end
+
+      UI.success("Google Play has build #{version_code} on a track.")
+    ensure
+      _cleanup_secret_files
+    end
+  end
+
   desc "Promote an existing internal-track build to beta or production. " \
        "Does NOT build — runs on Linux."
   lane :submit_android do |options|
@@ -338,9 +359,9 @@ platform :android do
       target_track = track == "beta" ? "beta" : "production"
       version_name = _read_version_name
 
-      # `deploy_internal` leaves only the newest build on the internal track, but
-      # Google keeps every uploaded build. `track_promote_force` below promotes
-      # the requested version code even when newer builds have replaced it there.
+      # `track_promote_force` below skips supply's own look at the internal track,
+      # so a rerun also works once the build is on the target track already. The
+      # build must still be on some track: see `check_build_on_track`.
       UI.message("Promoting Android version code #{version_code} (v#{version_name}) " \
                  "from internal → #{target_track}")
 
