@@ -199,10 +199,9 @@ class ConnectionService(
       );
       switch (result) {
         case _RelayConnected():
-          return true;
+          break;
         case _RelayConnectFailed(:final closeCode):
           if (RelayCloseCodes.shouldReconnect(closeCode)) _retryFirstConnect(config: config);
-          return false;
         case _RelayConnectRefused(:final reason):
           switch (_authSession.currentState) {
             case AuthInitial() || AuthAuthenticated():
@@ -211,8 +210,16 @@ class ConnectionService(
             case AuthUnauthenticated() || AuthAuthenticating() || AuthFailed():
               break;
           }
-          return false;
       }
+      // A `retarget` while this first attempt was joining only stored its
+      // computer, as with a notification that cold-starts the app. One made
+      // during the read below has already moved the connection itself.
+      final attempted = activeConfig?.bridgeId;
+      final target = await _targetBridgeStorage.read();
+      if (activeConfig case final active? when target != null && active.bridgeId == attempted && target != attempted) {
+        await retarget(bridgeId: target);
+      }
+      return result is _RelayConnected;
     } catch (error, stackTrace) {
       loge("Auto-connect after auth failed", error, stackTrace);
       return false;

@@ -45,6 +45,16 @@ class _RecordingRelayClientFactory(final List<RelayClient> _clients) extends Rel
   }
 }
 
+/// Answers a read with what was stored when it started, a moment later.
+class _SlowTargetBridgeStorage() extends FakeTargetBridgeStorage {
+  @override
+  Future<String?> read() async {
+    final value = stored;
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    return value;
+  }
+}
+
 const _health = HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false);
 const _user = AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u", email: null);
 
@@ -182,21 +192,76 @@ void main() {
     expect(factory.bridgeIds, [null]);
   });
 
-  test("adoption keeps a computer chosen while the unpinned connection was joining", () async {
-    final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
-    final socketJoined = Completer<void>();
-    when(client.connect).thenAnswer((_) => socketJoined.future);
-    final factory = _RecordingRelayClientFactory([client]);
+  for (final stored in [null, "a"]) {
+    test("moves to a computer chosen while the first connection to ${stored ?? "any"} was joining", () async {
+      final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
+      final socketJoined = Completer<void>();
+      when(client.connect).thenAnswer((_) => socketJoined.future);
+      final factory = _RecordingRelayClientFactory([
+        client,
+        _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      ]);
+      final service = buildService(factory: factory);
+      if (stored != null) await targetStorage.write(bridgeId: stored);
+      final joining = service.connectWithFreshAuthToken();
+      await untilCalled(client.connect);
+
+      await service.retarget(bridgeId: "b");
+      socketJoined.complete();
+      await joining;
+      await service.status.firstWhere((status) => status is ConnectionConnected);
+
+      expect(factory.bridgeIds, [stored, "b"]);
+      expect(service.currentStatus.targetBridgeId, "b");
+      expect(targetStorage.stored, "b");
+    });
+  }
+
+  for (final (name, error) in [
+    ("refused", const RelayHandshakeRefusedException(refusal: .computerNeedsUpdate, message: "old", innerError: null)),
+    ("failed", StateError("no network")),
+  ]) {
+    test("moves to a computer chosen while the first connection was joining, although that one $name", () async {
+      final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
+      final socketJoined = Completer<void>();
+      when(client.connect).thenAnswer((_) => socketJoined.future);
+      when(() => client.lastCloseCode).thenReturn(null);
+      final factory = _RecordingRelayClientFactory([
+        client,
+        _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      ]);
+      final service = buildService(factory: factory);
+      await targetStorage.write(bridgeId: "a");
+      final joining = service.connectWithFreshAuthToken();
+      await untilCalled(client.connect);
+
+      await service.retarget(bridgeId: "b");
+      socketJoined.completeError(error);
+      expect(await joining, isFalse);
+      await service.status.firstWhere((status) => status is ConnectionConnected);
+
+      expect(factory.bridgeIds, ["a", "b"]);
+      expect(service.currentStatus.targetBridgeId, "b");
+    });
+  }
+
+  test("a computer chosen as the first connection comes up stays chosen", () async {
+    targetStorage = _SlowTargetBridgeStorage();
+    final factory = _RecordingRelayClientFactory([
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+    ]);
     final service = buildService(factory: factory);
+    await targetStorage.write(bridgeId: "a");
     final joining = service.connectWithFreshAuthToken();
-    await untilCalled(client.connect);
+    await service.status.firstWhere((status) => status is ConnectionConnected);
 
     await service.retarget(bridgeId: "b");
-    socketJoined.complete();
     await joining;
-    await pumpEventQueue();
+    await service.status.firstWhere((status) => status is ConnectionConnected);
 
-    expect(factory.bridgeIds, [null]);
+    expect(factory.bridgeIds, ["a", "b"]);
     expect(targetStorage.stored, "b");
   });
 
