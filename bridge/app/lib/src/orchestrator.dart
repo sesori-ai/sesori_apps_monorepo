@@ -181,10 +181,12 @@ import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
+import "routing/add_added_mcp_server_handler.dart";
 import "routing/agent_worktree_handlers.dart";
 import "routing/answer_approval_handler.dart";
 import "routing/ask_side_question_handler.dart";
 import "routing/ask_todo_handler.dart";
+import "routing/cancel_added_mcp_server_add_handler.dart";
 import "routing/cancel_catalog_import_handler.dart";
 import "routing/cancel_queued_prompt_handler.dart";
 import "routing/cancel_session_wake_up_handler.dart";
@@ -198,6 +200,7 @@ import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
+import "routing/get_added_mcp_servers_handler.dart";
 import "routing/get_agent_skills_handler.dart";
 import "routing/get_agent_work_handler.dart";
 import "routing/get_agents_handler.dart";
@@ -268,6 +271,7 @@ import "routing/post_session_options_handler.dart";
 import "routing/read_file_preview_handler.dart";
 import "routing/reject_inbox_page_handler.dart";
 import "routing/reject_question_handler.dart";
+import "routing/remove_added_mcp_server_handler.dart";
 import "routing/remove_secret_handler.dart";
 import "routing/rename_project_handler.dart";
 import "routing/rename_session_handler.dart";
@@ -1617,6 +1621,14 @@ class Orchestrator({
       source: normalizedPluginEvents,
       guard: SesoriGuardService(agents: _sesoriAgents, questions: questionRepository, notices: sessionNoticeService),
     );
+    final addedMcpServerService = AddedMcpServerService(
+      servers: _addedMcpServers,
+      connections: AddedMcpConnectionRepository(
+        createClient: AddedMcpClient.new,
+        useLimit: AddedMcpConnectionRepository.defaultUseLimit,
+        idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
+      ),
+    );
     final router = RequestRouter(
       handlers: [
         HealthCheckHandler(healthRepository: healthRepository),
@@ -1783,6 +1795,10 @@ class Orchestrator({
         RemoveSecretHandler(runs: secretRunService),
         SetSecretAlwaysAllowedHandler(runs: secretRunService),
         UpdateSecretHandler(runs: secretRunService),
+        GetAddedMcpServersHandler(servers: addedMcpServerService),
+        AddAddedMcpServerHandler(servers: addedMcpServerService),
+        CancelAddedMcpServerAddHandler(servers: addedMcpServerService),
+        RemoveAddedMcpServerHandler(servers: addedMcpServerService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1832,14 +1848,7 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
-      addedMcpServerService: AddedMcpServerService(
-        servers: _addedMcpServers,
-        connections: AddedMcpConnectionRepository(
-          createClient: AddedMcpClient.new,
-          useLimit: AddedMcpConnectionRepository.defaultUseLimit,
-          idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
-        ),
-      ),
+      addedMcpServerService: addedMcpServerService,
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: secretService.expired, runs: secretRunService),
       secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),
@@ -2223,6 +2232,7 @@ class OrchestratorSession._({
       _sesoriAgentService.orchestratorMoves,
       _sesoriAgentService.rosterChanges,
       _secretRunService.secretChanges,
+      _addedMcpServerService.changes,
     ]).listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged())).addTo(_subscriptions);
     _hostUpdateService.changes
         .listen((status) => _enqueueWireEvent(SesoriSseEvent.hostUpdateChanged(status: status)))

@@ -21,6 +21,7 @@ _SesoriState _$SesoriStateFromJson(Map json) => _SesoriState(
       .toList(),
   supportsOrchestratorHarness:
       json['supportsOrchestratorHarness'] as bool? ?? false,
+  supportsAddedMcpServers: json['supportsAddedMcpServers'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
@@ -30,6 +31,7 @@ Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
           .map((e) => e.toJson())
           .toList(),
       'supportsOrchestratorHarness': instance.supportsOrchestratorHarness,
+      'supportsAddedMcpServers': instance.supportsAddedMcpServers,
     };
 
 _SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
