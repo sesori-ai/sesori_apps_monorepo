@@ -333,6 +333,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
           body
         else if (card != null)
           TranscriptMessageMenu.wrap(
+            anchorRect: null,
             spotlight: PregoMenuSpotlight.listRow,
             text: card.arguments,
             actions: const [],
@@ -348,6 +349,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
           )
         else
           TranscriptMessageMenu.wrap(
+            anchorRect: null,
             spotlight: PregoMenuSpotlight.listRow,
             text: displayText,
             actions: const [],

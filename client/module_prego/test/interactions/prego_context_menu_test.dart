@@ -38,6 +38,7 @@ void main() {
             child: SizedBox(
               width: 400,
               child: PregoContextMenu(
+                anchorRect: null,
                 menuWidth: 200,
                 spotlight: PregoMenuSpotlight.listRow,
                 onOpenChanged: null,
@@ -176,6 +177,7 @@ void main() {
 
     testWidgets("a secondary click on an item over another item opens only the top one's menu", (tester) async {
       Widget menu({required String title, required Widget child}) => PregoContextMenu(
+        anchorRect: null,
         menuWidth: 200,
         spotlight: PregoMenuSpotlight.listRow,
         onOpenChanged: null,
@@ -236,6 +238,7 @@ void main() {
             valueListenable: shown,
             builder: (context, show, _) => show
                 ? PregoContextMenu(
+                    anchorRect: null,
                     menuWidth: 200,
                     spotlight: PregoMenuSpotlight.listRow,
                     onOpenChanged: changes.add,

@@ -50,6 +50,10 @@ class const TranscriptStickyPromptOverlay({
   required final double horizontalInset,
   required final VoidCallback onLayout,
   required final void Function({required String openerMessageId}) onTap,
+
+  /// Where a message's own bubble is in the transcript's box; null while its
+  /// row is not built.
+  required final ({double top, double bottom})? Function({required String openerMessageId}) ownBubbleOf,
 }) extends StatefulWidget {
   @override
   State<TranscriptStickyPromptOverlay> createState() => _TranscriptStickyPromptOverlayState();
@@ -270,6 +274,19 @@ class _TranscriptStickyPromptOverlayState()
     );
   }
 
+  /// The bubble the reader sees of prompt [id], on the screen: its pin's, or
+  /// its own once it no longer pins. The press that opens the menu also closes
+  /// the keyboard, and the rows that move for it can bring the bubble back.
+  Rect? _seenBubble({required String id}) {
+    final pins = context.findRenderObject();
+    if (pins is! RenderTranscriptStickyPrompts) return null;
+    final bubble = pins.bubbleOf(
+      openerId: id,
+      own: widget.ownBubbleOf(openerMessageId: id),
+    );
+    return bubble == null ? null : MatrixUtils.transformRect(pins.getTransformTo(null), bubble);
+  }
+
   PromptTurnShape _shapeOf({required MessageWithParts message}) =>
       widget.promptTurnShapes.ofMessage(messageId: message.info.id);
 
@@ -402,9 +419,8 @@ class _TranscriptStickyPromptOverlayState()
       // so nothing in it can be pressed, selected or scrolled.
       child: ExcludeFocus(
         child: TranscriptMessageMenu.wrap(
-          // The copy stands inside its surface, which the overlay draws, so
-          // the cut-out reaches out to the surface's edges.
-          spotlight: PregoMenuSpotlight(borderRadius: surface.radius, inset: EdgeInsets.all(-surface.inset)),
+          spotlight: PregoMenuSpotlight(borderRadius: surface.radius),
+          anchorRect: () => _seenBubble(id: id),
           text: copyText,
           // Inside the menu, which offers its long-press to a screen reader
           // around this node, as it does around every message.
@@ -782,14 +798,26 @@ class RenderTranscriptStickyPrompts({
 
   /// Where [pin]'s surface is, sized for its laid-out [child]: against the
   /// row's right edge for a bubble, its left for a card, as the row aligns it.
-  Rect _bubbleOf({required TranscriptPinnedPrompt pin, required RenderBox child}) {
+  Rect _bubbleOf({required TranscriptPinnedPrompt pin, required RenderBox child}) =>
+      _surfaceAt(top: pin.top, height: pin.height, child: child);
+
+  /// [openerId]'s bubble as the reader sees it: its pin's, or [own], where its
+  /// row has it, while it does not pin.
+  Rect? bubbleOf({required String openerId, required ({double top, double bottom})? own}) {
+    final child = _childFor(openerId: openerId);
+    if (child == null || !child.hasSize) return null;
+    if (_pinOf(child: child) case final pin?) return _bubbleOf(pin: pin, child: child);
+    return own == null ? null : _surfaceAt(top: own.top, height: own.bottom - own.top, child: child);
+  }
+
+  Rect _surfaceAt({required double top, required double height, required RenderBox child}) {
     final surface = _surfaceOf(child: child);
     final width = child.size.width + surface.inset * 2;
     final left = switch (surface) {
       _PinSurface.bubble => size.width - _horizontalInset - UserMessageBubble.margin.right - width,
       _PinSurface.card => _horizontalInset + UserMessageBubble.margin.left,
     };
-    return Rect.fromLTWH(left, pin.top, width, pin.height);
+    return Rect.fromLTWH(left, top, width, height);
   }
 
   /// Where [pin] paints its laid-out [child] within its [bubble]: from the

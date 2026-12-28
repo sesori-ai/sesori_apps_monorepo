@@ -1012,6 +1012,21 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return false;
   }
 
+  /// Where a user message's own bubble is; null while its row is not built.
+  ({double top, double bottom})? _ownBubbleOf({required String openerMessageId}) {
+    final opener = widget.messages.where((message) => message.info.id == openerMessageId).firstOrNull;
+    return opener == null ? null : _bubbleOfRow(rowId: _entryIdForMessage(info: opener.info));
+  }
+
+  /// Where the bubble of the user message in row [rowId] is, in the
+  /// transcript's box: the row but for the bubble's vertical margin. Null while
+  /// the row is not built.
+  ({double top, double bottom})? _bubbleOfRow({required String rowId}) {
+    const margin = UserMessageBubble.margin;
+    final span = _spanOf(rowId: rowId);
+    return span == null ? null : (top: span.top + margin.top, bottom: span.bottom - margin.bottom);
+  }
+
   /// Every rendered user message in order, with where its bubble is. A built
   /// message's row is its bubble and the bubble's vertical margin; the row is
   /// read rather than the bubble because the rows are laid out by now, while
@@ -1030,9 +1045,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       if (index != null && laidOut && (firstBuiltRow == null || index < firstBuiltRow)) firstBuiltRow = index;
     }
     TranscriptStickyPlace placeOf({required String rowId, required int rowIndex}) {
-      if (_spanOf(rowId: rowId) case final span?) {
-        const margin = UserMessageBubble.margin;
-        return TranscriptStickyBuilt(top: span.top + margin.top, bottom: span.bottom - margin.bottom);
+      if (_bubbleOfRow(rowId: rowId) case (:final top, :final bottom)?) {
+        return TranscriptStickyBuilt(top: top, bottom: bottom);
       }
       return firstBuiltRow != null && rowIndex < firstBuiltRow
           ? const TranscriptStickyAbove()
@@ -1666,6 +1680,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                                 horizontalInset: widget.horizontalInset,
                                 onLayout: _layOutSticky,
                                 onTap: _onPinTap,
+                                ownBubbleOf: _ownBubbleOf,
                               ),
                             ),
                           ),
@@ -2162,6 +2177,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     required Map<String, String> streamingText,
     required int? createdAtMs,
   }) => TranscriptMessageMenu(
+    anchorRect: null,
     spotlight: PregoMenuSpotlight.listRow,
     copyText: AssistantMessageCard.markdownOf(blocks: blocks, streamingText: streamingText),
     actions: const [],

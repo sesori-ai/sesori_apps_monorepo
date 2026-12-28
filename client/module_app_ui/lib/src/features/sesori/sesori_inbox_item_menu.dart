@@ -26,6 +26,7 @@ class const SesoriInboxItemMenu({
   Widget build(BuildContext context) {
     if (!tracksRead) return child;
     return PregoContextMenu(
+      anchorRect: null,
       menuWidth: _menuWidth,
       spotlight: PregoMenuSpotlight.listRow,
       onOpenChanged: null,

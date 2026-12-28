@@ -325,6 +325,7 @@ void main() {
       await pumpMessage(
         tester: tester,
         wrap: (child) => TranscriptMessageMenu(
+          anchorRect: null,
           copyText: _message,
           actions: const [],
           spotlight: const PregoMenuSpotlight(borderRadius: 0),

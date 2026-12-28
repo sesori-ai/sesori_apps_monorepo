@@ -35,6 +35,9 @@ class const TranscriptMessageMenu({
   /// The sharp cut-out a long-press menu keeps around the message.
   required final PregoMenuSpotlight spotlight,
 
+  /// See [PregoAnchorMenu.anchorRect].
+  required final Rect? Function()? anchorRect,
+
   /// Builds the message, handing its text's selection area the key the menu
   /// reads and selects it through.
   required final Widget Function(BuildContext context, GlobalKey<PregoReadableSelectionAreaState> selectionArea)
@@ -51,11 +54,13 @@ class const TranscriptMessageMenu({
     required PregoMenuSpotlight spotlight,
     required String? text,
     required List<PregoMenuItem> actions,
+    required Rect? Function()? anchorRect,
     required Widget Function(GlobalKey<PregoReadableSelectionAreaState>? selectionArea) builder,
   }) {
     if ((text == null || text.isEmpty) && actions.isEmpty) return builder(null);
     return TranscriptMessageMenu(
       spotlight: spotlight,
+      anchorRect: anchorRect,
       copyText: text,
       actions: actions,
       builder: (context, selectionArea) => builder(selectionArea),
@@ -77,6 +82,7 @@ class _TranscriptMessageMenuState() extends State<TranscriptMessageMenu> {
     menuWidth: TranscriptMessageMenu._menuWidth,
     // Holds the message sharp while the rest of the transcript blurs back.
     spotlight: widget.spotlight,
+    anchorRect: widget.anchorRect,
     onOpenChanged: (open) {
       // The open menu takes the focus, which would otherwise clear the selection.
       _selectionArea.currentState?.keepSelection(keep: open);
