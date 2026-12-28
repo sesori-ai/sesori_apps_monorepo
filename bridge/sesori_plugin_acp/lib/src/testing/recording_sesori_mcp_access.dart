@@ -14,14 +14,15 @@ class RecordingSesoriMcpAccess({
     skillsRoot: "/skills/skills",
   );
 
-  int minted = 0;
+  int get minted => _minted;
+  int _minted = 0;
   final List<(String, String)> binds = [];
 
   @override
   SesoriMcpLaunch? mint() {
     if (!enabled) return null;
-    minted++;
-    return SesoriMcpLaunch(serverName: sesoriMcpServerName, url: url, token: "token-$minted", carriesAgentTools: true);
+    _minted++;
+    return SesoriMcpLaunch(serverName: sesoriMcpServerName, url: url, token: "token-$_minted", carriesAgentTools: true);
   }
 
   @override

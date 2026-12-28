@@ -21,7 +21,55 @@ class InteractionPushListener({
     final rootSessionId = switch (event) {
       SesoriQuestionAsked(:final sessionID, :final displaySessionId) ||
       SesoriPermissionAsked(:final sessionID, :final displaySessionId) => displaySessionId ?? sessionID,
-      _ => null,
+      SesoriServerConnected() ||
+      SesoriServerHeartbeat() ||
+      SesoriServerInstanceDisposed() ||
+      SesoriGlobalDisposed() ||
+      SesoriCatalogImportProgress() ||
+      SesoriPluginManagementChanged() ||
+      SesoriMcpInventoryChanged() ||
+      SesoriMcpAuthenticationChanged() ||
+      SesoriScheduledTasksChanged() ||
+      SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
+      SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
+      SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
+      SesoriHostUpdateChanged() ||
+      SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
+      SesoriPluginAuthenticationProgress() ||
+      SesoriSessionOptionsUpdated() ||
+      SesoriSessionCreated() ||
+      SesoriSessionUpdated() ||
+      SesoriSessionDeleted() ||
+      SesoriSessionError() ||
+      SesoriSessionCompacted() ||
+      SesoriSessionPromptSettled() ||
+      SesoriSessionPromptDefaultsChanged() ||
+      SesoriSessionHistoryRefreshed() ||
+      SesoriSessionStatus() ||
+      SesoriCommandExecuted() ||
+      SesoriSessionQueuedPrompts() ||
+      SesoriSessionEditsAutoAccepted() ||
+      SesoriMessageUpdated() ||
+      SesoriMessageRemoved() ||
+      SesoriMessagePartUpdated() ||
+      SesoriMessagePartDelta() ||
+      SesoriMessagePartRemoved() ||
+      SesoriPermissionReplied() ||
+      SesoriPermissionUpdated() ||
+      SesoriQuestionReplied() ||
+      SesoriQuestionRejected() ||
+      SesoriTodoUpdated() ||
+      SesoriProjectsSummary() ||
+      SesoriProjectUpdated() ||
+      SesoriVcsBranchUpdated() ||
+      SesoriSessionUnseenChanged() ||
+      SesoriFileEdited() ||
+      SesoriInstallationUpdateAvailable() ||
+      SesoriTuiToastShow() => null,
     };
     return rootSessionId != null && _isSesoriAgentSession(sessionId: rootSessionId);
   }

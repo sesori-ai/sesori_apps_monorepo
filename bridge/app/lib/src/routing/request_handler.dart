@@ -225,7 +225,16 @@ abstract class const RequestHandlerBase({
         status: switch (error.code) {
           ScheduledTaskErrorCode.taskNotFound => 404,
           ScheduledTaskErrorCode.previousRunActive => 409,
-          _ => 400,
+          ScheduledTaskErrorCode.emptyName ||
+          ScheduledTaskErrorCode.emptyPrompt ||
+          ScheduledTaskErrorCode.unknownProject ||
+          ScheduledTaskErrorCode.unknownHarness ||
+          ScheduledTaskErrorCode.unknownTimeZone ||
+          ScheduledTaskErrorCode.invalidSchedule ||
+          ScheduledTaskErrorCode.hoursOutOfRange ||
+          ScheduledTaskErrorCode.onceTimeInPast ||
+          ScheduledTaskErrorCode.unsupportedByBridge ||
+          ScheduledTaskErrorCode.unknown => 400,
         },
         body: ScheduledTaskErrorResponse(code: error.code).toJson(),
       );

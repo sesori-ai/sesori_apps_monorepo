@@ -160,8 +160,8 @@ abstract class AcpPlugin({
   final Map<String, SesoriMcpLaunch?> _sesoriReloads = {};
 
   /// How long [releaseSession] waits for its reload before answering kept.
-  /// Tests shorten it; nothing else sets it.
-  Duration releaseReloadWait = const Duration(minutes: 1);
+  /// Tests shorten it; nothing else overrides it.
+  Duration get releaseReloadWait => const Duration(minutes: 1);
 
   /// JSON-RPC "method not found".
   static const int _rpcMethodNotFound = -32601;
@@ -819,7 +819,9 @@ abstract class AcpPlugin({
         final initResult = await _initialize(client);
         captureLiveInitializeResult(initResult);
         await recoverSessionDirectories();
-        (await turnsRunningOutsideProcess()).forEach(_followTurnOutsideProcess);
+        for (final MapEntry(key: sessionId, value: ended) in (await turnsRunningOutsideProcess()).entries) {
+          _followTurnOutsideProcess(sessionId: sessionId, ended: ended);
+        }
         _initResult = initResult;
         _syncWorkState();
         if (!_connected.isClosed) _connected.add(null);
@@ -2299,7 +2301,7 @@ abstract class AcpPlugin({
 
   /// Puts a turn this process does not run on [sessionId]'s chain until [ended]
   /// completes: the session is busy and later prompts wait behind it.
-  void _followTurnOutsideProcess(String sessionId, Future<void> ended) {
+  void _followTurnOutsideProcess({required String sessionId, required Future<void> ended}) {
     final state = _turnStates.putIfAbsent(sessionId, _SessionTurnState.new);
     // Followed since an earlier process of this run, or a turn of this one.
     if (state.pending > 0) return;

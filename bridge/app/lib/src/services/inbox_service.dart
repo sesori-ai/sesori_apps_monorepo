@@ -1420,7 +1420,13 @@ class InboxService({
         PageChoiceAnswer(:final optionId) =>
           QuestionPageActionOption.values.asNameMap()[optionId] ?? QuestionPageActionOption.reject,
         // A submit is checked to answer the one question with an option.
-        _ => QuestionPageActionOption.reject,
+        null ||
+        PageAnswerUnknown() ||
+        PageChoicesAnswer() ||
+        PageTextAnswer() ||
+        PageSecretKeyAnswer() ||
+        PageSecretLoginAnswer() ||
+        PageSecretProvided() => QuestionPageActionOption.reject,
       },
       QuestionPageRejected() || QuestionPageWithdrawn() || QuestionPagePending() => QuestionPageActionOption.reject,
     };

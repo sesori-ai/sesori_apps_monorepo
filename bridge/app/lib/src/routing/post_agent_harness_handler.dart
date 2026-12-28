@@ -38,7 +38,30 @@ class PostAgentHarnessHandler({required final SesoriAgentService _agents})
       final conflict = switch (error.reason) {
         SesoriAgentRefusal.turnNotStopped => "the agent's running turn did not stop; try again",
         SesoriAgentRefusal.moveInProgress => "the agent is moving already",
-        _ => null,
+        SesoriAgentRefusal.notSesori ||
+        SesoriAgentRefusal.orchestratorOnly ||
+        SesoriAgentRefusal.agentOnly ||
+        SesoriAgentRefusal.blankName ||
+        SesoriAgentRefusal.nameTooLong ||
+        SesoriAgentRefusal.nameTaken ||
+        SesoriAgentRefusal.labelTooLong ||
+        SesoriAgentRefusal.blankRole ||
+        SesoriAgentRefusal.roleTooLong ||
+        SesoriAgentRefusal.harnessNotEligible ||
+        SesoriAgentRefusal.modelNotOffered ||
+        SesoriAgentRefusal.effortNotOffered ||
+        SesoriAgentRefusal.modelRequired ||
+        SesoriAgentRefusal.sameHarness ||
+        SesoriAgentRefusal.agentMoved ||
+        SesoriAgentRefusal.processKept ||
+        SesoriAgentRefusal.folderNotAbsolute ||
+        SesoriAgentRefusal.folderNotFound ||
+        SesoriAgentRefusal.folderNotDirectory ||
+        SesoriAgentRefusal.unknownAgent ||
+        SesoriAgentRefusal.notPaused ||
+        SesoriAgentRefusal.pausedByUser ||
+        SesoriAgentRefusal.sameAgent ||
+        SesoriAgentRefusal.targetPaused => null,
       };
       if (conflict != null) throw buildErrorResponse(request: request, status: 409, message: conflict);
       final message = switch (error.reason) {
@@ -46,7 +69,28 @@ class PostAgentHarnessHandler({required final SesoriAgentService _agents})
         SesoriAgentRefusal.sameHarness => "the agent runs on that harness already",
         SesoriAgentRefusal.modelNotOffered => "that harness does not offer that model",
         SesoriAgentRefusal.effortNotOffered => "that model does not offer that effort",
-        _ => throw error,
+        SesoriAgentRefusal.notSesori ||
+        SesoriAgentRefusal.orchestratorOnly ||
+        SesoriAgentRefusal.agentOnly ||
+        SesoriAgentRefusal.blankName ||
+        SesoriAgentRefusal.nameTooLong ||
+        SesoriAgentRefusal.nameTaken ||
+        SesoriAgentRefusal.labelTooLong ||
+        SesoriAgentRefusal.blankRole ||
+        SesoriAgentRefusal.roleTooLong ||
+        SesoriAgentRefusal.modelRequired ||
+        SesoriAgentRefusal.turnNotStopped ||
+        SesoriAgentRefusal.moveInProgress ||
+        SesoriAgentRefusal.agentMoved ||
+        SesoriAgentRefusal.processKept ||
+        SesoriAgentRefusal.folderNotAbsolute ||
+        SesoriAgentRefusal.folderNotFound ||
+        SesoriAgentRefusal.folderNotDirectory ||
+        SesoriAgentRefusal.unknownAgent ||
+        SesoriAgentRefusal.notPaused ||
+        SesoriAgentRefusal.pausedByUser ||
+        SesoriAgentRefusal.sameAgent ||
+        SesoriAgentRefusal.targetPaused => throw error,
       };
       throw buildErrorResponse(request: request, status: 400, message: message);
     } on SesoriHarnessUnavailableException {

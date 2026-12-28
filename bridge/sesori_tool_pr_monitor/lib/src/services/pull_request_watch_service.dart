@@ -2,7 +2,14 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PullRequestMergeFailureReason, PullRequestWatchStatus, PullRequestWatchStatusMerged;
+    show
+        PullRequestMergeFailureReason,
+        PullRequestWatchStatus,
+        PullRequestWatchStatusMerged,
+        PullRequestWatchStatusNeedsYou,
+        PullRequestWatchStatusReady,
+        PullRequestWatchStatusUnknown,
+        PullRequestWatchStatusWaiting;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../models/gh_cli_exception.dart";
@@ -1398,7 +1405,10 @@ class PullRequestWatchService({
           baseline: _activity.baselineOf(snapshot: snapshot),
           status: switch (watch.stored.status) {
             final PullRequestWatchStatusMerged merged => merged,
-            _ => _mergedStatus(runtime: runtime),
+            PullRequestWatchStatusUnknown() ||
+            PullRequestWatchStatusNeedsYou() ||
+            PullRequestWatchStatusWaiting() ||
+            PullRequestWatchStatusReady() => _mergedStatus(runtime: runtime),
           },
         ),
       );

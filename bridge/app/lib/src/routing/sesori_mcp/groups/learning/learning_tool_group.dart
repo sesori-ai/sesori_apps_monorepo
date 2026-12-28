@@ -103,7 +103,9 @@ class LearningToolGroup({required final LearningService _learning}) implements S
         final skill = await _learning.attachSkill(caller: caller, skillId: args.skillId, agentIds: args.agentIds);
         return switch (skill.audience) {
           SesoriSkillAudienceAgents(:final agentIds) => "“${skill.name}” is now attached to ${agentIds.length} agents.",
-          _ => "Attached “${skill.name}”.",
+          SesoriSkillAudienceEveryone() ||
+          SesoriSkillAudienceSesori() ||
+          SesoriSkillAudienceUnknown() => "Attached “${skill.name}”.",
         };
       case LearningTool.shareSkill:
         final args = _arguments.parse(json: arguments, fromJson: SkillIdArguments.fromJson);

@@ -10,5 +10,5 @@ class NoWaitingPrompts() implements WaitingPromptService {
   Future<void> removeRead({required String sessionId}) async {}
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

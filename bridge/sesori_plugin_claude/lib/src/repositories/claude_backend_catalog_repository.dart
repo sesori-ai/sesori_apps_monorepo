@@ -226,11 +226,10 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
 
   /// The prompt-cache lifetime for [account]'s billing route. An unknown route
   /// keeps the subscription lifetime, the common case for Sesori users.
-  int _promptCacheTtlSeconds({required ClaudeAccountDto? account}) => switch (account) {
-    ClaudeAccountDto(subscriptionType: _?) => _subscriptionPromptCacheTtlSeconds,
-    ClaudeAccountDto(apiProvider: _?) => _meteredPromptCacheTtlSeconds,
-    _ => _subscriptionPromptCacheTtlSeconds,
-  };
+  int _promptCacheTtlSeconds({required ClaudeAccountDto? account}) =>
+      account?.subscriptionType == null && account?.apiProvider != null
+      ? _meteredPromptCacheTtlSeconds
+      : _subscriptionPromptCacheTtlSeconds;
 
   PluginFastModeUnavailableReason? _transientFastModeReason({required String raw}) {
     Log.w("[claude] fast mode offered while its availability is transiently unknown: $raw");

@@ -17,7 +17,7 @@ void main() {
 
     setUp(() {
       fake = FakeAcpProcess();
-      plugin = composeTestAcpPlugin(processFactory: (_) async => fake, launchDirectory: cwd);
+      plugin = composeTestAcpPlugin(sesoriMcp: null, processFactory: (_) async => fake, launchDirectory: cwd);
       emitted.clear();
       plugin.events.listen(emitted.add);
     });

@@ -92,7 +92,11 @@ List<HermesToolCallEntryDto>? _callsFromJson(Object? json) => switch (json) {
   null => null,
   final Map<dynamic, dynamic> call => [HermesToolCallEntryDto.fromJson(Map<String, dynamic>.from(call))],
   final List<dynamic> calls => [
-    for (final call in calls) HermesToolCallEntryDto.fromJson(Map<String, dynamic>.from(call as Map)),
+    for (final call in calls)
+      switch (call) {
+        final Map<dynamic, dynamic> entry => HermesToolCallEntryDto.fromJson(Map<String, dynamic>.from(entry)),
+        _ => throw FormatException("a tool_call entry is a ${call.runtimeType}, not an object"),
+      },
   ],
   // Names the type only: the value is the model's own input.
   _ => throw FormatException("tool_call calls is a ${json.runtimeType}, not a list or an object"),

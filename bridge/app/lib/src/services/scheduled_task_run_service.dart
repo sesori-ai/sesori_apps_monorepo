@@ -140,7 +140,9 @@ class ScheduledTaskRunService({
     )) {
       ScheduledTaskDueAction.recordMissed when gate == DueRunGate.fireAfterCompaction =>
         ScheduledTaskDueAction.fireLate,
-      final action => action,
+      (ScheduledTaskDueAction.fireOnTime || ScheduledTaskDueAction.fireLate || ScheduledTaskDueAction.recordMissed) &&
+          final action =>
+        action,
     };
     final outcome = action == ScheduledTaskDueAction.recordMissed
         ? const ScheduledTaskRunOutcome.missed()

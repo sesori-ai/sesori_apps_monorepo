@@ -146,7 +146,7 @@ class DutyScriptService({
         // Neither does one that failed offline; it runs again once online.
         case ScheduledCommandOffline():
           _offline.add(duty.id);
-        case _:
+        case ScheduledCommandExited() || ScheduledCommandTimedOut() || ScheduledCommandCouldNotStart():
           final failures = (_failures[duty.id] ?? 0) + 1;
           _failures[duty.id] = failures;
           if (failures == failuresBeforeNotice) {

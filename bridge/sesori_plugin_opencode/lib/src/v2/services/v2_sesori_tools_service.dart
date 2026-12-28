@@ -115,7 +115,7 @@ class V2SesoriToolsService({
     return switch (_folders[directory]?.link) {
       _Open(:final carriesAgentTools, :final agentToolsListed) when carriesAgentTools && agentToolsListed =>
         PluginSessionRelease.released,
-      _ => PluginSessionRelease.kept,
+      null || _Connecting() || _Open() || _Closed() => PluginSessionRelease.kept,
     };
   }
 
@@ -244,7 +244,7 @@ class V2SesoriToolsService({
         final forwarded = await _forwardOrNull(request: request, launch: folderLaunch);
         answered = switch (request) {
           V2ClientMcpListing() => forwarded != null && _repository.listsAgentTools(reply: forwarded),
-          _ => forwarded != null,
+          V2ClientMcpSessionCall() || V2ClientMcpUnattributedCall() || V2ClientMcpOtherRequest() => forwarded != null,
         };
         reply = forwarded ?? _repository.unanswered(request: request);
     }

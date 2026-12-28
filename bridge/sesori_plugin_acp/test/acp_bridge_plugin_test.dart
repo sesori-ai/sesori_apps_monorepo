@@ -11,6 +11,7 @@ void main() {
     setUp(() {
       fake = FakeAcpProcess();
       plugin = composeTestAcpPlugin(
+        sesoriMcp: null,
         launchSpec: const AcpLaunchSpec(
           includeParentEnvironment: true,
           command: "/opt/agent",

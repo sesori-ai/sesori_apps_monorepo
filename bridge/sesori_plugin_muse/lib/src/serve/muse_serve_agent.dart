@@ -326,7 +326,10 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
         MuseCompactionOutcome.compacted ||
         MuseCompactionOutcome.noop => const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn),
         MuseCompactionOutcome.cancelled => const MuseAcpPromptResult(stopReason: MuseAcpStopReason.cancelled),
-        _ => throw _AcpError(code: _internalError, message: "Compaction failed: ${item.reason ?? "unknown reason"}"),
+        null || MuseCompactionOutcome.failed || MuseCompactionOutcome.unknown => throw _AcpError(
+          code: _internalError,
+          message: "Compaction failed: ${item.reason ?? "unknown reason"}",
+        ),
       };
     } finally {
       _compactions.remove(sessionId);
@@ -697,12 +700,10 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
 class const _AcpError({required final int code, required final String message}) implements Exception {
   /// A failed turn. A logged-out Muse fails the turn, not the session, so
   /// that failure carries the login hint and ACP `auth_required`.
-  factory turnFailed({required MuseTurnError? error}) => switch (error) {
-    MuseTurnError(kind: MuseTurnErrorKind.authRequired) => const _AcpError(
-      code: AcpRpcException.authRequiredCode,
-      message: "Muse Code is not logged in. ${MuseBinary.loginActionHint}",
-    ),
-    MuseTurnError(:final message) => _AcpError(code: MuseServeAgent._internalError, message: message),
-    null => const _AcpError(code: MuseServeAgent._internalError, message: "The Muse turn failed"),
-  };
+  factory turnFailed({required MuseTurnError? error}) => error?.kind == MuseTurnErrorKind.authRequired
+      ? const _AcpError(
+          code: AcpRpcException.authRequiredCode,
+          message: "Muse Code is not logged in. ${MuseBinary.loginActionHint}",
+        )
+      : _AcpError(code: MuseServeAgent._internalError, message: error?.message ?? "The Muse turn failed");
 }

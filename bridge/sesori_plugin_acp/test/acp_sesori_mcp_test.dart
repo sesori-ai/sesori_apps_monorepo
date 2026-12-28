@@ -15,6 +15,7 @@ void main() {
       required bool replaysOnLiveProcess,
       bool takesSesoriServer = true,
       String? launchServerName,
+      Duration releaseReloadWait = const Duration(minutes: 1),
     }) {
       final configurationTracker = AcpSessionConfigurationTracker();
       final childSessionTracker = AcpChildSessionTracker();
@@ -39,6 +40,7 @@ void main() {
         },
         sesoriMcp: takesSesoriServer ? access : null,
         launchServerName: launchServerName,
+        releaseReloadWait: releaseReloadWait,
       );
     }
 
@@ -573,8 +575,7 @@ void main() {
     });
 
     test("a release chained behind one that hit the wait cap loads nothing once the session is deleted", () async {
-      plugin = buildPlugin(replaysOnLiveProcess: false);
-      plugin.releaseReloadWait = const Duration(milliseconds: 50);
+      plugin = buildPlugin(replaysOnLiveProcess: false, releaseReloadWait: const Duration(milliseconds: 50));
       await connect(capabilities: closeCapable);
       await create("s1");
 
@@ -849,6 +850,7 @@ class _SesoriMcpTestPlugin({
   /// The server name each launch is handed over under, or null to keep the
   /// minted one.
   required final String? launchServerName,
+  @override required final Duration releaseReloadWait,
 }) extends TestAcpPlugin {
   @override
   SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => switch (launchServerName) {

@@ -227,7 +227,9 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   readAt: (json['readAt'] as num?)?.toInt(),
   lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
-  kind: _todoKindFromJson(_readTodoKindKeys(json, 'kind') as Map),
+  kind: _todoKindFromJson(
+    _readTodoKindKeys(json, 'kind') as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>

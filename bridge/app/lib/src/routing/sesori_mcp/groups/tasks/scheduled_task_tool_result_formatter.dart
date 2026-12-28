@@ -127,7 +127,10 @@ class const ScheduledTaskToolResultFormatter() {
   String runWithoutSession({required ScheduledTaskRun run}) {
     return switch (run.outcome) {
       ScheduledTaskRunStarted() => "Run ${run.id} started a session that has since been deleted.",
-      _ => "Run ${run.id} has no transcript: ${_runLine(run: run)}.",
+      ScheduledTaskRunSkipped() ||
+      ScheduledTaskRunMissed() ||
+      ScheduledTaskRunFailed() ||
+      ScheduledTaskRunOutcomeUnknown() => "Run ${run.id} has no transcript: ${_runLine(run: run)}.",
     };
   }
 
@@ -149,7 +152,13 @@ class const ScheduledTaskToolResultFormatter() {
       MessagePartFile(:final attachment) => "[file${_filename(attachment: attachment)}]",
       MessagePartRetry(:final retryError) => "[retry] $retryError",
       MessagePartCompaction() => "[context compacted]",
-      _ => null,
+      MessagePartText() ||
+      MessagePartReasoning() ||
+      MessagePartStepStart() ||
+      MessagePartStepFinish() ||
+      MessagePartSnapshot() ||
+      MessagePartPatch() ||
+      MessagePartAgent() => null,
     };
   }
 
@@ -158,7 +167,7 @@ class const ScheduledTaskToolResultFormatter() {
     final result = switch (state) {
       ToolStateFull(:final error?) => "error: ${_excerpt(text: error, limit: _toolResultChars)}",
       ToolStateFull(:final output?) => _excerpt(text: output, limit: _toolResultChars),
-      _ => null,
+      ToolStateFull() || ToolStateSummary() => null,
     };
     return [
       "[tool $name${title == null ? "" : ": $title"}] ${state.status.name}",

@@ -198,7 +198,7 @@ class PullRequestMonitorToolGroup({
     ].join("\n");
     return switch (change) {
       SesoriToolFailure() => SesoriToolFailure(text: text),
-      _ => SesoriToolSuccess(text: text),
+      SesoriToolSuccess() => SesoriToolSuccess(text: text),
     };
   }
 

@@ -97,6 +97,7 @@ enum MessageAttachmentDelivery() {
 @Freezed(unionKey: "type", fromJson: true, toJson: true)
 sealed class const MessagePart._() with _$MessagePart {
   @FreezedUnionValue("text")
+  // ignore: no_slop_linter/prefer_required_named_parameters, only a Sesori notice's text sets the two optional fields
   const factory text({
     required String id,
     required String sessionID,

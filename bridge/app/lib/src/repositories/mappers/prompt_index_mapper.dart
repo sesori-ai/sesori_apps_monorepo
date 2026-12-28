@@ -40,7 +40,7 @@ class const PromptIndexMapper() {
       final preview = _previewOf(text: message.promptText);
       final invocation = switch (message.info) {
         MessageUser(:final invocation) => invocation,
-        _ => null,
+        MessageAssistant() || MessageError() => null,
       };
       entries.add(switch (openerIdByMessageId[messageId]) {
         final openerId? when openerId != messageId => SessionPromptIndexEntry.followUp(

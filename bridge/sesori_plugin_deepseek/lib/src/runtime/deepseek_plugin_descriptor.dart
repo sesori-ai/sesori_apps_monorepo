@@ -190,10 +190,12 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
         );
     switch (selection) {
       case ManagedRuntimeSelected(:final binaryPath, :final version):
-        _probed.version = switch (version) {
-          SemanticRuntimeVersion(version: final semantic) => semantic,
-          _ => null,
-        };
+        _probed.record(
+          version: switch (version) {
+            SemanticRuntimeVersion(version: final semantic) => semantic,
+            CalendarRuntimeVersion() => null,
+          },
+        );
         final ready = await _probeReadiness(
           binary: binaryPath,
           stateDirectory: stateDirectory,
@@ -207,7 +209,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
                 runtimeVersion: version.raw,
               );
       case ManagedRuntimeExplicitNotSelected(:final primaryRejection):
-        _probed.version = null;
+        _probed.record(version: null);
         return switch (primaryRejection) {
           ManagedRuntimeProbeRejected(outcome: RuntimeProbeMissing()) => const PluginSetupRuntimeMissing(
             actionHint: "Fix the configured DeepSeek adapter path, then restart the bridge.",
@@ -220,7 +222,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
           ),
         };
       case ManagedRuntimePathNotSelected(:final primaryRejection):
-        _probed.version = null;
+        _probed.record(version: null);
         return switch (primaryRejection) {
           ManagedRuntimeVersionRejected(:final version) => PluginSetupRuntimeOutdated(
             actionHint:
@@ -233,7 +235,7 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
           ),
         };
       case ManagedRuntimeAutomaticNotSelected(:final primaryRejection, :final managedRejection):
-        _probed.version = null;
+        _probed.record(version: null);
         if (_isUnknownRejection(primaryRejection) || _isUnknownRejection(managedRejection)) {
           return const PluginSetupUnknown(
             actionHint: "The DeepSeek adapter version could not be verified. Check the local installation.",

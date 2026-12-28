@@ -311,7 +311,7 @@ class PluginRuntime({
     if (slot == null || !slot.registration.descriptor.injectsSesoriTools) return false;
     return switch (slot.plugin?.api) {
       final SesoriToolsPluginApi api => api.carriesSesoriTools,
-      _ => true,
+      null || NativeProjectsPluginApi() || BridgeDerivedProjectsPluginApi() => true,
     };
   }
 

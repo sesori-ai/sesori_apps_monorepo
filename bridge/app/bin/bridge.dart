@@ -152,7 +152,7 @@ class RunCommand() extends cli.Command<void> {
     } on PluginConfigException catch (e) {
       usageException(e.message);
     }
-    _crashRecordStorage.dataDirectory = options.dataDirectory;
+    _crashRecordStorage.useDataDirectory(directory: options.dataDirectory);
     Log.level = LogLevel.values.byName(options.logLevelName);
     if (options.isQuietTerminal) {
       final logFile = BridgeLogFile(dataDirectory: options.dataDirectory);

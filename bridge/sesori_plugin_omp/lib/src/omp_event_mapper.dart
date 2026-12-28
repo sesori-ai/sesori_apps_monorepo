@@ -216,13 +216,17 @@ class OmpEventMapper({
     if (end.errorMessage case final errorMessage?) {
       Log.w("[${OmpPluginIdentity.id}] automatic compaction in $sessionId ended with: $errorMessage");
     }
-    final PluginCompactionState state = switch (end) {
-      OmpCompactionEndDto(aborted: true) => const .failed(reason: .cancelled),
-      OmpCompactionEndDto(skipped: true) => const .failed(reason: .nothingToCompact),
-      OmpCompactionEndDto(errorMessage: String()) => const .failed(reason: null),
+    final PluginCompactionState state;
+    if (end.aborted ?? false) {
+      state = const .failed(reason: .cancelled);
+    } else if (end.skipped ?? false) {
+      state = const .failed(reason: .nothingToCompact);
+    } else if (end.errorMessage != null) {
+      state = const .failed(reason: null);
+    } else {
       // OMP reports no summary or freed-token count over ACP.
-      _ => const .completed(summary: null, freedTokens: null, trigger: .auto),
-    };
+      state = const .completed(summary: null, freedTokens: null, trigger: .auto);
+    }
     final compaction = compactionTracker.finish(sessionId: sessionId);
     return [
       if (compaction != null) ..._compactionRow(sessionId: sessionId, compaction: compaction, state: state),

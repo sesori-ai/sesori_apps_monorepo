@@ -78,7 +78,14 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
           title: title,
           refusal: error,
         ),
-        _ => await _afterFailedCall(target: target, headSha: headSha, error: error),
+        GhCliUnavailableException() ||
+        GhCliTimedOutException() ||
+        GhCliUnauthenticatedException() ||
+        GhCliNotFoundException() ||
+        GhCliCommandFailedException() ||
+        GhCliOfflineException() ||
+        GhCliGraphQlException() ||
+        GhCliInvalidResponseException() => await _afterFailedCall(target: target, headSha: headSha, error: error),
       };
     }
     if (result.merged != true) {
@@ -120,7 +127,11 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
         final refused = switch (error) {
           GhCliUnauthenticatedException() || GhCliNotFoundException() || GhCliGraphQlException() => true,
           GhCliCommandFailedException(httpStatus: 403) => true,
-          _ => false,
+          GhCliUnavailableException() ||
+          GhCliTimedOutException() ||
+          GhCliCommandFailedException() ||
+          GhCliOfflineException() ||
+          GhCliInvalidResponseException() => false,
         };
         if (!refused) rethrow;
         throw ReplyNotPostedException(reason: "GitHub refused the reply token command's token", innerError: error);
@@ -205,7 +216,12 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
       PullRequestMergeRejected(reason: error.message, cause: error),
     GhCliNotFoundException() ||
     GhCliUnauthenticatedException() => PullRequestMergeRejected(reason: error.message, cause: error),
-    _ => await _reconcile(target: target, headSha: headSha, cause: error),
+    GhCliUnavailableException() ||
+    GhCliTimedOutException() ||
+    GhCliCommandFailedException() ||
+    GhCliOfflineException() ||
+    GhCliGraphQlException() ||
+    GhCliInvalidResponseException() => await _reconcile(target: target, headSha: headSha, cause: error),
   };
 
   Future<PullRequestMergeOutcome> _reconcile({

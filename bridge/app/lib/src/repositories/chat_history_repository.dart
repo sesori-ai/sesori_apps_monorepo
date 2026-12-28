@@ -423,14 +423,14 @@ class ChatHistoryRepository({
     jsonDecodeMap(row.infoJson),
   )) {
     MessageError(kind: MessageErrorKind.stopped) => true,
-    _ => false,
+    MessageUser() || MessageAssistant() || MessageError() => false,
   };
 
   bool _isInvocationRow({required HistoryMessagesTableData row}) => switch (Message.fromJson(
     jsonDecodeMap(row.infoJson),
   )) {
     MessageUser(invocation: CommandInvocation()) => true,
-    _ => false,
+    MessageUser() || MessageAssistant() || MessageError() => false,
   };
 
   /// Imported index -> stored context row index, pairing a leftover stored
@@ -2080,7 +2080,7 @@ class ChatHistoryRepository({
     jsonDecodeMap(row.infoJson),
   )) {
     MessageAssistant(sender: MessageSender.agent) => true,
-    _ => false,
+    MessageUser() || MessageAssistant() || MessageError() => false,
   };
 
   /// A reply row holding nothing but empty text, as the bridge leaves it when

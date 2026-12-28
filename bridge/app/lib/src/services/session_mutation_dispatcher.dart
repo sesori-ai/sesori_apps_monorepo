@@ -18,7 +18,14 @@ sealed class const LocalSessionMutation({required final Session session}) {
   /// reaches it.
   bool removes({required String sessionId}) => switch (this) {
     SessionDeleted() || SessionArchived() => session.id == sessionId,
-    _ => false,
+    SessionTitleUpdated() ||
+    SessionContinuationUpdated() ||
+    SessionInterruptionUpdated() ||
+    SessionArmingUpdated() ||
+    SessionApprovalOverrideUpdated() ||
+    SessionPinnedUpdated() ||
+    SessionAccountUpdated() ||
+    SessionMessagesRewound() => false,
   };
 }
 

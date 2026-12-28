@@ -56,5 +56,9 @@ String? idleSessionIdOf({required NormalizedBridgeEvent event}) => switch (switc
 }) {
   NormalizedStatusEvent(:final sessionId, status: SessionStatusIdle()) => sessionId,
   NormalizedOtherEvent(event: BridgeSseSessionIdle(:final sessionID)) => sessionID,
-  _ => null,
+  NormalizedStatusEvent() ||
+  NormalizedMessageEvent() ||
+  NormalizedQueuedPromptsEvent() ||
+  NormalizedQuotaInterruptionEvent() ||
+  NormalizedOtherEvent() => null,
 };

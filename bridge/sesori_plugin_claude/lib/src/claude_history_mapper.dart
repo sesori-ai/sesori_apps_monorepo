@@ -333,7 +333,7 @@ final class const ClaudeHistoryMapper({
           isMeta: record.isMeta,
           originKind: record.originKind,
         );
-      default:
+      case ClaudeTranscriptAttributedRecord() || ClaudeTranscriptTitleRecord() || ClaudeTranscriptUnknownRecord():
         return null;
     }
     if (_content.hidesHarnessGeneratedUserTurn(isHarnessGenerated: turn.isMeta, originKind: turn.originKind)) {

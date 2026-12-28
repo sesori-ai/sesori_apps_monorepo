@@ -551,13 +551,23 @@ class SessionNoticeService({
             MessageSender.agent => true,
             MessageSender.system || MessageSender.sesori || MessageSender.unknown => false,
           },
-    _ => false,
+    NormalizedStatusEvent() ||
+    NormalizedMessageEvent() ||
+    NormalizedQueuedPromptsEvent() ||
+    NormalizedQuotaInterruptionEvent() ||
+    NormalizedOtherEvent() ||
+    NormalizedTerminalHandoff() => false,
   };
 
   /// Whether [event] reports that [sessionId]'s turn failed.
   static bool _isError({required NormalizedBridgeEvent event, required String sessionId}) => switch (event) {
     NormalizedOtherEvent(event: BridgeSseSessionError(:final sessionID)) => sessionID == sessionId,
-    _ => false,
+    NormalizedStatusEvent() ||
+    NormalizedMessageEvent() ||
+    NormalizedQueuedPromptsEvent() ||
+    NormalizedQuotaInterruptionEvent() ||
+    NormalizedOtherEvent() ||
+    NormalizedTerminalHandoff() => false,
   };
 
   /// Whether [event] answers a permission or question in [sessionId], or in
@@ -569,7 +579,12 @@ class SessionNoticeService({
           BridgeSseQuestionRejected(:final sessionID, :final displaySessionId),
     ) =>
       sessionID == sessionId || displaySessionId == sessionId,
-    _ => false,
+    NormalizedStatusEvent() ||
+    NormalizedMessageEvent() ||
+    NormalizedQueuedPromptsEvent() ||
+    NormalizedQuotaInterruptionEvent() ||
+    NormalizedOtherEvent() ||
+    NormalizedTerminalHandoff() => false,
   };
 }
 

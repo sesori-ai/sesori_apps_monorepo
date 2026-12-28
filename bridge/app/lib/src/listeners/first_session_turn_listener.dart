@@ -65,7 +65,55 @@ class FirstSessionTurnListener({
         if (turn != null && turn.answeredMessageIds.any(turn.agentMessageIds.contains)) {
           unawaited(_milestone.recordIfNeeded());
         }
-      case _:
+      case SesoriServerConnected() ||
+          SesoriServerHeartbeat() ||
+          SesoriServerInstanceDisposed() ||
+          SesoriGlobalDisposed() ||
+          SesoriCatalogImportProgress() ||
+          SesoriPluginManagementChanged() ||
+          SesoriMcpInventoryChanged() ||
+          SesoriMcpAuthenticationChanged() ||
+          SesoriScheduledTasksChanged() ||
+          SesoriPullRequestWatchesChanged() ||
+          SesoriWorkListChanged() ||
+          SesoriInboxCounts() ||
+          SesoriProfilesChanged() ||
+          SesoriDesktopUpdateChanged() ||
+          SesoriDesktopUpdateRestartStarted() ||
+          SesoriHostUpdateChanged() ||
+          SesoriPluginInstallProgress() ||
+          SesoriWeeklyAllowanceChanged() ||
+          SesoriPluginAuthenticationProgress() ||
+          SesoriSessionOptionsUpdated() ||
+          SesoriSessionCreated() ||
+          SesoriSessionUpdated() ||
+          SesoriSessionDeleted() ||
+          SesoriSessionError() ||
+          SesoriSessionCompacted() ||
+          SesoriSessionPromptSettled() ||
+          SesoriSessionPromptDefaultsChanged() ||
+          SesoriSessionHistoryRefreshed() ||
+          SesoriSessionStatus() ||
+          SesoriCommandExecuted() ||
+          SesoriSessionQueuedPrompts() ||
+          SesoriSessionEditsAutoAccepted() ||
+          SesoriMessageUpdated() ||
+          SesoriMessageRemoved() ||
+          SesoriMessagePartRemoved() ||
+          SesoriPermissionAsked() ||
+          SesoriPermissionReplied() ||
+          SesoriPermissionUpdated() ||
+          SesoriQuestionAsked() ||
+          SesoriQuestionReplied() ||
+          SesoriQuestionRejected() ||
+          SesoriTodoUpdated() ||
+          SesoriProjectsSummary() ||
+          SesoriProjectUpdated() ||
+          SesoriVcsBranchUpdated() ||
+          SesoriSessionUnseenChanged() ||
+          SesoriFileEdited() ||
+          SesoriInstallationUpdateAvailable() ||
+          SesoriTuiToastShow():
         break;
     }
   }

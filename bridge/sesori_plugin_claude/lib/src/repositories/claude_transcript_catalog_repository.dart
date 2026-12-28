@@ -765,7 +765,11 @@ String? _messageIdOf(ClaudeTranscriptRecordDto record) => switch (_mapTranscript
   ClaudeTranscriptAssistantRecord(:final id) ||
   ClaudeTranscriptApiErrorRecord(:final id) ||
   ClaudeTranscriptQueuedCommandRecord(:final id) => id,
-  _ => null,
+  ClaudeTranscriptUnreplayableMessageRecord() ||
+  ClaudeTranscriptContextRecord() ||
+  ClaudeTranscriptCompactBoundaryRecord() ||
+  ClaudeTranscriptTitleRecord() ||
+  ClaudeTranscriptUnknownRecord() => null,
 };
 
 bool _isCompactBoundary(ClaudeTranscriptRecordDto record) =>
@@ -937,7 +941,9 @@ ClaudeTranscriptRecord _mapTranscriptRecord(ClaudeTranscriptRecordDto dto) {
         originKind: switch (attachment.originKind) {
           ClaudeMessageOriginKind.unknown => ClaudeMessageOriginKind.parse(kind: attachment.commandMode),
           ClaudeMessageOriginKind.unclassified => ClaudeMessageOriginKind.host,
-          final kind => kind,
+          (ClaudeMessageOriginKind.peer || ClaudeMessageOriginKind.taskNotification || ClaudeMessageOriginKind.host) &&
+              final kind =>
+            kind,
         },
         cwd: dto.cwd,
         timestamp: dto.timestamp,

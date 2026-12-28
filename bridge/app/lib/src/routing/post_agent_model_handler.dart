@@ -30,7 +30,30 @@ class PostAgentModelHandler({required final SesoriAgentService _agents})
       final message = switch (error.reason) {
         SesoriAgentRefusal.modelNotOffered => "the agent's harness does not offer that model",
         SesoriAgentRefusal.effortNotOffered => "that model does not offer that effort",
-        _ => throw error,
+        SesoriAgentRefusal.notSesori ||
+        SesoriAgentRefusal.orchestratorOnly ||
+        SesoriAgentRefusal.agentOnly ||
+        SesoriAgentRefusal.blankName ||
+        SesoriAgentRefusal.nameTooLong ||
+        SesoriAgentRefusal.nameTaken ||
+        SesoriAgentRefusal.labelTooLong ||
+        SesoriAgentRefusal.blankRole ||
+        SesoriAgentRefusal.roleTooLong ||
+        SesoriAgentRefusal.harnessNotEligible ||
+        SesoriAgentRefusal.modelRequired ||
+        SesoriAgentRefusal.sameHarness ||
+        SesoriAgentRefusal.turnNotStopped ||
+        SesoriAgentRefusal.moveInProgress ||
+        SesoriAgentRefusal.agentMoved ||
+        SesoriAgentRefusal.processKept ||
+        SesoriAgentRefusal.folderNotAbsolute ||
+        SesoriAgentRefusal.folderNotFound ||
+        SesoriAgentRefusal.folderNotDirectory ||
+        SesoriAgentRefusal.unknownAgent ||
+        SesoriAgentRefusal.notPaused ||
+        SesoriAgentRefusal.pausedByUser ||
+        SesoriAgentRefusal.sameAgent ||
+        SesoriAgentRefusal.targetPaused => throw error,
       };
       throw buildErrorResponse(request: request, status: 400, message: message);
     }

@@ -444,7 +444,15 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     if (result.exitCode == 0) return result.stdout;
     throw switch (_failure(result: result)) {
       final GhCliCommandFailedException failure => await _offlineOr(failure: failure),
-      final failure => failure,
+      (GhCliUnavailableException() ||
+              GhCliTimedOutException() ||
+              GhCliUnauthenticatedException() ||
+              GhCliNotFoundException() ||
+              GhCliOfflineException() ||
+              GhCliGraphQlException() ||
+              GhCliInvalidResponseException()) &&
+          final failure =>
+        failure,
     };
   }
 

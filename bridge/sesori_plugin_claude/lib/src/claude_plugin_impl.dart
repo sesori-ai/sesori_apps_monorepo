@@ -1058,7 +1058,15 @@ final class ClaudePlugin({
             apiModel: apiModel,
             modelId: modelId,
           ),
-          _ => false,
+          ClaudeTranscriptUserRecord() ||
+          ClaudeTranscriptAssistantRecord() ||
+          ClaudeTranscriptApiErrorRecord() ||
+          ClaudeTranscriptQueuedCommandRecord() ||
+          ClaudeTranscriptUnreplayableMessageRecord() ||
+          ClaudeTranscriptContextRecord() ||
+          ClaudeTranscriptCompactBoundaryRecord() ||
+          ClaudeTranscriptTitleRecord() ||
+          ClaudeTranscriptUnknownRecord() => false,
         },
       );
     } on Object catch (error, stack) {
@@ -1217,7 +1225,46 @@ final class ClaudePlugin({
     BridgeSseMessageUpdated(info: final PluginMessageError error) => BridgeSseMessageUpdated(
       info: error.copyWith(errorMessage: accountRejectedMessage),
     ),
-    _ => event,
+    BridgeSseTerminalHandoff() ||
+    BridgeSseServerConnected() ||
+    BridgeSseServerHeartbeat() ||
+    BridgeSseServerInstanceDisposed() ||
+    BridgeSseGlobalDisposed() ||
+    BridgeSseCommandCatalogUpdated() ||
+    BridgeSseSessionCreated() ||
+    BridgeSseSessionUpdated() ||
+    BridgeSseSessionOptionsChanged() ||
+    BridgeSseSessionQuotaBlocked() ||
+    BridgeSseWeeklyAllowanceChanged() ||
+    BridgeSseTurnUsage() ||
+    BridgeSseSessionPromptDefaultsChanged() ||
+    BridgeSseSessionEditsAutoAcceptedChanged() ||
+    BridgeSseSessionDeleted() ||
+    BridgeSseSessionError() ||
+    BridgeSseSessionSignInFailed() ||
+    BridgeSseSessionCompacted() ||
+    BridgeSsePromptSettled() ||
+    BridgeSseSessionStatus() ||
+    BridgeSseSessionIdle() ||
+    BridgeSseCommandExecuted() ||
+    BridgeSseQueuedPromptsUpdated() ||
+    BridgeSseMessageUpdated() ||
+    BridgeSseMessageRemoved() ||
+    BridgeSseMessagePartUpdated() ||
+    BridgeSseMessagePartDelta() ||
+    BridgeSseMessagePartRemoved() ||
+    BridgeSsePermissionAsked() ||
+    BridgeSsePermissionReplied() ||
+    BridgeSsePermissionUpdated() ||
+    BridgeSseQuestionAsked() ||
+    BridgeSseQuestionReplied() ||
+    BridgeSseQuestionRejected() ||
+    BridgeSseTodoUpdated() ||
+    BridgeSseProjectUpdated() ||
+    BridgeSseVcsBranchUpdated() ||
+    BridgeSseFileEdited() ||
+    BridgeSseInstallationUpdateAvailable() ||
+    BridgeSseTuiToastShow() => event,
   };
 
   void _addMapped(List<BridgeSseEvent> events) {

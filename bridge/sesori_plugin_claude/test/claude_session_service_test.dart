@@ -356,7 +356,7 @@ void main() {
 
     test("a prompt the bridge keeps goes out only once the bridge allows it", () async {
       final hold = RecordingPromptHold();
-      final gate = hold.handOverGate = Completer<void>();
+      final gate = hold.gateHandOvers();
       harness.service.takePromptHold(promptId: "prompt-1", hold: hold);
       await harness.enqueue("first", promptId: "prompt-1");
       final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-1");
@@ -375,7 +375,7 @@ void main() {
     });
 
     test("a prompt the bridge does not let out is dropped, and the next one goes out", () async {
-      harness.service.takePromptHold(promptId: "prompt-1", hold: RecordingPromptHold()..allows = false);
+      harness.service.takePromptHold(promptId: "prompt-1", hold: RecordingPromptHold(allows: false));
       await harness.enqueue("first", promptId: "prompt-1");
       final reached = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-1");
       expect(await reached, PluginSesoriPromptReach.dropped);

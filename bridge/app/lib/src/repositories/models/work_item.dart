@@ -41,14 +41,14 @@ sealed class const WorkItem._() with _$WorkItem {
   /// What a blocked item waits on, resolved or not; empty for any other item.
   List<WorkLink> get links => switch (state) {
     WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
-    _ => const [],
+    WorkItemOpen() || WorkItemBlocked() || WorkItemCompleted() => const [],
   };
 
   /// What an open item waited on before its block lifted, with how each
   /// ended; the links of a blocked item; empty for any other item.
   List<WorkLink> get waitedOn => switch (state) {
     WorkItemOpen(:final waitedOn) => waitedOn,
-    _ => links,
+    WorkItemBlocked() || WorkItemCompleted() => links,
   };
 
   /// Whether a duty added output its owner has not read with get_work_item

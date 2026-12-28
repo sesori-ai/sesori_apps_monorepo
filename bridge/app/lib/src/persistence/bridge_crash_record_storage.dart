@@ -10,15 +10,18 @@ import "../foundation/data_directory_hardening.dart";
 ///
 /// Synchronous, so the record is on disk before the process exits.
 class BridgeCrashRecordStorage() {
-  /// The data directory the record goes to. Until a command resolves its
-  /// `--data-dir`, the default one, which a desktop-supervised bridge uses.
-  String? dataDirectory;
+  String? _dataDirectory;
+
+  /// Sets the data directory the record goes to. Until a command resolves its
+  /// `--data-dir`, it is the default one, which a desktop-supervised bridge
+  /// uses.
+  void useDataDirectory({required String? directory}) => _dataDirectory = directory;
 
   /// Writes [record], replacing any earlier one. A failure is logged, never
   /// thrown: the crash being recorded must still end the process.
   void write({required BridgeCrashRecord record}) {
     try {
-      final String directory = dataDirectory ?? sesoriDataDirectory();
+      final String directory = _dataDirectory ?? sesoriDataDirectory();
       createHardenedDirectory(directoryPath: directory);
       createHardenedFile(
         filePath: BridgeCrashRecord.pathIn(dataDirectory: directory),

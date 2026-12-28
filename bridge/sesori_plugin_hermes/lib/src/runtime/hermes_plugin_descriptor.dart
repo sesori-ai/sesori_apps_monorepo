@@ -327,10 +327,16 @@ class const HermesPluginDescriptor({
       processes: processes,
       environment: environment,
     );
-    _probed.version = switch (runtime) {
-      _HermesRuntimeReady(:final version) => version,
-      _ => null,
-    };
+    _probed.record(
+      version: switch (runtime) {
+        _HermesRuntimeReady(:final version) => version,
+        _HermesRuntimeMissing() ||
+        _HermesRuntimePreAcpInstall() ||
+        _HermesRuntimeOutdated() ||
+        _HermesRuntimeUnknown() ||
+        _HermesRuntimeUnrecognized() => null,
+      },
+    );
     return runtime;
   }
 
@@ -603,7 +609,10 @@ class const HermesPluginDescriptor({
 /// probe has found a usable one: descriptors are immutable declarations, so
 /// the one thing it learns lives here. Give each descriptor its own.
 final class HermesProbedVersion() {
-  SemanticVersion? version;
+  SemanticVersion? get version => _version;
+  SemanticVersion? _version;
+
+  void record({required SemanticVersion? version}) => _version = version;
 }
 
 /// Outcome of the Hermes availability probe. Only [_HermesRuntimeReady]
