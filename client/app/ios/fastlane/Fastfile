@@ -594,9 +594,8 @@ platform :ios do
       # `skip_binary_upload: true` + `build_number:` picks the existing build
       # instead of expecting a local IPA. `skip_metadata`/`skip_screenshots:
       # true` because any metadata was already uploaded in pass 1 (or there is
-      # none to upload when no metadata repo is configured). `automatic_release:
-      # false` so a human approves the actual App Store release after Apple's
-      # review completes.
+      # none to upload when no metadata repo is configured). Apple releases the
+      # version by itself once it is approved.
       deliver(
         api_key: api_key,
         build_number: build_number,
@@ -605,7 +604,6 @@ platform :ios do
         skip_screenshots: true,
         skip_metadata: true,
         submit_for_review: true,
-        automatic_release: false,
         force: true,
         precheck_include_in_app_purchases: false,
         submission_information: {
