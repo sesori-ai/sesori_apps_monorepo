@@ -6591,7 +6591,20 @@ void main() {
     testWidgets("a hold that closes the keyboard opens the menu on the bubble its pin went back to", (tester) async {
       tester.view.viewInsets = FakeViewPadding(bottom: 250 * tester.view.devicePixelRatio);
       addTearDown(tester.view.reset);
-      await _pumpTurns(tester, messages: mixedTurns.take(mixedTurns.length - 1).toList());
+      // Its row goes by the prompt id, as for every message the app sent.
+      await _pumpTurns(
+        tester,
+        messages: [
+          ...mixedTurns.take(mixedTurns.length - 3),
+          _message(
+            messageId: "u7",
+            role: "user",
+            text: _multilineText(label: "Prompt 7", lines: 12),
+            promptId: "prm_7",
+          ),
+          mixedTurns[mixedTurns.length - 2],
+        ],
+      );
 
       final hold = await tester.startGesture(pinnedBubble(tester, "u7").center);
       await tester.pump(const Duration(milliseconds: 50));
@@ -6603,7 +6616,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Copy"), findsOne);
-      expectRect(cutOut(tester), ownBubble(tester, "u7"));
+      expectRect(cutOut(tester), ownBubble(tester, "session-detail-prompt-prm_7"));
     });
 
     testWidgets("a screen reader can long-press the pin for its menu, and still tap it to jump", (tester) async {

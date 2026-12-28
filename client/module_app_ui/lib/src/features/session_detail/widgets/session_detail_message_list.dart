@@ -1012,11 +1012,18 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return false;
   }
 
-  /// Where a user message's own bubble is, in the transcript's box: its row
-  /// but for the bubble's vertical margin. Null while the row is not built.
+  /// Where a user message's own bubble is; null while its row is not built.
   ({double top, double bottom})? _ownBubbleOf({required String openerMessageId}) {
+    final opener = widget.messages.where((message) => message.info.id == openerMessageId).firstOrNull;
+    return opener == null ? null : _bubbleOfRow(rowId: _entryIdForMessage(info: opener.info));
+  }
+
+  /// Where the bubble of the user message in row [rowId] is, in the
+  /// transcript's box: the row but for the bubble's vertical margin. Null while
+  /// the row is not built.
+  ({double top, double bottom})? _bubbleOfRow({required String rowId}) {
     const margin = UserMessageBubble.margin;
-    final span = _spanOf(rowId: openerMessageId);
+    final span = _spanOf(rowId: rowId);
     return span == null ? null : (top: span.top + margin.top, bottom: span.bottom - margin.bottom);
   }
 
@@ -1038,7 +1045,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       if (index != null && laidOut && (firstBuiltRow == null || index < firstBuiltRow)) firstBuiltRow = index;
     }
     TranscriptStickyPlace placeOf({required String rowId, required int rowIndex}) {
-      if (_ownBubbleOf(openerMessageId: rowId) case (:final top, :final bottom)?) {
+      if (_bubbleOfRow(rowId: rowId) case (:final top, :final bottom)?) {
         return TranscriptStickyBuilt(top: top, bottom: bottom);
       }
       return firstBuiltRow != null && rowIndex < firstBuiltRow
