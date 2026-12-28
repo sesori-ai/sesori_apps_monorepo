@@ -13,9 +13,12 @@ import "package:sesori_dart_core/src/platform/push_notification_message.dart";
 import "package:sesori_dart_core/src/platform/route_source.dart";
 import "package:sesori_dart_core/src/services/foreground_notification_dispatcher.dart";
 import "package:sesori_dart_core/src/services/notification_preferences_service.dart";
+import "package:sesori_dart_core/src/services/sesori_chat_service.dart";
 import "package:sesori_dart_core/src/testing/test_helpers.dart" show FakeLifecycleSource, MockConnectionService;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../cubits/agents/sesori_agents_fixtures.dart";
 
 const _config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: "here");
 
@@ -27,6 +30,7 @@ void main() {
     late _MockRouteSource routeSource;
     late FakeLifecycleSource lifecycleSource;
     late MockConnectionService connectionService;
+    late SesoriChatService chatService;
     late ForegroundNotificationDispatcher dispatcher;
 
     setUp(() {
@@ -44,6 +48,7 @@ void main() {
           health: HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false),
         ),
       );
+      chatService = SesoriChatService(profileService: MockSesoriProfileService(), routeSource: routeSource);
       dispatcher = ForegroundNotificationDispatcher(
         notificationPreferencesService: preferencesService,
         localNotificationClient: localNotificationClient,
@@ -51,6 +56,7 @@ void main() {
         routeSource: routeSource,
         lifecycleSource: lifecycleSource,
         connectionService: connectionService,
+        chatService: chatService,
       );
     });
 
@@ -188,6 +194,52 @@ void main() {
           expect(localNotificationClient.shownNotifications, hasLength(shown ? 1 : 0));
         });
       }
+
+      group("from Sesori's own chat", () {
+        setUp(() => when(() => routeSource.currentLocation).thenReturn("/sesori"));
+
+        test("is not shown while that chat is in front", () async {
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, isEmpty);
+        });
+
+        test("shows while another tab is in front", () async {
+          chatService.setInFront(home: SesoriChatHome(), sessionId: null);
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, hasLength(1));
+        });
+
+        test("shows while another profile's chat is in front", () async {
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-2");
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, hasLength(1));
+        });
+
+        test("is not shown when the home it replaced is gone", () async {
+          final oldHome = SesoriChatHome();
+          chatService
+            ..setInFront(home: oldHome, sessionId: "session-1")
+            ..setInFront(home: SesoriChatHome(), sessionId: "session-1")
+            ..removeHome(home: oldHome);
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, isEmpty);
+        });
+
+        test("shows while a page lies over the home", () async {
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
+          when(() => routeSource.currentLocation).thenReturn("/settings");
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, hasLength(1));
+        });
+
+        test("shows while a menu or sheet covers that chat", () async {
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
+          when(() => routeSource.isRouteCovered).thenReturn(true);
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, hasLength(1));
+        });
+      });
 
       test("shows under a sheet or dialog", () async {
         when(() => routeSource.isRouteCovered).thenReturn(true);

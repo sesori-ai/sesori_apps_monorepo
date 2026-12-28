@@ -77,7 +77,10 @@ void main() {
     ),
   );
 
-  setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
+  setUpAll(() {
+    registerFallbackValue(const DesktopSidePanelLayout());
+    registerFallbackValue(SesoriChatHome());
+  });
 
   /// Whether Sesori's opening is done on this device: a return visit.
   var openingDone = true;
@@ -747,6 +750,20 @@ void main() {
     // placeholder's was, and the panel has not moved.
     expect(tester.getCenter(chat).dx, composerX);
     expect(tester.getTopLeft(panel).dx, panelLeft);
+  });
+
+  testWidgets("reports the chat it shows, and forgets it once the chat is gone", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.chat(profile: profile, counts: null));
+    await pumpPage(tester);
+    final reported = verify(
+      () => home.setChatInFront(
+        home: captureAny(named: "home"),
+        sessionId: profile.orchestrator?.sessionId,
+      ),
+    ).captured;
+
+    await tester.pumpWidget(const SizedBox());
+    verify(() => home.removeHome(home: reported.last as SesoriChatHome)).called(1);
   });
 
   group("while the first setup may still be ahead", () {

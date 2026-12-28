@@ -167,7 +167,7 @@ import 'package:sesori_dart_core/src/repositories/attribution_repository.dart'
 import 'package:sesori_dart_core/src/repositories/bridge_repository.dart'
     as _i205;
 import 'package:sesori_dart_core/src/repositories/bridge_settings_repository.dart'
-    as _i102;
+    as _i101;
 import 'package:sesori_dart_core/src/repositories/calendar_repository.dart'
     as _i10;
 import 'package:sesori_dart_core/src/repositories/chat_input_mode_store.dart'
@@ -286,7 +286,7 @@ import 'package:sesori_dart_core/src/services/feedback_prompt_service.dart'
 import 'package:sesori_dart_core/src/services/file_reference_open_service.dart'
     as _i996;
 import 'package:sesori_dart_core/src/services/foreground_notification_dispatcher.dart'
-    as _i101;
+    as _i102;
 import 'package:sesori_dart_core/src/services/founder_call_service.dart'
     as _i1013;
 import 'package:sesori_dart_core/src/services/host_restart_service.dart'
@@ -338,6 +338,7 @@ import 'package:sesori_dart_core/src/services/sesori_agents_service.dart'
     as _i588;
 import 'package:sesori_dart_core/src/services/sesori_ai_write_service.dart'
     as _i489;
+import 'package:sesori_dart_core/src/services/sesori_chat_service.dart' as _i66;
 import 'package:sesori_dart_core/src/services/sesori_funnel_analytics_service.dart'
     as _i500;
 import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
@@ -912,18 +913,6 @@ extension GetItInjectableX on _i174.GetIt {
         attributionRepository: gh<_i993.AttributionRepository>(),
       ),
     );
-    gh.lazySingleton<_i101.ForegroundNotificationDispatcher>(
-      () => _i101.ForegroundNotificationDispatcher(
-        notificationPreferencesService:
-            gh<_i906.NotificationPreferencesService>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-        routeSource: gh<_i366.RouteSource>(),
-        lifecycleSource: gh<_i904.LifecycleSource>(),
-        connectionService: gh<_i369.ConnectionService>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i492.AttributionService>(
       () => _i492.AttributionService(
         repository: gh<_i993.AttributionRepository>(),
@@ -1022,6 +1011,13 @@ extension GetItInjectableX on _i174.GetIt {
         openProfileStore: gh<_i720.OpenSesoriProfileStore>(),
       ),
     );
+    gh.lazySingleton<_i66.SesoriChatService>(
+      () => _i66.SesoriChatService(
+        profileService: gh<_i831.SesoriProfileService>(),
+        routeSource: gh<_i366.RouteSource>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.factoryParam<_i169.AgentQuestionPageSource, String, String>(
       (requestId, sessionId) => _i169.AgentQuestionPageSource(
         service: gh<_i578.PendingPageService>(),
@@ -1030,8 +1026,8 @@ extension GetItInjectableX on _i174.GetIt {
         sessionId: sessionId,
       ),
     );
-    gh.lazySingleton<_i102.BridgeSettingsRepository>(
-      () => _i102.BridgeSettingsRepository(
+    gh.lazySingleton<_i101.BridgeSettingsRepository>(
+      () => _i101.BridgeSettingsRepository(
         bridgeSettingsApi: gh<_i415.BridgeSettingsApi>(),
       ),
     );
@@ -1188,6 +1184,20 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
+      () => _i516.NotificationOpenDispatcher(
+        authSession: gh<_i442.AuthSession>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
+        routeSource: gh<_i366.RouteSource>(),
+        selectedComputerService: gh<_i370.SelectedComputerService>(),
+        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        agentsService: gh<_i588.SesoriAgentsService>(),
+        chatService: gh<_i66.SesoriChatService>(),
+      ),
+    );
     gh.lazySingleton<_i210.McpSignInService>(
       () => _i210.McpSignInService(
         authentication: gh<_i586.McpAuthenticationService>(),
@@ -1211,9 +1221,22 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i1033.BridgeSettingsService>(
       () => _i1033.BridgeSettingsService(
-        repository: gh<_i102.BridgeSettingsRepository>(),
+        repository: gh<_i101.BridgeSettingsRepository>(),
         connectionService: gh<_i369.ConnectionService>(),
       ),
+    );
+    gh.lazySingleton<_i102.ForegroundNotificationDispatcher>(
+      () => _i102.ForegroundNotificationDispatcher(
+        notificationPreferencesService:
+            gh<_i906.NotificationPreferencesService>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        routeSource: gh<_i366.RouteSource>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        chatService: gh<_i66.SesoriChatService>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i72.MessageComposerRestoreService>(
       () => _i72.MessageComposerRestoreService(
@@ -1237,19 +1260,6 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
-      () => _i516.NotificationOpenDispatcher(
-        authSession: gh<_i442.AuthSession>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        routeDispatcher: gh<_i951.RouteDispatcher>(),
-        routeSource: gh<_i366.RouteSource>(),
-        selectedComputerService: gh<_i370.SelectedComputerService>(),
-        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
-        profileService: gh<_i831.SesoriProfileService>(),
-        agentsService: gh<_i588.SesoriAgentsService>(),
-      ),
     );
     return this;
   }

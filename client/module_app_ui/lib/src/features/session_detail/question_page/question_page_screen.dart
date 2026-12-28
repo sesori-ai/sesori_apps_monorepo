@@ -317,6 +317,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     if (cubit.takesRejectNote) {
       final reject = await showPregoModalRoute<({String? note})>(
         context: context,
+        routeSettings: null,
         builder: (_) => _RejectSheet(
           topInset: topInset,
           title: hasInput ? loc.questionPageRejectConfirmTitle : loc.questionPageRejectTitle,
@@ -329,6 +330,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     if (hasInput) {
       final confirmed = await showPregoModalRoute<bool>(
         context: context,
+        routeSettings: null,
         builder: (_) => _DecisionSheet(
           topInset: topInset,
           title: loc.questionPageRejectConfirmTitle,
@@ -356,6 +358,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         final loc = context.loc;
         final submitAnyway = await showPregoModalRoute<bool>(
           context: context,
+          routeSettings: null,
           builder: (_) => _DecisionSheet(
             topInset: topInset,
             title: loc.questionPageSubmitGapsTitle(unanswered.length),
@@ -1087,6 +1090,7 @@ class const _Bar({
               unawaited(
                 showPregoModalRoute<void>(
                   context: context,
+                  routeSettings: null,
                   builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
                 ),
               );

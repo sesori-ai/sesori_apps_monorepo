@@ -65,6 +65,7 @@ class const DesktopSesoriScreen({
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
           setupStore: getIt<SesoriSetupStore>(),
+          chatService: getIt<SesoriChatService>(),
         ),
       ),
       // Installs a tool in the first run, and lives with the page so its setup
@@ -522,15 +523,29 @@ class _SesoriChatState() extends State<_SesoriChat> {
 
   /// Held, as the chat clears its commands while it is torn down.
   late final DesktopPageCommands _pageCommands;
+  late final SesoriHomeCubit _home;
+  final _chatHome = SesoriChatHome();
 
   @override
   void initState() {
     super.initState();
     _pageCommands = context.read()..provide(by: this, commands: _paletteCommands);
+    _home = context.read();
+    _reportFront();
   }
 
   @override
+  void didUpdateWidget(_SesoriChat oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another profile's chat, or this one's after Sesori restarted.
+    _reportFront();
+  }
+
+  void _reportFront() => _home.setChatInFront(home: _chatHome, sessionId: widget.profile.orchestrator?.sessionId);
+
+  @override
   void dispose() {
+    _home.removeHome(home: _chatHome);
     _pageCommands.release(by: this);
     _chatFocus.dispose();
     super.dispose();

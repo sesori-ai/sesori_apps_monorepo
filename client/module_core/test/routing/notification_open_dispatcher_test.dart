@@ -19,6 +19,7 @@ import "package:sesori_dart_core/src/routing/notification_open_dispatcher.dart";
 import "package:sesori_dart_core/src/services/models/sesori_computer_state.dart";
 import "package:sesori_dart_core/src/services/selected_computer_service.dart";
 import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
+import "package:sesori_dart_core/src/services/sesori_chat_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -35,6 +36,12 @@ const SesoriComputerState _currentComputerReady = SesoriComputerState.ready(
   openProfile: mainProfile,
 );
 
+const SesoriComputerState _otherComputerReady = SesoriComputerState.ready(
+  bridgeId: "br_other",
+  sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+  openProfile: mainProfile,
+);
+
 void main() {
   group("NotificationOpenDispatcher", () {
     late FakeAuthSession authSession;
@@ -46,6 +53,8 @@ void main() {
     late MockSesoriProfileService profileService;
     late BehaviorSubject<SesoriComputerState> computer;
     late MockAgentsRepository agentsRepository;
+    late SesoriChatService chatService;
+    late int chatShown;
     late NotificationOpenDispatcher dispatcher;
 
     setUp(() {
@@ -61,6 +70,9 @@ void main() {
       when(() => profileService.computer).thenAnswer((_) => computer.stream);
       when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
       agentsRepository = MockAgentsRepository();
+      chatService = SesoriChatService(profileService: profileService, routeSource: routeSource);
+      chatShown = 0;
+      chatService.showRequests.listen((_) => chatShown++);
       dispatcher = NotificationOpenDispatcher(
         authSession: authSession,
         pushMessagingSource: pushMessagingSource,
@@ -82,11 +94,13 @@ void main() {
           profileService: profileService,
           connectionService: MockConnectionService(),
         ),
+        chatService: chatService,
       );
     });
 
     tearDown(() async {
       await dispatcher.dispose();
+      await chatService.dispose();
       await authSession.dispose();
       await pushMessagingSource.dispose();
       await localNotificationClient.dispose();
@@ -136,6 +150,8 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         computer.add(_currentComputerReady);
         await Future<void>.delayed(Duration.zero);
+        computer.add(_otherComputerReady);
+        await Future<void>.delayed(Duration.zero);
 
         verifyNever(() => profileService.select(profileId: any(named: "profileId")));
         expect(routeDispatcher.replacedStacks.last.paths.last, contains("session-1"));
@@ -174,6 +190,125 @@ void main() {
       });
     });
 
+    group("a notification from Sesori's own chat", () {
+      NotificationOpenRequest request({required String bridgeId}) => NotificationOpenRequest(
+        target: const NotificationOpenTarget.session(
+          projectId: "scratch",
+          sessionId: "sesori-session",
+          sessionTitle: null,
+        ),
+        accountId: null,
+        bridgeId: bridgeId,
+      );
+      final home = [const AppRoute.sesori().buildPath()];
+
+      test("shows the chat on the home, never as a page of its own", () async {
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await Future<void>.delayed(Duration.zero);
+
+        verify(() => profileService.select(profileId: "main")).called(1);
+        expect(chatShown, 1);
+        expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [home]);
+      });
+
+      test("waits for Sesori to load after a cold start", () async {
+        computer.add(const SesoriComputerState.pending());
+        pushMessagingSource.initialOpenRequest = request(bridgeId: "br_current");
+        await dispatcher.start();
+        await Future<void>.delayed(Duration.zero);
+        expect(routeDispatcher.replacedStacks, isEmpty);
+
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+        expect(chatShown, 1);
+        expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [home]);
+      });
+
+      test("opens after the first connection chooses the computer", () async {
+        selectedComputerService.target = null;
+        computer.add(const SesoriComputerState.pending());
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(
+          const NotificationOpenRequest(
+            target: NotificationOpenTarget.session(
+              projectId: "scratch",
+              sessionId: "sesori-session",
+              sessionTitle: null,
+            ),
+            accountId: null,
+            bridgeId: null,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        selectedComputerService.target = "br_current";
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+        expect(chatShown, 1);
+      });
+
+      test("leaves the chat alone while it is already in front", () async {
+        routeSource.currentLocation = const AppRoute.sesori().buildPath();
+        chatService.setInFront(home: SesoriChatHome(), sessionId: "sesori-session");
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(routeDispatcher.popupDismissals, 0);
+        expect(routeDispatcher.replacedStacks, isEmpty);
+      });
+
+      test("gives way to a newer tap while its profile is saved", () async {
+        final saved = Completer<void>();
+        when(() => profileService.select(profileId: "main")).thenAnswer((_) => saved.future);
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await Future<void>.delayed(Duration.zero);
+        pushMessagingSource.emitOpen(
+          const NotificationOpenRequest(
+            target: NotificationOpenTarget.session(projectId: "p", sessionId: "newer", sessionTitle: null),
+            accountId: null,
+            bridgeId: "br_current",
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        saved.complete();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(chatShown, 0);
+        expect(routeDispatcher.replacedStacks.single.paths.last, contains("newer"));
+      });
+
+      test("opens its page when the app ends up on another computer", () async {
+        computer.add(const SesoriComputerState.pending());
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await Future<void>.delayed(Duration.zero);
+
+        selectedComputerService.target = "br_other";
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+        expect(chatShown, 0);
+        expect(routeDispatcher.replacedStacks.single.paths.last, contains("sesori-session"));
+      });
+
+      test("on another computer switches there first", () async {
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_other"));
+        await Future<void>.delayed(Duration.zero);
+        expect(chatShown, 0);
+
+        computer.add(_otherComputerReady);
+        await Future<void>.delayed(Duration.zero);
+        expect(selectedComputerService.selections, [
+          (bridgeId: "br_other", source: ComputerSwitchSource.notification),
+        ]);
+        expect(chatShown, 1);
+        expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [home, home]);
+      });
+    });
+
     test("rebuilds the home -> detail stack through route dispatcher", () async {
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
         target: NotificationOpenTarget.session(
@@ -186,6 +321,7 @@ void main() {
       );
 
       await dispatcher.start();
+      await Future<void>.delayed(Duration.zero);
 
       expect(routeDispatcher.replacedStacks, hasLength(1));
       final stack = routeDispatcher.replacedStacks.single;
@@ -238,6 +374,8 @@ void main() {
 
       await dispatcher.start();
       await Future<void>.delayed(Duration.zero);
+      computer.add(_otherComputerReady);
+      await Future<void>.delayed(Duration.zero);
 
       expect(selectedComputerService.selections, [(bridgeId: "br_other", source: ComputerSwitchSource.notification)]);
       // The switch lands on the home before it retargets, and the session
@@ -269,6 +407,7 @@ void main() {
       );
 
       await dispatcher.start();
+      await Future<void>.delayed(Duration.zero);
 
       expect(selectedComputerService.selections, isEmpty);
       expect(routeDispatcher.replacedStacks, hasLength(1));
@@ -289,6 +428,7 @@ void main() {
       );
 
       await dispatcher.start();
+      await Future<void>.delayed(Duration.zero);
 
       // Rebuilding would tear down the live screen and force a full reload
       // before the prompt could show; the mounted screen already surfaces it.
@@ -358,6 +498,7 @@ void main() {
         bridgeId: null,
       );
       pushMessagingSource.emitOpen(request);
+      await Future<void>.delayed(Duration.zero);
       pushMessagingSource.emitOpen(request);
       await Future<void>.delayed(Duration.zero);
 
@@ -502,7 +643,9 @@ class RecordingRouteDispatcher() implements RouteDispatcher {
   String get homePath => const AppRoute.sesori().buildPath();
 
   @override
-  void dismissPopups() {}
+  void dismissPopups() => popupDismissals++;
+
+  int popupDismissals = 0;
 
   @override
   void replaceStack({required RouteStack stack}) {

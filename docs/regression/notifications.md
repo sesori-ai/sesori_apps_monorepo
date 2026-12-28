@@ -72,8 +72,10 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   sign-in.
 - With the app open, a push shows one banner, the app's own, on Android and iOS alike. A push for the session or agent
   whose page is in front shows none: with a live connection to its computer, with no other page, sheet or dialog over
-  it, and the app in focus. Everything else shows the banner, also a push that names another computer or none, or one
-  that arrives without a live connection. Foreground rendering needs the category enabled plus title and body; an
+  it, and the app in focus. The same goes for Sesori's own chat on the home, such as its harness's question or
+  permission request, while the Chat tab of that profile is in front. The sheet that asks that question or permission
+  does not count as lying over it. Everything else shows the banner, also a push
+  that names another computer or none, or one that arrives without a live connection. Foreground rendering needs the category enabled plus title and body; an
   unknown category and a preference read failure both default to enabled. Preferences are per account and cleared on
   account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
@@ -105,6 +107,13 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   valid session can be restored, and routes it only when its account binding matches the restored account. Missing or
   mismatched bindings and every open after an account-ending transition are discarded rather than inherited by a later
   login.
+- A notification from the session behind Sesori's own chat, on mobile and desktop, never opens that session as a page:
+  it opens the chat's profile and shows the Chat tab of Sesori's home, closing any page, menu or sheet over it. When
+  that chat is already in front, also under the sheet of its own question or permission, the tap changes nothing, so
+  answers already picked in the sheet stay. After a
+  cold start or a switch to another computer, a session notification waits for Sesori there to load before it opens, to
+  tell its chat from other sessions; if it does not load within 10 seconds, or the app ends up on another computer
+  meanwhile (mobile), the session's page opens. A newer tap always wins.
 - A mobile session push carries the id of the computer it came from. Tapping one for another computer switches to it
   (the computer switch, reported with source `notification`), lands on Sesori's home, and then opens the session over
   it, which loads once the new computer's connection is up. A push for the current computer, or one without a
@@ -239,7 +248,12 @@ provider because current payload content leaves the encrypted channel.
   accepts a missing or mismatched account binding, carries alerts across an account-ending auth transition, loses a
   Linux launch callback during initialization, never retries a transient initialization failure, or fails to focus and
   open the display session when clicked.
-- A push with the app open shows no banner or two, or a banner covers the chat it is about.
+- A push with the app open shows no banner or two, or a banner covers the chat it is about,
+  Sesori's own chat included.
+- A tap on a notification from Sesori's own chat opens the chat a second time as a session page, or leaves the Inbox
+  or Pull requests tab in front.
+- A tap on a notification closes the question or permission sheet it is about, or does nothing visible at all while
+  another page is in front.
 - A disabled category renders in the foreground, an unknown category is dropped, or a send failure surfaces as a
   failed session action.
 - Payload content or routing metadata differs from the current mapping.

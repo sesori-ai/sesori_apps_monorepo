@@ -10,6 +10,10 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 /// desktop identical current-route semantics as cockpit screens move between
 /// them.
 class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) implements RouteSource {
+  /// Names the sheet that asks a session's own question or permission: the
+  /// person still looks at that session, so it does not cover the route.
+  static const sessionRequestSheet = RouteSettings(name: "session-request");
+
   final BehaviorSubject<AppRouteDef?> _currentRouteStream = BehaviorSubject<AppRouteDef?>.seeded(
     _matchRoute(_currentPath(_routerDelegate.currentConfiguration)),
   );
@@ -37,7 +41,7 @@ class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) i
     var isOutside = false;
     // Only looks at the top route: true at once pops nothing.
     navigatorKey.currentState?.popUntil((route) {
-      isOutside = route.settings is! Page;
+      isOutside = route.settings is! Page && route.settings.name != sessionRequestSheet.name;
       return true;
     });
     return isOutside;

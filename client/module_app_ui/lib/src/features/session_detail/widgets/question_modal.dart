@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
+import "../../../platform/go_router_route_source.dart";
 import "../../../widgets/markdown_styles.dart";
 import "pending_request_auto_dismiss.dart";
 import "request_option_tile.dart";
@@ -51,6 +52,7 @@ class const QuestionModal({
     final topInset = MediaQuery.paddingOf(context).top;
     return showPregoModalRoute<void>(
       context: context,
+      routeSettings: GoRouterRouteSource.sessionRequestSheet,
       builder: (_) => PendingRequestAutoDismiss(
         isPendingStream: isPendingStream,
         isPending: isPending,

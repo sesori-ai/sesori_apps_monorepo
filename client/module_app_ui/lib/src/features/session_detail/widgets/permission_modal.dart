@@ -8,6 +8,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
+import "../../../platform/go_router_route_source.dart";
 import "../../../utils/copy_text_to_clipboard.dart";
 import "../../../widgets/markdown_styles.dart";
 import "diff_theme.dart";
@@ -65,6 +66,7 @@ class const PermissionModal({
     final topInset = MediaQuery.paddingOf(context).top;
     return showPregoModalRoute<void>(
       context: context,
+      routeSettings: GoRouterRouteSource.sessionRequestSheet,
       builder: (_) => PendingRequestAutoDismiss(
         isPendingStream: isPendingStream,
         isPending: isPending,

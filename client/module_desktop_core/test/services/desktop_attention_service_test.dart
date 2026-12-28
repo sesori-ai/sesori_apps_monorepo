@@ -43,6 +43,26 @@ const _session = Session(
   accountId: null,
 );
 
+const SesoriComputerState _computerReady = SesoriComputerState.ready(
+  bridgeId: "computer-a",
+  sesori: SesoriState(profiles: [_profile], eligibleHarnesses: []),
+  openProfile: _profile,
+);
+const _profile = SesoriProfileSummary(
+  id: "main",
+  name: "Main",
+  pluginId: "claude",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: SesoriOrchestratorSummary(
+    agentId: "sesori",
+    projectId: "scratch",
+    sessionNumber: 1,
+    sessionId: "sesori-session",
+  ),
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(NotificationCategory.unknown);
@@ -61,6 +81,8 @@ void main() {
   late StreamController<WindowHostState> windowStates;
   late StreamController<NotificationOpenRequest> notificationOpens;
   late BehaviorSubject<AuthState> authStates;
+  late _MockSesoriProfileService profileService;
+  late SesoriChatService chatService;
   late DesktopAttentionService service;
 
   setUp(() {
@@ -92,12 +114,17 @@ void main() {
     when(() => authSession.authStateStream).thenAnswer((_) => authStates.stream);
     when(authSession.hasLocallyValidSession).thenAnswer((_) async => false);
     when(() => routeSource.currentLocation).thenReturn("/sessions");
+    when(() => routeSource.isRouteCovered).thenReturn(false);
     when(() => routeDispatcher.replaceStack(stack: any(named: "stack"))).thenReturn(null);
     when(() => windowHost.show()).thenAnswer((_) async {});
     when(
       () => localNotificationClient.cancelForSession(sessionId: any(named: "sessionId")),
     ).thenAnswer((_) async {});
 
+    profileService = _MockSesoriProfileService();
+    when(() => profileService.computer).thenAnswer((_) => BehaviorSubject.seeded(_computerReady).stream);
+    when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
+    chatService = SesoriChatService(profileService: profileService, routeSource: routeSource);
     service = DesktopAttentionService(
       connectionService: connectionService,
       sessionRepository: sessionRepository,
@@ -107,6 +134,7 @@ void main() {
       authSession: authSession,
       routeDispatcher: routeDispatcher,
       routeSource: routeSource,
+      chatService: chatService,
     );
   });
 
@@ -1156,6 +1184,86 @@ void main() {
     );
   });
 
+  test("a notification from Sesori's own chat shows the chat on the home, never as a page of its own", () async {
+    await service.start();
+
+    notificationOpens.add(
+      const NotificationOpenRequest(
+        target: NotificationOpenTarget.session(projectId: "scratch", sessionId: "sesori-session", sessionTitle: null),
+        accountId: "user-1",
+        bridgeId: null,
+      ),
+    );
+    await _flushAsync();
+
+    verify(() => profileService.select(profileId: "main")).called(1);
+    final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
+    expect((stack as RouteStack).paths, [const AppRoute.sesori().buildPath()]);
+  });
+
+  test("a notification from Sesori's own chat leaves it alone while it is already in front", () async {
+    when(() => routeSource.currentLocation).thenReturn(const AppRoute.sesori().buildPath());
+    chatService.setInFront(home: SesoriChatHome(), sessionId: "sesori-session");
+    await service.start();
+
+    notificationOpens.add(
+      const NotificationOpenRequest(
+        target: NotificationOpenTarget.session(projectId: "scratch", sessionId: "sesori-session", sessionTitle: null),
+        accountId: "user-1",
+        bridgeId: null,
+      ),
+    );
+    await _flushAsync();
+
+    verify(windowHost.show).called(1);
+    verifyNever(routeDispatcher.dismissPopups);
+    verifyNever(() => routeDispatcher.replaceStack(stack: any(named: "stack")));
+  });
+
+  test("a newer notification tap while the chat's profile is saved wins", () async {
+    final saved = Completer<void>();
+    when(() => profileService.select(profileId: "main")).thenAnswer((_) => saved.future);
+    await service.start();
+    for (final sessionId in ["sesori-session", "session-root"]) {
+      notificationOpens.add(
+        NotificationOpenRequest(
+          target: NotificationOpenTarget.session(projectId: "project-1", sessionId: sessionId, sessionTitle: null),
+          accountId: "user-1",
+          bridgeId: null,
+        ),
+      );
+      await _flushAsync();
+    }
+    saved.complete();
+    await _flushAsync();
+
+    final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
+    expect((stack as RouteStack).paths.last, contains("session-root"));
+  });
+
+  test("a newer notification tap while Sesori loads wins", () async {
+    final computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
+    addTearDown(computer.close);
+    when(() => profileService.computer).thenAnswer((_) => computer.stream);
+    await service.start();
+    for (final sessionId in ["sesori-session", "session-root"]) {
+      notificationOpens.add(
+        NotificationOpenRequest(
+          target: NotificationOpenTarget.session(projectId: "project-1", sessionId: sessionId, sessionTitle: null),
+          accountId: "user-1",
+          bridgeId: null,
+        ),
+      );
+    }
+    await _flushAsync();
+    computer.add(_computerReady);
+    await _flushAsync();
+
+    verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+    final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
+    expect((stack as RouteStack).paths.last, contains("session-root"));
+  });
+
   test("a notification for the current editable session still dismisses popups without replacing its stack", () async {
     when(() => routeSource.currentLocation).thenReturn(
       const AppRoute.sessionDetail(
@@ -1300,5 +1408,7 @@ class _MockDesktopInstanceRepository() extends Mock implements DesktopInstanceRe
 class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockRouteDispatcher() extends Mock implements RouteDispatcher;
+
+class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockRouteSource() extends Mock implements RouteSource;
