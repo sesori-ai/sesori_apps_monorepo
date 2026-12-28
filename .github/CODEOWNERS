@@ -1,3 +1,4 @@
 # Workflows reach the store, signing and npm credentials. The "Protect GitHub Actions files" ruleset
 # requires one of these owners to approve every change here (docs: bridge/RELEASING.md).
+# Repository admins may merge without that approval.
 /.github/ @AlexDochioiu @stanvladut
