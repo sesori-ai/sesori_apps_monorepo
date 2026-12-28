@@ -43,6 +43,15 @@ desktop do not resolve it. No coding plugin participates.
   clears the records only after the relay client is disposed, and writes and
   clears run in call order, so no record lands after logout. The pre-update
   single `relay_room_key` is deleted once and never read.
+- Unsent composer text is one plaintext string preference (`composer_drafts_v1`)
+  holding each session's words and their dictated ranges, read once at launch
+  before a composer opens and stored after every change. Sesori's own chat and
+  every other session share it; the New Session page's box, images, files, a
+  staged command and an open edit's words are not stored. Sending, emptying the
+  box, the session's deletion while connected and signing out remove the words.
+  Writes run one at a time and store the latest state, so an older save never
+  lands after the clear that followed it. A failed read or write is logged by
+  type only, never with the words.
 - The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
   owned by the core relay capability) that survives logout. Auth enrolls its
   public key with the refresh token before the first signature of each login;
@@ -167,9 +176,14 @@ channel mocks and old-format package evidence do not establish the L3/L4 matrix.
   read, or a room key persisted from an unverified exchange.
 - Android restoring unusable ciphertext/credential envelopes without their
   Keystore keys, or an iOS restore losing the usable database/master pairing.
+- Unsent text is gone after the app is closed and reopened, shows in another
+  chat, comes back after it was sent, survives sign-out, or appears in a log.
 
 ## Known Limitations
 
+- A session deleted while the app is closed leaves its unsent text on the device
+  until sign-out; no screen shows it. iOS device backups include it, as they do
+  every stored preference.
 - Ambiguous stores from unpublished #1779 builds (no marker, surviving legacy
   values and fresh destination credentials) are not repaired. They cannot be
   distinguished from an interrupted ordinary import; no compatibility/safety

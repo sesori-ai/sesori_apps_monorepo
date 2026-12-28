@@ -19,9 +19,7 @@ void main() {
     api = MockSessionApi();
     sessions = SessionRepository(api: api);
     addTearDown(sessions.dispose);
-    final authSession = FakeAuthSession(initialState: const AuthState.unauthenticated());
-    addTearDown(authSession.dispose);
-    drafts = ComposerDraftRepository(storage: ComposerDraftStorage(), authSession: authSession);
+    drafts = inMemoryComposerDraftRepository();
     addTearDown(drafts.dispose);
     final service = _MockNotificationRegistrationService();
     when(service.shouldAskPermission).thenAnswer((_) async => true);

@@ -264,10 +264,30 @@ class MockPullRequestWatchRepository() extends Mock implements PullRequestWatchR
 
 class MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
-ComposerDraftRepository inMemoryComposerDraftRepository() => ComposerDraftRepository(
-  storage: ComposerDraftStorage(),
-  authSession: FakeAuthSession(initialState: const AuthState.initial()),
-);
+/// String preferences only, kept in [strings].
+class InMemoryStringPersister() extends Fake implements PersisterRepository {
+  final Map<String, String> strings = {};
+
+  @override
+  Future<String?> readString({required StringPersistenceKey key}) async => strings[key.storageKey];
+
+  @override
+  Future<void> writeString({required StringPersistenceKey key, required String value}) async =>
+      strings[key.storageKey] = value;
+
+  @override
+  Future<void> deleteString({required StringPersistenceKey key}) async => strings.remove(key.storageKey);
+}
+
+ComposerDraftRepository inMemoryComposerDraftRepository() {
+  final connectionService = MockConnectionService();
+  when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
+  return ComposerDraftRepository(
+    storage: ComposerDraftStorage(persister: InMemoryStringPersister()),
+    authSession: FakeAuthSession(initialState: const AuthState.initial()),
+    connectionService: connectionService,
+  );
+}
 
 SessionLaunchRepository inMemorySessionLaunchRepository() => SessionLaunchRepository(storage: SessionLaunchStorage());
 

@@ -2,26 +2,39 @@ import "dart:async";
 
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/storage/composer_draft_storage.dart";
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/sse_event.dart";
 import "../foundation/models/composer/composer_draft.dart";
 
+/// The unsent words of each session's composer. A session id is unique across
+/// accounts, profiles and computers, so it alone names a draft.
 @lazySingleton
 class ComposerDraftRepository({
   required final ComposerDraftStorage _storage,
   required final AuthSession _authSession,
+  required final ConnectionService _connectionService,
 }) {
   late final StreamSubscription<AuthState> _authStates;
+  late final StreamSubscription<SseEvent> _events;
 
   this {
     // Drafts belong to the account that typed them: signing out drops their
-    // text, images and files, so the next account's composer never opens with
-    // them.
+    // text, so the next account's composer never opens with it.
     _authStates = _authSession.authStateStream.listen((state) {
       if (state is! AuthUnauthenticated) return;
       _storage.clearAll();
     });
+    _events = _connectionService.events.listen((event) {
+      if (event.data case SesoriSessionDeleted(:final info)) clearForSession(sessionId: info.id);
+    });
   }
+
+  /// Reads the drafts of earlier launches, once at launch and before a composer
+  /// opens.
+  Future<void> load() => _storage.load();
 
   ComposerDraft readForSession({required String sessionId}) =>
       _storage.read(key: sessionId) ?? ComposerDraft.typed(text: "");
@@ -43,5 +56,6 @@ class ComposerDraftRepository({
   @disposeMethod
   Future<void> dispose() async {
     await _authStates.cancel();
+    await _events.cancel();
   }
 }
