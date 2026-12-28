@@ -34,6 +34,7 @@ jobs:
     name: Compute aligned next build number
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: store-production
 
     outputs:
       build_number: ${{ steps.combine.outputs.build_number }}

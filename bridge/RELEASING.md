@@ -187,10 +187,10 @@ Keep these settings together; the workflows rely on all of them.
 | Setting | Value |
 |---|---|
 | Environment `release-approval` | Required reviewers, only `main`, no administrator bypass, no secrets. The approve jobs stop when the reviewers are missing. |
-| Environment `store-production` | Only `main`, no reviewers. Holds the store keys and is part of npm's trust. |
+| Environment `store-production` | Only `main`, no reviewers. The only place for the App Store and Google Play keys, also for internal builds, so all of these run from `main`. Also part of npm's trust. |
 | Ruleset `Protect GitHub Actions files` on `main` | Changes under `.github/` need a code owner (`.github/CODEOWNERS`). Repository admins can bypass it. |
 
-`store-production` has no reviewers, so a job that uses it must depend on an approve job. `.github/scripts/test_release_approval.rb` fails CI when a release job could run without one.
+`store-production` has no reviewers, so a job that uses it must depend on an approve job. The exceptions are the internal build jobs and the APK download, which publish nothing to users. `.github/scripts/test_release_approval.rb` lists them and fails CI when another job could use the keys without an approval.
 
 ### Release tagger App
 
