@@ -28,11 +28,15 @@ class const AddedMcpSetupTextBuilder({required final PageAnswerTextBuilder _text
       "Sesori: ${_text.markdownQuoted(text: why)}",
       if (oldConnection != null) ..._address(label: "Old web address", connection: oldConnection),
       ..._address(label: oldConnection == null ? "Web address" : "New web address", connection: connection),
-      "Who can use it: ${switch (access) {
-        McpServerSetupAllAgents() => "All agents",
-        McpServerSetupChosenAgents(:final agents) => _text.markdownEscaped(text: agents.map((agent) => agent.name).join(", ")),
+      ...switch (access) {
+        McpServerSetupAllAgents() => ["Who can use it: All agents"],
+        // An address change of a server that no one may use at the moment.
+        McpServerSetupChosenAgents(agents: []) => const <String>[],
+        McpServerSetupChosenAgents(:final agents) => [
+          "Who can use it: ${_text.markdownEscaped(text: agents.map((agent) => agent.name).join(", "))}",
+        ],
         McpServerSetupAccessUnknown() => throw StateError("Sesori asked for an unknown access"),
-      }}",
+      },
       "Tools: All its tools run without asking",
       if (_needsKey(connection: connection))
         if (oldConnection != null && _needsKey(connection: oldConnection))
