@@ -10987,7 +10987,7 @@ abstract class AppLocalizations {
   /// First line of Settings › MCP servers.
   ///
   /// In en, this message translates to:
-  /// **'Tools your agents can use in other services. Add a server once and sign in once, for all the agents you choose.'**
+  /// **'Tools your agents can use in other services. Add a server once and sign in once, for all your agents.'**
   String get settingsMcpServersIntro;
 
   /// Button that opens the sheet for a new MCP server, and the sheet's button that adds it.
@@ -11029,7 +11029,7 @@ abstract class AppLocalizations {
   /// Under an added MCP server whose key the server refused.
   ///
   /// In en, this message translates to:
-  /// **'The server refused your key. Check it. To replace it, remove the server and add it again.'**
+  /// **'The server refused your key. To use a new one, remove the server and add it again.'**
   String get settingsMcpServersKeyRefused;
 
   /// Under an added MCP server that worked without a sign-in and now asks for one.
@@ -11071,7 +11071,7 @@ abstract class AppLocalizations {
   /// Confirmation before removing an added MCP server that has a key.
   ///
   /// In en, this message translates to:
-  /// **'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you need the key.'**
+  /// **'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you\'ll need the key.'**
   String get settingsMcpServersRemoveMessageKey;
 
   /// Confirmation before removing an added MCP server without a key.
@@ -11257,7 +11257,7 @@ abstract class AppLocalizations {
   /// Error under the address of a new MCP server.
   ///
   /// In en, this message translates to:
-  /// **'This server only sends compressed answers. Sesori can\'t read them, so it can\'t be added.'**
+  /// **'This server only sends compressed answers, which Sesori can\'t read. It can\'t be added.'**
   String get settingsMcpServersCompressed;
 
   /// Shown when the computer stopped trying a new MCP server by itself.

@@ -8,6 +8,7 @@ import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../repositories/added_mcp_servers_repository.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/project_inventory_service.dart" show failedLoadRetryDelays;
 import "../../services/sesori_profile_service.dart";
 import "added_mcp_servers_state.dart";
 
@@ -25,6 +26,10 @@ class AddedMcpServersCubit({
   /// Bumped by every read and removal, so only a read nothing overtook lands.
   int _generation = 0;
 
+  /// Repeats a failed background read, so a missed change still shows.
+  Timer? _retry;
+  int _retries = 0;
+
   this : super(const AddedMcpServersNoProfile()) {
     _onProfile(_profileService.selection.value);
     _profileService.selection.skip(1).distinct().listen(_onProfile).addTo(_subscriptions);
@@ -32,7 +37,7 @@ class AddedMcpServersCubit({
       _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
       // Changes made while the app was away are not replayed.
       _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
-    ]).listen((_) => unawaited(_read(inBackground: true))).addTo(_subscriptions);
+    ]).listen((_) => unawaited(_readChanges())).addTo(_subscriptions);
   }
 
   Future<void> refresh() => _read(inBackground: false);
@@ -52,20 +57,27 @@ class AddedMcpServersCubit({
       );
     }
     // The answer may be all that was lost, and a read this overtook is due.
-    await _read(inBackground: true);
+    await _readChanges();
     return removed;
   }
 
   void _onProfile(SesoriProfileSelection? profile) {
     if (profile == _profile) return;
     _profile = profile;
+    _retry?.cancel();
     _generation++;
     if (profile == null) return emit(const AddedMcpServersNoProfile());
     emit(const AddedMcpServersLoading());
     unawaited(refresh());
   }
 
+  Future<void> _readChanges() {
+    _retries = 0;
+    return _read(inBackground: true);
+  }
+
   Future<void> _read({required bool inBackground}) async {
+    _retry?.cancel();
     final profile = _profile;
     if (profile == null) return;
     final generation = ++_generation;
@@ -73,6 +85,9 @@ class AddedMcpServersCubit({
     if (isClosed || generation != _generation) return;
     final shown = state;
     if (servers == null) {
+      if (inBackground && _retries < failedLoadRetryDelays.length) {
+        _retry = Timer(failedLoadRetryDelays[_retries++], () => unawaited(_read(inBackground: true)));
+      }
       // Nobody asked for this read, so its failure doesn't take the list away.
       if (!inBackground || shown is! AddedMcpServersReady) emit(const AddedMcpServersFailed());
       return;
@@ -99,6 +114,7 @@ class AddedMcpServersCubit({
 
   @override
   Future<void> close() async {
+    _retry?.cancel();
     await _subscriptions.cancel();
     await super.close();
   }

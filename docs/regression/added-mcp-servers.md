@@ -34,13 +34,27 @@ are separate: see [MCP management](mcp-management.md).
 - A change to the servers, their state or their number of tools sends `sesori.profiles.changed`.
 - `GET /sesori` says `supportsAddedMcpServers: true`; it is missing on older bridges.
 
+### In the app
+
+- Settings › Sesori has an "MCP servers" row on phone and desktop. With a bridge that doesn't say
+  `supportsAddedMcpServers`, the row says "Update Sesori on your computer to use this", also on a tap, and opens nothing.
+- The page lists the open profile's servers with "All agents" and the number of tools when known. A server whose key was
+  refused says so first, then how to replace the key. The list follows `sesori.profiles.changed`.
+- The ⋯ menu of a server removes it after one question, which says that its key is deleted too.
+- The add sheet takes an address, a name and a key, or "No sign-in". The key is hidden, never logged or kept as a draft,
+  and is not in analytics.
+- Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
+- While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
+  the try; Cancel keeps the fields.
+- When the computer's answer never arrives, the sheet says that the server may have been added.
+
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated. The bridge suites cover the routes, every problem, stopping a try, removal and state changes against a local stub server. |
+| L1 Smoke | Automated. The bridge suites cover the routes, every problem, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page and the sheet. |
 | L2 Routine | Automated on macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. |
-| L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in, restart the bridge, and both still work. |
+| L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in from a phone, restart the bridge, and both still work. |
 | L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
 | L5 Full | The same on Windows; on Linux a key is refused and a server without a sign-in works. |
 
@@ -56,3 +70,6 @@ are separate: see [MCP management](mcp-management.md).
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
 - `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`
+- `client/module_core/test/cubits/add_mcp_server/`
+- `client/module_core/test/cubits/added_mcp_servers/`
+- `client/module_app_ui/test/features/settings/mcp_servers_settings_view_test.dart`

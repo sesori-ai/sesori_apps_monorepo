@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -104,6 +105,51 @@ void main() {
     expect(cubit.state, shows(const [_issues]));
     await cubit.refresh();
     expect(cubit.state, isA<AddedMcpServersFailed>());
+  });
+
+  test("a change whose read failed still shows after the next try", () {
+    fakeAsync((async) {
+      late AddedMcpServersCubit cubit;
+      unawaited(create().then((created) => cubit = created));
+      async.elapse(const Duration(seconds: 1));
+      when(() => api.list(profileId: "main")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      async.flushMicrotasks();
+      expect(cubit.state, shows(const [_posts, _issues]));
+
+      answer(profileId: "main", servers: const [_posts]);
+      async.elapse(failedLoadRetryDelays.first);
+      expect(cubit.state, shows(const [_posts]));
+    });
+  });
+
+  test("a try stopped after its server was added leaves the server in the list", () async {
+    answer(profileId: "main", servers: const []);
+    final list = await create();
+    final added = Completer<ApiResponse<AddAddedMcpServerResult>>();
+    registerFallbackValue(
+      const AddAddedMcpServerRequest(attemptId: "", profileId: "", name: "", address: "", key: null),
+    );
+    registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
+    when(() => api.add(request: any(named: "request"))).thenAnswer((_) => added.future);
+    when(() => api.cancelAdd(request: any(named: "request"))).thenAnswer(
+      (_) async => ApiResponse.success(const SuccessEmptyResponse()),
+    );
+    final adding = AddMcpServerCubit(
+      repository: AddedMcpServersRepository(api: api),
+      profileId: "main",
+    );
+    addTearDown(adding.close);
+    unawaited(adding.add(name: "Posts", address: "https://mcp.example.com", key: "made-up"));
+    adding.cancel();
+
+    // The computer had stored it before the stop arrived, and says so.
+    answer(profileId: "main", servers: const [_posts]);
+    added.complete(ApiResponse.success(const AddAddedMcpServerResult.added(server: _posts)));
+    events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+    await pumpEventQueue();
+    expect(adding.state, isA<AddMcpServerEditing>().having((state) => state.failure, "failure", isNull));
+    expect(list.state, shows(const [_posts]));
   });
 
   test("removing locks the row until the computer answered, and a list read before doesn't bring it back", () async {

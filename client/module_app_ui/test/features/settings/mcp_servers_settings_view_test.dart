@@ -153,7 +153,7 @@ void main() {
       for (final text in [
         "All agents · 14 tools",
         "All agents",
-        "The server refused your key. Check it. To replace it, remove the server and add it again.",
+        "The server refused your key. To use a new one, remove the server and add it again.",
         "The server no longer answers without a key. Remove it and add it again with one.",
         "Sign in again",
         "Update the app to see its state",
@@ -261,6 +261,34 @@ void main() {
       expect(find.descendant(of: find.byKey(_key), matching: find.text("made-up")), findsOneWidget);
     });
 
+    testWidgets("a failed try keeps the address, name and key, and a closed sheet drops them", (tester) async {
+      String typedIn(Key field) => tester
+          .widget<EditableText>(find.descendant(of: find.byKey(field), matching: find.byType(EditableText)))
+          .controller
+          .text;
+      await openSheet(tester);
+      await fill(tester);
+      await tapVisible(tester, key: _add);
+      addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+      await tester.pump();
+      addStates.add(
+        const AddMcpServerEditing(
+          failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyRefused, name: "Tickets"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(typedIn(_address), " https://mcp.example.com ");
+      expect(typedIn(_name), " Tickets ");
+      expect(typedIn(_key), "made-up");
+
+      Navigator.of(tester.element(find.byKey(_key))).pop();
+      await tester.pumpAndSettle();
+      verify(adding.close).called(1);
+      await tester.tap(find.byKey(const Key("mcp-servers-add")));
+      await tester.pumpAndSettle();
+      expect([typedIn(_address), typedIn(_name), typedIn(_key)], everyElement(isEmpty));
+    });
+
     testWidgets("closes once the server was added, and leaves the page", (tester) async {
       await openSheet(tester);
       addStates.add(const AddMcpServerDone());
@@ -268,6 +296,20 @@ void main() {
       expect(find.byKey(_add), findsNothing);
       expect(find.byType(McpServersSettingsView), findsOneWidget);
       verify(adding.close).called(1);
+    });
+
+    testWidgets("goes once the server was added, also from below what opened over it", (tester) async {
+      await openSheet(tester);
+      final navigator = Navigator.of(tester.element(find.byKey(_add)));
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Text("over it")));
+      await tester.pumpAndSettle();
+      addStates.add(const AddMcpServerDone());
+      await tester.pumpAndSettle();
+      expect(find.text("over it"), findsOneWidget);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.byKey(_add), findsNothing);
+      expect(find.byType(McpServersSettingsView), findsOneWidget);
     });
 
     testWidgets("has a sentence for every problem, and keeps the fields", (tester) async {

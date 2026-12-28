@@ -108,8 +108,11 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           problem: _problemOf(loc: context.loc, failure: failure),
         );
       case AddMcpServerDone():
+        final route = ModalRoute.of(context);
         // The user may have closed the sheet meanwhile; the page behind stays.
-        if (ModalRoute.of(context)?.isCurrent ?? false) context.pop();
+        if (route == null || !route.isActive) return;
+        // Something may have opened over the sheet, which stays then.
+        route.isCurrent ? context.pop() : route.navigator?.removeRoute(route);
       case AddMcpServerTrying():
         unawaited(_reveal(target: _cancel));
       case AddMcpServerEditing():

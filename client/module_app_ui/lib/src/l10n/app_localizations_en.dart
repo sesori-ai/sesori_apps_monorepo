@@ -6553,7 +6553,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersIntro =>
-      'Tools your agents can use in other services. Add a server once and sign in once, for all the agents you choose.';
+      'Tools your agents can use in other services. Add a server once and sign in once, for all your agents.';
 
   @override
   String get settingsMcpServersAdd => 'Add server';
@@ -6584,7 +6584,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersKeyRefused =>
-      'The server refused your key. Check it. To replace it, remove the server and add it again.';
+      'The server refused your key. To use a new one, remove the server and add it again.';
 
   @override
   String get settingsMcpServersSignInAsked =>
@@ -6611,7 +6611,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersRemoveMessageKey =>
-      'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you need the key.';
+      'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you\'ll need the key.';
 
   @override
   String get settingsMcpServersRemoveMessage => 'Agents can\'t use it anymore.';
@@ -6714,7 +6714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersCompressed =>
-      'This server only sends compressed answers. Sesori can\'t read them, so it can\'t be added.';
+      'This server only sends compressed answers, which Sesori can\'t read. It can\'t be added.';
 
   @override
   String get settingsMcpServersStopped => 'Sesori stopped before the server was added. Try again.';
