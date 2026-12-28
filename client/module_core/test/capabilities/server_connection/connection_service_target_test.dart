@@ -207,6 +207,34 @@ void main() {
     });
   }
 
+  for (final (name, error) in [
+    ("refused", const RelayHandshakeRefusedException(refusal: .computerNeedsUpdate, message: "old", innerError: null)),
+    ("failed", StateError("no network")),
+  ]) {
+    test("moves to a computer chosen while the first connection was joining, although that one $name", () async {
+      final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
+      final socketJoined = Completer<void>();
+      when(client.connect).thenAnswer((_) => socketJoined.future);
+      when(() => client.lastCloseCode).thenReturn(null);
+      final factory = _RecordingRelayClientFactory([
+        client,
+        _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      ]);
+      final service = buildService(factory: factory);
+      await targetStorage.write(bridgeId: "a");
+      final joining = service.connectWithFreshAuthToken();
+      await untilCalled(client.connect);
+
+      await service.retarget(bridgeId: "b");
+      socketJoined.completeError(error);
+      expect(await joining, isFalse);
+      await service.status.firstWhere((status) => status is ConnectionConnected);
+
+      expect(factory.bridgeIds, ["a", "b"]);
+      expect(service.currentStatus.targetBridgeId, "b");
+    });
+  }
+
   test("retarget stores the computer and reconnects to it", () async {
     final oldSse = StreamController<RelaySseEvent>.broadcast();
     addTearDown(oldSse.close);
