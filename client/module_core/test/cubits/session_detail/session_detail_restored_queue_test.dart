@@ -333,6 +333,24 @@ void main() {
       expect(app.sent, isEmpty);
     });
 
+    test("a send that failed while the chat was closed is there with Retry and Remove", () async {
+      final promptId = left.sent.first.promptId;
+      answers.first.complete(ApiResponse.error(ApiError.generic()));
+      await pumpEventQueue();
+
+      final app = _App(online: true, messages: const [], bridgeQueue: const []);
+      app.open(drafts: left.drafts, clock: clock);
+      addTearDown(app.close);
+      await pumpEventQueue();
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      expect(app.sent, isEmpty);
+      expect([for (final sent in left.sent) sent.text], ["one"]);
+
+      app.cubit.retryFailedSend();
+      await pumpEventQueue();
+      expect(app.sent.first.promptId, promptId);
+    });
+
     for (final (name, act) in [
       ("Remove", (_App app) async => app.cubit.cancelQueuedMessage(1)),
       ("Stop", (_App app) => app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop)),
