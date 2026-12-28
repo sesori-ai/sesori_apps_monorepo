@@ -69,13 +69,15 @@ class const PageSubmissionValidator() {
     };
   }
 
-  /// Whether [answer] answers its question; a note alone or blank text
+  /// Whether [answer] answers its question; a note alone does, blank text
   /// doesn't. [_fits] already refused an empty secret.
-  bool _answers({required PageAnswer? answer}) => switch (answer?.value) {
-    null || PageAnswerUnknown() => false,
-    PageChoiceAnswer() => true,
-    PageChoicesAnswer(:final optionIds) => optionIds.isNotEmpty,
-    PageTextAnswer(:final text) => text.trim().isNotEmpty,
-    PageSecretKeyAnswer() || PageSecretLoginAnswer() || PageSecretProvided() => true,
-  };
+  bool _answers({required PageAnswer? answer}) =>
+      (answer?.note?.trim().isNotEmpty ?? false) ||
+      switch (answer?.value) {
+        null || PageAnswerUnknown() => false,
+        PageChoiceAnswer() => true,
+        PageChoicesAnswer(:final optionIds) => optionIds.isNotEmpty,
+        PageTextAnswer(:final text) => text.trim().isNotEmpty,
+        PageSecretKeyAnswer() || PageSecretLoginAnswer() || PageSecretProvided() => true,
+      };
 }

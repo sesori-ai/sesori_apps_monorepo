@@ -128,7 +128,8 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   up again. From then on Sesori can no longer add questions to it (`add_to_question_page` is refused); Sesori can
   still replace it with `update_question_page` or withdraw it.
 - Answers are partial: Submit never blocks on a required question. With any question unanswered it asks "Submit
-  with <n> unanswered question(s)?" first, and a fully answered page sends at once.
+  with <n> unanswered question(s)?" first, and a fully answered page sends at once. Text in a question's note answers
+  it, even with no option picked; the agent then reads "no option picked" and the note.
 - Each submit names the revision of the version the user saw. A page Sesori updated since is refused as changed:
   the page reloads with the kept answers and "This page was updated. Your answers are kept; check them." A
   withdrawn page turns read-only with "Withdrawn by Sesori · <reason>".
