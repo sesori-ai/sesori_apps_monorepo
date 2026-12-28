@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/rendering.dart" show OffsetLayer;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -437,6 +438,32 @@ void main() {
 
     expect(find.bySemanticsLabel("More information"), findsNothing);
     expect(find.text("Why is this needed?"), findsOneWidget);
+  });
+
+  testWidgets("the explainer's picture fades out into the sheet at its right edge", (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text("Why is this needed?"));
+    await tester.pumpAndSettle();
+    final picture = find.byType(Image);
+    await tester.runAsync(
+      () => precacheImage(tester.widget<Image>(picture).image, tester.element(picture)),
+    );
+    await tester.pumpAndSettle();
+
+    final layer = tester.binding.renderViews.first.debugLayer;
+    if (layer is! OffsetLayer) fail("the screen has no layer");
+    final rect = tester.getRect(picture);
+    final row = Rect.fromLTWH(0, (rect.top + rect.height * 0.35).floorToDouble(), 393, 1);
+    final bytes = await tester.runAsync(() async {
+      final image = await layer.toImage(row);
+      return await image.toByteData();
+    });
+    if (bytes == null) fail("the screen gave no pixels");
+    int redAt({required double x}) => bytes.getUint8(x.floor() * 4);
+
+    final sheet = redAt(x: rect.right + 4);
+    expect(redAt(x: rect.left + rect.width * 0.7), lessThan(sheet - 100));
+    expect(redAt(x: rect.right - 1), closeTo(sheet, 6));
   });
 
   testWidgets("the install-commands disclosure closes the body and expands in place", (tester) async {
