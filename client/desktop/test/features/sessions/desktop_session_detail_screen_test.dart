@@ -368,7 +368,7 @@ void main() {
     expect(messageImageRepositoryResolutions, 0);
     expect(imageClipboardResolutions, 0);
 
-    await tester.tap(find.text("Follow up..."));
+    await tester.tap(find.text("Ask anything..."));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), "Desktop follow-up");
     await tester.pump();
@@ -834,7 +834,7 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpAndSettle();
-      await tester.tap(find.text("Follow up..."));
+      await tester.tap(find.text("Ask anything..."));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(EditableText), List.generate(30, (line) => "Line $line").join("\n"));

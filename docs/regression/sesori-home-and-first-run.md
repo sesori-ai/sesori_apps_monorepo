@@ -206,6 +206,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   out of view docks with no flight. On desktop the toolbar's dock opens with the flight for a chat whose opening still
   runs, and is open from the first frame for a done chat (`SesoriOpeningFlagsCubit`), so a return visit never moves the
   title.
+- The typed composer's hint stays "Ask anything..." through everything Sesori writes first, and turns to "Follow up..."
+  with the user's first message, sent or still waiting. Page answers don't count.
 - Sesori's two first-run question pages (`SesoriInboxPage.opening`: `pastSessions`, then `offer`) show as one-tap cards
   right over the composer, until the user writes: the question, its body, the suggested answer as the one filled
   button and the rest behind "Other ideas" (unfolding in place; at once under reduced motion). A tap answers and
