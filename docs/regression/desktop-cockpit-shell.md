@@ -133,9 +133,12 @@ home's states and first run in
   centred, at most 560 wide, its long guidance scrolling within 180 points. Take over for takeover, Start bridge for
   login required, Retry for a start failure, and Retry beside Open logs for crash give-up. Command locks disable its
   primary action; start failures offer no child logs. A bridge the user turned off gets no card, except under a chat
-  with a message still waiting (queued, sending, failed or not yet in the transcript) on this computer: "This
-  computer's bridge is off, so your message is waiting." with Start bridge, gone once the bridge starts. It grows and fades in and out (`PregoMotion.standard`, none under reduced motion),
-  here and under Sesori's kept chat, so the page above eases instead of jumping.
+  with a message still waiting (queued, sending, failed or not yet in the transcript) on this computer: "This computer's
+  bridge is off, so your message is waiting." with Start bridge, gone once the bridge starts. While a message is marked
+  "Couldn't send", the text is "This computer's bridge is off. Start it, then retry your message." This card has the
+  composer's edges, with its button beside the text when both fit and below it otherwise. Every card grows and fades in
+  and out (`PregoMotion.standard`, none under reduced motion), here and under Sesori's kept chat, so the page above
+  eases instead of jumping.
 - The connection pill floats over the page's top-end corner under the toolbar band without changing the page's
   bounds, appears after the shared grace period, keeps Reconnect until a reconnect starts, and fades out on recovery
   (at once under reduced motion); departing content takes no input or announcements. Intentional Off, and this

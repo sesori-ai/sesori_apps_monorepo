@@ -148,6 +148,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopBridgeOffMessageWaits => 'This computer\'s bridge is off, so your message is waiting.';
 
   @override
+  String get desktopBridgeOffMessageFailed => 'This computer\'s bridge is off. Start it, then retry your message.';
+
+  @override
   String get desktopBridgeStart => 'Start bridge';
 
   @override

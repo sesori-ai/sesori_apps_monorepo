@@ -667,6 +667,31 @@ void main() {
       const offline = ConnectionOverlayState.bridgeOffline();
       const off = BridgeProcessStopped();
 
+      testWidgets("a failed message is asked to be retried, not called waiting", (tester) async {
+        final states = StreamController<SessionDetailState>();
+        addTearDown(states.close);
+        await pumpPage(
+          tester,
+          session: _session,
+          initialState: idle.copyWith(
+            localSend: LocalSendFailed(
+              submission: waiting.queuedMessages.single,
+              failure: const PromptSendFailure.rejected(reason: null),
+            ),
+            queuedMessages: waiting.queuedMessages,
+          ),
+          states: states.stream,
+          connection: offline,
+          bridgeProcess: off,
+        );
+        expect(find.text("This computer's bridge is off. Start it, then retry your message."), findsOneWidget);
+
+        states.add(waiting);
+        await tester.pumpAndSettle();
+        expect(find.text("This computer's bridge is off, so your message is waiting."), findsOneWidget);
+        expect(card, findsOneWidget);
+      });
+
       testWidgets("a waiting message brings Start bridge, which leaves as the bridge starts", (tester) async {
         final states = StreamController<SessionDetailState>();
         final bridgeStates = StreamController<BridgeControlState>();

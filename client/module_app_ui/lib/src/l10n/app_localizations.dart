@@ -346,6 +346,12 @@ abstract class AppLocalizations {
   /// **'This computer\'s bridge is off, so your message is waiting.'**
   String get desktopBridgeOffMessageWaits;
 
+  /// The same card when the unsent message is marked "Couldn't send": after the bridge starts it still needs Retry in the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer\'s bridge is off. Start it, then retry your message.'**
+  String get desktopBridgeOffMessageFailed;
+
   /// Action to recover authentication and start the local bridge.
   ///
   /// In en, this message translates to:

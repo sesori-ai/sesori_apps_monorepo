@@ -84,6 +84,13 @@ class const DesktopWaitingMessageBridgeCard({super.key}) extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final messageWaits = context.select((SessionDetailCubit cubit) => cubit.state.hasWaitingMessage);
+    // Holds back every later message too, until the user retries it.
+    final sendFailed = context.select(
+      (SessionDetailCubit cubit) => switch (cubit.state) {
+        SessionDetailLoaded(:final localSend) => localSend is LocalSendFailed,
+        SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
+      },
+    );
     final bridgeOffline = context.select(
       (ConnectionOverlayCubit cubit) => cubit.state is ConnectionOverlayBridgeOffline,
     );
@@ -97,7 +104,7 @@ class const DesktopWaitingMessageBridgeCard({super.key}) extends StatelessWidget
       notice: messageWaits && bridgeOffline && stopped && !viewsAnotherComputer
           ? (
               icon: TablerRegular.broadcast_off,
-              message: loc.desktopBridgeOffMessageWaits,
+              message: sendFailed ? loc.desktopBridgeOffMessageFailed : loc.desktopBridgeOffMessageWaits,
               primary: (
                 label: loc.desktopBridgeStart,
                 onPressed: () => unawaited(context.read<BridgeControlCubit>().recoverConnection()),
@@ -228,7 +235,7 @@ class const _DockedCard({
       ),
     );
     return Center(
-      key: const ValueKey("card"),
+      key: ValueKey(notice.message),
       heightFactor: 1,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: underComposer ? desktopComposerWidth : _maxWidth),
