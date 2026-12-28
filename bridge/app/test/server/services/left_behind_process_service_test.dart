@@ -354,7 +354,7 @@ void main() {
     final bridge = await startBridge();
     final (:harness, children: _) = await startHarness(
       bridge: bridge,
-      script: "trap '' TERM; while :; do sleep 0.2; done",
+      script: "trap '' INT TERM; while :; do sleep 0.2; done",
       childCount: 0,
     );
     await killBridge(bridge);
