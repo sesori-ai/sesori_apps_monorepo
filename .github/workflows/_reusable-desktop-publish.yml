@@ -1,7 +1,7 @@
 name: Publish qualified macOS desktop assets
 
 # Called only after the shared release exists and both native desktop builds passed.
-# Production inherits store-production approval through submit-release's release job.
+# Production is covered by the approval at the start of submit-release, through its release job.
 on:
   workflow_call:
     inputs:

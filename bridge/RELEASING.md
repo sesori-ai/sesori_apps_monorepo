@@ -161,25 +161,40 @@ dispatch, so it does not retry an already-attempted build; use GitHub's manual p
 
 ### 3. Submit to production
 
-Run the `Submit Release` workflow (`submit-release.yml`) with the build number to promote. For production it rebuilds the bridge from the resolved commit with the clean version, tags `v<X.Y.Z>`, and creates the GitHub release with the six archives plus `checksums.txt`. Use `platforms: bridge-only` for a bridge hotfix that skips the app stores.
+Run the `Submit Release` workflow (`submit-release.yml`) with the build number to promote. Its first job, `Approve release`, waits for one approval by a reviewer of the `release-approval` environment. Nothing is sent, tagged or published before it, and nothing asks again after it: stores, bridge, npm and computer updates follow on their own, and **Re-run failed jobs** keeps the approval. To stop later steps, cancel the run. For production it rebuilds the bridge from the resolved commit with the clean version, tags `v<X.Y.Z>`, and creates the GitHub release with the six archives plus `checksums.txt`. Use `platforms: bridge-only` for a bridge hotfix that skips the app stores.
 
-- `publish_bridge` ticked (default): the release is published immediately — bridge auto-update goes live for all users right away.
-- `publish_bridge` unticked: the release is created as a pre-release, invisible to the auto-updater until you promote it in the GitHub UI.
+- `publish_bridge` ticked (default): the release goes live as soon as its files are verified — bridge auto-update reaches all users right away — and npm follows.
+- `publish_bridge` unticked: the release is created as a pre-release, invisible to the auto-updater until you promote it in the GitHub UI. Then publish npm by hand (below).
 
-macOS desktop packages rebuild that same source with the stable channel and attach after the approved
-shared release job; no additional production approval is required. Beta and `bridge-only` do not publish desktop.
+If one store fails, the tag, the GitHub release, npm and the computer updates wait. Fix the cause and use **Re-run failed jobs** (within 30 days). A run refuses to send or publish a version older than the newest live release.
+
+macOS desktop packages rebuild that same source with the stable channel and attach after the
+shared release job; no second approval is required. Beta and `bridge-only` do not publish desktop.
 Private `macos-packaging` qualification can pin `source_sha` and `build_number` without publishing.
 
 ### 4. npm publish (automatic)
 
-When the stable `v<X.Y.Z>` release goes live, its `release: released` event runs `bridge-npm-publish.yml`. That happens both when `submit-release.yml` publishes it right away and when you promote a pre-release in the GitHub UI.
+Once the release is live, `submit-release.yml` starts `bridge-npm-publish.yml` on `main`. The publish skips its own approval only when `.github/scripts/verify_release_run.py` can prove from GitHub's records that this approved run is publishing exactly this version, commit and `checksums.txt` right now.
+
+To publish npm by hand, for example after promoting a pre-release, choose **Actions → Bridge npm publish → Run workflow** on `main` with the tag and leave `release_run` empty. It waits for a `release-approval` reviewer. Promoting a release never publishes npm by itself.
+
+### What protects a release
+
+Keep these settings together; the workflows rely on all of them.
+
+| Setting | Value |
+|---|---|
+| Environment `release-approval` | Required reviewers, only `main`, no administrator bypass, no secrets. The approve jobs stop when the reviewers are missing. |
+| Environment `store-production` | Only `main`, no reviewers. Holds the store keys and is part of npm's trust. |
+| Ruleset `Protect GitHub Actions files` on `main` | Changes under `.github/` need a code owner (`.github/CODEOWNERS`). Repository admins can bypass it. |
+
+`store-production` has no reviewers, so a job that uses it must depend on an approve job. `.github/scripts/test_release_approval.rb` fails CI when a release job could run without one.
 
 ### Release tagger App
 
-`submit-release.yml` pushes the `v<X.Y.Z>` tag and creates the release with a token for the `sesori-release-tagger` GitHub App instead of `GITHUB_TOKEN`. There are two reasons:
+`submit-release.yml` pushes the `v<X.Y.Z>` tag and creates the release with a token for the `sesori-release-tagger` GitHub App instead of `GITHUB_TOKEN`. The tag points at the build commit. When a workflow file has changed on `main` since that build, GitHub refuses that tag push or release from any token without Workflows write, and `GITHUB_TOKEN` can never have it.
 
-- The tag points at the build commit. When a workflow file has changed on `main` since that build, GitHub refuses that tag push or release from any token without Workflows write, and `GITHUB_TOKEN` can never have it.
-- A release created by an App fires `release: released`. A release created by `GITHUB_TOKEN` doesn't.
+Making the release live uses `GITHUB_TOKEN` on purpose: its events start no workflow, while an App's would run the old `release: released` npm publish that tags up to `v2.0.1` still carry.
 
 The App has Contents and Workflows write on this repository only. Its client ID and private key are the `RELEASE_TAGGER_CLIENT_ID` and `RELEASE_TAGGER_PRIVATE_KEY` secrets of the `release-tagging` environment, which only `main` can deploy to. If the key is lost, generate a new one in the App settings, replace the secret, and delete the old key.
 

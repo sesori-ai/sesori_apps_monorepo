@@ -1,29 +1,31 @@
 name: Bridge npm Publish
 
 # Publishes the bridge npm packages (6 platform packages + the @sesori/bridge
-# wrapper) when a stable v<X.Y.Z> GitHub release goes LIVE, via two triggers:
+# wrapper) of a live stable v<X.Y.Z> GitHub release. npm's trusted publishing
+# only accepts this file, run on main in the store-production environment.
 #
-#   - release [released]: fires when submit-release.yml publishes the release
-#     (it uses the release-tagger App token, which emits events) or when an
-#     operator promotes a pre-release in the GitHub UI. Never fires for the
-#     rolling v*-internal.* pre-releases. Runs this file from the tagged commit.
-#   - workflow_dispatch: manual re-run for a tag.
-#
-# Either way, npm availability coincides with the moment the bridge
-# auto-updater starts seeing the release; the gate verifies the release is
-# actually live (published, not draft, not pre-release) before publishing.
+# submit-release.yml starts it with its own run id. verify_release_run.py then
+# checks with GitHub that this run was approved and released exactly this tag;
+# only then does publishing go on without asking. Every other start, by hand or
+# with somebody else's run id, waits for its own approval in release-approval.
 
 on:
-  release:
-    types: [released]
   workflow_dispatch:
     inputs:
       tag:
         description: "Stable release tag to publish (e.g. v1.0.9)"
         required: true
         type: string
+      release_run:
+        description: "Filled in by Submit Release; leave empty when you start this by hand"
+        required: false
+        default: ""
+        type: string
 
-run-name: "npm publish · ${{ inputs.tag || github.event.release.tag_name }}"
+run-name: "npm publish · ${{ inputs.tag }}"
+
+permissions:
+  contents: read
 
 jobs:
   gate:
@@ -34,11 +36,15 @@ jobs:
       proceed: ${{ steps.check.outputs.proceed }}
       version: ${{ steps.check.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
+      approved: ${{ steps.proof.outputs.approved }}
+      commit: ${{ steps.proof.outputs.commit }}
+      checksums_sha256: ${{ steps.proof.outputs.checksums_sha256 }}
     permissions:
-      contents: write
+      contents: read
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - name: Check tag format and release state
         id: check
@@ -65,31 +71,45 @@ jobs:
           echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
           echo "Release ${RELEASE_TAG} is a live stable bridge release — publishing npm packages."
 
-      # Stable bridge publication supersedes core-only internal releases of this
-      # version. Completed desktop previews stay in their own channel; only the
-      # internal rollover retires them after a newer preview is complete. Tags
-      # remain build-number mappings, and other versions stay untouched.
-      - name: Delete superseded internal pre-release
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.proceed == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Look for the approved release run
+        id: proof
         if: steps.check.outputs.proceed == 'true'
         env:
-          VERSION: ${{ steps.check.outputs.version }}
+          RELEASE_RUN: ${{ inputs.release_run }}
         run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            | jq -r '.[] | select(.prerelease)
-                     | select(any(.assets[];
-                         .name == "desktop-release.json" or .name == "desktop-linux-release.json") | not)
-              | .tag_name' \
-            | { grep -E "^v${VERSION//./\\.}-internal\.[0-9]+$" || true; } \
-            | while read -r stale; do
-                echo "Deleting superseded internal pre-release $stale (tag kept)"
-                gh release delete "$stale" --repo "$GITHUB_REPOSITORY" --yes
-              done
+          python3 .github/scripts/verify_release_run.py --repository "$GITHUB_REPOSITORY" \
+            --run-id "$RELEASE_RUN" --tag "$RELEASE_TAG" | tee -a "$GITHUB_OUTPUT"
+
+  approve:
+    name: Approve npm publish
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true' && needs.gate.outputs.approved != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-approval
+    permissions:
+      actions: read
+    steps:
+      # GitHub creates a missing environment without any protection, so make sure this one really asked.
+      - name: Require the reviewer rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/release-approval" \
+            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
 
   publish-platform:
     name: Publish platform npm packages
-    needs: gate
-    if: needs.gate.outputs.proceed == 'true'
+    needs: [gate, approve]
+    if: >-
+      always() && needs.gate.result == 'success' && needs.gate.outputs.proceed == 'true' &&
+      (needs.approve.result == 'success' ||
+       (needs.approve.result == 'skipped' && needs.gate.outputs.approved == 'true'))
     runs-on: ubuntu-latest
     environment: store-production
     timeout-minutes: 30
@@ -100,10 +120,11 @@ jobs:
       RELEASE_TAG: ${{ needs.gate.outputs.tag }}
     steps:
       # Check out the TAGGED commit (not main) so the package.json manifests
-      # match the version actually being published.
+      # match the version actually being published. An approved release run names
+      # the exact commit: a tag can be moved after the approval.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.tag }}
+          ref: ${{ needs.gate.outputs.commit || needs.gate.outputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -120,7 +141,14 @@ jobs:
 
       - name: Verify release archive checksums
         shell: bash
+        env:
+          APPROVED_CHECKSUMS: ${{ needs.gate.outputs.checksums_sha256 }}
         run: |
+          # Release files can be replaced after the approval; the approved run recorded this digest.
+          if [[ -n "$APPROVED_CHECKSUMS" ]]; then
+            echo "$APPROVED_CHECKSUMS  artifacts/checksums.txt" | sha256sum --check --strict
+          fi
+
           checksum_for() {
             local archive_name="$1"
             awk -v name="$archive_name" '$2 == name || $2 == "*" name { print $1; exit }' artifacts/checksums.txt
@@ -287,7 +315,7 @@ jobs:
   publish-wrapper:
     name: Publish wrapper npm package
     needs: [gate, publish-platform]
-    if: needs.gate.outputs.proceed == 'true'
+    if: always() && needs.publish-platform.result == 'success'
     runs-on: ubuntu-latest
     environment: store-production
     timeout-minutes: 15
@@ -299,7 +327,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.tag }}
+          ref: ${{ needs.gate.outputs.commit || needs.gate.outputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -343,3 +371,34 @@ jobs:
       - name: Publish wrapper package
         run: npm publish --access public
         working-directory: bridge/app/npm/sesori-bridge
+
+  retire-internal:
+    name: Retire superseded internal pre-releases
+    needs: [gate, publish-platform]
+    if: always() && needs.publish-platform.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Stable bridge publication supersedes core-only internal releases of this
+      # version. Completed desktop previews stay in their own channel; only the
+      # internal rollover retires them after a newer preview is complete. Tags
+      # remain build-number mappings, and other versions stay untouched.
+      - name: Delete superseded internal pre-release
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | jq -r '.[] | select(.prerelease)
+                     | select(any(.assets[];
+                         .name == "desktop-release.json" or .name == "desktop-linux-release.json") | not)
+              | .tag_name' \
+            | { grep -E "^v${VERSION//./\\.}-internal\.[0-9]+$" || true; } \
+            | while read -r stale; do
+                echo "Deleting superseded internal pre-release $stale (tag kept)"
+                gh release delete "$stale" --repo "$GITHUB_REPOSITORY" --yes
+              done

@@ -8,8 +8,12 @@ name: Submit Release
 #
 # Store submission jobs run on ubuntu-latest because submission is pure HTTPS
 # API work. Bridge, macOS and Linux desktop binaries are rebuilt on native matrices.
-# Each desktop platform attaches to the same release only after its own verification and
-# the existing production approval; it never changes the bridge/mobile finalizer.
+# Each desktop platform attaches to the same release only after its own verification;
+# it never changes the bridge/mobile finalizer.
+#
+# Production asks for ONE approval, in the first job (`approve`). Every other job
+# depends on it, and test_release_approval.rb fails when one could run without it.
+# Rerunning failed jobs keeps the approval; "Re-run all jobs" asks again.
 #
 # Required prerequisite: the build must have been uploaded by
 # release-all-platforms.yml, which pushes an annotated `v<X>-internal.<N>` tag
@@ -18,11 +22,10 @@ name: Submit Release
 # Bridge publish modes (production):
 #   - publish_bridge ticked (default): the GitHub release is published
 #     immediately — bridge auto-update goes live for all users right away —
-#     and, because the release-tagger App creates it, `release: released`
-#     runs bridge-npm-publish.yml to publish npm.
+#     and `publish-npm` starts bridge-npm-publish.yml.
 #   - unticked: the release is created as a PRE-RELEASE (invisible to the
-#     auto-updater); promote it manually in the GitHub UI when ready — that
-#     user action fires `release: released`, which runs bridge-npm-publish.yml.
+#     auto-updater); promote it manually in the GitHub UI when ready, then run
+#     bridge-npm-publish.yml by hand on main (it asks for its own approval).
 
 on:
   workflow_dispatch:
@@ -64,8 +67,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The one production approval. bridge-npm-publish.yml looks this job up by name.
+  approve:
+    name: Approve release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}
+    permissions:
+      actions: read
+    steps:
+      # GitHub creates a missing environment without any protection, so make sure this one really asked.
+      - name: Require the reviewer rule
+        if: ${{ inputs.track == 'production' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/release-approval" \
+            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
   resolve:
     name: Resolve build → commit
+    needs: approve
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -119,6 +141,10 @@ jobs:
             exit 1
           fi
           SHA=$(git rev-list -n1 "$TAG_NAME")
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::Build ${N} was not built from main (${SHA})."
+            exit 1
+          fi
 
           # 3) Read marketing version from pubspec.yaml on the resolved commit
           # (NOT current main) so the submit tag matches the binary's version,
@@ -237,9 +263,9 @@ jobs:
     outputs:
       meta_publish: ${{ steps.gate.outputs.publish }}
       meta_head:    ${{ steps.gate.outputs.head }}
-    # `store-production` environment requires reviewer approval before this job
-    # starts; `store-beta` has no protection rules. Both must exist as repo
-    # environments (Settings → Environments).
+    # `store-production` holds the store keys and only admits main; the reviewer
+    # approval is in `approve`. `store-beta` has no protection rules. Both must
+    # exist as repo environments (Settings → Environments).
     environment: ${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}
     defaults:
       run:
@@ -253,6 +279,11 @@ jobs:
       # permanent on TestFlight). The version NAME that must match the binary is
       # injected via VERSION_NAME below, not read from this tree's pubspec.
       - uses: actions/checkout@v7
+
+      # A rerun keeps its approval, so an old run must not put an older version back.
+      - uses: ./.github/actions/require-newest-release
+        with:
+          version: ${{ needs.resolve.outputs.version }}
 
       # Clone the private metadata repo so we can both read its listing and decide
       # whether it needs publishing. Only for production submits with
@@ -373,6 +404,10 @@ jobs:
       # permanent on Play). The version NAME that must match the binary is
       # injected via VERSION_NAME below, not read from this tree's pubspec.
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/require-newest-release
+        with:
+          version: ${{ needs.resolve.outputs.version }}
 
       # Clone the private metadata repo (production + STORE_METADATA_REPO only) to
       # read the listing and run the same tag-driven gate as iOS. See the iOS job
@@ -594,30 +629,13 @@ jobs:
       build_number: ${{ needs.resolve.outputs.build_number }}
     secrets: inherit
 
-  # bridge-only submits skip both store jobs and with them the
-  # store-production reviewer gate. This no-op job holds that gate BEFORE the
-  # tag job, so a rejected approval leaves no v* tag behind (a stray stable
-  # tag would mark the version as consumed and trip the preflight guard on
-  # main). Regular submits never run it — they pass the gate at the store jobs.
-  approve-bridge-only:
-    name: Approve bridge-only release
-    if: ${{ inputs.platforms == 'bridge-only' }}
-    needs: resolve
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: store-production
-    steps:
-      - name: Approved
-        run: echo "bridge-only release of v${{ needs.resolve.outputs.version }} approved by a store-production reviewer."
-
   tag:
     name: Tag commit
-    needs: [resolve, submit-ios, submit-android, publish-analytics-release-cutoff, build-bridge, approve-bridge-only]
+    needs: [resolve, submit-ios, submit-android, publish-analytics-release-cutoff, build-bridge]
     # Run only if every REQUESTED job succeeded. A skipped store platform or
     # analytics-cutoff publish (one-platform-only, beta, or bridge-only) counts
-    # as OK; build-bridge is skipped on beta; approve-bridge-only is skipped
-    # unless bridge-only. For non-bridge-only submits at least one store platform
-    # must actually have run.
+    # as OK; build-bridge is skipped on beta. For non-bridge-only submits at
+    # least one store platform must actually have run.
     if: |
       always() && needs.resolve.result == 'success' &&
       (needs.submit-ios.result == 'success' || needs.submit-ios.result == 'skipped') &&
@@ -625,7 +643,6 @@ jobs:
       (needs.publish-analytics-release-cutoff.result == 'success' ||
        needs.publish-analytics-release-cutoff.result == 'skipped') &&
       (needs.build-bridge.result == 'success' || needs.build-bridge.result == 'skipped') &&
-      (needs.approve-bridge-only.result == 'success' || needs.approve-bridge-only.result == 'skipped') &&
       (inputs.platforms == 'bridge-only' || !(needs.submit-ios.result == 'skipped' && needs.submit-android.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -697,9 +714,7 @@ jobs:
   # `tag`) so a metadata tagging failure can never block the GitHub release
   # below — the binary already shipped. METADATA_REPO_TOKEN is scoped to the
   # store-production environment, so this job must declare that environment to
-  # read it. That means a SECOND reviewer approval for runs that published a
-  # listing — the job is skipped (no approval prompt) when nothing was
-  # published, and metadata-publishing releases are the rare case.
+  # read it.
   tag-metadata:
     name: Tag store metadata repo
     needs: [resolve, submit-ios, submit-android, tag]
@@ -761,15 +776,14 @@ jobs:
           echo "- **Metadata repo tagged**: \`${TAG}\` → \`${HEAD}\`" >> "$GITHUB_STEP_SUMMARY"
 
   # Create the v<VERSION> GitHub release with the bridge binaries attached
-  # (production only). When publish_bridge is ticked the release goes live
-  # immediately — the bridge auto-updater picks it up within minutes. When
-  # unticked, the release is created as a pre-release, invisible to the
-  # updater until manually promoted in the GitHub UI. Either way
-  # `release: released` runs bridge-npm-publish.yml: the release-tagger App
-  # token (unlike GITHUB_TOKEN) emits workflow-triggering events.
+  # (production only). It starts as a pre-release, invisible to the bridge
+  # auto-updater. When publish_bridge is ticked the last step makes it live;
+  # when unticked it stays that way until manually promoted in the GitHub UI.
   #
-  # The App token is also what lets the release name a build commit whose
-  # workflow files differ from main; GITHUB_TOKEN got a 403 for v1.10.1.
+  # The App token lets the release name a build commit whose workflow files
+  # differ from main; GITHUB_TOKEN got a 403 for v1.10.1. Going live uses
+  # GITHUB_TOKEN instead, because its events start no workflow: tags up to
+  # v2.0.1 carry a bridge-npm-publish.yml that still runs on `release: released`.
   release:
     name: Create GitHub release
     needs: [resolve, submit-ios, submit-android, build-bridge, tag]
@@ -779,13 +793,12 @@ jobs:
       needs.build-bridge.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # release-tagging only holds the App key (main-only, no reviewers). Every
-    # path already passed store-production approval upstream (store jobs for
-    # regular submits, approve-bridge-only for bridge-only) — re-declaring that
-    # one would pause the run a second time.
+    # release-tagging only holds the App key (main-only, no reviewers).
     environment: release-tagging
     permissions:
-      contents: read
+      contents: write
+    outputs:
+      checksums_sha256: ${{ steps.checksums.outputs.sha256 }}
     steps:
       - name: Get release tagger token
         id: app-token
@@ -801,6 +814,10 @@ jobs:
       # the tag is already pushed) — only tool/generate_release_notes.dart,
       # which must come from the workflow's own revision.
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/require-newest-release
+        with:
+          version: ${{ needs.resolve.outputs.version }}
 
       # The notes script is dependency-free pure Dart — a bare Dart SDK
       # installs in seconds, vs minutes for the asdf Flutter toolchain.
@@ -818,12 +835,14 @@ jobs:
           merge-multiple: true
 
       - name: Generate checksums
+        id: checksums
         working-directory: artifacts
         run: |
           find . -type f \( -name '*.tar.gz' -o -name '*.zip' \) -print0 | sort -z | while IFS= read -r -d '' file; do
             sha256sum "$file" | awk -v name="$(basename "$file")" '{print $1 "  " name}'
           done > checksums.txt
           cat checksums.txt
+          echo "sha256=$(sha256sum checksums.txt | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
         env:
@@ -838,6 +857,22 @@ jobs:
             --output notes.md
           cat notes.md
 
+      # A rerun must not turn a live release back into a pre-release.
+      - name: Read the current release state
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          live="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' | grep -cxF "$TAG" || true)"
+          if [[ "$live" == 0 ]]; then
+            echo "live=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Preserve core's existing release/rebuild authority. Signatures follow the
       # archive set; the later read-only check verifies delivery, not promotion policy.
       - name: Create GitHub Release
@@ -848,8 +883,8 @@ jobs:
           target_commitish: ${{ needs.resolve.outputs.commit_sha }}
           name: "v${{ needs.resolve.outputs.version }} (build ${{ needs.resolve.outputs.build_number }})"
           body_path: notes.md
-          prerelease: ${{ !inputs.publish_bridge }}
-          make_latest: ${{ inputs.publish_bridge && 'true' || 'false' }}
+          prerelease: ${{ steps.state.outputs.live != 'true' }}
+          make_latest: ${{ steps.state.outputs.live }}
           files: |
             artifacts/*.tar.gz
             artifacts/*.zip
@@ -864,6 +899,17 @@ jobs:
           python3 .github/scripts/publish_bridge_linux_signatures.py verify \
             --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --root artifacts
 
+      - name: Make the release live
+        if: ${{ inputs.publish_bridge }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F prerelease=false -f make_latest=true \
+            --jq '"\(.tag_name) prerelease=\(.prerelease)"'
+
       - name: Summary
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
@@ -873,11 +919,31 @@ jobs:
             echo "## GitHub release"
             echo "- **Tag**: \`v${VERSION}\`"
             if [[ "$PUBLISH" == "true" ]]; then
-              echo "- **Mode**: published — bridge auto-update is LIVE; npm publish runs via bridge-npm-publish.yml."
+              echo "- **Mode**: published — bridge auto-update is LIVE; the publish-npm job starts bridge-npm-publish.yml."
             else
-              echo "- **Mode**: pre-release — promote it in the GitHub UI to arm bridge auto-update and trigger npm publish."
+              echo "- **Mode**: pre-release — promote it in the GitHub UI to arm bridge auto-update, then run bridge-npm-publish.yml by hand."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # npm only trusts bridge-npm-publish.yml as the workflow that publishes, so this starts it instead of
+  # calling it. This job's name is the proof that run checks: GitHub reports it together with the approved
+  # run, and nobody can edit it. verify_release_run.py reads it, so change both together.
+  publish-npm:
+    name: Start npm publish · v${{ needs.resolve.outputs.version }} · ${{ needs.resolve.outputs.commit_sha }} · ${{ needs.release.outputs.checksums_sha256 }}
+    needs: [resolve, release]
+    if: always() && needs.release.result == 'success' && inputs.publish_bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start bridge-npm-publish.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.resolve.outputs.version }}
+        run: |
+          gh workflow run bridge-npm-publish.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f tag="$TAG" -f release_run="$GITHUB_RUN_ID"
 
   # Production releases also carry the Play-signed universal APK for sideloading.
   # Only when Android itself shipped; the callee soft-fails to a warning, so a

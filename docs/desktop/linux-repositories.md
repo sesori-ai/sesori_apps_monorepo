@@ -58,7 +58,7 @@ newer repository metadata.
 
 - `desktop-linux-release.yml` calls the repository workflow after the existing
   immutable GitHub publication completes: internal from the shared cycle, stable from
-  `submit-release.yml` production after `store-production` approval and the `release`
+  `submit-release.yml` production after its `release-approval` and the `release`
   job. Core/macOS assets stay untouched.
 - Monday's metadata-only refresh also covers quiet release periods. Manual dispatch
   repairs failures or bootstraps existing qualified releases without store builds.

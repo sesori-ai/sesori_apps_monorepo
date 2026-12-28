@@ -1,0 +1,155 @@
+# Proves that no release step can run before the one approval at the start of Submit Release, and that nothing else
+# reaches the store keys or npm without it. Reads the workflow files only; run with: ruby test_release_approval.rb
+require 'minitest/autorun'
+require 'yaml'
+
+class ReleaseApprovalTest < Minitest::Test
+  WORKFLOWS = File.expand_path('../workflows', __dir__)
+  APPROVAL = "${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}".freeze
+  STORE = "${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}".freeze
+  STATUS_FUNCTION = /\b(always|failure|cancelled)\s*\(/i.freeze
+
+  def load(name)
+    text = File.read(File.join(WORKFLOWS, name))
+    YAML.respond_to?(:unsafe_load) ? YAML.unsafe_load(text) : YAML.load(text)
+  end
+
+  def all
+    @all ||= Dir.children(WORKFLOWS).grep(/\.ya?ml\z/).map { |name| [name, load(name)] }.to_h
+  end
+
+  # YAML 1.1 reads the key `on` as true.
+  def triggers(workflow)
+    on = workflow.key?('on') ? workflow['on'] : workflow[true]
+    on.is_a?(Hash) ? on.keys : Array(on)
+  end
+
+  def environment(job)
+    value = job['environment']
+    value.is_a?(Hash) ? value['name'] : value
+  end
+
+  def condition(job)
+    job['if'].to_s.gsub(/\s+/, ' ').strip.sub(/\A\$\{\{(.*)\}\}\z/, '\1').strip
+  end
+
+  # Splits on `operator` outside parentheses.
+  def split(expression, operator)
+    depth = 0
+    parts = ['']
+    expression.scan(/'[^']*'|&&|\|\||./) do |token|
+      depth += 1 if token == '('
+      depth -= 1 if token == ')'
+      token == operator && depth.zero? ? parts << '' : parts.last << token
+    end
+    parts.map(&:strip)
+  end
+
+  # A job is skipped with its `needs` unless its condition calls a status function. Then only an explicit
+  # `needs.X.result == 'success'` that nothing can bypass keeps it behind X.
+  def required_jobs(job)
+    needs = Array(job['needs'])
+    text = condition(job)
+    return needs unless text.match?(STATUS_FUNCTION)
+    return [] if split(text, '||').length > 1
+
+    split(text, '&&').map { |part| part[/\Aneeds\.([\w-]+)\.result == 'success'\z/, 1] }.compact & needs
+  end
+
+  def ungated(jobs, root)
+    gated = [root]
+    loop do
+      more = jobs.keys.reject { |name| gated.include?(name) || (required_jobs(jobs[name]) & gated).empty? }
+      return jobs.keys - gated if more.empty?
+
+      gated += more
+    end
+  end
+
+  def users_of(environment_name)
+    all.flat_map do |file, workflow|
+      workflow['jobs'].select { |_, job| environment(job).to_s.include?(environment_name) }.keys.map { |job| [file, job] }
+    end
+  end
+
+  def test_submit_release_waits_for_the_approval
+    workflow = all.fetch('submit-release.yml')
+    approve = workflow['jobs'].fetch('approve')
+    assert_equal ['workflow_dispatch'], triggers(workflow)
+    assert_equal APPROVAL, environment(approve)
+    assert_equal 'Approve release', approve['name']
+    assert_nil approve['if']
+    assert_nil approve['needs']
+    refute approve.key?('continue-on-error')
+    assert_empty ungated(workflow['jobs'], 'approve'), 'These jobs could run without the approval'
+  end
+
+  def test_an_unprotected_approval_environment_stops_the_run
+    [['submit-release.yml', 'approve'], ['bridge-npm-publish.yml', 'approve']].each do |file, name|
+      step = all.fetch(file)['jobs'].fetch(name)['steps'].fetch(0)
+      assert_includes step['run'], 'required_reviewers'
+      refute step.key?('continue-on-error')
+    end
+  end
+
+  def test_only_approved_jobs_use_the_store_keys
+    expected = [
+      %w[bridge-npm-publish.yml publish-platform], %w[bridge-npm-publish.yml publish-wrapper],
+      ['publish-firebase-analytics-release-cutoff.yml', all['publish-firebase-analytics-release-cutoff.yml']['jobs'].keys.first],
+      %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios], %w[submit-release.yml tag-metadata]
+    ]
+    assert_equal expected.sort, users_of('store-production').sort
+    jobs = all['submit-release.yml']['jobs']
+    assert_equal [STORE, STORE], %w[submit-ios submit-android].map { |name| environment(jobs[name]) }
+
+    # Nowhere else may a caller's input choose the environment.
+    assert_equal [%w[submit-release.yml approve], %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios]],
+                 users_of('${{').sort
+  end
+
+  def test_the_analytics_cutoff_runs_only_inside_submit_release
+    file = 'publish-firebase-analytics-release-cutoff.yml'
+    assert_equal ['workflow_call'], triggers(all.fetch(file))
+    callers = all.flat_map do |name, workflow|
+      workflow['jobs'].values.select { |job| job['uses'].to_s.end_with?(file) }.map { name }
+    end
+    assert_equal ['submit-release.yml'], callers
+  end
+
+  def test_the_release_approval_is_used_only_by_the_approve_jobs
+    assert_equal [%w[bridge-npm-publish.yml approve], %w[submit-release.yml approve]],
+                 users_of('release-approval').sort
+  end
+
+  def test_npm_publishes_only_after_an_approval
+    workflow = all.fetch('bridge-npm-publish.yml')
+    jobs = workflow['jobs']
+    assert_equal ['workflow_dispatch'], triggers(workflow)
+    assert_equal 'release-approval', environment(jobs['approve'])
+    assert_equal "needs.gate.outputs.proceed == 'true' && needs.gate.outputs.approved != 'true'",
+                 condition(jobs['approve'])
+    assert_equal %w[gate approve], jobs['publish-platform']['needs']
+    assert_equal "always() && needs.gate.result == 'success' && needs.gate.outputs.proceed == 'true' && " \
+                 "(needs.approve.result == 'success' || " \
+                 "(needs.approve.result == 'skipped' && needs.gate.outputs.approved == 'true'))",
+                 condition(jobs['publish-platform'])
+    assert_equal %w[gate approve], ungated(jobs, 'publish-platform')
+    publishing = jobs.select { |_, job| job.dig('permissions', 'id-token') == 'write' }.keys
+    assert_equal %w[publish-platform publish-wrapper], publishing
+    assert_nil workflow['permissions']['id-token']
+  end
+
+  def test_the_check_finds_a_job_that_skips_the_approval
+    jobs = {
+      'approve' => {},
+      'plain' => { 'needs' => 'approve' },
+      'chained' => { 'needs' => %w[plain other], 'if' => "always() && needs.plain.result == 'success'" },
+      'other' => {},
+      'always' => { 'needs' => 'approve', 'if' => 'always()' },
+      'either' => { 'needs' => 'approve', 'if' => "always() && needs.approve.result == 'success' || inputs.force" },
+      'skipped' => { 'needs' => 'approve', 'if' => "!cancelled() && needs.approve.result != 'failure'" },
+      'nested' => { 'needs' => 'approve', 'if' => "always() && (needs.approve.result == 'success' || inputs.force)" }
+    }
+    assert_equal %w[other always either skipped nested], ungated(jobs, 'approve')
+  end
+end

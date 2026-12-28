@@ -44,8 +44,7 @@ class PublishCutoffTest(unittest.TestCase):
         self.assertIn("publish-analytics-release-cutoff:", workflow)
         self.assertIn("needs: [resolve, submit-android]", workflow)
         self.assertIn(
-            "needs: [resolve, submit-ios, submit-android, publish-analytics-release-cutoff, "
-            "build-bridge, approve-bridge-only]",
+            "needs: [resolve, submit-ios, submit-android, publish-analytics-release-cutoff, build-bridge]",
             workflow,
         )
 

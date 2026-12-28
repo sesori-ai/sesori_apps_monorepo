@@ -24,8 +24,12 @@ client's update steps shown wherever a feature needs a newer bridge.
   mobile/bridge success requirements stay unchanged. Native macOS desktop builds share
   the resolved source/build, but their failure does not alter core finalization.
   Desktop assets attach afterward without replacing bridge archives,
-  `checksums.txt`, tags, prerelease status or Latest. Production uses the existing
-  `store-production` approval; explicit `bridge-only` remains CLI-only.
+  `checksums.txt`, tags, prerelease status or Latest. Explicit `bridge-only` remains CLI-only.
+- A production `submit-release.yml` run waits for one `release-approval` before anything is
+  sent, tagged or published, and asks nothing after it, also when failed jobs are rerun. The
+  release goes live only with verified files and is then published to npm exactly once. A
+  hand-started npm publish waits for its own approval; naming another run, version or commit
+  never skips it. An older version can't be sent or published again by rerunning its old run.
 - Bridge archives use `dart build cli` on six parallel native OS/architecture
   runners, retaining the executable and native libraries together. Every runner
   installs the standalone Dart SDK matching the checked-out source's Flutter pin
@@ -330,7 +334,7 @@ after apply. Use a throwaway machine when mutating an install root.
 The reusable bridge release build consumes `macos-signing` environment credentials.
 That environment admits only main-branch workflows and has no required reviewer or
 wait timer: scheduled internal and production CLI build jobs must not acquire a new
-manual approval. Existing store submission approvals remain separate and unchanged.
+manual approval. The one approval of a production release remains separate and unchanged.
 TestFlight/Android credentials and build-number resolution do not move with these
 macOS credentials. Production release source may still be checked out by the existing
 validated `ref` input; dispatch the owning workflow from main. GitHub reusable-workflow

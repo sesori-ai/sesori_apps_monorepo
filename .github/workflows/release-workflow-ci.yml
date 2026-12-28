@@ -4,11 +4,14 @@ on:
   push:
     branches: [main]
     paths: &paths
-      - '.github/workflows/linux-repository.yml'
+      - '.github/CODEOWNERS'
+      - '.github/workflows/*.yml'
+      - '.github/scripts/test_release_approval.rb'
+      - '.github/scripts/verify_release_run.py'
+      - '.github/scripts/test_verify_release_run.py'
       - '.github/scripts/publish_linux_repository.py'
       - '.github/scripts/test_publish_linux_repository.py'
       - '.github/scripts/provision_linux_repository.sh'
-      - '.github/workflows/desktop-linux-release.yml'
       - '.github/scripts/publish_desktop_linux.py'
       - '.github/scripts/test_publish_desktop_linux.py'
       - '.github/scripts/github_release_assets.py'
@@ -17,22 +20,12 @@ on:
       - '.github/scripts/sign_bridge_linux.py'
       - '.github/scripts/publish_bridge_linux_signatures.py'
       - '.github/scripts/test_bridge_linux_signatures.py'
-      - '.github/workflows/sign-linux-release.yml'
-      - '.github/workflows/bridge-npm-publish.yml'
       - '.github/scripts/test_bridge_build_workflow.py'
-      - '.github/workflows/verify-macos-signing.yml'
-      - '.github/workflows/submit-release.yml'
-      - '.github/workflows/android-release-apk.yml'
-      - '.github/workflows/desktop-qualification.yml'
       - '.github/scripts/test_macos_signing_workflows.py'
       - '.github/scripts/test_store_release_notes.py'
       - '.github/actions/**'
-      - '.github/workflows/_reusable-*.yml'
       - '.github/scripts/check_internal_release.sh'
       - '.github/scripts/test_check_internal_release.py'
-      - '.github/workflows/release-all-platforms.yml'
-      - '.github/workflows/release-workflow-ci.yml'
-      - '.github/workflows/desktop-release.yml'
       - '.github/scripts/prepare_desktop_release.py'
       - '.github/scripts/test_prepare_desktop_release.py'
       - 'tool/release_scheduler/**'
@@ -43,12 +36,10 @@ on:
       - 'client/app/android/fastlane/Fastfile'
       - '.github/scripts/publish_desktop_release.py'
       - '.github/scripts/test_publish_desktop_release.py'
-      - '.github/workflows/desktop-update-feed.yml'
       - '.github/scripts/publish_desktop_update_feed.py'
       - '.github/scripts/test_publish_desktop_update_feed.py'
       - '.github/scripts/sign_desktop_update.py'
       - '.github/scripts/test_sign_desktop_update.py'
-      - '.github/workflows/publish-firebase-analytics-release-cutoff.yml'
       - '.github/scripts/publish_firebase_analytics_release_cutoff.py'
       - '.github/scripts/test_publish_firebase_analytics_release_cutoff.py'
       - 'client/app/lib/core/platform/remote_config_flags.dart'
@@ -68,6 +59,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
+      - name: Test which release runs may publish npm without a second approval
+        run: python -m unittest discover -s .github/scripts -p 'test_verify_release_run.py'
       - name: Test bridge build workflow contracts
         run: python -m unittest discover -s .github/scripts -p 'test_bridge_build_workflow.py'
       - name: Test public release-asset verification
@@ -112,6 +105,8 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '4.0'
+      - name: Test that no release job can run without the approval
+        run: ruby .github/scripts/test_release_approval.rb
       - name: Check store lane syntax
         run: |
           ruby -c client/app/ios/fastlane/Fastfile

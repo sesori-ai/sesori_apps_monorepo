@@ -548,7 +548,7 @@ channel; binaries are never relabeled. Internal requires an existing public
 `v<X.Y.Z>-internal.<N>` pre-release; stable requires the existing non-draft approved
 `v<X.Y.Z>`, promoted or still a pre-release, exactly as macOS does. Either tag must resolve
 to that exact source. Production builds stable packages from the approved source/build
-before approval and attaches them only after `submit-release.yml`'s `release` job;
+after the release approval and attaches them only after `submit-release.yml`'s `release` job;
 `bridge-only` skips Linux, and a Linux failure leaves the release, tag and macOS unchanged.
 Core CLI and macOS assets remain untouched. Each public asset is anonymously hash-checked;
 identical retries are allowed, conflicting bytes are never overwritten.
@@ -584,7 +584,7 @@ the nested upgrade jobs' PR-provenance permission even when those jobs are skipp
 A missing scope rejects the entire caller before its release gate can execute.
 
 Desktop attachment follows the existing shared release finalizer; production already
-passed `store-production`. Desktop failure does not change bridge/mobile success conditions.
+passed the approval at the start of `submit-release.yml`. Desktop failure does not change bridge/mobile success conditions.
 Internal rollover retains the newest completed public prerelease independently for
 macOS (`desktop-release.json`) and Linux (`desktop-linux-release.json`), alongside the
 current core release. Older previews retire only after their platform has a newer completion.
