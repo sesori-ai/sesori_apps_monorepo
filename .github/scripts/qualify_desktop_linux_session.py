@@ -492,6 +492,18 @@ def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) ->
         require(not [row for row in windows if len(row.split()) > 3 and row.split()[2] == str(pid)],
                 "Hidden launch opened a window despite an available tray")
     if desktop == Desktop.GNOME:
+        # gsd-usb-protection crashes on this runner and restarts five times after login. If it dies while
+        # gnome-session asks its clients about the logout, gnome-session waits for it and never logs out.
+        def settings_services() -> str:
+            return run(arguments=["systemctl", "--user", "show", "-p", "Id", "-p", "ActiveState", "-p", "NRestarts",
+                                  "org.gnome.SettingsDaemon.*.service"], env=env)
+
+        def settled() -> bool:
+            before = settings_services()
+            time.sleep(3)
+            return settings_services() == before
+
+        wait_for(description="GNOME settings services to stop restarting", check=settled)
         run(arguments=["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager",
                        "org.gnome.SessionManager", "Logout", "u", "1"], env=env)
     else:
