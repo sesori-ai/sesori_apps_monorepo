@@ -89,7 +89,8 @@ came from here (see Forked sessions).
   says Resend replaces this message and everything after it, with Cancel.
   Attachments the computer can no longer provide are counted in the banner.
   The banner grows in and folds out with the composer's motion; under reduced
-  motion it appears at once.
+  motion it appears at once. Jump to latest is hidden until the edit is
+  cancelled or sent.
 - Cancel, or Escape on a keyboard, gives the composer back exactly what it held.
   Nothing typed during an edit is saved as the session's draft. The menu of
   the message being edited offers no Edit.

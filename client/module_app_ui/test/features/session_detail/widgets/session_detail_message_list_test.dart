@@ -5526,6 +5526,20 @@ void main() {
     expect(find.byKey(_jumpToLatestKey), findsNothing);
   }, variant: _pinchPlatforms);
 
+  testWidgets("Jump to latest stays away while a message is edited, and comes back after", (tester) async {
+    final harness = await _pumpTurns(tester, messages: _userMessages(count: 12));
+    await _detachViewport(tester);
+    expect(find.byKey(_jumpToLatestKey), findsOne);
+
+    harness.setEditingMessage(_userMessages(count: 12).first.info.id);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_jumpToLatestKey), findsNothing);
+
+    harness.setEditingMessage(null);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_jumpToLatestKey), findsOne);
+  });
+
   testWidgets("a swipe that hides the keyboard leaves no Jump to latest once the transcript fits", (tester) async {
     await _pumpBehindKeyboard(tester, messages: _userMessages(count: 3));
     final position = _position(tester);
