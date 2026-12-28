@@ -5078,6 +5078,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorktreeReasonUncommittedChanges => 'has local changes';
 
   @override
+  String get sesoriWorktreeReasonOwnEnvFiles => 'has its own .env file';
+
+  @override
   String get sesoriWorktreeReasonCommitsOnNoBranch => 'has commits on no branch';
 
   @override

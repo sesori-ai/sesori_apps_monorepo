@@ -53,6 +53,7 @@ const _$SesoriAgentWorktreeVerdictEnumMap = {
   SesoriAgentWorktreeVerdict.agentRunning: 'agentRunning',
   SesoriAgentWorktreeVerdict.agentHasOpenWork: 'agentHasOpenWork',
   SesoriAgentWorktreeVerdict.uncommittedChanges: 'uncommittedChanges',
+  SesoriAgentWorktreeVerdict.ownEnvFiles: 'ownEnvFiles',
   SesoriAgentWorktreeVerdict.commitsOnNoBranch: 'commitsOnNoBranch',
   SesoriAgentWorktreeVerdict.noPullRequest: 'noPullRequest',
   SesoriAgentWorktreeVerdict.pullRequestOpen: 'pullRequestOpen',

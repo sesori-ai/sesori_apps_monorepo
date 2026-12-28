@@ -6,14 +6,15 @@ import "../repositories/models/worktree_types.dart";
 /// Decides what the cleanup pass does with a tracked worktree. It removes one
 /// only when all of these hold: it is under the bridge's worktrees root, no
 /// other agent's session works in it, its agent is done with it, it is clean,
-/// and its branch's pull request merged at its HEAD. One whose folder is gone is only forgotten.
+/// it holds no `.env` file of its own, and its branch's pull request merged at its HEAD. One whose folder is gone is only forgotten.
 ///
 /// The checks run in two steps so GitHub is asked only about worktrees that
 /// every local check lets through.
 class const AgentWorktreeCleanupCalculator() {
   /// The verdict the worktree's local state settles, or null when only its
   /// branch's pull request can. [items] is its agent's work list; [safety]
-  /// is what the worktree's folder holds. [otherAgentInside] is whether
+  /// is what the worktree's folder holds, and [hasOwnEnvFiles] whether an
+  /// ignored `.env`-like file in it would be lost. [otherAgentInside] is whether
   /// another agent on the roster has its session in the worktree. Without
   /// [checkLiveness], whether its own agent is still working counts for
   /// nothing.
@@ -25,6 +26,7 @@ class const AgentWorktreeCleanupCalculator() {
     required bool runningTurn,
     required List<WorkItem> items,
     required WorktreeSafetyResult safety,
+    required bool hasOwnEnvFiles,
     required bool checkLiveness,
   }) {
     if (!underRoot) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.outsideRoot);
@@ -41,6 +43,7 @@ class const AgentWorktreeCleanupCalculator() {
       }
     }
     return switch (safety) {
+      WorktreeSafe() when hasOwnEnvFiles => const AgentWorktreeKept(reason: AgentWorktreeKeepReason.ownEnvFiles),
       WorktreeSafe() => null,
       WorktreeUnsafe(:final issues) => AgentWorktreeKept(
         reason: switch (issues.first) {

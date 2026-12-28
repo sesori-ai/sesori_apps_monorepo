@@ -595,6 +595,7 @@ String _keptReasonText({required AppLocalizations loc, required SesoriAgentWorkt
       SesoriAgentWorktreeVerdict.agentRunning => loc.sesoriWorktreeReasonAgentRunning,
       SesoriAgentWorktreeVerdict.agentHasOpenWork => loc.sesoriWorktreeReasonAgentHasOpenWork,
       SesoriAgentWorktreeVerdict.uncommittedChanges => loc.sesoriWorktreeReasonUncommittedChanges,
+      SesoriAgentWorktreeVerdict.ownEnvFiles => loc.sesoriWorktreeReasonOwnEnvFiles,
       SesoriAgentWorktreeVerdict.commitsOnNoBranch => loc.sesoriWorktreeReasonCommitsOnNoBranch,
       SesoriAgentWorktreeVerdict.noPullRequest => loc.sesoriWorktreeReasonNoPullRequest,
       SesoriAgentWorktreeVerdict.pullRequestOpen => loc.sesoriWorktreeReasonPullRequestOpen,

@@ -229,7 +229,8 @@ own, because there a session given one breaks the profile's own servers
   worktree is kept when it is outside the root, another non-retired agent on any profile has its session in it
   (reason "in use by another agent", which stays after that agent moves to another profile and ends once it retires),
   its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live), it has uncommitted
-  changes or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past the merged PR's
+  changes, an ignored `.env`-like file (`.env*`, `*.env`; not inside a wholly ignored folder) that the main checkout
+  lacks or has with other content, or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past the merged PR's
   head, or `gh` could not be asked. `list_worktrees` shows that verdict, where an agent's own asking turn does not
   count as working, and refuses `agent_id` from an agent and an id outside the orchestrator's profile.
 - The cleanup pass runs at bridge start and then at most once an hour, from the scheduled-task timer, without holding
@@ -1174,7 +1175,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, waits for the turn
   to end after that question or permission is answered on a harness that steers, reaches an archived session, shows
   as the user's own message, or moves the session's last user message time.
-- The cleanup pass or `remove_worktree` removes a worktree with uncommitted changes, commits on no branch, commits
+- The cleanup pass or `remove_worktree` removes a worktree with uncommitted changes, an ignored `.env`-like file the
+  main checkout lacks or has with other content, commits on no branch, commits
   past the merged PR's head or no merged PR, or one `create_worktree` did not make; deletes a branch; runs a repo-wide
   `git worktree prune`; or forces a removal git refused. Or the automatic pass removes the worktree of an agent that
   is not retired while that agent is working, paused or has open work. `remove_worktree` skips those agent checks for

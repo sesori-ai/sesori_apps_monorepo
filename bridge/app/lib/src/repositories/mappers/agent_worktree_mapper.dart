@@ -20,6 +20,7 @@ extension AgentWorktreeVerdictMapper on AgentWorktreeVerdict {
       AgentWorktreeKeepReason.agentRunning => SesoriAgentWorktreeVerdict.agentRunning,
       AgentWorktreeKeepReason.agentHasOpenWork => SesoriAgentWorktreeVerdict.agentHasOpenWork,
       AgentWorktreeKeepReason.uncommittedChanges => SesoriAgentWorktreeVerdict.uncommittedChanges,
+      AgentWorktreeKeepReason.ownEnvFiles => SesoriAgentWorktreeVerdict.ownEnvFiles,
       AgentWorktreeKeepReason.commitsOnNoBranch => SesoriAgentWorktreeVerdict.commitsOnNoBranch,
       AgentWorktreeKeepReason.noPullRequest => SesoriAgentWorktreeVerdict.noPullRequest,
       AgentWorktreeKeepReason.pullRequestOpen => SesoriAgentWorktreeVerdict.pullRequestOpen,

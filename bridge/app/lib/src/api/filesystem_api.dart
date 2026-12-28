@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:collection/collection.dart";
 import "package:path/path.dart" as p;
 
 import "../foundation/data_directory_hardening.dart";
@@ -74,6 +75,14 @@ class const FilesystemApi() {
     // The async call is the point: a stalled probe runs off the isolate.
     // ignore: avoid_slow_async_io
     return Directory(path).exists();
+  }
+
+  /// Whether [path] and [otherPath] are both files holding the same bytes.
+  Future<bool> haveSameContent({required String path, required String otherPath}) async {
+    final file = File(path);
+    final other = File(otherPath);
+    if (!file.existsSync() || !other.existsSync()) return false;
+    return const ListEquality<int>().equals(await file.readAsBytes(), await other.readAsBytes());
   }
 
   /// Raw process environment for repository-level fallback policy.

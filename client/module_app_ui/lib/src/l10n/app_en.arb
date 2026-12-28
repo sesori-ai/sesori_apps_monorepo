@@ -3417,6 +3417,7 @@
   "sesoriWorktreeReasonAgentRunning": "agent working",
   "sesoriWorktreeReasonAgentHasOpenWork": "agent has open work",
   "sesoriWorktreeReasonUncommittedChanges": "has local changes",
+  "sesoriWorktreeReasonOwnEnvFiles": "has its own .env file",
   "sesoriWorktreeReasonCommitsOnNoBranch": "has commits on no branch",
   "sesoriWorktreeReasonNoPullRequest": "no PR for its branch",
   "sesoriWorktreeReasonPullRequestOpen": "PR not merged",

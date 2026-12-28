@@ -49,6 +49,10 @@ enum SesoriAgentWorktreeVerdict() {
   /// Kept: it has uncommitted changes or untracked files.
   uncommittedChanges,
 
+  /// Kept: it has an ignored `.env`-like file that its main checkout lacks or
+  /// has with other content. Bridges newer than 2.0.1 send it.
+  ownEnvFiles,
+
   /// Kept: its HEAD has commits no branch, tag or remote reaches.
   commitsOnNoBranch,
   noPullRequest,
