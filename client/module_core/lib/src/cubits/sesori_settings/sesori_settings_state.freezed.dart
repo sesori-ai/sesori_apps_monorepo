@@ -79,7 +79,7 @@ String toString() {
 
 
 class SesoriSettingsOpen implements SesoriSettingsState {
-  const SesoriSettingsOpen({required this.profileName, required this.pluginId, required this.ai, required this.checkIns, required this.agents});
+  const SesoriSettingsOpen({required this.profileName, required this.pluginId, required this.ai, required this.checkIns, required this.agents, required this.supportsAddedMcpServers});
   
 
  final  String profileName;
@@ -89,6 +89,8 @@ class SesoriSettingsOpen implements SesoriSettingsState {
  final  SesoriSettingsAi ai;
  final  SesoriCheckIns checkIns;
  final  SesoriSettingsAgents agents;
+/// Whether the computer's Sesori has Settings › MCP servers.
+ final  bool supportsAddedMcpServers;
 
 /// Create a copy of SesoriSettingsState
 /// with the given fields replaced by the non-null parameter values.
@@ -100,18 +102,18 @@ $SesoriSettingsOpenCopyWith<SesoriSettingsOpen> get copyWith => _$SesoriSettings
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsOpen&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.ai, ai) || other.ai == ai)&&(identical(other.checkIns, checkIns) || other.checkIns == checkIns)&&(identical(other.agents, agents) || other.agents == agents));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsOpen&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.ai, ai) || other.ai == ai)&&(identical(other.checkIns, checkIns) || other.checkIns == checkIns)&&(identical(other.agents, agents) || other.agents == agents)&&(identical(other.supportsAddedMcpServers, supportsAddedMcpServers) || other.supportsAddedMcpServers == supportsAddedMcpServers));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,profileName,pluginId,ai,checkIns,agents);
+    return Object.hash(runtimeType,profileName,pluginId,ai,checkIns,agents,supportsAddedMcpServers);
 }
 
 @override
 String toString() {
-    return 'SesoriSettingsState.open(profileName: $profileName, pluginId: $pluginId, ai: $ai, checkIns: $checkIns, agents: $agents)';
+    return 'SesoriSettingsState.open(profileName: $profileName, pluginId: $pluginId, ai: $ai, checkIns: $checkIns, agents: $agents, supportsAddedMcpServers: $supportsAddedMcpServers)';
 }
 
 
@@ -122,7 +124,7 @@ abstract mixin class $SesoriSettingsOpenCopyWith<$Res> implements $SesoriSetting
   factory $SesoriSettingsOpenCopyWith(SesoriSettingsOpen value, $Res Function(SesoriSettingsOpen) _then) = _$SesoriSettingsOpenCopyWithImpl;
 @useResult
 $Res call({
- String profileName, String pluginId, SesoriSettingsAi ai, SesoriCheckIns checkIns, SesoriSettingsAgents agents
+ String profileName, String pluginId, SesoriSettingsAi ai, SesoriCheckIns checkIns, SesoriSettingsAgents agents, bool supportsAddedMcpServers
 });
 
 
@@ -139,14 +141,15 @@ class _$SesoriSettingsOpenCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSettingsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,Object? ai = null,Object? checkIns = null,Object? agents = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,Object? ai = null,Object? checkIns = null,Object? agents = null,Object? supportsAddedMcpServers = null,}) {
   return _then(SesoriSettingsOpen(
 profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,ai: null == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
 as SesoriSettingsAi,checkIns: null == checkIns ? _self.checkIns : checkIns // ignore: cast_nullable_to_non_nullable
 as SesoriCheckIns,agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
-as SesoriSettingsAgents,
+as SesoriSettingsAgents,supportsAddedMcpServers: null == supportsAddedMcpServers ? _self.supportsAddedMcpServers : supportsAddedMcpServers // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

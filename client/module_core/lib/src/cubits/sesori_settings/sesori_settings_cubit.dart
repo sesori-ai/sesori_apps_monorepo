@@ -47,6 +47,7 @@ class SesoriSettingsCubit({
   SesoriProfileSummary? _profile;
 
   SesoriSettingsAi _ai = const SesoriSettingsAi.missing();
+  bool _supportsAddedMcpServers = false;
 
   SesoriCheckIns _checkIns = const SesoriCheckIns.loading();
   SesoriSettingsAgents _agents = const SesoriSettingsAgents.loading();
@@ -152,6 +153,7 @@ class SesoriSettingsCubit({
       _agents = const SesoriSettingsAgents.loading();
       unawaited(_loadAgents());
     }
+    _supportsAddedMcpServers = sesori.supportsAddedMcpServers;
     _ai = switch (profile.orchestrator) {
       _ when !sesori.supportsOrchestratorHarness => const SesoriSettingsAi.olderBridge(),
       SesoriOrchestratorSummary(:final agentId, :final projectId) => SesoriSettingsAi.ready(
@@ -263,6 +265,7 @@ class SesoriSettingsCubit({
         ai: _ai,
         checkIns: _checkIns,
         agents: _agents,
+        supportsAddedMcpServers: _supportsAddedMcpServers,
       ),
     );
   }

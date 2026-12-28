@@ -14,6 +14,7 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:http/http.dart' as _i519;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:sesori_auth/sesori_auth.dart' as _i442;
+import 'package:sesori_dart_core/src/api/added_mcp_servers_api.dart' as _i210;
 import 'package:sesori_dart_core/src/api/agents_api.dart' as _i611;
 import 'package:sesori_dart_core/src/api/analytics_api.dart' as _i727;
 import 'package:sesori_dart_core/src/api/analytics_release_cutoff_api.dart'
@@ -156,6 +157,8 @@ import 'package:sesori_dart_core/src/platform/system_settings_opener.dart'
     as _i498;
 import 'package:sesori_dart_core/src/platform/url_launcher.dart' as _i305;
 import 'package:sesori_dart_core/src/platform/voice_capture.dart' as _i359;
+import 'package:sesori_dart_core/src/repositories/added_mcp_servers_repository.dart'
+    as _i171;
 import 'package:sesori_dart_core/src/repositories/agents_repository.dart'
     as _i322;
 import 'package:sesori_dart_core/src/repositories/analytics_release_cutoff_repository.dart'
@@ -303,7 +306,7 @@ import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
     as _i586;
 import 'package:sesori_dart_core/src/services/mcp_service.dart' as _i948;
 import 'package:sesori_dart_core/src/services/mcp_sign_in_service.dart'
-    as _i210;
+    as _i211;
 import 'package:sesori_dart_core/src/services/message_composer_restore_service.dart'
     as _i72;
 import 'package:sesori_dart_core/src/services/message_thumbnail_cache_service.dart'
@@ -805,6 +808,9 @@ extension GetItInjectableX on _i174.GetIt {
         repository: gh<_i678.ConnectionNotificationObservationRepository>(),
       ),
     );
+    gh.lazySingleton<_i210.AddedMcpServersApi>(
+      () => _i210.AddedMcpServersApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i611.AgentsApi>(
       () => _i611.AgentsApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -887,6 +893,10 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i171.AddedMcpServersRepository>(
+      () =>
+          _i171.AddedMcpServersRepository(api: gh<_i210.AddedMcpServersApi>()),
     );
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),
@@ -1208,8 +1218,8 @@ extension GetItInjectableX on _i174.GetIt {
         chatService: gh<_i66.SesoriChatService>(),
       ),
     );
-    gh.lazySingleton<_i210.McpSignInService>(
-      () => _i210.McpSignInService(
+    gh.lazySingleton<_i211.McpSignInService>(
+      () => _i211.McpSignInService(
         authentication: gh<_i586.McpAuthenticationService>(),
         sessions: gh<_i7.SessionRepository>(),
       ),

@@ -19,6 +19,7 @@ import "../../features/settings/computers_screen.dart";
 import "../../features/settings/default_input_settings_screen.dart";
 import "../../features/settings/harnesses_settings_screen.dart";
 import "../../features/settings/issue_report_screen.dart";
+import "../../features/settings/mcp_servers_settings_screen.dart";
 import "../../features/settings/notification_settings_screen.dart";
 import "../../features/settings/profile_screen.dart";
 import "../../features/settings/secrets_settings_screen.dart";
@@ -43,6 +44,7 @@ const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
 const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
+const _settingsMcpServersRouteSegment = "mcp-servers";
 const _settingsSecretsRouteSegment = "secrets";
 const _settingsReportIssueRouteSegment = "report-issue";
 const _sesoriAgentsRouteSegment = "agents";
@@ -132,6 +134,7 @@ extension on AppRoute {
       AppRouteSettingsComputers() => const ComputersScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
+      AppRouteSettingsMcpServers() => const McpServersSettingsScreen(),
       AppRouteSettingsSecrets() => const SecretsSettingsScreen(),
       AppRouteSettingsReportIssue() => const IssueReportScreen(),
       AppRouteSessionDetail(
@@ -431,6 +434,10 @@ List<RouteBase> _buildSignedInRoutes() {
         GoRoute(
           path: _settingsSkillsRouteSegment,
           builder: (context, state) => AppRouteDef.settingsSkills._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _settingsMcpServersRouteSegment,
+          builder: (context, state) => AppRouteDef.settingsMcpServers._buildScreen(context: context, state: state),
         ),
         GoRoute(
           path: _settingsSecretsRouteSegment,

@@ -118,6 +118,7 @@ class AnalyticsRouteListener {
     AppRouteDef.settingsComputers ||
     AppRouteDef.settingsCheckIns ||
     AppRouteDef.settingsSkills ||
+    AppRouteDef.settingsMcpServers ||
     AppRouteDef.settingsSecrets ||
     AppRouteDef.settingsReportIssue ||
     AppRouteDef.settingsHarnesses ||

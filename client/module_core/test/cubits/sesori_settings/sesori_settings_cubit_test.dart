@@ -141,6 +141,7 @@ void main() {
         ai: SesoriSettingsAi.olderBridge(),
         checkIns: SesoriCheckIns.loading(),
         agents: SesoriSettingsAgents.loading(),
+        supportsAddedMcpServers: false,
       ),
     );
 
@@ -173,6 +174,7 @@ void main() {
         profiles: [profile, workProfile],
         eligibleHarnesses: harnesses,
         supportsOrchestratorHarness: true,
+        supportsAddedMcpServers: true,
       ),
       openProfile: profile,
     );
@@ -220,6 +222,7 @@ void main() {
         (cubit.state as SesoriSettingsOpen).ai,
         const SesoriSettingsAi.ready(agentId: "sesori", projectId: "scratch", harnesses: harnesses),
       );
+      expect((cubit.state as SesoriSettingsOpen).supportsAddedMcpServers, isTrue);
       expect(await cubit.loadAccounts(), {"claude": <HarnessAccountSummary>[], "codex": <HarnessAccountSummary>[]});
 
       computer.add(movable(profile: workProfile));

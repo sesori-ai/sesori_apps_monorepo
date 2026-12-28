@@ -33,6 +33,7 @@ export "package:sesori_auth/sesori_auth.dart" show HttpMethod, SafeApiClient;
 export "package:sesori_shared/sesori_shared.dart" show AccountStatus, AuthProvider;
 
 // API
+export "src/api/added_mcp_servers_api.dart";
 export "src/api/agents_api.dart";
 export "src/api/analytics_api.dart";
 export "src/api/analytics_release_cutoff_api.dart";
@@ -92,6 +93,10 @@ export "src/capabilities/voice/omnio_session.dart";
 export "src/capabilities/voice/voice_api.dart";
 export "src/consumers/analytics/sesori_chat_funnel_listener.dart";
 export "src/consumers/analytics/session_activity_analytics_listener.dart";
+export "src/cubits/add_mcp_server/add_mcp_server_cubit.dart";
+export "src/cubits/add_mcp_server/add_mcp_server_state.dart";
+export "src/cubits/added_mcp_servers/added_mcp_servers_cubit.dart";
+export "src/cubits/added_mcp_servers/added_mcp_servers_state.dart";
 export "src/cubits/agent_detail/agent_detail_cubit.dart";
 export "src/cubits/agent_detail/agent_detail_state.dart";
 export "src/cubits/agents/agents_cubit.dart";
@@ -324,6 +329,7 @@ export "src/platform/route_source.dart";
 export "src/platform/system_settings_opener.dart";
 export "src/platform/url_launcher.dart";
 export "src/platform/voice_capture.dart";
+export "src/repositories/added_mcp_servers_repository.dart";
 export "src/repositories/agents_repository.dart";
 export "src/repositories/analytics_release_cutoff_repository.dart";
 export "src/repositories/analytics_repository.dart";
