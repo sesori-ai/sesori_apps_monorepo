@@ -51,7 +51,7 @@ desktop do not resolve it. No coding plugin participates.
   box, the session's deletion while connected and signing out remove the words.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
-  type only, never with the words.
+  type and SQLite's code only, never with the words.
 - The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
   owned by the core relay capability) that survives logout. Auth enrolls its
   public key with the refresh token before the first signature of each login;

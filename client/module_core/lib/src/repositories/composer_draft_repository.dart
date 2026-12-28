@@ -36,8 +36,13 @@ class ComposerDraftRepository({
   /// opens.
   Future<void> load() => _storage.load();
 
-  ComposerDraft readForSession({required String sessionId}) =>
-      _storage.read(key: sessionId) ?? ComposerDraft.typed(text: "");
+  ComposerDraft readForSession({required String sessionId}) => switch (_storage.read(key: sessionId)) {
+    null => ComposerDraft.typed(text: ""),
+    StoredComposerDraft(:final text, :final voiceSpans) => ComposerDraft(
+      text: text,
+      voiceSpans: [for (final span in voiceSpans) VoiceOriginSpan(start: span.start, end: span.end)],
+    ),
+  };
 
   void saveForSession({required String sessionId, required ComposerDraft draft}) {
     _save(key: sessionId, draft: draft);
@@ -49,7 +54,13 @@ class ComposerDraftRepository({
     if (draft.text.trim().isEmpty) {
       _storage.clear(key: key);
     } else {
-      _storage.write(key: key, draft: draft);
+      _storage.write(
+        key: key,
+        draft: StoredComposerDraft(
+          text: draft.text,
+          voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
+        ),
+      );
     }
   }
 

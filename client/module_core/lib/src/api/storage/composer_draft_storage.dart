@@ -6,7 +6,6 @@ import "package:injectable/injectable.dart";
 import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
-import "../../foundation/models/composer/composer_draft.dart";
 import "../../foundation/persistence/persistence_keys.dart";
 import "../../logging/logging.dart";
 
@@ -41,11 +40,11 @@ sealed class StoredVoiceSpan with _$StoredVoiceSpan {
 /// Unsent composer drafts, held in memory for synchronous access and stored
 /// after every change, so they survive the app being closed.
 ///
-/// A failure is logged by its type only: a database or format error can quote
-/// the user's words.
+/// A failure is logged by its type and SQLite's code only: the full text of a
+/// database or format error can quote the user's words.
 @lazySingleton
 class ComposerDraftStorage({required final PersisterRepository _persister}) {
-  final Map<String, ComposerDraft> _drafts = <String, ComposerDraft>{};
+  final Map<String, StoredComposerDraft> _drafts = <String, StoredComposerDraft>{};
   bool _writing = false;
   bool _changed = false;
 
@@ -54,22 +53,15 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
     try {
       final value = await _persister.readString(key: StringPreferenceKey.composerDrafts);
       if (value == null) return;
-      final stored = StoredComposerDrafts.fromJson(jsonDecodeMap(value));
-      _drafts.addAll({
-        for (final MapEntry(:key, value: draft) in stored.drafts.entries)
-          key: ComposerDraft(
-            text: draft.text,
-            voiceSpans: [for (final span in draft.voiceSpans) VoiceOriginSpan(start: span.start, end: span.end)],
-          ),
-      });
+      _drafts.addAll(StoredComposerDrafts.fromJson(jsonDecodeMap(value)).drafts);
     } on Object catch (error, stackTrace) {
-      loge("Failed to read the unsent drafts: ${error.runtimeType.toString()}", null, stackTrace);
+      loge("Failed to read the unsent drafts: ${_describe(error: error)}", null, stackTrace);
     }
   }
 
-  ComposerDraft? read({required String key}) => _drafts[key];
+  StoredComposerDraft? read({required String key}) => _drafts[key];
 
-  void write({required String key, required ComposerDraft draft}) {
+  void write({required String key, required StoredComposerDraft draft}) {
     if (_drafts[key] == draft) return;
     _drafts[key] = draft;
     _store();
@@ -100,24 +92,20 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
         if (_drafts.isEmpty) {
           await _persister.deleteString(key: StringPreferenceKey.composerDrafts);
         } else {
-          await _persister.writeString(key: StringPreferenceKey.composerDrafts, value: _encode());
+          await _persister.writeString(
+            key: StringPreferenceKey.composerDrafts,
+            value: jsonEncode(StoredComposerDrafts(drafts: _drafts).toJson()),
+          );
         }
       } on Object catch (error, stackTrace) {
-        loge("Failed to store the unsent drafts: ${error.runtimeType.toString()}", null, stackTrace);
+        loge("Failed to store the unsent drafts: ${_describe(error: error)}", null, stackTrace);
       }
     }
     _writing = false;
   }
 
-  String _encode() => jsonEncode(
-    StoredComposerDrafts(
-      drafts: {
-        for (final MapEntry(:key, value: draft) in _drafts.entries)
-          key: StoredComposerDraft(
-            text: draft.text,
-            voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
-          ),
-      },
-    ).toJson(),
-  );
+  String _describe({required Object error}) {
+    final code = RegExp(r"SqliteException\((\d+)\)").firstMatch(error.toString())?.group(1);
+    return "${error.runtimeType.toString()}, SQLite code ${code ?? "none"}";
+  }
 }

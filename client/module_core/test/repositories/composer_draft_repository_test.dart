@@ -146,6 +146,7 @@ void main() {
     await pumpEventQueue();
 
     expect(sink.lines, hasLength(2));
+    expect(sink.lines.last, contains("SQLite code 13"));
     expect(sink.lines.join("\n"), isNot(contains("secret")));
   });
 }
@@ -163,7 +164,7 @@ class _SlowPersister() extends InMemoryStringPersister {
 class _FailingPersister() extends InMemoryStringPersister {
   @override
   Future<void> writeString({required StringPersistenceKey key, required String value}) async =>
-      throw StateError("could not write $value");
+      throw StateError("SqliteException(13): database or disk is full, parameters: $value");
 }
 
 class _RecordingSink() implements LogSink {
