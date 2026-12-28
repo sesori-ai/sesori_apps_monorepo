@@ -40,6 +40,7 @@ home's states and first run in
   which opens Settings' Computers page, switching through the shared switch flow (source `menu`), above this
   computer's bridge controls ([desktop bridge supervision](desktop-bridge-supervision.md)). An account whose only
   computer is this one gets the bridge controls alone. The bridge controls' Settings opens Settings on Bridge.
+  A computer going online or offline while the menu is open changes its row in place; the order stays.
   Outside click and Escape dismiss without an action. Multi-computer behavior is in [multi-computer](multi-computer.md).
 - Settings, with ⌘, (Ctrl+, elsewhere) in its tooltip, opens the Settings window on General.
   On macOS that window starts below the traffic lights at every window size.
@@ -159,7 +160,8 @@ home's states and first run in
 - Go back acts as a system back: the page closes what it has open, such as its Prompts screen, before leaving; a
   pushed page returns to its opener; a page reached directly does nothing. It does not pop the panel's inner pages.
 - Held-key repeats do not repeat commands; text fields stay usable and root popups own their focus. Escape first
-  ends text editing, otherwise dismisses only a popup route; pages are never left by Escape.
+  ends text editing or closes the right-click menu on text, otherwise dismisses only a popup route; pages are never
+  left by Escape.
 
 ### 1.x session page
 

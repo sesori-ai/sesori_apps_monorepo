@@ -15,8 +15,8 @@ typedef ComputerSwitchCallback = void Function({required String bridgeId, requir
 /// The account's computers, anchored to the trigger [triggerBuilder] builds.
 ///
 /// Each row shows the computer's platform, name, and whether its bridge is
-/// online, led by a green or red dot, with a check on the one the app is
-/// pointed at. Another online computer with questions or To-dos waiting shows
+/// online, led by a green or red dot and kept current while the menu is open,
+/// with a check on the one the app is pointed at. Another online computer with questions or To-dos waiting shows
 /// how many, read from it when the menu opens. Picking another computer calls
 /// [onSelect]; picking the current
 /// one only closes the menu. Reads [ComputerSwitcherCubit], which the product
@@ -73,8 +73,10 @@ class const ComputerMenu({
         PregoMenuStatusItem(
           key: ValueKey("computer-menu-${computer.id}"),
           title: state.isThisComputer(bridgeId: computer.id) ? context.loc.desktopSettingsThisComputer : computer.name,
-          status: presenceStatus(computer: computer),
-          statusText: presenceLabel(context: context, computer: computer),
+          status: BlocProvider.value(
+            value: cubit,
+            child: _Presence(opened: computer),
+          ),
           leadingIcon: platformIcon(platform: computer.platform),
           isSelected: computer.id == currentId,
           trailing: BlocProvider.value(
@@ -128,6 +130,33 @@ class const ComputerMenu({
     BridgePlatform.linux => TablerRegular.terminal_2,
     BridgePlatform.unknown => TablerRegular.device_desktop,
   };
+}
+
+/// Whether a computer is online, crossfading when that changes while the menu
+/// is open. A computer that left the account meanwhile stays as it [opened].
+class const _Presence({required final BridgeSummary opened}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final computer = context.select(
+      (ComputerSwitcherCubit cubit) =>
+          cubit.state.computers.firstWhere((computer) => computer.id == opened.id, orElse: () => opened),
+    );
+    final label = ComputerMenu.presenceLabel(context: context, computer: computer);
+    return AnimatedSwitcher(
+      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      child: PregoStatusLabel(
+        key: ValueKey(label),
+        status: ComputerMenu.presenceStatus(computer: computer),
+        text: label,
+        style: null,
+        maxLines: 1,
+      ),
+    );
+  }
 }
 
 /// How many questions and To-dos wait on another computer, scaling in as its
