@@ -190,8 +190,9 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   and are there when the page returns; a secret is in neither the draft nor the request.
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any
-  other submit as "skipped by the user": closed, to be asked again only when they can't go on without it. A question left
-  out of a partial send reads "still open".
+  other submit as "skipped by the user": to be asked again only when they can't go on without it. Once the page is
+  settled its work item and the settled list read "not answered, closed", since the owner may have closed it after part
+  of the answers. A question left out of a partial send reads "still open".
 - When the page changes while its menu, the Refine or Reject sheet, or the question about unanswered questions is open,
   nothing is sent for the version the user hasn't seen: the menu or sheet closes and the bar says "This page was
   updated…". A typed Refine message or Reject note is still there on the next try, which sends. Submit and "Send <n> of

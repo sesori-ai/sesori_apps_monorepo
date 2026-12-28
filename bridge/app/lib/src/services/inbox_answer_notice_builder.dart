@@ -139,11 +139,21 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         if (answeredPages.isNotEmpty || partlyAnswered.isNotEmpty) PageAnswerTextBuilder.answerFormat,
         for (final (:page, :answers) in answeredPages) ...[
           "${pageItem(page: page)}:",
-          ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note, isSubmitted: true),
+          ..._text.answerLines(
+            page: page.page,
+            answers: answers.answers,
+            note: answers.note,
+            unanswered: UnansweredQuestions.skipped,
+          ),
         ],
         for (final page in partlyAnswered) ...[
           "${pageItem(page: page)}: the user sent part of the answers and expects the rest back.",
-          ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote, isSubmitted: false),
+          ..._text.answerLines(
+            page: page.page,
+            answers: page.sentNow,
+            note: page.refineNote,
+            unanswered: UnansweredQuestions.open,
+          ),
         ],
         for (final page in refined)
           "${pageItem(page: page)}: the user sent the whole page back to refine. ${_refineNote(page: page)}",
@@ -276,7 +286,12 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       QuestionPageAnswered(:final answers) => [
         "The user answered $item that Sesori filed for you.",
         PageAnswerTextBuilder.answerFormat,
-        ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note, isSubmitted: true),
+        ..._text.answerLines(
+          page: page.page,
+          answers: answers.answers,
+          note: answers.note,
+          unanswered: UnansweredQuestions.skipped,
+        ),
       ],
       QuestionPageRejected(:final note) => [
         "The user rejected the whole of $item that Sesori filed for you: act on none of its questions.",
@@ -285,13 +300,18 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       QuestionPagePending() when page.sentNow.isNotEmpty => [
         "The user answered part of $item that Sesori filed for you, and expects the rest back. $steps",
         PageAnswerTextBuilder.answerFormat,
-        ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote, isSubmitted: false),
+        ..._text.answerLines(
+          page: page.page,
+          answers: page.sentNow,
+          note: page.refineNote,
+          unanswered: UnansweredQuestions.open,
+        ),
       ],
       QuestionPagePending() when page.handedOverAt != null => [
         "The user sent the whole of $item that Sesori filed for you back to refine. $steps",
         _refineNote(page: page),
         "It asks now:",
-        ..._text.answerLines(page: page.page, answers: const [], note: null, isSubmitted: false),
+        ..._text.answerLines(page: page.page, answers: const [], note: null, unanswered: UnansweredQuestions.open),
       ],
       QuestionPagePending() || QuestionPageWithdrawn() => null,
     };

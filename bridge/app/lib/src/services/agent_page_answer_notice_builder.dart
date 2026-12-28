@@ -17,7 +17,7 @@ class const AgentPageAnswerNoticeBuilder({required final PageAnswerTextBuilder _
         if (page.displaySessionId != null) "Sub-agent session ${page.sessionId} sent this page.",
         "The user answered the page ${_text.plainText(text: page.title)}.",
         PageAnswerTextBuilder.answerFormat,
-        ..._text.answerLines(page: page, answers: answers, note: note, isSubmitted: true),
+        ..._text.answerLines(page: page, answers: answers, note: note, unanswered: UnansweredQuestions.skipped),
         "Act on the answers, and acknowledge them in one short line.",
       ].join("\n"),
       reference: SessionNoticePage(requestId: page.id),

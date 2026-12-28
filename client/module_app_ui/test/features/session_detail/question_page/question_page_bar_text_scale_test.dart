@@ -222,6 +222,13 @@ void main() {
               expect(visible.expandToInclude(button), visible, reason: "$key, $feedback");
               expect(find.byKey(Key(key)).hitTestable(), findsOneWidget, reason: "$key, $feedback");
             }
+            // A label cut to fit is still read out whole.
+            expect(
+              find.bySemanticsLabel(
+                replies == QuestionPageReplies.parts && left < total ? "Send 2 of 5 answers" : "Submit",
+              ),
+              findsOneWidget,
+            );
             // With a keyboard up the sentence may have no room left.
             if (keyboard > 0) continue;
             // The sentence has room to be read, and scrolls to its end.

@@ -1504,7 +1504,7 @@ void main() {
 
       await tapSubmit(tester);
       expect(find.text("Submit with 2 unanswered questions?"), findsOneWidget);
-      expect(find.text('The agent sees them as "no answer" and may ask again.'), findsOneWidget);
+      expect(find.text('The agent sees them as skipped and may ask again.'), findsOneWidget);
       verifyNever(() => cubit.submit());
 
       await tester.tap(find.byKey(const Key("question-page-gaps-submit")));
@@ -1541,7 +1541,7 @@ void main() {
 
       await tapSubmit(tester);
       expect(find.text("Submit with 1 unanswered question?"), findsOneWidget);
-      expect(find.text('The agent sees it as "no answer" and may ask again.'), findsOneWidget);
+      expect(find.text('The agent sees it as skipped and may ask again.'), findsOneWidget);
       await tester.tap(find.byKey(const Key("question-page-gaps-go-to-first")));
       await tester.pumpAndSettle();
 

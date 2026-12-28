@@ -405,7 +405,7 @@ for a sub-agent's page.
   them plainly ("1", "2").
 - Submit with every required question answered but an optional one left asks
   first in the dismiss question's floating sheet: "Submit with <n> unanswered
-  question(s)?" and 'The agent sees them as "no answer" and may ask again.'
+  question(s)?" and 'The agent sees them as skipped and may ask again.'
   "Go to first" closes it and smoothly scrolls the first unanswered question
   into view; "Submit anyway" sends. A page with a required question unanswered
   goes straight to the refusal below, and a fully answered one submits at once.

@@ -7777,7 +7777,7 @@ abstract class AppLocalizations {
   /// Line under the partial-submit confirmation's title, explaining what the agent gets for the unanswered questions.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{The agent sees it as \"no answer\" and may ask again.} other{The agent sees them as \"no answer\" and may ask again.}}'**
+  /// **'{count, plural, =1{The agent sees it as skipped and may ask again.} other{The agent sees them as skipped and may ask again.}}'**
   String questionPageSubmitGapsBody(int count);
 
   /// Button of the partial-submit confirmation that closes it and scrolls the page to the first unanswered question.

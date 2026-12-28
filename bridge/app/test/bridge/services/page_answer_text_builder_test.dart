@@ -74,7 +74,7 @@ void main() {
           ),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines, [
@@ -95,7 +95,7 @@ void main() {
           ),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines, ["- name “Name”: “billing-api”", "  Asked: “What should the service be called?”"]);
@@ -112,7 +112,7 @@ void main() {
           ),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines, [
@@ -150,7 +150,7 @@ void main() {
           ),
         ],
         note: "Ship it",
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       final trimmed = "${("word " * 100).trim().substring(0, 300).trimRight()}…";
@@ -174,26 +174,30 @@ void main() {
           PageAnswer(questionId: "name", value: null, note: "You choose"),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines, contains("- db “Database”: no option picked; note: “Which is faster?”"));
       expect(lines, contains("- name “Name”: no answer; note: “You choose”"));
     });
 
-    test("a question without an answer is skipped once the page is submitted, and still open before that", () {
-      List<String> lines({required bool isSubmitted}) => _text.answerLines(
-        page: _page(questions: [_name, _token]),
-        answers: const [],
-        note: null,
-        isSubmitted: isSubmitted,
-      );
-
-      expect(lines(isSubmitted: true), [
-        "- name “Name”: skipped by the user",
-        "- token “API token”: skipped by the user",
-      ]);
-      expect(lines(isSubmitted: false), ["- name “Name”: still open", "- token “API token”: still open"]);
+    test("a question without an answer says what became of it", () {
+      for (final (unanswered, text) in [
+        (UnansweredQuestions.open, "still open"),
+        (UnansweredQuestions.skipped, "skipped by the user"),
+        (UnansweredQuestions.closed, "not answered, closed"),
+      ]) {
+        expect(
+          _text.answerLines(
+            page: _page(questions: [_name, _token]),
+            answers: const [],
+            note: null,
+            unanswered: unanswered,
+          ),
+          ["- name “Name”: $text", "- token “API token”: $text"],
+        );
+        expect(PageAnswerTextBuilder.answerFormat.toLowerCase(), contains("“$text”"));
+      }
     });
 
     test("the cut never splits an emoji", () {
@@ -213,7 +217,7 @@ void main() {
           ),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines[1], "  Asked: “${"a" * 299}🚀…”");
@@ -243,7 +247,7 @@ void main() {
             ),
         ],
         note: "Ship it",
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       final optional = lines.where((line) => line.startsWith("  "));
@@ -269,7 +273,7 @@ void main() {
           ),
         ],
         note: null,
-        isSubmitted: true,
+        unanswered: UnansweredQuestions.skipped,
       );
 
       expect(lines.first, "- token “API token”: no answer");

@@ -3933,6 +3933,9 @@ void main() {
             .having((state) => state.note, "note", "Rest later"),
       );
       expect([closed.handedOverAt, closed.result], [null, "q2 is moot"]);
+      for (final text in [await shownItem(itemId: itemId), await listedPages(status: "settled")]) {
+        expect(text, allOf(contains("- q2 “Question q2”: not answered, closed"), isNot(contains("q2”: skipped"))));
+      }
     });
 
     test("a question the submitted page leaves out reads as skipped to everyone, not as still open", () async {
