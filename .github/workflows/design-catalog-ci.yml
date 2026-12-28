@@ -15,6 +15,7 @@ on:
       - '.tool-versions'
       - '.github/actions/resolve-flutter-dart-version/**'
       - '.github/workflows/design-catalog-ci.yml'
+      - 'tool/analyze.sh'
       - 'tool/dart_format.sh'
   pull_request:
     paths: *paths

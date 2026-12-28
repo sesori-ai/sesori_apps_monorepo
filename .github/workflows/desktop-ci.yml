@@ -77,6 +77,7 @@ jobs:
               - 'client/analysis_options.yaml'
               - 'client/Makefile'
               - 'client/app/all_lint_rules.yaml'
+              - 'tool/analyze.sh'
               - 'tool/dart_format.sh'
               - '.github/workflows/desktop-ci.yml'
               - '.github/actions/resolve-flutter-dart-version/**'
@@ -103,9 +104,9 @@ jobs:
       matrix:
         include:
           - package: module_desktop_core
-            command: dart analyze --fatal-infos
+            command: ../../tool/analyze.sh .
           - package: desktop
-            command: dart analyze --fatal-infos
+            command: ../../tool/analyze.sh .
           # module_desktop_core needs `dart test`: two instance-lock tests fail
           # under `flutter test`.
           - package: module_desktop_core
@@ -138,7 +139,7 @@ jobs:
         working-directory: client
 
       - name: Prefetch sqlite3 native library
-        if: matrix.command != 'dart analyze --fatal-infos'
+        if: matrix.command != '../../tool/analyze.sh .'
         uses: ./.github/actions/prefetch-sqlite3-native
         with:
           workspace: client
@@ -148,7 +149,7 @@ jobs:
         working-directory: client/${{ matrix.package }}
 
       - name: Check formatting
-        if: matrix.command == 'dart analyze --fatal-infos'
+        if: matrix.command == '../../tool/analyze.sh .'
         run: tool/dart_format.sh --check client/${{ matrix.package }}
 
   supervised_e2e:

@@ -13,6 +13,7 @@ on:
       # Read by tool/release/stable_stamp_support_test.dart.
       - 'client/desktop/tool/stage_desktop_bundle.dart'
       - 'tool/analysis_options.yaml'
+      - 'tool/analyze.sh'
       - 'tool/dart_format.sh'
       # Read by bridge/app/test/updater/release_contract_test.dart.
       - '.github/workflows/bridge-npm-publish.yml'
@@ -97,8 +98,7 @@ jobs:
       # One workspace-wide pass is several times faster than per-package runs.
       - name: Analyze bridge workspace
         if: matrix.task == 'analyze'
-        run: dart analyze --fatal-infos
-        working-directory: bridge
+        run: tool/analyze.sh bridge
 
       - name: Check bridge formatting
         if: matrix.task == 'analyze'
@@ -141,7 +141,12 @@ jobs:
           done
           for module in $modules; do
             echo "::group::$module"
-            (cd "$module" && dart analyze --fatal-infos)
+            if [ "$module" = no_slop_linter ]; then
+              # The linter doesn't check itself.
+              (cd "$module" && dart analyze --fatal-infos)
+            else
+              ../tool/analyze.sh "$module"
+            fi
             if [ -d "$module/test" ]; then
               (cd "$module" && dart test)
             fi
