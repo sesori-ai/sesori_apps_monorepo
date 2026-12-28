@@ -84,6 +84,18 @@ class ReleaseApprovalTest < Minitest::Test
     assert_empty ungated(workflow['jobs'], 'approve'), 'These jobs could run without the approval'
   end
 
+  def test_a_rerun_of_an_old_run_cannot_put_an_older_version_back
+    [%w[submit-release.yml submit-ios], %w[submit-release.yml submit-android], %w[submit-release.yml release],
+     %w[desktop-update-feed.yml publish]].each do |file, name|
+      steps = all.fetch(file)['jobs'].fetch(name)['steps']
+      guard = steps.index { |step| step['uses'] == './.github/actions/require-newest-release' }
+      refute_nil guard, "#{file}: #{name} needs the check"
+      before = steps[0...guard].map { |step| step['uses'].to_s }
+      assert_empty before.grep_v(%r{\A(actions/(checkout|create-github-app-token)@.*)?\z}), "#{name} checks too late"
+      assert_includes [nil, "inputs.channel == 'stable'"], steps[guard]['if']
+    end
+  end
+
   def test_an_unprotected_approval_environment_stops_the_run
     [['submit-release.yml', 'approve'], ['bridge-npm-publish.yml', 'approve']].each do |file, name|
       step = all.fetch(file)['jobs'].fetch(name)['steps'].fetch(0)
