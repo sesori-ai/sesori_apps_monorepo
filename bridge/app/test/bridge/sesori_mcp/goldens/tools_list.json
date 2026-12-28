@@ -1673,7 +1673,7 @@
     },
     {
       "name": "complete_work_item",
-      "description": "Mark a work item done, with an optional note on the outcome. Complete it once the outcome is checked; put the evidence and any gap in the note. An item about the user's answer on a question page or To-do needs the note: one short line in plain words on what was done or which work item carries it on. The user reads it in their inbox. Several such items can share one call and one note with item_ids; all complete or none.",
+      "description": "Mark a work item done, with an optional note on the outcome. Complete it once the outcome is checked; put the evidence and any gap in the note. An item about the user's answer on a question page or To-do needs the note: one short line in plain words on what was done or which work item carries it on. The user reads it in their inbox. When they have to do or answer more, use update_question_page or update_todo instead, which completes the item. Several such items can share one call and one note with item_ids; all complete or none.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2150,7 +2150,7 @@
     },
     {
       "name": "list_question_pages",
-      "description": "List the question pages in your profile. By default the ones waiting for the user, oldest first, with whether the user has opened each. With status settled or all, also the pages the user answered or rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen options, text answers and notes. Before asking the user something, search their earlier answers with status all and a query so you don't ask a decision they already made. Sesori only.",
+      "description": "List the question pages in your profile. By default the ones waiting for the user, oldest first, with whether the user has opened each. With status settled or all, also the pages the user answered or rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen options, text answers and notes; the time of a finished page is when the work after it ended, not when the user answered. Before asking the user something, search their earlier answers with status all and a query so you don't ask a decision they already made. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2358,7 +2358,7 @@
     },
     {
       "name": "update_question_page",
-      "description": "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft answer to it, and give a question whose meaning changed a new id. Refused once the page is answered, rejected or withdrawn. Same sections, limits and writing as file_question_page. Find ids with list_question_pages. Sesori only.",
+      "description": "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft answer to it, and give a question whose meaning changed a new id. It also changes a page the user answered or rejected, until its work item is completed: that gives the page back to the user, marked updated, and completes the work item. That is refused until Sesori, and the agent it is for, were told what the user did. Then list only what is still to ask, under new ids, since the answers they gave are gone from it. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, limits and writing as file_question_page. Find ids with list_question_pages. An agent changes only a page filed for it, and only to give it back like this; ask Sesori with message_sesori to change one that holds public text or asks for approval of exact wording.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2627,7 +2627,7 @@
     },
     {
       "name": "list_todos",
-      "description": "List the To-dos waiting for the user, oldest first, with their ids and any refine request the user sent. Sesori only.",
+      "description": "List the To-dos waiting for the user or sent back by them to refine, oldest first, with their ids and any refine request. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -2639,7 +2639,7 @@
     },
     {
       "name": "update_todo",
-      "description": "Change a waiting To-do in place, for example to refine it with step-by-step instructions when the user sent it back. When anything changed, rewrite `details` as the current state: what is still left to do, with done steps dropped, never an “Update:” paragraph. Use `append_details` only to add a new step. Change its `title` when it no longer names what is left, its `summary`, and answer the user's refine request with a short `reply` line. While a refine request is open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier version is kept. Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori only.",
+      "description": "Change a waiting To-do in place, for example to refine it with step-by-step instructions when the user sent it back. When anything changed, rewrite `details` as the current state: what is still left to do, with done steps dropped, never an “Update:” paragraph. Use `append_details` only to add a new step. Change its `title` when it no longer names what is left, its `summary`, and answer the user's refine request with a short `reply` line. While a refine request is open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier version is kept. Changing a To-do the user sent back, did or rejected, until its work item is completed, gives it back to the user and completes the work item. That is refused until Sesori, and the agent it is for, were told what the user did. Refused otherwise once the To-do is done, rejected or withdrawn. Find ids with list_todos. An agent changes only a To-do filed for it, and only to give it back like this; ask Sesori with message_sesori to change one that holds public text or asks for approval of exact wording.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -133,5 +133,6 @@ enum QuestionPageExtension() {
 typedef QuestionPageMatches = ({List<QuestionPage> pages, int total});
 
 /// What replacing a page's content did: the [page] now, and the [replaced]
-/// sections it showed before, whose images nothing shows any more.
-typedef QuestionPageReplacement = ({QuestionPage page, List<PageSection> replaced});
+/// sections it showed before, whose images nothing shows any more. [givenBack]
+/// is whether it was handed over and waits for the user again.
+typedef QuestionPageReplacement = ({QuestionPage page, List<PageSection> replaced, bool givenBack});

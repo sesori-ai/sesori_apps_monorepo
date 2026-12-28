@@ -108,7 +108,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   opens read-only with what the user sent and "With Sesori · You sent <n> answers" (or "With Sesori · Rejected ·
   <note>") at the bottom; a To-do opens closed with "With Sesori · Done" (or Can't do) and the note.
 - An answered To-do moves there at once, a page when the lists load again after its answer. Once its owner completes
-  the work item, the item moves to Answered or Closed. Rows grow in and out, so nothing jumps.
+  the work item, the item moves to the top of Answered or Closed, which sort by when an item was finished. Rows grow in
+  and out, so nothing jumps.
+- A To-do sent back to refine is there too, as "Refining", read-only, and in no waiting list or count. Closed by its
+  owner without another round, it reads "Withdrawn by Sesori" with what Sesori did.
 - A settled item with a `result` shows its first line in its row in place of the answer or note, and the whole line in
   a "What Sesori did" box when opened: under a page's title, under a To-do's outcome. A To-do open while Sesori settles
   it grows the box in place.
@@ -127,8 +130,9 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   next 20 (`GET /inbox/pages/settled` or `GET /inbox/todos/settled` with `?profile=<id>&before=<cursor>&limit=20`) below the
   shown rows; it spins while loading, reads "Couldn't load older ones. Try again" after a failure, and goes once the
   oldest item is shown.
-- A reload keeps the older rows already shown, with newly settled items on top, and keeps the cursor of the list
-  that reaches further back. A reload whose newest 20 share no row with the shown list (more than a slice settled
+- A reload keeps the older rows already shown, with newly settled and newly finished items on top, drops the ones given
+  back to the user, and keeps the cursor of the list
+  that reaches further back. A reload whose newest 20 share no unmoved row with the shown list (more than a slice settled
   meanwhile) starts over from the newest 20 and their cursor, so no item between them is skipped. Rows settled in the
   same millisecond keep the bridge's order, highest id first. A slice that lands after a reload moved the cursor, or
   after a profile switch, is dropped. A profile switch starts from the newest 20 again.
@@ -193,8 +197,8 @@ provided" instead of the fields. The key field, on phone and desktop:
 
 - An open To-do's row shows the title and a one-line summary as plain text (Sesori's `summary`, or the first non-empty line
   of the details without Markdown marks), then tags: "for <agent>", and "Refining" while the user's
-  refine request waits, and "Updated" while it has the orange dot.
-- Under "Closed", settled To-dos (newest first) show who closed them instead of tags: "Done", "Done · note",
+  refine request waits (only with a bridge that has no With Sesori), and "Updated" while it has the orange dot.
+- Under "Closed", settled To-dos (last settled or finished first) show who closed them instead of tags: "Done", "Done · note",
   "Rejected", "Rejected · note" or "Withdrawn by Sesori · <reason>".
 - A row opens the To-do: a sheet on the phone, a dialog under a pointer, and a page inside the desktop panel's
   Inbox tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link to a file's
@@ -208,7 +212,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   no open count or badge, and offers **Send report to Sesori** and **Don't send** instead of Done, Reject and
   Refine; see `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
-  clears the note, and shows the request with a Refining tag; a failed Refine keeps the note.
+  clears the note, and shows the request and "With Sesori · Refining" without its actions; a failed Refine keeps the note.
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed
   first stays open on how it closed with "This To-do is already closed.", for Done, Reject and Refine alike.
 - An open detail follows the list: it turns read-only when the To-do settles, says "This To-do is no longer in this
@@ -247,8 +251,33 @@ provided" instead of the fields. The key field, on phone and desktop:
   The bridge puts nothing on a list for what it carries out itself (approvals, move pages, MCP sign-ins that
   succeeded, issue reports, notifications), for what Sesori withdrew, or for what settled before the update. A sign-in
   the user rejects does go to its owner.
+- Refine does the same ("The user asked to refine “<title>”"), but keeps work items blocked on the To-do blocked, and
+  goes to the tagged agent as a message too. Completing that item closes the To-do as withdrawn. A request sent before
+  the update and never answered is handed over once, at the bridge's next start.
 - In a profile without a Sesori, an answer with no agent to go to stays handed over, and the bridge adds its work item
   at the next start once there is one. A restart never adds a second item.
+
+#### Giving an item back
+
+- `update_question_page` or `update_todo` on an item With Sesori, after Submit, Reject, Done or Refine, gives it back:
+  it waits again, marked Updated and unread, without the old answers or outcome, and its work item is completed in the
+  same transaction. A page gets a new revision, so answers to the round before are refused as changed.
+- It is refused, changing nothing, until the outcome was told: Sesori read its notice, and the agent the answer was sent
+  to read its message (an agent that left, moved or retired no longer counts). So an update written before the user
+  acted never deletes what they sent. The refusal says who has not been told, where to read the answer, and to change
+  the item after that. A paused agent is told only once it is resumed, so giving back waits until then.
+- That sends the user's phone one notification, under the same priority setting as a new item. An update to an item that
+  already waits sends none.
+- Sesori may do this for every item of its profile. An agent may only for one filed for it, and only while it is With
+  Sesori; the tool texts tell it to go through Sesori for public text and approval of exact wording. Filing, adding
+  questions, dismissing and withdrawing stay Sesori's.
+- Once the owner completed the work item, the page or To-do can't be changed.
+- The 2.0.1 app keeps listing a To-do in refine under its open ones with the Refining tag, though the badge no longer
+  counts it, and can still send Done, Reject or another Refine for it. A page given back there can show twice until its
+  list reloads from the start.
+
+#### Other To-dos
+
 - A notification To-do (an agent's or Sesori's notification to the user, kept in the To-dos) reaches no one when the
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
 - An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command, or a script duty's script

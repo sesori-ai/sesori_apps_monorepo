@@ -10,6 +10,7 @@ import "../../../../services/page_answer_text_builder.dart";
 import "../../../../services/work_link_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/work_tool_arguments.dart";
+import "withdrawn_waiters_text.dart";
 import "work_list_refusal_formatter.dart";
 import "work_tool.dart";
 
@@ -141,7 +142,12 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
           note: optionalToolText(value: args.note),
         );
         final names = [for (final item in completed.items) "“${item.name}”"].join(", ");
-        return "Completed $names.${_told(caller: caller, owner: completed.owner)}";
+        // Only Sesori changes another member's list.
+        final reader = completed.owner.sessionId == caller.sessionId
+            ? completed.owner.role
+            : SesoriAgentRole.orchestrator;
+        return "Completed $names.${_told(caller: caller, owner: completed.owner)}"
+            "${withdrawnWaitersText(waiters: completed.stillWaiting, reader: reader)}";
       case WorkTool.deleteWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
         final deleted = await _work.deleteItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
@@ -236,11 +242,16 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
 
   /// What the user did with [todo], the To-do an item is about.
   String _todoText({required Todo todo}) {
-    final (outcome, note) = switch (todo.state) {
-      TodoDone(:final note) => ("The user did it.", note),
-      TodoCantDo(:final note) => ("The user rejected it: they can't do it. Take it as cancelled.", note),
-      TodoOpen() => ("It waits for the user.", null),
-      TodoWithdrawn() => ("It was withdrawn.", null),
+    final (outcome, note) = switch ((todo.state, todo.question)) {
+      (TodoDone(:final note), _) => ("The user did it.", note),
+      (TodoCantDo(:final note), _) => ("The user rejected it: they can't do it. Take it as cancelled.", note),
+      (TodoOpen(), TodoQuestionOpen(:final text, :final revision)) => (
+        "The user sent it back to refine: change it with update_todo, question_revision $revision, which gives it "
+            "back to them. If they need not do it any more, complete this item, which closes it.",
+        text,
+      ),
+      (TodoOpen(), _) => ("It waits for the user.", null),
+      (TodoWithdrawn(), _) => ("It was withdrawn.", null),
     };
     return [
       "To-do ${_answerText.plainText(text: todo.title)} (id: ${todo.id}): $outcome",

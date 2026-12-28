@@ -128,7 +128,8 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     return [for (final row in rows) _fromRow(row: row)];
   }
 
-  /// [profileId]'s open To-dos, oldest first.
+  /// [profileId]'s open To-dos, those the user sent back to refine included,
+  /// oldest first.
   Future<List<Todo>> open({required String profileId}) async {
     return [for (final row in await _dao.listOpen(profileId: profileId)) _fromRow(row: row)];
   }
@@ -255,7 +256,9 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// Changes the open To-do [id] in place and marks it updated: its title
+  /// Changes the To-do [id] in place while it is open or handed over, and
+  /// marks it updated; a handed-over one waits for the user again. With
+  /// [onlyHandedOver] it refuses one that already does. It sets its title
   /// and summary when [title] and [summary] are given, its details by
   /// [details], and answers its open
   /// question, with [reply] when given. While a question is open the update
@@ -274,13 +277,17 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required String? reply,
     required int? questionRevision,
     required int maxDetailsLength,
+    required bool onlyHandedOver,
   }) {
     return _dao.transaction(() async {
       final row = await _dao.getTodo(id: id);
-      if (row == null || row.status != SesoriTodoStatus.open) {
+      final isOpen = row?.status == SesoriTodoStatus.open;
+      if (row == null || (row.handedOverAt == null && (onlyHandedOver || !isOpen))) {
         return const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen);
       }
-      final openRevision = row.answeredAt == null ? row.questionRevision : null;
+      final unanswered = row.answeredAt == null ? row.questionRevision : null;
+      // Doing or rejecting the To-do overtook the question.
+      final openRevision = isOpen ? unanswered : null;
       if (reply != null && openRevision == null) {
         return const TodoUpdateRefused(reason: TodoUpdateRefusal.noOpenQuestion);
       }
@@ -306,18 +313,23 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         return const TodoUpdateRefused(reason: TodoUpdateRefusal.detailsTooLong);
       }
       final now = _clock.now().millisecondsSinceEpoch;
-      final written = await _dao.updateOpen(
+      final givenBack = row.handedOverAt != null;
+      if (givenBack) await _dao.reopenHandedOver(id: id);
+      final written = await _dao.updateContent(
         id: id,
         title: title,
         details: newDetails,
         summary: summary,
         updatedAt: now,
-        answeredAt: openRevision == null ? null : now,
+        answeredAt: unanswered == null ? null : now,
         reply: reply,
       );
       final updated = written ? await _dao.getTodo(id: id) : null;
       return switch (updated) {
-        final updated? => TodoUpdated(todo: _fromRow(row: updated)),
+        final updated? => TodoUpdated(
+          todo: _fromRow(row: updated),
+          givenBack: givenBack,
+        ),
         null => const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen),
       };
     });
@@ -347,10 +359,18 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// [details] with [text] after it, separated by a blank line.
   static String _appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
 
-  /// Marks the settled To-do [id] as handed to its owner, who has to settle
-  /// it with [settleHandedOver].
+  /// Marks the To-do [id], which the user settled or sent back to refine, as
+  /// handed to its owner, who has to settle it with [settleHandedOver].
   Future<void> handOver({required String id}) =>
       _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
+
+  /// Hands over the To-dos whose open question an earlier bridge handed to no
+  /// one.
+  Future<void> handOverAsked() async {
+    for (final id in await _dao.listAskedNotHandedOver()) {
+      await handOver(id: id);
+    }
+  }
 
   /// Every To-do its owner has not settled yet, in [profileId] or, when it is
   /// null, in every profile.
@@ -359,9 +379,28 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   ];
 
   /// The owner of the To-do [id] settled it with [result], what was done about
-  /// the user's answer. Does nothing when it is not handed over.
-  Future<void> settleHandedOver({required String id, required String result}) =>
-      _dao.settleHandedOver(id: id, result: result);
+  /// the user's answer, which makes it the newest settled one; one only sent
+  /// back to refine is withdrawn. Does nothing when it is not handed over.
+  Future<void> settleHandedOver({required String id, required String result}) => _dao.transaction(() async {
+    final row = await _dao.getTodo(id: id);
+    if (row == null) return;
+    final now = _clock.now().millisecondsSinceEpoch;
+    final (status, withdrawReason, notifiedAt) = switch (row.status) {
+      // Its owner withdrew it, so nobody is told.
+      SesoriTodoStatus.open => (SesoriTodoStatus.withdrawn, result, now),
+      SesoriTodoStatus.done ||
+      SesoriTodoStatus.cantDo ||
+      SesoriTodoStatus.withdrawn => (row.status, row.withdrawReason, row.notifiedAt),
+    };
+    await _dao.settleHandedOver(
+      id: id,
+      status: status,
+      withdrawReason: withdrawReason,
+      notifiedAt: notifiedAt,
+      result: result,
+      settledAt: now,
+    );
+  });
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(

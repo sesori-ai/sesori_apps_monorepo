@@ -130,13 +130,15 @@ final class const TodoDetailsAppended({required final String text}) extends Todo
 /// What [TodoRepository.update] did.
 sealed class const TodoUpdateResult();
 
-final class const TodoUpdated({required final Todo todo}) extends TodoUpdateResult;
+/// [givenBack] is whether it was handed over and waits for the user again.
+final class const TodoUpdated({required final Todo todo, required final bool givenBack}) extends TodoUpdateResult;
 
 final class const TodoUpdateRefused({required final TodoUpdateRefusal reason}) extends TodoUpdateResult;
 
 /// Why [TodoRepository.update] left a To-do as it was.
 enum TodoUpdateRefusal() {
-  /// The To-do is missing or no longer open.
+  /// The To-do is missing, or neither open nor handed over; or it waits for
+  /// the user while only a handed-over one may change.
   notOpen,
 
   /// The details would be longer than allowed.

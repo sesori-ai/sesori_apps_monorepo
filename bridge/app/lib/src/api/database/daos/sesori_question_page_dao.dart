@@ -94,8 +94,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
     final query = selectOnly(sesoriQuestionPagesTable)
       ..addColumns([count])
       ..where(
-        sesoriQuestionPagesTable.profileId.equals(profileId) &
-            sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending),
+        sesoriQuestionPagesTable.profileId.equals(profileId) & _waitsForUser(row: sesoriQuestionPagesTable),
       );
     final row = await query.getSingle();
     final value = row.read(count);
@@ -109,7 +108,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
       ..addColumns([count])
       ..where(
         sesoriQuestionPagesTable.profileId.equals(profileId) &
-            sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending) &
+            _waitsForUser(row: sesoriQuestionPagesTable) &
             sesoriQuestionPagesTable.readAt.isNull() &
             sesoriQuestionPagesTable.snoozedUntil.isNull(),
       );
@@ -136,16 +135,16 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return rows.firstOrNull;
   }
 
-  /// Ends every snooze due at [now] and marks the pending pages among them
-  /// unread. Returns those woken pending rows.
+  /// Ends every snooze due at [now] and marks the pages among them that
+  /// wait for the user unread. Returns those woken rows.
   Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) => transaction(() async {
-    final pending = sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending);
-    // A page settled during its snooze only loses it: it is neither unread nor reminded.
+    final waiting = _waitsForUser(row: sesoriQuestionPagesTable);
+    // A page the user acted on during its snooze only loses it: it is neither unread nor reminded.
     await (update(sesoriQuestionPagesTable)
-          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & pending.not()))
+          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not()))
         .write(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null)));
     return await (update(sesoriQuestionPagesTable)
-          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & pending))
+          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting))
         .writeReturning(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
   });
 
@@ -155,11 +154,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
   Future<bool> replaceUnopenedPage({required String id, required int revision, required PendingPage page}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where(
-        (row) =>
-            row.id.equals(id) &
-            row.status.equalsValue(SesoriQuestionPageStatus.pending) &
-            row.openedAt.isNull() &
-            row.revision.equals(revision),
+        (row) => row.id.equals(id) & _waitsForUser(row: row) & row.openedAt.isNull() & row.revision.equals(revision),
       );
     final written = await statement.write(
       SesoriQuestionPagesTableCompanion(
@@ -177,10 +172,10 @@ class SesoriQuestionPageDao({required AppDatabase database})
     await statement.write(SesoriQuestionPagesTableCompanion(openedAt: Value(openedAt)));
   }
 
-  /// Replaces the content of page [id] while it is pending, opened or not,
-  /// and still at [revision]; stamps [updatedAt] and moves it to the next
-  /// revision. Returns whether it did.
-  Future<bool> replacePendingPage({
+  /// Replaces the content of page [id], opened or not, while it is still at
+  /// [revision]; stamps [updatedAt] and moves it to the next revision. Returns
+  /// whether it did.
+  Future<bool> replacePage({
     required String id,
     required int revision,
     required PendingPage page,
@@ -188,10 +183,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where(
-        (row) =>
-            row.id.equals(id) &
-            row.status.equalsValue(SesoriQuestionPageStatus.pending) &
-            row.revision.equals(revision),
+        (row) => row.id.equals(id) & row.revision.equals(revision),
       );
     final written = await statement.write(
       SesoriQuestionPagesTableCompanion(
@@ -202,6 +194,23 @@ class SesoriQuestionPageDao({required AppDatabase database})
       ),
     );
     return written == 1;
+  }
+
+  /// Makes the page [id], which is handed over, wait for the user again,
+  /// without the answers it had.
+  Future<void> reopenHandedOver({required String id}) async {
+    final statement = update(sesoriQuestionPagesTable)
+      ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
+    await statement.write(
+      const SesoriQuestionPagesTableCompanion(
+        status: Value(SesoriQuestionPageStatus.pending),
+        outcomeJson: Value(null),
+        settledAt: Value(null),
+        notifiedAt: Value(null),
+        handedOverAt: Value(null),
+        snoozedUntil: Value(null),
+      ),
+    );
   }
 
   /// Moves page [id] from pending to answered in one statement, only while
@@ -262,6 +271,9 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return rows.firstOrNull;
   }
 
+  static Expression<bool> _waitsForUser({required $SesoriQuestionPagesTableTable row}) =>
+      row.status.equalsValue(SesoriQuestionPageStatus.pending) & row.handedOverAt.isNull();
+
   static Expression<bool> _unnotified({required $SesoriQuestionPagesTableTable row}) =>
       row.status.equalsValue(SesoriQuestionPageStatus.pending).not() & row.notifiedAt.isNull();
 
@@ -282,10 +294,16 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Stores [result] on the page [id] while it is handed over, which ends
-  /// that.
-  Future<void> settleHandedOver({required String id, required String result}) async {
+  /// that, and moves it to the newest of the settled ones, at [settledAt].
+  Future<void> settleHandedOver({required String id, required String result, required int settledAt}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
-    await statement.write(SesoriQuestionPagesTableCompanion(handedOverAt: const Value(null), result: Value(result)));
+    await statement.write(
+      SesoriQuestionPagesTableCompanion(
+        handedOverAt: const Value(null),
+        result: Value(result),
+        settledAt: Value(settledAt),
+      ),
+    );
   }
 }

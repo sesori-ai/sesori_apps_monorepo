@@ -66,6 +66,10 @@ enum InboxRefusal() {
   /// The To-do is no longer open: done, rejected or withdrawn.
   todoSettled,
 
+  /// An agent tried to change a page or To-do that is not filed for it, or
+  /// that its owner does not have to settle.
+  notHandedToAgent,
+
   /// A reply was given, but no question about the To-do is open: the user
   /// asked none, or it is already answered.
   noTodoQuestion,
@@ -111,6 +115,14 @@ enum InboxRefusal() {
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
   @override
   String toString() => "InboxRefusedException: ${reason.name}";
+}
+
+/// The user's outcome on a page or To-do has not reached [name] yet, so
+/// giving the item back now would delete what the user sent unseen.
+class const InboxOutcomeNotToldException({required final String name, required final bool isCaller})
+    implements Exception {
+  @override
+  String toString() => "InboxOutcomeNotToldException";
 }
 
 /// What filing or extending a question page did.
@@ -220,6 +232,10 @@ class InboxService({
   /// How long filing an MCP sign-in To-do waits for the harness's server list
   /// to name the server; past it, the To-do shows the server's key.
   static const Duration mcpServerNameTimeout = Duration(seconds: 5);
+
+  /// What the work item about a page or To-do completes with when a change
+  /// gives that back to the user.
+  static const String givenBackNote = "Changed it and gave it back to the user.";
 
   /// The id of an action page's one question.
   static const String actionQuestionId = "decision";
@@ -429,16 +445,31 @@ class InboxService({
     throw InboxRefusedException(reason: refusal);
   }
 
-  /// Replaces the content of the calling orchestrator's page [pageId] with
-  /// [draft], even once the user opened it, and marks it updated. Refused
-  /// once the page settled. The user's app keeps its draft answers to the
-  /// questions whose ids survive.
+  /// Replaces the content of the page [pageId] with [draft], even once the
+  /// user opened it, and marks it updated. The user's app keeps its draft
+  /// answers to the questions whose ids survive. A page handed to its owner
+  /// goes back to the user, which completes the work item about it and is
+  /// announced like a new page. Sesori changes its profile's waiting and
+  /// handed-over pages; an agent only one filed for it, while handed over.
   Future<InboxPageWriteResult> updatePage({
     required SesoriToolCaller caller,
     required String pageId,
     required PageDraft draft,
   }) async {
-    final page = await _ownPendingPage(caller: caller, pageId: pageId);
+    final editor = await _caller(caller: caller);
+    final page = await _pages.find(id: pageId);
+    _requireChangeable(
+      editor: editor,
+      profileId: page?.profileId,
+      forAgentId: page?.forAgentId,
+      handedOver: page?.handedOverAt != null,
+      unknown: InboxRefusal.unknownPage,
+    );
+    if (page == null) throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
+    if (page.action != null) throw const InboxRefusedException(reason: InboxRefusal.bridgePage);
+    if (page.state is! QuestionPagePending && page.handedOverAt == null) {
+      throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
+    }
     _requireQuestions(draft: draft);
     final PageComposed composed;
     switch (await _pageDrafts.compose(sessionId: page.page.sessionId, draft: draft)) {
@@ -448,30 +479,64 @@ class InboxService({
         composed = result;
     }
     final QuestionPageReplacement? replacement;
+    final List<SesoriAgent> toTell;
     try {
-      replacement = await _pages.replace(
-        id: pageId,
-        title: draft.title,
-        intro: draft.intro,
-        sections: composed.sections,
+      (replacement, toTell) = await _agents.transaction(
+        action: () async {
+          final current = await _pages.find(id: pageId);
+          if (current != null && current.handedOverAt != null) {
+            final untold = await _pages.unnotified(profileId: current.profileId);
+            await _requireTold(
+              editor: editor,
+              id: pageId,
+              profileId: current.profileId,
+              forAgentId: current.forAgentId,
+              sesoriTold: untold.every((page) => page.page.id != pageId),
+            );
+          }
+          final replacement = await _pages.replace(
+            id: pageId,
+            title: draft.title,
+            intro: draft.intro,
+            sections: composed.sections,
+            onlyHandedOver: editor.role == SesoriAgentRole.agent,
+          );
+          return (
+            replacement,
+            replacement != null && replacement.givenBack
+                ? await _work.completeInboxItem(inboxItemId: pageId, note: givenBackNote, editor: editor)
+                : const <SesoriAgent>[],
+          );
+        },
       );
     } on Object {
       await _pageDrafts.discard(composed: composed);
       rethrow;
     }
     if (replacement == null) {
-      // The user settled the page while its images were copied; the stored
-      // page keeps its own images.
+      // The page settled, or went back to the user, while its images were
+      // copied; the stored page keeps its own images.
       await _pageDrafts.discard(composed: composed);
-      throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
+      throw InboxRefusedException(
+        reason: switch (editor.role) {
+          SesoriAgentRole.orchestrator => InboxRefusal.pageSettled,
+          SesoriAgentRole.agent => InboxRefusal.notHandedToAgent,
+        },
+      );
     }
-    final (page: updated, :replaced) = replacement;
+    final (page: updated, :replaced, :givenBack) = replacement;
     // The new content has its own copies; the content it replaced, read in
     // the same transaction, leaves its copies unused.
     await _pageDrafts.discardStored(sections: replaced);
-    Log.i("Sesori updated question page $pageId");
-    // Count listeners also reload open inboxes, which then show the new content.
-    await _emitCounts(profileId: updated.profileId);
+    Log.i("${editor.name} updated question page $pageId${givenBack ? ", which is the user's again" : ""}");
+    _work.tell(members: toTell);
+    await _changed(
+      givenBack: givenBack,
+      profileId: updated.profileId,
+      priority: updated.priority,
+      itemId: pageId,
+      title: updated.page.title,
+    );
     return InboxPageWritten(page: updated);
   }
 
@@ -717,11 +782,14 @@ class InboxService({
     return await _todos.open(profileId: orchestrator.profileId);
   }
 
-  /// Changes the calling orchestrator's open To-do [todoId] in place: its
+  /// Changes the To-do [todoId] in place: its
   /// [title] and [summary] when given, its details by [details], and answers the user's
   /// open question, which it must name by [questionRevision], with a short
   /// [reply] when given. The user sees it marked updated; no earlier version
-  /// is kept. Refused once the To-do settled, and for an issue report, which
+  /// is kept. A To-do handed to its owner goes back to the user, which
+  /// completes the work item about it and is announced like a new To-do.
+  /// Sesori changes its profile's open and handed-over To-dos; an agent only
+  /// one filed for it, while handed over. Refused for an issue report, which
   /// only the user edits; an agent trying to change its own report hears how
   /// to replace it.
   Future<Todo> updateTodo({
@@ -733,17 +801,27 @@ class InboxService({
     required String? reply,
     required int? questionRevision,
   }) async {
-    final member = await _agents.agentForSession(sessionId: caller.sessionId);
-    if (member != null && member.role == SesoriAgentRole.agent) {
-      final own = await _todos.find(id: todoId);
-      if (own != null &&
-          own.profileId == member.profileId &&
-          own.forAgentId == member.id &&
-          own.kind is TodoIssueReport) {
-        throw const InboxRefusedException(reason: InboxRefusal.agentIssueReport);
-      }
+    final editor = await _caller(caller: caller);
+    final todo = await _todos.find(id: todoId);
+    if (todo != null &&
+        editor.role == SesoriAgentRole.agent &&
+        todo.profileId == editor.profileId &&
+        todo.forAgentId == editor.id &&
+        todo.kind is TodoIssueReport) {
+      throw const InboxRefusedException(reason: InboxRefusal.agentIssueReport);
     }
-    final todo = await _ownOpenTodo(caller: caller, todoId: todoId);
+    _requireChangeable(
+      editor: editor,
+      profileId: todo?.profileId,
+      forAgentId: todo?.forAgentId,
+      handedOver: todo?.handedOverAt != null,
+      unknown: InboxRefusal.unknownTodo,
+    );
+    if (todo == null) throw const InboxRefusedException(reason: InboxRefusal.unknownTodo);
+    if (todo.state is! TodoOpen && todo.handedOverAt == null) {
+      throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
+    }
+    if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
     if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     if (title != null && title.length > maxTodoTitleLength) {
       throw const InboxRefusedException(reason: InboxRefusal.titleTooLong);
@@ -752,20 +830,53 @@ class InboxService({
     if (reply != null && reply.length > maxTodoReplyLength) {
       throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
     }
-    final result = await _todos.update(
-      id: todoId,
-      title: title,
-      details: details,
-      summary: summary,
-      reply: reply,
-      questionRevision: questionRevision,
-      maxDetailsLength: maxTodoDetailsLength,
+    final (result, toTell) = await _agents.transaction(
+      action: () async {
+        final current = await _todos.find(id: todoId);
+        if (current != null && current.handedOverAt != null) {
+          final untold = [
+            ...await _todos.unnotified(profileId: current.profileId),
+            ...await _todos.unnotifiedQuestions(profileId: current.profileId),
+          ];
+          await _requireTold(
+            editor: editor,
+            id: todoId,
+            profileId: current.profileId,
+            forAgentId: current.forAgentId,
+            sesoriTold: untold.every((todo) => todo.id != todoId),
+          );
+        }
+        final result = await _todos.update(
+          id: todoId,
+          title: title,
+          details: details,
+          summary: summary,
+          reply: reply,
+          questionRevision: questionRevision,
+          maxDetailsLength: maxTodoDetailsLength,
+          onlyHandedOver: editor.role == SesoriAgentRole.agent,
+        );
+        return (
+          result,
+          switch (result) {
+            TodoUpdated(givenBack: true) => await _work.completeInboxItem(
+              inboxItemId: todoId,
+              note: givenBackNote,
+              editor: editor,
+            ),
+            TodoUpdated() || TodoUpdateRefused() => const <SesoriAgent>[],
+          },
+        );
+      },
     );
-    final updated = switch (result) {
-      TodoUpdated(:final todo) => todo,
+    final (updated, givenBack) = switch (result) {
+      TodoUpdated(:final todo, :final givenBack) => (todo, givenBack),
       TodoUpdateRefused(:final reason) => throw InboxRefusedException(
         reason: switch (reason) {
-          TodoUpdateRefusal.notOpen => InboxRefusal.todoSettled,
+          TodoUpdateRefusal.notOpen => switch (editor.role) {
+            SesoriAgentRole.orchestrator => InboxRefusal.todoSettled,
+            SesoriAgentRole.agent => InboxRefusal.notHandedToAgent,
+          },
           TodoUpdateRefusal.detailsTooLong => InboxRefusal.detailsTooLong,
           TodoUpdateRefusal.noOpenQuestion => InboxRefusal.noTodoQuestion,
           TodoUpdateRefusal.questionChanged => InboxRefusal.todoQuestionChanged,
@@ -774,9 +885,15 @@ class InboxService({
         },
       ),
     };
-    Log.i("Sesori updated To-do $todoId");
-    // Count listeners also reload open inboxes, which then show the change.
-    await _emitCounts(profileId: updated.profileId);
+    Log.i("${editor.name} updated To-do $todoId${givenBack ? ", which is the user's again" : ""}");
+    _work.tell(members: toTell);
+    await _changed(
+      givenBack: givenBack,
+      profileId: updated.profileId,
+      priority: updated.priority,
+      itemId: todoId,
+      title: updated.title,
+    );
     return updated;
   }
 
@@ -790,9 +907,7 @@ class InboxService({
     required String reason,
   }) async {
     if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
-    final member =
-        await _agents.agentForSession(sessionId: caller.sessionId) ??
-        (throw const InboxRefusedException(reason: InboxRefusal.notSesori));
+    final member = await _caller(caller: caller);
     switch (member.role) {
       case SesoriAgentRole.orchestrator:
         await _ownOpenTodo(caller: caller, todoId: todoId);
@@ -808,10 +923,16 @@ class InboxService({
         }
         if (todo.state is! TodoOpen) throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
     }
-    final withdrawn =
+    final (withdrawn, toTell) = await _agents.transaction(
+      action: () async => (
         await _todos.withdraw(id: todoId, reason: reason) ??
-        (throw const InboxRefusedException(reason: InboxRefusal.todoSettled));
+            (throw const InboxRefusedException(reason: InboxRefusal.todoSettled)),
+        // The user may have sent it back to refine.
+        await _work.completeInboxItem(inboxItemId: todoId, note: reason, editor: member),
+      ),
+    );
     Log.i("${member.name} withdrew To-do $todoId");
+    _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
     return (
       todo: withdrawn,
@@ -824,6 +945,10 @@ class InboxService({
 
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
   /// recently settled ones of each kind, and all it handed over.
+  // COMPATIBILITY 2026-12-28 (v2.0.2): the waiting To-dos include those sent
+  // back to refine, which an app without `handedOverTodos` shows as refining;
+  // later apps take them out by id. Retire once every supported app reads
+  // `handedOverTodos`.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
     final (pending, answered, open, settled, pageCount, todoCount, members, unreadPages, unreadTodos) = await (
       _pages.pending(profileId: profileId, query: null),
@@ -1109,16 +1234,26 @@ class InboxService({
     // there from approving or denying a run it never showed. Retire once
     // every supported app answers approvals through `/todo/approval`.
     if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
-    final (settled, workItem) = await _agents.transaction(
+    final (settled, workItem, toTell) = await _agents.transaction(
       action: () async {
         final settled = await _todos.settle(id: todoId, outcome: trimmed);
-        if (settled == null || !byUser || !_hasOwner(kind: settled.kind)) return (settled, null);
+        if (settled == null) return (null, null, const <SesoriAgent>[]);
+        // An app without the handed-over list still settles a To-do sent back
+        // to refine, which overtakes that request.
+        final toTell = await _work.completeInboxItem(
+          inboxItemId: todoId,
+          note: byUser ? "The user settled it instead." : mcpSignedInNote,
+          editor: null,
+        );
+        if (!byUser || !_hasOwner(kind: settled.kind)) return (settled, null, toTell);
         await _todos.handOver(id: settled.id);
-        return (settled, await _addTodoItem(todo: settled));
+        await _relays.forget(id: settled.id);
+        return (settled, await _addTodoItem(todo: settled), toTell);
       },
     );
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
+    _work.tell(members: toTell);
     await _emitCounts(profileId: settled.profileId);
     // Sesori's answers notices never list a notification, settled or not.
     if (settled.kind is TodoNotification) {
@@ -1173,6 +1308,7 @@ class InboxService({
       if (page == null) return null;
       if (page.action != null) return (page: page, workItem: null);
       await _pages.handOver(id: page.page.id);
+      await _relays.forget(id: page.page.id);
       return (page: page, workItem: await _addPageItem(page: page));
     },
   );
@@ -1203,23 +1339,25 @@ class InboxService({
   /// As [_addPageItem], for [todo].
   Future<WorkItem?> _addTodoItem({required Todo todo}) async {
     final outcome = switch (todo.state) {
-      TodoDone() => "The user did",
-      TodoCantDo() => "The user rejected",
-      TodoOpen() || TodoWithdrawn() => null,
+      TodoDone() => "The user did “${todo.title}”",
+      TodoCantDo() => "The user rejected “${todo.title}”",
+      TodoOpen() => "The user asked to refine “${todo.title}”",
+      TodoWithdrawn() => null,
     };
     if (outcome == null) return null;
     return await _work.addInboxItem(
       inboxItemId: todo.id,
       profileId: todo.profileId,
       forAgentId: todo.forAgentId,
-      name: "$outcome “${todo.title}”",
+      name: outcome,
     );
   }
 
-  /// The user sent the open To-do [todoId] back to Sesori to refine, with
-  /// [question] as their optional message, once trimmed at most
-  /// [maxTodoQuestionLength] characters and possibly empty. It replaces any
-  /// earlier request, and Sesori is told. Null when there is no such To-do.
+  /// The user sent the open To-do [todoId] back to refine, with [question] as
+  /// their optional message, once trimmed at most [maxTodoQuestionLength]
+  /// characters and possibly empty. It replaces any earlier request and hands
+  /// the To-do to its owner, who is told, as is Sesori. It ends no wait on the
+  /// To-do, which comes back. Null when there is no such To-do.
   Future<TodoSettleResult?> askTodo({required String todoId, required String question}) async {
     final trimmed = question.trim();
     if (trimmed.length > maxTodoQuestionLength) {
@@ -1231,11 +1369,24 @@ class InboxService({
     // request on one; an older app still offers Refine there.
     if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
-    final asked = await _todos.ask(id: todoId, question: trimmed);
+    final (asked, workItem) = await _agents.transaction(
+      action: () async {
+        final asked = await _todos.ask(id: todoId, question: trimmed);
+        if (asked == null || !_hasOwner(kind: asked.kind)) return (asked, null);
+        await _todos.handOver(id: todoId);
+        await _relays.forget(id: todoId);
+        return (asked, await _addTodoItem(todo: asked));
+      },
+    );
     if (asked == null) return const TodoSettleAlreadySettled();
     Log.i("The user sent To-do $todoId back to refine");
-    // Count listeners also reload open inboxes, which then show the question.
     await _emitCounts(profileId: asked.profileId);
+    await _relay(
+      id: todoId,
+      profileId: asked.profileId,
+      forAgentId: asked.forAgentId,
+      text: _answerNotices.todoRelay(todo: asked, workItemId: workItem?.id),
+    );
     unawaited(deliverQuestions(profileId: asked.profileId));
     return const TodoSettleAccepted();
   }
@@ -1282,7 +1433,14 @@ class InboxService({
           told = (question: question, key: key);
           final agentId = todo.forAgentId;
           final agent = agentId == null ? null : await _agents.agentById(agentId: agentId);
-          return _answerNotices.question(todo: todo, question: question, agentName: agent?.name);
+          final workItems = await _work.openInboxItems();
+          return _answerNotices.question(
+            todo: todo,
+            question: question,
+            agentName: agent?.name,
+            relayed: (await _relays.relayed(ids: [todoId])).isNotEmpty,
+            workItem: workItems[todoId],
+          );
         },
         onSent: () async {
           if (told case (:final question, key: _)?) {
@@ -1361,7 +1519,8 @@ class InboxService({
 
   /// Delivers the answers that waited across a restart, in every profile,
   /// after adding the work item of each answer nobody could own when the user
-  /// gave it. Decides again each action page no one claimed, and ends the waits on
+  /// gave it, and of each To-do sent back to refine before that handed it
+  /// over. Decides again each action page no one claimed, and ends the waits on
   /// pages and To-dos the user settled before a restart cut the settle short.
   /// Completes once each delivery ends; never throws.
   Future<void> resumePending() async {
@@ -1378,6 +1537,7 @@ class InboxService({
       }
       await _agents.transaction(
         action: () async {
+          await _todos.handOverAsked();
           for (final page in await _pages.handedOver(profileId: null)) {
             await _addPageItem(page: page);
           }
@@ -1474,8 +1634,9 @@ class InboxService({
   }) async {
     if ((forAgentId, text) case (final agentId?, final text?)) {
       try {
-        if (await _messages.relayToAgent(profileId: profileId, agentId: agentId, text: text)) {
-          await _relays.markRelayed(id: id);
+        final messageId = await _messages.relayToAgent(profileId: profileId, agentId: agentId, text: text);
+        if (messageId != null) {
+          await _relays.markRelayed(id: id, messageId: messageId);
           Log.i("Sent the answer on $id to agent $agentId");
         } else {
           Log.i("Agent $agentId left; Sesori relays $id");
@@ -1497,7 +1658,7 @@ class InboxService({
   }) async {
     if (forAgentId == null) return;
     try {
-      if (await _messages.relayToAgent(profileId: profileId, agentId: forAgentId, text: text)) {
+      if (await _messages.relayToAgent(profileId: profileId, agentId: forAgentId, text: text) != null) {
         Log.i("Told agent $forAgentId that $id was filed for it");
       }
     } on Object catch (error, stackTrace) {
@@ -1532,6 +1693,18 @@ class InboxService({
     if (_actionDecisions.isClosed) return;
     _actionDecisions.add(InboxActionDecision(page: page, action: action, decision: decision));
   }
+
+  /// Refreshes open inboxes after a change to an item, and announces one the
+  /// change [givenBack] to the user, once. Any other change stays silent.
+  Future<void> _changed({
+    required bool givenBack,
+    required String profileId,
+    required SesoriInboxPriority priority,
+    required String itemId,
+    required String title,
+  }) => givenBack
+      ? _announce(profileId: profileId, priority: priority, itemId: itemId, title: title)
+      : _emitCounts(profileId: profileId);
 
   Future<void> _announce({
     required String profileId,
@@ -1572,10 +1745,54 @@ class InboxService({
     return InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unreadPages + unreadTodos);
   }
 
+  Future<SesoriAgent> _caller({required SesoriToolCaller caller}) async =>
+      await _agents.agentForSession(sessionId: caller.sessionId) ??
+      (throw const InboxRefusedException(reason: InboxRefusal.notSesori));
+
+  /// Refuses [editor] a change to an item of another profile, as [unknown],
+  /// and an agent one that is not filed for it or not [handedOver].
+  static void _requireChangeable({
+    required SesoriAgent editor,
+    required String? profileId,
+    required String? forAgentId,
+    required bool handedOver,
+    required InboxRefusal unknown,
+  }) {
+    final refusal = switch (editor.role) {
+      SesoriAgentRole.orchestrator => profileId == editor.profileId ? null : unknown,
+      SesoriAgentRole.agent =>
+        profileId == editor.profileId && forAgentId == editor.id && handedOver ? null : InboxRefusal.notHandedToAgent,
+    };
+    if (refusal != null) throw InboxRefusedException(reason: refusal);
+  }
+
+  /// Refuses giving the handed-over item [id] back until the user's outcome
+  /// was told, so none is deleted unseen: to Sesori ([sesoriTold]), and to the
+  /// agent [forAgentId] when it was sent to that agent, unless the agent left
+  /// since. Runs in the transaction that gives the item back.
+  Future<void> _requireTold({
+    required SesoriAgent editor,
+    required String id,
+    required String profileId,
+    required String? forAgentId,
+    required bool sesoriTold,
+  }) async {
+    final messageId = await _relays.messageIdOf(id: id);
+    final members = await _agents.membersOfProfile(profileId: profileId);
+    final agent = members.where((member) => member.id == forAgentId).firstOrNull;
+    final untold = [
+      if (!sesoriTold)
+        InboxOutcomeNotToldException(name: "Sesori", isCaller: editor.role == SesoriAgentRole.orchestrator),
+      if ((agent, messageId) case (final agent?, final messageId?) when await _messages.isWaiting(messageId: messageId))
+        InboxOutcomeNotToldException(name: agent.name, isCaller: agent.id == editor.id),
+    ];
+    // What the caller itself has not heard comes first.
+    final refusal = untold.where((refusal) => refusal.isCaller).firstOrNull ?? untold.firstOrNull;
+    if (refusal != null) throw refusal;
+  }
+
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {
-    final member =
-        await _agents.agentForSession(sessionId: caller.sessionId) ??
-        (throw const InboxRefusedException(reason: InboxRefusal.notSesori));
+    final member = await _caller(caller: caller);
     if (member.role != SesoriAgentRole.orchestrator) {
       throw const InboxRefusedException(reason: InboxRefusal.orchestratorOnly);
     }

@@ -671,16 +671,19 @@ InboxLoaded _loaded({
     for (final page in inbox.pages)
       if (page.state is SesoriInboxPagePending) page,
   ];
+  final handedOverPages = inbox.handedOverPages ?? const <SesoriInboxPage>[];
+  final handedOverTodos = inbox.handedOverTodos ?? const <SesoriInboxTodo>[];
+  // A To-do sent back to refine is still open, but no longer the user's.
+  final handedOverTodoIds = {for (final todo in handedOverTodos) todo.id};
   final openTodos = [
     for (final todo in inbox.todos)
-      if (todo.state is SesoriInboxTodoOpen) todo,
+      if (todo.state is SesoriInboxTodoOpen && !handedOverTodoIds.contains(todo.id)) todo,
   ];
+  final openTodoIds = {for (final todo in openTodos) todo.id};
   final shown = switch (previous) {
     final InboxLoaded loaded => loaded,
     InboxLoading() || InboxLoadFailed() => null,
   };
-  final handedOverPages = inbox.handedOverPages ?? const <SesoriInboxPage>[];
-  final handedOverTodos = inbox.handedOverTodos ?? const <SesoriInboxTodo>[];
   final (answeredPages, olderPages) = _settledAfterReload(
     fresh: [
       for (final page in inbox.pages)
@@ -689,8 +692,7 @@ InboxLoaded _loaded({
     freshOlder: inbox.olderPages,
     shown: shown?.answeredPages,
     shownOlder: shown?.olderPages,
-    shownHandedOver: {for (final page in shown?.handedOverPages ?? const <SesoriInboxPage>[]) page.page.id},
-    handedOver: {for (final page in handedOverPages) page.page.id},
+    waiting: {for (final page in waitingPages) page.page.id},
     idOf: (page) => page.page.id,
     settledAtOf: (page) => _pageSettledAt(state: page.state),
   );
@@ -702,12 +704,10 @@ InboxLoaded _loaded({
     freshOlder: inbox.olderTodos,
     shown: shown?.settledTodos,
     shownOlder: shown?.olderTodos,
-    shownHandedOver: {for (final todo in shown?.handedOverTodos ?? const <SesoriInboxTodo>[]) todo.id},
-    handedOver: {for (final todo in handedOverTodos) todo.id},
+    waiting: openTodoIds,
     idOf: (todo) => todo.id,
     settledAtOf: (todo) => _settledAt(state: todo.state),
   );
-  final openTodoIds = {for (final todo in openTodos) todo.id};
   return InboxLoaded(
     waitingPages: waitingPages
       ..sort((a, b) => byInboxUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
@@ -731,21 +731,18 @@ InboxLoaded _loaded({
 }
 
 /// The [fresh] settled items a reload brought, with the older ones the list
-/// had [shown] kept below them, and where the list continues. Closed items
-/// never change, so what was shown stays true; a reload only adds newly
-/// settled items on top. A list that reached further back than [fresh] keeps
+/// had [shown] kept below them, and where the list continues. An item Sesori
+/// finished moves to the top, so [fresh] has it, and one given back to the
+/// user is [waiting] again and leaves; the others never change. A list that reached further back than [fresh] keeps
 /// its own [shownOlder], which marks where its oldest item ends. A [fresh]
-/// slice that shares no item with [shown] and continues elsewhere leaves a
-/// gap between them, so the list starts over from [fresh]. So it does when an
-/// item closed, leaving [shownHandedOver] for good, too old for [fresh] to
-/// say how.
+/// slice that shares no unmoved item with [shown] and continues elsewhere leaves a
+/// gap between them, so the list starts over from [fresh].
 (List<T>, InboxOlder) _settledAfterReload<T>({
   required List<T> fresh,
   required String? freshOlder,
   required List<T>? shown,
   required InboxOlder? shownOlder,
-  required Set<String> shownHandedOver,
-  required Set<String> handedOver,
+  required Set<String> waiting,
   required String Function(T item) idOf,
   required int? Function(T item) settledAtOf,
 }) {
@@ -754,13 +751,13 @@ InboxLoaded _loaded({
   }
   // A slice still loading from the same cursor follows on from either list.
   final sameCursor = _cursorOf(older: shownOlder) == freshOlder;
-  final shownIds = {for (final item in shown) idOf(item)};
-  final freshIds = {for (final item in fresh) idOf(item)};
-  final closedUnseen = shownHandedOver.difference(handedOver).difference(freshIds).isNotEmpty;
-  if (!sameCursor && (closedUnseen || freshIds.intersection(shownIds).isEmpty)) {
+  // One that moved to the top since says nothing about what lies between.
+  final shownPlaces = {for (final item in shown) (idOf(item), settledAtOf(item))};
+  if (!sameCursor && !fresh.any((item) => shownPlaces.contains((idOf(item), settledAtOf(item))))) {
     return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
   }
-  final merged = _newestFirst(items: [...fresh, ...shown], idOf: idOf, settledAtOf: settledAtOf);
+  final kept = shown.where((item) => !waiting.contains(idOf(item)));
+  final merged = _newestFirst(items: [...fresh, ...kept], idOf: idOf, settledAtOf: settledAtOf);
   final keepsShownOlder = merged.length > fresh.length || sameCursor;
   return (merged, keepsShownOlder ? shownOlder : InboxOlder.of(cursor: freshOlder));
 }

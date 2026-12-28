@@ -61,7 +61,8 @@ enum InboxTool({
         "List the question pages in your profile. By default the ones waiting for the user, oldest first, with "
         "whether the user has opened each. With status settled or all, also the pages the user answered or "
         "rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen "
-        "options, text answers and notes. Before asking the user something, search their earlier answers with "
+        "options, text answers and notes; the time of a finished page is when the work after it ended, not when the "
+        "user answered. Before asking the user something, search their earlier answers with "
         "status all and a query so you don't ask a decision they already made. Sesori only.",
     inputSchema: {
       "type": "object",
@@ -106,9 +107,13 @@ enum InboxTool({
     description:
         "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it "
         "when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft "
-        "answer to it, and give a question whose meaning changed a new id. Refused once the page is answered, "
-        "rejected or withdrawn. Same sections, limits and writing as file_question_page. Find ids with "
-        "list_question_pages. Sesori only.",
+        "answer to it, and give a question whose meaning changed a new id. It also changes a page the user answered "
+        "or rejected, until its work item is completed: that gives the page back to the user, marked updated, and "
+        "completes the work item. That is refused until Sesori, and the agent it is for, were told what the user did. "
+        "Then list only what is still to ask, under new ids, since the answers they gave "
+        "are gone from it. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
+        "limits and writing as file_question_page. Find ids with list_question_pages. An agent changes only a page "
+        "filed for it, and only to give it back like this; $_wordingRule",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -184,7 +189,8 @@ enum InboxTool({
     wireName: "list_todos",
     readOnly: true,
     description:
-        "List the To-dos waiting for the user, oldest first, with their ids and any refine request the user sent. "
+        "List the To-dos waiting for the user or sent back by them to refine, oldest first, with their ids and any "
+        "refine request. "
         "Sesori only.",
     inputSchema: {"type": "object", "properties": {}, "additionalProperties": false},
   ),
@@ -199,8 +205,11 @@ enum InboxTool({
         "short `reply` line. While a refine request is "
         "open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is "
         "refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier "
-        "version is kept. Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori "
-        "only.",
+        "version is kept. Changing a To-do the user sent back, did or rejected, until its work item is completed, "
+        "gives it back to the user and completes the work item. That is refused until Sesori, and the agent it is for, "
+        "were told what the user did. Refused otherwise once the To-do is done, rejected "
+        "or withdrawn. Find ids with list_todos. An agent changes only a To-do filed for it, and only to give it "
+        "back like this; $_wordingRule",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -362,6 +371,10 @@ enum InboxTool({
   SesoriToolDefinition get definition =>
       SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
 }
+
+/// The bridge can't tell which items these are, so the tools say it.
+const String _wordingRule =
+    "ask Sesori with message_sesori to change one that holds public text or asks for approval of exact wording.";
 
 const Map<String, Object?> _detailsSchema = {
   "type": "string",
