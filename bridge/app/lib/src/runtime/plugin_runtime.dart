@@ -271,6 +271,7 @@ class PluginRuntime({
       PublishSubject<SourcedPluginProvisionProgress>();
   bool _shuttingDown = false;
   Future<void>? _shutdownStartedPluginsFuture;
+  Future<void>? _shutdownInterrupts;
   Future<void>? _disposeFuture;
   final Set<_RuntimeMutation> _runtimeMutations = <_RuntimeMutation>{};
   final Set<StartAbortController> _authenticationAbortControllers = <StartAbortController>{};
@@ -1563,15 +1564,19 @@ class PluginRuntime({
   ///
   /// Unlike the forced-stop path ([_interruptActiveWork]) there is no barrier
   /// drain of pre-fence operations first (interrupting them is the point) and
-  /// no terminal handoff afterwards; cancellation events the plugins emit
-  /// reach the concurrently tearing-down session only on a best-effort basis.
-  /// Never throws; isolates and logs per-plugin failures.
+  /// no terminal handoff afterwards; the concurrently tearing-down session
+  /// waits for [shutdownInterruptsSettled] to store what the cut-off turns had
+  /// written. Never throws; isolates and logs per-plugin failures.
   Future<void> interruptActiveWorkForShutdown() {
-    return Future.wait([
+    return _shutdownInterrupts ??= Future.wait([
       for (final slot in _slots.values)
         if (slot.plugin case final plugin?) _interruptPluginForShutdown(slot: slot, plugin: plugin),
     ]);
   }
+
+  /// Completes once the shutdown's interrupts ended, at once when none were
+  /// sent. Never throws.
+  Future<void> get shutdownInterruptsSettled => _shutdownInterrupts ?? Future<void>.value();
 
   Future<void> _interruptPluginForShutdown({
     required _PluginRuntimeSlot slot,

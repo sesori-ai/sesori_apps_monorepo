@@ -1396,6 +1396,33 @@ void main() {
     expect(seenBudget, const Duration(seconds: 1));
   });
 
+  test("the shutdown's interrupts settle once every plugin ended its work", () async {
+    final api = _FakeApi();
+    late _FakePlugin plugin;
+    final factory = _FakeGenerationFactory(
+      startGate: Future<void>.value(),
+      pluginFactory: (_) => plugin = _FakePlugin(api: api),
+    );
+    final runtime = _runtime(factory: factory);
+    addTearDown(runtime.dispose);
+    await runtime.start(pluginId: "one");
+    // None were sent yet, so there is nothing to wait for.
+    await runtime.shutdownInterruptsSettled;
+    final quiesced = Completer<Set<String>>();
+    plugin.interruptActiveWorkHandler = (_) => quiesced.future;
+    var settled = false;
+
+    final interrupts = runtime.interruptActiveWorkForShutdown();
+    unawaited(runtime.shutdownInterruptsSettled.then((_) => settled = true));
+    await pumpEventQueue();
+    expect(settled, isFalse);
+
+    quiesced.complete(const {});
+    await interrupts;
+    await pumpEventQueue();
+    expect(settled, isTrue);
+  });
+
   test("shutdown interrupt isolates a failing plugin and never throws", () async {
     final api = _FakeApi();
     late _FakePlugin plugin;

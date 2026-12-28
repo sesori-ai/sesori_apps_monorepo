@@ -95,6 +95,12 @@ class TestPluginRuntime({
   bool eventGenerationCurrent = true;
   int currentGeneration = 1;
 
+  /// When the interrupts of a bridge shutdown end.
+  Future<void> shutdownInterrupts = Future<void>.value();
+
+  @override
+  Future<void> get shutdownInterruptsSettled => shutdownInterrupts;
+
   @override
   /// Mirrors production, where this reports only routable plugins — so a
   /// stopped one must not appear here, or a test could pass while the real

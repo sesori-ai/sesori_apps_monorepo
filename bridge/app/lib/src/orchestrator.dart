@@ -2614,6 +2614,7 @@ class OrchestratorSession._({
   }
 
   Future<void> _teardown() async {
+    _pluginEventListener.passOnlyMessageContent();
     _routedRequestDispatcher.beginShutdown();
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
@@ -2643,7 +2644,6 @@ class OrchestratorSession._({
     await Future.wait([
       attempt(_subscriptions.cancel),
       attempt(_mcpAuthenticationService.dispose),
-      attempt(_pluginEventListener.dispose),
       attempt(_sessionContinuationListener.dispose),
       attempt(_scheduledTaskTimer.dispose),
       attempt(_sessionWakeUpTimer.dispose),
@@ -2651,7 +2651,6 @@ class OrchestratorSession._({
       attempt(_lowDiskSpaceTimer.dispose),
       attempt(_sessionBindingCommitListener.dispose),
       attempt(_harnessAccountsListener.dispose),
-      attempt(_chatHistoryListener.dispose),
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
@@ -2698,6 +2697,12 @@ class OrchestratorSession._({
     );
     await attempt(_sessionCreationService.drain);
     Log.v("[shutdown] late session titles drained (+${teardownSw.elapsedMilliseconds}ms)");
+    // A harness finishes the message it was writing when the shutdown
+    // interrupts its turn. That text is stored nowhere else, so plugin events
+    // are heard until the interrupts are through.
+    await attempt(() => _pluginRuntime.shutdownInterruptsSettled);
+    await attempt(_pluginEventListener.dispose);
+    Log.v("[shutdown] interrupted turns stored (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(() => Future.wait(_pluginEventProcessingTails.values));
     _sessionOperationDispatcher.beginShutdown();
     await attempt(_sessionOperationDispatcher.dispose);
@@ -2707,6 +2712,8 @@ class OrchestratorSession._({
     await attempt(_sessionMutationDispatcher.dispose);
     await attempt(_sessionMutationListener.dispose);
     await attempt(_sessionEventDispatcher.dispose);
+    // After the dispatcher, whose last events it stores.
+    await attempt(_chatHistoryListener.dispose);
     await attempt(() async {
       await Future.wait(_pluginEventProcessingTails.values);
       // After the tails, because a processed event may have just dispatched

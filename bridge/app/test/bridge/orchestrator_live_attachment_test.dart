@@ -287,6 +287,28 @@ void main() {
     expect(rows.map((row) => row.partId), equals(["p_after"]));
   });
 
+  test("the text of a turn the shutdown interrupts is stored", () async {
+    final harness = await _LiveAttachmentHarness.create();
+    addTearDown(harness.close);
+    final pluginRuntime = runtimeForLifecycleService(service: harness.lifecycleService) as TestPluginRuntime;
+    final interrupted = Completer<void>();
+    pluginRuntime.shutdownInterrupts = interrupted.future;
+
+    unawaited(harness.composition.session.cancel());
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    harness.plugin.emitEvent(
+      BridgeSseMessagePartUpdated(
+        part: _pluginPart(id: "p_cut_off", text: "The first half"),
+      ),
+    );
+    interrupted.complete();
+    await harness.stopped;
+
+    final rows = await harness.chatHistory.database.chatHistoryDao.getParts(sessionId: _sessionId, messageIds: null);
+    expect(rows.map((row) => row.partId), ["p_cut_off"]);
+    expect(rows.single.partJson, contains("The first half"));
+  });
+
   test("a stale generation stops the part before capture and delivery", () async {
     final harness = await _LiveAttachmentHarness.create();
     addTearDown(harness.close);

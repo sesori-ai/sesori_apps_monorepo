@@ -1675,6 +1675,46 @@ void main() {
       return (accountPlugin, client);
     }
 
+    test("a shutdown mid-reply hands over the streamed text without a stopped row", () async {
+      final (accountPlugin, client) = await turnOnAccount();
+      for (final delta in ["The first ", "paragraph"]) {
+        client.notificationController.add(
+          CodexServerNotification(
+            method: "item/agentMessage/delta",
+            params: {"threadId": "t-account", "turnId": "u-account", "itemId": "i-partial", "delta": delta},
+          ),
+        );
+      }
+      await pumpEventQueue();
+      final events = <BridgeSseEvent>[];
+      final subscription = accountPlugin.events.listen(events.add);
+
+      final interruption = accountPlugin.interruptActiveWork(budget: const Duration(seconds: 2));
+      await pumpEventQueue();
+      client.notificationController.add(
+        const CodexServerNotification(
+          method: "turn/completed",
+          params: {
+            "threadId": "t-account",
+            "turn": {"id": "u-account", "status": "interrupted"},
+          },
+        ),
+      );
+      await interruption;
+      await pumpEventQueue();
+      await subscription.cancel();
+
+      expect(
+        events.whereType<BridgeSseMessagePartUpdated>().map((event) => event.part),
+        [
+          isA<PluginMessagePartText>()
+              .having((part) => part.messageID, "messageID", "i-partial")
+              .having((part) => part.text, "text", "The first paragraph"),
+        ],
+      );
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+    });
+
     test(
       "removing an account mid-reply keeps the streamed text before the account-removed row",
       () async {
