@@ -166,6 +166,8 @@ Run the `Submit Release` workflow (`submit-release.yml`) with the build number t
 - `publish_bridge` ticked (default): the release goes live as soon as its files are verified — bridge auto-update reaches all users right away — and npm follows.
 - `publish_bridge` unticked: the release is created as a pre-release, invisible to the auto-updater until you promote it in the GitHub UI. Then publish npm by hand (below).
 
+Enter the newest build. Google Play only promotes a build that is still on a track, and each internal build replaces the one before it. After the approval, `Check the stores have the build` stops the run when the build is gone from every track. Nothing has been submitted then; start again with the newest build. The check can't see everything: Google's API doesn't tell when Play Console waits for a form, such as an updated trader status, so open Play Console once before a release.
+
 If one store fails, the tag, the GitHub release, npm and the computer updates wait. Fix the cause and use **Re-run failed jobs** (within 30 days). A run refuses to send or publish a version older than the newest live release.
 
 macOS desktop packages rebuild that same source with the stable channel and attach after the
