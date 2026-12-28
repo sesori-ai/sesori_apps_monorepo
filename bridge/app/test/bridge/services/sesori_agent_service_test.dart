@@ -4134,6 +4134,28 @@ void main() {
       );
     });
 
+    test("a note without a pick decides nothing and leaves the page waiting", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      notices.delivered.clear();
+
+      expect(
+        await inbox.submitPage(
+          pageId: page.page.id,
+          revision: page.revision,
+          answers: const [
+            PageAnswer(questionId: InboxService.actionQuestionId, value: null, note: "Yes, go ahead"),
+          ],
+          note: null,
+        ),
+        const PageSubmitInvalid(questionIds: [InboxService.actionQuestionId]),
+      );
+      await pumpEventQueue();
+
+      expect((await pages.pending(profileId: profileA, query: null)).single.page.id, page.page.id);
+      expect(notices.delivered, isEmpty);
+    });
+
     test("a rejection moves nothing and tells Sesori", () async {
       final seo = await createAgent(name: "SEO");
 

@@ -162,6 +162,20 @@ void main() {
       expect(lines.join("\n"), isNot(contains("section body")));
     });
 
+    test("a note without a pick says no option was picked, except on a text question", () {
+      final lines = _text.answerLines(
+        page: _page(questions: [_database, _name]),
+        answers: const [
+          PageAnswer(questionId: "db", value: null, note: "Which is faster?"),
+          PageAnswer(questionId: "name", value: null, note: "You choose"),
+        ],
+        note: null,
+      );
+
+      expect(lines, contains("- db “Database”: no option picked; note: “Which is faster?”"));
+      expect(lines, contains("- name “Name”: no answer; note: “You choose”"));
+    });
+
     test("the cut never splits an emoji", () {
       final question = _question(
         id: "q",

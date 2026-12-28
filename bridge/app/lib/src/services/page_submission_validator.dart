@@ -2,8 +2,11 @@ import "package:sesori_shared/sesori_shared.dart";
 
 /// Whether a submit must answer every required question of its page.
 enum RequiredAnswers() {
-  /// An agent's page waits for them.
+  /// An agent's page waits for them; a note alone answers.
   enforced,
+
+  /// A page the bridge acts on needs a value: a note alone decides nothing.
+  enforcedWithValue,
 
   /// A question page in the inbox takes what the user answered so far.
   optional,
@@ -14,7 +17,7 @@ class const PageSubmissionValidator() {
   /// The questions [answers] can't settle [page] with, in page order, then
   /// any ids the page doesn't have: an answer of another kind than its
   /// question, an option of another question, a question answered twice, and,
-  /// when [required] is enforced, a required question left unanswered. Option
+  /// unless [required] is optional, a required question left unanswered. Option
   /// ids are unique only within their question, so each is checked against
   /// its own.
   List<String> invalidQuestionIds({
@@ -35,10 +38,14 @@ class const PageSubmissionValidator() {
       }
       byQuestion[answer.questionId] = answer;
     }
-    if (required == RequiredAnswers.enforced) {
-      for (final question in questions.values) {
-        if (question.isRequired && !_answers(answer: byQuestion[question.id])) invalid.add(question.id);
-      }
+    for (final question in questions.values.where((question) => question.isRequired)) {
+      final answer = byQuestion[question.id];
+      final answered = switch (required) {
+        RequiredAnswers.enforced => _hasNote(answer: answer) || _hasValue(answer: answer),
+        RequiredAnswers.enforcedWithValue => _hasValue(answer: answer),
+        RequiredAnswers.optional => true,
+      };
+      if (!answered) invalid.add(question.id);
     }
     return [
       for (final id in questions.keys)
@@ -69,9 +76,11 @@ class const PageSubmissionValidator() {
     };
   }
 
-  /// Whether [answer] answers its question; a note alone or blank text
-  /// doesn't. [_fits] already refused an empty secret.
-  bool _answers({required PageAnswer? answer}) => switch (answer?.value) {
+  bool _hasNote({required PageAnswer? answer}) => answer?.note?.trim().isNotEmpty ?? false;
+
+  /// Whether [answer] has a pick, a secret or text that isn't blank. [_fits]
+  /// already refused an empty secret.
+  bool _hasValue({required PageAnswer? answer}) => switch (answer?.value) {
     null || PageAnswerUnknown() => false,
     PageChoiceAnswer() => true,
     PageChoicesAnswer(:final optionIds) => optionIds.isNotEmpty,

@@ -276,11 +276,19 @@ void main() {
       expect(await send(submission(requestId: page.id)), const PageSubmitResult.alreadySettled());
     });
 
+    test("a note alone answers a required question and reaches the session", () async {
+      final page = await addPage();
+      const answers = [PageAnswer(questionId: "palette", value: null, note: "What is warm?")];
+
+      expect(await send(submission(requestId: page.id, answers: answers)), const PageSubmitResult.accepted());
+      expect(notices.delivered.single.notice.guidance, contains("no option picked; note: “What is warm?”"));
+    });
+
     group("refuses invalid answers, naming the questions, and leaves the page pending", () {
       final cases = <String, (List<PageAnswer>, List<String>)>{
         "a required question unanswered": (const [], ["palette"]),
-        "a required question with only a note": (
-          const [PageAnswer(questionId: "palette", value: null, note: "Not sure")],
+        "a required question with only a blank note": (
+          const [PageAnswer(questionId: "palette", value: null, note: " \n ")],
           ["palette"],
         ),
         "an option of another question": (

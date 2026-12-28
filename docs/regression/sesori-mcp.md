@@ -915,8 +915,8 @@ own, because there a session given one breaks the profile's own servers
   again unless the user asks.
 - `POST /page/submit` settles a page with the user's answers. It is refused with 409 for an archived session and
   answers 404 for an unknown id or another session's page. The first submit wins: a page already answered or closed
-  answers `alreadySettled`. Answers that leave a required question unanswered (a note alone doesn't answer), name an
-  option outside their own question (option ids are unique only within it), carry a value of another kind than the
+  answers `alreadySettled`. Answers that leave a required question unanswered (text in its note alone answers it),
+  name an option outside their own question (option ids are unique only within it), carry a value of another kind than the
   question, name an unknown question or answer one twice answer `invalid` naming those questions, and the page stays
   pending. An accepted submit tells the root session "You answered “Title”."; the guidance lists one line per question
   with its id and title, the chosen option ids and labels or the text answer and its note, then the "Anything else"

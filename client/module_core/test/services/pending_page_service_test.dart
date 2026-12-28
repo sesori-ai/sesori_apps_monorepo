@@ -106,10 +106,19 @@ void main() {
     await expectLater(service.lookup(requestId: page.id, sessionId: "root"), throwsA(isA<ApiError>()));
   });
 
-  test("required questions answered by a note alone or not at all refuse locally", () async {
-    final draft = PageDraft.empty
-        .withQuestionNote(questionId: "plan", note: "Not sure")
-        .withChoices(questionId: "extras", optionIds: ["x"]);
+  test("a note alone answers its question, a blank one doesn't", () {
+    String ids(String note) => PageDraft.empty
+        .withQuestionNote(questionId: "plan", note: note)
+        .withQuestionNote(questionId: "extras", note: note)
+        .unansweredIn(page: page)
+        .map((q) => q.id)
+        .join(",");
+    expect(ids("What does B cost?"), "why");
+    expect(ids(" \n "), "plan,extras,why");
+  });
+
+  test("required questions left unanswered refuse locally", () async {
+    final draft = PageDraft.empty.withChoices(questionId: "extras", optionIds: ["x"]);
     expect(service.unansweredRequired(page: page, draft: draft), ["plan", "why"]);
 
     expect(await service.submit(page: page, draft: draft), const PageSubmitInvalid(questionIds: ["plan", "why"]));

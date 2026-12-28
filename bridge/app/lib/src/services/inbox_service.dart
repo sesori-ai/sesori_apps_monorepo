@@ -999,8 +999,8 @@ class InboxService({
     final invalid = _validator.invalidQuestionIds(
       page: page.page,
       answers: answers,
-      // An action runs only on an answer.
-      required: page.action == null ? RequiredAnswers.optional : RequiredAnswers.enforced,
+      // An action runs only on a picked option.
+      required: page.action == null ? RequiredAnswers.optional : RequiredAnswers.enforcedWithValue,
     );
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
     // Secrets leave the answers before they are stored or told: only

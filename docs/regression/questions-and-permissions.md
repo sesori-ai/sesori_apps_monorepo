@@ -373,7 +373,8 @@ for a sub-agent's page.
   shows and hides it at once. A fixed header holds the title, "From <harness ·
   session>", Close and a Page actions menu with Reject page. The intro and the
   sections scroll below it. A sticky bar shows a "<n> left" pill beside Submit,
-  counting unanswered required and optional questions, which cross-fades to a
+  counting unanswered required and optional questions (a question whose note
+  has text is answered, even with no option picked), which cross-fades to a
   check mark ("All answered" to screen readers) once none is left, at once
   under reduced motion; a change in the pill never moves Submit. A page with
   no questions offers Done and no pill. The bar keeps one height in every
@@ -411,11 +412,13 @@ for a sub-agent's page.
   in the same box: a crossed-out photo icon that screen readers announce as
   "Image unavailable". Tapping a loaded image opens it in
   the chat's image viewer. Option images sit under the option's description.
-- Submit with a required question unanswered (a note alone doesn't answer it)
+- Submit with a required question unanswered (text in its note alone answers it)
   is refused in the app without asking the bridge. The page scrolls to the first
   flagged question, which says "Answer this question to submit.", and the bar
   says "1 question needs your attention". Answers the bridge refuses as invalid
-  say "This answer wasn't accepted. Check it and submit again." While Submit is
+  say "This answer wasn't accepted. Check it and submit again.", or "Pick an
+  option to submit. Your note is kept." when only a note was sent and the page
+  needs a pick. While Submit is
   in flight its button spins and the controls are disabled. The moment the
   bridge accepts it the page slides down as it was, with nothing on it folding
   or changing, and the needs-you card does not come back while it leaves. The

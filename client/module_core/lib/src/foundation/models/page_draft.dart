@@ -14,8 +14,8 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   bool get hasInput => answers.isNotEmpty || note != null;
 
   /// The questions of [page] this draft leaves unanswered, required or
-  /// optional, in page order. A question of a kind this app doesn't know can't
-  /// be answered here, so it never counts.
+  /// optional, in page order. A note alone answers its question. A question of
+  /// a kind this app doesn't know can't be answered here, so it never counts.
   List<PageQuestion> unansweredIn({required PendingPage page}) => [
     for (final question in page.sections.expand((section) => section.questions))
       if (isAnswerable(kind: question.kind) && !_isAnswered(question: question, answer: answers[question.id])) question,
@@ -109,6 +109,7 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   }
 
   static bool _isAnswered({required PageQuestion question, required PageAnswer? answer}) =>
+      answer?.note != null ||
       switch ((question.kind, answer?.value)) {
         (PageSingleChoice(), PageChoiceAnswer()) ||
         (PageTextInput(), PageTextAnswer()) ||

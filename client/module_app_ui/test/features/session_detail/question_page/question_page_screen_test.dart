@@ -787,6 +787,19 @@ void main() {
     });
   }
 
+  testWidgets("a note the bridge refused without a pick is kept and asks for one", (tester) async {
+    PageEditing editing({required PageFeedback feedback}) => PageEditing(
+      page: _questionsPage,
+      draft: PageDraft.empty.withQuestionNote(questionId: "plan", note: "Yes, go ahead"),
+      feedback: feedback,
+    );
+    await pumpScreen(tester, state: editing(feedback: const PageFeedbackNone()));
+    await emit(tester, editing(feedback: PageFeedbackInvalid(questionIds: const ["plan"])));
+
+    expect(find.text("Pick an option to submit. Your note is kept."), findsOneWidget);
+    expect(find.text("Yes, go ahead"), findsOneWidget);
+  });
+
   testWidgets("a drag selects a read-only page's note", (tester) async {
     await pumpScreen(
       tester,

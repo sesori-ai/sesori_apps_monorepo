@@ -93,7 +93,9 @@ class const PageAnswerTextBuilder() {
 
   /// `- id “Title”: answer; note: …`, on one line.
   String _answerLine({required PageQuestion question, required PageAnswer? answer}) {
+    final note = answer?.note;
     final value = switch ((question.kind, answer?.value)) {
+      (PageSingleChoice() || PageMultipleChoice(), null) when note != null => "no option picked",
       (_, null) => "no answer",
       (PageSingleChoice(:final options), PageChoiceAnswer(:final optionId)) => _option(
         options: options,
@@ -124,7 +126,6 @@ class const PageAnswerTextBuilder() {
       ) =>
         "no answer",
     };
-    final note = answer?.note;
     return "- ${question.id} ${plainText(text: question.title)}: $value"
         "${note == null ? "" : "; note: ${userText(text: note)}"}";
   }

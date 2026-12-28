@@ -27,6 +27,9 @@ enum QuestionPageIssue() {
   /// A required question has no answer.
   needsAnswer,
 
+  /// The bridge needs an option picked, and the question has only a note.
+  needsPick,
+
   /// The bridge refused the answer it was given.
   refused,
 }
@@ -244,6 +247,7 @@ class const QuestionPageQuestion({
                         child: Text(
                           switch (issue) {
                             QuestionPageIssue.needsAnswer => loc.questionPageNeedsAnswer,
+                            QuestionPageIssue.needsPick => loc.questionPageNeedsPick,
                             QuestionPageIssue.refused => loc.questionPageAnswerRefused,
                           },
                           key: Key("question-page-issue-${question.id}"),
