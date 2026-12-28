@@ -14,6 +14,8 @@ mixin _$SesoriAgentDaoMixin on DatabaseAccessor<AppDatabase> {
   $SesoriToolSessionRecordsTableTable get sesoriToolSessionRecordsTable =>
       attachedDatabase.sesoriToolSessionRecordsTable;
   $AgentPagesTableTable get agentPagesTable => attachedDatabase.agentPagesTable;
+  $AddedMcpServersTableTable get addedMcpServersTable => attachedDatabase.addedMcpServersTable;
+  $AddedMcpServerAgentsTableTable get addedMcpServerAgentsTable => attachedDatabase.addedMcpServerAgentsTable;
   SesoriAgentDaoManager get managers => SesoriAgentDaoManager(this);
 }
 
@@ -53,4 +55,13 @@ class SesoriAgentDaoManager {
     _db.attachedDatabase,
     _db.agentPagesTable,
   );
+  $$AddedMcpServersTableTableTableManager get addedMcpServersTable => $$AddedMcpServersTableTableTableManager(
+    _db.attachedDatabase,
+    _db.addedMcpServersTable,
+  );
+  $$AddedMcpServerAgentsTableTableTableManager get addedMcpServerAgentsTable =>
+      $$AddedMcpServerAgentsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.addedMcpServerAgentsTable,
+      );
 }

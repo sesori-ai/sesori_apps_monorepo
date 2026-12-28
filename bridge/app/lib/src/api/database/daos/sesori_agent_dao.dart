@@ -2,6 +2,7 @@ import "package:drift/drift.dart";
 import "package:sesori_shared/sesori_shared.dart" show PendingPage;
 
 import "../database.dart";
+import "../tables/added_mcp_server_agents_table.dart";
 import "../tables/agent_pages_table.dart";
 import "../tables/sesori_agents_table.dart";
 import "../tables/sesori_tool_session_records_table.dart";
@@ -9,7 +10,15 @@ import "../tables/session_wake_ups_table.dart";
 
 part "sesori_agent_dao.g.dart";
 
-@DriftAccessor(tables: [SesoriAgentsTable, SessionWakeUpsTable, SesoriToolSessionRecordsTable, AgentPagesTable])
+@DriftAccessor(
+  tables: [
+    SesoriAgentsTable,
+    SessionWakeUpsTable,
+    SesoriToolSessionRecordsTable,
+    AgentPagesTable,
+    AddedMcpServerAgentsTable,
+  ],
+)
 class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<AppDatabase> with _$SesoriAgentDaoMixin {
   this : super(database);
 
@@ -54,11 +63,17 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   }
 
   /// Retires the agent [id] at [retiredAt], UTC milliseconds. An opening
-  /// notice it still waited for is never sent.
-  Future<void> retire({required String id, required int retiredAt}) async {
+  /// notice it still waited for is never sent, and no added MCP server lists
+  /// it any more.
+  Future<void> retire({required String id, required int retiredAt}) => transaction(() async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
       SesoriAgentsTableCompanion(retiredAt: Value(retiredAt), pendingOpeningNotice: const Value(null)),
     );
+    await _leaveAddedMcpServers(id: id);
+  });
+
+  Future<void> _leaveAddedMcpServers({required String id}) async {
+    await (delete(addedMcpServerAgentsTable)..where((row) => row.agentId.equals(id))).go();
   }
 
   /// Moves the agent [id] from session [from] to session [to] on [pluginId],
@@ -110,12 +125,14 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     agentPagesTable,
   )..where((row) => row.sessionId.equals(rootSessionId) | row.rootSessionId.equals(rootSessionId))).get();
 
-  /// Moves the agent [id] to the profile [profileId].
-  Future<void> updateProfile({required String id, required String profileId}) async {
+  /// Moves the agent [id] to the profile [profileId], off the lists of the
+  /// old one's added MCP servers.
+  Future<void> updateProfile({required String id, required String profileId}) => transaction(() async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
       SesoriAgentsTableCompanion(profileId: Value(profileId)),
     );
-  }
+    await _leaveAddedMcpServers(id: id);
+  });
 
   /// Sets the name and label of the agent [id]; a null one keeps its value.
   Future<void> updateNameAndLabel({required String id, required String? name, required String? label}) async {
