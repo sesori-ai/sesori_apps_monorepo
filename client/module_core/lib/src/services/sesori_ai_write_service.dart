@@ -418,7 +418,7 @@ class SesoriAiWrites({
     if (replaces) {
       // While [_running], the first write runs and stays.
       final waiting = _ops.skip(_running ? 1 : 0);
-      for (final replaced in waiting.where((queued) => _sameField(queued, op)).toList()) {
+      for (final replaced in waiting.where((queued) => _sameField(a: queued, b: op)).toList()) {
         _ops.remove(replaced);
         replaced.drop();
       }
@@ -429,7 +429,8 @@ class SesoriAiWrites({
     unawaited(_drain());
   }
 
-  static bool _sameField(_Op a, _Op b) => a.runtimeType == b.runtimeType && a.pluginId == b.pluginId;
+  static bool _sameField({required _Op a, required _Op b}) =>
+      a.runtimeType == b.runtimeType && a.pluginId == b.pluginId;
 
   /// Writes [model] on [pluginId]. Answers whether the computer took it.
   Future<bool?> writeModel({required String pluginId, required AgentModel model}) {
@@ -491,7 +492,7 @@ class SesoriAiWrites({
     bool stillIn() => _sessionId == chat;
     // A newer pick of the same field, queued while this one ran, answers
     // instead. Asked once [op] has left the queue.
-    bool followed() => _ops.any((queued) => _sameField(queued, op));
+    bool followed() => _ops.any((queued) => _sameField(a: queued, b: op));
     switch (op) {
       case _ModelOp(:final model, :final done):
         final saved = await _setModel(model: model);

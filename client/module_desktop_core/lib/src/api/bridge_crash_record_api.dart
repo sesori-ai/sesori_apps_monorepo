@@ -51,7 +51,7 @@ class BridgeCrashRecordApi.forTesting({required final String? _recordPath}) {
       return BridgeCrashRecord.fromJson(jsonDecodeMap(utf8.decode(bytes)));
     } on Object catch (error) {
       // Decoding errors can quote the record's contents, so only the type.
-      logw("Dropped an unreadable bridge crash record (${error.runtimeType})");
+      logw("Dropped an unreadable bridge crash record (${error.runtimeType.toString()})");
       return null;
     }
   }

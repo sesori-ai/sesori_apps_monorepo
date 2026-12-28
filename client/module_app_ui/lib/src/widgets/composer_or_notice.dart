@@ -195,6 +195,7 @@ class const CrossFadeRoomSwitcher({super.key, required final Alignment alignment
 
   // Built before the arriving one's animation starts, so whether it is shown
   // is read as the animation runs.
+  // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's AnimatedSwitcherTransitionBuilder
   static Widget _occupant(Widget child, Animation<double> animation) => AnimatedBuilder(
     animation: animation,
     builder: (context, _) =>

@@ -1067,6 +1067,8 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
     isRefreshing: false,
     cannotContinueMessage: null,
     namesCommandInvocations: false,
+    account: null,
+    computerAccountEmail: null,
   );
 
   final jumpNotifier = TranscriptJumpNotifier();

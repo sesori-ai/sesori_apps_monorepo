@@ -75,6 +75,8 @@ SessionDetailState _loadedState({
     isRefreshing: false,
     cannotContinueMessage: null,
     namesCommandInvocations: false,
+    account: null,
+    computerAccountEmail: null,
   );
 }
 

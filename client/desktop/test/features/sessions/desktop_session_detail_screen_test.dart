@@ -227,6 +227,8 @@ SessionDetailLoaded _loadedState({required Session session}) {
     isRefreshing: false,
     cannotContinueMessage: null,
     namesCommandInvocations: false,
+    account: null,
+    computerAccountEmail: null,
   );
 }
 

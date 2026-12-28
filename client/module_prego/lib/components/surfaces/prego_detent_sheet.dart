@@ -185,7 +185,7 @@ final class const _SheetGeometry({required final double halfHeight, required fin
 }
 
 class const _PregoDetentSheet({
-  required final _PregoDetentSheetRoute<Object?> route,
+  required final _PregoDetentSheetRoute<void> route,
   required final Animation<double> animation,
 }) extends StatefulWidget {
   @override

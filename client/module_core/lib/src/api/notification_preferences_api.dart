@@ -45,7 +45,7 @@ sealed class const NotificationPreferencePatchApiRequest._() with _$Notification
   const factory inboxThreshold({required NotificationInboxThreshold threshold}) =
       NotificationPreferencePatchInboxThreshold;
 
-  Map<String, Map<String, Object>> toJson() => {
+  Map<String, Map<String, Object?>> toJson() => {
     "notifications": switch (this) {
       NotificationPreferencePatchAiInteraction(:final enabled) => {"aiInteraction": enabled},
       NotificationPreferencePatchConnectionStatus(:final enabled) => {"connectionStatus": enabled},

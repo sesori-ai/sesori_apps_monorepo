@@ -796,4 +796,6 @@ SessionDetailState _loaded({required Map<ToolOutputKey, ToolOutputFetch> toolOut
   stagedCommand: null,
   isRefreshing: false,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );

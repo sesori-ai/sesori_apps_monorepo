@@ -482,7 +482,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
       required String label,
       required bool selected,
       required OrbitTarget onTap,
-      bool? toggled,
+      required bool? toggled,
     }) => Positioned.fromRect(
       rect: Rect.fromCenter(center: center, width: size.width, height: size.height),
       child: Semantics(
@@ -503,6 +503,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
           label: orbits.rings[ringIndex].name,
           selected: orbits.rings[ringIndex] == orbits.current && orbits.currentLevel == null,
           onTap: OrbitNameTarget(ringIndex: ringIndex),
+          toggled: null,
         ),
         for (var levelIndex = 0; levelIndex < orbits.rings[ringIndex].levels.length; levelIndex++)
           target(
@@ -518,6 +519,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
                 orbits.rings[ringIndex] == orbits.current &&
                 orbits.rings[ringIndex].levels[levelIndex].level == orbits.currentLevel,
             onTap: OrbitLevelTarget(ringIndex: ringIndex, levelIndex: levelIndex),
+            toggled: null,
           ),
       ],
       if (geometry.showsAllModels)
@@ -527,6 +529,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
           label: loc.orbitsPickerAllModels(orbits.totalModels),
           selected: false,
           onTap: const OrbitAllModelsTarget(),
+          toggled: null,
         ),
       if (geometry.fastToggleRect case final rect?)
         target(
@@ -544,6 +547,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
           label: loc.sesoriAgentAccount,
           selected: false,
           onTap: const OrbitAccountTarget(),
+          toggled: null,
         ),
     ];
   }

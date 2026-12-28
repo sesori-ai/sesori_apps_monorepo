@@ -35,22 +35,22 @@ class const DesktopCommand({
 /// opens.
 class DesktopPageCommands() {
   /// Who provided [_commands], so another page's leaving keeps them.
-  Object? _providedBy;
+  State<StatefulWidget>? _providedBy;
   List<DesktopCommand> Function()? _commands;
 
   List<DesktopCommand> get current => _commands?.call() ?? const [];
 
   /// Who provides the current commands, so a pick made after that page left
   /// can tell its commands are stale.
-  Object? get providedBy => _providedBy;
+  State<StatefulWidget>? get providedBy => _providedBy;
 
-  void provide({required Object by, required List<DesktopCommand> Function() commands}) {
+  void provide({required State<StatefulWidget> by, required List<DesktopCommand> Function() commands}) {
     _providedBy = by;
     _commands = commands;
   }
 
   /// Clears the commands when [by] provided them last.
-  void release({required Object by}) {
+  void release({required State<StatefulWidget> by}) {
     if (_providedBy != by) return;
     _providedBy = null;
     _commands = null;

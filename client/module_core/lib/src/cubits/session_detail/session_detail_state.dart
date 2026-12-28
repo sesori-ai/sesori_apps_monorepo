@@ -99,7 +99,7 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// The added account [session] runs on, as the harness snapshot lists it.
     /// Null on the computer's own login, and when the account is gone or the
     /// snapshot has not loaded.
-    HarnessAccountSummary? account,
+    required HarnessAccountSummary? account,
     // Null when the plugin metadata lookup could not resolve the capability.
     required bool? supportsPromptAttachments,
     // Whether the bridge saves prompt files that are not inline images; null
@@ -229,7 +229,7 @@ sealed class SessionDetailState with _$SessionDetailState {
 
     /// The email of the computer's own login among [accountChoices]' harness,
     /// when it keeps one.
-    String? computerAccountEmail,
+    required String? computerAccountEmail,
 
     /// Whether this is a Sesori profile's orchestrator chat, as the cubit
     /// last learned from Sesori's profiles.

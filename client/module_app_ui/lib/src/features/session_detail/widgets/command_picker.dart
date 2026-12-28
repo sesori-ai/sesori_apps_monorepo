@@ -143,6 +143,7 @@ class const _SideQuestionLabel({super.key}) extends StatelessWidget {
           runSpacing: PregoSpacing.xs,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            // ignore: no_slop_linter/avoid_string_literals_in_widgets, the command as the user types it, the same in every language
             Text("/btw", style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary)),
             PregoTag(label: loc.sideQuestionCommandSource, accent: null),
           ],

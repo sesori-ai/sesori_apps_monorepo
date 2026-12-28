@@ -46,6 +46,8 @@ void main() {
       isRefreshing: false,
       cannotContinueMessage: null,
       namesCommandInvocations: false,
+      account: null,
+      computerAccountEmail: null,
     );
     const loaded = state as SessionDetailLoaded;
     expect(loaded.isRefreshing, isFalse);

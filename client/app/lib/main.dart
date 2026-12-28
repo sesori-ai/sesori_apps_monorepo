@@ -166,7 +166,7 @@ Future<void> _startSesoriApp() {
 /// step's own [TimeoutException], which is a failure and needs a restart.
 class const _StartupDeadlinePassed() implements Exception {
   @override
-  String toString() => "Startup did not reach the first frame within $preFirstFrameTimeout";
+  String toString() => "Startup did not reach the first frame within ${preFirstFrameTimeout.toString()}";
 }
 
 /// Longest wait for the work before the first frame. It normally takes well

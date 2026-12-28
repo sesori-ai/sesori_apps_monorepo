@@ -87,6 +87,8 @@ const _emptyState = SessionDetailState.loaded(
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );
 
 const _nonEmptyState = SessionDetailState.loaded(
@@ -126,6 +128,8 @@ const _nonEmptyState = SessionDetailState.loaded(
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );
 
 void main() {

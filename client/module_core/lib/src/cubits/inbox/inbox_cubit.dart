@@ -452,7 +452,7 @@ class InboxCubit({
     required String reason,
   }) {
     if (!_reportedOpeningPages.add(pageId)) return;
-    final error = StateError("Opening page $pageId ($opening) can't show as a card: $reason");
+    final error = StateError("Opening page $pageId (${opening.toString()}) can't show as a card: $reason");
     loge("Sesori opening page shown in the Inbox instead", error);
     unawaited(
       _failureReporter
@@ -462,7 +462,7 @@ class InboxCubit({
             uniqueIdentifier: "sesori_opening_page_invalid",
             fatal: false,
             reason: "Opening page can't show as a card",
-            information: [reason, "$opening"],
+            information: [reason, opening.toString()],
           )
           .catchError((Object error, StackTrace stackTrace) {
             logw("Failed to record an invalid opening page", error, stackTrace);
@@ -543,7 +543,7 @@ class InboxCubit({
       field: _ItemField.snoozedUntil,
       to: until.millisecondsSinceEpoch,
       send: () => _inboxRepository.snooze(kind: item.kind, id: item.id, until: until),
-      action: "snooze ${item.kind.name} ${item.id} until $until",
+      action: "snooze ${item.kind.name} ${item.id} until ${until.toString()}",
     );
   }
 

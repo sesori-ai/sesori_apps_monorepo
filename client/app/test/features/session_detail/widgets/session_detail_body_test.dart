@@ -225,6 +225,8 @@ SessionDetailLoaded _loadedState({
     namesCommandInvocations: false,
     // A regular session, as Sesori's profiles tell once they load.
     sesoriChatMatch: SesoriChatMatch.otherSession,
+    account: null,
+    computerAccountEmail: null,
   );
 }
 
@@ -1792,6 +1794,8 @@ void main() {
       isRefreshing: false,
       cannotContinueMessage: null,
       namesCommandInvocations: false,
+      account: null,
+      computerAccountEmail: null,
     );
 
     final controller = StreamController<SessionDetailState>.broadcast();

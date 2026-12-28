@@ -114,7 +114,7 @@ class SesoriFunnelAnalyticsService({
     }
     if (!chatProfiles.containsKey(sessionId)) return;
     if (!_hasReplyToSentPrompt(sentPromptIds: _sentPromptIds, messages: messages)) return;
-    _report(milestone: SesoriFunnelMilestone.firstReplyReceived);
+    _report(milestone: SesoriFunnelMilestone.firstReplyReceived, seenAt: null);
     if (attributionWanted) _attributeActivation();
   }
 
@@ -137,10 +137,10 @@ class SesoriFunnelAnalyticsService({
           sessionId: "${computer.bridgeId}/${profile.id}",
     };
     if (profiles.any((profile) => profile.agentCount > 0)) {
-      _report(milestone: SesoriFunnelMilestone.firstAgentCreated);
+      _report(milestone: SesoriFunnelMilestone.firstAgentCreated, seenAt: null);
     }
     if (profiles.any((profile) => profile.hasCompletedAgentWork)) {
-      _report(milestone: SesoriFunnelMilestone.firstAgentWorkCompleted);
+      _report(milestone: SesoriFunnelMilestone.firstAgentWorkCompleted, seenAt: null);
     }
     _observeEarlyTranscript();
   }
@@ -159,7 +159,7 @@ class SesoriFunnelAnalyticsService({
     if (profileKey == null) return;
     _sentPromptIds.add(promptId);
     unawaited(_store.addSentChatPromptId(profileKey: profileKey, promptId: promptId));
-    _report(milestone: SesoriFunnelMilestone.firstMessageSent);
+    _report(milestone: SesoriFunnelMilestone.firstMessageSent, seenAt: null);
   }
 
   void _retryPending() {
@@ -168,7 +168,7 @@ class SesoriFunnelAnalyticsService({
     pending.forEach((milestone, seenAt) => _report(milestone: milestone, seenAt: seenAt));
   }
 
-  void _report({required SesoriFunnelMilestone milestone, DateTime? seenAt}) {
+  void _report({required SesoriFunnelMilestone milestone, required DateTime? seenAt}) {
     if (_pending.containsKey(milestone) || !_reported.add(milestone)) return;
     final occurredAtUtc = seenAt ?? DateTime.now().toUtc();
     unawaited(
