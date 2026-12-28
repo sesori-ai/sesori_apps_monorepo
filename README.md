@@ -4,11 +4,11 @@
   </a>
 </p>
 
-<h1 align="center">Run your AI coding agents from your phone.</h1>
+<h1 align="center">A team of AI agents on your computer, run through one chat.</h1>
 
 <p align="center">
-  Sesori is the mobile cockpit for your AI coding sessions — <a href="https://claude.com" target="_blank" rel="noopener">Claude Code</a>, <a href="https://github.com/openai/codex" target="_blank" rel="noopener">OpenAI Codex CLI</a>, <a href="https://cursor.com" target="_blank" rel="noopener">Cursor</a>, <a href="https://github.com/github/copilot-cli" target="_blank" rel="noopener">GitHub Copilot CLI</a>, <a href="https://opencode.ai" target="_blank" rel="noopener">OpenCode</a>, and <a href="#supported-ai-assistants">more</a>.<br/>
-  Leave your laptop. Take the session.
+  Tell Sesori what you need. It sets up agents, keeps their work moving and brings you only what needs you.<br/>
+  It runs on <a href="https://claude.com" target="_blank" rel="noopener">Claude Code</a>, <a href="https://github.com/openai/codex" target="_blank" rel="noopener">Codex</a>, <a href="https://opencode.ai" target="_blank" rel="noopener">OpenCode</a> and <a href="#supported-ai-assistants">more</a>, on your own computer. Use it from desktop, iPhone and Android.
 </p>
 
 <p align="center">
@@ -54,7 +54,28 @@
 
 ## Install in 3 steps
 
-### 1. Download the Sesori app
+> [!NOTE]
+> The 2.0 phone apps follow in the next few days. Until then, set up Sesori in Sesori Desktop. Your 1.16 phone app keeps working, but shows the old screens. On Windows and servers, the new chat starts with the phone update.
+
+### 1. Install Sesori on your computer
+
+**macOS and Linux:** download [Sesori Desktop](https://sesori.com/desktop/), open it and sign in.
+
+**Windows, servers and headless VMs:** install the Bridge CLI, then run `sesori-bridge` and sign in.
+
+```powershell
+# Windows (PowerShell)
+irm https://sesori.com/install.ps1 | iex
+```
+
+```bash
+# macOS / Linux
+curl -fsSL https://sesori.com/install.sh | bash
+```
+
+Prefer npm or bun? `npx @sesori/bridge` or `bunx @sesori/bridge` installs the same managed runtime.
+
+### 2. Get the phone app
 
 <a href="https://apps.apple.com/app/sesori/id6760642500">
   <img src="https://img.shields.io/badge/App_Store-0D96F6?style=for-the-badge&logo=apple&logoColor=white" alt="Download on the App Store" />
@@ -63,35 +84,15 @@
   <img src="https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=google-play&logoColor=white" alt="Get it on Google Play" />
 </a>
 
-Requires iOS 15 or later, or Android 8.0 or later.
+Requires iOS 15 or later, or Android 7.0 or later. Sign in with the **same account**. The phone and the computer find each other over the encrypted relay, even on different networks.
 
-### 2. Install the Bridge CLI on your machine
+### 3. Pick the AI tool Sesori runs on
 
-The Bridge is a small source-available command-line tool that connects the app to your AI coding assistants — the full list is [below](#supported-ai-assistants).
+Sesori shows the AI tools it found on your computer. Pick one, or let Sesori install Claude Code or Codex and sign in on the same page. Your first chat then opens by itself.
 
-**macOS / Linux:**
+You need a plan or account for the tool you pick; OpenCode has free models. Sesori itself is free.
 
-```bash
-curl -fsSL https://sesori.com/install.sh | bash
-```
-
-**Windows (PowerShell):**
-
-```powershell
-irm https://sesori.com/install.ps1 | iex
-```
-
-Prefer npm or bun? You can also bootstrap the Bridge with `npx @sesori/bridge` or `bunx @sesori/bridge`. It installs the same managed runtime under the hood.
-
-### 3. Start the Bridge
-
-```bash
-sesori-bridge
-```
-
-Sign in with the **same account** on your phone and your machine. The two pair automatically over the encrypted relay, even on different networks.
-
-> **Full walkthrough:** prerequisites, OpenCode setup, headless VM instructions, and troubleshooting are in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+> **Full walkthrough:** the first setup, Windows and servers, updates, and troubleshooting are in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ---
 
@@ -99,21 +100,26 @@ Sign in with the **same account** on your phone and your machine. The two pair a
 
 | Feature | What it means |
 |---|---|
-| **Browse projects & sessions** | See your projects and active sessions across every supported assistant, right on your phone. |
-| **Keep agents moving** | Answer questions, approve steps, and stop or restart tasks without returning to your desk. |
-| **Voice or type** | Talk to your assistant naturally or use the keyboard — whatever works in the moment. |
-| **Real-time notifications** | Get pinged the moment your AI needs you back or a long-running task finishes. |
-| **End-to-end encrypted** | Your code, prompts, and responses stay between your phone and your machine. |
+| **One chat** | Ask Sesori by text or voice. It creates agents and gives them the work. |
+| **Agents** | Each has its own name, work list, instructions and skills. Stop, pause or resume any of them. |
+| **One Inbox** | Question pages and To-dos in one list, sorted by priority. Answer from your phone or computer. |
+| **Duties and Calendar** | Recurring work runs on a schedule, or when a check spots something new. |
+| **Check-ins** | Sesori keeps work moving on its own, within a daily limit you set. |
+| **Pull requests** | Agents watch their pull requests and handle reviews and failing checks. |
+| **Any AI tool** | Give each agent a different one, and switch without losing its work list, duties or skills. |
+| **Profiles** | Separate Sesoris on one computer, each with its own agents and Inbox. |
+| **End-to-end encrypted** | The relay between your phone and your computer can't read your messages. |
+
 
 ---
 
 ## How it works
 
-A lightweight Bridge runs on your laptop alongside your AI coding assistant. It connects to a relay server over WebSocket, and your phone connects to the same relay. The relay routes encrypted traffic between them — it never sees your application data.
+Sesori and its agents run on your computer, on the AI tools you choose. The Bridge connects them to your phone. The Bridge and your phone both connect to a relay server over WebSocket. The relay routes encrypted traffic between them — it never sees your application data.
 
 ```mermaid
 graph LR
-  OC["AI Assistant<br/>on your machine"] -- "Local transport" --> B["Bridge CLI<br/>your laptop"]
+  OC["Sesori and its agents<br/>on your AI tools"] -- "Local transport" --> B["Bridge<br/>your computer"]
   B -- "WSS · E2E encrypted" --> R["Relay Server<br/>cloud router"]
   R -- "WSS · E2E encrypted" --> M["Sesori App<br/>your phone"]
 ```
@@ -128,7 +134,8 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 
 - **End-to-end encryption.** All application data between your phone and laptop is encrypted with XChaCha20-Poly1305.
 - **Ephemeral key exchange.** Each connection uses a fresh X25519 Diffie-Hellman keypair; the relay never holds the room key.
-- **Local-first.** Your source code, prompts, and AI responses stay on your machine. We only store the account and routing metadata needed to pair your devices. Push notification previews may include a short snippet of an event; see [docs/SECURITY.md](docs/SECURITY.md) for details.
+- **Local-first.** Your files stay on your computer, and Sesori doesn't collect or store your session histories. The AI providers you choose process what your agents send them. Notification previews pass through our push service and Apple or Google; see [docs/SECURITY.md](docs/SECURITY.md) for details.
+- **Agents act without asking.** Sesori and its agents approve tool permissions automatically. Run Sesori only on a computer you trust it with.
 - **Source-available bridge.** The Bridge and the client protocol are in this repo. You can audit the code that runs on your machine.
 - **Source-available license.** Released under the Functional Source License, Version 1.1, Apache 2.0 Future License (`FSL-1.1-ALv2`).
 
@@ -138,22 +145,22 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 
 ## Supported AI assistants
 
-| Assistant | Integration |
-|---|---|
-| [OpenCode](https://opencode.ai) | Deep native integration with a bridge-managed runtime. |
-| [OpenAI Codex CLI](https://github.com/openai/codex) | Native integration over Codex's local protocol. |
-| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | ACP-based integration with managed installation of official CLI releases. |
-| [Google Antigravity](https://antigravity.google) | Official Antigravity CLI over ACP, managed installation and personal Google login with a pasted code. |
-| [Cursor](https://cursor.com) | ACP-based integration. |
-| [Claude Code](https://claude.com) | Native stream-json integration. |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | ACP-based integration with Nous Research's coding agent. |
-| [Pi](https://github.com/badlogic/pi-mono) | Native JSONL RPC integration. |
-| [Oh My Pi](https://github.com/can1357/oh-my-pi) | ACP-based integration. |
-| [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) | ACP-based integration through Sesori's managed adapter. |
-| [Grok Build](https://x.ai/cli) | ACP-based integration with xAI's user-installed CLI. |
-| [Muse Code](https://dev.meta.ai/docs/muse-code) (coming in 2.0) | Integration over Muse's own `muse serve` protocol with managed installation of Meta's pinned release. |
+| Assistant | Install from the app | Integration |
+|---|---|---|
+| [OpenCode](https://opencode.ai) | ✅ | Deep native integration with a bridge-managed runtime. |
+| [OpenAI Codex CLI](https://github.com/openai/codex) | ✅ | Native integration over Codex's local protocol. |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | ✅ | ACP-based integration using official CLI releases. |
+| [Google Antigravity](https://antigravity.google) | ✅ | Official Antigravity CLI over ACP, personal Google login with a pasted code. |
+| [Cursor](https://cursor.com) | ✅ macOS, Linux | ACP-based integration. |
+| [Claude Code](https://claude.com) | ✅ | Native stream-json integration. |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | – | ACP-based integration with Nous Research's coding agent. |
+| [Pi](https://github.com/badlogic/pi-mono) | ✅ | Native JSONL RPC integration. |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | ✅ | ACP-based integration. |
+| [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) | ✅ | ACP-based integration through Sesori's managed adapter. |
+| [Grok Build](https://x.ai/cli) | – | ACP-based integration with xAI's user-installed CLI. |
+| [Muse Code](https://dev.meta.ai/docs/muse-code) | ✅ | Integration over Muse's own `muse serve` protocol, using Meta's pinned release. |
 
-Every integration ships enabled by default — pick your assistant when you start a session, and run several at once on the same Bridge.
+Sesori and its agents run on any of these, and several can run at once on the same computer.
 
 <details>
 <summary><strong>GitHub Copilot CLI notes</strong></summary>
@@ -204,7 +211,7 @@ Every integration ships enabled by default — pick your assistant when you star
   `--deepseek-bin <path>` at a specific adapter to make it authoritative.
 - **Profile and state:** your normal `DSH_HOME` provider credentials and skills
   remain local and available to DeepSeek Harness. Provider settings belong in
-  `$DSH_HOME/profiles/sesori/cordis.patch.yml`; adapter 0.2.0 ignores
+  `$DSH_HOME/profiles/sesori/cordis.patch.yml`; the adapter ignores
   `settings.yaml`, and a custom provider URL must speak the Anthropic Messages API. Sesori-owned
   session mutations are isolated under the Bridge's DeepSeek plugin state.
 - **Security:** telemetry is forced off. The default sandbox is workspace-write
@@ -217,11 +224,10 @@ Every integration ships enabled by default — pick your assistant when you star
 <details>
 <summary><strong>Grok Build notes</strong></summary>
 
-- **Install:** run `curl -fsSL https://x.ai/cli/install.sh | bash`. Sesori works
-  with Grok Build 1.x, version `1.0.5` or newer, not with 2.0. If
-  `grok --version` starts with `2.`, go back with `grok update --legacy-stable`.
-  Sesori uses `grok` from your PATH by default. Point `--grok-bin <path>`
-  at a specific binary to make it authoritative. Sesori does not install or update Grok.
+- **Install:** install Grok Build through [xAI's official CLI](https://x.ai/cli).
+  Grok Build 2.0 and 1.x (`1.0.5` or newer) both work. Sesori uses `grok` from your PATH by
+  default. Point `--grok-bin <path>` at a specific binary to make it
+  authoritative. Sesori does not install or update Grok.
 - **Authentication:** sign in locally with `grok login` or configure a supported
   API key, enterprise account, or custom model. Credentials stay on the bridge
   machine and are never sent to phone clients.
@@ -333,7 +339,7 @@ sesori_apps_monorepo/
 - `bridge/app` is the headless CLI that runs on your laptop.
 - `bridge/sesori_plugin_*` packages implement support for each AI assistant backend.
 - `client/app` is the Flutter mobile shell.
-- `client/desktop` is the in-development desktop companion.
+- `client/desktop` is the desktop app for macOS and Linux.
 - `shared/sesori_shared` holds the encryption primitives and wire types used by both sides.
 
 > **Full architecture:** repo structure, dependency graph, and layered design are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
