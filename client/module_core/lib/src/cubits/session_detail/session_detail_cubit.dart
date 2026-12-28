@@ -333,6 +333,12 @@ class SessionDetailCubit(
   final StreamController<SessionDetailNotice> _noticeStream = StreamController.broadcast();
   Stream<SessionDetailNotice> get noticeStream => _noticeStream.stream;
 
+  /// Fires for each prompt the user sends from this page, an accepted edit's
+  /// included. Its pending state can pass between two frames, so nothing drawn
+  /// is sure to show the send.
+  final StreamController<void> _promptSentStream = StreamController.broadcast();
+  Stream<void> get promptSentStream => _promptSentStream.stream;
+
   /// When this screen's session was created by sending its first message from
   /// this surface; null for one reopened. It outlives the state's handoff, as the
   /// row that replaces the first message's bubble still counts from then.
@@ -3082,6 +3088,7 @@ class SessionDetailCubit(
             fastMode: fastMode,
           );
     _promptQueue.enqueue(submission);
+    _promptSentStream.add(null);
     _emitQueueUpdate(switch (current) {
       // A prompt authored here is no more the first message's replacement
       // than one the launch sent, so it must not release the launch bubble.
@@ -3937,6 +3944,7 @@ class SessionDetailCubit(
         );
         _emitQueueUpdate();
       }
+      _promptSentStream.add(null);
       _endEdit(edit: latest);
       return;
     }
@@ -4933,6 +4941,7 @@ class SessionDetailCubit(
     _questionStream.close();
     _permissionStream.close();
     _noticeStream.close();
+    _promptSentStream.close();
     return super.close();
   }
 }

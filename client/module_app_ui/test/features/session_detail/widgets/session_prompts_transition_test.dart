@@ -136,6 +136,7 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.isRouteVisible).thenReturn(true);
     when(cubit.checkHarnessSetup).thenAnswer((_) async {});
   });

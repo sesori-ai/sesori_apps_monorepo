@@ -244,10 +244,12 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   }
 
   void enqueueSubmission(QueuedSessionSubmission submission) {
+    jumpNotifier.returnToLatest();
     setState(() => _queuedMessages = [..._queuedMessages, submission]);
   }
 
   void sendDirectly(QueuedSessionSubmission submission) {
+    jumpNotifier.returnToLatest();
     setState(() => _localSend = LocalSendPhase.sending(submission: submission));
   }
 
@@ -5724,6 +5726,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("New prompt from history"), findsOneWidget);
+    expect(find.byKey(_jumpToLatestKey), findsNothing);
+    expect(_position(tester).pixels, 0);
+  });
+
+  testWidgets("a send delivered before a frame shows it pending returns a detached reader to latest", (tester) async {
+    final harness = await _pumpTurns(tester, messages: _userMessages(count: 60));
+    await tester.drag(find.byKey(_listViewKey), const Offset(0, 280));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+
+    harness.jumpNotifier.returnToLatest();
+    harness.appendNewestMessage(_message(messageId: "sent", role: "user", text: "Sent and delivered at once"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Sent and delivered at once"), findsOneWidget);
+    expect(find.byKey(_jumpToLatestKey), findsNothing);
+    expect(_position(tester).pixels, 0);
+  });
+
+  testWidgets("a resent edit returns a detached reader to latest", (tester) async {
+    final harness = await _pumpTurns(tester, messages: _userMessages(count: 60));
+    await tester.drag(find.byKey(_listViewKey), const Offset(0, 280));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+
+    harness.parkAccepted(_textSubmission(promptId: "prm_edit", text: "Edited and resent"));
+    harness.jumpNotifier.returnToLatest();
+    harness.replaceMessages(_userMessages(count: 40));
+    // The parked row keeps its activity indicator turning, so nothing settles.
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(find.text("Edited and resent"), findsOneWidget);
     expect(find.byKey(_jumpToLatestKey), findsNothing);
     expect(_position(tester).pixels, 0);
   });

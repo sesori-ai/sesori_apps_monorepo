@@ -46,6 +46,7 @@ void main() {
   late StreamController<SesoriSessionEvent> sessionEvents;
   late SessionDetailCubit cubit;
   late List<SessionDetailNotice> notices;
+  late int promptsSent;
 
   /// Opens the session; a null [status] is a status read that failed.
   Future<void> openSession({required SessionStatus? status}) async {
@@ -125,6 +126,9 @@ void main() {
     notices = [];
     final noticeSub = cubit.noticeStream.listen(notices.add);
     addTearDown(noticeSub.cancel);
+    promptsSent = 0;
+    final sentSub = cubit.promptSentStream.listen((_) => promptsSent++);
+    addTearDown(sentSub.cancel);
     await awaitState(cubit: cubit, predicate: (state) => state is SessionDetailLoaded, description: "loaded");
   }
 
@@ -195,8 +199,10 @@ void main() {
     await cubit.editMessage(message: edited);
 
     await cubit.resendEdit(text: " first prompt, edited ", attachments: const []);
+    await pumpEventQueue();
 
     expect(rewoundPromptIds(), hasLength(1));
+    expect(promptsSent, 1);
     expect(loaded().composerMode, const SessionComposerMode.normal());
     expect(cubit.composerDraft.text, "", reason: "the composer held nothing before the edit");
     verify(
@@ -287,8 +293,10 @@ void main() {
       await pumpEventQueue();
       answer.complete(const SessionRewindAccepted());
       await resent;
+      await pumpEventQueue();
 
       expect(awaiting(), isEmpty);
+      expect(promptsSent, 1);
     });
   });
 
@@ -313,6 +321,7 @@ void main() {
 
     expect(notices.last, isA<SessionDetailEditFailed>());
     expect(rewoundPromptIds().toSet(), hasLength(1), reason: "the bridge never applies one edit twice");
+    expect(promptsSent, 0);
   });
 
   test("an edit changed after a lost answer goes out under a new prompt id", () async {
@@ -423,6 +432,9 @@ void main() {
     expect((loaded().composerMode as SessionComposerEditing).phase, SessionEditPhase.stopping);
     sessionEvents.add(const SesoriSessionStatus(sessionID: _sessionId, status: SessionStatus.idle()));
     await resent;
+    await pumpEventQueue();
+
+    expect(promptsSent, 1);
 
     verify(
       () => sessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),

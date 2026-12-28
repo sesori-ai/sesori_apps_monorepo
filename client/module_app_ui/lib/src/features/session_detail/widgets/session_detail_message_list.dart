@@ -577,15 +577,6 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     // the reader's rows where they are.
     if (_follow.following) return;
     final frozen = _snapshot;
-    final transientSubmissionsChanged = !_transientSubmissionsMatch(oldWidget: oldWidget);
-    if (frozen != null && transientSubmissionsChanged) {
-      if (_hasNewTransientSubmission(oldWidget: oldWidget)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || _follow.following) return;
-          unawaited(_returnToLatest());
-        });
-      }
-    }
     if (frozen == null) return;
     final prepended = oldestChanged ? _prependedOlderMessages(frozen: frozen) : const <MessageWithParts>[];
     final delivered = _deliveredPromptMessages(frozen: frozen);
@@ -843,7 +834,11 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }
 
   void _onJumpRequested() {
-    if (widget.jumpNotifier.take() case final jump?) _jumpToMessage(messageId: jump.messageId, landed: jump.landed);
+    final jump = widget.jumpNotifier.take();
+    if (jump == null) return;
+    if (jump.messageId case final messageId?) return _jumpToMessage(messageId: messageId, landed: jump.landed);
+    if (!_follow.following) unawaited(_returnToLatest());
+    jump.landed.complete();
   }
 
   /// Holds message [messageId]'s row where a pinned message's tap lands it:
@@ -1089,41 +1084,6 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     if (!_pinchDetachSuppressed) return;
     _pinchDetachSuppressed = false;
     _follow.releaseDetachSuppression();
-  }
-
-  bool _transientSubmissionsMatch({required SessionDetailMessageList oldWidget}) {
-    if (oldWidget.localSend != widget.localSend) return false;
-    if (oldWidget.queuedMessages.length != widget.queuedMessages.length) return false;
-    for (var i = 0; i < widget.queuedMessages.length; i++) {
-      if (!identical(oldWidget.queuedMessages[i], widget.queuedMessages[i])) return false;
-    }
-    if (oldWidget.bridgeQueuedPrompts.length != widget.bridgeQueuedPrompts.length) return false;
-    for (var i = 0; i < widget.bridgeQueuedPrompts.length; i++) {
-      if (oldWidget.bridgeQueuedPrompts[i] != widget.bridgeQueuedPrompts[i]) return false;
-    }
-    if (oldWidget.awaitingBridgeSubmissions.length != widget.awaitingBridgeSubmissions.length) return false;
-    for (var i = 0; i < widget.awaitingBridgeSubmissions.length; i++) {
-      if (oldWidget.awaitingBridgeSubmissions[i] != widget.awaitingBridgeSubmissions[i]) return false;
-    }
-    return true;
-  }
-
-  bool _hasNewTransientSubmission({required SessionDetailMessageList oldWidget}) {
-    final previousPromptIds = <String>{
-      ?_localSendRow(localSend: oldWidget.localSend)?.submission.promptId,
-      for (final submission in oldWidget.queuedMessages) submission.promptId,
-      // A fast acceptance can move a send straight to the parked surface
-      // between two builds; it is still the reader's new submission.
-      for (final (:submission, since: _) in oldWidget.awaitingBridgeSubmissions) submission.promptId,
-      // An accepted launch follow-up is parked under its promptId; it was
-      // already on screen, not a new submission.
-      for (final LaunchFollowUp(:submission) in oldWidget.launchFollowUps) submission.promptId,
-    };
-    return [
-      ?_localSendRow(localSend: widget.localSend)?.submission,
-      ...widget.queuedMessages,
-      for (final (:submission, since: _) in widget.awaitingBridgeSubmissions) submission,
-    ].any((submission) => !previousPromptIds.contains(submission.promptId));
   }
 
   /// The rows of sent prompts not yet shown as messages, in order.

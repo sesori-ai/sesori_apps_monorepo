@@ -2,8 +2,9 @@ import "dart:async";
 
 import "package:flutter/foundation.dart";
 
-/// A move the transcript is asked to make, and the signal that it ended.
-typedef TranscriptJump = ({String messageId, Completer<void> landed});
+/// A move the transcript is asked to make, to the latest edge when there is no
+/// message, and the signal that it ended.
+typedef TranscriptJump = ({String? messageId, Completer<void> landed});
 
 /// Asks the transcript to move to a message, such as a prompt tapped on the
 /// Prompts screen. The transcript takes the pending jump and clears it, so
@@ -13,7 +14,12 @@ class TranscriptJumpNotifier() extends ChangeNotifier {
 
   /// Completes once the transcript has landed on [messageId] or cannot reach
   /// it, at once when no transcript is listening.
-  Future<void> jumpTo({required String messageId}) {
+  Future<void> jumpTo({required String messageId}) => _request(messageId: messageId);
+
+  /// Brings the transcript back to its latest edge, as when the user sends.
+  void returnToLatest() => unawaited(_request(messageId: null));
+
+  Future<void> _request({required String? messageId}) {
     final jump = (messageId: messageId, landed: Completer<void>());
     _pending?.landed.complete();
     _pending = jump;
