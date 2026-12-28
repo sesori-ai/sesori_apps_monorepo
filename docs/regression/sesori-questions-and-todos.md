@@ -100,7 +100,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 
 ### With Sesori
 
-- A page or To-do whose `handedOverAt` is set (see Outcomes) is listed under "With Sesori · <n>", between the waiting
+- A page or To-do whose `handedOverAt` is set is listed under "With Sesori · <n>", between the waiting
   and snoozed items and Answered, pages and To-dos together, newest handed over first. `GET /inbox` sends all of them
   in `handedOverPages` and `handedOverTodos`; they are not listed or counted under Answered or Closed. The section
   starts folded, folds like the settled ones, and is gone when empty.
