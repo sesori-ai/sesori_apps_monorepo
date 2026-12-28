@@ -161,7 +161,8 @@ own, because there a session given one breaks the profile's own servers
   under the 8 KB cap.
 - A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
   plus a first run, in plain words (no CI, PR, main branch or agent; "a helper"). Sesori doesn't greet (the app's
-  first run already did) and starts with one chat line on what it found: the AI tools that can start now
+  first run already did) and starts with one chat line on what it found, with nothing before it about its brief, its
+  tools or what it is about to do: the AI tools that can start now
   (`list_harnesses`) and the user's project folders by name with only their git state, opening no file. Where it
   finds the folders depends on a silent check when the orchestrator starts (`HomeFolderAccessRepository`, which opens
   the system TCC database and never raises a prompt): with Full Disk Access, or on Linux and Windows, it walks the git
@@ -190,7 +191,8 @@ own, because there a session given one breaks the profile's own servers
   chat line, reads through subagents about the first user message of each session from the last 35 days, saves a
   `work-index` skill (projects with folders, recurring work, open threads), drafts a success definition per main
   project, files the first offer, and once the user has picked, one page proposing a team, its duties and those
-  definitions; no agent or duty exists before the user approves. The first offer (`opening` `offer`) is one
+  definitions, which says what each helper is for and not what it is doing right now, since the user may read it much
+  later; no agent or duty exists before the user approves. The first offer (`opening` `offer`) is one
   single-choice page whose first option is one concrete thing Sesori can do now, worded as the action a tap takes and
   naming the helper's job, with two or three other ideas; with no project folder found it is "Show me an example" and
   its body says nothing about folders (without Full Disk Access, the found line then names only the AI tools).

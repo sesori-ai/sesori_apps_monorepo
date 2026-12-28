@@ -236,6 +236,7 @@ void main() {
       expect(notice.guidance, contains("Read no past session until the user picks the scan."));
       expect(notice.guidance, contains('On "Start fresh", file your first offer (opening offer)'));
       expect(notice.guidance, contains("5. Then file your first offer (opening offer)"));
+      expect(notice.guidance, contains("say what each helper is for, not what it is doing right now"));
       expect(notice.guidance, isNot(contains("added beside the user's others")));
       expect(notice.guidance, contains("   - Claude Code: /home/user/.claude/projects (JSONL per session)\n"));
       // Scanned history is repo- or user-written text and the scan runs in YOLO.
@@ -1106,6 +1107,10 @@ void expectOpeningVoice({required String guidance}) {
       "Start with one short chat line on what you found: the AI tools that can start now (list_harnesses), and the "
       "user's project folders by name with only their git state",
     ),
+  );
+  expect(
+    guidance,
+    contains("Write nothing in the chat before that line: nothing about your brief, your tools or what you are about"),
   );
   expect(guidance, contains("never say CI, PR, main branch or agent; say “a helper” instead of an agent."));
   expect(
