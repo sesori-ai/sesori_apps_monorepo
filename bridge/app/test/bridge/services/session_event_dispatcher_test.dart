@@ -114,6 +114,51 @@ void main() {
     await dispatcher.dispose();
   });
 
+  test("from a shutdown on, only messages and their parts pass", () async {
+    final service = _GatedSessionEventService(normalizeGate: Future<void>.value());
+    final dispatcher = SessionEventDispatcher(sessionEventService: service);
+    final output = <NormalizedSourcedBridgeEvent>[];
+    final subscription = dispatcher.events.listen(output.add);
+
+    dispatcher.beginShutdown();
+    for (final event in const [
+      BridgeSseMessagePartUpdated(
+        part: PluginMessagePart.text(id: "p1", sessionID: "s1", messageID: "m1", text: "The first half"),
+      ),
+      BridgeSseMessageUpdated(
+        info: PluginMessage.error(
+          id: "m2",
+          sessionID: "s1",
+          agent: null,
+          modelID: null,
+          providerID: null,
+          variant: null,
+          kind: PluginErrorKind.failure,
+          errorName: "aborted",
+          errorMessage: "This operation was aborted",
+          time: null,
+        ),
+      ),
+      BridgeSseSessionIdle(sessionID: "s1"),
+      BridgeSseSessionError(sessionID: "s1"),
+      BridgeSseMessageRemoved(sessionID: "s1", messageID: "m0"),
+    ]) {
+      await dispatcher.dispatchPluginEvent(
+        source: service.captureSource(pluginId: "plugin", generation: 1, event: event),
+        allowDuringStop: false,
+        terminalHandoffConsumed: null,
+      );
+    }
+
+    await pumpEventQueue();
+    expect(output.map((item) => (item.event as NormalizedOtherEvent).event.runtimeType), [
+      BridgeSseMessagePartUpdated,
+      BridgeSseMessageRemoved,
+    ]);
+    await subscription.cancel();
+    await dispatcher.dispose();
+  });
+
   test("drops normalized output after its captured generation is replaced", () async {
     final normalizeGate = Completer<void>();
     final service = _GatedSessionEventService(normalizeGate: normalizeGate.future);

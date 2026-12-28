@@ -693,11 +693,15 @@ void main() {
       final process = await harness.firstProcess;
       await waitForFrame(process, "user");
 
-      final interruption = harness.service.interruptActiveWork(
-        budget: const Duration(seconds: 1),
-      );
+      var ended = false;
+      final interruption = harness.service
+          .interruptActiveWork(budget: const Duration(seconds: 1))
+          .whenComplete(() => ended = true);
       final interrupt = await _waitForControlSubtype(process, "interrupt");
       process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      // The CLI writes the reply's text so far only after its acknowledgement.
+      await pumpEventQueue();
+      expect(ended, isFalse);
       process.emit(_result());
 
       expect(await interruption, {testSessionId});

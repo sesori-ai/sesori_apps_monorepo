@@ -50,53 +50,6 @@ void main() {
       await listener.dispose();
     });
 
-    test("from a shutdown on, only messages and their parts pass", () async {
-      final source = StreamController<SourcedPluginRuntimeEvent>.broadcast();
-      final dispatcher = _RecordingSessionEventDispatcher(firstGate: Future<void>.value());
-      final listener = PluginEventListener(source: source.stream, dispatcher: dispatcher);
-      listener.start();
-
-      listener.passOnlyMessageContent();
-      for (final event in const [
-        BridgeSseMessagePartUpdated(
-          part: PluginMessagePart.text(id: "p1", sessionID: "s1", messageID: "m1", text: "The first half"),
-        ),
-        BridgeSseMessageUpdated(
-          info: PluginMessage.error(
-            id: "m2",
-            sessionID: "s1",
-            agent: null,
-            modelID: null,
-            providerID: null,
-            variant: null,
-            kind: PluginErrorKind.failure,
-            errorName: "aborted",
-            errorMessage: "This operation was aborted",
-            time: null,
-          ),
-        ),
-        BridgeSseSessionIdle(sessionID: "s1"),
-        BridgeSseSessionError(sessionID: "s1"),
-        BridgeSseMessageRemoved(sessionID: "s1", messageID: "m0"),
-      ]) {
-        source.add((
-          pluginId: "plugin-a",
-          generation: 1,
-          event: event,
-          allowDuringStop: false,
-          terminalHandoffConsumed: null,
-        ));
-      }
-      await pumpEventQueue();
-
-      expect(dispatcher.captured.map((source) => source.event.runtimeType), [
-        BridgeSseMessagePartUpdated,
-        BridgeSseMessageRemoved,
-      ]);
-      await listener.dispose();
-      await source.close();
-    });
-
     test("subscribes to the source once and cancels it on dispose", () async {
       var sourceListenCount = 0;
       var sourceCancelCount = 0;

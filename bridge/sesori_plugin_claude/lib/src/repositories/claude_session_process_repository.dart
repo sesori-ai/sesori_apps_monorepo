@@ -714,16 +714,15 @@ final class ClaudeSessionProcessRepository({
     }
   }
 
-  /// Interrupts the session's work. With [awaitTurnEnd] it also waits, within
+  /// Interrupts the session's work and waits, within
   /// [_interruptSettleTimeout], for the running turn to end: the CLI
-  /// acknowledges the interrupt before it writes the turn's interrupt record
-  /// and result, so a teardown right after the acknowledgement would drop the
-  /// record a user Stop's stopped row comes from. A turn the CLI started on
+  /// acknowledges the interrupt before it writes the reply's text so far, the
+  /// turn's interrupt record and its result, so a teardown right after the
+  /// acknowledgement would drop them. A turn the CLI started on
   /// its own (a wakeup, a task report) has no pending turn here, so the caller
   /// passes its end as [selfStartedTurnEnd].
   Future<void> interrupt({
     required String sessionId,
-    required bool awaitTurnEnd,
     required Future<void>? selfStartedTurnEnd,
   }) async {
     final process = _resident[sessionId];
@@ -753,7 +752,6 @@ final class ClaudeSessionProcessRepository({
         }
       }
     }
-    if (!awaitTurnEnd) return;
     final running = [
       for (final pending in process.pendingTurns)
         if (pending.started && !pending.settled) pending.outcome.future,

@@ -2614,7 +2614,7 @@ class OrchestratorSession._({
   }
 
   Future<void> _teardown() async {
-    _pluginEventListener.passOnlyMessageContent();
+    _sessionEventDispatcher.beginShutdown();
     _routedRequestDispatcher.beginShutdown();
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();

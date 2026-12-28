@@ -656,7 +656,7 @@ reconnect or restart.
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
 - A bridge that stops by signal or restarts for an update keeps the text a reply
   had streamed so far, also for a harness that records no interrupted message
-  (Codex) or hands it over only once interrupted (Oh My Pi). The bridge takes
+  (Codex) or hands it over only once interrupted (Oh My Pi, Claude Code). The bridge takes
   messages and their parts from the plugins until the shutdown's interrupts end;
   nothing else those turns end with, error rows included, reaches the stopping
   bridge. After `kill -9`
