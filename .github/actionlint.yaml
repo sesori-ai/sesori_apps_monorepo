@@ -7,9 +7,15 @@ self-hosted-runner:
     - ubuntu-26.04
 
 # actionlint 1.7.12 lacks GitHub's concurrency.queue. Remove when the linter supports it.
-# Only this key's syntax error is exempt; authenticated workflow contracts enforce max/no cancellation.
+# Only this key's syntax error is exempt; workflow contract tests enforce max/no cancellation.
 # https://github.com/rhysd/actionlint/issues/746
 paths:
   .github/workflows/desktop-qualification.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'
+  .github/workflows/_reusable-android-internal.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'
+  .github/workflows/submit-release.yml:
     ignore:
       - '^unexpected key "queue" for "concurrency" section\.'

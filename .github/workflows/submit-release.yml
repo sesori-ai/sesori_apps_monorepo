@@ -64,8 +64,12 @@ run-name: "submit · ${{ inputs.track }} · ${{ inputs.platforms }} · build ${{
 concurrency:
   # Serialize submissions of the same track to avoid two operators racing
   # the same App Store / Play Store review queue.
+  # The internal Android upload joins the production group, so that no newer build
+  # replaces the one being released (see _reusable-android-internal.yml).
   group: submit-release-${{ inputs.track }}
   cancel-in-progress: false
+  # Without it, a newer waiting entry would cancel an older one.
+  queue: max
 
 jobs:
   # Runs before the approval, so it may only read. Rerunning it reruns `approve` too: nobody can

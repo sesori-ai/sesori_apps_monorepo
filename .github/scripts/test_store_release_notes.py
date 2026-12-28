@@ -35,6 +35,16 @@ class StoreReleaseNotesTest(unittest.TestCase):
         self.assertIn("bundle exec fastlane check_build_on_track\n", check)
         self.assertIn("lane :check_build_on_track do", ANDROID_FASTFILE.read_text())
 
+    def test_no_internal_upload_replaces_the_build_of_an_open_release(self):
+        upload = (WORKFLOW.parent / "_reusable-android-internal.yml").read_text()
+        rules = "cancel-in-progress: false\n{0}queue: max\n"
+        self.assertIn("    concurrency:\n      group: submit-release-production\n      " + rules.format(" " * 6), upload)
+        submit = re.sub(r"\n *#.*", "", WORKFLOW.read_text())
+        self.assertIn("\n  group: submit-release-${{ inputs.track }}\n  " + rules.format("  "), submit)
+        # A job of the run in its own group would wait for itself forever.
+        self.assertEqual(1, submit.count("concurrency:"))
+        self.assertNotIn("_reusable-android-internal.yml", submit)
+
     def test_no_store_gets_a_submission_before_both_have_the_build(self):
         workflow = WORKFLOW.read_text()
         for job in ("submit-ios", "submit-android"):
