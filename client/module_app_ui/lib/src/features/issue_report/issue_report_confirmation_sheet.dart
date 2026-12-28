@@ -48,7 +48,7 @@ class const IssueReportConfirmation({
     final excerpt = request.excerpt;
 
     Widget field({required String heading, required Widget child}) => Padding(
-      padding: const EdgeInsets.only(top: PregoSpacing.lg),
+      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: PregoSpacing.xs,
@@ -61,7 +61,7 @@ class const IssueReportConfirmation({
 
     return Padding(
       key: const Key("issue-report-confirmation"),
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

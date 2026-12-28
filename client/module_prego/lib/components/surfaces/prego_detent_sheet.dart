@@ -371,7 +371,7 @@ class _PregoDetentSheetState() extends State<_PregoDetentSheet> with SingleTicke
             // The surface runs down behind the keyboard, so no gap opens under
             // it while the keyboard moves; the content stays above both the
             // keyboard and the home indicator.
-            padding: EdgeInsets.only(bottom: math.max(keyboard, mediaQuery.viewPadding.bottom)),
+            padding: EdgeInsetsDirectional.only(bottom: math.max(keyboard, mediaQuery.viewPadding.bottom)),
             // Clear of a cutout or, on a foldable, the clock beside the page.
             child: SafeArea(
               top: false,

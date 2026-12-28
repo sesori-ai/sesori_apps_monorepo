@@ -899,7 +899,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                   children: [
                     if (banner != null)
                       Padding(
-                        padding: EdgeInsets.only(top: topInset),
+                        padding: EdgeInsetsDirectional.only(top: topInset),
                         child: banner,
                       ),
                     // Clipped, so a pinned prompt pushed out over the top edge, and

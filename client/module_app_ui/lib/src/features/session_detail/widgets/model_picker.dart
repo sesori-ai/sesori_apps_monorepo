@@ -283,7 +283,7 @@ class _ModelRowState() extends State<_ModelRow> with SingleTickerProviderStateMi
             child: FadeTransition(
               opacity: _curve,
               child: Padding(
-                padding: EdgeInsets.only(top: pointer ? 6 : 8),
+                padding: EdgeInsetsDirectional.only(top: pointer ? 6 : 8),
                 child: widget.levels.isEmpty
                     // As tall as the strip, so the list keeps its height when
                     // the selection moves between a model with levels and one

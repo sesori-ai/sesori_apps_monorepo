@@ -16,7 +16,7 @@ class const OmnioVoiceSettingsSection({super.key}) extends StatelessWidget {
     return switch (context.watch<OmnioVoiceSwitchCubit>().state) {
       OmnioVoiceSwitchChecking() || OmnioVoiceSwitchHidden() => const SizedBox.shrink(),
       OmnioVoiceSwitchShown(:final enabled) => Padding(
-        padding: const EdgeInsets.only(bottom: PregoSpacing.xl),
+        padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
         child: SettingsSection(
           title: loc.settingsSectionDeveloper,
           child: PregoGroupedRows(

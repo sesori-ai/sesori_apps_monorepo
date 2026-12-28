@@ -382,7 +382,7 @@ class const _StillWaitingChecklist({required final AuthProvider? provider}) exte
             spacing: PregoSpacing.sm,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsetsDirectional.only(top: 2),
                 child: Icon(TablerRegular.circle_check, size: PregoIconSize.sm, color: colors.textTertiary),
               ),
               Expanded(

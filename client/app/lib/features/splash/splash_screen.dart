@@ -89,10 +89,10 @@ class const _SplashView() extends StatelessWidget {
                 primary: false,
                 slivers: [
                   SliverPadding(
-                    padding: EdgeInsets.only(
+                    padding: EdgeInsetsDirectional.only(
                       top: constraints.maxHeight * (1 + _presenceAt.y) / 2 - _presenceDiameter / 2,
-                      left: PregoSpacing.x3l,
-                      right: PregoSpacing.x3l,
+                      start: PregoSpacing.x3l,
+                      end: PregoSpacing.x3l,
                     ),
                     sliver: const SliverToBoxAdapter(child: _Branding(presenceDiameter: _presenceDiameter)),
                   ),

@@ -137,7 +137,7 @@ class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
 class const _WorkCard({required final SesoriWorkItem item}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+    padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
     child: switch (item.state) {
       final SesoriWorkItemBlocked blocked => _BlockedItemCard(id: item.id, name: item.name, blocked: blocked),
       SesoriWorkItemOpen() || SesoriWorkItemCompleted() => _OpenItemCard(item: item),

@@ -66,7 +66,12 @@ class const SesoriInboxView({
     final heading = !showsHeading
         ? null
         : Padding(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              PregoSpacing.xl,
+              PregoSpacing.lg,
+              PregoSpacing.xl,
+              PregoSpacing.md,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -167,7 +172,7 @@ class const _InboxList({
         SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
         if (heading != null) SliverToBoxAdapter(child: heading),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(
+          padding: EdgeInsetsDirectional.fromSTEB(
             PregoSpacing.xl,
             PregoSpacing.xl,
             PregoSpacing.xl,
@@ -356,7 +361,7 @@ class const _InboxItems({
       entryBuilder: (context, index, entry) => switch (entry) {
         _ApprovalsHeadingEntry(:final count) => _ApprovalsHeading(count: count),
         _ApprovalEntry(:final todo, :final approval) => Padding(
-          padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+          padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
           child: _ApprovalCard(
             todo: todo,
             approval: approval,
@@ -548,7 +553,7 @@ class const _SettledRow({
         style: TextStyle(color: prego.colors.textSecondary),
       ),
       subtitle: Padding(
-        padding: const EdgeInsets.only(top: PregoSpacing.xxs),
+        padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xxs),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: PregoSpacing.xs,
@@ -595,7 +600,7 @@ class const _ShowOlder({required final InboxOlder older, required final InboxPag
   Widget build(BuildContext context) {
     final loc = context.loc;
     return Padding(
-      padding: const EdgeInsets.only(top: PregoSpacing.md),
+      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
       child: Center(
         child: PregoButtonsSolid(
           key: Key("sesori-show-older-${section.name}"),
@@ -708,7 +713,7 @@ class const _InboxRow({
           // Its section's heading says the priority, so the row leaves it out.
           if (tags.isNotEmpty || mark == InboxItemMark.changed)
             Padding(
-              padding: const EdgeInsets.only(top: PregoSpacing.xs),
+              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
               child: _Tags(
                 priority: null,
                 issueReport: item.isIssueReport,
@@ -789,7 +794,7 @@ class const _IssueReportsHeading({required final int count, required final bool 
     final prego = context.prego;
     final style = prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary);
     return Padding(
-      padding: EdgeInsets.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
+      padding: EdgeInsetsDirectional.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
       child: Row(
         key: const Key("sesori-issue-reports-heading"),
         children: [
@@ -882,7 +887,7 @@ class const _PriorityHeading({
     };
     return Padding(
       key: Key("sesori-priority-heading-${priority.name}"),
-      padding: EdgeInsets.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
+      padding: EdgeInsetsDirectional.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors?.shape.withValues(alpha: 0.14),
@@ -1070,7 +1075,7 @@ class const SesoriTodoPage({
       titleMode: PregoTopNavigationTitleMode.inline,
       slivers: [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsetsDirectional.fromSTEB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
           sliver: SliverToBoxAdapter(
             child: SesoriTodoDetail(
               todo: todo,
@@ -1255,7 +1260,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     return QuestionPageLinks(
       onTapLink: onTapLink,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
+        padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1613,19 +1618,19 @@ class const _TodoSendFeedback({
       alignment: Alignment.topCenter,
       child: switch ((send, blocked)) {
         (InboxSendFailed(), _) => Padding(
-          padding: const EdgeInsets.only(top: PregoSpacing.md),
+          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
           child: Text(
             loc.sesoriInboxSendFailed,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
           ),
         ),
         (_, _Blocked.loading) => Padding(
-          padding: const EdgeInsets.only(top: PregoSpacing.md),
+          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
           child: Text(loc.sesoriTodoReloading, key: const Key("sesori-todo-loading"), style: secondaryStyle),
         ),
         // The list's Retry is behind the sheet: the To-do offers its own.
         (_, _Blocked.failed) => Padding(
-          padding: const EdgeInsets.only(top: PregoSpacing.md),
+          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
           child: Row(
             children: [
               Expanded(

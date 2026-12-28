@@ -495,7 +495,7 @@ class const _NoSecrets() extends StatelessWidget {
     final prego = context.prego;
     return Padding(
       key: const Key("secrets-empty"),
-      padding: const EdgeInsets.only(top: 80),
+      padding: const EdgeInsetsDirectional.only(top: 80),
       child: Column(
         children: [
           Icon(TablerRegular.shield_lock, size: 40, color: prego.colors.fgTertiary),

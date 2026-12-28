@@ -57,7 +57,12 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
         ),
         SliverToBoxAdapter(child: SizedBox(height: top)),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            PregoSpacing.xl,
+            PregoSpacing.lg,
+            PregoSpacing.xl,
+            PregoSpacing.md,
+          ),
           sliver: SliverToBoxAdapter(
             child: Text(
               loc.sesoriPullRequests,
@@ -89,7 +94,7 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
           ],
           SesoriPullRequestsLoaded(:final pullRequests) => [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
+              padding: EdgeInsetsDirectional.fromSTEB(
                 PregoSpacing.xl,
                 0,
                 PregoSpacing.xl,

@@ -18,7 +18,7 @@ class const SessionEditsAutoAcceptedLine({
       container: true,
       liveRegion: true,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: PregoSpacing.xs),
+        padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xs),
         // A card hugging the line, so the transcript passing under it never
         // meets its text and shows on either side.
         child: Center(

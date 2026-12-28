@@ -284,7 +284,7 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: _cardGap),
+      padding: const EdgeInsetsDirectional.only(bottom: _cardGap),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
         child: card,
