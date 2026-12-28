@@ -114,9 +114,8 @@ the lane separates them too:
   groups are resolved before Pass 1, so a bad image tree fails before anything
   changes.
 - **Pass 2** — attach the existing build (`build_number:`) and submit for review
-  (`skip_metadata: true`, since the earlier passes handled it).
-  `automatic_release: false`, so a human approves the actual release after
-  Apple's review.
+  (`skip_metadata: true`, since the earlier passes handled it). Apple releases
+  the version by itself once it is approved.
 
 ### Android — one atomic edit (`submit_android`)
 
