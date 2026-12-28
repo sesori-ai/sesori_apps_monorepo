@@ -53,6 +53,7 @@ Future<T?> showPregoModal<T>({
     PregoInteractionMode.pointer => _showDialogFrame<T>(
       context: context,
       isDismissible: isDismissible,
+      routeSettings: null,
       builder: (dialogContext) => _PregoDialogFrame(
         title: title,
         subtitle: null,
@@ -72,7 +73,12 @@ Future<T?> showPregoModal<T>({
 /// Presents a modal whose [builder] returns its own [PregoModalSurface] or
 /// [PregoActionSheet], for a header that follows the content. The route is a
 /// bottom sheet for touch and a dialog for pointer, as in [showPregoModal].
-Future<T?> showPregoModalRoute<T>({required BuildContext context, required WidgetBuilder builder}) {
+/// [routeSettings] name the route for code that looks at what is open.
+Future<T?> showPregoModalRoute<T>({
+  required BuildContext context,
+  required RouteSettings? routeSettings,
+  required WidgetBuilder builder,
+}) {
   // ignore: no_slop_linter/avoid_interaction_mode_reads, the adaptive presenter, a sheet on touch and a dialog under a pointer
   return switch (PregoInteractionScope.of(context)) {
     // ignore: no_slop_linter/avoid_raw_modal_presenters, this is the adaptive presenter
@@ -84,9 +90,15 @@ Future<T?> showPregoModalRoute<T>({required BuildContext context, required Widge
       // The surface caps itself just below the status bar.
       useSafeArea: false,
       sheetAnimationStyle: prefersReducedMotion(context) ? AnimationStyle.noAnimation : null,
+      routeSettings: routeSettings,
       builder: builder,
     ),
-    PregoInteractionMode.pointer => _showDialogFrame<T>(context: context, isDismissible: true, builder: builder),
+    PregoInteractionMode.pointer => _showDialogFrame<T>(
+      context: context,
+      isDismissible: true,
+      routeSettings: routeSettings,
+      builder: builder,
+    ),
   };
 }
 
@@ -145,6 +157,7 @@ class const PregoModalSurface({
 Future<T?> _showDialogFrame<T>({
   required BuildContext context,
   required bool isDismissible,
+  required RouteSettings? routeSettings,
   required WidgetBuilder builder,
 }) {
   // ignore: no_slop_linter/avoid_raw_modal_presenters, this is the adaptive presenter
@@ -152,6 +165,7 @@ Future<T?> _showDialogFrame<T>({
     context: context,
     barrierColor: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.55 : 0.14),
     barrierDismissible: isDismissible,
+    routeSettings: routeSettings,
     animationStyle: prefersReducedMotion(context) ? AnimationStyle.noAnimation : null,
     // A pointer dialog's text is selectable as a desktop page's is.
     builder: (context) => PregoReadableSelectionArea(page: true, child: builder(context)),

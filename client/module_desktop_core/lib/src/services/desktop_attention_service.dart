@@ -32,6 +32,7 @@ class DesktopAttentionService({
   required final AuthSession authSession,
   required final RouteDispatcher routeDispatcher,
   required final RouteSource routeSource,
+  required final SesoriChatService chatService,
 }) {
   final ConnectionService _connectionService = connectionService;
   final SessionRepository _sessionRepository = sessionRepository;
@@ -41,6 +42,7 @@ class DesktopAttentionService({
   final AuthSession _authSession = authSession;
   final RouteDispatcher _routeDispatcher = routeDispatcher;
   final RouteSource _routeSource = routeSource;
+  final SesoriChatService _chatService = chatService;
 
   final BehaviorSubject<DesktopAttentionPreference> _preference = BehaviorSubject<DesktopAttentionPreference>.seeded(
     DesktopAttentionPreference.enabled,
@@ -53,6 +55,7 @@ class DesktopAttentionService({
   final Map<String, int> _attentionGenerations = {};
   final Map<String, Future<void>> _sessionNotificationWrites = {};
   final Set<Future<void>> _inFlightNotifications = {};
+  int _opens = 0;
   Future<bool>? _notificationInitialization;
   WindowHostState _windowState = WindowHostState.hidden;
   NotificationOpenRequest? _pendingOpenRequest;
@@ -573,6 +576,7 @@ class DesktopAttentionService({
   }
 
   Future<void> _openNotification({required NotificationOpenRequest request}) async {
+    final open = ++_opens;
     try {
       await _windowHost.show();
     } on Object catch (error, stackTrace) {
@@ -582,7 +586,24 @@ class DesktopAttentionService({
       return;
     }
 
+    final chatProfileId = switch (request.target) {
+      NotificationOpenSession(:final sessionId) => await _chatService.profileOfChat(
+        sessionId: sessionId,
+        bridgeId: request.bridgeId,
+      ),
+      NotificationOpenAgent() || NotificationOpenHome() => null,
+    };
+    // A newer tap during the wait owns the window now.
+    if (open != _opens || !_isNotificationOpenAllowed(request: request)) {
+      return;
+    }
     _routeDispatcher.dismissPopups();
+    if (chatProfileId != null) {
+      // Sesori's own chat, which lives on the home.
+      await _chatService.show(profileId: chatProfileId);
+      _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
+      return;
+    }
     openNotificationTarget(
       request: request,
       routeDispatcher: _routeDispatcher,

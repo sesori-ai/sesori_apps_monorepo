@@ -48,6 +48,7 @@ class const SesoriHomeScreen({
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
             setupStore: getIt<SesoriSetupStore>(),
+            chatService: getIt<SesoriChatService>(),
           ),
         ),
         // Installs a tool in the first run, and lives with the home so its page
@@ -712,6 +713,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   late final FeedbackPromptCubit _feedbackPrompt;
   late final NotificationAskCubit _notificationAsk;
+  late final SesoriHomeCubit _home;
+  late final StreamSubscription<void> _chatRequests;
   bool _homeInFront = true;
 
   @override
@@ -719,6 +722,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     super.initState();
     _feedbackPrompt = context.read();
     _notificationAsk = context.read();
+    _home = context.read();
+    _chatRequests = _home.chatRequests.listen((_) => _select(tab: SesoriTab.chat));
     // A list still loading or failed has shown nothing in this profile yet.
     _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
       SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
@@ -750,15 +755,19 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   void _reportFront() {
     _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
-    _notificationAsk.setChatInFront(
-      sessionId: _homeInFront && _tab == SesoriTab.chat ? widget.profile.orchestrator?.sessionId : null,
-    );
+    final chatSession = _tab == SesoriTab.chat ? widget.profile.orchestrator?.sessionId : null;
+    _notificationAsk.setChatInFront(sessionId: _homeInFront ? chatSession : null);
+    // What lies over the home is the notification's own check: the sheet of
+    // the chat's question keeps the chat in front.
+    _home.setChatInFront(sessionId: chatSession);
   }
 
   @override
   void dispose() {
     _feedbackPrompt.setInboxInFront(isInFront: false);
     _notificationAsk.setChatInFront(sessionId: null);
+    _home.setChatInFront(sessionId: null);
+    unawaited(_chatRequests.cancel());
     super.dispose();
   }
 

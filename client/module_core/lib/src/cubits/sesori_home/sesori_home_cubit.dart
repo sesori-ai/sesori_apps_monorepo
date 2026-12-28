@@ -11,6 +11,7 @@ import "../../repositories/models/inbox_counts.dart";
 import "../../repositories/models/skill_share_undo.dart";
 import "../../repositories/sesori_setup_store.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/sesori_chat_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "sesori_home_state.dart";
 
@@ -22,6 +23,7 @@ class SesoriHomeCubit({
   required final InboxRepository _inboxRepository,
   required final ConnectionService _connectionService,
   required final SesoriSetupStore _setupStore,
+  required final SesoriChatService _chatService,
 }) extends Cubit<SesoriHomeState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -45,6 +47,14 @@ class SesoriHomeCubit({
         .listen((_) => unawaited(_loadCounts()));
     unawaited(_loadCounts());
   }
+
+  /// Asks to show the chat, such as when the person taps one of its
+  /// notifications.
+  Stream<void> get chatRequests => _chatService.showRequests;
+
+  /// Tells which session's chat the person looks at, null while something
+  /// else is in front, so its notifications stay quiet.
+  void setChatInFront({required String? sessionId}) => _chatService.setInFront(sessionId: sessionId);
 
   /// Loads Sesori's state on the computer again, such as after a failed load
   /// or once harness settings close.

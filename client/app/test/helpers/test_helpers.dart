@@ -153,6 +153,7 @@ class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements Sesor
 /// computer it shows the onboarding.
 Widget testHome() {
   final home = _MockSesoriHomeCubit();
+  when(() => home.chatRequests).thenAnswer((_) => const Stream<void>.empty());
   whenListen(
     home,
     const Stream<SesoriHomeState>.empty(),

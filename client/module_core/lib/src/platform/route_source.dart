@@ -23,6 +23,7 @@ abstract interface class RouteSource() {
 
   /// Whether a sheet, a dialog or another page the router does not know lies
   /// over the topmost route, which [currentLocation] keeps naming meanwhile.
+  /// The sheet of that session's own question or permission does not count.
   bool get isRouteCovered;
 }
 

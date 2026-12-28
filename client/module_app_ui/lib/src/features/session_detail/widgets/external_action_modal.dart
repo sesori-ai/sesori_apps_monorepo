@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../../platform/go_router_route_source.dart";
 import "pending_request_auto_dismiss.dart";
 
 typedef SessionExternalActionCubitFactory = SessionExternalActionCubit Function({
@@ -32,6 +33,7 @@ Future<void> showExternalActionModal({
   final topInset = MediaQuery.paddingOf(context).top;
   return showPregoModalRoute<void>(
     context: context,
+    routeSettings: GoRouterRouteSource.sessionRequestSheet,
     builder: (_) => PendingRequestAutoDismiss(
       isPendingStream: isPendingStream,
       isPending: isPending,

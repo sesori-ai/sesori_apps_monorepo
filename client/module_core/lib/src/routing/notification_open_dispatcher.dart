@@ -14,6 +14,7 @@ import "../platform/route_source.dart";
 import "../services/models/sesori_computer_state.dart";
 import "../services/selected_computer_service.dart";
 import "../services/sesori_agents_service.dart";
+import "../services/sesori_chat_service.dart";
 import "../services/sesori_profile_service.dart";
 import "computer_switch_dispatcher.dart";
 import "notification_session_route.dart";
@@ -29,6 +30,7 @@ class NotificationOpenDispatcher({
   required final ComputerSwitchDispatcher _computerSwitchDispatcher,
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
+  required final SesoriChatService _chatService,
 }) {
   /// How long an agent's notification waits for Sesori on its computer to
   /// load before its page opens in whichever profile is open.
@@ -39,7 +41,7 @@ class NotificationOpenDispatcher({
   StreamSubscription<NotificationOpenRequest>? _localOpenSubscription;
   NotificationOpenRequest? _pendingOpenRequest;
 
-  /// Counts dispatches, so one still waiting for an agent's profile can tell
+  /// Counts dispatches, so one still waiting for a profile can tell
   /// that a newer tap took over.
   int _dispatches = 0;
   bool _started = false;
@@ -132,16 +134,34 @@ class NotificationOpenDispatcher({
     } else {
       switchedComputer = false;
     }
-    if (request.target case NotificationOpenAgent(:final agentId)) {
-      final computerId = await _selectedComputerService.targetBridgeId();
-      final profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
-      // A newer tap, or a switch to another computer, during the wait owns
-      // the screen now.
-      if (dispatch != _dispatches || await _selectedComputerService.targetBridgeId() != computerId) {
-        logw("Dropped the open of agent $agentId: the app moved on while finding its profile");
-        return;
+    final computerId = await _selectedComputerService.targetBridgeId();
+    final String? profileId;
+    switch (request.target) {
+      case NotificationOpenAgent(:final agentId):
+        profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
+      case NotificationOpenSession(:final sessionId):
+        profileId = await _chatService.profileOfChat(sessionId: sessionId, bridgeId: computerId);
+      case NotificationOpenHome():
+        profileId = null;
+    }
+    // A newer tap, or a switch to another computer, during the wait owns the
+    // screen now. With no computer chosen yet, connecting chooses one.
+    if (dispatch != _dispatches ||
+        (computerId != null && await _selectedComputerService.targetBridgeId() != computerId)) {
+      logw("Dropped a notification open: the app moved on while finding its profile");
+      return;
+    }
+    if (profileId != null) {
+      switch (request.target) {
+        case NotificationOpenSession():
+          // Sesori's own chat, which lives on the home.
+          await _chatService.show(profileId: profileId);
+          _routeDispatcher.dismissPopups();
+          _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
+          return;
+        case NotificationOpenAgent() || NotificationOpenHome():
+          await _profileService.select(profileId: profileId);
       }
-      if (profileId != null) await _profileService.select(profileId: profileId);
     }
     openNotificationTarget(
       request: request,

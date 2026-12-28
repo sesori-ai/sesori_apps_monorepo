@@ -65,6 +65,7 @@ class const DesktopSesoriScreen({
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
           setupStore: getIt<SesoriSetupStore>(),
+          chatService: getIt<SesoriChatService>(),
         ),
       ),
       // Installs a tool in the first run, and lives with the page so its setup

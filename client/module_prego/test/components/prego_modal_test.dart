@@ -181,6 +181,7 @@ void main() {
         mode: PregoInteractionMode.pointer,
         onOpen: (context) => showPregoModalRoute<void>(
           context: context,
+          routeSettings: null,
           builder: (_) => const PregoActionSheet(
             title: "Allow this action?",
             topInset: 0,
@@ -207,6 +208,7 @@ void main() {
         mode: PregoInteractionMode.touch,
         onOpen: (context) => showPregoModalRoute<void>(
           context: context,
+          routeSettings: null,
           builder: (context) => PregoModalSurface(
             anchorsTop: false,
             title: "Question 1",
@@ -251,6 +253,7 @@ void main() {
           mode: PregoInteractionMode.pointer,
           onOpen: (context) => showPregoModalRoute<void>(
             context: context,
+            routeSettings: null,
             builder: (_) =>
                 PregoActionSheet(title: "Fixture", topInset: 0, actions: const Text("Allow"), child: _buttons()),
           ),

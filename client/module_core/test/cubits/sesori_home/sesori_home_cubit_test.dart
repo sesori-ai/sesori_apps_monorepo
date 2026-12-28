@@ -75,6 +75,7 @@ void main() {
       inboxRepository: inboxRepository,
       connectionService: connectionService,
       setupStore: setupStore,
+      chatService: SesoriChatService(profileService: profileService),
     );
     addTearDown(cubit.close);
     return cubit;

@@ -63,6 +63,7 @@ class const ReasoningModal({
     final topInset = MediaQuery.paddingOf(context).top;
     return showPregoModalRoute<void>(
       context: context,
+      routeSettings: null,
       builder: (_) => BlocProvider.value(
         value: cubit,
         child: ReasoningModal(

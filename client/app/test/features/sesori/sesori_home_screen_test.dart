@@ -175,6 +175,7 @@ void main() {
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
   late _MockSesoriHomeCubit home;
+  late StreamController<void> chatRequests;
   late SettingsCubit settings;
   late _MockOmnioVoiceSwitchCubit voiceSwitch;
 
@@ -190,6 +191,9 @@ void main() {
       ),
     );
     home = _MockSesoriHomeCubit();
+    chatRequests = StreamController<void>.broadcast();
+    addTearDown(chatRequests.close);
+    when(() => home.chatRequests).thenAnswer((_) => chatRequests.stream);
     // Broadcast, so a test can start the home from another state.
     homeStates = StreamController<SesoriHomeState>.broadcast();
     addTearDown(homeStates.close);
@@ -738,6 +742,23 @@ void main() {
     expect(tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).selected, SesoriTab.inbox);
     expect(tester.getCenter(inbox.first).dy, greaterThan(951 - 102));
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets("reports the chat in front, and a tapped notification of the chat brings its tab back", (tester) async {
+    await tester.pumpWidget(app);
+    homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
+    await tester.pumpAndSettle();
+    final chatSession = _profile.orchestrator?.sessionId;
+    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, chatSession);
+
+    await tester.tap(find.byKey(const Key("sesori-tab-inbox")).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, isNull);
+
+    chatRequests.add(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).selected, SesoriTab.chat);
+    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, chatSession);
+  });
 
   testWidgets("a phone in landscape and an Android cutout keep the bottom bar", (tester) async {
     tester.view.devicePixelRatio = 1;

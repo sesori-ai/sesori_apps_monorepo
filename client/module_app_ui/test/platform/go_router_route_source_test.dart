@@ -171,6 +171,21 @@ void main() {
     }
   });
 
+  testWidgets("the sheet of a session's own request does not cover its route", (tester) async {
+    await pumpRouter(tester);
+    router.go("/sessions/p1/s1");
+    await tester.pumpAndSettle();
+
+    showDialog<void>(
+      context: tester.element(find.text("session detail")),
+      routeSettings: GoRouterRouteSource.sessionRequestSheet,
+      builder: (_) => const Text("question"),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("question"), findsOneWidget);
+    expect(routeSource.isRouteCovered, isFalse);
+  });
+
   for (final useRootNavigator in [true, false]) {
     testWidgets("a dialog over a session covers its route (root navigator: $useRootNavigator)", (tester) async {
       await pumpRouter(tester);

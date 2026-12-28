@@ -241,9 +241,6 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i171.ControlCommandRepository>(
-      () => _i171.ControlCommandRepository(api: gh<_i639.ControlChannelApi>()),
-    );
     gh.lazySingleton<_i404.DesktopAttentionService>(
       () => _i404.DesktopAttentionService(
         connectionService: gh<_i948.ConnectionService>(),
@@ -254,8 +251,12 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i948.AuthSession>(),
         routeDispatcher: gh<_i948.RouteDispatcher>(),
         routeSource: gh<_i948.RouteSource>(),
+        chatService: gh<_i948.SesoriChatService>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i171.ControlCommandRepository>(
+      () => _i171.ControlCommandRepository(api: gh<_i639.ControlChannelApi>()),
     );
     gh.lazySingleton<_i1072.BridgeProcessLogRepository>(
       () => _i1072.BridgeProcessLogRepository(

@@ -14,6 +14,7 @@ import "../platform/push_notification_message.dart";
 import "../platform/route_source.dart";
 import "../routing/app_routes.dart";
 import "notification_preferences_service.dart";
+import "sesori_chat_service.dart";
 
 @lazySingleton
 class ForegroundNotificationDispatcher({
@@ -23,6 +24,7 @@ class ForegroundNotificationDispatcher({
   required final RouteSource _routeSource,
   required final LifecycleSource _lifecycleSource,
   required final ConnectionService _connectionService,
+  required final SesoriChatService _chatService,
 }) {
   final NotificationPreferencesService _preferencesService = notificationPreferencesService;
   StreamSubscription<PushNotificationMessage>? _foregroundMessageSubscription;
@@ -84,8 +86,8 @@ class ForegroundNotificationDispatcher({
     );
   }
 
-  /// Whether the person is looking at the session or agent page the
-  /// notification would open: with a live connection to its computer, nothing over
+  /// Whether the person is looking at the session, Sesori chat or agent
+  /// page the notification would open: with a live connection to its computer, nothing over
   /// it and the app in focus. When in doubt it is not, so the banner shows.
   bool _isOnScreen({required NotificationData data}) {
     final currentLocation = _routeSource.currentLocation;
@@ -102,13 +104,15 @@ class ForegroundNotificationDispatcher({
       agentId: data.agentId,
     );
     return switch (target) {
-      NotificationOpenSession(:final projectId, :final sessionId) => AppRouteSessionDetail(
-        projectId: projectId,
-        projectName: null,
-        sessionId: sessionId,
-        sessionTitle: null,
-        readOnly: false,
-      ).showsEditableLocation(location: location),
+      NotificationOpenSession(:final projectId, :final sessionId) =>
+        (_chatService.sessionInFront == sessionId && location.path == const AppRoute.sesori().buildPath()) ||
+            AppRouteSessionDetail(
+              projectId: projectId,
+              projectName: null,
+              sessionId: sessionId,
+              sessionTitle: null,
+              readOnly: false,
+            ).showsEditableLocation(location: location),
       NotificationOpenAgent(:final agentId) =>
         location.path == Uri.parse(AppRouteSesoriAgent(agentId: agentId, name: null).buildPath()).path,
       NotificationOpenHome() => false,
