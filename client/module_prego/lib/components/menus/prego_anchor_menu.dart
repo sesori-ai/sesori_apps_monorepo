@@ -95,9 +95,8 @@ class const PregoMenuItem({
 }
 
 /// A tappable menu row whose subtitle reports a [status] — a computer that is
-/// online or not: the [PregoStatusLabel] dot before the [statusText]. Laid out
-/// like a [PregoMenuItem] with a leading glyph and a subtitle; tapping runs
-/// [onTap] and dismisses the menu.
+/// online or not. Laid out like a [PregoMenuItem] with a leading glyph and a
+/// subtitle; tapping runs [onTap] and dismisses the menu.
 ///
 /// Only a flat menu ([PregoAnchorMenu.flat]) can draw it: [GlassMenuItem]
 /// takes its subtitle as plain text, with no room for the dot.
@@ -105,10 +104,11 @@ class const PregoMenuStatusItem({
   /// Identifies the rendered row.
   required final Key? key,
   required final String title,
-  required final PregoNavStatus status,
 
-  /// The [status] in words, which the dot only repeats.
-  required final String statusText,
+  /// A one-line [PregoStatusLabel], drawn in the subtitle's text style. A
+  /// widget so it can follow the status while the menu is open: the entries
+  /// are built only once, as the menu opens.
+  required final Widget status,
   required final IconData leadingIcon,
   required final bool isSelected,
   required final VoidCallback onTap,
@@ -565,7 +565,7 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
           key: key,
           title: title,
           subtitle: subtitle,
-          subtitleStatus: null,
+          status: null,
           isSelected: isSelected,
           compact: compact,
           shortcutLabel: compact ? shortcutLabel : null,
@@ -585,7 +585,6 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
         :final key,
         :final title,
         :final status,
-        :final statusText,
         :final leadingIcon,
         :final isSelected,
         :final onTap,
@@ -594,8 +593,8 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
         return _FlatMenuTile(
           key: key,
           title: title,
-          subtitle: statusText,
-          subtitleStatus: status,
+          subtitle: null,
+          status: status,
           isSelected: isSelected,
           compact: compact,
           shortcutLabel: null,
@@ -643,8 +642,8 @@ class const _FlatMenuTile({
   required final String title,
   required final String? subtitle,
 
-  /// Leads the [subtitle] with its status dot; a plain subtitle when null.
-  required final PregoNavStatus? subtitleStatus,
+  /// Shown in place of a [subtitle], in its text style.
+  required final Widget? status,
   required final bool isSelected,
   required final bool compact,
   required final String? shortcutLabel,
@@ -661,6 +660,7 @@ class const _FlatMenuTile({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final subtitle = this.subtitle;
+    final status = this.status;
     final shortcutLabel = this.shortcutLabel;
     final leadingIcon = this.leadingIcon;
     final leading = this.leading;
@@ -712,21 +712,15 @@ class const _FlatMenuTile({
                             style: _titleStyle(prego, isDestructive: isDestructive, isWarning: isWarning),
                           ),
                         ),
-                        if (subtitle != null && subtitle.isNotEmpty)
-                          switch (subtitleStatus) {
-                            final status? => PregoStatusLabel(
-                              status: status,
-                              text: subtitle,
-                              style: _subtitleStyle(prego),
-                              maxLines: 1,
-                            ),
-                            null => Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _subtitleStyle(prego),
-                            ),
-                          },
+                        if (status != null)
+                          DefaultTextStyle.merge(style: _subtitleStyle(prego), child: status)
+                        else if (subtitle != null && subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _subtitleStyle(prego),
+                          ),
                       ],
                     ),
                   ),

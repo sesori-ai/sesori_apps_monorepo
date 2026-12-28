@@ -188,6 +188,35 @@ void main() {
     );
   });
 
+  testWidgets("a computer going offline or online shows in the open menu, in place", (tester) async {
+    final cubit = _MockComputerSwitcherCubit();
+    final states = StreamController<ComputerSwitcherState>();
+    addTearDown(states.close);
+    await pumpMenu(tester, onManageComputers: null, switcher: cubit, states: states.stream);
+
+    // The account's list may come back in another order; the open rows stay put.
+    states.add(
+      ComputerSwitcherState(
+        computers: [
+          _computer(id: "c", name: "old-tower", status: BridgeRegistrationStatus.active, lastSeenAt: null),
+          _computer(id: "a", name: "studio-mac", status: BridgeRegistrationStatus.inactive, lastSeenAt: null),
+        ],
+        targetId: "a",
+        localId: null,
+        waitingCounts: const {},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    PregoStatusLabel presence(String id) => tester.widget(
+      find.descendant(of: find.byKey(ValueKey("computer-menu-$id")), matching: find.byType(PregoStatusLabel)),
+    );
+    expect((presence("a").status, presence("a").text), (PregoNavStatus.error, "Offline"));
+    expect((presence("c").status, presence("c").text), (PregoNavStatus.online, "Online"));
+    expect(presence("b").text, "Offline · last seen 5h ago");
+    expect(menuOrder(tester), ["studio-mac", "work-laptop", "old-tower"]);
+  });
+
   testWidgets("opening reads what waits on the others, and a count arriving shows on its row", (tester) async {
     final cubit = _MockComputerSwitcherCubit();
     final states = StreamController<ComputerSwitcherState>();

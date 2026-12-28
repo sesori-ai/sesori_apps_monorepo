@@ -4,6 +4,7 @@ import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/scheduler.dart";
+import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
 import "../interactions/prego_press_menu_action.dart";
@@ -63,7 +64,11 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   late var _selectionDelegate = _newSelectionDelegate();
   final _selectionArea = GlobalKey<SelectionAreaState>();
   final _content = GlobalKey();
-  final _focusNode = _KeepingFocusNode(debugLabel: "PregoReadableSelectionArea");
+  final _toolbar = GlobalKey();
+  late final _focusNode = _KeepingFocusNode(
+    debugLabel: "PregoReadableSelectionArea",
+    onKeyEvent: _closeToolbarOnEscape,
+  );
   final _fieldActions = <Type, Action<Intent>>{
     ExtendSelectionVerticallyToAdjacentLineIntent: _FieldVerticalCaretMoveAction(),
   };
@@ -257,6 +262,17 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       ? PregoPressMenuAction.at(context: context, globalPosition: event.position)
       : null;
 
+  /// Escape closes the open selection toolbar, such as a right-click's, and
+  /// keeps the selection. The region would close it on a [DismissIntent], which
+  /// never comes where an Escape shortcut above the area takes the key first.
+  KeyEventResult _closeToolbarOnEscape(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape || _toolbar.currentContext == null) {
+      return KeyEventResult.ignored;
+    }
+    _selectionArea.currentState?.selectableRegion.hideToolbar(false);
+    return KeyEventResult.handled;
+  }
+
   /// The platform's selection toolbar.
   ///
   /// A list leaves no place for an end of the selection it has scrolled far
@@ -287,12 +303,17 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     ];
     final SelectionGeometry(startSelectionPoint: start, endSelectionPoint: end) = _selectionDelegate.value;
     if (start != null && end != null) {
-      return AdaptiveTextSelectionToolbar.buttonItems(buttonItems: buttonItems, anchors: region.contextMenuAnchors);
+      return AdaptiveTextSelectionToolbar.buttonItems(
+        key: _toolbar,
+        buttonItems: buttonItems,
+        anchors: region.contextMenuAnchors,
+      );
     }
     final shown = start ?? end;
     final box = region.context.findRenderObject();
     if (shown == null || box is! RenderBox) return const SizedBox.shrink();
     return AdaptiveTextSelectionToolbar.buttonItems(
+      key: _toolbar,
       buttonItems: buttonItems,
       anchors: TextSelectionToolbarAnchors.fromSelection(
         renderBox: box,
@@ -780,7 +801,7 @@ class const _NestedAreaRegistrarScope({
 
 /// Reports the focus while [keeps] is on, so the selection region does not
 /// clear its selection when a menu takes the focus.
-class _KeepingFocusNode({super.debugLabel}) extends FocusNode {
+class _KeepingFocusNode({super.debugLabel, super.onKeyEvent}) extends FocusNode {
   bool keeps = false;
 
   @override

@@ -324,8 +324,12 @@ void main() {
           PregoMenuStatusItem(
             key: null,
             title: "Studio Mac",
-            status: PregoNavStatus.online,
-            statusText: "Online",
+            status: const PregoStatusLabel(
+              status: PregoNavStatus.online,
+              text: "Online",
+              style: null,
+              maxLines: 1,
+            ),
             leadingIcon: TablerRegular.brand_apple,
             isSelected: false,
             onTap: () {},

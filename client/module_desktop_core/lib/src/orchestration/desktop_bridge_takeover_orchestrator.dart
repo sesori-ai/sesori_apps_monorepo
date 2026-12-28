@@ -146,6 +146,8 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
 
   bool get _logoutInProgress => _logoutTracker.status.locksBridgeControls;
 
+  /// The bridge's prompts carry no kind: every one is taken for the replacement
+  /// question. A new kind has to say so on the wire, or it gets the same no.
   void _answerReplacementPrompt({required List<ControlPromptRequest> prompts}) {
     for (final ControlPromptRequest prompt in prompts) {
       if (!_promptTracker.prompts.any((pending) => identical(pending, prompt))) {
