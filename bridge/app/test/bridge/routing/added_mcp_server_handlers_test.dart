@@ -4,6 +4,7 @@ import "dart:convert";
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/models/added_mcp_call.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/added_mcp_server_mapper.dart";
@@ -12,6 +13,7 @@ import "package:sesori_bridge/src/routing/cancel_added_mcp_server_add_handler.da
 import "package:sesori_bridge/src/routing/get_added_mcp_servers_handler.dart";
 import "package:sesori_bridge/src/routing/remove_added_mcp_server_handler.dart";
 import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -26,11 +28,25 @@ const _key = "sk-FAKE-51c2e8-DO-NOT-LEAK";
 
 void main() {
   late FakeOsSecretStorageApi storage;
+  late AppDatabase database;
   late StubMcpServer stub;
   late AddedMcpServerService service;
 
+  Future<AddedMcpServerService> startService({required OsSecretStorageApi storage}) async {
+    final started = AddedMcpServerService(
+      servers: await loadTestAddedMcpServers(database: database, storage: storage),
+      connections: AddedMcpConnectionRepository(
+        createClient: AddedMcpClient.new,
+        useLimit: const Duration(seconds: 10),
+        idleLimit: const Duration(minutes: 1),
+      ),
+    );
+    addTearDown(started.dispose);
+    return started;
+  }
+
   setUp(() async {
-    final database = createTestDatabase();
+    database = createTestDatabase();
     addTearDown(database.close);
     await SesoriProfileDao(database: database).insertProfile(
       row: const SesoriProfileDto(
@@ -45,15 +61,7 @@ void main() {
     stub = await StubMcpServer.start();
     addTearDown(stub.stop);
     storage = FakeOsSecretStorageApi(available: true);
-    service = AddedMcpServerService(
-      servers: await loadTestAddedMcpServers(database: database, storage: storage),
-      connections: AddedMcpConnectionRepository(
-        createClient: AddedMcpClient.new,
-        useLimit: const Duration(seconds: 10),
-        idleLimit: const Duration(minutes: 1),
-      ),
-    );
-    addTearDown(service.dispose);
+    service = await startService(storage: storage);
   });
 
   Future<AddAddedMcpServerResult> add({String name = "Posts", String? address, String? key}) async {
@@ -152,6 +160,21 @@ void main() {
         AddedMcpProblemKind.closed: AddedMcpServerProblem.cancelled,
       },
     );
+  });
+
+  test("Linux, without a secret store, refuses a key and adds a server without a sign-in", () async {
+    service = await startService(
+      storage: OsSecretStorageApi.forPlatform(platform: PlatformOs.linux, scope: "test"),
+    );
+    expect(
+      await add(key: _key),
+      const AddAddedMcpServerResult.notAdded(problem: AddedMcpServerProblem.noSecretStore),
+    );
+    expect(stub.count(rpcMethod: "initialize"), 0);
+
+    final added = await add() as AddAddedMcpServerAdded;
+    expect(added.server.signIn, AddedMcpServerSignIn.none);
+    expect(await list(), [added.server]);
   });
 
   test("a cancelled try answers so and adds nothing", () async {

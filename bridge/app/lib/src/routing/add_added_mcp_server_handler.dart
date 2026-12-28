@@ -32,7 +32,7 @@ class AddAddedMcpServerHandler({required final AddedMcpServerService _servers})
         profileId: body.profileId,
         name: body.name,
         address: body.address,
-        signIn: key == null ? const AddedMcpNewNoSignIn() : AddedMcpNewKeySignIn.bearer(typed: key),
+        signIn: key == null ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key),
         access: const AddedMcpAllAgents(),
       );
       return AddAddedMcpServerResult.added(server: server.toSummary());

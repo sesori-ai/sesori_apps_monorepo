@@ -101,9 +101,10 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   }) = SesoriInboxCounts;
 
   /// Invalidation only: a Sesori profile was added on this computer, its
-  /// orchestrator moved to another harness, or its agents changed. Every
-  /// surface reloads `GET /sesori` and lists the profile or follows its new
-  /// chat, and an open agent list reloads `GET /agents`.
+  /// orchestrator moved to another harness, or its agents or added MCP servers
+  /// changed. Every surface reloads `GET /sesori` and lists the profile or
+  /// follows its new chat, an open agent list reloads `GET /agents`, and an
+  /// open MCP servers page `GET /added-mcp-servers`.
   // COMPATIBILITY 2026-12-17 (v2.0.0): Clients before this event skip the
   // unknown event type and list the profile after their next connect. Nothing
   // to remove.

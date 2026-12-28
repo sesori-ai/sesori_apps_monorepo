@@ -22,6 +22,8 @@ class AddedMcpServerService({
   static final RegExp _headerName = RegExp(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$");
   static final RegExp _headerValue = RegExp(r"^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$");
 
+  static final RegExp _bearer = RegExp(r"^bearer(\s+|$)", caseSensitive: false);
+
   /// The headers the connection itself sets.
   static final RegExp _protocolHeader = RegExp(
     r"^(accept|connection|content-.*|expect|host|last-event-id|mcp-.*|transfer-encoding)$",
@@ -196,7 +198,7 @@ class AddedMcpServerService({
       rethrow;
     } on AddedMcpException catch (error) {
       Log.w("Using the added MCP server $id failed: ${error.problem}");
-      if (isSignInRefused(problem: error.problem, hasKey: server.signIn is AddedMcpKeySignIn)) {
+      if (_isSignInRefused(problem: error.problem, hasKey: server.signIn is AddedMcpKeySignIn)) {
         await _setState(server: server, state: AddedMcpServerState.signInNeeded);
       }
       rethrow;
@@ -205,7 +207,7 @@ class AddedMcpServerService({
 
   /// Whether [problem] says that the server needs another sign-in. A 403 says
   /// so only to a key.
-  static bool isSignInRefused({required AddedMcpProblem problem, required bool hasKey}) => switch (problem) {
+  static bool _isSignInRefused({required AddedMcpProblem problem, required bool hasKey}) => switch (problem) {
     AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized) => true,
     AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasKey,
     AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => false,
@@ -245,6 +247,11 @@ class AddedMcpServerService({
     if (!isAllowed) throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.invalidAddress);
     return uri;
   }
+
+  /// The sign-in that sends the key the user [typed] as a bearer token, also
+  /// when it was pasted with `Bearer` in front.
+  static AddedMcpNewSignIn bearerSignIn({required String typed}) =>
+      AddedMcpNewKeySignIn(header: "Authorization", key: "Bearer ${typed.trim().replaceFirst(_bearer, "")}");
 
   static void _checkSignIn({required AddedMcpNewSignIn signIn}) {
     switch (signIn) {

@@ -50,14 +50,7 @@ final class const AddedMcpNewKeySignIn({
 
   /// The header's whole value, so with its scheme, as in `Bearer …`.
   required final String key,
-}) extends AddedMcpNewSignIn {
-  static final RegExp _bearer = RegExp(r"^bearer(\s+|$)", caseSensitive: false);
-
-  /// Sends the key the user [typed] as a bearer token, also when it was
-  /// pasted with `Bearer` in front.
-  factory bearer({required String typed}) =>
-      AddedMcpNewKeySignIn(header: "Authorization", key: "Bearer ${typed.trim().replaceFirst(_bearer, "")}");
-}
+}) extends AddedMcpNewSignIn;
 
 /// Which agents of its profile may use an added MCP server.
 sealed class const AddedMcpAccess();

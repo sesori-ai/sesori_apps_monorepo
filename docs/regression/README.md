@@ -146,6 +146,7 @@ failed, or unexecuted required coverage keeps the plan active.
 ## Feature Index
 
 - [Account and onboarding](account-and-onboarding.md)
+- [Added MCP servers](added-mcp-servers.md)
 - [Analytics](analytics.md)
 - [Antigravity isolated profiles](antigravity-isolated-profiles.md)
 - [Antigravity live and replay updates](antigravity-live-replay-updates.md)
