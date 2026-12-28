@@ -209,13 +209,11 @@ class const PageAnswerTextBuilder() {
   /// [text] quoted on one line with Markdown syntax escaped, for a summary,
   /// which renders as Markdown. A web or email address stays plain text: as a
   /// link it would take the closing quote along, or lead elsewhere once cut.
-  String markdownQuoted({required String text}) {
-    final inline = text
-        .replaceAll(RegExp(r"\s+"), " ")
-        .trim()
-        .replaceAllMapped(_markdownSyntax, (match) => "\\${match[0]}");
-    return "“$inline”";
-  }
+  String markdownQuoted({required String text}) => "“${markdownEscaped(text: text)}”";
+
+  /// [text] on one line with Markdown syntax escaped.
+  String markdownEscaped({required String text}) =>
+      text.replaceAll(RegExp(r"\s+"), " ").trim().replaceAllMapped(_markdownSyntax, (match) => "\\${match[0]}");
 
   /// For an answered [question], its question text and what each chosen
   /// option means, when the page has them. A secret answer adds no value.

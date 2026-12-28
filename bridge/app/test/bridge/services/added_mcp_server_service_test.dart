@@ -113,6 +113,8 @@ void main() {
     address: address ?? "${stub.address}",
     signIn: signIn,
     access: access,
+    purpose: null,
+    claimRequest: null,
   );
 
   Future<AddedMcpServer> change({required AddedMcpServer server, Uri? address, AddedMcpNewSignIn? signIn}) =>
@@ -122,6 +124,7 @@ void main() {
         address: "${address ?? server.address}",
         signIn: signIn,
         access: server.access,
+        claimRequest: null,
       );
 
   Future<AddedMcpServer> stored({required String id}) async =>
@@ -314,6 +317,7 @@ void main() {
       address: "${server.address}",
       signIn: null,
       access: AddedMcpChosenAgents(agentIds: {ben.id}),
+      claimRequest: null,
     );
     turn.complete();
     await pumpEventQueue();
@@ -390,6 +394,7 @@ void main() {
         address: "${server.address}",
         signIn: null,
         access: const AddedMcpChosenAgents(agentIds: {}),
+        claimRequest: null,
       );
       expect(changed.name, "posts");
       expect((changed.access as AddedMcpChosenAgents).agentIds, isEmpty);
@@ -440,6 +445,7 @@ void main() {
       signIn: null,
       access: server.access,
       toolCount: 2,
+      onStore: null,
     );
     hold.complete();
     expect(await listing, hasLength(3));

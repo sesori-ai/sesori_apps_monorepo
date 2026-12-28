@@ -14,20 +14,18 @@ Map<String, dynamic> _$PluginQuestionOptionToJson(
   'isDefault': instance.isDefault,
 };
 
-Map<String, dynamic> _$PluginQuestionInfoToJson(_PluginQuestionInfo instance) =>
-    <String, dynamic>{
-      'question': instance.question,
-      'header': instance.header,
-      'options': instance.options.map((e) => e.toJson()).toList(),
-      'multiple': instance.multiple,
-      'custom': instance.custom,
-    };
+Map<String, dynamic> _$PluginQuestionInfoToJson(_PluginQuestionInfo instance) => <String, dynamic>{
+  'question': instance.question,
+  'header': instance.header,
+  'options': instance.options.map((e) => e.toJson()).toList(),
+  'multiple': instance.multiple,
+  'custom': instance.custom,
+};
 
 Map<String, dynamic> _$PluginPendingQuestionToJson(
   _PluginPendingQuestion instance,
 ) => <String, dynamic>{
-  'interactionKind':
-      _$PluginQuestionInteractionKindEnumMap[instance.interactionKind]!,
+  'interactionKind': _$PluginQuestionInteractionKindEnumMap[instance.interactionKind]!,
   'id': instance.id,
   'sessionID': instance.sessionID,
   'displaySessionId': ?instance.displaySessionId,

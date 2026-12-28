@@ -1,12 +1,15 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../services/added_mcp_setup_service.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
 
 /// Handles `POST /todo/approval`: the user approved, denied or always
 /// allowed what an approval To-do asks. The first answer wins.
-class AnswerApprovalHandler({required final InboxService _inbox})
-    extends BodyRequestHandler<AnswerApprovalRequest, TodoSettleResult> {
+class AnswerApprovalHandler({
+  required final InboxService _inbox,
+  required final AddedMcpSetupService _setup,
+}) extends BodyRequestHandler<AnswerApprovalRequest, TodoSettleResult> {
   this
     : super(
         method: HttpMethod.post,
@@ -23,9 +26,22 @@ class AnswerApprovalHandler({required final InboxService _inbox})
     if (body.decision == SesoriApprovalDecision.unknown) {
       throw buildErrorResponse(request: request, status: 400, message: "unknown decision");
     }
-    return switch (await _inbox.answerApproval(todoId: body.todoId, decision: body.decision)) {
-      final result? => result,
-      null => throw buildErrorResponse(request: request, status: 404, message: "Approval not found."),
-    };
+    try {
+      return await _setup.answerRequest(
+            todoId: body.todoId,
+            decision: body.decision,
+            note: body.note,
+            key: body.key,
+          ) ??
+          await _inbox.answerApproval(todoId: body.todoId, decision: body.decision) ??
+          (throw buildErrorResponse(request: request, status: 404, message: "Approval not found."));
+    } on InboxRefusedException catch (error) {
+      if (error.reason != InboxRefusal.noteTooLong) rethrow;
+      throw buildErrorResponse(
+        request: request,
+        status: 400,
+        message: "note is longer than ${InboxService.maxTodoNoteLength} characters.",
+      );
+    }
   }
 }
