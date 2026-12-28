@@ -116,6 +116,14 @@ class PendingPageCubit({
     required QuestionPageReplies replies,
   }) => draft.unansweredIn(page: page, noteAnswers: replies != QuestionPageReplies.decision);
 
+  /// Says that the page changed, after the user acted on a version it no longer
+  /// is, so nothing was sent.
+  void showPageChanged() {
+    if (state case final PageEditing current) {
+      emit(_editing(from: current, feedback: const PageFeedbackChanged()));
+    }
+  }
+
   /// Ends the page with the answers it has.
   Future<void> submit() => _send(
     action: PageAction.submit,

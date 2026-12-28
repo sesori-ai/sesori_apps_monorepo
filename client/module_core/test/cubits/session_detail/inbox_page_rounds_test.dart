@@ -383,6 +383,21 @@ void main() {
       expect((cubit.state as PageEditing).page.sections.first.questions, [whenIsIt, where]);
     });
 
+    test("can say again that it changed, once an edit cleared that", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      final cubit = await opened();
+      inboxHas(_entry(questions: [whenIsIt, where], revision: 1));
+      inboxChanged();
+      await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);
+      cubit.setChoice(questionId: "when", optionId: "a");
+      expect((cubit.state as PageEditing).feedback, isA<PageFeedbackNone>());
+
+      cubit.showPageChanged();
+      final state = cubit.state as PageEditing;
+      expect(state.feedback, isA<PageFeedbackChanged>());
+      expect(state.draft.answers, {"when": _pickA});
+    });
+
     test("a change that arrives while the page still loads is not lost", () async {
       final first = Completer<ApiResponse<InboxPageFound?>>();
       when(() => repository.findPage(profileId: "main", pageId: "page")).thenAnswer((_) => first.future);

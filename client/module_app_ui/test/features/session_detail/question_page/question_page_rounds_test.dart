@@ -240,6 +240,130 @@ void main() {
     verify(() => cubit.refine(note: "Fewer questions")).called(1);
   });
 
+  group("a page that changes before the user sends", () {
+    const updated = "This page was updated. Your answers are kept; check them.";
+
+    /// The new version. An edit since cleared the line that said it changed.
+    PageEditing changed({required QuestionPageReplies replies}) => editing(
+      of: _page(questions: [_lamps, _sign, _tent]),
+      draft: one,
+      round: _round(replies: replies),
+    );
+
+    void nothingSent() {
+      verifyNever(() => cubit.submit());
+      verifyNever(() => cubit.sendAnswers());
+      verifyNever(() => cubit.refine(note: any(named: "note")));
+      verifyNever(() => cubit.reject(note: any(named: "note")));
+      expect(find.text(updated).hitTestable(), findsOneWidget);
+    }
+
+    setUp(() {
+      when(() => cubit.reject(note: any(named: "note"))).thenAnswer((_) async {});
+      when(() => cubit.showPageChanged()).thenAnswer((_) {
+        final PageEditing(:page, :draft, :round) = cubit.state as PageEditing;
+        states.add(editing(of: page, draft: draft, round: round, feedback: const PageFeedbackChanged()));
+      });
+    });
+
+    testWidgets("under the menu does not submit and skip the rest", (tester) async {
+      await pumpScreen(tester, state: editing(draft: one));
+      await openMenu(tester);
+      await emit(tester, changed(replies: QuestionPageReplies.parts));
+      await tester.tap(find.byKey(const Key("question-page-skip-rest")));
+      await tester.pumpAndSettle();
+      nothingSent();
+
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key("question-page-skip-rest")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.submit()).called(1);
+    });
+
+    testWidgets("under the Refine sheet is not sent back, and the message stays for the next try", (tester) async {
+      await pumpScreen(tester, state: editing(draft: one));
+      await tester.tap(find.byKey(_refine));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(_message), "Fewer questions");
+      await emit(tester, changed(replies: QuestionPageReplies.parts));
+      await tester.tap(find.byKey(const Key("question-page-refine-confirm")));
+      await tester.pumpAndSettle();
+      nothingSent();
+
+      await tester.tap(find.byKey(_refine));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("question-page-refine-confirm")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.refine(note: "Fewer questions")).called(1);
+    });
+
+    testWidgets("under the menu opens no Reject sheet", (tester) async {
+      await pumpScreen(tester, state: editing(draft: one));
+      await openMenu(tester);
+      await emit(tester, changed(replies: QuestionPageReplies.parts));
+      await tester.tap(find.byKey(const Key("question-page-reject")));
+      await tester.pumpAndSettle();
+      nothingSent();
+      expect(find.byKey(const Key("question-page-reject-confirm")), findsNothing);
+    });
+
+    for (final takesNote in [true, false]) {
+      testWidgets("under the Reject sheet is not rejected (note: $takesNote)", (tester) async {
+        when(() => cubit.takesRejectNote).thenReturn(takesNote);
+        await pumpScreen(tester, state: editing(draft: one));
+        await openMenu(tester);
+        await tester.tap(find.byKey(const Key("question-page-reject")));
+        await tester.pumpAndSettle();
+        if (takesNote) await tester.enterText(field(const Key("question-page-reject-note")), "Not this week");
+        await emit(tester, changed(replies: QuestionPageReplies.parts));
+        await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
+        await tester.pumpAndSettle();
+        nothingSent();
+
+        await openMenu(tester);
+        await tester.tap(find.byKey(const Key("question-page-reject")));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
+        await tester.pumpAndSettle();
+        verify(() => cubit.reject(note: takesNote ? "Not this week" : null)).called(1);
+      });
+    }
+
+    testWidgets("under the question about gaps is not submitted", (tester) async {
+      await pumpScreen(
+        tester,
+        state: editing(
+          draft: one,
+          round: _round(replies: QuestionPageReplies.whole),
+        ),
+      );
+      await tester.tap(find.byKey(_submit));
+      await tester.pumpAndSettle();
+      await emit(tester, changed(replies: QuestionPageReplies.whole));
+      await tester.tap(find.byKey(const Key("question-page-gaps-submit")));
+      await tester.pumpAndSettle();
+      nothingSent();
+    });
+
+    for (final (name, draft) in [("Submit", all), ("Send 1 of 3 answers", one)]) {
+      testWidgets("right before a tap on $name, not on screen yet, is not sent", (tester) async {
+        await pumpScreen(tester, state: editing(draft: draft));
+        expect(submitLabel(tester), name);
+        states.add(
+          editing(
+            of: _page(questions: [_lamps, _sign, _tent]),
+            draft: draft,
+          ),
+        );
+        // The state arrives, but no frame shows it.
+        await tester.idle();
+        await tester.tap(find.byKey(_submit));
+        await tester.pumpAndSettle();
+        nothingSent();
+      });
+    }
+  });
+
   testWidgets("Refine says that typed secrets are not kept", (tester) async {
     await pumpScreen(
       tester,

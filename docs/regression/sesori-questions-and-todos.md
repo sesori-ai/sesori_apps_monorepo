@@ -190,6 +190,10 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   and are there when the page returns; a secret is in neither the draft nor the request.
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered.
+- When the page changes while its menu, the Refine or Reject sheet, or the question about unanswered questions is open,
+  nothing is sent for the version the user hasn't seen: the menu or sheet closes and the bar says "This page was
+  updated…". A typed Refine message or Reject note is still there on the next try, which sends. Submit and "Send <n> of
+  <m> answers" send nothing either when a change arrives just before the tap. This holds on every question page.
 - Once sent the page closes and its row moves to With Sesori. While a send runs every button is busy, so it can't be sent
   twice. A failed send keeps the page, its answers and typed secrets, and says so.
 - A returned page shows Sesori's `result` in a "Sesori updated this page" box, then "<n> answers sent" with Show and Hide

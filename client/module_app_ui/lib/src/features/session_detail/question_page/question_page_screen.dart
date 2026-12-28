@@ -286,6 +286,14 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// sheet or a failed send loses nothing.
   final _refineNote = TextEditingController();
 
+  /// The reject sheet's note, kept in the same way.
+  final _rejectNote = TextEditingController();
+
+  /// The version of the page on screen when the user opened the menu or tapped
+  /// a button of the bar, also while a sheet opened from there is up. Whatever
+  /// they send from there is about this version.
+  PendingPage? _actedOn;
+
   /// The last title the page had, so it stays in the header once the page
   /// goes missing.
   late String? _title = widget.title;
@@ -294,6 +302,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   void dispose() {
     _scroll.dispose();
     _refineNote.dispose();
+    _rejectNote.dispose();
     for (final controller in [..._answerFields.values, ..._noteFields.values, ?_closingNote]) {
       controller.dispose();
     }
@@ -339,6 +348,29 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     null => null,
   };
 
+  /// Runs [action] for a tap on a button of the bar, which showed [page].
+  Future<void> _act({required PendingPage page, required Future<void> Function() action}) async {
+    _actedOn = page;
+    if (_isStillActedOn()) await action();
+  }
+
+  /// Whether the page still is the version the user acted on. Asked before
+  /// anything is sent: once it changed under a menu or sheet, nothing is, and
+  /// the page says that it was updated.
+  bool _isStillActedOn() {
+    final cubit = context.read<PendingPageCubit>();
+    if (cubit.state case PageEditing(:final page) when page != _actedOn) {
+      cubit.showPageChanged();
+      return false;
+    }
+    return true;
+  }
+
+  /// Ends the page with the answers it has, from the menu.
+  Future<void> _skipRest() async {
+    if (_isStillActedOn()) await context.read<PendingPageCubit>().submit();
+  }
+
   /// Asks for one message about the whole page and sends it back with that.
   Future<void> _refine() async {
     final cubit = context.read<PendingPageCubit>();
@@ -356,7 +388,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           losesSecrets: kept.answers.length < draft.answers.length,
         ),
       );
-      if (!mounted || note == null) return;
+      if (!mounted || note == null || !_isStillActedOn()) return;
       await cubit.refine(note: note);
     }
   }
@@ -365,6 +397,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// first; otherwise it asks only when the user has picked or written
   /// something that rejecting would throw away.
   Future<void> _reject() async {
+    if (!_isStillActedOn()) return;
     final cubit = context.read<PendingPageCubit>();
     final hasInput = switch (cubit.state) {
       PageEditing(:final draft) => draft.hasInput,
@@ -386,10 +419,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         routeSettings: null,
         builder: (_) => _RejectSheet(
           topInset: topInset,
+          note: _rejectNote,
           title: hasInput ? loc.questionPageRejectConfirmTitle : loc.questionPageRejectTitle,
         ),
       );
-      if (!mounted || reject == null) return;
+      if (!mounted || reject == null || !_isStillActedOn()) return;
       await cubit.reject(note: reject.note);
       return;
     }
@@ -406,7 +440,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           primaryType: PregoButtonsSolidType.destructive,
         ),
       );
-      if (!mounted || confirmed != true) return;
+      if (!mounted || confirmed != true || !_isStillActedOn()) return;
     }
     await cubit.reject(note: null);
   }
@@ -451,7 +485,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         if (!mounted) return;
         switch (submitAnyway) {
           case true:
-            break;
+            if (!_isStillActedOn()) return;
           case false:
             _scrollToQuestion(questionId: first.id);
             return;
@@ -550,7 +584,8 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                     title: title,
                     source: widget.source,
                     onClose: widget.onClose,
-                    onSkipRest: skipsRest ? context.read<PendingPageCubit>().submit : null,
+                    onMenuOpen: () => _actedOn = page,
+                    onSkipRest: skipsRest ? _skipRest : null,
                     onReject: switch (state) {
                       PageEditing() => _reject,
                       PageLoading() ||
@@ -604,8 +639,8 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                               noteField: (id) =>
                                   _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
                               closingNote: _closingNote ??= TextEditingController(text: draft.note),
-                              onSubmit: _submit,
-                              onRefine: _refine,
+                              onSubmit: () => _act(page: page, action: _submit),
+                              onRefine: () => _act(page: page, action: _refine),
                             ),
                           },
                         ),
@@ -642,6 +677,9 @@ class const _Header({
   required final String? title,
   required final String? source,
   required final VoidCallback onClose,
+
+  /// The menu opens over the page as it is now.
+  required final VoidCallback onMenuOpen,
 
   /// Ends the page with the answers it has; null when it is not offered.
   required final VoidCallback? onSkipRest,
@@ -753,7 +791,10 @@ class const _Header({
                         showsTooltip: true,
                         hierarchy: PregoButtonsSolidHierarchy.tertiary,
                         size: PregoButtonsSolidSize.sm,
-                        onPressed: openMenu,
+                        onPressed: () {
+                          onMenuOpen();
+                          openMenu();
+                        },
                       ),
                     ),
                   ),
@@ -812,26 +853,24 @@ class const _DecisionSheet({
 }
 
 /// Asks whether to reject the page, with an optional note for whoever asked.
-/// Pops the note, null when left empty, or nothing when cancelled.
-class const _RejectSheet({required final double topInset, required final String title}) extends StatefulWidget {
+/// Pops the note, null when left empty, or nothing when cancelled; [note]
+/// keeps what was written either way.
+class const _RejectSheet({
+  required final double topInset,
+  required final String title,
+  required final TextEditingController note,
+}) extends StatefulWidget {
   @override
   State<_RejectSheet> createState() => _RejectSheetState();
 }
 
 class _RejectSheetState() extends State<_RejectSheet> {
-  final _note = TextEditingController();
   final _form = GlobalKey<FormState>();
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
 
   void _reject() {
     // An over-long note shows why under the field instead of failing at the bridge.
     if (!(_form.currentState?.validate() ?? false)) return;
-    final note = _note.text.trim();
+    final note = widget.note.text.trim();
     context.popModal((note: note.isEmpty ? null : note));
   }
 
@@ -864,7 +903,7 @@ class _RejectSheetState() extends State<_RejectSheet> {
         key: _form,
         child: PregoInputField(
           key: const Key("question-page-reject-note"),
-          controller: _note,
+          controller: widget.note,
           label: loc.questionPageRejectNoteLabel,
           hintText: loc.questionPageRejectNoteHint,
           textCapitalization: TextCapitalization.sentences,
