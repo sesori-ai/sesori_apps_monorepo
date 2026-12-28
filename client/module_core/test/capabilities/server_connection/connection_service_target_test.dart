@@ -182,23 +182,30 @@ void main() {
     expect(factory.bridgeIds, [null]);
   });
 
-  test("adoption keeps a computer chosen while the unpinned connection was joining", () async {
-    final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
-    final socketJoined = Completer<void>();
-    when(client.connect).thenAnswer((_) => socketJoined.future);
-    final factory = _RecordingRelayClientFactory([client]);
-    final service = buildService(factory: factory);
-    final joining = service.connectWithFreshAuthToken();
-    await untilCalled(client.connect);
+  for (final stored in [null, "a"]) {
+    test("moves to a computer chosen while the first connection to ${stored ?? "any"} was joining", () async {
+      final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
+      final socketJoined = Completer<void>();
+      when(client.connect).thenAnswer((_) => socketJoined.future);
+      final factory = _RecordingRelayClientFactory([
+        client,
+        _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      ]);
+      final service = buildService(factory: factory);
+      if (stored != null) await targetStorage.write(bridgeId: stored);
+      final joining = service.connectWithFreshAuthToken();
+      await untilCalled(client.connect);
 
-    await service.retarget(bridgeId: "b");
-    socketJoined.complete();
-    await joining;
-    await pumpEventQueue();
+      await service.retarget(bridgeId: "b");
+      socketJoined.complete();
+      await joining;
+      await service.status.firstWhere((status) => status is ConnectionConnected);
 
-    expect(factory.bridgeIds, [null]);
-    expect(targetStorage.stored, "b");
-  });
+      expect(factory.bridgeIds, [stored, "b"]);
+      expect(service.currentStatus.targetBridgeId, "b");
+      expect(targetStorage.stored, "b");
+    });
+  }
 
   test("retarget stores the computer and reconnects to it", () async {
     final oldSse = StreamController<RelaySseEvent>.broadcast();

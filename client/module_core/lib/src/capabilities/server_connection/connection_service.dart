@@ -199,6 +199,12 @@ class ConnectionService(
       );
       switch (result) {
         case _RelayConnected():
+          // A `retarget` while this first connection was joining only stored
+          // its computer, as with a notification that cold-starts the app.
+          final target = await _targetBridgeStorage.read();
+          if (activeConfig case final connected? when target != null && target != connected.bridgeId) {
+            await retarget(bridgeId: target);
+          }
           return true;
         case _RelayConnectFailed(:final closeCode):
           if (RelayCloseCodes.shouldReconnect(closeCode)) _retryFirstConnect(config: config);

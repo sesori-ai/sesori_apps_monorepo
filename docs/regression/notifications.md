@@ -116,7 +116,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   meanwhile (mobile), the session's page opens. A newer tap always wins.
 - A mobile session push carries the id of the computer it came from. Tapping one for another computer switches to it
   (the computer switch, reported with source `notification`), lands on Sesori's home, and then opens the session over
-  it, which loads once the new computer's connection is up. A push for the current computer, or one without a
+  it, which loads once the new computer's connection is up. This also holds for a tap that starts the closed app. A push for the current computer, or one without a
   computer id (from a
   v1.9.1 bridge, or sent while the bridge was not registered, such as between a revocation and its re-registration),
   opens on the current computer as before. A foreground push keeps its computer id in the local
