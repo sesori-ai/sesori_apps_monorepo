@@ -83,9 +83,9 @@ class PluginGenerationFactory({
   required final PathAccessGuard _pathAccess,
 }) {
   final Map<String, String> _environment = Map<String, String>.unmodifiable(environment);
-  final List<_GenerationStartRequest> _pending = <_GenerationStartRequest>[];
-  bool _drainScheduled = false;
-  bool _draining = false;
+
+  /// The bridges [enforceBridgeOwnership] ended, which every plugin host reports.
+  List<ProcessIdentity> _replacedBridges = const [];
 
   Duration? _idleTimeoutForPlugin({
     required String pluginId,
@@ -114,7 +114,9 @@ class PluginGenerationFactory({
         });
   }
 
-  Future<void> enforceBridgeOwnership() => _attemptBatch(attempt: 1, batch: const []);
+  /// Runs once, when this bridge starts. Plugin starts don't repeat it: a second
+  /// bridge that appears later must not stop them.
+  Future<void> enforceBridgeOwnership() => _attemptOwnership(attempt: 1);
 
   Stream<PluginGenerationStartEvent> start({
     required PluginRuntimeRegistration registration,
@@ -124,56 +126,22 @@ class PluginGenerationFactory({
     late final StreamController<PluginGenerationStartEvent> controller;
     controller = StreamController<PluginGenerationStartEvent>(
       onListen: () {
-        _pending.add(
-          _GenerationStartRequest(
-            registration: registration,
-            startAborted: startAborted,
-            residency: residency,
-            controller: controller,
+        unawaited(
+          _startRequest(
+            request: _GenerationStartRequest(
+              registration: registration,
+              startAborted: startAborted,
+              residency: residency,
+              controller: controller,
+            ),
           ),
         );
-        _scheduleDrain();
       },
     );
     return controller.stream;
   }
 
-  void _scheduleDrain() {
-    if (_drainScheduled || _draining) return;
-    _drainScheduled = true;
-    scheduleMicrotask(_drainPending);
-  }
-
-  Future<void> _drainPending() async {
-    _drainScheduled = false;
-    if (_draining || _pending.isEmpty) return;
-    _draining = true;
-    try {
-      while (_pending.isNotEmpty) {
-        final batch = List<_GenerationStartRequest>.of(_pending);
-        _pending.clear();
-        try {
-          await _attemptBatch(attempt: 1, batch: batch);
-        } on Object catch (error, stackTrace) {
-          if (batch.every((request) => request.controller.isClosed)) {
-            Log.w("Plugin startup infrastructure failed after all requests settled", error, stackTrace);
-          }
-          for (final request in batch) {
-            _addError(request: request, error: error, stackTrace: stackTrace);
-            await _closeRequest(request: request);
-          }
-        }
-      }
-    } finally {
-      _draining = false;
-      if (_pending.isNotEmpty) _scheduleDrain();
-    }
-  }
-
-  Future<void> _attemptBatch({
-    required int attempt,
-    required List<_GenerationStartRequest> batch,
-  }) {
+  Future<void> _attemptOwnership({required int attempt}) {
     return _startupMutexRepository.withLock<void>(
       bridgePid: _currentBridgeIdentity.pid,
       bridgeStartMarker: _currentBridgeIdentity.startMarker,
@@ -184,12 +152,7 @@ class PluginGenerationFactory({
         );
         switch (resolution.status) {
           case BridgeInstanceResolutionStatus.allowed:
-            await Future.wait<void>(
-              [
-                for (final request in batch) _startRequest(request: request, resolution: resolution),
-              ],
-              eagerError: false,
-            );
+            _replacedBridges = resolution.terminatedBridges;
           case BridgeInstanceResolutionStatus.declined:
             throw const BridgeRuntimeServerException(
               message: "Startup aborted because another Sesori bridge is already running and replacement was declined.",
@@ -216,7 +179,7 @@ class PluginGenerationFactory({
         );
         switch (status) {
           case BridgeInstanceResolutionStatus.allowed:
-            if (attempt < 2) return await _attemptBatch(attempt: attempt + 1, batch: batch);
+            if (attempt < 2) return await _attemptOwnership(attempt: attempt + 1);
             throw const BridgeRuntimeServerException(
               message: "Startup aborted because another Sesori bridge startup is still in progress after attempting replacement.",
             );
@@ -234,12 +197,9 @@ class PluginGenerationFactory({
     );
   }
 
-  Future<void> _startRequest({
-    required _GenerationStartRequest request,
-    required BridgeInstanceResolution resolution,
-  }) async {
+  Future<void> _startRequest({required _GenerationStartRequest request}) async {
     try {
-      final host = await _buildHost(request: request, resolution: resolution);
+      final host = await _buildHost(request: request);
       await for (final event in request.registration.descriptor.ensureRuntime(host: host)) {
         request.controller.add(PluginGenerationProvisionProgress(event: event));
         if (event case ProvisionReady(:final binaryPath)) {
@@ -278,10 +238,7 @@ class PluginGenerationFactory({
     return request.controller.close();
   }
 
-  Future<BridgePluginHostImpl> _buildHost({
-    required _GenerationStartRequest request,
-    required BridgeInstanceResolution resolution,
-  }) async {
+  Future<BridgePluginHostImpl> _buildHost({required _GenerationStartRequest request}) async {
     final descriptor = request.registration.descriptor;
     final expectedStateDirectory = pluginStateDirectoryPath(
       paths: _managedRuntimePaths,
@@ -302,7 +259,7 @@ class PluginGenerationFactory({
       bridge: BridgeHostInfoImpl(
         identity: _currentBridgeIdentity,
         ownerSessionId: _ownerSessionId,
-        terminatedBridgeIdentities: resolution.terminatedBridges,
+        terminatedBridgeIdentities: _replacedBridges,
         processRepository: _processRepository,
       ),
       processes: _processesOf(pluginId: descriptor.id),

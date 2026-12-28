@@ -169,9 +169,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   Without interception the existing ACP transport behavior is unchanged.
 - Runtime resolution before start may resolve a suitable existing or managed binary but
   never downloads or mutates files, and failure there is non-fatal. Eligible descriptors
-  resolve and start concurrently within one startup batch; each settled descriptor closes
-  its generation stream independently, while the startup mutex remains held until every
-  descriptor settles. The persisted disable list is the only durable eligibility policy,
+  resolve and start concurrently, and each settled descriptor closes its generation stream
+  independently. The check for a second live bridge runs once, when the bridge starts, under
+  the startup mutex; a harness start never repeats it, so a second bridge that appears later
+  can't stop one. The persisted disable list is the only durable eligibility policy,
   with setup deciding blocked versus routable.
 - Startup ensures the "No project" project (see `projects-and-sessions.md`) before any catalog hydration, import,
   debug route, or relay traffic, so the first hydration of every harness binds scratch sessions to it. A scratch
@@ -922,8 +923,8 @@ owned-process exit; and restart.
   budget-exceeded harness reports connected instead of degraded, or its late
   cold-start failure surfaces as an unhandled error rather than a log line.
 - A slow descriptor's provisioning or start keeps a ready descriptor's generation
-  stream open, a descriptor-local failure takes down another descriptor, or the startup
-  mutex releases before every descriptor start settles.
+  stream open, a descriptor-local failure takes down another descriptor, or a second
+  bridge that started later makes a harness start wait or fail.
 - An eligible harness dropped from listings, a drifting or unselectable default, or
   snapshot tokens that miss real changes.
 - A harness card showing raw version-probe output, a rejected runtime's version, or a version
@@ -1030,7 +1031,7 @@ owned-process exit; and restart.
   descriptors; plugin routing handlers
 - `bridge/app/lib/src/runtime/plugin_generation_factory.dart` and
   `bridge/app/test/bridge/runtime/plugin_generation_factory_test.dart` cover concurrent
-  provisioning/start, per-descriptor stream settlement and startup mutex ownership.
+  provisioning/start, per-descriptor stream settlement and the bridge-ownership check.
 - `bridge/app/lib/src/services/plugin_lifecycle_service.dart`,
   `bridge/app/lib/src/services/plugin_warmup_service.dart`,
   `bridge/app/lib/src/listeners/viewed_session_plugin_warmup_listener.dart`,

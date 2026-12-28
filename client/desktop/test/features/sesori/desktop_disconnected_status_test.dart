@@ -185,7 +185,7 @@ void main() {
     await pumpPane(tester: tester);
 
     expect(
-      find.text("Another copy of this computer's bridge is running, here or on a cloned machine."),
+      find.textContaining("Another copy of this computer's bridge is running, here or on a cloned machine."),
       findsOneWidget,
     );
     expect(start, findsNothing);

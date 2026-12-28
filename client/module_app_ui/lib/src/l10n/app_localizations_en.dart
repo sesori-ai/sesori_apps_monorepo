@@ -136,7 +136,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBridgeTakenOver =>
-      'Another copy of this computer\'s bridge is running, here or on a cloned machine.';
+      'Another copy of this computer\'s bridge is running, here or on a cloned machine. If it comes back after you take over, turn off the service that starts it.';
 
   @override
   String get desktopBridgeTakeOver => 'Take over';

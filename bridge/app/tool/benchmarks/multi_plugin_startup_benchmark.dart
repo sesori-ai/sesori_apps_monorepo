@@ -159,6 +159,7 @@ Future<_StartupSample> _runFixture({required int selectedCount}) async {
       );
 
   try {
+    await generationFactory.enforceBridgeOwnership();
     await runtime.startEager(pluginIds: descriptors.map((descriptor) => descriptor.id).toList());
     final totalMicros = stopwatch.elapsedMicroseconds;
 

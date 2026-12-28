@@ -54,7 +54,7 @@ Decide placement by audience: a primitive used by **both** the app and plugins (
 ## Plugin Runtime Resolution (`ensureRuntime`)
 
 `BridgePluginDescriptor.ensureRuntime({host})` runs immediately before a
-descriptor start under the cross-instance startup mutex. It may resolve a
+descriptor start. It may resolve a
 sufficiently recent PATH binary or an already-present pinned managed runtime,
 but must never download, install, sweep, or otherwise mutate runtime files.
 Missing runtimes remain setup-blocked. The stream terminates with
