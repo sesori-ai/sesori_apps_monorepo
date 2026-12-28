@@ -587,7 +587,11 @@ void main() {
         await addDirectly();
         final todo = await request(move(address: moved.address, signIn: "key"));
         expect(todo.details, allOf(contains("Needs a key"), isNot(contains("again"))));
-        await answer(todo: todo, decision: "deny");
+
+        await agents.retire(agentId: ana.id);
+        final unused = await request(move(address: moved.address));
+        expect(unused.details, isNot(contains("Who can use it")));
+        await answer(todo: unused, decision: "deny");
         expect((await stored()).address, stub.address);
         expect(moved.requests, isEmpty);
       });
