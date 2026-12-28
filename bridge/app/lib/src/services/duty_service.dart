@@ -385,7 +385,8 @@ class DutyService({
           secretApproval: switch (current.secretApproval) {
             _ when rearmed => const DutySecretApprovalNone(),
             DutySecretApprovalWaiting() when askAgain => const DutySecretApprovalNone(),
-            final kept => kept,
+            (DutySecretApprovalNone() || DutySecretApprovalWaiting() || DutySecretApprovalDenied()) && final kept =>
+              kept,
           },
           createdAt: current.createdAt,
           updatedAt: now,
@@ -393,7 +394,7 @@ class DutyService({
         await _duties.save(duty: updated);
         final staleTodoId = switch (current.secretApproval) {
           DutySecretApprovalWaiting(:final todoId) when askAgain => todoId,
-          _ => null,
+          DutySecretApprovalNone() || DutySecretApprovalWaiting() || DutySecretApprovalDenied() => null,
         };
         return (updated: updated, staleTodoId: staleTodoId);
       },

@@ -17,7 +17,8 @@ void main() {
   });
 
   test("writes the record to the data directory, replacing an earlier one", () {
-    final BridgeCrashRecordStorage storage = BridgeCrashRecordStorage()..dataDirectory = dataDirectory.path;
+    final BridgeCrashRecordStorage storage = BridgeCrashRecordStorage()
+      ..useDataDirectory(directory: dataDirectory.path);
     final BridgeCrashRecord record = BridgeCrashRecord(
       type: "StateError",
       frames: const <String>["#0      main (package:sesori_bridge/main.dart:1:1)"],

@@ -13,7 +13,7 @@ TestAcpPlugin composeTestAcpPlugin({
   String agentDisplayName = "ACP",
   AcpLaunchSpec launchSpec = const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
   String launchDirectory = "/repo",
-  SesoriMcpAccess? sesoriMcp,
+  required SesoriMcpAccess? sesoriMcp,
 }) {
   final configurationTracker = AcpSessionConfigurationTracker();
   final commandTracker = AcpCommandTracker(selectionCommands: const {});

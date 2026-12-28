@@ -883,6 +883,7 @@ void main() {
 
     test("a broken history replay surfaces as a typed failure, not an empty thread", () async {
       final failingPlugin = composeTestAcpPlugin(
+        sesoriMcp: null,
         launchDirectory: cwd,
         processFactory: _throwReplayProcess,
       );

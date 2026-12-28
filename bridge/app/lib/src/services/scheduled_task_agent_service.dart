@@ -183,7 +183,7 @@ class ScheduledTaskAgentService({
     final command = switch (edits.command) {
       TaskCommandSet(:final command) when command == record.command => const TaskCommandUnchanged(),
       TaskCommandRemoved() when record.command == null => const TaskCommandUnchanged(),
-      final edit => edit,
+      (TaskCommandUnchanged() || TaskCommandSet() || TaskCommandRemoved()) && final edit => edit,
     };
     // A slash command's arguments are the command's input, so no note with a
     // shell command's result can lead them.
@@ -387,7 +387,7 @@ class ScheduledTaskAgentService({
   static TaskCommandEdit? _rebasedCommand({required UpdateTaskChange change, required String? current}) =>
       switch (change.command) {
         TaskCommandUnchanged() => const TaskCommandUnchanged(),
-        final edit => current == change.beforeCommand ? edit : null,
+        (TaskCommandSet() || TaskCommandRemoved()) && final edit => current == change.beforeCommand ? edit : null,
       };
 
   Future<AgentProposal> _propose({

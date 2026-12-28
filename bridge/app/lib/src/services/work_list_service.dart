@@ -277,11 +277,15 @@ class WorkListService({
               ),
               null => link,
             },
-          _ => link,
+          WorkLinkPullRequest() ||
+          WorkLinkWorkItem() ||
+          WorkLinkTodo() ||
+          WorkLinkQuestionPage() ||
+          WorkLinkTime() => link,
         };
         WorkBlock movedBlock(WorkBlock block) => switch (block.until) {
           WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
-          _ => block,
+          WorkUnblockSesoriDecides() => block,
         };
         for (final item in items) {
           final copy = copies[item.id];

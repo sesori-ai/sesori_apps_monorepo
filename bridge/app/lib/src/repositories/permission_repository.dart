@@ -65,7 +65,7 @@ class PermissionRepository({
       operation: SessionOperation.getEditsAutoAccepted,
       body: (plugin, _) async => switch (plugin) {
         final SessionEditsAutoAcceptPluginApi api => api.editsAutoAccepted(sessionId: binding.backendSessionId),
-        _ => false,
+        NativeProjectsPluginApi() || BridgeDerivedProjectsPluginApi() => false,
       },
     );
     return accepted ?? false;

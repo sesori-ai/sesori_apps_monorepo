@@ -5,5 +5,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Sem
 /// are immutable declarations, so the one thing they learn lives here. Give
 /// each descriptor its own.
 final class DeepSeekProbedVersion() {
-  SemanticVersion? version;
+  SemanticVersion? get version => _version;
+  SemanticVersion? _version;
+
+  void record({required SemanticVersion? version}) => _version = version;
 }

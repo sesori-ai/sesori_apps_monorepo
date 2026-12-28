@@ -126,7 +126,7 @@ void main() {
     setUp(() {
       fake = FakeAcpProcess();
       emitted = <BridgeSseEvent>[];
-      plugin = composeTestAcpPlugin(processFactory: (_) async => fake, launchDirectory: cwd);
+      plugin = composeTestAcpPlugin(sesoriMcp: null, processFactory: (_) async => fake, launchDirectory: cwd);
       plugin.events.listen(emitted.add);
     });
 
@@ -235,6 +235,7 @@ void main() {
     final processes = [live, replay];
     final emitted = <BridgeSseEvent>[];
     final plugin = composeTestAcpPlugin(
+      sesoriMcp: null,
       processFactory: (_) async => processes.removeAt(0),
     );
     plugin.events.listen(emitted.add);

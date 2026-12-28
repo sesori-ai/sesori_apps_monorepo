@@ -862,7 +862,7 @@ void main() {
     const error = FormatException("synthetic ordinary failure");
     final h = await _harness(processes: [], sesoriMcp: null);
     expect(h.plugin.mapInitializationFailure(error: error), same(error));
-    final stock = composeTestAcpPlugin(processFactory: (_) async => _Process());
+    final stock = composeTestAcpPlugin(sesoriMcp: null, processFactory: (_) async => _Process());
     expect(stock.mapInitializationFailure(error: error), same(error));
     await stock.dispose();
   });

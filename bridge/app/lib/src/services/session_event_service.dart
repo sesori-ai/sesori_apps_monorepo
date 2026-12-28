@@ -489,7 +489,40 @@ class SessionEventService({
           sessionID: sessionID,
           displaySessionId: displaySessionId,
         ),
-        _ => null,
+        BridgeSseServerConnected() ||
+        BridgeSseServerHeartbeat() ||
+        BridgeSseServerInstanceDisposed() ||
+        BridgeSseGlobalDisposed() ||
+        BridgeSseCommandCatalogUpdated() ||
+        BridgeSseSessionCreated() ||
+        BridgeSseSessionUpdated() ||
+        BridgeSseSessionOptionsChanged() ||
+        BridgeSseSessionQuotaBlocked() ||
+        BridgeSseWeeklyAllowanceChanged() ||
+        BridgeSseTurnUsage() ||
+        BridgeSseSessionPromptDefaultsChanged() ||
+        BridgeSseSessionEditsAutoAcceptedChanged() ||
+        BridgeSseSessionDeleted() ||
+        BridgeSseSessionError() ||
+        BridgeSseSessionSignInFailed() ||
+        BridgeSseSessionCompacted() ||
+        BridgeSsePromptSettled() ||
+        BridgeSseSessionStatus() ||
+        BridgeSseSessionIdle() ||
+        BridgeSseCommandExecuted() ||
+        BridgeSseQueuedPromptsUpdated() ||
+        BridgeSseMessageUpdated() ||
+        BridgeSseMessageRemoved() ||
+        BridgeSseMessagePartUpdated() ||
+        BridgeSseMessagePartDelta() ||
+        BridgeSseMessagePartRemoved() ||
+        BridgeSsePermissionUpdated() ||
+        BridgeSseTodoUpdated() ||
+        BridgeSseProjectUpdated() ||
+        BridgeSseVcsBranchUpdated() ||
+        BridgeSseFileEdited() ||
+        BridgeSseInstallationUpdateAvailable() ||
+        BridgeSseTuiToastShow() => null,
       };
 
   void _warnIfEvicted({required PendingTrackedEvent? evicted}) {

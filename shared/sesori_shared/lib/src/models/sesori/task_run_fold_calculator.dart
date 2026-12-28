@@ -16,7 +16,10 @@ class const TaskRunFoldCalculator() {
     }
     final rows = <String, ({String taskId, List<String> foldedIds})>{};
     for (final MapEntry(key: taskId, value: taskRuns) in byTask.entries) {
-      final head = taskRuns.reduce(_newer);
+      final head = taskRuns.reduce((a, b) {
+        if (b.createdAt != a.createdAt) return b.createdAt > a.createdAt ? b : a;
+        return b.sessionId.compareTo(a.sessionId) > 0 ? b : a;
+      });
       rows[head.sessionId] = (
         taskId: taskId,
         foldedIds: [
@@ -26,10 +29,5 @@ class const TaskRunFoldCalculator() {
       );
     }
     return rows;
-  }
-
-  static TaskRunFoldInput _newer(TaskRunFoldInput a, TaskRunFoldInput b) {
-    if (b.createdAt != a.createdAt) return b.createdAt > a.createdAt ? b : a;
-    return b.sessionId.compareTo(a.sessionId) > 0 ? b : a;
   }
 }

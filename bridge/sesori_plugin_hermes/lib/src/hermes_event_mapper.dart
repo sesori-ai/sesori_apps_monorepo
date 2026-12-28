@@ -297,9 +297,9 @@ class HermesEventMapper({
       Log.w("[hermes] read a tool_call input without its tool name", error, stackTrace);
       return null;
     }
-    final (name, arguments) = switch (call) {
-      HermesToolCallInputDto(calls: [final entry]) => (entry.name, entry.arguments),
-      HermesToolCallInputDto(calls: null, :final name, :final arguments) => (name, arguments),
+    final (name, arguments) = switch (call.calls) {
+      [final entry] => (entry.name, entry.arguments),
+      null => (call.name, call.arguments),
       _ => (null, null),
     };
     return _argumentsAccepted(arguments: arguments) ? name?.trim() : null;

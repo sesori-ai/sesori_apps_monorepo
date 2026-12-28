@@ -214,7 +214,13 @@ class CodexMessageRepository({
   static CodexRolloutHistoryBaseDto? _historyBase({required List<CodexRolloutLineDto> lines}) =>
       switch (lines.firstOrNull) {
         CodexRolloutSessionMetadataLineDto(:final payload) => payload.historyBase,
-        _ => null,
+        null ||
+        CodexRolloutTurnContextLineDto() ||
+        CodexRolloutResponseItemLineDto() ||
+        CodexRolloutEventMessageLineDto() ||
+        CodexRolloutInterAgentCommunicationMetadataLineDto() ||
+        CodexRolloutCompactedLineDto() ||
+        CodexRolloutUnknownLineDto() => null,
       };
 
   /// Replays persisted rollback markers over user-turn boundaries.

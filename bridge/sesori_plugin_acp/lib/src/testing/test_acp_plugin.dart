@@ -18,7 +18,9 @@ class TestAcpPlugin({
   /// Partial, the stock assumption for an unverified agent; enumeration tests
   /// switch it to cover a harness whose unfiltered list is complete.
   @override
-  AcpUnfilteredListCoverage unfilteredListCoverage = AcpUnfilteredListCoverage.partial;
+  AcpUnfilteredListCoverage get unfilteredListCoverage => _unfilteredListCoverage;
+  AcpUnfilteredListCoverage _unfilteredListCoverage = AcpUnfilteredListCoverage.partial;
+  set unfilteredListCoverage(AcpUnfilteredListCoverage coverage) => _unfilteredListCoverage = coverage;
 
   @override
   Future<PluginSessionOptionsDiscoveryResult> getSessionOptions({

@@ -38,22 +38,35 @@ abstract final class MuseAcpUpdateMapper() {
   }
 
   /// One history item as the ACP update that would have streamed it.
-  static MuseAcpUpdate? replay({required MuseItem item}) => switch (item) {
-    MuseItem(kind: MuseItemKind.userMessage, :final text?) => MuseAcpUpdate.userMessageChunk(
-      content: MuseAcpContent.text(text: text),
-      messageId: item.itemId,
-    ),
-    MuseItem(kind: MuseItemKind.agentMessage, :final text?) => MuseAcpUpdate.agentMessageChunk(
-      content: MuseAcpContent.text(text: text),
-      messageId: item.itemId,
-    ),
-    MuseItem(kind: MuseItemKind.reasoning, :final summary?) when summary.isNotEmpty => MuseAcpUpdate.agentThoughtChunk(
-      content: MuseAcpContent.text(text: summary.join("\n\n")),
-      messageId: item.itemId,
-    ),
-    MuseItem(kind: MuseItemKind.toolCall) => toolCall(item: item),
-    _ => null,
-  };
+  static MuseAcpUpdate? replay({required MuseItem item}) {
+    final text = item.text;
+    final summary = item.summary;
+    return switch (item.kind) {
+      MuseItemKind.userMessage =>
+        text == null
+            ? null
+            : MuseAcpUpdate.userMessageChunk(
+                content: MuseAcpContent.text(text: text),
+                messageId: item.itemId,
+              ),
+      MuseItemKind.agentMessage =>
+        text == null
+            ? null
+            : MuseAcpUpdate.agentMessageChunk(
+                content: MuseAcpContent.text(text: text),
+                messageId: item.itemId,
+              ),
+      MuseItemKind.reasoning =>
+        summary == null || summary.isEmpty
+            ? null
+            : MuseAcpUpdate.agentThoughtChunk(
+                content: MuseAcpContent.text(text: summary.join("\n\n")),
+                messageId: item.itemId,
+              ),
+      MuseItemKind.toolCall => toolCall(item: item),
+      MuseItemKind.compaction || MuseItemKind.unknown => null,
+    };
+  }
 
   static MuseAcpUpdate toolCall({required MuseItem item}) => MuseAcpUpdate.toolCall(
     toolCallId: item.itemId,
@@ -75,7 +88,12 @@ abstract final class MuseAcpUpdateMapper() {
 
   static String? _toolTitle({required MuseItem item}) => switch (item.status) {
     MuseItemStatus.inProgress => item.displayLabel?.active,
-    _ => item.displayLabel?.done,
+    MuseItemStatus.completed ||
+    MuseItemStatus.failed ||
+    MuseItemStatus.cancelled ||
+    MuseItemStatus.rejected ||
+    MuseItemStatus.timedOut ||
+    MuseItemStatus.unknown => item.displayLabel?.done,
   };
 
   static MuseAcpToolStatus _toolStatus({required MuseItemStatus status}) => switch (status) {

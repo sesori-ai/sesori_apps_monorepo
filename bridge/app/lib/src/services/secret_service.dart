@@ -65,7 +65,12 @@ class SecretService({
             username: username,
             password: password,
           ),
-          _ => null,
+          null ||
+          PageAnswerUnknown() ||
+          PageChoiceAnswer() ||
+          PageChoicesAnswer() ||
+          PageTextAnswer() ||
+          PageSecretProvided() => null,
         };
         switch ((questions[answer.questionId], value)) {
           case (

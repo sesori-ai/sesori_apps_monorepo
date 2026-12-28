@@ -55,7 +55,10 @@ final class AntigravityAuthenticationService({
             Log.w("[antigravity] login runtime inspection failed", cause, stackTrace);
           case AntigravityRuntimeProbeFailed(:final binary, :final cause, :final stackTrace):
             Log.w('[antigravity] login runtime probe failed for "${binary.path}"', cause, stackTrace);
-          case _:
+          case AntigravityRuntimeSelected() ||
+              AntigravityRuntimeMissing() ||
+              AntigravityRuntimeBinaryRejected() ||
+              AntigravityRuntimeContractRejected():
         }
         throw AntigravityAuthenticationException(
           message: "No usable Antigravity runtime for login (${resolution.runtimeType})",

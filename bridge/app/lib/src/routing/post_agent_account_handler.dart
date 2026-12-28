@@ -28,7 +28,29 @@ class PostAgentAccountHandler({required final SesoriAgentService _agents})
         SesoriAgentRefusal.turnNotStopped => SetAgentAccountRefusalReason.turnNotStopped,
         SesoriAgentRefusal.moveInProgress => SetAgentAccountRefusalReason.moveInProgress,
         SesoriAgentRefusal.processKept => SetAgentAccountRefusalReason.processKept,
-        _ => throw error,
+        SesoriAgentRefusal.notSesori ||
+        SesoriAgentRefusal.orchestratorOnly ||
+        SesoriAgentRefusal.agentOnly ||
+        SesoriAgentRefusal.blankName ||
+        SesoriAgentRefusal.nameTooLong ||
+        SesoriAgentRefusal.nameTaken ||
+        SesoriAgentRefusal.labelTooLong ||
+        SesoriAgentRefusal.blankRole ||
+        SesoriAgentRefusal.roleTooLong ||
+        SesoriAgentRefusal.harnessNotEligible ||
+        SesoriAgentRefusal.modelNotOffered ||
+        SesoriAgentRefusal.effortNotOffered ||
+        SesoriAgentRefusal.modelRequired ||
+        SesoriAgentRefusal.sameHarness ||
+        SesoriAgentRefusal.agentMoved ||
+        SesoriAgentRefusal.folderNotAbsolute ||
+        SesoriAgentRefusal.folderNotFound ||
+        SesoriAgentRefusal.folderNotDirectory ||
+        SesoriAgentRefusal.unknownAgent ||
+        SesoriAgentRefusal.notPaused ||
+        SesoriAgentRefusal.pausedByUser ||
+        SesoriAgentRefusal.sameAgent ||
+        SesoriAgentRefusal.targetPaused => throw error,
       };
       throw buildJsonErrorResponse(
         request: request,

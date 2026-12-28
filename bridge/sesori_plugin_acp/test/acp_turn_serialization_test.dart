@@ -135,7 +135,7 @@ void main() {
 
     setUp(() {
       fake = FakeAcpProcess();
-      plugin = composeTestAcpPlugin(processFactory: (_) async => fake, launchDirectory: cwd);
+      plugin = composeTestAcpPlugin(sesoriMcp: null, processFactory: (_) async => fake, launchDirectory: cwd);
       emitted.clear();
       streamErrors.clear();
       promptSequence = 0;
@@ -1179,6 +1179,7 @@ void main() {
       var processStarts = 0;
       await plugin.dispose();
       plugin = composeTestAcpPlugin(
+        sesoriMcp: null,
         launchDirectory: cwd,
         processFactory: (_) async {
           processStarts++;
@@ -1211,6 +1212,7 @@ void main() {
       var processStarts = 0;
       await plugin.dispose();
       plugin = composeTestAcpPlugin(
+        sesoriMcp: null,
         launchDirectory: cwd,
         processFactory: (_) async {
           processStarts++;
@@ -1723,7 +1725,7 @@ void main() {
           gatedEvents.whereType<BridgeSseMessageUpdated>().map((event) => event.info).whereType<PluginMessageUser>();
 
       test("goes out only once the bridge allows it", () async {
-        final gate = hold.handOverGate = Completer<void>();
+        final gate = hold.gateHandOvers();
         await send(id: "p1", promptHold: hold);
         final reach = reachOf(id: "p1");
         for (var i = 0; i < 5; i++) {
@@ -1741,7 +1743,7 @@ void main() {
       });
 
       test("is dropped, not sent, when the bridge can't record its hand-over", () async {
-        hold.allows = false;
+        hold = RecordingPromptHold(allows: false);
         await send(id: "p1", promptHold: hold);
         expect(await reachOf(id: "p1"), PluginSesoriPromptReach.dropped);
         final next = RecordingPromptHold();
@@ -1753,7 +1755,7 @@ void main() {
       });
 
       test("is not sent when a stop lands while its hand-over is recorded", () async {
-        final gate = hold.handOverGate = Completer<void>();
+        final gate = hold.gateHandOvers();
         await send(id: "p1", promptHold: hold);
         final reach = reachOf(id: "p1");
         await pump();
@@ -2011,6 +2013,7 @@ void main() {
       final fakes = [FakeAcpProcess(), FakeAcpProcess()];
       final spawned = <FakeAcpProcess>[];
       final respawning = composeTestAcpPlugin(
+        sesoriMcp: null,
         launchDirectory: cwd,
         processFactory: (_) async {
           final next = fakes.removeAt(0);

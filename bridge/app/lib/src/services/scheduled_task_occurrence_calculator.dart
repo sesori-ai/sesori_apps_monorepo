@@ -119,7 +119,11 @@ class const ScheduledTaskOccurrenceCalculator() {
     final location = tz.getLocation(timeZone);
     return switch (schedule) {
       TaskScheduleOnce(:final at) => _instantOf(location: location, local: at),
-      _ => _nextRecurringAfter(location: location, schedule: schedule, now: now),
+      TaskScheduleDaily() ||
+      TaskScheduleWeekdays() ||
+      TaskScheduleWeekly() ||
+      TaskScheduleEveryHours() ||
+      TaskScheduleUnknown() => _nextRecurringAfter(location: location, schedule: schedule, now: now),
     };
   }
 

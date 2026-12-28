@@ -1310,7 +1310,22 @@ final class ClaudeSessionService({
             _approvals.handle(sessionId: event.sessionId, message: request);
           case ClaudeControlCancelRequestMessage(:final requestId?):
             _approvals.withdraw(sessionId: event.sessionId, requestId: requestId);
-          default:
+          case ClaudeCommandStartedMessage() ||
+              ClaudeInitMessage() ||
+              ClaudeCompactBoundaryMessage() ||
+              ClaudeStatusMessage() ||
+              ClaudeTaskStartedMessage() ||
+              ClaudeTaskNotificationMessage() ||
+              ClaudeApiRetryMessage() ||
+              ClaudeAssistantMessage() ||
+              ClaudeUserMessage() ||
+              ClaudeStreamEventMessage() ||
+              ClaudeResultMessage() ||
+              ClaudeControlCancelRequestMessage() ||
+              ClaudeControlResponseMessage() ||
+              ClaudeRateLimitEventMessage() ||
+              ClaudeIgnoredMessage() ||
+              ClaudeUnknownMessage():
             break;
         }
       case ClaudeSessionProcessTurnUsage():

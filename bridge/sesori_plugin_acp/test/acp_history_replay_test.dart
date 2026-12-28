@@ -19,7 +19,7 @@ void main() {
 
     setUp(() {
       fake = FakeAcpProcess();
-      plugin = composeTestAcpPlugin(processFactory: (_) async => fake, launchDirectory: cwd);
+      plugin = composeTestAcpPlugin(sesoriMcp: null, processFactory: (_) async => fake, launchDirectory: cwd);
       // Prime the session's directory so the replay skips the live warm-up
       // enumeration and the only client it spins up is the replay client.
       plugin.primeSessionDirectory(sessionId: sessionId, directory: cwd);
@@ -384,6 +384,7 @@ void main() {
       final replayFake = FakeAcpProcess();
       final availableFakes = [liveFake, replayFake];
       final createdPlugin = composeTestAcpPlugin(
+        sesoriMcp: null,
         processFactory: (_) async => availableFakes.removeAt(0),
         launchDirectory: cwd,
       );

@@ -209,7 +209,11 @@ class ScheduledTaskRepository({required final ScheduledTaskDao _dao}) {
 
   static String? _sessionProjectId({required ScheduledTaskRunOutcome outcome}) => switch (outcome) {
     ScheduledTaskRunStarted(:final session?) => session.projectId,
-    _ => null,
+    ScheduledTaskRunStarted() ||
+    ScheduledTaskRunSkipped() ||
+    ScheduledTaskRunMissed() ||
+    ScheduledTaskRunFailed() ||
+    ScheduledTaskRunOutcomeUnknown() => null,
   };
 
   /// The session of the task's newest run whose prompt went out, unless that

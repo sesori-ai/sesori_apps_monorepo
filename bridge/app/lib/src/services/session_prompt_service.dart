@@ -420,7 +420,7 @@ class SessionPromptService({
     final origin = switch (send) {
       _PromptSendPrompt(mark: _?) => PluginPromptOrigin.sesori,
       _ when !byUser => PluginPromptOrigin.sesori,
-      _ => PluginPromptOrigin.user,
+      _PromptSendPrompt() || _PromptSendCommand() || _PromptSendRewind() => PluginPromptOrigin.user,
     };
     // Built before the quota cancellation below, so an edit its own checks
     // refuse leaves a pending continuation alone.
@@ -876,7 +876,12 @@ class SessionPromptService({
       final outcome = await _sessionOptionsService.refreshExplicit(pluginId: pluginId, projectId: projectId);
       return switch (outcome) {
         SessionOptionsAvailable(:final response) => response,
-        _ => null,
+        SessionOptionsCacheUnavailable() ||
+        SessionOptionsProjectNotFound() ||
+        SessionOptionsAuthenticationRequired() ||
+        SessionOptionsRefreshFailedRetained() ||
+        SessionOptionsRefreshFailedUnavailable() ||
+        SessionOptionsAutomaticNoOp() => null,
       };
     } on Object catch (error, stackTrace) {
       Log.w("Could not rediscover the session options of $pluginId in project $projectId", error, stackTrace);

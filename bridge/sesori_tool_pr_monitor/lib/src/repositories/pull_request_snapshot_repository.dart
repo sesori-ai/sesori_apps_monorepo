@@ -324,15 +324,10 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         for (final comment in thread.comments.nodes)
           if (comment.author case final author? when _restLogin(author: author) == codexLogin) comment.createdAt,
     ];
+    final review = latest.review;
     return PullRequestCodexReview(
-      completedSha: switch (latest.review) {
-        GhCodexCodeReviewDto(status: GhCodexReviewStatusDto.completed, :final commitSha) => commitSha,
-        _ => null,
-      },
-      failedSha: switch (latest.review) {
-        GhCodexCodeReviewDto(status: GhCodexReviewStatusDto.failed, :final commitSha) => commitSha,
-        _ => null,
-      },
+      completedSha: review?.status == GhCodexReviewStatusDto.completed ? review?.commitSha : null,
+      failedSha: review?.status == GhCodexReviewStatusDto.failed ? review?.commitSha : null,
       lastActivityAt: activity.reduce((a, b) => a.isAfter(b) ? a : b),
       headCommittedAt: headCommittedAt,
     );

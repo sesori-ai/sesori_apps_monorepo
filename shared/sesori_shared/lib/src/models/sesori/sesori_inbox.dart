@@ -269,21 +269,14 @@ const String _notificationKey = "notification";
 const String _approvalKey = "approval";
 
 /// The whole To-do object: [SesoriInboxTodo.kind] reads its kind keys.
+// ignore: no_slop_linter/prefer_required_named_parameters, no_slop_linter/prefer_specific_type, json_serializable readValue signature
 Object? _readTodoKindKeys(Map<dynamic, dynamic> json, String key) => json;
 
-SesoriInboxTodoKind _todoKindFromJson(Map<dynamic, dynamic> json) => switch (json) {
-  {_mcpSignInKey: final Map<dynamic, dynamic> signIn} => SesoriInboxTodoMcpSignIn.fromJson(
-    Map<String, dynamic>.from(signIn),
-  ),
-  {_issueReportKey: final Map<dynamic, dynamic> report} => SesoriInboxIssueReport.fromJson(
-    Map<String, dynamic>.from(report),
-  ),
-  {_notificationKey: final Map<dynamic, dynamic> notification} => SesoriInboxTodoNotification.fromJson(
-    Map<String, dynamic>.from(notification),
-  ),
-  {_approvalKey: final Map<dynamic, dynamic> approval} => SesoriInboxApproval.fromJson(
-    Map<String, dynamic>.from(approval),
-  ),
+SesoriInboxTodoKind _todoKindFromJson(Map<String, dynamic> json) => switch (json) {
+  {_mcpSignInKey: final Map<String, dynamic> signIn} => SesoriInboxTodoMcpSignIn.fromJson(signIn),
+  {_issueReportKey: final Map<String, dynamic> report} => SesoriInboxIssueReport.fromJson(report),
+  {_notificationKey: final Map<String, dynamic> notification} => SesoriInboxTodoNotification.fromJson(notification),
+  {_approvalKey: final Map<String, dynamic> approval} => SesoriInboxApproval.fromJson(approval),
   _ => const SesoriInboxTodoOrdinary(),
 };
 

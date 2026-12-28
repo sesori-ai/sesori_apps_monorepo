@@ -75,7 +75,10 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   /// Every item on the list of [sessionId], oldest first.
   Future<List<WorkItem>> itemsOf({required String sessionId}) async {
     final rows = await _dao.listRecordsOfSession(groupId: _itemsGroupId, sessionId: sessionId);
-    return [for (final row in rows) WorkItem.fromJson(jsonDecodeMap(row.valueJson))]..sort(_oldestFirst);
+    return [for (final row in rows) WorkItem.fromJson(jsonDecodeMap(row.valueJson))]..sort((a, b) {
+      final byTime = a.createdAt.compareTo(b.createdAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
   }
 
   /// The item [itemId] on the list of [sessionId], or null when it has none.
@@ -185,10 +188,5 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       ),
     );
     _changedSessions.add(sessionId);
-  }
-
-  static int _oldestFirst(WorkItem a, WorkItem b) {
-    final byTime = a.createdAt.compareTo(b.createdAt);
-    return byTime != 0 ? byTime : a.id.compareTo(b.id);
   }
 }

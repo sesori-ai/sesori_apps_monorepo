@@ -25,7 +25,7 @@ class const AcpReplayInvocationMapper() {
             final invocation? => message.copyWith(info: user.copyWith(invocation: invocation)),
             null => message,
           },
-          _ => message,
+          PluginMessageUser() || PluginMessageAssistant() || PluginMessageError() => message,
         },
     ];
   }

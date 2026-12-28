@@ -52,7 +52,11 @@ class UnreachableAgentListener({
         _service.noteTurnEnded(sessionId: sessionId);
       case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(:final sessionID)):
         unawaited(_service.tellSignInFailed(sessionId: sessionID));
-      case _:
+      case NormalizedStatusEvent() ||
+          NormalizedMessageEvent() ||
+          NormalizedQueuedPromptsEvent() ||
+          NormalizedQuotaInterruptionEvent() ||
+          NormalizedOtherEvent():
     }
   }
 

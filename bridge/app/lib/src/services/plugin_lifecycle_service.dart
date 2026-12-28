@@ -366,7 +366,7 @@ class PluginLifecycleService({
     _requireAcceptingRequests();
     final signingIn = switch (_activePluginAuthentications[pluginId]?.target) {
       PluginAccountSignInTarget(accountId: final id) => id == accountId,
-      _ => false,
+      null || PluginComputerSignInTarget() => false,
     };
     if (signingIn || _removingAccountIds.contains(accountId)) {
       throw PluginAuthenticationConflictException(
@@ -593,7 +593,7 @@ class PluginLifecycleService({
         PluginAuthenticationConflictReason.setupNotRequired,
       PluginAccountSignInTarget() when _setupOf(pluginId: pluginId) is! PluginSetupReady =>
         PluginAuthenticationConflictReason.setupNotReady,
-      _ => null,
+      PluginComputerSignInTarget() || PluginAccountSignInTarget() => null,
     };
     if (setupConflict != null) {
       throw PluginAuthenticationConflictException(
@@ -621,7 +621,12 @@ class PluginLifecycleService({
       pluginId: pluginId,
       capability: PluginControlCapability.signInAgain,
     ),
-    _ => false,
+    PluginSetupNotInspected() ||
+    PluginSetupRuntimeMissing() ||
+    PluginSetupRuntimeOutdated() ||
+    PluginSetupManagedInstallBlockedUnknown() ||
+    PluginSetupUnavailable() ||
+    PluginSetupUnknown() => false,
   };
 
   Future<void> submitAuthenticationRedirect({
@@ -1999,7 +2004,14 @@ class PluginLifecycleService({
   /// Why a failed harness could not start, when its plugin explained it.
   static String? _failureReason({required PluginRuntimeSnapshot? snapshot}) => switch (snapshot?.state) {
     PluginRuntimeFailed(:final userFacingReason) => userFacingReason,
-    _ => null,
+    null ||
+    PluginRuntimeDisabled() ||
+    PluginRuntimeBlocked() ||
+    PluginRuntimeDormant() ||
+    PluginRuntimeStarting() ||
+    PluginRuntimeActive() ||
+    PluginRuntimeDegraded() ||
+    PluginRuntimeStopping() => null,
   };
 
   static String? _actionHint(PluginLifecycleState state) => switch (state) {

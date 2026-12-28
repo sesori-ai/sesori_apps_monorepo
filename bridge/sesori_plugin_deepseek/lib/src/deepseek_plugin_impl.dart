@@ -82,7 +82,7 @@ class DeepSeekPlugin({
   /// for it while the plugin is stopped.
   @override
   void validateInitializeResult(AcpInitializeResult result) {
-    probedVersion.version = deepSeekSessionService.adapterVersion(initializeResult: result);
+    probedVersion.record(version: deepSeekSessionService.adapterVersion(initializeResult: result));
     deepSeekSessionService.validateInitializeResult(result);
   }
 

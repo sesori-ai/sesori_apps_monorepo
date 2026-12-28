@@ -20,7 +20,54 @@ class ScheduledTaskActivityTracker({required final Clock _clock}) {
       SesoriSessionStatus(:final sessionID) => sessionID,
       SesoriMessageUpdated(:final info) => info.sessionID,
       SesoriMessagePartUpdated(:final part) => part.sessionID,
-      _ => null,
+      SesoriServerConnected() ||
+      SesoriServerHeartbeat() ||
+      SesoriServerInstanceDisposed() ||
+      SesoriGlobalDisposed() ||
+      SesoriCatalogImportProgress() ||
+      SesoriPluginManagementChanged() ||
+      SesoriMcpInventoryChanged() ||
+      SesoriMcpAuthenticationChanged() ||
+      SesoriScheduledTasksChanged() ||
+      SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
+      SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
+      SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
+      SesoriHostUpdateChanged() ||
+      SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
+      SesoriPluginAuthenticationProgress() ||
+      SesoriSessionOptionsUpdated() ||
+      SesoriSessionCreated() ||
+      SesoriSessionUpdated() ||
+      SesoriSessionDeleted() ||
+      SesoriSessionError() ||
+      SesoriSessionCompacted() ||
+      SesoriSessionPromptSettled() ||
+      SesoriSessionPromptDefaultsChanged() ||
+      SesoriSessionHistoryRefreshed() ||
+      SesoriCommandExecuted() ||
+      SesoriSessionQueuedPrompts() ||
+      SesoriSessionEditsAutoAccepted() ||
+      SesoriMessageRemoved() ||
+      SesoriMessagePartDelta() ||
+      SesoriMessagePartRemoved() ||
+      SesoriPermissionAsked() ||
+      SesoriPermissionReplied() ||
+      SesoriPermissionUpdated() ||
+      SesoriQuestionAsked() ||
+      SesoriQuestionReplied() ||
+      SesoriQuestionRejected() ||
+      SesoriTodoUpdated() ||
+      SesoriProjectsSummary() ||
+      SesoriProjectUpdated() ||
+      SesoriVcsBranchUpdated() ||
+      SesoriSessionUnseenChanged() ||
+      SesoriFileEdited() ||
+      SesoriInstallationUpdateAvailable() ||
+      SesoriTuiToastShow() => null,
     };
     if (sessionId != null) _lastActivity[sessionId] = _clock.now();
   }

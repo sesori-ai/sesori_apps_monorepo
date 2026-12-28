@@ -3149,8 +3149,8 @@ void main() {
       final fixture = _Fixture(processes: [process]);
       addTearDown(fixture.dispose);
       final service = fixture.service();
-      final hold = RecordingPromptHold()..allows = allows;
-      final gate = hold.handOverGate = Completer<void>();
+      final hold = RecordingPromptHold(allows: allows);
+      final gate = hold.gateHandOvers();
       service.takePromptHold(promptId: "prompt-1", hold: hold);
       await service.sendPrompt(
         sessionId: "session",

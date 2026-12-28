@@ -41,7 +41,29 @@ class AskTodoHandler({required final InboxService _inbox})
           status: 409,
           message: "An issue report can't be sent back to refine. Edit it yourself, then send or discard it.",
         ),
-        _ => error,
+        InboxRefusal.notSesori ||
+        InboxRefusal.orchestratorOnly ||
+        InboxRefusal.unknownAgent ||
+        InboxRefusal.unknownPage ||
+        InboxRefusal.pageOpened ||
+        InboxRefusal.pageSettled ||
+        InboxRefusal.pageChanged ||
+        InboxRefusal.noQuestions ||
+        InboxRefusal.titleTooLong ||
+        InboxRefusal.detailsTooLong ||
+        InboxRefusal.reasonTooLong ||
+        InboxRefusal.noteTooLong ||
+        InboxRefusal.unknownTodo ||
+        InboxRefusal.todoSettled ||
+        InboxRefusal.noTodoQuestion ||
+        InboxRefusal.todoQuestionChanged ||
+        InboxRefusal.todoQuestionNotOpen ||
+        InboxRefusal.todoQuestionAnswered ||
+        InboxRefusal.summaryTooLong ||
+        InboxRefusal.replyTooLong ||
+        InboxRefusal.bridgePage ||
+        InboxRefusal.agentIssueReport ||
+        InboxRefusal.notOwnIssueReport => error,
       };
     }
     return switch (result) {

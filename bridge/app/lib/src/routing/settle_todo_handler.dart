@@ -39,7 +39,30 @@ class SettleTodoHandler({required final InboxService _inbox})
           status: 409,
           message: InboxService.approvalNeedsAppMessage,
         ),
-        _ => error,
+        InboxRefusal.notSesori ||
+        InboxRefusal.orchestratorOnly ||
+        InboxRefusal.unknownAgent ||
+        InboxRefusal.unknownPage ||
+        InboxRefusal.pageOpened ||
+        InboxRefusal.pageSettled ||
+        InboxRefusal.pageChanged ||
+        InboxRefusal.noQuestions ||
+        InboxRefusal.titleTooLong ||
+        InboxRefusal.detailsTooLong ||
+        InboxRefusal.reasonTooLong ||
+        InboxRefusal.unknownTodo ||
+        InboxRefusal.todoSettled ||
+        InboxRefusal.noTodoQuestion ||
+        InboxRefusal.todoQuestionChanged ||
+        InboxRefusal.todoQuestionNotOpen ||
+        InboxRefusal.todoQuestionAnswered ||
+        InboxRefusal.summaryTooLong ||
+        InboxRefusal.replyTooLong ||
+        InboxRefusal.questionTooLong ||
+        InboxRefusal.bridgePage ||
+        InboxRefusal.issueReport ||
+        InboxRefusal.agentIssueReport ||
+        InboxRefusal.notOwnIssueReport => error,
       };
     }
     return switch (result) {
