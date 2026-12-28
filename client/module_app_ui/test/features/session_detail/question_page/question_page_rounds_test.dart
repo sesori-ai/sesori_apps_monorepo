@@ -42,12 +42,12 @@ final PageQuestion _tent = _choice(id: "tent", title: "Rent a tent?");
 final PageQuestion _lamps = _choice(id: "lamps", title: "Bring lamps?");
 final PageQuestion _sign = _text(id: "sign", title: "What goes on the sign?");
 
-PendingPage _page({required List<PageQuestion> questions}) => PendingPage(
+PendingPage _page({required List<PageQuestion> questions, String intro = "What we bring."}) => PendingPage(
   id: "page",
   sessionId: "orchestrator",
   displaySessionId: null,
   title: "Spring market",
-  intro: "What we bring.",
+  intro: intro,
   sections: [
     for (final question in questions) PageSection(heading: null, body: null, images: const [], questions: [question]),
   ],
@@ -254,6 +254,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Fresh bre"), findsOneWidget);
     expect(find.text("This page was updated. Check the questions marked Updated."), findsOneWidget);
+  });
+
+  testWidgets("a live change at the top of a long introduction keeps the title in view", (tester) async {
+    final long = _page(
+      questions: [_tent, _lamps],
+      intro: List.filled(60, "What we bring to the market this spring.").join(" "),
+    );
+    await pumpScreen(
+      tester,
+      state: editing(of: long, draft: PageDraft.empty),
+    );
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final title = find.byKey(const Key("question-page-title"));
+    final before = tester.getTopLeft(title);
+    expect(tester.getTopLeft(find.text("Rent a tent?")).dy, greaterThan(667));
+
+    states.add(
+      editing(
+        of: _page(questions: [_tent, _lamps, _sign], intro: long.intro ?? ""),
+        draft: PageDraft.empty,
+        round: _round(whatChanged: "Added the sign.", updated: {"sign"}),
+        feedback: const PageFeedbackChanged(),
+      ),
+    );
+    for (var frame = 0; frame < 30; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(scroll.pixels, 0);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), before);
+    expect(find.text("Sesori updated this page").hitTestable(), findsOneWidget);
   });
 
   testWidgets("a page with Sesori shows what went and takes nothing", (tester) async {

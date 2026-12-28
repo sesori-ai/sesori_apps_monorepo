@@ -81,6 +81,9 @@ class _RenderScrollAnchor({
       // Scrolled past: the question after it already began above the view.
       if (index + 1 < before.length && before[index + 1].top <= constraints.scrollOffset) continue;
       if (now[id] case final top?) {
+        // At the top with every question still below the view, the title and
+        // the introduction are what the user sees: those stay.
+        if (constraints.scrollOffset == 0 && was >= constraints.remainingPaintExtent) return;
         if (top != was) geometry = SliverGeometry(scrollOffsetCorrection: top - was);
         return;
       }
