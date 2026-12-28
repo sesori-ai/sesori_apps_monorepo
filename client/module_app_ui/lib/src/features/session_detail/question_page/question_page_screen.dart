@@ -830,6 +830,36 @@ class const _Message({required final String text, required final VoidCallback? o
   }
 }
 
+/// What Sesori, or the agent an item was for, did about the user's answer.
+class const QuestionPageResult({super.key, required final String result}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return DecoratedBox(
+      key: const Key("question-page-result"),
+      decoration: BoxDecoration(
+        color: prego.colors.bgSurface3,
+        border: Border.all(color: prego.colors.borderSecondary),
+        borderRadius: BorderRadius.circular(PregoRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(PregoSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: PregoSpacing.sm,
+          children: [
+            Text(
+              context.loc.sesoriInboxResultHeading,
+              style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+            ),
+            QuestionPageMarkdown(data: result, textStyle: null, linkStyle: null),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class const _PageBody({
   required final PendingPage page,
   required final PageDraft draft,
@@ -861,6 +891,21 @@ class const _PageBody({
       PageReadOnly() => const <String>{},
     };
     final intro = page.intro;
+    final result = switch (state) {
+      PageReadOnly(
+        reason: PageAnsweredBefore(followUp: QuestionPageActedOn(:final result)) ||
+            PageRejected(followUp: QuestionPageActedOn(:final result)),
+      ) =>
+        result,
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageEditing() ||
+      PageSubmitting() ||
+      PageSettledHere() ||
+      PageReadOnly() => null,
+    };
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -909,6 +954,10 @@ class const _PageBody({
                                       key: const Key("question-page-title"),
                                       style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
                                     ),
+                                    if (result != null) ...[
+                                      const SizedBox(height: PregoSpacing.lg),
+                                      QuestionPageResult(result: result),
+                                    ],
                                     if (intro != null) ...[
                                       const SizedBox(height: PregoSpacing.md),
                                       QuestionPageMarkdown(
@@ -1070,6 +1119,11 @@ class const _Bar({
     final duration = context.isReducedMotion ? Duration.zero : _contentDuration;
     // The bar holds two lines, so a note or reason also opens in full on tap.
     final settled = switch (state) {
+      PageReadOnly(reason: PageAnsweredBefore(followUp: QuestionPageWithSesori())) => (
+        TablerRegular.clock,
+        [loc.sesoriInboxWithSesori, loc.questionPageAnswersSent(draft.answers.length)].join(" · "),
+        null,
+      ),
       PageReadOnly(reason: PageAnsweredBefore()) => (TablerRegular.circle_check, loc.questionPageAnswered, null),
       PageReadOnly(reason: PageAnsweredElsewhere()) => (
         TablerRegular.circle_check,
@@ -1082,9 +1136,13 @@ class const _Bar({
         loc.questionPageClosedElsewhere,
         null,
       ),
-      PageReadOnly(reason: PageRejected(:final note)) => (
-        TablerRegular.circle_x,
-        [loc.questionPageRejected, ?note].join(" · "),
+      PageReadOnly(reason: PageRejected(:final note, :final followUp)) => (
+        followUp is QuestionPageWithSesori ? TablerRegular.clock : TablerRegular.circle_x,
+        [
+          if (followUp is QuestionPageWithSesori) loc.sesoriInboxWithSesori,
+          loc.questionPageRejected,
+          ?note,
+        ].join(" · "),
         switch (note) {
           final note? => (title: loc.questionPageRejected, text: note),
           null => null,

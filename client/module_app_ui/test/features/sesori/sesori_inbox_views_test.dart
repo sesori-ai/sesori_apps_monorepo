@@ -232,18 +232,25 @@ void main() {
     List<SesoriInboxTodo> settled = const [],
     InboxOlder olderTodos = const InboxOlder.none(),
     bool tracksRead = false,
+    List<SesoriInboxPage> answered = const [],
+    List<SesoriInboxPage> handedOverPages = const [],
+    List<SesoriInboxTodo> handedOverTodos = const [],
+    Set<InboxSettledSection> expanded = const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
   }) => InboxLoaded(
     settledPageCount: 0,
     olderPages: const InboxOlder.none(),
     settledTodoCount: 0,
     olderTodos: olderTodos,
-    expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+    expandedSections: expanded,
     waitingPages: const [],
-    answeredPages: const [],
+    answeredPages: answered,
     openTodos: open,
     settledTodos: settled,
     todoOutcomes: const {},
     tracksRead: tracksRead,
+    handsOver: true,
+    handedOverPages: handedOverPages,
+    handedOverTodos: handedOverTodos,
   );
 
   final home = find.text("home");
@@ -267,6 +274,9 @@ void main() {
         settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
   });
@@ -636,6 +646,9 @@ void main() {
         settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     await pump(
@@ -719,6 +732,9 @@ void main() {
         settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     await pump(
@@ -750,6 +766,9 @@ void main() {
         expandedSections: const {},
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     await pump(
@@ -778,6 +797,9 @@ void main() {
       expandedSections: const {InboxSettledSection.answeredPages},
       todoOutcomes: const {},
       tracksRead: false,
+      handsOver: false,
+      handedOverPages: const [],
+      handedOverTodos: const [],
     );
     Widget view() =>
         SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
@@ -844,6 +866,9 @@ void main() {
         ],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     final opened = <String>[];
@@ -936,6 +961,9 @@ void main() {
         settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     final links = <Uri>[];
@@ -970,6 +998,9 @@ void main() {
         settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     await pump(
@@ -1002,6 +1033,9 @@ void main() {
         settledTodos: [withdrawn],
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
     await pumpDetail(tester, todo: _dns);
@@ -1804,13 +1838,16 @@ void main() {
 
   test("an answers card's one To-do opens, a gone one says so, and several show the Inbox", () {
     final opened = <String>[];
-    void open({required InboxState inbox, required List<String> todoIds}) => openSettledInboxTodos(
-      inbox: inbox,
-      todoIds: todoIds,
-      openTodo: ({required todo}) => opened.add(todo.id),
-      showClosedTodos: () => opened.add("closed"),
-      showGone: () => opened.add("gone"),
-    );
+    void open({required InboxState inbox, required List<String> todoIds}) {
+      when(() => cubit.state).thenReturn(inbox);
+      openSettledInboxTodos(
+        inbox: cubit,
+        todoIds: todoIds,
+        openTodo: ({required todo}) => opened.add(todo.id),
+        showClosedTodos: () => opened.add("closed"),
+        showGone: () => opened.add("gone"),
+      );
+    }
 
     open(inbox: loaded(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["missing"]);
@@ -1819,6 +1856,174 @@ void main() {
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
     expect(opened, ["dns", "gone", "closed", "closed"]);
   });
+
+  group("With Sesori", () {
+    const all = {...InboxSettledSection.values};
+    final sentPage = _logo.copyWith(handedOverAt: 5);
+    final sentTodo = _dns.copyWith(
+      state: const SesoriInboxTodoState.done(note: "Zone moved", settledAt: 6),
+      handedOverAt: 6,
+    );
+    final heading = find.byKey(const Key("sesori-settled-heading-withSesori"));
+    final sentRow = find.byKey(const Key("sesori-with-sesori-dns"));
+    final closedRow = find.byKey(const Key("sesori-todo-dns"));
+
+    Widget list({List<String>? opened}) => SesoriInboxView(
+      onOpenPage: ({required page}) => opened?.add(page.page.id),
+      onOpenTodo: ({required todo}) => opened?.add(todo.id),
+      showsHeading: false,
+    );
+
+    testWidgets("lists pages and To-dos between the waiting and the closed ones, and each opens", (tester) async {
+      final opened = <String>[];
+      final other = _dns.copyWith(id: "other", title: "Other");
+      final closed = _dns.copyWith(
+        id: "closed",
+        state: const SesoriInboxTodoState.done(note: "Paid by card", settledAt: 1),
+        result: "Checked: the **office** has it\n\nMore",
+      );
+      when(() => cubit.state).thenReturn(
+        loaded(
+          open: [other],
+          settled: [sentTodo, closed],
+          answered: [sentPage],
+          handedOverPages: [sentPage],
+          handedOverTodos: [sentTodo],
+          expanded: all,
+        ),
+      );
+      await pump(tester, child: list(opened: opened));
+
+      expect(find.text("With Sesori · 2"), findsOneWidget);
+      expect(find.text("Closed · 1"), findsOneWidget);
+      expect(find.textContaining("Answered · "), findsNothing, reason: "its one page is with Sesori");
+      final rows = [
+        find.byKey(const Key("sesori-todo-other")),
+        heading,
+        sentRow,
+        find.byKey(const Key("sesori-with-sesori-logo")),
+        find.byKey(const Key("sesori-todo-closed")),
+      ];
+      final tops = [for (final row in rows) tester.getTopLeft(row).dy];
+      expect(tops, [...tops]..sort());
+      expect(find.descendant(of: sentRow, matching: find.text("Zone moved")), findsOneWidget);
+      expect(find.text("Sesori is working on it"), findsOneWidget, reason: "the page left no note");
+      expect(find.text("Checked: the office has it"), findsOneWidget);
+      expect(find.text("Paid by card"), findsNothing);
+
+      await tester.tap(sentRow);
+      await tester.tap(find.byKey(const Key("sesori-with-sesori-logo")));
+      expect(opened, ["dns", "logo"]);
+    });
+
+    testWidgets("folds behind its count, and is absent with nothing in it", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sentTodo], handedOverTodos: [sentTodo]));
+      await pump(tester, child: list());
+      expect(heading, findsOneWidget);
+      expect(sentRow, findsNothing);
+      await tester.tap(find.descendant(of: heading, matching: find.text("Show")));
+      verify(() => cubit.setExpanded(section: InboxSettledSection.withSesori, expanded: true)).called(1);
+
+      when(() => cubit.state).thenReturn(loaded(expanded: all));
+      await pump(tester, child: list());
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, child: list());
+      expect(heading, findsNothing);
+    });
+
+    testWidgets("an item moving from waiting to With Sesori to Closed never jumps", (tester) async {
+      final done = sentTodo.copyWith(handedOverAt: null, result: "Checked");
+      final last = _dns.copyWith(id: "last", state: const SesoriInboxTodoState.done(note: null, settledAt: 1));
+      final states = [
+        loaded(settled: [last], expanded: all),
+        loaded(open: const [], settled: [sentTodo, last], handedOverTodos: [sentTodo], expanded: all),
+        loaded(open: const [], settled: [done, last], expanded: all),
+      ];
+      final emitted = StreamController<InboxState>();
+      addTearDown(emitted.close);
+      whenListen(cubit, emitted.stream, initialState: states.first);
+      await pump(tester, child: list());
+
+      final below = find.byKey(const Key("sesori-todo-last"));
+      for (final (state, row) in [(states[1], sentRow), (states[2], closedRow)]) {
+        var top = tester.getTopLeft(below).dy;
+        emitted.add(state);
+        await tester.pump();
+        await tester.pump();
+        expect(row, findsOneWidget);
+        expect(tester.getTopLeft(below).dy, closeTo(top, 1), reason: "nothing below it has moved yet");
+        var moved = false;
+        while (tester.binding.hasScheduledFrame) {
+          await tester.pump(const Duration(milliseconds: 16));
+          final next = tester.getTopLeft(below).dy;
+          expect((next - top).abs(), lessThan(24), reason: "every frame moves it a little");
+          moved |= next != top;
+          top = next;
+        }
+        expect(moved, isTrue);
+      }
+    });
+
+    testWidgets("an open To-do says it is with Sesori, then grows what Sesori did in place", (tester) async {
+      final done = sentTodo.copyWith(handedOverAt: null, result: "Checked the zone");
+      final emitted = StreamController<InboxState>();
+      addTearDown(emitted.close);
+      whenListen(
+        cubit,
+        emitted.stream,
+        initialState: loaded(open: const [], settled: [sentTodo], handedOverTodos: [sentTodo]),
+      );
+      await pumpDetail(tester, todo: sentTodo);
+      expect(find.text("With Sesori · Done · Zone moved"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
+      expect(find.text("What Sesori did"), findsNothing);
+      final before = tester.getSize(detail).height;
+
+      emitted.add(loaded(open: const [], settled: [done]));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Done · Zone moved"), findsOneWidget);
+      expect(tester.getSize(detail).height, closeTo(before, 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      final halfway = tester.getSize(detail).height;
+      await tester.pumpAndSettle();
+      expect(halfway, inExclusiveRange(before, tester.getSize(detail).height));
+      expect(find.text("What Sesori did"), findsOneWidget);
+      expect(find.textContaining("Checked the zone", findRichText: true), findsOneWidget);
+    });
+
+    test("the chat's cards open what is with Sesori, and several unfold its list", () {
+      when(() => cubit.state).thenReturn(
+        loaded(open: const [], handedOverPages: [sentPage], handedOverTodos: [sentTodo]),
+      );
+      final opened = <String>[];
+      void openPages(List<String> pageIds) => openAnsweredInboxPages(
+        inbox: cubit,
+        pageIds: pageIds,
+        openPage: ({required page}) => opened.add(page.page.id),
+        showInbox: () => opened.add("list"),
+      );
+
+      openPages(["logo"]);
+      verifyNever(
+        () => cubit.setExpanded(
+          section: InboxSettledSection.withSesori,
+          expanded: any(named: "expanded"),
+        ),
+      );
+      openPages(["logo", "gone"]);
+      openSettledInboxTodos(
+        inbox: cubit,
+        todoIds: ["dns", "gone"],
+        openTodo: ({required todo}) => opened.add(todo.id),
+        showClosedTodos: () => opened.add("closed"),
+        showGone: () => opened.add("gone"),
+      );
+      expect(opened, ["logo", "list", "closed"]);
+      verify(() => cubit.setExpanded(section: InboxSettledSection.withSesori, expanded: true)).called(2);
+    });
+  });
+
   group("approvals", () {
     testWidgets("pin on top of the Inbox with their command, folder and inline answers", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [_dns, _approval]));

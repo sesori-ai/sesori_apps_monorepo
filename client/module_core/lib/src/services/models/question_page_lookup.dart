@@ -13,11 +13,16 @@ sealed class QuestionPageLookup with _$QuestionPageLookup {
     required PendingPage page,
     required List<PageAnswer> answers,
     required String? note,
+    required QuestionPageFollowUp? followUp,
   }) = QuestionPageLookupAnswered;
 
   /// The user rejected the page, with the [note] they left. An agent's page
   /// carries no note.
-  const factory rejected({required PendingPage page, required String? note}) = QuestionPageLookupRejected;
+  const factory rejected({
+    required PendingPage page,
+    required String? note,
+    required QuestionPageFollowUp? followUp,
+  }) = QuestionPageLookupRejected;
 
   /// Sesori took the page back, for [reason], before the user answered it.
   const factory withdrawn({required PendingPage page, required String reason}) = QuestionPageLookupWithdrawn;
@@ -27,4 +32,15 @@ sealed class QuestionPageLookup with _$QuestionPageLookup {
 
   /// The bridge answered in a shape this app doesn't know.
   const factory unknown() = QuestionPageLookupUnknown;
+}
+
+/// What follows on the user answering or rejecting a page of Sesori's inbox.
+/// An agent's own page has none, nor does one from a bridge that keeps none.
+@Freezed()
+sealed class QuestionPageFollowUp with _$QuestionPageFollowUp {
+  /// Sesori, or the agent the page is for, still acts on it.
+  const factory withSesori() = QuestionPageWithSesori;
+
+  /// They acted on it, and [result] says what they did.
+  const factory actedOn({required String result}) = QuestionPageActedOn;
 }

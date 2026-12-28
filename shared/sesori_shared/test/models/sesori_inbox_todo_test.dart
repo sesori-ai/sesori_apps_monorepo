@@ -89,6 +89,21 @@ void main() {
       ..remove("handedOverAt")
       ..remove("result");
     expect(SesoriInboxTodo.fromJson(json), todo);
+    const inbox = SesoriInbox(
+      pages: [page],
+      todos: [],
+      settledPageCount: 0,
+      settledTodoCount: 0,
+      olderPages: null,
+      olderTodos: null,
+      unread: 1,
+      handedOverPages: null,
+      handedOverTodos: null,
+    );
+    final inboxJson = inbox.toJson()
+      ..remove("handedOverPages")
+      ..remove("handedOverTodos");
+    expect(SesoriInbox.fromJson(inboxJson), inbox);
     final handedOver = todo.copyWith(handedOverAt: 3, result: "Shipped it");
     expect(SesoriInboxTodo.fromJson(handedOver.toJson()), handedOver);
   });
@@ -148,6 +163,8 @@ void main() {
         olderPages: null,
         olderTodos: null,
         unread: null,
+        handedOverPages: null,
+        handedOverTodos: null,
       );
       expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
     });

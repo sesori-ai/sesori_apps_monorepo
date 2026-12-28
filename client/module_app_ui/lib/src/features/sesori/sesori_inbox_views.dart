@@ -241,6 +241,13 @@ final class const _SnoozedHeadingEntry({required final int count, required final
 
 final class const _SnoozedEntry({required final InboxOpenItem item}) extends _InboxEntry;
 
+/// The With Sesori heading, which folds what Sesori or an agent still acts on
+/// under it.
+final class const _WithSesoriHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
+
+final class const _WithSesoriEntry({required final InboxOpenItem item, required final _Outcome outcome})
+    extends _InboxEntry;
+
 /// Stands where the open items were while snoozed or settled ones show below.
 final class const _NoneOpenEntry() extends _InboxEntry;
 
@@ -272,10 +279,10 @@ class const _InboxItems({
     final loc = context.loc;
     final InboxLoaded(
       :openTodos,
-      :answeredPages,
+      :closedPages,
       :settledPageCount,
       :olderPages,
-      :settledTodos,
+      :closedTodos,
       :settledTodoCount,
       :olderTodos,
       :expandedSections,
@@ -285,9 +292,10 @@ class const _InboxItems({
     for (final item in loaded.openItems) {
       (sections[_sectionOf(priority: _priorityOf(item: item))] ??= []).add(item);
     }
-    // An item just settled here shows before the next load counts it.
-    final answeredCount = math.max(settledPageCount, answeredPages.length);
-    final closedCount = math.max(settledTodoCount, settledTodos.length);
+    final withSesori = loaded.withSesoriItems;
+    final withSesoriExpanded = expandedSections.contains(InboxSettledSection.withSesori);
+    final answeredCount = math.max(settledPageCount - loaded.handedOverPages.length, closedPages.length);
+    final closedCount = math.max(settledTodoCount - loaded.handedOverTodos.length, closedTodos.length);
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
     final snoozed = loaded.snoozedItems;
@@ -311,7 +319,7 @@ class const _InboxItems({
       // Bug reports are not the user's work: nothing waits for them above them.
       if (approvals.isEmpty &&
           sections.isEmpty &&
-          issueReports.length + snoozed.length + answeredCount + closedCount > 0)
+          issueReports.length + snoozed.length + withSesori.length + answeredCount + closedCount > 0)
         const _NoneOpenEntry(),
       if (issueReports.isNotEmpty) ...[
         _IssueReportsHeadingEntry(count: issueReports.length),
@@ -320,16 +328,29 @@ class const _InboxItems({
       if (snoozed.isNotEmpty) _SnoozedHeadingEntry(count: snoozed.length, expanded: snoozedExpanded),
       if (snoozedExpanded)
         for (final item in snoozed) _SnoozedEntry(item: item),
+      if (withSesori.isNotEmpty) _WithSesoriHeadingEntry(count: withSesori.length, expanded: withSesoriExpanded),
+      if (withSesoriExpanded)
+        for (final item in withSesori)
+          if (_withSesoriOutcome(item: item, loc: loc) case final outcome?)
+            _WithSesoriEntry(item: item, outcome: outcome),
       if (answeredCount > 0) _AnsweredHeadingEntry(count: answeredCount, expanded: answeredExpanded),
       if (answeredExpanded) ...[
-        for (final page in answeredPages)
-          if (_pageOutcome(page: page, loc: loc) case final outcome?) _AnsweredEntry(page: page, outcome: outcome),
+        for (final page in closedPages)
+          if (_pageOutcome(page: page, loc: loc) case (:final tag, :final detail))
+            _AnsweredEntry(
+              page: page,
+              outcome: (tag: tag, detail: _resultLine(result: page.result) ?? detail),
+            ),
         if (olderPages is! InboxOlderNone) _OlderPagesEntry(older: olderPages),
       ],
       if (closedCount > 0) _ClosedHeadingEntry(count: closedCount, expanded: closedExpanded),
       if (closedExpanded) ...[
-        for (final todo in settledTodos)
-          if (_todoOutcome(todo: todo, loc: loc) case final outcome?) _ClosedTodoEntry(todo: todo, outcome: outcome),
+        for (final todo in closedTodos)
+          if (_todoOutcome(todo: todo, loc: loc) case (:final tag, :final detail))
+            _ClosedTodoEntry(
+              todo: todo,
+              outcome: (tag: tag, detail: _resultLine(result: todo.result) ?? detail),
+            ),
         if (olderTodos is! InboxOlderNone) _OlderTodosEntry(older: olderTodos),
       ],
     ];
@@ -339,7 +360,8 @@ class const _InboxItems({
       heading: heading,
       entries: entries,
       empty: loc.sesoriInboxEmpty,
-      // An item settling is a new row under Answered or Closed.
+      // An item handed over or settling is a new row under With Sesori,
+      // Answered or Closed.
       entryKey: (entry) => switch (entry) {
         _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
         _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
@@ -351,6 +373,8 @@ class const _InboxItems({
         _NoneOpenEntry() => const ValueKey("none-open"),
         _SnoozedHeadingEntry() => const ValueKey("snoozed-heading"),
         _SnoozedEntry(:final item) => ValueKey("snoozed-${item.id}"),
+        _WithSesoriHeadingEntry() => const ValueKey("with-sesori-heading"),
+        _WithSesoriEntry(:final item) => ValueKey("with-sesori-${item.id}"),
         _AnsweredHeadingEntry() => const ValueKey("answered-heading"),
         _AnsweredEntry(:final page) => ValueKey("answered-${page.page.id}"),
         _OlderPagesEntry() => const ValueKey("older-pages"),
@@ -442,6 +466,28 @@ class const _InboxItems({
             ),
           ),
         ),
+        _WithSesoriHeadingEntry(:final count, :final expanded) => _SettledHeading(
+          heading: loc.sesoriInboxWithSesoriHeading(count),
+          section: InboxSettledSection.withSesori,
+          expanded: expanded,
+          isFirst: index == 0,
+        ),
+        _WithSesoriEntry(:final item, :final outcome) => PregoGroupedRowPosition(
+          isLast: isLast(index: index, sameGroup: (next) => next is _WithSesoriEntry),
+          child: _SettledRow(
+            key: Key("sesori-with-sesori-${item.id}"),
+            title: switch (item) {
+              InboxOpenPage(:final page) => page.page.title,
+              InboxOpenTodo(:final todo) => markdownLinePlainText(line: todo.title),
+            },
+            outcome: outcome,
+            tags: null,
+            onTap: () => switch (item) {
+              InboxOpenPage(:final page) => onOpenPage(page: page),
+              InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
+            },
+          ),
+        ),
         _AnsweredHeadingEntry(:final count, :final expanded) => _SettledHeading(
           heading: loc.sesoriQuestionsAnsweredHeading(count),
           section: InboxSettledSection.answeredPages,
@@ -482,8 +528,8 @@ class const _InboxItems({
 }
 
 /// How a settled item ended, as a tag that says who closed it and how, and
-/// the detail that goes with it: the user's answer or note, or Sesori's
-/// reason.
+/// the detail that goes with it: the user's answer or note, Sesori's reason,
+/// or what Sesori did about it.
 typedef _Outcome = ({String tag, String? detail});
 
 /// How a settled page ended: what the user answered, that they rejected it
@@ -496,6 +542,30 @@ _Outcome? _pageOutcome({required SesoriInboxPage page, required AppLocalizations
   SesoriInboxPageRejected(:final note) => (tag: loc.questionPageRejected, detail: _nonBlank(text: note)),
   SesoriInboxPageWithdrawn(:final reason) => (tag: loc.questionPageWithdrawnTitle, detail: _nonBlank(text: reason)),
   SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+};
+
+/// How the user answered or closed [item], which is with Sesori: their note, or
+/// that Sesori is working on it.
+_Outcome? _withSesoriOutcome({required InboxOpenItem item, required AppLocalizations loc}) {
+  final (outcome, note) = switch (item) {
+    InboxOpenPage(:final page) => (
+      _pageOutcome(page: page, loc: loc),
+      switch (page.state) {
+        SesoriInboxPageAnswered(:final note) || SesoriInboxPageRejected(:final note) => _nonBlank(text: note),
+        SesoriInboxPageWithdrawn() || SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+      },
+    ),
+    InboxOpenTodo(:final todo) => switch (_todoOutcome(todo: todo, loc: loc)) {
+      final outcome => (outcome, outcome?.detail),
+    },
+  };
+  return outcome == null ? null : (tag: outcome.tag, detail: note ?? loc.sesoriInboxWithSesoriWorking);
+}
+
+/// The first line of what Sesori did, for a row; null while it has not said.
+String? _resultLine({required String? result}) => switch (_nonBlank(text: result)) {
+  final result? => markdownLinePlainText(line: result.split("\n").first),
+  null => null,
 };
 
 String? _nonBlank({required String? text}) => switch (text?.trim()) {
@@ -1373,9 +1443,26 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
             if (outcome != null) ...[
               const SizedBox(height: PregoSpacing.lg),
               Text(
-                [outcome.tag, ?outcome.detail].join(" · "),
+                [
+                  if (todo.handedOverAt != null) loc.sesoriInboxWithSesori,
+                  outcome.tag,
+                  ?outcome.detail,
+                ].join(" · "),
                 key: const Key("sesori-todo-outcome"),
                 style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+              ),
+              // Grows in when Sesori is done while the To-do is open.
+              PregoAnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: switch (todo.result) {
+                  final result? => Padding(
+                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                    child: PregoReadableSelectionArea(child: QuestionPageResult(result: result)),
+                  ),
+                  null => const SizedBox(width: double.infinity),
+                },
               ),
             ] else if (blocked == _Blocked.gone) ...[
               const SizedBox(height: PregoSpacing.lg),

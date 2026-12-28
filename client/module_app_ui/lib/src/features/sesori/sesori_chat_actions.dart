@@ -43,25 +43,29 @@ class const SesoriChatActions({
   bool updateShouldNotify(SesoriChatActions oldWidget) => false;
 }
 
-/// Opens the page an answered-pages card names, from [inbox]'s Answered list.
-/// Several pages, or one the list no longer holds, show the Inbox through
-/// [showInbox], with Answered unfolded to list them.
+/// Opens the page an answered-pages card names, from [inbox]'s With Sesori or
+/// Answered list. Several pages, or one the lists no longer hold, show the
+/// Inbox through [showInbox], with the lists that hold them unfolded.
 void openAnsweredInboxPages({
   required InboxCubit inbox,
   required List<String> pageIds,
   required void Function({required SesoriInboxPage page}) openPage,
   required VoidCallback showInbox,
 }) {
-  final answered = switch (inbox.state) {
-    InboxLoaded(:final answeredPages) => answeredPages,
-    InboxLoading() || InboxLoadFailed() => const <SesoriInboxPage>[],
-  };
-  if (pageIds case [final pageId]) {
-    final page = answered.where((page) => page.page.id == pageId).firstOrNull;
+  if ((pageIds, inbox.state) case ([final pageId], final InboxLoaded loaded)) {
+    final page = loaded.settledPageById(id: pageId);
     if (page != null) return openPage(page: page);
   }
+  _unfoldWithSesori(inbox: inbox, ids: pageIds);
   inbox.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
   showInbox();
+}
+
+/// Unfolds With Sesori when it holds any of the items [ids].
+void _unfoldWithSesori({required InboxCubit inbox, required List<String> ids}) {
+  if (inbox.state case final InboxLoaded loaded when ids.any((id) => loaded.isWithSesori(id: id))) {
+    inbox.setExpanded(section: InboxSettledSection.withSesori, expanded: true);
+  }
 }
 
 /// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
@@ -91,10 +95,10 @@ void openInboxTodo({
 }
 
 /// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
-/// show the Inbox with Closed unfolded through [showClosedTodos], as several
-/// answered pages show it with Answered unfolded.
+/// show the Inbox with Closed unfolded through [showClosedTodos], and With
+/// Sesori too when it holds any, as several answered pages do with Answered.
 void openSettledInboxTodos({
-  required InboxState inbox,
+  required InboxCubit inbox,
   required List<String> todoIds,
   required void Function({required SesoriInboxTodo todo}) openTodo,
   required VoidCallback showClosedTodos,
@@ -103,7 +107,7 @@ void openSettledInboxTodos({
   if (todoIds case [final todoId]) {
     // The card names a closed To-do, so lists still loading show Closed.
     return openInboxTodo(
-      inbox: inbox,
+      inbox: inbox.state,
       todoId: todoId,
       openTodo: openTodo,
       showInbox: showClosedTodos,
@@ -111,6 +115,7 @@ void openSettledInboxTodos({
       showGone: showGone,
     );
   }
+  _unfoldWithSesori(inbox: inbox, ids: todoIds);
   showClosedTodos();
 }
 

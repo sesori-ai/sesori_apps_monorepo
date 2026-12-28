@@ -209,7 +209,7 @@ void main() {
       ),
       (
         SesoriInboxPageState.rejected(note: "Not now", settledAt: 3),
-        QuestionPageLookup.rejected(page: _page, note: "Not now"),
+        QuestionPageLookup.rejected(page: _page, note: "Not now", followUp: null),
       ),
     ]) {
       inboxHas(pages: [_entry(openedAt: 2, state: state)]);
@@ -254,10 +254,40 @@ void main() {
         ),
       ],
     );
-    expect(await source.lookup(), const QuestionPageLookup.answered(page: _page, answers: answers, note: "Go"));
+    expect(
+      await source.lookup(),
+      const QuestionPageLookup.answered(page: _page, answers: answers, note: "Go", followUp: null),
+    );
 
     inboxHas(pages: []);
     expect(await source.lookup(), const QuestionPageLookup.missing());
+  });
+
+  test("says whether Sesori still acts on a page, or what it did", () async {
+    const answered = SesoriInboxPageState.answered(answers: [], note: null, settledAt: 3);
+    const rejected = SesoriInboxPageState.rejected(note: null, settledAt: 3);
+    inboxHas(pages: [_entry(openedAt: 2, state: answered).copyWith(handedOverAt: 3)]);
+    expect(
+      await source.lookup(),
+      const QuestionPageLookup.answered(
+        page: _page,
+        answers: [],
+        note: null,
+        followUp: QuestionPageFollowUp.withSesori(),
+      ),
+    );
+
+    inboxHas(
+      pages: [_entry(openedAt: 2, state: rejected).copyWith(result: "Dropped it")],
+    );
+    expect(
+      await source.lookup(),
+      const QuestionPageLookup.rejected(
+        page: _page,
+        note: null,
+        followUp: QuestionPageFollowUp.actedOn(result: "Dropped it"),
+      ),
+    );
   });
 
   test("a failed load throws, so the page can offer Try again", () async {

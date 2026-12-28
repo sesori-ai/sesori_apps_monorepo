@@ -62,6 +62,8 @@ SesoriInbox _inbox({required int? readAt, int? updatedAt}) => SesoriInbox(
   olderPages: null,
   olderTodos: null,
   unread: readAt == null ? 1 : 0,
+  handedOverPages: null,
+  handedOverTodos: null,
 );
 
 /// The desktop panel as a second client: the read state another device sets

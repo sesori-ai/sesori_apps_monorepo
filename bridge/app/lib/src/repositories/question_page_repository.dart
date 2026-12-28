@@ -340,8 +340,11 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   Future<void> handOver({required String id}) =>
       _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
 
-  /// Every page its owner has not settled yet, in every profile.
-  Future<List<QuestionPage>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
+  /// Every page its owner has not settled yet, in [profileId] or, when it is
+  /// null, in every profile.
+  Future<List<QuestionPage>> handedOver({required String? profileId}) async => [
+    for (final row in await _dao.listHandedOver(profileId: profileId)) _fromRow(row: row),
+  ];
 
   /// The owner of the page [id] settled it with [result], what was done about
   /// the user's answer. Does nothing when it is not handed over.

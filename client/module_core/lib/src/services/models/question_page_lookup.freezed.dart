@@ -115,7 +115,7 @@ as PendingPage,
 
 
 class QuestionPageLookupAnswered implements QuestionPageLookup {
-  const QuestionPageLookupAnswered({required this.page, required  List<PageAnswer> answers, required this.note}): _answers = answers;
+  const QuestionPageLookupAnswered({required this.page, required  List<PageAnswer> answers, required this.note, required this.followUp}): _answers = answers;
   
 
  final  PendingPage page;
@@ -127,6 +127,7 @@ class QuestionPageLookupAnswered implements QuestionPageLookup {
 }
 
  final  String? note;
+ final  QuestionPageFollowUp? followUp;
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
@@ -138,18 +139,18 @@ $QuestionPageLookupAnsweredCopyWith<QuestionPageLookupAnswered> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupAnswered&&(identical(other.page, page) || other.page == page)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupAnswered&&(identical(other.page, page) || other.page == page)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note)&&(identical(other.followUp, followUp) || other.followUp == followUp));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,const DeepCollectionEquality().hash(_answers),note);
+    return Object.hash(runtimeType,page,const DeepCollectionEquality().hash(_answers),note,followUp);
 }
 
 @override
 String toString() {
-    return 'QuestionPageLookup.answered(page: $page, answers: $answers, note: $note)';
+    return 'QuestionPageLookup.answered(page: $page, answers: $answers, note: $note, followUp: $followUp)';
 }
 
 
@@ -160,11 +161,11 @@ abstract mixin class $QuestionPageLookupAnsweredCopyWith<$Res> implements $Quest
   factory $QuestionPageLookupAnsweredCopyWith(QuestionPageLookupAnswered value, $Res Function(QuestionPageLookupAnswered) _then) = _$QuestionPageLookupAnsweredCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page, List<PageAnswer> answers, String? note
+ PendingPage page, List<PageAnswer> answers, String? note, QuestionPageFollowUp? followUp
 });
 
 
-
+$QuestionPageFollowUpCopyWith<$Res>? get followUp;
 
 }
 /// @nodoc
@@ -177,27 +178,41 @@ class _$QuestionPageLookupAnsweredCopyWithImpl<$Res>
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? answers = null,Object? note = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? answers = null,Object? note = freezed,Object? followUp = freezed,}) {
   return _then(QuestionPageLookupAnswered(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
+as QuestionPageFollowUp?,
   ));
 }
 
+/// Create a copy of QuestionPageLookup
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$QuestionPageFollowUpCopyWith<$Res>? get followUp {
+    if (_self.followUp == null) {
+    return null;
+  }
 
+  return $QuestionPageFollowUpCopyWith<$Res>(_self.followUp!, (value) {
+    return _then(_self.copyWith(followUp: value));
+  });
+}
 }
 
 /// @nodoc
 
 
 class QuestionPageLookupRejected implements QuestionPageLookup {
-  const QuestionPageLookupRejected({required this.page, required this.note});
+  const QuestionPageLookupRejected({required this.page, required this.note, required this.followUp});
   
 
  final  PendingPage page;
  final  String? note;
+ final  QuestionPageFollowUp? followUp;
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
@@ -209,18 +224,18 @@ $QuestionPageLookupRejectedCopyWith<QuestionPageLookupRejected> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupRejected&&(identical(other.page, page) || other.page == page)&&(identical(other.note, note) || other.note == note));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupRejected&&(identical(other.page, page) || other.page == page)&&(identical(other.note, note) || other.note == note)&&(identical(other.followUp, followUp) || other.followUp == followUp));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,note);
+    return Object.hash(runtimeType,page,note,followUp);
 }
 
 @override
 String toString() {
-    return 'QuestionPageLookup.rejected(page: $page, note: $note)';
+    return 'QuestionPageLookup.rejected(page: $page, note: $note, followUp: $followUp)';
 }
 
 
@@ -231,11 +246,11 @@ abstract mixin class $QuestionPageLookupRejectedCopyWith<$Res> implements $Quest
   factory $QuestionPageLookupRejectedCopyWith(QuestionPageLookupRejected value, $Res Function(QuestionPageLookupRejected) _then) = _$QuestionPageLookupRejectedCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page, String? note
+ PendingPage page, String? note, QuestionPageFollowUp? followUp
 });
 
 
-
+$QuestionPageFollowUpCopyWith<$Res>? get followUp;
 
 }
 /// @nodoc
@@ -248,15 +263,28 @@ class _$QuestionPageLookupRejectedCopyWithImpl<$Res>
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? note = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? note = freezed,Object? followUp = freezed,}) {
   return _then(QuestionPageLookupRejected(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
+as QuestionPageFollowUp?,
   ));
 }
 
+/// Create a copy of QuestionPageLookup
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$QuestionPageFollowUpCopyWith<$Res>? get followUp {
+    if (_self.followUp == null) {
+    return null;
+  }
 
+  return $QuestionPageFollowUpCopyWith<$Res>(_self.followUp!, (value) {
+    return _then(_self.copyWith(followUp: value));
+  });
+}
 }
 
 /// @nodoc
@@ -392,5 +420,136 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$QuestionPageFollowUp {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageFollowUp);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'QuestionPageFollowUp()';
+}
+
+
+}
+
+/// @nodoc
+class $QuestionPageFollowUpCopyWith<$Res>  {
+$QuestionPageFollowUpCopyWith(QuestionPageFollowUp _, $Res Function(QuestionPageFollowUp) __);
+}
+
+
+
+/// @nodoc
+
+
+class QuestionPageWithSesori implements QuestionPageFollowUp {
+  const QuestionPageWithSesori();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageWithSesori);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'QuestionPageFollowUp.withSesori()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class QuestionPageActedOn implements QuestionPageFollowUp {
+  const QuestionPageActedOn({required this.result});
+  
+
+ final  String result;
+
+/// Create a copy of QuestionPageFollowUp
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QuestionPageActedOnCopyWith<QuestionPageActedOn> get copyWith => _$QuestionPageActedOnCopyWithImpl<QuestionPageActedOn>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageActedOn&&(identical(other.result, result) || other.result == result));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,result);
+}
+
+@override
+String toString() {
+    return 'QuestionPageFollowUp.actedOn(result: $result)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QuestionPageActedOnCopyWith<$Res> implements $QuestionPageFollowUpCopyWith<$Res> {
+  factory $QuestionPageActedOnCopyWith(QuestionPageActedOn value, $Res Function(QuestionPageActedOn) _then) = _$QuestionPageActedOnCopyWithImpl;
+@useResult
+$Res call({
+ String result
+});
+
+
+
+
+}
+/// @nodoc
+class _$QuestionPageActedOnCopyWithImpl<$Res>
+    implements $QuestionPageActedOnCopyWith<$Res> {
+  _$QuestionPageActedOnCopyWithImpl(this._self, this._then);
+
+  final QuestionPageActedOn _self;
+  final $Res Function(QuestionPageActedOn) _then;
+
+/// Create a copy of QuestionPageFollowUp
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? result = null,}) {
+  return _then(QuestionPageActedOn(
+result: null == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
 
 // dart format on

@@ -111,7 +111,7 @@ String toString() {
 
 
 class InboxLoaded implements InboxState {
-  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.settledPageCount, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.settledTodoCount, required this.olderTodos, required  Set<InboxSettledSection> expandedSections, required  Map<String, InboxSend> todoOutcomes, required this.tracksRead}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_expandedSections = expandedSections,_todoOutcomes = todoOutcomes;
+  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.settledPageCount, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.settledTodoCount, required this.olderTodos, required  Set<InboxSettledSection> expandedSections, required  Map<String, InboxSend> todoOutcomes, required this.tracksRead, required this.handsOver, required  List<SesoriInboxPage> handedOverPages, required  List<SesoriInboxTodo> handedOverTodos}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_expandedSections = expandedSections,_todoOutcomes = todoOutcomes,_handedOverPages = handedOverPages,_handedOverTodos = handedOverTodos;
   
 
 /// The pages that wait for an answer, most urgent first, then oldest first.
@@ -124,10 +124,12 @@ class InboxLoaded implements InboxState {
 }
 
 /// The settled pages loaded so far, newest first: answered, rejected by
-/// the user, or withdrawn by Sesori.
+/// the user, or withdrawn by Sesori. Some may still be in
+/// [handedOverPages]; the Answered list shows the others.
  final  List<SesoriInboxPage> _answeredPages;
 /// The settled pages loaded so far, newest first: answered, rejected by
-/// the user, or withdrawn by Sesori.
+/// the user, or withdrawn by Sesori. Some may still be in
+/// [handedOverPages]; the Answered list shows the others.
  List<SesoriInboxPage> get answeredPages {
   if (_answeredPages is EqualUnmodifiableListView) return _answeredPages;
   // ignore: implicit_dynamic_type
@@ -147,9 +149,11 @@ class InboxLoaded implements InboxState {
   return EqualUnmodifiableListView(_openTodos);
 }
 
-/// The settled To-dos loaded so far, newest first.
+/// The settled To-dos loaded so far, newest first. Some may still be in
+/// [handedOverTodos]; the Closed list shows the others.
  final  List<SesoriInboxTodo> _settledTodos;
-/// The settled To-dos loaded so far, newest first.
+/// The settled To-dos loaded so far, newest first. Some may still be in
+/// [handedOverTodos]; the Closed list shows the others.
  List<SesoriInboxTodo> get settledTodos {
   if (_settledTodos is EqualUnmodifiableListView) return _settledTodos;
   // ignore: implicit_dynamic_type
@@ -185,6 +189,28 @@ class InboxLoaded implements InboxState {
 /// Whether the bridge keeps read state. One that doesn't sends no
 /// `readAt`, so nothing shows unread and nothing is marked read.
  final  bool tracksRead;
+/// Whether the bridge says which settled items Sesori or an agent still
+/// acts on. One that doesn't lists none in [handedOverPages] and
+/// [handedOverTodos].
+ final  bool handsOver;
+/// The settled pages and To-dos Sesori or an agent still acts on, all of
+/// them.
+ final  List<SesoriInboxPage> _handedOverPages;
+/// The settled pages and To-dos Sesori or an agent still acts on, all of
+/// them.
+ List<SesoriInboxPage> get handedOverPages {
+  if (_handedOverPages is EqualUnmodifiableListView) return _handedOverPages;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_handedOverPages);
+}
+
+ final  List<SesoriInboxTodo> _handedOverTodos;
+ List<SesoriInboxTodo> get handedOverTodos {
+  if (_handedOverTodos is EqualUnmodifiableListView) return _handedOverTodos;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_handedOverTodos);
+}
+
 
 /// Create a copy of InboxState
 /// with the given fields replaced by the non-null parameter values.
@@ -196,18 +222,18 @@ $InboxLoadedCopyWith<InboxLoaded> get copyWith => _$InboxLoadedCopyWithImpl<Inbo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.settledPageCount, settledPageCount) || other.settledPageCount == settledPageCount)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.settledTodoCount, settledTodoCount) || other.settledTodoCount == settledTodoCount)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&const DeepCollectionEquality().equals(other.expandedSections, _expandedSections)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes)&&(identical(other.tracksRead, tracksRead) || other.tracksRead == tracksRead));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.settledPageCount, settledPageCount) || other.settledPageCount == settledPageCount)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.settledTodoCount, settledTodoCount) || other.settledTodoCount == settledTodoCount)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&const DeepCollectionEquality().equals(other.expandedSections, _expandedSections)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes)&&(identical(other.tracksRead, tracksRead) || other.tracksRead == tracksRead)&&(identical(other.handsOver, handsOver) || other.handsOver == handsOver)&&const DeepCollectionEquality().equals(other.handedOverPages, _handedOverPages)&&const DeepCollectionEquality().equals(other.handedOverTodos, _handedOverTodos));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),settledPageCount,olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),settledTodoCount,olderTodos,const DeepCollectionEquality().hash(_expandedSections),const DeepCollectionEquality().hash(_todoOutcomes),tracksRead);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),settledPageCount,olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),settledTodoCount,olderTodos,const DeepCollectionEquality().hash(_expandedSections),const DeepCollectionEquality().hash(_todoOutcomes),tracksRead,handsOver,const DeepCollectionEquality().hash(_handedOverPages),const DeepCollectionEquality().hash(_handedOverTodos));
 }
 
 @override
 String toString() {
-    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, settledPageCount: $settledPageCount, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, settledTodoCount: $settledTodoCount, olderTodos: $olderTodos, expandedSections: $expandedSections, todoOutcomes: $todoOutcomes, tracksRead: $tracksRead)';
+    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, settledPageCount: $settledPageCount, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, settledTodoCount: $settledTodoCount, olderTodos: $olderTodos, expandedSections: $expandedSections, todoOutcomes: $todoOutcomes, tracksRead: $tracksRead, handsOver: $handsOver, handedOverPages: $handedOverPages, handedOverTodos: $handedOverTodos)';
 }
 
 
@@ -218,7 +244,7 @@ abstract mixin class $InboxLoadedCopyWith<$Res> implements $InboxStateCopyWith<$
   factory $InboxLoadedCopyWith(InboxLoaded value, $Res Function(InboxLoaded) _then) = _$InboxLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, int settledPageCount, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, int settledTodoCount, InboxOlder olderTodos, Set<InboxSettledSection> expandedSections, Map<String, InboxSend> todoOutcomes, bool tracksRead
+ List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, int settledPageCount, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, int settledTodoCount, InboxOlder olderTodos, Set<InboxSettledSection> expandedSections, Map<String, InboxSend> todoOutcomes, bool tracksRead, bool handsOver, List<SesoriInboxPage> handedOverPages, List<SesoriInboxTodo> handedOverTodos
 });
 
 
@@ -235,7 +261,7 @@ class _$InboxLoadedCopyWithImpl<$Res>
 
 /// Create a copy of InboxState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? settledPageCount = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? settledTodoCount = null,Object? olderTodos = null,Object? expandedSections = null,Object? todoOutcomes = null,Object? tracksRead = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? settledPageCount = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? settledTodoCount = null,Object? olderTodos = null,Object? expandedSections = null,Object? todoOutcomes = null,Object? tracksRead = null,Object? handsOver = null,Object? handedOverPages = null,Object? handedOverTodos = null,}) {
   return _then(InboxLoaded(
 waitingPages: null == waitingPages ? _self._waitingPages : waitingPages // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxPage>,answeredPages: null == answeredPages ? _self._answeredPages : answeredPages // ignore: cast_nullable_to_non_nullable
@@ -248,7 +274,10 @@ as int,olderTodos: null == olderTodos ? _self.olderTodos : olderTodos // ignore:
 as InboxOlder,expandedSections: null == expandedSections ? _self._expandedSections : expandedSections // ignore: cast_nullable_to_non_nullable
 as Set<InboxSettledSection>,todoOutcomes: null == todoOutcomes ? _self._todoOutcomes : todoOutcomes // ignore: cast_nullable_to_non_nullable
 as Map<String, InboxSend>,tracksRead: null == tracksRead ? _self.tracksRead : tracksRead // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,handsOver: null == handsOver ? _self.handsOver : handsOver // ignore: cast_nullable_to_non_nullable
+as bool,handedOverPages: null == handedOverPages ? _self._handedOverPages : handedOverPages // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxPage>,handedOverTodos: null == handedOverTodos ? _self._handedOverTodos : handedOverTodos // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxTodo>,
   ));
 }
 

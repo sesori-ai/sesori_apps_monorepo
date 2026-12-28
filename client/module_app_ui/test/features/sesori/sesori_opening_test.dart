@@ -1400,6 +1400,9 @@ InboxState _inboxWith({required List<SesoriInboxPage> waiting}) => InboxState.lo
   expandedSections: const {},
   todoOutcomes: const {},
   tracksRead: true,
+  handsOver: false,
+  handedOverPages: const [],
+  handedOverTodos: const [],
 );
 
 /// The chat as the shells host it, with the profile's Inbox and its pages,
