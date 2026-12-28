@@ -161,7 +161,8 @@ platform :android do
     end
   end
 
-  # Adds the tracks it couldn't read to `failures`, for callers that must know.
+  # Stops when a track can't be read: the newest build may be on it. A caller
+  # that passes `failures` gets the unreadable tracks there instead.
   private_lane :_get_all_version_codes do |options|
     tracks = %w[internal alpha beta production]
     version_codes = []
@@ -172,20 +173,15 @@ platform :android do
         codes = google_play_track_version_codes(track: track)
         version_codes.concat(codes) if codes
       rescue StandardError => e
-        # A track legitimately may have no releases yet (404 from the Play API).
-        # Other failures (auth, network) must not be silently swallowed —
-        # otherwise we'd compute a stale next version code.
+        # An empty track is no error: Google Play returns an empty list for it.
         failures[track] = e
         UI.important("Could not read version codes from track '#{track}': #{e.message}")
       end
     end
 
-    if failures.size == tracks.size
-      details = failures.map { |t, e| "  - #{t}: #{e.class}: #{e.message}" }.join("\n")
-      UI.user_error!(
-        "Failed to read version codes from any Play track. " \
-        "Refusing to fall back to 0 because that would collide with existing builds.\n#{details}"
-      )
+    unless failures.empty? || options[:failures]
+      UI.user_error!("Couldn't read these Google Play tracks: #{failures.keys.join(', ')}. The next build number " \
+                     "would be a guess. Nothing was uploaded; re-run the failed jobs.")
     end
 
     version_codes
