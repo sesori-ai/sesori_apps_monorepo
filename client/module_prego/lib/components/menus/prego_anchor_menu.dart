@@ -260,6 +260,12 @@ class const PregoAnchorMenu({
   /// Requires [flat]; see [PregoMenuSpotlight].
   final PregoMenuSpotlight? spotlight,
 
+  /// Where on the screen the reader sees what a flat menu acts on, read as it
+  /// opens: for a trigger only part of which shows, or that shows elsewhere by
+  /// then. The menu and its [spotlight] stand at the trigger's own bounds when
+  /// this is null or answers null.
+  final Rect? Function()? anchorRect,
+
   /// Called as a flat menu opens and closes, for a trigger that marks what the
   /// menu acts on.
   final ValueChanged<bool>? onOpenChanged,
@@ -290,6 +296,9 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
   /// every other way in (a button press, the keyboard), which anchors the menu
   /// to its trigger.
   Offset? _secondaryPress;
+
+  /// What [PregoAnchorMenu.anchorRect] answered as the menu opened.
+  Rect? _anchorRect;
 
   @override
   Widget build(BuildContext context) {
@@ -437,14 +446,15 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
           triggerBuilder: (context, showModal) {
             final trigger = widget.triggerBuilder(context, () {
               widget.onOpenChanged?.call(true);
-              open(
-                () => unawaited(
+              open(() {
+                _anchorRect = widget.anchorRect?.call();
+                unawaited(
                   showModal().whenComplete(() {
                     _secondaryPress = null;
                     widget.onOpenChanged?.call(false);
                   }),
-                ),
-              );
+                );
+              });
             });
             if (!pointer) return trigger;
             return Listener(
@@ -452,7 +462,8 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
               child: trigger,
             );
           },
-          builder: (context, triggerRect) {
+          builder: (context, triggerBounds) {
+            final triggerRect = _anchorRect ?? triggerBounds;
             final panel = _flatPanel(context, triggerRect: triggerRect, compact: pointer);
             if (spotlight == null) return panel;
             // The backdrop is stacked here rather than passed as CueModalTransition's

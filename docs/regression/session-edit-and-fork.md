@@ -42,7 +42,10 @@ came from here (see Forked sessions).
   keeps theirs. Once it closes, a transcript that was following the latest
   edge follows it again and shows what streamed meanwhile, even when the
   message itself went while the menu was open (a queued prompt delivered).
-- The pinned prompt's cut-out matches its bubble or card.
+- The pinned prompt's cut-out matches its bubble or card as the pin shows it,
+  not the lines it cuts. When the press closes the keyboard and the rows moving
+  for it bring the prompt's own bubble back, the menu and cut-out are at that
+  bubble.
 - While some of the message's text is selected, the copy item reads "Copy
   selected text" and copies only the selection, all of it when it runs on
   into other messages; a message outside the selection still offers Copy. Opening the menu, closing it

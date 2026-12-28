@@ -30,6 +30,7 @@ import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/components/menus/anchored_spotlight_backdrop.dart";
 import "package:theme_prego/module_prego.dart";
 
 class const _SessionDetailMessageListHarness({
@@ -6564,6 +6565,45 @@ void main() {
 
       expect(copied, [_multilineText(label: "Prompt 5", lines: 12)]);
       await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    });
+
+    /// The sharp part of the blurred page, where the reader sees it.
+    Rect cutOut(WidgetTester tester) => tester.getRect(
+      find.descendant(of: find.byType(AnchoredSpotlightBackdrop), matching: find.byType(DecoratedBox)),
+    );
+
+    void expectRect(Rect actual, Rect expected) =>
+        expect(actual, within<Rect>(distance: 0.01, from: expected), reason: "$actual is not $expected");
+
+    testWidgets("the pin's menu keeps just the pin sharp, not the lines it cuts", (tester) async {
+      await _pumpTurns(tester, messages: mixedTurns);
+      await _scrollRowTo(tester, rowId: "u5", top: pinTop - 200);
+      final pin = pinOf(tester, "u5") ?? fail("u5 is not pinned");
+      expect(pin.height, lessThan(pin.fullHeight));
+      final bubble = pinnedBubble(tester, "u5");
+
+      await tester.longPressAt(bubble.center);
+      await tester.pumpAndSettle();
+
+      expectRect(cutOut(tester), bubble);
+    });
+
+    testWidgets("a hold that closes the keyboard opens the menu on the bubble its pin went back to", (tester) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: 250 * tester.view.devicePixelRatio);
+      addTearDown(tester.view.reset);
+      await _pumpTurns(tester, messages: mixedTurns.take(mixedTurns.length - 1).toList());
+
+      final hold = await tester.startGesture(pinnedBubble(tester, "u7").center);
+      await tester.pump(const Duration(milliseconds: 50));
+      _hideKeyboard(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(pinOf(tester, "u7"), isNull, reason: "the rows moved down with the keyboard");
+      await tester.pump(PregoContextMenu.longPressDuration);
+      await hold.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text("Copy"), findsOne);
+      expectRect(cutOut(tester), ownBubble(tester, "u7"));
     });
 
     testWidgets("a screen reader can long-press the pin for its menu, and still tap it to jump", (tester) async {

@@ -35,6 +35,9 @@ class const PregoContextMenu({
   /// menu has none.
   required final PregoMenuSpotlight spotlight,
 
+  /// See [PregoAnchorMenu.anchorRect].
+  final Rect? Function()? anchorRect,
+
   /// Told when the menu opens, and when it has closed, even once the item is
   /// gone.
   required final ValueChanged<bool>? onOpenChanged,
@@ -91,6 +94,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
     flat: true,
     menuWidth: widget.menuWidth,
     spotlight: widget.spotlight,
+    anchorRect: widget.anchorRect,
     entriesBuilder: () => _entries,
     onOpenChanged: (open) {
       if (mounted) setState(() => _menuOpen = open);
