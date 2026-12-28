@@ -111,83 +111,109 @@ class const SesoriHomeHeader({
 }
 
 /// "Sesori · `profile` ▾", or "Sesori ▾" before the profile is known, cross-fading to the next profile's name on a
-/// switch. A dot on the ▾ says another profile has something waiting.
+/// switch. A dot on the ▾ says another profile has something waiting. Where the buttons leave no room for the words, as
+/// on a 320 px phone, the ▾ stands alone and screen readers still hear them.
 class const _ProfileTitle({
   required final String? profileName,
   required final bool othersWaiting,
   required final VoidCallback onPressed,
 }) extends StatelessWidget {
+  /// Room for about three letters at normal text size. Fewer say nothing, so the words then go as a whole.
+  static const double _minWordsWidth = 36;
+
+  static const double _minTapWidth = 44;
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Semantics(
-        button: true,
-        hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
-        child: SelectionContainer.disabled(
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            key: const Key("sesori-header-profiles"),
-            borderRadius: BorderRadius.circular(PregoRadius.md),
-            onTap: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PregoSpacing.xs,
-                children: [
-                  Flexible(
-                    child: AnimatedSwitcher(
-                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: AlignmentDirectional.centerStart,
-                        children: [...previous, ?current],
-                      ),
-                      child: Text(
-                        switch (profileName) {
-                          final name? => context.loc.sesoriHomeTitle(name),
-                          null => sesoriName,
-                        },
-                        key: ValueKey(profileName),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
-                      ),
-                    ),
-                  ),
-                  // The dot floats over the ▾, so it never moves the title.
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                      PositionedDirectional(
-                        top: -2,
-                        end: -4,
-                        child: AnimatedScale(
-                          key: const Key("sesori-header-others-waiting"),
-                          scale: othersWaiting ? 1 : 0,
-                          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                          curve: Curves.easeOutBack,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: prego.colors.textPrimary,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+    final title = switch (profileName) {
+      final name? => context.loc.sesoriHomeTitle(name),
+      null => sesoriName,
+    };
+    // The dot floats over the ▾, so it never moves the title.
+    final chevron = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+        PositionedDirectional(
+          top: -2,
+          end: -4,
+          child: AnimatedScale(
+            key: const Key("sesori-header-others-waiting"),
+            scale: othersWaiting ? 1 : 0,
+            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+            curve: Curves.easeOutBack,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: prego.colors.textPrimary,
+                shape: BoxShape.circle,
+                border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
               ),
             ),
           ),
         ),
-      ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wordsRoom = constraints.maxWidth - PregoSpacing.xs - PregoIconSize.sm;
+        final showsWords = wordsRoom >= MediaQuery.textScalerOf(context).scale(_minWordsWidth);
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            button: true,
+            label: showsWords ? null : title,
+            hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
+            child: SelectionContainer.disabled(
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                key: const Key("sesori-header-profiles"),
+                borderRadius: BorderRadius.circular(PregoRadius.md),
+                onTap: onPressed,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+                  child: showsWords
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: PregoSpacing.xs,
+                          children: [
+                            Flexible(
+                              child: AnimatedSwitcher(
+                                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                                layoutBuilder: (current, previous) => Stack(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  children: [...previous, ?current],
+                                ),
+                                child: Text(
+                                  title,
+                                  key: ValueKey(profileName),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                                ),
+                              ),
+                            ),
+                            chevron,
+                          ],
+                        )
+                      // As tall as the buttons beside it, and as wide as them where they leave the room. The ▾ keeps
+                      // its start, so the wider tap area moves nothing.
+                      : SizedBox(
+                          width: math.min(_minTapWidth, constraints.maxWidth),
+                          height: 36,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: FittedBox(fit: BoxFit.scaleDown, child: chevron),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
