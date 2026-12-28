@@ -67,7 +67,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   final _toolbar = GlobalKey();
   late final _focusNode = _KeepingFocusNode(
     debugLabel: "PregoReadableSelectionArea",
-    onKeyEvent: _closeToolbarOnEscape,
+    onKeyEvent: (_, event) => _closeToolbarOnEscape(event: event),
   );
   final _fieldActions = <Type, Action<Intent>>{
     ExtendSelectionVerticallyToAdjacentLineIntent: _FieldVerticalCaretMoveAction(),
@@ -265,7 +265,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// Escape closes the open selection toolbar, such as a right-click's, and
   /// keeps the selection. The region would close it on a [DismissIntent], which
   /// never comes where an Escape shortcut above the area takes the key first.
-  KeyEventResult _closeToolbarOnEscape(FocusNode node, KeyEvent event) {
+  KeyEventResult _closeToolbarOnEscape({required KeyEvent event}) {
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape || _toolbar.currentContext == null) {
       return KeyEventResult.ignored;
     }
