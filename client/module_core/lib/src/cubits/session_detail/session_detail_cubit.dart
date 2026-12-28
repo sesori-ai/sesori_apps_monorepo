@@ -16,6 +16,7 @@ import "../../foundation/models/composer/composer_attachment_delivery.dart";
 import "../../foundation/models/composer/composer_draft.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
+import "../../foundation/models/composer/restored_submission.dart";
 import "../../foundation/models/composer/unsent_composer.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
@@ -178,6 +179,10 @@ class SessionDetailCubit(
   /// Whether a load could say which prompts from before the app closed the
   /// chat and the bridge queue have.
   bool _canConfirmRestored = false;
+
+  /// Counts the lookups of [_lookUpRestored], so a newer load's replaces one
+  /// still running.
+  int _restoredLookup = 0;
 
   /// Whether a send of an earlier opening of this chat still runs. This one
   /// neither sends nor calls anything unsent until it ended.
@@ -1384,6 +1389,7 @@ class SessionDetailCubit(
       ),
     );
     _drainDeferredPartsForLoadedMessages();
+    _settleDelivered(messages: page.messages);
   }
 
   Future<void> _runLoadingRefresh({required _SessionRefreshTrigger trigger}) async {
@@ -3295,9 +3301,66 @@ class SessionDetailCubit(
         !snapshot.awaitingHarnessSync &&
         !_earlierSendRunning &&
         parkEpochAtFetch >= _earlierSendEndedEpoch) {
-      _canConfirmRestored = true;
+      if (snapshot.olderMessagesCursor case final before? when !_showsAllSinceRestoredSend(snapshot.messages)) {
+        unawaited(_lookUpRestored(before: before));
+      } else {
+        _canConfirmRestored = true;
+      }
     }
     if (_canConfirmRestored) _promptQueue.holdUnconfirmedHead();
+  }
+
+  /// Whether [messages] reach back to when the first restored message still
+  /// unaccounted for was sent, so one they lack never arrived.
+  // ponytail: compares this device's clock with the computer's, so clocks more
+  // than the margin apart can miss a message; a bridge lookup by prompt id would not.
+  bool _showsAllSinceRestoredSend(List<MessageWithParts> messages) {
+    final sentAt = _unconfirmedSent.firstOrNull?.firstSentAt;
+    if (sentAt == null) return true;
+    final reachesBackTo = sentAt.subtract(const Duration(minutes: 10)).millisecondsSinceEpoch;
+    return messages.any(
+      (message) => switch (message.info.time) {
+        MessageTime(:final created) => created < reachesBackTo,
+        null => false,
+      },
+    );
+  }
+
+  /// Looks for the restored messages in the history from [before] back to when
+  /// they were sent. They stay waiting when that fails, until the next load.
+  Future<void> _lookUpRestored({required int before}) async {
+    final lookup = ++_restoredLookup;
+    int? cursor = before;
+    while (cursor != null) {
+      final page = await _loadService.loadOlderMessages(
+        sessionId: _sessionId,
+        before: cursor,
+        storedOnly: !_interaction.canInteract,
+      );
+      if (isClosed || lookup != _restoredLookup || page == null) return;
+      _settleDelivered(messages: page.messages);
+      if (_showsAllSinceRestoredSend(page.messages)) break;
+      cursor = page.olderMessagesCursor;
+    }
+    _canConfirmRestored = true;
+    _promptQueue.holdUnconfirmedHead();
+    _emitQueueUpdate();
+    _tryDrainQueue();
+  }
+
+  /// Drops the submissions older history shows delivered.
+  void _settleDelivered({required List<MessageWithParts> messages}) {
+    final owed = _promptQueue.owedPromptIds;
+    final delivered = [
+      for (final message in messages)
+        if (message.info case MessageUser(:final promptId?) when owed.contains(promptId)) promptId,
+    ];
+    if (delivered.isEmpty) return;
+    for (final promptId in delivered) {
+      _settlePrompt(promptId: promptId);
+    }
+    _emitQueueUpdate();
+    _tryDrainQueue();
   }
 
   /// Staged sends not yet owned by the bridge. A staged copy whose id the
@@ -3394,6 +3457,16 @@ class SessionDetailCubit(
       submission: submission,
       sentAt: _clock(),
     );
+    // Stopped before it left the app. A stop still running takes it back into
+    // the composer, or sends it on when it is refused.
+    if (_abortRequestInFlight) {
+      _promptQueue.failSend();
+      return _emitQueueUpdate();
+    }
+    if (sendingAtStop()) {
+      _returnStoppedSend();
+      return _tryDrainQueue();
+    }
     try {
       final result = await _sessionRepository.sendMessage(
         sessionId: _sessionId,
@@ -3461,14 +3534,10 @@ class SessionDetailCubit(
     }
 
     final failedAfterStop = !sendSucceeded && sendingAtStop();
-    if (sendingAtStop()) _ownSendSendingAtStop = null;
     if (failedAfterStop) {
-      // Null when the bridge settled it while its send was in flight.
-      if (_promptQueue.abandonSend() case final abandoned?) {
-        _returnedPromptIds.add(abandoned.promptId);
-        _emitQueueUpdate(_restoreFailedAfterStop(failed: [abandoned], current: state));
-        unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
-      }
+      if (_returnStoppedSend()) unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
+    } else if (sendingAtStop()) {
+      _ownSendSendingAtStop = null;
     }
 
     switch (_latestLoadedState()) {
@@ -3500,6 +3569,17 @@ class SessionDetailCubit(
         unawaited(_drainQueuedMessages());
       }
     }
+  }
+
+  /// Puts the send a stop left in flight into the composer, as it did not
+  /// arrive. False when the bridge settled it meanwhile.
+  bool _returnStoppedSend() {
+    _ownSendSendingAtStop = null;
+    final abandoned = _promptQueue.abandonSend();
+    if (abandoned == null) return false;
+    _returnedPromptIds.add(abandoned.promptId);
+    _emitQueueUpdate(_restoreFailedAfterStop(failed: [abandoned], current: state));
+    return true;
   }
 
   /// A failure on the connection the send started on is real: the head is
@@ -4730,7 +4810,7 @@ class SessionDetailCubit(
     _returnedPromptIds
       ..addAll([for (final prompt in unsent) prompt.promptId])
       ..addAll(returnedFollowUpIds);
-    _promptQueue.clear(keepActive: ownStillSending != null);
+    _promptQueue.clear(keepActive: ownStillSending != null, keep: _staysThroughStop);
     _staleOptionsRecoveryAttemptedPromptIds.clear();
     final restored = unsent.any((prompt) => prompt.draft != null || prompt.attachments.isNotEmpty);
     if (restored) {
@@ -4760,6 +4840,27 @@ class SessionDetailCubit(
     );
   }
 
+  /// The restored messages a stop leaves in the list instead of returning them
+  /// to the composer: those that may have arrived, and those whose files are
+  /// gone, as only their row says so.
+  Set<String> get _staysThroughStop {
+    final mayHaveArrived = {
+      for (final message in _unconfirmedSent) message.submission.promptId,
+    };
+    return {
+      for (final submission in [?_promptQueue.failed?.submission, ..._promptQueue.items])
+        if (submission.missingAttachmentCount > 0 || mayHaveArrived.contains(submission.promptId)) submission.promptId,
+    };
+  }
+
+  /// The restored messages that left the app and that no load has accounted
+  /// for yet, oldest first.
+  Iterable<RestoredSubmission> get _unconfirmedSent => _composerDraftRepository
+      .readQueued(sessionId: _sessionId)
+      .where(
+        (message) => message.firstSentAt != null && _promptQueue.isUnconfirmed(promptId: message.submission.promptId),
+      );
+
   /// The prompts the bridge's queue lists.
   Set<String> get _bridgeListedPromptIds => switch (state) {
     SessionDetailLoaded(:final bridgeQueuedPrompts) => {for (final prompt in bridgeQueuedPrompts) prompt.id},
@@ -4773,7 +4874,8 @@ class SessionDetailCubit(
   /// too: until the harness echoes it, as Claude steering the stop interrupts
   /// before the CLI reads it, nothing says it will ever reach the transcript.
   /// A prompt the bridge sent to send one session into another is the
-  /// bridge's own, never the user's draft, so it is left out.
+  /// bridge's own, never the user's draft, so it is left out, as is what
+  /// [_staysThroughStop].
   List<ReturnedPrompt> _unsentQueuedPrompts() {
     final bridgePrompts = switch (state) {
       SessionDetailLoaded(:final bridgeQueuedPrompts) => bridgeQueuedPrompts,
@@ -4782,6 +4884,7 @@ class SessionDetailCubit(
       SessionDetailFailed() => const <QueuedSessionPrompt>[],
     };
     final bridgeAttachments = _promptQueue.bridgePromptAttachments;
+    final staying = _staysThroughStop;
     return [
       for (final prompt in bridgePrompts)
         if (prompt.handoff == null)
@@ -4798,7 +4901,7 @@ class SessionDetailCubit(
         ?_promptQueue.failed?.submission,
         ..._promptQueue.items,
       ])
-        _unsentSubmission(submission: submission),
+        if (!staying.contains(submission.promptId)) _unsentSubmission(submission: submission),
     ];
   }
 

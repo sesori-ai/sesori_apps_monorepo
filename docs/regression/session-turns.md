@@ -267,14 +267,18 @@ defaults and queued client sends coherent.
   snapshot could tell: found by prompt id in the transcript or the bridge's
   queue it is dropped, otherwise it shows "Couldn’t send" with Retry and Remove
   and is never resent by itself. A snapshot whose queue read failed, or whose
-  store is behind its harness, can't tell. Thirty days after its first send
+  store is behind its harness, can't tell. When the newest page does not reach
+  back to when the message was sent, older pages are searched too; while one
+  can't be loaded the message keeps waiting. Stop leaves a message that may have
+  arrived in the list, and one whose files are gone; it returns the others to
+  the composer. Thirty days after its first send
   Retry is gone, as the bridge then forgets the prompt id. Attachments are not
   stored: a message that had some says how many couldn't be brought back, while
   it waits and under "Couldn’t send", and offers only Remove. A chat left
   mid-send and reopened in the same run shows its messages as waiting and sends
   nothing until the earlier send ended; then accepted ones go and the rest are
-  looked up. Only the loaded page is searched; Retry of an older message the
-  bridge did accept runs nothing twice.
+  looked up. A Stop while a message is still being recorded as sent keeps it
+  from leaving and returns it to the composer.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
   Retry and Remove; later local sends wait behind it. When the harness refused

@@ -237,7 +237,7 @@ void main() {
       expect(queue.bridgePromptAttachments.keys, ["image-1", "image-2"]);
       queue.reconcileBridgeQueue(promptIds: promptIds);
       expect(queue.bridgePromptAttachments.keys, ["image-1", "image-2"]);
-      queue.clear(keepActive: false);
+      queue.clear(keepActive: false, keep: const {});
       expect(queue.bridgePromptAttachments, isEmpty);
     });
 
@@ -256,7 +256,7 @@ void main() {
         ..enqueue(sending)
         ..enqueue(_second)
         ..beginSend()
-        ..clear(keepActive: true);
+        ..clear(keepActive: true, keep: const {});
       expect(queue.active, sending);
       expect(queue.items, isEmpty);
       expect(queue.abandonSend(), sending);

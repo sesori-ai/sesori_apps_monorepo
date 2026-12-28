@@ -39,8 +39,12 @@ void main() {
     required bool online,
     List<MessageWithParts> messages = const [],
     List<QueuedSessionPrompt>? bridgeQueue = const [],
+    int? olderCursor,
+    Map<int, SessionMessagePage> olderPages = const {},
   }) async {
-    final app = _App(online: online, messages: messages, bridgeQueue: bridgeQueue);
+    final app = _App(online: online, messages: messages, bridgeQueue: bridgeQueue)
+      ..olderCursor = olderCursor
+      ..olderPages = olderPages;
     final drafts = composerDraftRepositoryOver(persister: persister);
     await drafts.load();
     app.open(drafts: drafts, clock: clock);
@@ -140,6 +144,60 @@ void main() {
       await pumpEventQueue();
       expect(app.sent.single.promptId, promptId);
       expect(persister.strings, isEmpty);
+    });
+
+    group("and the chat has more than the newest page since", () {
+      /// The newest page: replies written after the message was sent.
+      List<MessageWithParts> newest() => [_reply(at: clock.now.add(const Duration(hours: 1)))];
+
+      SessionMessagePage page({required List<MessageWithParts> messages, required int? older}) =>
+          (messages: messages, olderMessagesCursor: older, userMessagesBefore: null);
+
+      test("is dropped when an older page has it", () async {
+        final promptId = await closeWhileSending(text: "hello");
+        final app = await open(
+          online: true,
+          messages: newest(),
+          olderCursor: 90,
+          olderPages: {
+            90: page(messages: [_reply(at: clock.now.add(const Duration(minutes: 5)))], older: 40),
+            40: page(messages: [_delivered(promptId: promptId)], older: 10),
+          },
+        );
+
+        expect(app.failure, isNull);
+        expect(app.waitingTexts, isEmpty);
+        expect(app.sent, isEmpty);
+        expect(persister.strings, isEmpty);
+      });
+
+      test("shows Couldn't send once the pages reach back before it was sent", () async {
+        await closeWhileSending(text: "hello");
+        final app = await open(
+          online: true,
+          messages: newest(),
+          olderCursor: 90,
+          olderPages: {
+            90: page(messages: [_reply(at: clock.now.subtract(const Duration(hours: 1)))], older: 40),
+          },
+        );
+
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      });
+
+      test("stays waiting when an older page can't be loaded, also through Stop", () async {
+        await closeWhileSending(text: "hello");
+        final app = await open(online: true, messages: newest(), olderCursor: 90);
+        await app.send(text: "next");
+        expect(app.failure, isNull);
+        expect(app.waitingTexts, ["hello", "next"]);
+
+        await app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
+        await pumpEventQueue();
+        expect(app.waitingTexts, ["hello"]);
+        expect(app.cubit.composerDraft.text, "next");
+        expect(app.sent, isEmpty);
+      });
     });
 
     test("shows as waiting while the computer is offline", () async {
@@ -266,6 +324,30 @@ void main() {
     // The words are the composer's unsent text now.
     expect(persister.strings.keys, ["composer_drafts_v1"]);
   });
+
+  for (final text in ["look", ""]) {
+    test("Stop keeps a message whose files are gone, ${text.isEmpty ? "without" : "with"} text", () async {
+      final before = await open(online: true);
+      before.answer = () async => ApiResponse.error(ApiError.generic());
+      await before.send(
+        text: text,
+        attachments: [
+          ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null),
+        ],
+      );
+      await pumpEventQueue();
+
+      final app = await open(online: true);
+      await app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
+      await pumpEventQueue();
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: false));
+      expect(app.cubit.composerDraft.text, isEmpty);
+
+      app.cubit.removeFailedSend();
+      await pumpEventQueue();
+      expect(persister.strings, isEmpty);
+    });
+  }
 
   test("a send accepted after the chat was left is not asked about again", () async {
     final app = await open(online: true);
@@ -400,6 +482,28 @@ void main() {
       expect(app.sent.single.text, "hello");
     });
 
+    for (final (name, stopEndsFirst) in [("before", true), ("after", false)]) {
+      test("and a stop that ends $name the write keeps it from leaving", () async {
+        final app = await open(online: true);
+        final write = persister.gate = Completer<void>();
+        unawaited(app.send(text: "hello"));
+        await pumpEventQueue();
+        final stop = app.stopGate = Completer<void>();
+        final stopped = app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
+
+        for (final gate in stopEndsFirst ? [stop, write] : [write, stop]) {
+          gate.complete();
+          await pumpEventQueue();
+        }
+        await stopped;
+        expect(app.sent, isEmpty);
+        expect(app.waitingTexts, isEmpty);
+        expect(app.loaded.localSend, const LocalSendPhase.idle());
+        expect(app.cubit.composerDraft.text, "hello");
+        expect(persister.strings.keys, ["composer_drafts_v1"]);
+      });
+    }
+
     test("and when that write fails it still sends, but never comes back as waiting", () async {
       await sendOfflineAndClose(texts: ["hello"]);
       final app = await open(online: false);
@@ -427,6 +531,14 @@ class _App({
   final List<({String promptId, String text})> sent = [];
   Future<ApiResponse<void>> Function() answer = () async => ApiResponse.success(null);
   bool isOnline = online;
+
+  /// The start of the newest page, and the pages before it by the cursor they
+  /// are asked for with. One that is missing can't be loaded.
+  int? olderCursor;
+  Map<int, SessionMessagePage> olderPages = const {};
+
+  /// Holds each stop that starts while it is set.
+  Completer<void>? stopGate;
 
   /// Holds each load that starts while it is set.
   Completer<void>? loadGate;
@@ -496,7 +608,10 @@ class _App({
         sessionId: any(named: "sessionId"),
         subAgents: any(named: "subAgents"),
       ),
-    ).thenAnswer((_) async => ApiResponse.success(true));
+    ).thenAnswer((_) async {
+      await stopGate?.future;
+      return ApiResponse.success(true);
+    });
     final connection = MockConnectionService();
     when(() => connection.sessionEvents(_sessionId)).thenAnswer((_) => const Stream.empty());
     when(() => connection.events).thenAnswer((_) => const Stream.empty());
@@ -514,7 +629,7 @@ class _App({
       await loadGate?.future;
       return isOnline
           ? SessionDetailLoadResult.loaded(
-              snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue),
+              snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue, olderCursor: olderCursor),
             )
           : const SessionDetailLoadResult.waitingForConnection();
     }
@@ -531,6 +646,16 @@ class _App({
         projectId: any(named: "projectId"),
       ),
     ).thenAnswer(load);
+    when(
+      () => loadService.loadOlderMessages(
+        sessionId: any(named: "sessionId"),
+        before: any(named: "before"),
+        storedOnly: any(named: "storedOnly"),
+      ),
+    ).thenAnswer((invocation) async => olderPages[invocation.namedArguments[#before]]);
+    when(
+      () => loadService.loadPromptIndex(sessionId: any(named: "sessionId")),
+    ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
     cubit = SessionDetailCubit(
       connection,
       pluginManagementService: stubbedPluginManagementService(),
@@ -564,6 +689,7 @@ class _App({
 SessionDetailSnapshot _snapshot({
   required List<MessageWithParts> messages,
   required List<QueuedSessionPrompt>? bridgeQueue,
+  required int? olderCursor,
 }) => SessionDetailSnapshot(
   areOptionsStale: false,
   pluginId: "claude",
@@ -572,7 +698,7 @@ SessionDetailSnapshot _snapshot({
   offersSessionMcp: true,
   sideQuestions: SideQuestionAvailability.unresolved,
   messages: messages,
-  olderMessagesCursor: null,
+  olderMessagesCursor: olderCursor,
   userMessagesBefore: null,
   awaitingHarnessSync: false,
   pendingQuestions: const [],
@@ -623,6 +749,19 @@ MessageWithParts _delivered({required String promptId}) => MessageWithParts(
   parts: const [
     MessagePart.text(id: "part-1", sessionID: _sessionId, messageID: "message-1", text: "hello"),
   ],
+);
+
+MessageWithParts _reply({required DateTime at}) => MessageWithParts(
+  info: Message.assistant(
+    id: "reply-${at.millisecondsSinceEpoch}",
+    sessionID: _sessionId,
+    agent: null,
+    modelID: null,
+    providerID: null,
+    time: MessageTime(created: at.millisecondsSinceEpoch, completed: null),
+    notice: null,
+  ),
+  parts: const [],
 );
 
 class _Clock() extends ClockProvider {

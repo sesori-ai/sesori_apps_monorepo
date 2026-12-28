@@ -3464,7 +3464,7 @@ void main() {
             attachments: firstAttachments,
           ),
         );
-        await _awaitCondition(() => _sendingOf(state: cubit.state as SessionDetailLoaded) != null);
+        await _awaitCondition(() => sentTexts.isNotEmpty);
         await cubit.sendMessage(text: "two", command: null, inputMode: ComposerInputMode.typed, attachments: [image]);
         cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
         return cubit;
