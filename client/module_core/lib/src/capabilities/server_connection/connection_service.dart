@@ -212,9 +212,11 @@ class ConnectionService(
           }
       }
       // A `retarget` while this first attempt was joining only stored its
-      // computer, as with a notification that cold-starts the app.
+      // computer, as with a notification that cold-starts the app. One made
+      // during the read below has already moved the connection itself.
+      final attempted = activeConfig?.bridgeId;
       final target = await _targetBridgeStorage.read();
-      if (activeConfig case final active? when target != null && target != active.bridgeId) {
+      if (activeConfig case final active? when target != null && active.bridgeId == attempted && target != attempted) {
         await retarget(bridgeId: target);
       }
       return result is _RelayConnected;

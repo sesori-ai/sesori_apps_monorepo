@@ -45,6 +45,16 @@ class _RecordingRelayClientFactory(final List<RelayClient> _clients) extends Rel
   }
 }
 
+/// Answers a read with what was stored when it started, a moment later.
+class _SlowTargetBridgeStorage() extends FakeTargetBridgeStorage {
+  @override
+  Future<String?> read() async {
+    final value = stored;
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    return value;
+  }
+}
+
 const _health = HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false);
 const _user = AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "1", providerUsername: "u", email: null);
 
@@ -234,6 +244,26 @@ void main() {
       expect(service.currentStatus.targetBridgeId, "b");
     });
   }
+
+  test("a computer chosen as the first connection comes up stays chosen", () async {
+    targetStorage = _SlowTargetBridgeStorage();
+    final factory = _RecordingRelayClientFactory([
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+    ]);
+    final service = buildService(factory: factory);
+    await targetStorage.write(bridgeId: "a");
+    final joining = service.connectWithFreshAuthToken();
+    await service.status.firstWhere((status) => status is ConnectionConnected);
+
+    await service.retarget(bridgeId: "b");
+    await joining;
+    await service.status.firstWhere((status) => status is ConnectionConnected);
+
+    expect(factory.bridgeIds, ["a", "b"]);
+    expect(targetStorage.stored, "b");
+  });
 
   test("retarget stores the computer and reconnects to it", () async {
     final oldSse = StreamController<RelaySseEvent>.broadcast();
