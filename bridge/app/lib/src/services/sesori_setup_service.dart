@@ -146,6 +146,7 @@ class SesoriSetupService({
         null => _homeScan,
         final folders => _knownFoldersRule(folders: folders),
       }}"
+      "Write nothing in the chat before that line: nothing about your brief, your tools or what you are about to do. "
       "Write everything in this first run in plain words: never say CI, PR, main branch or agent; say “a helper” "
       "instead of an agent.\n"
       "The app shows two pages of this first run as one-tap cards in the chat, and you mark each with "
@@ -225,7 +226,8 @@ class SesoriSetupService({
         "projects with their folders, recurring work and open threads.\n"
         '4. Following "How you work", draft a success definition per main project.\n'
         "5. Then $_offer Once the user has picked, propose the rest of the team, their duties and the success "
-        "definitions on a page of its own, and create none of it before the user approves.";
+        "definitions on a page of its own, and create none of it before the user approves. The user may read that page "
+        "much later, so say what each helper is for, not what it is doing right now.";
   }
 
   // One setup or recovery at a time, so two cannot both see a profile without
