@@ -14,7 +14,7 @@ area documents linked below own the detail.
 - **Target and default.** The connection owns one target computer id per device, stored as a preference and cleared
   at logout ([client persistence](client-persistence.md)). The app names it in its relay `auth`, so reconnects and
   relaunches stay on the last pick; an offline target stays the target until the person switches, with no automatic
-  jump. With nothing stored, the relay serves the account's default computer, the most recently connected one, and
+  jump, as long as the account still has it. With nothing stored, the relay serves the account's default computer, the most recently connected one, and
   the app adopts the id the relay reports without reconnecting. Older apps that name no computer get that default
   ([bridge connectivity](bridge-connectivity.md)).
 - **Switch flow.** Every switch goes through one dispatcher: it replaces the route stack with Sesori's home, then
@@ -76,6 +76,10 @@ area documents linked below own the detail.
   "This computer" removes nothing: a dialog explains that the computer in use can't be removed and that turning off
   its bridge makes it unreachable from every device, this one included, with "Turn off bridge" (the bridge's own
   off control, hidden while the bridge is off or stopping) above Close.
+- **A computer removed elsewhere.** When the app waits on an offline target and the auth server's fresh list no longer
+  has it, the app leaves it by itself: Sesori's home opens on the most recently seen other computer, preferring an
+  online one, or on the setup page when the account has none. This reports no `computer_switched`. A failed fetch or an
+  older list never moves the app, and neither does a connected target or, on desktop, this computer's own bridge.
 - **Offline view.** With the target offline, the screen names it ("<name> is offline", last seen), then an "Other
   computers" card with up to two online computers as one-tap switches, a "+ n others" row that opens the menu, or
   "No other computers online"; an account with one computer shows no card. The start command and help keep their
@@ -128,7 +132,7 @@ Platforms: the iOS simulator and macOS desktop; Linux and Windows machine identi
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated, no plugin: the owning suites for the stored target in relay `auth`, adoption without reconnect, retarget, bridge-scoped cache resets, the switch dispatcher returning to Sesori's home before it retargets, the profile remembered per computer, the computer list's presence overlay, the Computers page and its rename rules, the one-action-at-a-time lock, the replacement chosen after a removal (including a switch made while it ran), and a push for another computer switching before it opens the session; the waiting counts: the peek client (pinned bridge, in-memory key, closed after each read, offline and failure), the repository's sum across profiles, the cubit reading only other online computers one at a time with no second round while one runs and a failed read dropping its count, and the menu refreshing on open with a late count badging the right row and its "n waiting" label. |
+| L1 Smoke | Automated, no plugin: the owning suites for the stored target in relay `auth`, adoption without reconnect, retarget, bridge-scoped cache resets, the switch dispatcher returning to Sesori's home before it retargets, the profile remembered per computer, the computer list's presence overlay, the Computers page and its rename rules, the one-action-at-a-time lock, the replacement chosen after a removal (including a switch made while it ran), leaving a target gone from a freshly loaded list and only then, and a push for another computer switching before it opens the session; the waiting counts: the peek client (pinned bridge, in-memory key, closed after each read, offline and failure), the repository's sum across profiles, the cubit reading only other online computers one at a time with no second round while one runs and a failed read dropping its count, and the menu refreshing on open with a late count badging the right row and its "n waiting" label. |
 | L2 Routine | Relay integration with two bridges and one app on one account: the app reaches only the computer it targets; with no target it reaches the most recently connected bridge; a presence notice for the other computer arrives and updates its status; a same-id restart replaces only its own connection; each bridge's `ready` carries its own `bridgeId` and identity key, and a `resume_ack` produced with the other computer's record is ignored. Headless bridge: deleting the stored bridge id and restarting registers into the same entry. |
 | L3 Release | Client end to end on the iOS simulator with two computers: a switch from the menu, the offline card, Settings, and the linked-computer alert, each landing on Sesori's home on the new computer with none of the previous one's profile, chat or tabs; a relaunch staying on the last pick; the target stopping and starting with the offline screen and menu following live; the Computers page opened from "Manage computers…", switching from it, renaming a computer and clearing the name back to its hostname, and Back returning to Settings; with questions or To-dos waiting on the other computer, opening the menu badges its row with their total while the current computer shows none; Remove… disabled on an online computer, removing an offline one closing its row, and removing the viewed offline one moving to the next. Against a local relay and auth server: switching back and forth between two CLI bridges resumes each with its own record and re-keys only a computer that restarted; reinstalling one bridge (its `identity_key` file deleted, same machine) keeps its entry, registers a new key, and the app reconnects to it without a notice or error. macOS desktop: the title line's computer button and the palette's Switch commands, viewing the other computer while the local bridge keeps serving a phone, that computer's offline body without Start, the Computers page inside the Settings window with its in-window Back, and Remove… on "This computer" showing the explanation whose "Turn off bridge" stops the bridge and then hides. |
 | L4 Extended | Relay integration with two apps pinned to different computers at once, an older app following the default and re-keying when a newer bridge connects, logout then sign-in starting without a stored target, a desktop fresh install moving to this computer once its helper registers, a relay drop during a switch, and the alternate client platform. Packaged or external: one real-device session push from the other computer opening that computer and the session, and status pushes naming each computer without replacing one another. |
@@ -138,7 +142,8 @@ Platforms: the iOS simulator and macOS desktop; Linux and Windows machine identi
 
 Vary how many computers the account has (one, two, more than three online), which are online, whether the target
 is stored, local or remote, and where the switch starts. Switch while Sesori's home is loading, while a session is open,
-while the target is offline, and just after a computer joins. Restart a bridge with the same id, delete its id file,
+while the target is offline, and just after a computer joins. Remove the target from another device while the app is
+closed, on a deeper screen, and without a network. Restart a bridge with the same id, delete its id file,
 and stop the default bridge while an unpinned app is connected. On desktop, alternate between viewing this computer
 and another while a phone works on the local bridge.
 
@@ -146,6 +151,8 @@ and another while a phone works on the local bridge.
 
 - An app reaching a computer other than its target, a reconnect or relaunch landing elsewhere, or one app's traffic,
   broadcasts or live events reaching a bridge or app on another computer.
+- An app stuck on "<name> is offline" for a computer the account no longer has, or one that leaves a computer the
+  account still has.
 - A switch leaving the previous computer's profile, chat, Questions, To-dos, PRs, activity or a pushed page on
   screen, the desktop computer button's tooltip keeping the old name, or a late answer from the previous computer
   repopulating the new one.

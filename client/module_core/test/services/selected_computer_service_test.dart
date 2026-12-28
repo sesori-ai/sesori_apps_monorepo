@@ -229,4 +229,73 @@ void main() {
     );
     expect(await service.targetBridgeId(), "live");
   });
+
+  group("a target gone from the account's list", () {
+    const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: "gone");
+    const offline = ConnectionStatus.bridgeOffline(config: config);
+
+    bool isGone({required ConnectionStatus status, required List<String> listed, required String? local}) {
+      when(() => connection.currentStatus).thenReturn(status);
+      registeredBridges.emitBridges(bridges: [for (final id in listed) testBridgeSummary(id: id)]);
+      return build(stored: "gone", local: local).isTargetGone;
+    }
+
+    test("is gone when the app waits on it", () {
+      expect(isGone(status: offline, listed: ["other"], local: "other"), isTrue);
+      expect(isGone(status: offline, listed: [], local: null), isTrue);
+    });
+
+    test("is not gone while the list has it", () {
+      expect(isGone(status: offline, listed: ["other", "gone"], local: null), isFalse);
+    });
+
+    test("is not gone when it is this computer's own bridge", () {
+      expect(isGone(status: offline, listed: ["other"], local: "gone"), isFalse);
+    });
+
+    test("is not gone unless the connection is parked offline on it", () {
+      for (final status in const [
+        ConnectionStatus.connected(
+          config: config,
+          health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
+        ),
+        ConnectionStatus.reconnecting(config: config),
+        ConnectionStatus.connectionLost(config: config),
+        ConnectionStatus.disconnected(),
+        ConnectionStatus.bridgeOffline(
+          config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null),
+        ),
+      ]) {
+        expect(
+          isGone(status: status, listed: ["other"], local: null),
+          isFalse,
+          reason: "$status",
+        );
+      }
+    });
+
+    test("is left for the most recent online computer, without reporting a switch", () async {
+      registeredBridges.emitBridges(
+        bridges: [
+          testBridgeSummary(id: "offline", status: BridgeRegistrationStatus.inactive),
+          testBridgeSummary(id: "online"),
+        ],
+      );
+      await build(stored: "gone", local: null).leaveGone();
+
+      verify(() => connection.retarget(bridgeId: "online")).called(1);
+      verifyNever(
+        () => analytics.logEvent(
+          event: any(named: "event"),
+          occurredAtUtc: any(named: "occurredAtUtc"),
+        ),
+      );
+    });
+
+    test("is forgotten when the account has no other computer", () async {
+      await build(stored: "gone", local: null).leaveGone();
+
+      verify(() => connection.retarget(bridgeId: null)).called(1);
+    });
+  });
 }

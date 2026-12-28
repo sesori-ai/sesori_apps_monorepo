@@ -48,6 +48,7 @@ void main() {
 
     // Stubs must be set before building — the constructor subscribes immediately.
     when(() => connectionService.status).thenAnswer((_) => statusSubject.stream);
+    when(() => connectionService.currentStatus).thenAnswer((_) => statusSubject.value);
     when(() => authSession.authStateStream).thenAnswer((_) => authSubject.stream);
     // Defaults: nothing latched, the auth server reports no registered bridges.
     when(() => store.hasRegisteredBridges()).thenAnswer((_) async => false);
@@ -748,6 +749,25 @@ void main() {
       expect(service.isRegistered.value, isTrue);
       verify(() => bridgeRepository.getRegisteredBridges()).called(1);
     });
+
+    for (final (name, status, registered) in [
+      ("opens the latch while no bridge is connected", _bridgeOffline, false),
+      ("keeps the latch of a bridge that connected meanwhile", _connected, true),
+    ]) {
+      test("a fetch that finds no bridges $name", () async {
+        when(() => store.hasRegisteredBridges()).thenAnswer((_) async => true);
+        final service = build();
+        await _settle();
+        statusSubject.add(status);
+        await _settle();
+
+        await service.getRegisteredBridges();
+
+        expect(service.isRegistered.value, registered);
+        if (registered) verifyNever(store.clear);
+        if (!registered) verify(store.clear);
+      });
+    }
 
     test("a no-bridge account parking offline keeps the signal false (the onboarding case)", () async {
       final service = build();

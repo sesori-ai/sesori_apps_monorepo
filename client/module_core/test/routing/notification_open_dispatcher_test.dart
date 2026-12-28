@@ -680,6 +680,12 @@ class RecordingSelectedComputerService({required final RecordingRouteDispatcher 
 
   @override
   void forgetPick() {}
+
+  @override
+  bool get isTargetGone => false;
+
+  @override
+  Future<void> leaveGone() async {}
 }
 
 class FakeRouteSource() implements RouteSource {
