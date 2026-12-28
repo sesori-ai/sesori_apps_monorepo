@@ -5745,6 +5745,25 @@ void main() {
     expect(_position(tester).pixels, 0);
   });
 
+  testWidgets("a resent edit returns a detached reader to latest", (tester) async {
+    final harness = await _pumpTurns(tester, messages: _userMessages(count: 60));
+    await tester.drag(find.byKey(_listViewKey), const Offset(0, 280));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+
+    harness.parkAccepted(_textSubmission(promptId: "prm_edit", text: "Edited and resent"));
+    harness.jumpNotifier.returnToLatest();
+    harness.replaceMessages(_userMessages(count: 40));
+    // The parked row keeps its activity indicator turning, so nothing settles.
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(find.text("Edited and resent"), findsOneWidget);
+    expect(find.byKey(_jumpToLatestKey), findsNothing);
+    expect(_position(tester).pixels, 0);
+  });
+
   testWidgets("promotion to sending stays live without reattaching a detached reader", (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));

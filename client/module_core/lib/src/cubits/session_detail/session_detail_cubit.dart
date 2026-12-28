@@ -333,8 +333,9 @@ class SessionDetailCubit(
   final StreamController<SessionDetailNotice> _noticeStream = StreamController.broadcast();
   Stream<SessionDetailNotice> get noticeStream => _noticeStream.stream;
 
-  /// Fires for each prompt the user sends from this page. Its pending state can
-  /// pass between two frames, so nothing drawn is sure to show the send.
+  /// Fires for each prompt the user sends from this page, an accepted edit's
+  /// included. Its pending state can pass between two frames, so nothing drawn
+  /// is sure to show the send.
   final StreamController<void> _promptSentStream = StreamController.broadcast();
   Stream<void> get promptSentStream => _promptSentStream.stream;
 
@@ -3943,6 +3944,7 @@ class SessionDetailCubit(
         );
         _emitQueueUpdate();
       }
+      _promptSentStream.add(null);
       _endEdit(edit: latest);
       return;
     }
