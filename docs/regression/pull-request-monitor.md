@@ -85,7 +85,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   from the local `gh` account or a reply login, and every required reviewer's latest approving or change-requesting
   review is an APPROVE whose commit is the PR's current head. A later comment-only review does not hide the approval,
   as on GitHub. A push therefore needs a new approval. Each missing one shows in the report's blockers as
-  "waiting for <login> approval". The required reviewers are the union of each watch's own `required_reviewers`, or
+  "waiting for <login> approval". A review summary is the text in a review's own box. Each one a person writes counts,
+  also from the PR author's account (agents open PRs with the user's) and also when they approve right after; only
+  a bot's newer review replaces its older one. The required reviewers are the union of each watch's own `required_reviewers`, or
   the default from `configure_pr_monitor` for a watch without them; an empty default, the built-in one, waits for
   none. A required approval newly missing on an unchanged head, as when the list grows, withdraws a present label.
   An eligible PR gets `agent-ready` (created with its colour when the repository lacks it) only as a quiet report goes
@@ -347,6 +349,8 @@ profiles with a card open, and reconnect with the PRs tab open. Use only scratch
 - A failed delivery advances the baseline, or a marked reply shows as new feedback.
 - A marked comment from an account that is neither the local one nor a reply login, including a user named like a
   reply login's app, counts as an answer; or an unmarked comment from a reply login does not count as feedback.
+- Text the user wrote in a review of an agent's PR ("Comment", with no comment on a line) is not reported or not
+  listed by `get_pr_feedback`, or the PR stays `agent-ready` or merges past it.
 - A PR turns ready while a required reviewer has not approved its current head, an approval of an older head counts,
   or a watch's own `required_reviewers` does not replace the default.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
@@ -388,7 +392,7 @@ profiles with a card open, and reconnect with the PRs tab open. Use only scratch
   newer than the summary, Codex counts as inactive and holds nothing, as before this hold existed.
 - A merge retry under a label granted after Codex's 30-minute override does not wait for a later Codex review of
   that head to go quiet: the override already accepted the head without Codex.
-- PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
+- PR comments, reviews and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory; only the readiness grant is stored. After a restart
   the first poll withdraws a label whose grant names another head or base (a push or a retarget while the bridge was

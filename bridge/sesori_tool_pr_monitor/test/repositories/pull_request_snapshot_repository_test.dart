@@ -540,6 +540,65 @@ void main() {
       expect(await summaryAwaits(replyBody: "Split."), isTrue);
     });
 
+    test("every text a person writes in a review counts, also the PR author's own", () async {
+      Map<String, Object?> review({
+        required String id,
+        required String login,
+        required String kind,
+        required String body,
+        required String state,
+      }) => {
+        "id": id,
+        "author": {"login": login, "__typename": kind},
+        "state": state,
+        "submittedAt": feedbackAt,
+        "body": body,
+        "comments": {"totalCount": 0},
+        "commit": {"oid": "abc"},
+      };
+      final approval = review(id: "R_approval", login: "alice", kind: "User", body: "", state: "APPROVED");
+      final newerBot = review(id: "R_bot_2", login: "review-bot", kind: "Bot", body: "Fine.", state: "COMMENTED");
+      executor.enqueueStdout(
+        stdout: _pullRequestJson(
+          statusCheckRollup: null,
+          commentsTotal: 0,
+          mergeable: "MERGEABLE",
+          comments: const [],
+          // GitHub leaves the PR author out here and keeps one review per reviewer.
+          reviews: [approval, newerBot],
+          allReviews: [
+            review(id: "R_own", login: "sesori-dev", kind: "User", body: "Not yet.", state: "COMMENTED"),
+            review(
+              id: "R_agent",
+              login: "sesori-dev",
+              kind: "User",
+              body: "[Sesori reply] Done.",
+              state: "COMMENTED",
+            ),
+            review(id: "R_alice", login: "alice", kind: "User", body: "Rename it.", state: "CHANGES_REQUESTED"),
+            review(id: "R_bot_1", login: "review-bot", kind: "Bot", body: "Broken.", state: "COMMENTED"),
+            review(id: "R_reply", login: "sesori-dev", kind: "User", body: "", state: "COMMENTED"),
+            approval,
+            newerBot,
+          ],
+        ),
+      );
+
+      final snapshot = await fetch();
+
+      expect(
+        {for (final summary in snapshot.reviewSummaries) summary.id: summary.origin},
+        {
+          "R_bot_2": PullRequestCommentOrigin.other,
+          "R_own": PullRequestCommentOrigin.local,
+          "R_agent": PullRequestCommentOrigin.agentReply,
+          "R_alice": PullRequestCommentOrigin.other,
+        },
+      );
+      expect([for (final review in snapshot.reviews) review.login], ["alice", "review-bot"]);
+      expect(readiness.assess(snapshot: snapshot).awaitingUnthreadedReply, isTrue);
+    });
+
     test("readiness waits for each required reviewer's approval of the head commit", () async {
       Future<List<String>> blockers({
         required List<String> requiredReviewers,
@@ -873,6 +932,7 @@ String _pullRequestJson({
   List<Map<String, Object?>> threads = const [],
   List<Map<String, Object?>> reviews = const [],
   List<Map<String, Object?>> opinionatedReviews = const [],
+  List<Map<String, Object?>> allReviews = const [],
 }) {
   final emptyPage = {
     "pageInfo": {"hasNextPage": false, "endCursor": null},
@@ -901,6 +961,7 @@ String _pullRequestJson({
           "reviewRequests": {"nodes": <Object?>[]},
           "latestReviews": {...emptyPage, "nodes": reviews},
           "latestOpinionatedReviews": {...emptyPage, "nodes": opinionatedReviews},
+          "reviews": {...emptyPage, "nodes": allReviews},
           "reviewThreads": {...emptyPage, "nodes": threads},
           "comments": {"totalCount": commentsTotal, "nodes": comments},
           "labels": emptyPage,
