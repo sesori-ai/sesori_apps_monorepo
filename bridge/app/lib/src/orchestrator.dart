@@ -18,6 +18,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolGroup, SesoriToolGroupId;
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 
+import "api/added_mcp_client.dart";
 import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
@@ -1834,6 +1835,7 @@ class Orchestrator({
       addedMcpServerService: AddedMcpServerService(
         servers: _addedMcpServers,
         connections: AddedMcpConnectionRepository(
+          createClient: AddedMcpClient.new,
           useLimit: AddedMcpConnectionRepository.defaultUseLimit,
           idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
         ),

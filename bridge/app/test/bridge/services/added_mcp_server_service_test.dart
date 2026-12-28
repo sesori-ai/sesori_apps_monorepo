@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/models/added_mcp_call.dart";
@@ -33,7 +34,11 @@ void main() {
     servers = await loadTestAddedMcpServers(database: database, storage: storage);
     service = AddedMcpServerService(
       servers: servers,
-      connections: AddedMcpConnectionRepository(useLimit: const Duration(seconds: 10), idleLimit: idleLimit),
+      connections: AddedMcpConnectionRepository(
+        createClient: AddedMcpClient.new,
+        useLimit: const Duration(seconds: 10),
+        idleLimit: idleLimit,
+      ),
     );
     addTearDown(service.dispose);
   }

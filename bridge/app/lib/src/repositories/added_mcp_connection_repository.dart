@@ -9,6 +9,13 @@ import "models/added_mcp_server.dart";
 /// by its first use, closed once it was idle for [_idleLimit] and opened
 /// again by the next. Every failure is an [AddedMcpException].
 class AddedMcpConnectionRepository({
+  required final AddedMcpClient Function({
+    required Uri address,
+    required Map<String, String> signInHeaders,
+    required Duration limit,
+  })
+  _createClient,
+
   /// How long one use may take, connecting included.
   required final Duration _useLimit,
   required final Duration _idleLimit,
@@ -25,7 +32,7 @@ class AddedMcpConnectionRepository({
   /// Connects to [address] once, on a connection of its own, and answers its
   /// tools.
   Future<List<AddedMcpTool>> tryServer({required Uri address, required Map<String, String> signInHeaders}) async {
-    final client = AddedMcpClient(address: address, signInHeaders: signInHeaders, limit: _useLimit);
+    final client = _createClient(address: address, signInHeaders: signInHeaders, limit: _useLimit);
     try {
       return await client.listTools();
     } finally {
@@ -77,7 +84,7 @@ class AddedMcpConnectionRepository({
     if (_connections[server.id] case final open? when open.target != target) unawaited(close(serverId: server.id));
     final connection = _connections[server.id] ??= _Connection(
       target: target,
-      client: AddedMcpClient(address: server.address, signInHeaders: signInHeaders, limit: _useLimit),
+      client: _createClient(address: server.address, signInHeaders: signInHeaders, limit: _useLimit),
     );
     connection.idleTimer?.cancel();
     connection.uses++;

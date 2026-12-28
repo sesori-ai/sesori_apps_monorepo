@@ -83,6 +83,31 @@ void main() {
     });
   }
 
+  test("a relative icon address of a link in an answer doesn't matter", () async {
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": {
+          "content": [
+            {"type": "text", "text": "Saved"},
+            {
+              "type": "resource_link",
+              "uri": "https://example.com/drafts/1",
+              "name": "Draft",
+              "icons": [
+                {"src": "./draft.svg"},
+              ],
+            },
+          ],
+        },
+      },
+    );
+    final result = await call(connect());
+    expect((result.text, result.omittedParts), ("Saved", 1));
+  });
+
   test("an answer of the wrong shape is an invalid answer", () async {
     server.onCall = ({required request, required id}) => server.json(
       request: request,

@@ -237,14 +237,20 @@ class _IconlessTransport(super.url) extends StreamableHttpClientTransport {
   static JsonRpcMessage _withoutIcons({required JsonRpcMessage message}) {
     if (message is! JsonRpcResponse) return message;
     final result = {...message.result};
-    if (result["serverInfo"] case final Map<String, dynamic> info) result["serverInfo"] = {...info}..remove("icons");
-    if (result["tools"] case final List<Object?> tools) {
-      result["tools"] = [
-        for (final tool in tools) tool is Map<String, dynamic> ? ({...tool}..remove("icons")) : tool,
-      ];
+    if (result["serverInfo"] case final Map<String, dynamic> info) result["serverInfo"] = _withoutOwnIcons(item: info);
+    // The tools of a list, and the parts of a call's answer: a link in one can
+    // have icons too.
+    for (final field in const ["tools", "content"]) {
+      if (result[field] case final List<Object?> items) {
+        result[field] = [for (final item in items) item is Map<String, dynamic> ? _withoutOwnIcons(item: item) : item];
+      }
     }
     return JsonRpcResponse(id: message.id, result: result, meta: message.meta);
   }
+
+  /// `icon` is the older protocol's single one, which `mcp_dart` parses too.
+  static Map<String, dynamic> _withoutOwnIcons({required Map<String, dynamic> item}) =>
+      {...item}..removeWhere((key, _) => key == "icons" || key == "icon");
 }
 
 typedef _Connection = ({
