@@ -8890,6 +8890,12 @@ abstract class AppLocalizations {
   /// **'Checks'**
   String get sesoriCalendarChecks;
 
+  /// Calendar heading over duties that are turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sesoriCalendarOff;
+
   /// Note under the calendar.
   ///
   /// In en, this message translates to:

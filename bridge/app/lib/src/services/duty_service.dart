@@ -461,13 +461,13 @@ class DutyService({
   }
 
   /// [duty]'s fire times from its next one until [until]; none while it is
-  /// off, whose next time is null. An overdue next time is listed once, and
+  /// off, even if a next time is stored. An overdue next time is listed once, and
   /// the times after it count from [from], as the pass that fires it moves
   /// it on from then.
   Iterable<DateTime> _fires({required SesoriDuty duty, required DateTime from, required DateTime until}) sync* {
     // A script duty's fires depend on what its script reports, so none is
     // known ahead.
-    if (duty.cadence is DutyCadenceScript) return;
+    if (!duty.enabled || duty.cadence is DutyCadenceScript) return;
     var next = duty.nextDueAt;
     while (next != null && next.isBefore(until)) {
       yield next;

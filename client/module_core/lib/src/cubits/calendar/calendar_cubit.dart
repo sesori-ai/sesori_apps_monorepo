@@ -126,7 +126,8 @@ class CalendarCubit({
     final days = <CalendarDay>[];
     for (final occurrence in calendar.occurrences) {
       final duty = dutiesById[occurrence.dutyId];
-      if (duty == null || !shown(duty)) continue;
+      // A 2.0.0 bridge also lists times for a duty that is off.
+      if (duty == null || !duty.enabled || !shown(duty)) continue;
       final at = DateTime.fromMillisecondsSinceEpoch(occurrence.at);
       final date = DateTime(at.year, at.month, at.day);
       final fire = CalendarFire(duty: duty, at: at);
@@ -142,6 +143,10 @@ class CalendarCubit({
         checks: [
           for (final duty in duties)
             if (duty.enabled && duty.cadence is SesoriDutyCadenceScript && shown(duty)) duty,
+        ],
+        off: [
+          for (final duty in duties)
+            if (!duty.enabled && shown(duty)) duty,
         ],
         agentNames: agentNames,
         owner: owner,

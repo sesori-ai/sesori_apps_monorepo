@@ -153,6 +153,21 @@ String? sesoriDutyCadenceShort({required AppLocalizations loc, required SesoriDu
       SesoriDutyCadenceUnknown() => null,
     };
 
+/// A duty's icon: an alarm for a one-off, else the repeat arrows; a calendar
+/// when this app does not know its cadence.
+IconData sesoriDutyIcon({required SesoriDutyCadence cadence}) => switch (cadence) {
+  SesoriDutyCadenceScheduled(:final schedule) => switch (schedule) {
+    TaskScheduleDaily() ||
+    TaskScheduleWeekdays() ||
+    TaskScheduleWeekly() ||
+    TaskScheduleEveryHours() => TablerRegular.repeat,
+    TaskScheduleOnce() => TablerRegular.alarm,
+    TaskScheduleUnknown() => TablerRegular.calendar,
+  },
+  SesoriDutyCadenceScript() => TablerRegular.repeat,
+  SesoriDutyCadenceUnknown() => TablerRegular.calendar,
+};
+
 /// A duty row's subtitle: [text], then the duty's projects as tags when it has
 /// any.
 class const SesoriDutySubtitle({super.key, required final String text, required final SesoriCalendarDuty duty})

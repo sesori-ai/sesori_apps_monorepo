@@ -111,7 +111,7 @@ String toString() {
 
 
 class CalendarLoaded implements CalendarState {
-  const CalendarLoaded({required  List<CalendarDay> days, required  List<SesoriCalendarDuty> checks, required  Map<String, String> agentNames, required this.owner}): _days = days,_checks = checks,_agentNames = agentNames;
+  const CalendarLoaded({required  List<CalendarDay> days, required  List<SesoriCalendarDuty> checks, required  List<SesoriCalendarDuty> off, required  Map<String, String> agentNames, required this.owner}): _days = days,_checks = checks,_off = off,_agentNames = agentNames;
   
 
 /// The days with fires from now on, soonest first, each listing only the
@@ -134,6 +134,17 @@ class CalendarLoaded implements CalendarState {
   if (_checks is EqualUnmodifiableListView) return _checks;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_checks);
+}
+
+/// The duties that are off, of any cadence; none of them is in [days] or
+/// [checks].
+ final  List<SesoriCalendarDuty> _off;
+/// The duties that are off, of any cadence; none of them is in [days] or
+/// [checks].
+ List<SesoriCalendarDuty> get off {
+  if (_off is EqualUnmodifiableListView) return _off;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_off);
 }
 
 /// The names of the profile's agents, by agent id, oldest first. A duty
@@ -160,18 +171,18 @@ $CalendarLoadedCopyWith<CalendarLoaded> get copyWith => _$CalendarLoadedCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarLoaded&&const DeepCollectionEquality().equals(other.days, _days)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.agentNames, _agentNames)&&(identical(other.owner, owner) || other.owner == owner));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarLoaded&&const DeepCollectionEquality().equals(other.days, _days)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.off, _off)&&const DeepCollectionEquality().equals(other.agentNames, _agentNames)&&(identical(other.owner, owner) || other.owner == owner));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_agentNames),owner);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_off),const DeepCollectionEquality().hash(_agentNames),owner);
 }
 
 @override
 String toString() {
-    return 'CalendarState.loaded(days: $days, checks: $checks, agentNames: $agentNames, owner: $owner)';
+    return 'CalendarState.loaded(days: $days, checks: $checks, off: $off, agentNames: $agentNames, owner: $owner)';
 }
 
 
@@ -182,7 +193,7 @@ abstract mixin class $CalendarLoadedCopyWith<$Res> implements $CalendarStateCopy
   factory $CalendarLoadedCopyWith(CalendarLoaded value, $Res Function(CalendarLoaded) _then) = _$CalendarLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<CalendarDay> days, List<SesoriCalendarDuty> checks, Map<String, String> agentNames, CalendarOwner? owner
+ List<CalendarDay> days, List<SesoriCalendarDuty> checks, List<SesoriCalendarDuty> off, Map<String, String> agentNames, CalendarOwner? owner
 });
 
 
@@ -199,10 +210,11 @@ class _$CalendarLoadedCopyWithImpl<$Res>
 
 /// Create a copy of CalendarState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? days = null,Object? checks = null,Object? agentNames = null,Object? owner = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? days = null,Object? checks = null,Object? off = null,Object? agentNames = null,Object? owner = freezed,}) {
   return _then(CalendarLoaded(
 days: null == days ? _self._days : days // ignore: cast_nullable_to_non_nullable
 as List<CalendarDay>,checks: null == checks ? _self._checks : checks // ignore: cast_nullable_to_non_nullable
+as List<SesoriCalendarDuty>,off: null == off ? _self._off : off // ignore: cast_nullable_to_non_nullable
 as List<SesoriCalendarDuty>,agentNames: null == agentNames ? _self._agentNames : agentNames // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as CalendarOwner?,

@@ -2079,6 +2079,17 @@ void main() {
     expect(missing.status, 400);
   });
 
+  test("the calendar lists no fires for a duty that is off but kept a next time", () async {
+    // As the takeover of 1.16 tasks stores one it switches off.
+    final duty = await createDaily(owner: const DutyOwnerSesori());
+    await db.customStatement("UPDATE sesori_duties SET enabled = 0 WHERE id = ?", [duty.id]);
+
+    final calendar = await service.calendar(profileId: orchestrator.profileId);
+
+    expect(calendar.duties.map((duty) => (duty.enabled, duty.nextDueAt != null)), [(false, true)]);
+    expect(calendar.occurrences, isEmpty);
+  });
+
   test("the calendar lists an overdue duty's due time once and counts its next fires from now", () async {
     final duty = await createDaily(owner: const DutyOwnerSesori());
     // Three days on and the timer has not run: Dec 8 07:00 is overdue.
