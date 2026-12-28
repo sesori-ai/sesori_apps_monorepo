@@ -28,7 +28,7 @@ jobs:
   deploy:
     name: Build and Deploy to Internal Track
     runs-on: ${{ inputs.runner }}
-    environment: store-production
+    environment: store-beta
     # Headroom for a bounded retry of upload_to_play_store: each ~74MB AAB upload
     # runs ~5 min, and the lane may re-upload up to twice on a transient Play API
     # "uploads are not completed yet" commit rejection.

@@ -5,7 +5,6 @@ require 'yaml'
 
 class ReleaseApprovalTest < Minitest::Test
   WORKFLOWS = File.expand_path('../workflows', __dir__)
-  APPROVAL = "${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}".freeze
   STORE_KEY = /\bsecrets\b[^}]*(APP_STORE_CONNECT|APPLE_TEAM_ID|GOOGLE_PLAY|METADATA_REPO_TOKEN)/.freeze
   STATUS_FUNCTION = /\b(always|success|failure|cancelled)\s*\(/i.freeze
 
@@ -77,7 +76,7 @@ class ReleaseApprovalTest < Minitest::Test
     workflow = all.fetch('submit-release.yml')
     approve = workflow['jobs'].fetch('approve')
     assert_equal ['workflow_dispatch'], triggers(workflow)
-    assert_equal APPROVAL, environment(approve)
+    assert_equal 'release-approval', environment(approve)
     assert_equal 'Approve release · v${{ needs.resolve.outputs.version }} · ${{ needs.resolve.outputs.commit_sha }}',
                  approve['name']
     assert_nil approve['if']
@@ -115,8 +114,16 @@ class ReleaseApprovalTest < Minitest::Test
       step = all.fetch(file)['jobs'].fetch(name)['steps'].fetch(0)
       assert_includes step['run'], 'required_reviewers'
       refute step.key?('continue-on-error')
+      refute step.key?('if')
     end
   end
+
+  # Internal builds use the keys in store-beta, which only allow test builds.
+  INTERNAL = [
+    %w[_reusable-android-internal.yml deploy], %w[_reusable-ios-testflight.yml deploy],
+    %w[_reusable-next-build-number.yml compute]
+  ].freeze
+  APK_DOWNLOAD = %w[android-release-apk.yml attach].freeze
 
   # Internal builds and the APK download need no approval. They run from main only and publish nothing to users: these
   # are the only store commands they may run.
@@ -124,7 +131,7 @@ class ReleaseApprovalTest < Minitest::Test
     %w[_reusable-android-internal.yml deploy] => %w[deploy_internal],
     %w[_reusable-ios-testflight.yml deploy] => %w[deploy_testflight],
     %w[_reusable-next-build-number.yml compute] => %w[next_build_number next_version_code],
-    %w[android-release-apk.yml attach] => %w[download_universal_apk]
+    APK_DOWNLOAD => %w[download_universal_apk]
   }.freeze
 
   def test_only_known_jobs_use_the_store_keys
@@ -134,19 +141,21 @@ class ReleaseApprovalTest < Minitest::Test
       %w[submit-release.yml check-builds], %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios],
       %w[submit-release.yml tag-metadata]
     ]
-    assert_equal (approved + UNAPPROVED.keys).sort, users_of('store-production').sort
+    assert_equal [*approved, APK_DOWNLOAD].sort, users_of('store-production').sort
+    assert_equal INTERNAL.sort, users_of('store-beta').sort
+    assert_equal [*INTERNAL, APK_DOWNLOAD].sort, UNAPPROVED.keys.sort
 
     # Nowhere else may a caller's input choose the environment.
-    assert_equal [%w[submit-release.yml approve]], users_of('${{')
+    assert_empty users_of('${{')
   end
 
-  def test_the_store_keys_are_read_only_in_their_environment
+  def test_the_store_keys_are_read_only_in_their_environments
     all.each do |file, workflow|
       refute_match STORE_KEY, workflow['env'].to_s, file
       workflow['jobs'].each do |name, job|
-        next if job.key?('uses') || environment(job) == 'store-production'
+        next if job.key?('uses') || %w[store-production store-beta].include?(environment(job))
 
-        refute_match STORE_KEY, job.to_s, "#{file}: #{name} needs the store-production environment"
+        refute_match STORE_KEY, job.to_s, "#{file}: #{name} needs a store environment"
       end
     end
   end
@@ -155,8 +164,19 @@ class ReleaseApprovalTest < Minitest::Test
     UNAPPROVED.each do |(file, name), lanes|
       job = all.fetch(file)['jobs'].fetch(name)
       refute_equal 'write', job.dig('permissions', 'id-token')
-      assert_equal lanes, job.to_s.scan(/exec fastlane (\w+)/).flatten
+      assert_equal lanes, fastlane_lanes(job)
     end
+  end
+
+  # What follows the word fastlane in a command, however it is started; messages and paths don't count.
+  def fastlane_lanes(job)
+    job['steps'].flat_map { |step| step['run'].to_s.gsub(/echo "[^"]*"/, '').scan(/\bfastlane\s+(\S+)/).flatten }
+  end
+
+  def test_the_check_finds_every_way_to_start_fastlane
+    runs = ['bundle exec fastlane one', 'fastlane two', "cd x && ./bin/fastlane ios three", "echo \"fastlane four failed\"",
+            'rm fastlane/key.json']
+    assert_equal %w[one two ios], fastlane_lanes({ 'steps' => runs.map { |run| { 'run' => run } } })
   end
 
   def test_the_analytics_cutoff_runs_only_inside_submit_release
