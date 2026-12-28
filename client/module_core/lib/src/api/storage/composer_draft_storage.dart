@@ -63,7 +63,7 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
           ),
       });
     } on Object catch (error, stackTrace) {
-      loge("Failed to read the unsent drafts: ${error.runtimeType}", null, stackTrace);
+      loge("Failed to read the unsent drafts: ${error.runtimeType.toString()}", null, stackTrace);
     }
   }
 
@@ -103,7 +103,7 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
           await _persister.writeString(key: StringPreferenceKey.composerDrafts, value: _encode());
         }
       } on Object catch (error, stackTrace) {
-        loge("Failed to store the unsent drafts: ${error.runtimeType}", null, stackTrace);
+        loge("Failed to store the unsent drafts: ${error.runtimeType.toString()}", null, stackTrace);
       }
     }
     _writing = false;
