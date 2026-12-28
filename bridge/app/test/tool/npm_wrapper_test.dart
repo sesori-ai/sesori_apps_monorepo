@@ -377,7 +377,7 @@ void _expectInstallSummary({
   required String homePath,
 }) {
   // The bootstrap only installs; it never forwards arguments to the bridge, so
-  // the next-step command is always the bare `sesori-bridge`. The completion
+  // the next-step command never has any. The completion
   // output is styled (banner + boxed "Next steps"); assert on stable substrings
   // rather than full styled lines. Color is off here (piped, no FORCE_COLOR).
   expect(result.stdout, contains('Sesori Bridge v'));
@@ -695,7 +695,7 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       // The runtime is already current (no reinstall), but the bare command is
       // not resolvable in this shell (~/.local/bin is not on PATH). The bootstrap
       // recreates the symlink / may persist PATH, so the user must still be told
-      // to open a new terminal — the completion panel must not be suppressed.
+      // the path that works here — the completion panel must not be suppressed.
       final wrapperRoot = await _createWrapperFixture();
       final homeDir = await Directory.systemTemp.createTemp('npm-wrapper-home-');
       addTearDown(() => homeDir.delete(recursive: true));
@@ -727,7 +727,8 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
 
       expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
       expect(result.stdout, contains('Next steps'));
-      expect(result.stdout, contains('new terminal'));
+      expect(result.stdout, matches(RegExp(r'~/\.local/bin/sesori-bridge +# Start the bridge')));
+      expect(result.stdout, contains('In new terminal windows, sesori-bridge is enough.'));
     });
 
     test('bare no-op still confirms install and next-steps when already set up', () async {
@@ -778,7 +779,7 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
 
       expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
       // Confirmation + next-steps are shown even though nothing was installed and
-      // the command is already usable; the "open a new terminal" line is omitted
+      // the command is already usable; the line about new terminals is omitted
       // because the command already resolves.
       expect(result.stdout, contains('Sesori Bridge v'));
       expect(result.stdout, contains('installed'));
@@ -1446,7 +1447,7 @@ u.banner();
 u.summary("darwin/arm64", "v1.2.3");
 u.step(1, "Downloading release");
 u.ok("Downloaded sesori-bridge-macos-arm64.tar.gz");
-u.completion({ version: "1.2.3", location: "~/.local/share/sesori", onPath: false });
+u.completion({ version: "1.2.3", location: "~/.local/share/sesori", newTerminals: "required" });
 process.stdout.write(JSON.stringify({ out: chunks.join("") }));
 ''',
       );
@@ -1470,6 +1471,8 @@ process.stdout.write(JSON.stringify({ out: chunks.join("") }));
 
     test('suppresses ANSI escapes under NO_COLOR', () async {
       final out = await renderUi(env: {'NO_COLOR': '1', 'LANG': 'en_US.UTF-8'});
+      // Windows, where the command works only in a new terminal.
+      expect(out, contains('In a new terminal window, run:'));
       expect(out, isNot(contains('\u001b[')));
       expect(out, contains('[1/4] Downloading release'));
       expect(out, contains('Next steps'));
@@ -1501,7 +1504,7 @@ const ui = require(${jsonEncode(uiPath)});
 const chunks = [];
 const stream = { isTTY: true, write(s) { chunks.push(String(s)); } };
 const u = new ui.Ui({ stream, errStream: stream, env: { FORCE_COLOR: '1', LANG: 'en_US.UTF-8' } });
-u.completion({ version: "1.2.3", location: "x", onPath: true, command: ${jsonEncode(longCommand)} });
+u.completion({ version: "1.2.3", location: "x", newTerminals: null, command: ${jsonEncode(longCommand)} });
 process.stdout.write(JSON.stringify({ out: chunks.join("") }));
 ''',
       );
