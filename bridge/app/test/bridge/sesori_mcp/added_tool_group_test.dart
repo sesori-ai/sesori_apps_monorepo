@@ -105,6 +105,7 @@ void main() {
   });
 
   Future<AddedMcpServer> add({String name = "Posts", AddedMcpAccess access = const AddedMcpAllAgents()}) => service.add(
+    attemptId: name,
     profileId: "work",
     name: name,
     address: "${stub.address}",
@@ -381,6 +382,7 @@ void main() {
     final broken = await StubMcpServer.start();
     addTearDown(broken.stop);
     await service.add(
+      attemptId: "broken",
       profileId: "work",
       name: "Broken",
       address: "${broken.address}",
