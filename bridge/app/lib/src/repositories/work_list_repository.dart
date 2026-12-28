@@ -51,6 +51,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       updatedAt: now,
       state: const WorkItemState.open(),
       dutyId: draft.dutyId,
+      inboxItemId: draft.inboxItemId,
       outputAddedAt: null,
       lastReadAt: null,
     );
@@ -98,7 +99,18 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   /// Every blocked item, with the session whose list it is on, in one query
   /// that skips the rest.
   Future<List<({String sessionId, WorkItem item})>> blockedItems() async {
-    final rows = await _dao.listSessionRecordsWithValueAt(groupId: _itemsGroupId, jsonPath: r"$.state.block");
+    return await _itemsWithValueAt(jsonPath: r"$.state.block");
+  }
+
+  /// Every unfinished item about a question page or To-do the user acted on,
+  /// with the session whose list it is on.
+  Future<List<({String sessionId, WorkItem item})>> openInboxItems() async => [
+    for (final entry in await _itemsWithValueAt(jsonPath: r"$.inboxItemId"))
+      if (!entry.item.isCompleted) entry,
+  ];
+
+  Future<List<({String sessionId, WorkItem item})>> _itemsWithValueAt({required String jsonPath}) async {
+    final rows = await _dao.listSessionRecordsWithValueAt(groupId: _itemsGroupId, jsonPath: jsonPath);
     return [for (final row in rows) (sessionId: row.sessionId, item: WorkItem.fromJson(jsonDecodeMap(row.valueJson)))];
   }
 

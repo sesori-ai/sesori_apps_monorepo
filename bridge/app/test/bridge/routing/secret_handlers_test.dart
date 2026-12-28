@@ -424,6 +424,8 @@ class _FakeInbox() implements InboxService {
       lastReadAt: null,
       readAt: null,
       snoozedUntil: null,
+      handedOverAt: null,
+      result: null,
     );
     filed.add(todo);
     return todo;

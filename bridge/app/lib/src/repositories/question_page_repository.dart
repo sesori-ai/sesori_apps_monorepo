@@ -67,6 +67,8 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       readAt: null,
       lastReadAt: null,
       snoozedUntil: null,
+      handedOverAt: null,
+      result: null,
       opening: opening,
     );
     await _dao.insertPage(row: row);
@@ -333,6 +335,21 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return row == null ? null : _fromRow(row: row);
   }
 
+  /// Marks the settled page [id] as handed to its owner, who has to settle
+  /// it with [settleHandedOver].
+  Future<void> handOver({required String id}) =>
+      _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
+
+  /// Every page its owner has not settled yet, in every profile.
+  Future<List<QuestionPage>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
+
+  /// The owner of the page [id] settled it with [result], what was done about
+  /// the user's answer. Null when it is not handed over.
+  Future<QuestionPage?> settleHandedOver({required String id, required String result}) async {
+    final row = await _dao.settleHandedOver(id: id, result: result);
+    return row == null ? null : _fromRow(row: row);
+  }
+
   static QuestionPage _fromRow({required SesoriQuestionPageDto row}) {
     return QuestionPage(
       profileId: row.profileId,
@@ -366,6 +383,11 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
         final snoozedUntil? => _time(snoozedUntil),
         null => null,
       },
+      handedOverAt: switch (row.handedOverAt) {
+        final handedOverAt? => _time(handedOverAt),
+        null => null,
+      },
+      result: row.result,
       opening: row.opening,
     );
   }

@@ -1199,6 +1199,8 @@ Todo _todo({
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 /// Holds every permission write until [gate] completes.

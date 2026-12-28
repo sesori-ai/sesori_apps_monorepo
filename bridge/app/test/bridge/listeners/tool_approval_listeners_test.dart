@@ -176,6 +176,8 @@ Todo _todo({required String id, required SesoriInboxApproval approval}) => Todo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 class _FakeToolApprovals({required final List<String> _events}) implements ToolGroupApprovalService {

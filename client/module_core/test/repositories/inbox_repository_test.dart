@@ -29,6 +29,8 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
   opening: null,
 );
 
@@ -47,6 +49,8 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 void main() {

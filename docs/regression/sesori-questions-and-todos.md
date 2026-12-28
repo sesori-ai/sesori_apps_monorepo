@@ -220,8 +220,17 @@ provided" instead of the fields. The key field, on phone and desktop:
   sent to it"; when a bridge restart cut the send short, it says "not sent to it" and Sesori forwards the answer. An
   agent that moved to another profile or retired gets nothing, and its item carries no "for" tag. Notice markers in
   the relayed text lose their brackets. A bridge action page (move approval) and Sesori's withdrawals send
-  nothing to the agent. Work items waiting on a page or To-do the user settled just before a restart unblock when the
+  nothing to the agent. Both name the work item the answer became. Work items waiting on a page or To-do the user settled just before a restart unblock when the
   bridge starts again.
+- Submit, Reject, Done and Can't do also put the page or To-do on the work list of the agent it was filed for, or of
+  Sesori ("The user answered “Launch”"), in the same transaction: either both are stored or neither, and a refused
+  answer leaves the item waiting with its answers. The page or To-do then has `handedOverAt` until that work item is
+  completed, and afterwards `result`, the line its owner wrote. Settling refreshes open apps. Today's apps show neither.
+  The bridge puts nothing on a list for what it carries out itself (approvals, move pages, MCP sign-ins that
+  succeeded, issue reports, notifications), for what Sesori withdrew, or for what settled before the update. A sign-in
+  the user rejects does go to its owner.
+- In a profile without a Sesori, an answer with no agent to go to stays handed over, and the bridge adds its work item
+  at the next start once there is one. A restart never adds a second item.
 - A notification To-do (an agent's or Sesori's notification to the user, kept in the To-dos) reaches no one when the
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
 - An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command, or a script duty's script
@@ -322,6 +331,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   profile.
 - A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
 - An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
+- An answer stored without its work item, two work items for one answer, or one for something the bridge carries out.
+- A page or To-do still handed over after its work item was completed, or settled without a line.
 - An agent never told the id of a page or To-do filed for it, or told of an untagged one.
 - An answer for an agent not sent to it, sent to an agent that left the profile, or sent without the "already sent"
   mark in Sesori's notice (or with the mark and no message).

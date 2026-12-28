@@ -46,6 +46,13 @@ final class const QuestionPage({
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   required final SesoriOpeningPage? opening,
+
+  /// When the user's answer went to its owner, who has not settled it yet; null
+  /// before that and once settled.
+  required final DateTime? handedOverAt,
+
+  /// What its owner did about the user's answer; null until settled so.
+  required final String? result,
 });
 
 /// What the bridge does once the user decides a page it filed, stored as

@@ -29,6 +29,7 @@ WorkItem _item({required WorkItemState state}) => WorkItem(
   details: null,
   subtasks: const [],
   dutyId: null,
+  inboxItemId: null,
   lastReadAt: null,
   outputAddedAt: null,
   createdAt: _at,

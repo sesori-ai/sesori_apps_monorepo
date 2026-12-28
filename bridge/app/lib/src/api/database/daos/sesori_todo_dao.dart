@@ -331,4 +331,23 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
 
   static Expression<bool> _unnotified({required $SesoriTodosTableTable row}) =>
       row.status.equalsValue(SesoriTodoStatus.open).not() & row.notifiedAt.isNull() & row.notification.isNull();
+
+  /// Every To-do handed over and not settled by its owner yet.
+  Future<List<SesoriTodoDto>> listHandedOver() =>
+      (select(sesoriTodosTable)..where((row) => row.handedOverAt.isNotNull())).get();
+
+  Future<void> setHandedOver({required String id, required int handedOverAt}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id));
+    await statement.write(SesoriTodosTableCompanion(handedOverAt: Value(handedOverAt)));
+  }
+
+  /// Stores [result] on the To-do [id] while it is handed over, which ends
+  /// that. Returns the updated row, or null when it is not handed over.
+  Future<SesoriTodoDto?> settleHandedOver({required String id, required String result}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
+    final rows = await statement.writeReturning(
+      SesoriTodosTableCompanion(handedOverAt: const Value(null), result: Value(result)),
+    );
+    return rows.firstOrNull;
+  }
 }

@@ -81,7 +81,14 @@ void main() {
   }) async {
     final item = await work.add(
       sessionId: sessionId,
-      draft: WorkItemDraft(name: name, summary: "A long summary", details: null, subtasks: const [], dutyId: null),
+      draft: WorkItemDraft(
+        name: name,
+        summary: "A long summary",
+        details: null,
+        subtasks: const [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
       now: at,
     );
     if (until == null) return item;

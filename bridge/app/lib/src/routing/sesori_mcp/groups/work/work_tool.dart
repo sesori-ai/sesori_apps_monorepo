@@ -37,7 +37,9 @@ enum WorkTool({
   getWorkItem(
     wireName: "get_work_item",
     readOnly: true,
-    description: "Read one work item in full: its summary, details, subtasks, and its block or completion.",
+    description:
+        "Read one work item in full: its summary, details, subtasks, and its block or completion. For an item about a "
+        "question page or To-do the user acted on, also what they sent.",
     inputSchema: {
       "type": "object",
       "properties": {"agent_id": _agentId, "item_id": _itemId},
@@ -92,22 +94,30 @@ enum WorkTool({
     readOnly: false,
     description:
         "Mark a work item done, with an optional note on the outcome. Complete it once the outcome is checked; put "
-        "the evidence and any gap in the note.",
+        "the evidence and any gap in the note. An item about the user's answer on a question page or To-do needs the "
+        "note: one short line in plain words on what was done or which work item carries it on. The user reads it in "
+        "their inbox. Several such items can share one call and one note with item_ids; all complete or none.",
     inputSchema: {
       "type": "object",
       "properties": {
         "agent_id": _agentId,
         "item_id": _itemId,
+        "item_ids": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Several items of one list to complete with the same note, instead of item_id.",
+        },
         "note": {"type": "string", "description": "Up to 4,000 characters."},
       },
-      "required": ["item_id"],
       "additionalProperties": false,
     },
   ),
   deleteWorkItem(
     wireName: "delete_work_item",
     readOnly: false,
-    description: "Remove a work item that is no longer wanted. Complete finished work instead.",
+    description:
+        "Remove a work item that is no longer wanted. Complete finished work instead. An item about the user's answer "
+        "can't be removed, only completed.",
     inputSchema: {
       "type": "object",
       "properties": {"agent_id": _agentId, "item_id": _itemId},

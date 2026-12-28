@@ -180,6 +180,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
                   requiredToolText(value: text, field: "work_item.subtasks"),
               ],
               dutyId: null,
+              inboxItemId: null,
             ),
             null => null,
           },

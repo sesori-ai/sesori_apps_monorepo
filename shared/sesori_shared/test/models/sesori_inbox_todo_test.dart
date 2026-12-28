@@ -48,11 +48,49 @@ void main() {
     lastReadAt: null,
     readAt: null,
     snoozedUntil: null,
+    handedOverAt: null,
+    result: null,
   );
 
   test("an MCP sign-in from a bridge without display names reads without one", () {
     final json = signIn.toJson()..remove("serverName");
     expect(SesoriInboxTodoMcpSignIn.fromJson(json).serverName, isNull);
+  });
+
+  test("a page and a To-do from a bridge without handing over read without it", () {
+    const page = SesoriInboxPage(
+      page: PendingPage(
+        id: "page-1",
+        sessionId: "session-1",
+        displaySessionId: null,
+        title: "Launch",
+        intro: null,
+        sections: [],
+      ),
+      priority: SesoriInboxPriority.normal,
+      forAgent: null,
+      createdAt: 1,
+      openedAt: null,
+      updatedAt: null,
+      revision: 0,
+      state: SesoriInboxPageState.pending(),
+      readAt: null,
+      lastReadAt: null,
+      snoozedUntil: null,
+      opening: null,
+      handedOverAt: null,
+      result: null,
+    );
+    final pageJson = page.toJson()
+      ..remove("handedOverAt")
+      ..remove("result");
+    expect(SesoriInboxPage.fromJson(pageJson), page);
+    final json = todo.toJson()
+      ..remove("handedOverAt")
+      ..remove("result");
+    expect(SesoriInboxTodo.fromJson(json), todo);
+    final handedOver = todo.copyWith(handedOverAt: 3, result: "Shipped it");
+    expect(SesoriInboxTodo.fromJson(handedOver.toJson()), handedOver);
   });
 
   group("kind", () {

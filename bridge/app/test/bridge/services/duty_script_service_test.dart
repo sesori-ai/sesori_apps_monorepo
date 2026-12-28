@@ -311,6 +311,7 @@ void main() {
         details: null,
         subtasks: [],
         dutyId: null,
+        inboxItemId: null,
       ),
       now: now,
     );
@@ -431,7 +432,7 @@ void main() {
     }
 
     Future<WorkItem> complete({required String itemId}) async =>
-        (await workList.completeItem(caller: owner, agentId: null, itemId: itemId, note: null)).item;
+        (await workList.completeItems(caller: owner, agentId: null, itemIds: [itemId], note: null)).items.single;
 
     await fire(output: "Pro: 15");
     final itemId = (await work.itemsOf(sessionId: "seo")).single.id;
@@ -453,7 +454,14 @@ void main() {
     final byHand = await workList.addItem(
       caller: owner,
       agentId: null,
-      draft: const WorkItemDraft(name: "Hand-made", summary: null, details: "Notes", subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Hand-made",
+        summary: null,
+        details: "Notes",
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     expect((await complete(itemId: byHand.item.id)).isCompleted, isTrue, reason: "no duty output to read");
   });
@@ -1677,6 +1685,8 @@ class _Inbox() implements InboxService {
       lastReadAt: null,
       readAt: null,
       snoozedUntil: null,
+      handedOverAt: null,
+      result: null,
     );
   }
 

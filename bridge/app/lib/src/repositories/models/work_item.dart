@@ -23,6 +23,12 @@ sealed class const WorkItem._() with _$WorkItem {
     /// before items kept it.
     required String? dutyId,
 
+    /// The question page or To-do whose answer from the user this item is
+    /// about; null for any other item. That inbox row is the truth: the item
+    /// copies nothing of it but its title.
+    // COMPATIBILITY 2026-12-28 (v2.0.2): items stored before it omit it, which reads as null: none was about one.
+    required String? inboxItemId,
+
     /// When a script duty last added output to it; null when none did.
     required DateTime? outputAddedAt,
 
@@ -240,11 +246,13 @@ sealed class WorkChange with _$WorkChange {
 }
 
 /// A new item before it is stored: what an orchestrator, an agent or a duty
-/// asks to add. [dutyId] names the duty that adds it.
+/// asks to add. [dutyId] names the duty that adds it, [inboxItemId] the page or
+/// To-do it is about.
 final class const WorkItemDraft({
   required final String name,
   required final String? summary,
   required final String? details,
   required final List<String> subtasks,
   required final String? dutyId,
+  required final String? inboxItemId,
 });

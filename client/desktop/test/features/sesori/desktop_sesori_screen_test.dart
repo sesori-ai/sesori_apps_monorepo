@@ -2082,6 +2082,8 @@ const _dns = SesoriInboxTodo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 const _doneMx = SesoriInboxTodo(
@@ -2099,6 +2101,8 @@ const _doneMx = SesoriInboxTodo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 const _withDns = InboxState.loaded(
@@ -2134,6 +2138,8 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
   opening: null,
 );
 

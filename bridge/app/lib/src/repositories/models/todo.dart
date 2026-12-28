@@ -38,6 +38,13 @@ final class const Todo({
 
   /// When it comes back from a snooze, unread; null when not snoozed.
   required final DateTime? snoozedUntil,
+
+  /// When the user's answer went to its owner, who has not settled it yet; null
+  /// before that and once settled.
+  required final DateTime? handedOverAt,
+
+  /// What its owner did about the user's answer; null until settled so.
+  required final String? result,
 });
 
 /// What a To-do asks of the user besides Done or Can't do.

@@ -4,6 +4,7 @@ import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show PullReq
 import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/todo.dart";
 import "../../../../repositories/models/work_item.dart";
 import "../../../../services/page_answer_text_builder.dart";
 import "../../../../services/work_link_text_builder.dart";
@@ -94,7 +95,12 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       case WorkTool.getWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
         final read = await _work.getItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
-        return _itemText(item: read.item, settledPages: read.settledPages);
+        return _itemText(
+          item: read.item,
+          settledPages: read.settledPages,
+          page: read.page,
+          todo: read.todo,
+        );
       case WorkTool.addWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: AddWorkItemArguments.fromJson);
         final added = await _work.addItem(
@@ -108,6 +114,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
               for (final text in args.subtasks ?? const <String>[]) requiredToolText(value: text, field: "subtasks"),
             ],
             dutyId: null,
+            inboxItemId: null,
           ),
         );
         return "Added “${added.item.name}” (id: ${added.item.id}) to ${_whose(caller: caller, owner: added.owner)} "
@@ -125,13 +132,16 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
         return "Updated “${updated.item.name}”.${_told(caller: caller, owner: updated.owner)}";
       case WorkTool.completeWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: CompleteWorkItemArguments.fromJson);
-        final completed = await _work.completeItem(
+        final itemIds = {?args.itemId, ...?args.itemIds};
+        if (itemIds.isEmpty) throw const InvalidToolArguments(reason: "item_id is missing.");
+        final completed = await _work.completeItems(
           caller: caller,
           agentId: args.agentId,
-          itemId: args.itemId,
+          itemIds: itemIds.toList(),
           note: optionalToolText(value: args.note),
         );
-        return "Completed “${completed.item.name}”.${_told(caller: caller, owner: completed.owner)}";
+        final names = [for (final item in completed.items) "“${item.name}”"].join(", ");
+        return "Completed $names.${_told(caller: caller, owner: completed.owner)}";
       case WorkTool.deleteWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
         final deleted = await _work.deleteItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
@@ -209,6 +219,35 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     QuestionPageRejected(note: final note?) => "  Their note: ${_answerText.userText(text: note)}",
     QuestionPageRejected() || QuestionPagePending() || QuestionPageWithdrawn() => null,
   };
+
+  /// What the user did with [page], the page an item is about.
+  String _pageText({required QuestionPage page}) {
+    final outcome = switch (page.state) {
+      QuestionPageAnswered() => "The user answered it. ${PageAnswerTextBuilder.answerFormat}",
+      QuestionPageRejected() => "The user rejected the whole page; act on none of its questions.",
+      QuestionPagePending() => "It waits for the user.",
+      QuestionPageWithdrawn() => "It was withdrawn.",
+    };
+    return [
+      "Question page ${_answerText.plainText(text: page.page.title)} (id: ${page.page.id}): $outcome",
+      ?_pageAnswers(page: page),
+    ].join("\n");
+  }
+
+  /// What the user did with [todo], the To-do an item is about.
+  String _todoText({required Todo todo}) {
+    final (outcome, note) = switch (todo.state) {
+      TodoDone(:final note) => ("The user did it.", note),
+      TodoCantDo(:final note) => ("The user rejected it: they can't do it. Take it as cancelled.", note),
+      TodoOpen() => ("It waits for the user.", null),
+      TodoWithdrawn() => ("It was withdrawn.", null),
+    };
+    return [
+      "To-do ${_answerText.plainText(text: todo.title)} (id: ${todo.id}): $outcome",
+      if (note case final note? when note.trim().isNotEmpty) "Their note: ${_answerText.userText(text: note)}",
+      if (todo.details.trim().isNotEmpty) "What it asked:\n${todo.details.trim()}",
+    ].join("\n");
+  }
 
   String _whose({required SesoriToolCaller caller, required SesoriAgent owner}) =>
       owner.sessionId == caller.sessionId ? "your" : "${owner.name}'s";
@@ -290,8 +329,14 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   };
 
   /// [item] in full, with the answers of [settledPages] under the links
-  /// that wait on them.
-  String _itemText({required WorkItem item, required List<QuestionPage> settledPages}) {
+  /// that wait on them, and what the user sent on [page] or [todo], the one
+  /// the item is about.
+  String _itemText({
+    required WorkItem item,
+    required List<QuestionPage> settledPages,
+    required QuestionPage? page,
+    required Todo? todo,
+  }) {
     final pages = {for (final page in settledPages) page.page.id: page};
     return [
       "${item.name} (id: ${item.id})",
@@ -328,6 +373,8 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
           if (completion.note case final note?) "Note: $note",
         ].join("\n"),
       },
+      if (page != null) _pageText(page: page),
+      if (todo != null) _todoText(todo: todo),
       if (item.summary case final summary?) "Summary: $summary",
       if (item.details case final details?) "Details:\n$details",
       if (item.subtasks.isNotEmpty)

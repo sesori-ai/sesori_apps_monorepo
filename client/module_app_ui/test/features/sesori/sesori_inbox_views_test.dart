@@ -50,6 +50,8 @@ SesoriInboxPage _page({
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
   opening: null,
 );
 
@@ -114,6 +116,8 @@ const _dns = SesoriInboxTodo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 const _approval = SesoriInboxTodo(
@@ -140,6 +144,8 @@ const _approval = SesoriInboxTodo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  handedOverAt: null,
+  result: null,
 );
 
 const _draft = SesoriInboxIssueReport(
