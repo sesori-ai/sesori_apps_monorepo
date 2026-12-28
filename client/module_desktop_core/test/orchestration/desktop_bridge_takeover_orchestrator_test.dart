@@ -45,10 +45,22 @@ void main() {
   });
 
   tearDown(() async {
+    await orchestrator.dispose();
     await processStates.close();
     promptTracker.dispose();
     await statusTracker.dispose();
     await logoutTracker.dispose();
+  });
+
+  test("declines a replacement prompt at once outside a takeover", () async {
+    promptTracker.addPrompt(
+      prompt: const ControlPromptRequest(id: "replace-ordinary", message: "replace"),
+    );
+    await pumpEventQueue(times: 2);
+
+    expect(commandService.declinedPromptIds, ["replace-ordinary"]);
+    expect(commandService.answeredPrompts, isEmpty);
+    expect(promptTracker.prompts, isEmpty);
   });
 
   test("persists On, respawns, and accepts a replacement prompt", () async {
@@ -219,6 +231,7 @@ class _MockDesktopInstanceService() extends Mock implements DesktopInstanceServi
 class _FakeControlCommandService({required BridgePromptTracker promptTracker}) implements ControlCommandService {
   final BridgePromptTracker _promptTracker = promptTracker;
   final List<ControlPromptRequest> answeredPrompts = <ControlPromptRequest>[];
+  final List<String> declinedPromptIds = <String>[];
   int staleAnswerAttempts = 0;
 
   @override
@@ -229,6 +242,8 @@ class _FakeControlCommandService({required BridgePromptTracker promptTracker}) i
     }
     if (accepted) {
       answeredPrompts.add(prompt);
+    } else {
+      declinedPromptIds.add(prompt.id);
     }
     _promptTracker.removePrompt(id: prompt.id);
   }

@@ -388,6 +388,7 @@ extension GetItInjectableX on _i174.GetIt {
         statusTracker: gh<_i227.BridgeStatusTracker>(),
         logoutTracker: gh<_i786.DesktopLogoutTracker>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     return this;
   }

@@ -2,9 +2,8 @@
 ///
 /// Contract: before throwing this (or anything else), `start()` MUST release
 /// everything it acquired — kill spawned processes, delete ownership records
-/// it wrote, close sockets. The bridge holds its cross-instance startup mutex
-/// until `start()` settles, so a throw that leaks resources would leak them
-/// under the lock with no owner left to clean up.
+/// it wrote, close sockets. A throw that leaks resources leaves them with no owner to
+/// clean up.
 class const PluginStartException(
   /// Human-readable description of why the plugin could not start, for logs.
   final String message, {

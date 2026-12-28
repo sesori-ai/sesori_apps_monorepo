@@ -1391,6 +1391,9 @@ class _FakeDesktopBridgeTakeoverOrchestrator() implements DesktopBridgeTakeoverO
       throw error;
     }
   }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FakeUrlLauncher() implements UrlLauncher {

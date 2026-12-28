@@ -187,7 +187,7 @@ For a concrete example, see `sesori_plugin_opencode`.
 
 The bridge validates every registered plugin's CLI configuration before I/O,
 loads the denylist, and inspects setup concurrently for eligible plugins. It
-then probes ready plugins, acquires the startup mutex once, resolves existing
+then probes ready plugins, resolves existing
 runtimes sequentially in display-name order, and registers each start as soon as
 its resolution settles. Starts may overlap later resolutions and other starts.
 Each plugin is responsible for:

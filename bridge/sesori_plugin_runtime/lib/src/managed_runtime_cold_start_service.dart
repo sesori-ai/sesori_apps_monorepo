@@ -7,7 +7,7 @@ import "managed_runtime_status_reporter.dart";
 /// Bounded wait for a managed runtime's cold start (its first handshake).
 ///
 /// A backend that passed its readiness probe but stalls the handshake must not
-/// hang `start()` under the bridge's cross-instance startup mutex. The wait is
+/// hang `start()`. The wait is
 /// bounded by [budget]: within it, success reports connected and failure
 /// reports degraded; past it, the plugin starts degraded while the cold start
 /// keeps running in the background and a late failure is logged instead of

@@ -172,7 +172,8 @@ and keep native close/quit behavior safe.
   diagnostics. Take Over is an explicit action for contention/displacement; it
   persists On, performs one stop-and-respawn, accepts only replacement
   prompts from the fresh helper, and then reconnects the app by itself, also when
-  the replaced bridge had refused it. Its card says to turn off the service that
+  the replaced bridge had refused it. An ordinary start declines the replacement prompt at once, so
+  the Take over card appears right away when another bridge is running. Its card says to turn off the service that
   starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
   composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the
@@ -373,7 +374,7 @@ verify the actual relocated helper, not merely the presence of its binary.
   operation context, not URI path/query/fragment payloads, including debug-level messages.
 - Window and tray disagree on desired state, status, or active-session count.
 - Takeover, login-required, or crash give-up is rendered as healthy/connected,
-  a takeover starts a restart war, crash
+  a takeover starts a restart war, an ordinary start waits minutes before it offers Take over, crash
   diagnostics are inaccessible, Open Logs fails to prepare/open the logs directory, or a
   supervised Full Disk Access warning tells the user to authorize only
   Terminal instead of the process running the bridge.

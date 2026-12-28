@@ -18,9 +18,10 @@ import "../trackers/desktop_logout_tracker.dart";
 /// Layer-4 owner of the explicit desktop bridge takeover action.
 ///
 /// A takeover is a deliberate stop-and-respawn. While the fresh helper is
-/// negotiating local single-bridge ownership, this coordinator accepts only
-/// its replacement prompts; ordinary starts remain non-interactive and still
-/// fail closed when another bridge is present. The persisted desired state is
+/// negotiating local single-bridge ownership, this coordinator accepts its
+/// replacement prompts. On an ordinary start it declines them at once, so the
+/// helper reports the other bridge instead of waiting for an answer nobody is
+/// shown. The persisted desired state is
 /// set to On before teardown so a failed or completed takeover remains
 /// recoverable on the next app launch.
 @lazySingleton
@@ -51,9 +52,13 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
        );
 
   @visibleForTesting
-  this;
+  this {
+    _promptSubscription = _promptTracker.promptsStream.listen((prompts) => _answerReplacementPrompt(prompts: prompts));
+  }
 
+  late final StreamSubscription<List<ControlPromptRequest>> _promptSubscription;
   Future<void>? _activeTakeover;
+  bool _acceptsReplacement = false;
 
   /// Starts one explicit takeover operation. Concurrent callers join the same
   /// stop-and-respawn rather than issuing competing lifecycle commands.
@@ -90,8 +95,8 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
       return;
     }
     // Prompts belong to a helper connection. Clear any prompt left by the
-    // displaced helper before subscribing for the fresh spawn so takeover can
-    // never answer an old replacement request.
+    // displaced helper before accepting any so takeover can never answer an
+    // old replacement request.
     _promptTracker.clear();
 
     final Completer<void> startupSettled = Completer<void>();
@@ -102,13 +107,13 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
     }
 
     final CompositeSubscription subscriptions = CompositeSubscription();
-    _promptTracker.promptsStream.listen((prompts) => _acceptReplacementPrompts(prompts: prompts)).addTo(subscriptions);
     _statusTracker.registrationEvents.listen((_) => settleStartup()).addTo(subscriptions);
     _logoutTracker.statuses
         .where((status) => status.locksBridgeControls)
         .listen((_) => settleStartup())
         .addTo(subscriptions);
 
+    _acceptsReplacement = true;
     try {
       // Ignore the replayed pre-takeover snapshot. Only states emitted after
       // this subscription belong to the fresh start and may settle its window.
@@ -131,24 +136,25 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
         logw("Desktop bridge takeover did not reach registration before the observation deadline", error, stackTrace);
       }
     } finally {
+      _acceptsReplacement = false;
       await subscriptions.cancel();
     }
   }
 
+  @disposeMethod
+  Future<void> dispose() => _promptSubscription.cancel();
+
   bool get _logoutInProgress => _logoutTracker.status.locksBridgeControls;
 
-  void _acceptReplacementPrompts({required List<ControlPromptRequest> prompts}) {
-    if (_logoutInProgress) {
-      return;
-    }
+  void _answerReplacementPrompt({required List<ControlPromptRequest> prompts}) {
     for (final ControlPromptRequest prompt in prompts) {
       if (!_promptTracker.prompts.any((pending) => identical(pending, prompt))) {
         continue;
       }
       try {
-        _controlCommandService.answerPrompt(prompt: prompt, accepted: true);
+        _controlCommandService.answerPrompt(prompt: prompt, accepted: _acceptsReplacement && !_logoutInProgress);
       } on Object catch (error, stackTrace) {
-        logw("Failed to accept the desktop bridge takeover prompt", error, stackTrace);
+        logw("Failed to answer the desktop bridge replacement prompt", error, stackTrace);
       }
       return;
     }

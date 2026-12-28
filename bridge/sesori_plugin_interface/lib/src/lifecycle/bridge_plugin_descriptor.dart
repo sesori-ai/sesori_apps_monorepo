@@ -283,8 +283,8 @@ abstract class const BridgePluginDescriptor() {
 
   /// Resolves an already-present backend runtime and reports progress.
   ///
-  /// Runs after setup inspection reports ready and immediately before [start]
-  /// under the bridge's startup mutex. It must never download, install, sweep,
+  /// Runs after setup inspection reports ready and immediately before [start].
+  /// It must never download, install, sweep,
   /// or otherwise mutate a runtime. The stream's
   /// final event is terminal: [ProvisionReady] carries the resolved launch path,
   /// which the bridge exposes to [start] via [PluginHost.provisionedRuntimePath];
@@ -301,8 +301,8 @@ abstract class const BridgePluginDescriptor() {
   ///
   /// Contract:
   ///
-  /// - Runs under the bridge's cross-instance startup mutex; the mutex is
-  ///   held until every enabled descriptor's start settles. The bridge never abandons a start
+  /// - The bridge holds no cross-instance lock during a start: another bridge
+  ///   of the same user may be running or starting. It never abandons a start
   ///   with `Future.timeout` — long-running phases must observe
   ///   [PluginHost.startAborted] at every phase boundary and roll back when
   ///   aborted. An aborted start settles by throwing
