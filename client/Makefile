@@ -56,7 +56,7 @@ catalog-manifest-check:
 	(cd design_catalog && $(DART) run tool/generate_manifest.dart --check)
 
 catalog-analyze:
-	(cd design_catalog && $(DART) analyze --fatal-infos)
+	DART="$(DART)" ../tool/analyze.sh design_catalog
 
 catalog-test:
 	(cd design_catalog && $(FLUTTER) test)
