@@ -74,6 +74,7 @@ void main() {
           ),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines, [
@@ -94,6 +95,7 @@ void main() {
           ),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines, ["- name “Name”: “billing-api”", "  Asked: “What should the service be called?”"]);
@@ -110,6 +112,7 @@ void main() {
           ),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines, [
@@ -147,6 +150,7 @@ void main() {
           ),
         ],
         note: "Ship it",
+        isSubmitted: true,
       );
 
       final trimmed = "${("word " * 100).trim().substring(0, 300).trimRight()}…";
@@ -156,7 +160,7 @@ void main() {
         "  sqlite means: “A file next to the binary.”",
         "- screens “Screens”: home “Home”, settings “Settings”",
         "  home means: “$trimmed”",
-        "- name “Name”: no answer",
+        "- name “Name”: skipped by the user",
         "Anything else: “Ship it”",
       ]);
       expect(lines.join("\n"), isNot(contains("section body")));
@@ -170,10 +174,26 @@ void main() {
           PageAnswer(questionId: "name", value: null, note: "You choose"),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines, contains("- db “Database”: no option picked; note: “Which is faster?”"));
       expect(lines, contains("- name “Name”: no answer; note: “You choose”"));
+    });
+
+    test("a question without an answer is skipped once the page is submitted, and still open before that", () {
+      List<String> lines({required bool isSubmitted}) => _text.answerLines(
+        page: _page(questions: [_name, _token]),
+        answers: const [],
+        note: null,
+        isSubmitted: isSubmitted,
+      );
+
+      expect(lines(isSubmitted: true), [
+        "- name “Name”: skipped by the user",
+        "- token “API token”: skipped by the user",
+      ]);
+      expect(lines(isSubmitted: false), ["- name “Name”: still open", "- token “API token”: still open"]);
     });
 
     test("the cut never splits an emoji", () {
@@ -193,6 +213,7 @@ void main() {
           ),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines[1], "  Asked: “${"a" * 299}🚀…”");
@@ -222,6 +243,7 @@ void main() {
             ),
         ],
         note: "Ship it",
+        isSubmitted: true,
       );
 
       final optional = lines.where((line) => line.startsWith("  "));
@@ -247,6 +269,7 @@ void main() {
           ),
         ],
         note: null,
+        isSubmitted: true,
       );
 
       expect(lines.first, "- token “API token”: no answer");

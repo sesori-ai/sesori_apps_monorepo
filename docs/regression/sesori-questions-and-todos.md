@@ -189,7 +189,9 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   sheet says how many answers stay unsent, and that typed secrets are not kept. The answers stay as a draft on the device
   and are there when the page returns; a secret is in neither the draft nor the request.
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
-  only while some, not all, questions are answered.
+  only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any
+  other submit as "skipped by the user": closed, to be asked again only when they can't go on without it. A question left
+  out of a partial send reads "still open".
 - When the page changes while its menu, the Refine or Reject sheet, or the question about unanswered questions is open,
   nothing is sent for the version the user hasn't seen: the menu or sheet closes and the bar says "This page was
   updated…". A typed Refine message or Reject note is still there on the next try, which sends. Submit and "Send <n> of
@@ -201,6 +203,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
 - Questions Sesori changed or added since this device last showed the page are tagged Updated. A pick on a changed question
   is dropped, its text and note are kept. The device compares versions in memory, so nothing is tagged after an app
   restart or on another device.
+- A page answered on another device while it is open here shows the answers that were sent, under "Answered on another
+  device", never this device's unsent picks.
 - A page another surface already sent back turns read-only with "Sesori is already working on this page. Nothing was
   sent."; a refused refine or part of a decision page says "This page only takes a decision. Pick one and submit."
 
@@ -389,8 +393,9 @@ provided" instead of the fields. The key field, on phone and desktop:
   stores and sends nothing: the page stays open with "Couldn't save the secret. Restart Sesori on your computer."
   (`secretNotKept`). A value longer than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password
   together) likewise stores and sends nothing and shows "Too long to save on this computer." (`secretTooLong`; the
-  limit stays on the wire but the app shows no number). The bottom bar grows to show a message in full, at any text
-  size. Older apps read both as an unknown result.
+  limit stays on the wire but the app shows no number). The bottom bar grows to show a message in full. A message
+  taller than a third of the page scrolls, and gives way further with the keyboard up, so Submit and Refine stay on
+  screen at any text size. Older apps read both as an unknown result.
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

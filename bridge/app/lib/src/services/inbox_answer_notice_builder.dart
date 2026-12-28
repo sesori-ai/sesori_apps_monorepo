@@ -139,11 +139,11 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         if (answeredPages.isNotEmpty || partlyAnswered.isNotEmpty) PageAnswerTextBuilder.answerFormat,
         for (final (:page, :answers) in answeredPages) ...[
           "${pageItem(page: page)}:",
-          ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
+          ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note, isSubmitted: true),
         ],
         for (final page in partlyAnswered) ...[
           "${pageItem(page: page)}: the user sent part of the answers and expects the rest back.",
-          ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote),
+          ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote, isSubmitted: false),
         ],
         for (final page in refined)
           "${pageItem(page: page)}: the user sent the whole page back to refine. ${_refineNote(page: page)}",
@@ -276,7 +276,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       QuestionPageAnswered(:final answers) => [
         "The user answered $item that Sesori filed for you.",
         PageAnswerTextBuilder.answerFormat,
-        ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
+        ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note, isSubmitted: true),
       ],
       QuestionPageRejected(:final note) => [
         "The user rejected the whole of $item that Sesori filed for you: act on none of its questions.",
@@ -285,13 +285,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       QuestionPagePending() when page.sentNow.isNotEmpty => [
         "The user answered part of $item that Sesori filed for you, and expects the rest back. $steps",
         PageAnswerTextBuilder.answerFormat,
-        ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote),
+        ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote, isSubmitted: false),
       ],
       QuestionPagePending() when page.handedOverAt != null => [
         "The user sent the whole of $item that Sesori filed for you back to refine. $steps",
         _refineNote(page: page),
         "It asks now:",
-        ..._text.answerLines(page: page.page, answers: const [], note: null),
+        ..._text.answerLines(page: page.page, answers: const [], note: null, isSubmitted: false),
       ],
       QuestionPagePending() || QuestionPageWithdrawn() => null,
     };
@@ -357,8 +357,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   /// [workItemId] about it, if any.
   static String _relayGuidance({required DateTime filedAt, required String? workItemId}) =>
       "Sesori has this answer too. Act only on your own questions: a note or answer that reaches beyond your work, "
-      "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
-      "unanswered, or the user has to do more, change the page or To-do with update_question_page or update_todo, "
+      "such as telling another agent, is Sesori's. Act only on what was answered; if you can't go on "
+      "without a question the user skipped, or the user has to do more, change the page or To-do with update_question_page or update_todo, "
       "which gives it back to them. After a rejection or a can't do, act on none of it and send any "
       "alternative the note suggests to Sesori with message_sesori; an item that waited on it stays blocked until "
       "Sesori decides. ${workItemId == null ? "" : "This is $workItemId on your work list, and get_work_item shows "
