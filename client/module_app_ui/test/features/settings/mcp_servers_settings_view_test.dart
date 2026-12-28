@@ -104,10 +104,19 @@ void main() {
   }
 
   Future<void> tapVisible(WidgetTester tester, {required Key key}) async {
-    await tester.ensureVisible(find.byKey(key));
+    // In the middle, clear of the bar over the page.
+    await Scrollable.ensureVisible(tester.element(find.byKey(key)), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(key));
     await tester.pump();
+  }
+
+  /// A second of single frames: the sheet scrolls to what appeared once that
+  /// has its height.
+  Future<void> pumpFrames(WidgetTester tester) async {
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
   }
 
   Future<void> fill(WidgetTester tester) async {
@@ -144,8 +153,8 @@ void main() {
       for (final text in [
         "All agents · 14 tools",
         "All agents",
-        "The server refused its key. To give it a new one, remove the server and add it again.",
-        "The server asks for a sign-in now. Remove it and add it again with a key.",
+        "The server refused your key. Check it. To replace it, remove the server and add it again.",
+        "The server no longer answers without a key. Remove it and add it again with one.",
         "Sign in again",
         "Update the app to see its state",
       ]) {
@@ -222,6 +231,9 @@ void main() {
       await tapVisible(tester, key: _add);
       verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: "made-up")).called(1);
 
+      // Quick changes of mind, while the field still moves.
+      await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
+      await tapVisible(tester, key: const Key("add-mcp-server-with-key"));
       await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
       await tester.pumpAndSettle();
       expect(find.byKey(_key), findsNothing);
@@ -312,13 +324,10 @@ void main() {
           failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyRefused, name: "Tickets"),
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpFrames(tester);
       expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.ensureVisible(find.byKey(_cancel));
-      await tester.pump(const Duration(seconds: 1));
+      await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

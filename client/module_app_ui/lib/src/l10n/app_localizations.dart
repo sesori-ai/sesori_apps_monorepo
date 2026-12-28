@@ -11029,13 +11029,13 @@ abstract class AppLocalizations {
   /// Under an added MCP server whose key the server refused.
   ///
   /// In en, this message translates to:
-  /// **'The server refused its key. To give it a new one, remove the server and add it again.'**
+  /// **'The server refused your key. Check it. To replace it, remove the server and add it again.'**
   String get settingsMcpServersKeyRefused;
 
   /// Under an added MCP server that worked without a sign-in and now asks for one.
   ///
   /// In en, this message translates to:
-  /// **'The server asks for a sign-in now. Remove it and add it again with a key.'**
+  /// **'The server no longer answers without a key. Remove it and add it again with one.'**
   String get settingsMcpServersSignInAsked;
 
   /// Under an added MCP server whose sign-in ended.
@@ -11209,7 +11209,7 @@ abstract class AppLocalizations {
   /// Error under the sign-in choice of a new MCP server that was tried without a key.
   ///
   /// In en, this message translates to:
-  /// **'{server} asks for a sign-in. Choose “With a key” and enter the key.'**
+  /// **'{server} asks for a key. Choose “With a key” and enter it.'**
   String settingsMcpServersKeyNeeded(String server);
 
   /// Error under the address of a new MCP server that was tried without a key.

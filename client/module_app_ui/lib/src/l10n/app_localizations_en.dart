@@ -6584,11 +6584,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersKeyRefused =>
-      'The server refused its key. To give it a new one, remove the server and add it again.';
+      'The server refused your key. Check it. To replace it, remove the server and add it again.';
 
   @override
   String get settingsMcpServersSignInAsked =>
-      'The server asks for a sign-in now. Remove it and add it again with a key.';
+      'The server no longer answers without a key. Remove it and add it again with one.';
 
   @override
   String get settingsMcpServersSignInAgain => 'Sign in again';
@@ -6686,7 +6686,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsMcpServersKeyNeeded(String server) {
-    return '$server asks for a sign-in. Choose “With a key” and enter the key.';
+    return '$server asks for a key. Choose “With a key” and enter it.';
   }
 
   @override

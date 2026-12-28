@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
@@ -35,6 +37,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _key = TextEditingController();
   final Map<_Part, GlobalKey> _parts = {for (final part in _Part.values) part: GlobalKey()};
+  final GlobalKey _cancel = GlobalKey();
   bool _withKey = true;
   _Problem? _problem;
 
@@ -67,21 +70,30 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     );
   }
 
-  /// Shows [problem] below its part, and scrolls there when it is out of
-  /// sight.
+  /// Shows [problem] below its part.
   void _show({required _Problem? problem}) {
     setState(() => _problem = problem);
-    if (problem == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final part = _parts[problem.part]?.currentContext;
-      if (part == null || !part.mounted) return;
-      Scrollable.ensureVisible(
-        part,
-        duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+    if (problem != null) unawaited(_reveal(target: _parts[problem.part]));
+  }
+
+  /// Scrolls [target] into sight once what appears in it has its full height.
+  Future<void> _reveal({required GlobalKey? target}) async {
+    final duration = context.isReducedMotion ? Duration.zero : transcriptMotionDuration;
+    // The growth starts with the next frame, so it ends a little later.
+    await Future<void>.delayed(duration + const Duration(milliseconds: 50));
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      final shown = target?.currentContext;
+      if (shown == null || !shown.mounted) return;
+      await Scrollable.ensureVisible(
+        shown,
+        duration: duration,
         curve: transcriptMotionCurve,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        alignmentPolicy: policy,
       );
-    });
+    }
   }
 
   /// An edit answers the problem shown.
@@ -98,7 +110,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       case AddMcpServerDone():
         // The user may have closed the sheet meanwhile; the page behind stays.
         if (ModalRoute.of(context)?.isCurrent ?? false) context.pop();
-      case AddMcpServerEditing() || AddMcpServerTrying():
+      case AddMcpServerTrying():
+        unawaited(_reveal(target: _cancel));
+      case AddMcpServerEditing():
         break;
     }
   }
@@ -114,12 +128,15 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           banner: switch (_problem) {
             (part: final shown, :final text) when shown == part => Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  text,
-                  key: Key("add-mcp-server-problem-${part.name}"),
-                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+              child: SizedBox(
+                width: double.infinity,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    text,
+                    key: Key("add-mcp-server-problem-${part.name}"),
+                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                  ),
                 ),
               ),
             ),
@@ -165,100 +182,104 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     };
     return BlocListener<AddMcpServerCubit, AddMcpServerState>(
       listener: (_, state) => _onState(state: state),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _part(
-              part: _Part.address,
-              child: PregoInputField(
-                key: const Key("add-mcp-server-address"),
-                controller: _address,
-                label: loc.settingsMcpServersAddress,
-                enabled: !isTrying,
-                autocorrect: false,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _edited(),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _part(
+            part: _Part.address,
+            child: PregoInputField(
+              key: const Key("add-mcp-server-address"),
+              controller: _address,
+              label: loc.settingsMcpServersAddress,
+              enabled: !isTrying,
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => _edited(),
             ),
-            const SizedBox(height: PregoSpacing.xl),
-            _part(
-              part: _Part.name,
-              child: PregoInputField(
-                key: const Key("add-mcp-server-name"),
-                controller: _name,
-                label: loc.settingsMcpServersName,
-                enabled: !isTrying,
-                autocorrect: false,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: _withKey ? TextInputAction.next : TextInputAction.done,
-                onChanged: (_) => _edited(),
-              ),
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          _part(
+            part: _Part.name,
+            child: PregoInputField(
+              key: const Key("add-mcp-server-name"),
+              controller: _name,
+              label: loc.settingsMcpServersName,
+              enabled: !isTrying,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: _withKey ? TextInputAction.next : TextInputAction.done,
+              onChanged: (_) => _edited(),
             ),
-            const SizedBox(height: PregoSpacing.xl),
-            _part(
-              part: _Part.signIn,
-              child: SettingsSection(
-                title: loc.settingsMcpServersSignIn,
-                child: PregoGroupedRows(
-                  children: [
-                    _signInRow(withKey: true, title: loc.settingsMcpServersSignInKey, enabled: !isTrying),
-                    _signInRow(withKey: false, title: loc.settingsMcpServersSignInNone, enabled: !isTrying),
-                  ],
-                ),
-              ),
-            ),
-            AnimatedBanner(
-              banner: _withKey
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xl),
-                      child: _part(
-                        part: _Part.key,
-                        child: PregoInputField(
-                          key: const Key("add-mcp-server-key"),
-                          controller: _key,
-                          label: loc.settingsMcpServersKey,
-                          enabled: !isTrying,
-                          obscureText: true,
-                          autocorrect: false,
-                          textInputAction: TextInputAction.done,
-                          onChanged: (_) => _edited(),
-                          onSubmitted: (_) => _add(),
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: PregoSpacing.xl),
-            SettingsSection(
-              title: loc.settingsMcpServersAccess,
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          _part(
+            part: _Part.signIn,
+            child: SettingsSection(
+              title: loc.settingsMcpServersSignIn,
               child: PregoGroupedRows(
                 children: [
-                  PregoGroupedRow(
-                    iconDot: null,
-                    icon: TablerRegular.users,
-                    title: Text(loc.settingsMcpServersAllAgents),
-                  ),
+                  _signInRow(withKey: true, title: loc.settingsMcpServersSignInKey, enabled: !isTrying),
+                  _signInRow(withKey: false, title: loc.settingsMcpServersSignInNone, enabled: !isTrying),
                 ],
               ),
             ),
-            const SizedBox(height: PregoSpacing.xl),
-            Text(_withKey ? loc.settingsMcpServersPrivacyKey : loc.settingsMcpServersPrivacyNone, style: note),
-            _part(part: _Part.wholeSheet, child: null),
-            const SizedBox(height: PregoSpacing.xl),
-            PregoButtonsSolid(
-              key: const Key("add-mcp-server-add"),
-              label: loc.settingsMcpServersAdd,
-              hierarchy: PregoButtonsSolidHierarchy.primary,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              isLoading: isTrying,
-              onPressed: isTrying ? null : _add,
+          ),
+          AnimatedSize(
+            duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+            curve: transcriptMotionCurve,
+            alignment: Alignment.topCenter,
+            child: _withKey
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xl),
+                    child: _part(
+                      part: _Part.key,
+                      child: PregoInputField(
+                        key: const Key("add-mcp-server-key"),
+                        controller: _key,
+                        label: loc.settingsMcpServersKey,
+                        enabled: !isTrying,
+                        obscureText: true,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => _edited(),
+                        onSubmitted: (_) => _add(),
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          SettingsSection(
+            title: loc.settingsMcpServersAccess,
+            child: PregoGroupedRows(
+              children: [
+                PregoGroupedRow(
+                  iconDot: null,
+                  icon: TablerRegular.users,
+                  title: Text(loc.settingsMcpServersAllAgents),
+                ),
+              ],
             ),
-            AnimatedBanner(
+          ),
+          const SizedBox(height: PregoSpacing.xl),
+          Text(_withKey ? loc.settingsMcpServersPrivacyKey : loc.settingsMcpServersPrivacyNone, style: note),
+          _part(part: _Part.wholeSheet, child: null),
+          const SizedBox(height: PregoSpacing.xl),
+          PregoButtonsSolid(
+            key: const Key("add-mcp-server-add"),
+            label: loc.settingsMcpServersAdd,
+            hierarchy: PregoButtonsSolidHierarchy.primary,
+            size: PregoButtonsSolidSize.lg,
+            fullWidth: true,
+            isLoading: isTrying,
+            onPressed: isTrying ? null : _add,
+          ),
+          Padding(
+            key: _cancel,
+            padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+            child: AnimatedBanner(
               banner: isTrying
                   ? Padding(
                       padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
@@ -283,8 +304,8 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                     )
                   : null,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
