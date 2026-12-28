@@ -114,6 +114,7 @@ void main() {
     when(() => authSession.authStateStream).thenAnswer((_) => authStates.stream);
     when(authSession.hasLocallyValidSession).thenAnswer((_) async => false);
     when(() => routeSource.currentLocation).thenReturn("/sessions");
+    when(() => routeSource.isRouteCovered).thenReturn(false);
     when(() => routeDispatcher.replaceStack(stack: any(named: "stack"))).thenReturn(null);
     when(() => windowHost.show()).thenAnswer((_) async {});
     when(
@@ -123,7 +124,7 @@ void main() {
     profileService = _MockSesoriProfileService();
     when(() => profileService.computer).thenAnswer((_) => BehaviorSubject.seeded(_computerReady).stream);
     when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
-    chatService = SesoriChatService(profileService: profileService);
+    chatService = SesoriChatService(profileService: profileService, routeSource: routeSource);
     service = DesktopAttentionService(
       connectionService: connectionService,
       sessionRepository: sessionRepository,
@@ -1198,6 +1199,46 @@ void main() {
     verify(() => profileService.select(profileId: "main")).called(1);
     final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
     expect((stack as RouteStack).paths, [const AppRoute.sesori().buildPath()]);
+  });
+
+  test("a notification from Sesori's own chat leaves it alone while it is already in front", () async {
+    when(() => routeSource.currentLocation).thenReturn(const AppRoute.sesori().buildPath());
+    chatService.setInFront(home: "home", sessionId: "sesori-session");
+    await service.start();
+
+    notificationOpens.add(
+      const NotificationOpenRequest(
+        target: NotificationOpenTarget.session(projectId: "scratch", sessionId: "sesori-session", sessionTitle: null),
+        accountId: "user-1",
+        bridgeId: null,
+      ),
+    );
+    await _flushAsync();
+
+    verify(windowHost.show).called(1);
+    verifyNever(routeDispatcher.dismissPopups);
+    verifyNever(() => routeDispatcher.replaceStack(stack: any(named: "stack")));
+  });
+
+  test("a newer notification tap while the chat's profile is saved wins", () async {
+    final saved = Completer<void>();
+    when(() => profileService.select(profileId: "main")).thenAnswer((_) => saved.future);
+    await service.start();
+    for (final sessionId in ["sesori-session", "session-root"]) {
+      notificationOpens.add(
+        NotificationOpenRequest(
+          target: NotificationOpenTarget.session(projectId: "project-1", sessionId: sessionId, sessionTitle: null),
+          accountId: "user-1",
+          bridgeId: null,
+        ),
+      );
+      await _flushAsync();
+    }
+    saved.complete();
+    await _flushAsync();
+
+    final stack = verify(() => routeDispatcher.replaceStack(stack: captureAny(named: "stack"))).captured.single;
+    expect((stack as RouteStack).paths.last, contains("session-root"));
   });
 
   test("a newer notification tap while Sesori loads wins", () async {

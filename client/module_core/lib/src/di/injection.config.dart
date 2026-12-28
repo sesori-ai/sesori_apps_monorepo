@@ -1011,6 +1011,13 @@ extension GetItInjectableX on _i174.GetIt {
         openProfileStore: gh<_i720.OpenSesoriProfileStore>(),
       ),
     );
+    gh.lazySingleton<_i66.SesoriChatService>(
+      () => _i66.SesoriChatService(
+        profileService: gh<_i831.SesoriProfileService>(),
+        routeSource: gh<_i366.RouteSource>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.factoryParam<_i169.AgentQuestionPageSource, String, String>(
       (requestId, sessionId) => _i169.AgentQuestionPageSource(
         service: gh<_i578.PendingPageService>(),
@@ -1153,12 +1160,6 @@ extension GetItInjectableX on _i174.GetIt {
         managementService: gh<_i110.PluginManagementService>(),
         connectionService: gh<_i369.ConnectionService>(),
       ),
-    );
-    gh.lazySingleton<_i66.SesoriChatService>(
-      () => _i66.SesoriChatService(
-        profileService: gh<_i831.SesoriProfileService>(),
-      ),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i8.SessionLaunchService>(
       () => _i8.SessionLaunchService(

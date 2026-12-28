@@ -748,16 +748,40 @@ void main() {
     homeStates.add(const SesoriHomeState.chat(profile: _profile, counts: null));
     await tester.pumpAndSettle();
     final chatSession = _profile.orchestrator?.sessionId;
-    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, chatSession);
+    expect(
+      verify(
+        () => home.setChatInFront(
+          home: any(named: "home"),
+          sessionId: captureAny(named: "sessionId"),
+        ),
+      ).captured.last,
+      chatSession,
+    );
 
     await tester.tap(find.byKey(const Key("sesori-tab-inbox")).hitTestable().first);
     await tester.pumpAndSettle();
-    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, isNull);
+    expect(
+      verify(
+        () => home.setChatInFront(
+          home: any(named: "home"),
+          sessionId: captureAny(named: "sessionId"),
+        ),
+      ).captured.last,
+      isNull,
+    );
 
     chatRequests.add(null);
     await tester.pumpAndSettle();
     expect(tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).selected, SesoriTab.chat);
-    expect(verify(() => home.setChatInFront(sessionId: captureAny(named: "sessionId"))).captured.last, chatSession);
+    expect(
+      verify(
+        () => home.setChatInFront(
+          home: any(named: "home"),
+          sessionId: captureAny(named: "sessionId"),
+        ),
+      ).captured.last,
+      chatSession,
+    );
   });
 
   testWidgets("a phone in landscape and an Android cutout keep the bottom bar", (tester) async {

@@ -134,6 +134,12 @@ class NotificationOpenDispatcher({
     } else {
       switchedComputer = false;
     }
+    if (request.target case NotificationOpenSession(:final sessionId)
+        when _chatService.isInFront(sessionId: sessionId)) {
+      // Already in view, perhaps under its own question: opening it again
+      // would close that sheet and lose the answers picked in it.
+      return;
+    }
     final computerId = await _selectedComputerService.targetBridgeId();
     final String? profileId;
     switch (request.target) {
@@ -144,23 +150,27 @@ class NotificationOpenDispatcher({
       case NotificationOpenHome():
         profileId = null;
     }
+    // With no computer chosen yet, connecting chooses one.
+    final movedComputer = computerId != null && await _selectedComputerService.targetBridgeId() != computerId;
     // A newer tap, or a switch to another computer, during the wait owns the
-    // screen now. With no computer chosen yet, connecting chooses one.
-    if (dispatch != _dispatches ||
-        (computerId != null && await _selectedComputerService.targetBridgeId() != computerId)) {
+    // screen now. A session still opens after a switch: its page tells what
+    // went wrong, so the tap never goes unanswered.
+    if (dispatch != _dispatches || (movedComputer && request.target is! NotificationOpenSession)) {
       logw("Dropped a notification open: the app moved on while finding its profile");
       return;
     }
-    if (profileId != null) {
-      switch (request.target) {
-        case NotificationOpenSession():
-          // Sesori's own chat, which lives on the home.
-          await _chatService.show(profileId: profileId);
-          _routeDispatcher.dismissPopups();
-          _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
-          return;
-        case NotificationOpenAgent() || NotificationOpenHome():
-          await _profileService.select(profileId: profileId);
+    if (profileId != null && !movedComputer) {
+      await _profileService.select(profileId: profileId);
+      if (dispatch != _dispatches) {
+        logw("Dropped a notification open: a newer one came while opening its profile");
+        return;
+      }
+      if (request.target is NotificationOpenSession) {
+        // Sesori's own chat, which lives on the home.
+        _chatService.show();
+        _routeDispatcher.dismissPopups();
+        _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
+        return;
       }
     }
     openNotificationTarget(

@@ -48,7 +48,7 @@ void main() {
           health: HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false),
         ),
       );
-      chatService = SesoriChatService(profileService: MockSesoriProfileService());
+      chatService = SesoriChatService(profileService: MockSesoriProfileService(), routeSource: routeSource);
       dispatcher = ForegroundNotificationDispatcher(
         notificationPreferencesService: preferencesService,
         localNotificationClient: localNotificationClient,
@@ -199,32 +199,41 @@ void main() {
         setUp(() => when(() => routeSource.currentLocation).thenReturn("/sesori"));
 
         test("is not shown while that chat is in front", () async {
-          chatService.setInFront(sessionId: "session-1");
+          chatService.setInFront(home: "home", sessionId: "session-1");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, isEmpty);
         });
 
         test("shows while another tab is in front", () async {
-          chatService.setInFront(sessionId: null);
+          chatService.setInFront(home: "home", sessionId: null);
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
         test("shows while another profile's chat is in front", () async {
-          chatService.setInFront(sessionId: "session-2");
+          chatService.setInFront(home: "home", sessionId: "session-2");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
+        test("is not shown when the home it replaced is gone", () async {
+          chatService
+            ..setInFront(home: "old home", sessionId: "session-1")
+            ..setInFront(home: "new home", sessionId: "session-1")
+            ..removeHome(home: "old home");
+          await push(data: {..._sessionIds, "bridgeId": "here"});
+          expect(localNotificationClient.shownNotifications, isEmpty);
+        });
+
         test("shows while a page lies over the home", () async {
-          chatService.setInFront(sessionId: "session-1");
+          chatService.setInFront(home: "home", sessionId: "session-1");
           when(() => routeSource.currentLocation).thenReturn("/settings");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
         test("shows while a menu or sheet covers that chat", () async {
-          chatService.setInFront(sessionId: "session-1");
+          chatService.setInFront(home: "home", sessionId: "session-1");
           when(() => routeSource.isRouteCovered).thenReturn(true);
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));

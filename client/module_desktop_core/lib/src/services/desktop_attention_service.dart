@@ -586,6 +586,12 @@ class DesktopAttentionService({
       return;
     }
 
+    if (request.target case NotificationOpenSession(:final sessionId)
+        when _chatService.isInFront(sessionId: sessionId)) {
+      // Already in view, perhaps under its own question: opening it again
+      // would close that sheet and lose the answers picked in it.
+      return;
+    }
     final chatProfileId = switch (request.target) {
       NotificationOpenSession(:final sessionId) => await _chatService.profileOfChat(
         sessionId: sessionId,
@@ -597,13 +603,18 @@ class DesktopAttentionService({
     if (open != _opens || !_isNotificationOpenAllowed(request: request)) {
       return;
     }
-    _routeDispatcher.dismissPopups();
     if (chatProfileId != null) {
+      await _chatService.openProfile(profileId: chatProfileId);
+      if (open != _opens || !_isNotificationOpenAllowed(request: request)) {
+        return;
+      }
       // Sesori's own chat, which lives on the home.
-      await _chatService.show(profileId: chatProfileId);
+      _chatService.show();
+      _routeDispatcher.dismissPopups();
       _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
       return;
     }
+    _routeDispatcher.dismissPopups();
     openNotificationTarget(
       request: request,
       routeDispatcher: _routeDispatcher,

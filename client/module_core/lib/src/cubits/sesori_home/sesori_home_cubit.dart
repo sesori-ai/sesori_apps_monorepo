@@ -52,9 +52,13 @@ class SesoriHomeCubit({
   /// notifications.
   Stream<void> get chatRequests => _chatService.showRequests;
 
-  /// Tells which session's chat the person looks at, null while something
-  /// else is in front, so its notifications stay quiet.
-  void setChatInFront({required String? sessionId}) => _chatService.setInFront(sessionId: sessionId);
+  /// Tells which session's chat [home] shows, null while it shows something
+  /// else, so that chat's notifications stay quiet.
+  void setChatInFront({required Object home, required String? sessionId}) =>
+      _chatService.setInFront(home: home, sessionId: sessionId);
+
+  /// Forgets what [home] showed once it is gone.
+  void removeHome({required Object home}) => _chatService.removeHome(home: home);
 
   /// Loads Sesori's state on the computer again, such as after a failed load
   /// or once harness settings close.

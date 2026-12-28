@@ -105,7 +105,7 @@ class ForegroundNotificationDispatcher({
     );
     return switch (target) {
       NotificationOpenSession(:final projectId, :final sessionId) =>
-        (_chatService.sessionInFront == sessionId && location.path == const AppRoute.sesori().buildPath()) ||
+        _chatService.isInFront(sessionId: sessionId) ||
             AppRouteSessionDetail(
               projectId: projectId,
               projectName: null,

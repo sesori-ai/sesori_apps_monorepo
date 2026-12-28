@@ -749,6 +749,20 @@ void main() {
     expect(tester.getTopLeft(panel).dx, panelLeft);
   });
 
+  testWidgets("reports the chat it shows, and forgets it once the chat is gone", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.chat(profile: profile, counts: null));
+    await pumpPage(tester);
+    final reported = verify(
+      () => home.setChatInFront(
+        home: captureAny(named: "home"),
+        sessionId: profile.orchestrator?.sessionId,
+      ),
+    ).captured;
+
+    await tester.pumpWidget(const SizedBox());
+    verify(() => home.removeHome(home: reported.last as Object)).called(1);
+  });
+
   group("while the first setup may still be ahead", () {
     final checking = find.byKey(const ValueKey("checkingSetup"));
 
