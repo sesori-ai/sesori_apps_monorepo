@@ -31,11 +31,13 @@ are separate: see [MCP management](mcp-management.md).
 
 ## Regression Levels
 
-| Level | Coverage |
+| Level | Additional coverage |
 |---|---|
-| Smoke | Add a server without a sign-in and one with a key; both are listed as ready with their number of tools |
-| Standard | Refuse a wrong key, an unreachable address and a page that is no MCP server; stop a try; remove a server |
-| Full | Restart the bridge with keys in use; add a key and a keyless server on Linux and on Windows |
+| L1 Smoke | Automated. The bridge suites cover the routes, every problem, stopping a try, removal and state changes against a local stub server. |
+| L2 Routine | Automated on macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. |
+| L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in, restart the bridge, and both still work. |
+| L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
+| L5 Full | The same on Windows; on Linux a key is refused and a server without a sign-in works. |
 
 ## Failure Signals
 
