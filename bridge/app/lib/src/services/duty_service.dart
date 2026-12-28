@@ -812,6 +812,7 @@ class DutyService({
         },
         subtasks: template.subtasks,
         dutyId: duty.id,
+        inboxItemId: null,
       ),
     );
     Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");

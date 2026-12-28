@@ -74,7 +74,14 @@ void main() {
 
   Future<WorkItem> addDutyItem({required String name}) => work.add(
     sessionId: "seo",
-    draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: "duty-1"),
+    draft: WorkItemDraft(
+      name: name,
+      summary: null,
+      details: null,
+      subtasks: const [],
+      dutyId: "duty-1",
+      inboxItemId: null,
+    ),
     now: clock.now(),
   );
 

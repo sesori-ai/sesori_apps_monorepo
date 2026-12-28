@@ -81,6 +81,15 @@ class SesoriQuestionPagesTable() extends Table {
   /// it is not snoozed.
   IntColumn get snoozedUntil => integer().nullable()();
 
+  /// When the user's answer went to Sesori or the agent the page is for, in
+  /// UTC milliseconds, while its work item is not completed yet. Null before
+  /// that and once it settled, and always for one the bridge carries out.
+  IntColumn get handedOverAt => integer().nullable()();
+
+  /// The line on what was done about the user's answer, which completing its
+  /// work item stores; null until then, and for one settled before v64.
+  TextColumn get result => text().nullable()();
+
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   TextColumn get opening => textEnum<SesoriOpeningPage>().nullable()();

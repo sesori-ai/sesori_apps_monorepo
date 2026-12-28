@@ -48,6 +48,8 @@ InboxActionDecision _decision() => InboxActionDecision(
     lastReadAt: null,
     readAt: null,
     snoozedUntil: null,
+    handedOverAt: null,
+    result: null,
     opening: null,
   ),
   action: const QuestionPageAction.moveAgent(agentId: "agent-seo", toProfileId: "profile-b"),

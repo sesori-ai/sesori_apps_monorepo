@@ -226,7 +226,7 @@ String toString() {
 /// @nodoc
 mixin _$CompleteWorkItemArguments {
 
-@JsonKey(name: "agent_id") String? get agentId;@JsonKey(name: "item_id") String get itemId; String? get note;
+@JsonKey(name: "agent_id") String? get agentId;@JsonKey(name: "item_id") String? get itemId;@JsonKey(name: "item_ids") List<String>? get itemIds; String? get note;
 
 
 
@@ -235,7 +235,7 @@ mixin _$CompleteWorkItemArguments {
 @override
 String toString() {
   final _this = this as CompleteWorkItemArguments;
-  return 'CompleteWorkItemArguments(agentId: ${_this.agentId}, itemId: ${_this.itemId}, note: ${_this.note})';
+  return 'CompleteWorkItemArguments(agentId: ${_this.agentId}, itemId: ${_this.itemId}, itemIds: ${_this.itemIds}, note: ${_this.note})';
 }
 
 
@@ -249,11 +249,20 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _CompleteWorkItemArguments implements CompleteWorkItemArguments {
-  const _CompleteWorkItemArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "item_id") required this.itemId, required this.note});
+  const _CompleteWorkItemArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "item_id") required this.itemId, @JsonKey(name: "item_ids") required  List<String>? itemIds, required this.note}): _itemIds = itemIds;
   factory _CompleteWorkItemArguments.fromJson(Map<String, dynamic> json) => _$CompleteWorkItemArgumentsFromJson(json);
 
 @override@JsonKey(name: "agent_id") final  String? agentId;
-@override@JsonKey(name: "item_id") final  String itemId;
+@override@JsonKey(name: "item_id") final  String? itemId;
+ final  List<String>? _itemIds;
+@override@JsonKey(name: "item_ids") List<String>? get itemIds {
+  final value = _itemIds;
+  if (value == null) return null;
+  if (_itemIds is EqualUnmodifiableListView) return _itemIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 @override final  String? note;
 
 
@@ -263,7 +272,7 @@ class _CompleteWorkItemArguments implements CompleteWorkItemArguments {
 
 @override
 String toString() {
-    return 'CompleteWorkItemArguments(agentId: $agentId, itemId: $itemId, note: $note)';
+    return 'CompleteWorkItemArguments(agentId: $agentId, itemId: $itemId, itemIds: $itemIds, note: $note)';
 }
 
 

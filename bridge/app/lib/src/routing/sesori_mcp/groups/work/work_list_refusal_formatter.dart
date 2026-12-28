@@ -21,6 +21,12 @@ class const WorkListRefusalFormatter() {
             "[END SESORI NOTICE]; reword it without them.",
       WorkListRefusal.unreadOutput =>
         "New output arrived since you last read this item; read it with get_work_item, then complete it.",
+      WorkListRefusal.inboxResultMissing =>
+        "Nothing was completed: an item about the user's answer needs a note, one line on what was done or which work "
+            "item carries it on. The user reads it.",
+      WorkListRefusal.inboxItemKept =>
+        "That item is about the user's answer, so it can't be deleted. Settle it with complete_work_item and a "
+            "one-line note.",
       WorkListRefusal.itemCompleted => "That item is completed; only an open or blocked item can be blocked.",
       WorkListRefusal.notBlocked => "That item is not blocked.",
       WorkListRefusal.unknownLinkedItem =>

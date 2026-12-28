@@ -20,6 +20,7 @@ _WorkItem _$WorkItemFromJson(Map json) => _WorkItem(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
   dutyId: json['dutyId'] as String?,
+  inboxItemId: json['inboxItemId'] as String?,
   outputAddedAt: json['outputAddedAt'] == null ? null : DateTime.parse(json['outputAddedAt'] as String),
   lastReadAt: json['lastReadAt'] == null ? null : DateTime.parse(json['lastReadAt'] as String),
 );
@@ -34,6 +35,7 @@ Map<String, dynamic> _$WorkItemToJson(_WorkItem instance) => <String, dynamic>{
   'updatedAt': instance.updatedAt.toIso8601String(),
   'state': instance.state.toJson(),
   'dutyId': ?instance.dutyId,
+  'inboxItemId': ?instance.inboxItemId,
   'outputAddedAt': ?instance.outputAddedAt?.toIso8601String(),
   'lastReadAt': ?instance.lastReadAt?.toIso8601String(),
 };

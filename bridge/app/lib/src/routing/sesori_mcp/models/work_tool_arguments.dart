@@ -68,7 +68,8 @@ sealed class CompleteWorkItemArguments with _$CompleteWorkItemArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     @JsonKey(name: "agent_id") required String? agentId,
-    @JsonKey(name: "item_id") required String itemId,
+    @JsonKey(name: "item_id") required String? itemId,
+    @JsonKey(name: "item_ids") required List<String>? itemIds,
     required String? note,
   }) = _CompleteWorkItemArguments;
 

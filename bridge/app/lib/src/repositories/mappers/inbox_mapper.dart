@@ -32,6 +32,8 @@ extension QuestionPageMapper on QuestionPage {
     readAt: readAt?.millisecondsSinceEpoch,
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
+    handedOverAt: handedOverAt?.millisecondsSinceEpoch,
+    result: result,
     opening: opening,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),
@@ -71,6 +73,8 @@ extension TodoMapper on Todo {
     readAt: readAt?.millisecondsSinceEpoch,
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
+    handedOverAt: handedOverAt?.millisecondsSinceEpoch,
+    result: result,
     question: switch (question) {
       TodoQuestionOpen(:final text, :final askedAt) => SesoriInboxTodoQuestion.asked(
         question: text,

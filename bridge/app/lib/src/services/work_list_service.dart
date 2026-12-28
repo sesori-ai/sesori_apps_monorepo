@@ -97,6 +97,13 @@ enum WorkListRefusal() {
   linkedPullRequestApproved,
   linkedPullRequestMerged,
   linkedPullRequestClosed,
+
+  /// An item about the user's answer is completed with a note, which the user
+  /// reads.
+  inboxResultMissing,
+
+  /// An item about the user's answer is completed, never deleted.
+  inboxItemKept,
 }
 
 /// A link a block asks for, before it is checked and titled.
@@ -117,6 +124,9 @@ final class const WorkLinkRequestPullRequest({required final PullRequestTarget t
 
 /// An item on [owner]'s list that waits on something.
 typedef WorkWaiter = ({SesoriAgent owner, WorkItem item});
+
+/// An edited item and how its owner's notice tells it; a null change is none.
+typedef _WorkEdit = ({WorkItem item, String? change});
 
 class const WorkListRefusedException({required final WorkListRefusal reason}) implements Exception {
   @override
@@ -153,6 +163,8 @@ class WorkListService({
   /// each with the session told. Another delivery there leaves them to it.
   final Set<({String sessionId, String changeId})> _telling = {};
 
+  final StreamController<String> _inboxSettlements = StreamController.broadcast();
+
   static const int maxNameLength = 200;
   static const int maxSummaryLength = 2000;
   static const int maxDetailsLength = 16000;
@@ -169,6 +181,10 @@ class WorkListService({
       .asyncMap((sessionId) => _agents.agentForSession(sessionId: sessionId))
       .whereType<SesoriAgent>()
       .map((member) => member.id);
+
+  /// The profile of each question page or To-do whose owner settled it by
+  /// completing its item, once that is stored.
+  Stream<String> get inboxSettlements => _inboxSettlements.stream;
 
   /// The list of [agentId], or of the caller when null: its open items, and
   /// its completed ones too when [includeCompleted].
@@ -189,8 +205,10 @@ class WorkListService({
 
   /// The item [itemId] of [agentId]'s list, or of the caller's when null,
   /// with the settled question pages its block waits on, so their answers
-  /// can be shown: only those of the owner's profile, as for the relay.
-  Future<({SesoriAgent owner, WorkItem item, List<QuestionPage> settledPages})> getItem({
+  /// can be shown: only those of the owner's profile, as for the relay. Also
+  /// the page or To-do the item is about, read now.
+  Future<({SesoriAgent owner, WorkItem item, List<QuestionPage> settledPages, QuestionPage? page, Todo? todo})>
+  getItem({
     required SesoriToolCaller caller,
     required String? agentId,
     required String itemId,
@@ -208,9 +226,14 @@ class WorkListService({
         return read;
       },
     );
+    final inboxItemId = item.inboxItemId;
+    final page = inboxItemId == null ? null : await _pages.find(id: inboxItemId);
+    final todo = inboxItemId == null ? null : await _todos.find(id: inboxItemId);
     return (
       owner: target.owner,
       item: item,
+      page: page?.profileId == target.owner.profileId ? page : null,
+      todo: todo?.profileId == target.owner.profileId ? todo : null,
       settledPages: [
         for (final link in item.waitedOn)
           if (link case WorkLinkQuestionPage(:final pageId, resolution: _?))
@@ -259,6 +282,7 @@ class WorkListService({
                   if (subtask.completedAt == null) subtask.text,
               ],
               dutyId: item.dutyId,
+              inboxItemId: item.inboxItemId,
             );
             copies[item.id] = await add(owner: into, draft: draft);
           } on WorkListRefusedException catch (error) {
@@ -283,16 +307,12 @@ class WorkListService({
           WorkLinkQuestionPage() ||
           WorkLinkTime() => link,
         };
-        WorkBlock movedBlock(WorkBlock block) => switch (block.until) {
-          WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
-          WorkUnblockSesoriDecides() => block,
-        };
         for (final item in items) {
           final copy = copies[item.id];
           if (copy == null) continue;
           var text = "added “${copy.name}”";
           if (item.state case WorkItemBlocked(:final block)) {
-            final kept = movedBlock(block);
+            final kept = _movedBlock(block: block, moved: moved);
             await _save(
               owner: into,
               item: copy.copyWith(state: WorkItemState.blocked(block: kept)),
@@ -311,17 +331,7 @@ class WorkListService({
         // Every other wait on a carried item, across profiles as resolving
         // matches; the copies already point at each other, and the retired
         // source's own rows stay as they were.
-        for (final blocked in await _work.blockedItems()) {
-          if (blocked.sessionId == from.sessionId) continue;
-          if (blocked.item.state case WorkItemBlocked(:final block)) {
-            final kept = movedBlock(block);
-            if (kept == block) continue;
-            await _work.put(
-              sessionId: blocked.sessionId,
-              item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
-            );
-          }
-        }
+        await _moveWaits(moved: moved, exceptSessionId: from.sessionId);
         return copies.isNotEmpty;
       },
     );
@@ -340,9 +350,122 @@ class WorkListService({
         details: _optional(text: draft.details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
         subtasks: [for (final text in draft.subtasks) _subtaskText(text: text)],
         dutyId: draft.dutyId,
+        inboxItemId: draft.inboxItemId,
       ),
       now: _now(),
     );
+  }
+
+  /// Adds the item about the question page or To-do [inboxItemId], which the
+  /// user acted on, to the list of its owner without telling anyone: the agent
+  /// [forAgentId] it was filed for while that works in [profileId], otherwise
+  /// the profile's orchestrator. Returns the item, the one already there when
+  /// it has an unfinished one, or null while nobody can own it. Runs in the
+  /// caller's transaction, and shortens [name] rather than refuse it.
+  Future<WorkItem?> addInboxItem({
+    required String inboxItemId,
+    required String profileId,
+    required String? forAgentId,
+    required String name,
+  }) async {
+    if ((await openInboxItems())[inboxItemId] case (owner: _, :final item)?) return item;
+    final agent = forAgentId == null ? null : await _agents.agentById(agentId: forAgentId);
+    final owner = agent?.profileId == profileId ? agent : await _agents.orchestratorOf(profileId: profileId);
+    if (owner == null) return null;
+    final line = name.replaceAll(RegExp(r"\s+"), " ").trim();
+    final unframed = containsSessionNoticeMarker(text: line) ? line.replaceAll("[", "(").replaceAll("]", ")") : line;
+    return await add(
+      owner: owner,
+      draft: WorkItemDraft(
+        name: unframed.length <= maxNameLength ? unframed : "${unframed.substring(0, maxNameLength - 1)}…",
+        summary: null,
+        details: null,
+        subtasks: const [],
+        dutyId: null,
+        inboxItemId: inboxItemId,
+      ),
+    );
+  }
+
+  /// Every unfinished item about a question page or To-do the user acted on,
+  /// with its owner, by the id of that page or To-do.
+  Future<Map<String, ({SesoriAgent owner, WorkItem item})>> openInboxItems() async => {
+    for (final (:sessionId, :item) in await _work.openInboxItems())
+      if ((item.inboxItemId, await _agents.agentForSession(sessionId: sessionId)) case (final id?, final owner?))
+        id: (owner: owner, item: item),
+  };
+
+  /// Moves the unfinished items about the user's answers from the list of
+  /// [from], which is leaving the profile, to that profile's orchestrator,
+  /// with the waits on them. Without one they go, which ends those waits, and
+  /// the inbox adds them again once there is one. Runs in the caller's
+  /// transaction; returns the members to tell once it commits.
+  Future<List<SesoriAgent>> handInboxItemsToOrchestrator({required SesoriAgent from}) async {
+    final orchestrator = await _agents.orchestratorOf(profileId: from.profileId);
+    final toTell = <SesoriAgent>[];
+    for (final item in await openItemsOf(member: from)) {
+      if (item.inboxItemId == null) continue;
+      await _work.delete(sessionId: from.sessionId, itemId: item.id);
+      if (orchestrator == null) {
+        toTell.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: from.id, itemId: item.id),
+            outcome: WorkLinkOutcome.deleted,
+            detail: null,
+          ),
+        );
+        continue;
+      }
+      await _save(owner: orchestrator, item: item);
+      await _moveWaits(
+        moved: (link) => switch (link) {
+          WorkLinkWorkItem(:final agentId, :final itemId, :final itemName, :final resolution)
+              when agentId == from.id && itemId == item.id =>
+            WorkLinkWorkItem(agentId: orchestrator.id, itemId: itemId, itemName: itemName, resolution: resolution),
+          WorkLinkPullRequest() ||
+          WorkLinkWorkItem() ||
+          WorkLinkTodo() ||
+          WorkLinkQuestionPage() ||
+          WorkLinkTime() => link,
+        },
+        exceptSessionId: null,
+      );
+      await _work.addChange(
+        sessionId: orchestrator.sessionId,
+        itemId: item.id,
+        itemName: item.name,
+        text: "took over “${item.name}” from ${from.name}",
+        waitEnded: false,
+        now: _now(),
+      );
+      toTell.add(orchestrator);
+    }
+    return toTell;
+  }
+
+  static WorkBlock _movedBlock({required WorkBlock block, required WorkLink Function(WorkLink link) moved}) =>
+      switch (block.until) {
+        WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
+        WorkUnblockSesoriDecides() => block,
+      };
+
+  /// Applies [moved] to every wait of every blocked item, in every profile,
+  /// but for the list of [exceptSessionId].
+  Future<void> _moveWaits({
+    required WorkLink Function(WorkLink link) moved,
+    required String? exceptSessionId,
+  }) async {
+    for (final blocked in await _work.blockedItems()) {
+      if (blocked.sessionId == exceptSessionId) continue;
+      if (blocked.item.state case WorkItemBlocked(:final block)) {
+        final kept = _movedBlock(block: block, moved: moved);
+        if (kept == block) continue;
+        await _work.put(
+          sessionId: blocked.sessionId,
+          item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
+        );
+      }
+    }
   }
 
   /// The item the duty [dutyId] added to [owner]'s list that is not
@@ -439,48 +562,61 @@ class WorkListService({
     return (owner: target.owner, item: item);
   }
 
-  /// Completes the item with an optional [note] on the outcome. An item
-  /// already completed keeps its first completion.
-  Future<({SesoriAgent owner, WorkItem item})> completeItem({
+  /// Completes the items [itemIds], all or none, with an optional [note] on
+  /// the outcome. An item already completed keeps its first completion. An
+  /// item about the user's answer on a question page or To-do needs the note,
+  /// and settles that page or To-do with it in the same transaction.
+  Future<({SesoriAgent owner, List<WorkItem> items})> completeItems({
     required SesoriToolCaller caller,
     required String? agentId,
-    required String itemId,
+    required List<String> itemIds,
     required String? note,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
     final checkedNote = _optional(text: note, max: maxNoteLength, refusal: WorkListRefusal.noteTooLong);
     final waiters = <SesoriAgent>[];
-    final item = await _edit(
+    var settledInbox = false;
+    Future<_WorkEdit> complete({required String itemId}) async {
+      final current = await _item(owner: target.owner, itemId: itemId);
+      if (current.isCompleted) return (item: current, change: null);
+      if (current.inboxItemId case final inboxItemId?) {
+        if (checkedNote == null) throw const WorkListRefusedException(reason: WorkListRefusal.inboxResultMissing);
+        // Its id is one of either, so the other finds nothing.
+        await _pages.settleHandedOver(id: inboxItemId, result: checkedNote);
+        await _todos.settleHandedOver(id: inboxItemId, result: checkedNote);
+        settledInbox = true;
+      }
+      // Sesori completing an agent's item decides for it, read or not.
+      if (current.hasUnreadOutput && target.owner.id == target.editor.id) {
+        throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
+      }
+      final item = await _save(
+        owner: target.owner,
+        item: current.copyWith(
+          state: WorkItemState.completed(
+            completion: WorkCompletion(completedAt: _now(), note: checkedNote),
+          ),
+        ),
+      );
+      await _forgetDutyChanges(owner: target.owner, item: item);
+      // In the same transaction, so a wait never outlives what it waits on.
+      waiters.addAll(
+        await _resolveLinks(
+          target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
+          outcome: WorkLinkOutcome.completed,
+          detail: null,
+        ),
+      );
+      return (item: item, change: "completed “${item.name}”");
+    }
+
+    final items = await _editAll(
       target: target,
-      edit: () async {
-        final current = await _item(owner: target.owner, itemId: itemId);
-        if (current.isCompleted) return (item: current, change: null);
-        // Sesori completing an agent's item decides for it, read or not.
-        if (current.hasUnreadOutput && target.owner.id == target.editor.id) {
-          throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
-        }
-        final item = await _save(
-          owner: target.owner,
-          item: current.copyWith(
-            state: WorkItemState.completed(
-              completion: WorkCompletion(completedAt: _now(), note: checkedNote),
-            ),
-          ),
-        );
-        await _forgetDutyChanges(owner: target.owner, item: item);
-        // In the same transaction, so a wait never outlives what it waits on.
-        waiters.addAll(
-          await _resolveLinks(
-            target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
-            outcome: WorkLinkOutcome.completed,
-            detail: null,
-          ),
-        );
-        return (item: item, change: "completed “${item.name}”");
-      },
+      edit: () async => [for (final itemId in itemIds) await complete(itemId: itemId)],
     );
+    if (settledInbox) _inboxSettlements.add(target.owner.profileId);
     _deliverAll(owners: waiters);
-    return (owner: target.owner, item: item);
+    return (owner: target.owner, items: items);
   }
 
   /// Removes the item; returns it as it was.
@@ -495,6 +631,9 @@ class WorkListService({
       target: target,
       edit: () async {
         final item = await _item(owner: target.owner, itemId: itemId);
+        if (item.inboxItemId != null && !item.isCompleted) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.inboxItemKept);
+        }
         await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
         await _forgetDutyChanges(owner: target.owner, item: item);
         waiters.addAll(
@@ -995,18 +1134,28 @@ class WorkListService({
   /// tells nothing.
   Future<WorkItem> _edit({
     required ({SesoriAgent owner, SesoriAgent editor}) target,
-    required Future<({WorkItem item, String? change})> Function() edit,
+    required Future<_WorkEdit> Function() edit,
+  }) async {
+    final [item] = await _editAll(target: target, edit: () async => [await edit()]);
+    return item;
+  }
+
+  /// [_edit] for several items in one transaction.
+  Future<List<WorkItem>> _editAll({
+    required ({SesoriAgent owner, SesoriAgent editor}) target,
+    required Future<List<_WorkEdit>> Function() edit,
   }) async {
     final told = target.owner.id != target.editor.id;
     final edited = await _work.transaction(
       action: () async {
         final edited = await edit();
-        if (edited.change case final text? when told) {
+        for (final (:item, :change) in edited) {
+          if (change == null || !told) continue;
           await _work.addChange(
             sessionId: target.owner.sessionId,
-            itemId: edited.item.id,
-            itemName: edited.item.name,
-            text: text,
+            itemId: item.id,
+            itemName: item.name,
+            text: change,
             waitEnded: false,
             now: _now(),
           );
@@ -1015,8 +1164,8 @@ class WorkListService({
       },
     );
     // The notice may wait for the agent's turn to end; the tool call does not.
-    if (told && edited.change != null) unawaited(_deliver(agent: target.owner));
-    return edited.item;
+    if (told && edited.any((entry) => entry.change != null)) unawaited(_deliver(agent: target.owner));
+    return [for (final (:item, change: _) in edited) item];
   }
 
   /// Sends one notice with every change to [agent]'s list it has not been
@@ -1081,7 +1230,7 @@ class WorkListService({
       ].join("\n"),
       guidance: switch (agent.role) {
         SesoriAgentRole.orchestrator =>
-          "Your duties, or waits that ended or changed, made the changes above to your work list (items: $ids). "
+          "Your duties, an agent that left your profile, or waits that ended or changed, made the changes above to your work list (items: $ids). "
               "$waits$read",
         SesoriAgentRole.agent =>
           "Sesori, your orchestrator, one of your duties, or a wait that ended made the changes above to your work "

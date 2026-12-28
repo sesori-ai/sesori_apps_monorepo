@@ -1518,7 +1518,7 @@ void main() {
 
     test("tells nothing once the item is completed or deleted", () async {
       final completed = await fireRefused();
-      await workList.completeItem(caller: _seoCaller, agentId: null, itemId: completed.id, note: null);
+      await workList.completeItems(caller: _seoCaller, agentId: null, itemIds: [completed.id], note: null);
       await runDueAt(at: DateTime.utc(2026, 12, 9, 7, 0, 5));
       final deleted = (await workList.openItemsOf(member: seo)).single;
       await workList.deleteItem(caller: _seoCaller, agentId: null, itemId: deleted.id);

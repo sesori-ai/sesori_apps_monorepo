@@ -264,4 +264,21 @@ class SesoriQuestionPageDao({required AppDatabase database})
 
   static Expression<bool> _unnotified({required $SesoriQuestionPagesTableTable row}) =>
       row.status.equalsValue(SesoriQuestionPageStatus.pending).not() & row.notifiedAt.isNull();
+
+  /// Every page handed over and not settled by its owner yet.
+  Future<List<SesoriQuestionPageDto>> listHandedOver() =>
+      (select(sesoriQuestionPagesTable)..where((row) => row.handedOverAt.isNotNull())).get();
+
+  Future<void> setHandedOver({required String id, required int handedOverAt}) async {
+    final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.equals(id));
+    await statement.write(SesoriQuestionPagesTableCompanion(handedOverAt: Value(handedOverAt)));
+  }
+
+  /// Stores [result] on the page [id] while it is handed over, which ends
+  /// that.
+  Future<void> settleHandedOver({required String id, required String result}) async {
+    final statement = update(sesoriQuestionPagesTable)
+      ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
+    await statement.write(SesoriQuestionPagesTableCompanion(handedOverAt: const Value(null), result: Value(result)));
+  }
 }

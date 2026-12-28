@@ -151,6 +151,15 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// card in the chat's opening. Null for every other page; older bridges
     /// never send it.
     @JsonKey(unknownEnumValue: SesoriOpeningPage.unknown) required SesoriOpeningPage? opening,
+
+    /// When the user's answer went to Sesori or the agent the page is for, in UTC
+    /// milliseconds, while they have not settled it yet; null otherwise.
+    // COMPATIBILITY 2026-12-28 (v2.0.2): older bridges omit it and [result], which reads as null; apps then
+    // show a settled item without either. Remove this note once no supported bridge predates them.
+    required int? handedOverAt,
+
+    /// The line on what they did about the answer; null until they settled it.
+    required String? result,
   }) = _SesoriInboxPage;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
@@ -235,6 +244,15 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     /// When a snoozed To-do comes back unread, in UTC milliseconds; null when
     /// it is not snoozed.
     required int? snoozedUntil,
+
+    /// When the user's answer went to Sesori or the agent the To-do is for, in UTC
+    /// milliseconds, while they have not settled it yet; null otherwise.
+    // COMPATIBILITY 2026-12-28 (v2.0.2): older bridges omit it and [result], which reads as null; apps then
+    // show a settled item without either. Remove this note once no supported bridge predates them.
+    required int? handedOverAt,
+
+    /// The line on what they did about the answer; null until they settled it.
+    required String? result,
 
     /// What the To-do asks of the user besides Done or Can't do. On the wire an
     /// ordinary To-do has none of the kind keys, an MCP sign-in has

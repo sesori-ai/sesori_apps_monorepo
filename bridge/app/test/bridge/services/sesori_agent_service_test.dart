@@ -1413,7 +1413,14 @@ void main() {
       await work.addItem(
         caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
         agentId: agent.id,
-        draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+        draft: const WorkItemDraft(
+          name: "Ship the fix",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
       await db.customStatement(
         "INSERT INTO session_wake_ups (id, session_id, label, prompt, schedule_json, next_due_at, created_at) "
@@ -1833,7 +1840,14 @@ void main() {
       await work.addItem(
         caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
         agentId: agent.id,
-        draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+        draft: const WorkItemDraft(
+          name: "Ship the fix",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
       await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agent.id});
       await pumpEventQueue();
@@ -2473,7 +2487,14 @@ void main() {
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Ship the fix",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     await pumpEventQueue();
     // Only the opening notice reached it.
@@ -2666,6 +2687,7 @@ void main() {
         details: null,
         subtasks: ["One", "Two"],
         dutyId: null,
+        inboxItemId: null,
       ),
     );
     final item = (await work.openItemsOf(member: seo)).single;
@@ -2720,7 +2742,14 @@ void main() {
     final added = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Publish the post",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     final blocked = await work.blockItem(
       caller: sesori,
@@ -2750,7 +2779,14 @@ void main() {
     Future<WorkItem> add({required SesoriAgent owner, required String name}) async => (await work.addItem(
       caller: sesori,
       agentId: owner.id,
-      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
+      draft: WorkItemDraft(
+        name: name,
+        summary: null,
+        details: null,
+        subtasks: const [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     )).item;
     final draft = await add(owner: seo, name: "Draft the post");
     final publish = await add(owner: seo, name: "Publish the post");
@@ -2774,7 +2810,7 @@ void main() {
     Future<WorkItem> copy({required String name}) async =>
         (await work.openItemsOf(member: docs)).firstWhere((item) => item.name == name);
     final draftCopy = await copy(name: "Draft the post");
-    await work.completeItem(caller: sesori, agentId: docs.id, itemId: draftCopy.id, note: null);
+    await work.completeItems(caller: sesori, agentId: docs.id, itemIds: [draftCopy.id], note: null);
 
     expect((await copy(name: "Publish the post")).state, isA<WorkItemOpen>());
     expect((await work.openItemsOf(member: ops)).single.state, isA<WorkItemOpen>());
@@ -2959,6 +2995,77 @@ void main() {
     expect(agents.isRetiredPivotSession(sessionId: seo.sessionId), isFalse);
   });
 
+  for (final (tool, extra) in [
+    ("retire_agent", (String into) => const <String, Object?>{}),
+    ("merge_agent", (String into) => {"into_agent_id": into}),
+  ]) {
+    test("$tool hands the items about the user's answers to Sesori, and the rest as before", () async {
+      const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+      final seo = await createAgent(name: "SEO");
+      final docs = await createAgent(name: "Docs");
+      final answered = await work.addInboxItem(
+        inboxItemId: "page-1",
+        profileId: profileA,
+        forAgentId: seo.id,
+        name: "The user answered “Launch”",
+      );
+      if (answered == null) fail("No item for the answer");
+      final publish = await work.addItem(
+        caller: sesori,
+        agentId: seo.id,
+        draft: const WorkItemDraft(
+          name: "Publish",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+      final announce = await work.addItem(
+        caller: sesori,
+        agentId: docs.id,
+        draft: const WorkItemDraft(
+          name: "Announce",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+      for (final (owner, item) in [(seo, publish.item), (docs, announce.item)]) {
+        await work.blockItem(
+          caller: sesori,
+          agentId: owner.id,
+          itemId: item.id,
+          reason: "After the answer",
+          waitingOn: [WorkLinkRequestWorkItem(agentId: seo.id, itemId: answered.id)],
+        );
+      }
+      notices.delivered.clear();
+
+      await succeeded(tool: tool, sessionId: "orchestrator-a", arguments: {"agent_id": seo.id, ...extra(docs.id)});
+      await pumpEventQueue();
+
+      final orchestrator = await agents.orchestratorOf(profileId: profileA) ?? fail("No Sesori");
+      expect((await work.openItemsOf(member: orchestrator)).single.id, answered.id);
+      expect((await work.openItemsOf(member: seo)).map((item) => item.name), ["Publish"]);
+      expect(
+        (await work.openItemsOf(member: docs)).map((item) => item.name),
+        tool == "merge_agent" ? ["Announce", "Publish"] : ["Announce"],
+      );
+      // What waits on the answer waits on until Sesori settles it, a merged item too.
+      expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemBlocked>()));
+      expect(
+        notices.delivered.where((sent) => sent.sessionId == "orchestrator-a").map((sent) => sent.notice.summary),
+        contains(contains("took over “The user answered “Launch”” from SEO")),
+      );
+      await work.completeItems(caller: sesori, agentId: null, itemIds: [answered.id], note: "Launched");
+      expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemOpen>()));
+    });
+  }
+
   test("retire_agent takes an agent off the roster, hands its duties back and keeps its history", () async {
     final seo = await createAgent(name: "SEO");
     final duty = await duties.create(
@@ -2981,7 +3088,14 @@ void main() {
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Ship the fix",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     final item = (await work.openItemsOf(member: seo)).single;
 
@@ -3258,6 +3372,7 @@ void main() {
         details: null,
         subtasks: ["Test", "Merge"],
         dutyId: null,
+        inboxItemId: null,
       ),
     );
     await work.completeSubtask(
@@ -3271,7 +3386,14 @@ void main() {
     final audit = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Audit links",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     await work.blockItem(
       caller: sesori,
@@ -3283,13 +3405,27 @@ void main() {
     final done = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Old step",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
-    await work.completeItem(caller: sesori, agentId: seo.id, itemId: done.item.id, note: null);
+    await work.completeItems(caller: sesori, agentId: seo.id, itemIds: [done.item.id], note: null);
     await work.addItem(
       caller: sesori,
       agentId: null,
-      draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Plan the week",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
 
     expect(
@@ -4080,6 +4216,37 @@ void main() {
       );
       expect(bySession[seo.sessionId]?.guidance, contains("Call get_brief"));
       expect(await pages.pending(profileId: profileA, query: null), isEmpty);
+    });
+
+    test("an item about the user's answer stays with the old profile's Sesori when its agent moves", () async {
+      final seo = await createAgent(name: "SEO");
+      final answered = await work.addInboxItem(
+        inboxItemId: "page-1",
+        profileId: profileA,
+        forAgentId: seo.id,
+        name: "The user answered “Launch”",
+      );
+      await decide(
+        page: await requestMove(agent: seo),
+        option: QuestionPageActionOption.approve,
+      );
+
+      final (:owner, :item) = (await work.openInboxItems())["page-1"] ?? fail("The item is gone");
+      expect((owner.sessionId, item.id), ("orchestrator-a", answered?.id));
+      expect(await work.openItemsOf(member: seo), isEmpty);
+    });
+
+    test("a move that cannot be stored leaves the item with its agent", () async {
+      final seo = await createAgent(name: "SEO");
+      await work.addInboxItem(inboxItemId: "page-1", profileId: profileA, forAgentId: seo.id, name: "Answered");
+      final page = await requestMove(agent: seo);
+      await db.customStatement(
+        "CREATE TRIGGER no_items BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
+      );
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+      expect((await work.openInboxItems())["page-1"]?.owner.id, seo.id);
     });
 
     test("an approval whose re-check fails moves nothing and tells Sesori why", () async {

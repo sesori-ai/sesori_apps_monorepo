@@ -83,16 +83,31 @@ _UpdateWorkItemArguments _$UpdateWorkItemArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'agentId': 'agent_id', 'itemId': 'item_id'});
 
-_CompleteWorkItemArguments _$CompleteWorkItemArgumentsFromJson(Map json) =>
-    $checkedCreate('_CompleteWorkItemArguments', json, ($checkedConvert) {
-      $checkKeys(json, allowedKeys: const ['agent_id', 'item_id', 'note']);
-      final val = _CompleteWorkItemArguments(
-        agentId: $checkedConvert('agent_id', (v) => v as String?),
-        itemId: $checkedConvert('item_id', (v) => v as String),
-        note: $checkedConvert('note', (v) => v as String?),
-      );
-      return val;
-    }, fieldKeyMap: const {'agentId': 'agent_id', 'itemId': 'item_id'});
+_CompleteWorkItemArguments _$CompleteWorkItemArgumentsFromJson(Map json) => $checkedCreate(
+  '_CompleteWorkItemArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const ['agent_id', 'item_id', 'item_ids', 'note'],
+    );
+    final val = _CompleteWorkItemArguments(
+      agentId: $checkedConvert('agent_id', (v) => v as String?),
+      itemId: $checkedConvert('item_id', (v) => v as String?),
+      itemIds: $checkedConvert(
+        'item_ids',
+        (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
+      ),
+      note: $checkedConvert('note', (v) => v as String?),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'agentId': 'agent_id',
+    'itemId': 'item_id',
+    'itemIds': 'item_ids',
+  },
+);
 
 _AddSubtaskArguments _$AddSubtaskArgumentsFromJson(Map json) =>
     $checkedCreate('_AddSubtaskArguments', json, ($checkedConvert) {

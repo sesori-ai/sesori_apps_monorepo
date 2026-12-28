@@ -66,6 +66,8 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       readAt: null,
       lastReadAt: null,
       snoozedUntil: null,
+      handedOverAt: null,
+      result: null,
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -345,6 +347,19 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// [details] with [text] after it, separated by a blank line.
   static String _appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
 
+  /// Marks the settled To-do [id] as handed to its owner, who has to settle
+  /// it with [settleHandedOver].
+  Future<void> handOver({required String id}) =>
+      _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
+
+  /// Every To-do its owner has not settled yet, in every profile.
+  Future<List<Todo>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
+
+  /// The owner of the To-do [id] settled it with [result], what was done about
+  /// the user's answer. Does nothing when it is not handed over.
+  Future<void> settleHandedOver({required String id, required String result}) =>
+      _dao.settleHandedOver(id: id, result: result);
+
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(
       id: row.id,
@@ -409,6 +424,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         final snoozedUntil? => _time(snoozedUntil),
         null => null,
       },
+      handedOverAt: switch (row.handedOverAt) {
+        final handedOverAt? => _time(handedOverAt),
+        null => null,
+      },
+      result: row.result,
     );
   }
 

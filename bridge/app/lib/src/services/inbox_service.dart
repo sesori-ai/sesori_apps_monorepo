@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -230,8 +231,13 @@ class InboxService({
   final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
   /// The counts of a profile whenever an item is filed, settled, changed,
-  /// read, marked unread, snoozed or back from a snooze.
-  Stream<InboxCounts> get countChanges => _countChanges.stream;
+  /// read, marked unread, snoozed or back from a snooze, and whenever the
+  /// owner of the user's answer settles it, which changes no count but has
+  /// open inboxes reload.
+  Stream<InboxCounts> get countChanges => Rx.merge([
+    _countChanges.stream,
+    _work.inboxSettlements.asyncMap((profileId) => _counts(profileId: profileId)).whereType<InboxCounts>(),
+  ]);
 
   /// Every item as it is filed, at any priority.
   Stream<InboxItemPush> get filedItems => _filedItems.stream;
@@ -1018,9 +1024,11 @@ class InboxService({
     }
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final QuestionPage? answered;
+    final ({QuestionPage page, WorkItem? workItem})? answered;
     try {
-      answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note);
+      answered = await _handOverPage(
+        settle: () => _pages.answer(id: pageId, revision: revision, answers: kept, note: note),
+      );
     } on Object {
       await _secrets.discard(answers: kept);
       rethrow;
@@ -1033,9 +1041,9 @@ class InboxService({
       };
     }
     Log.i("Question page $pageId was answered");
-    await _emitCounts(profileId: answered.profileId);
-    await _pageResolved(page: answered);
-    _settled(page: answered);
+    await _emitCounts(profileId: answered.page.profileId);
+    await _pageResolved(page: answered.page, workItem: answered.workItem);
+    _settled(page: answered.page);
     return const PageSubmitAccepted();
   }
 
@@ -1050,12 +1058,14 @@ class InboxService({
       throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
     }
     if (await _pages.find(id: pageId) == null) return null;
-    final rejected = await _pages.reject(id: pageId, note: checkedNote);
+    final rejected = await _handOverPage(
+      settle: () => _pages.reject(id: pageId, note: checkedNote),
+    );
     if (rejected == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was rejected");
-    await _emitCounts(profileId: rejected.profileId);
-    await _pageResolved(page: rejected);
-    _settled(page: rejected);
+    await _emitCounts(profileId: rejected.page.profileId);
+    await _pageResolved(page: rejected.page, workItem: rejected.workItem);
+    _settled(page: rejected.page);
     return const PageSubmitAccepted();
   }
 
@@ -1064,7 +1074,16 @@ class InboxService({
   /// none; a rejection without one keeps an empty note. Null when there is no
   /// such To-do. Settling a notification tells no one: dismissing it is not
   /// news to its sender.
-  Future<TodoSettleResult?> settleTodo({required String todoId, required TodoOutcome outcome}) async {
+  Future<TodoSettleResult?> settleTodo({required String todoId, required TodoOutcome outcome}) =>
+      _settleTodo(todoId: todoId, outcome: outcome, byUser: true);
+
+  /// [settleTodo], with [byUser] false when the bridge settles it because what
+  /// it asked for happened: that hands nothing to its owner.
+  Future<TodoSettleResult?> _settleTodo({
+    required String todoId,
+    required TodoOutcome outcome,
+    required bool byUser,
+  }) async {
     final trimmed = switch (outcome) {
       TodoOutcomeDone(:final note) => switch (note?.trim()) {
         final note? when note.isNotEmpty => TodoOutcomeDone(note: note),
@@ -1084,7 +1103,14 @@ class InboxService({
     // there from approving or denying a run it never showed. Retire once
     // every supported app answers approvals through `/todo/approval`.
     if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
-    final settled = await _todos.settle(id: todoId, outcome: trimmed);
+    final (settled, workItem) = await _agents.transaction(
+      action: () async {
+        final settled = await _todos.settle(id: todoId, outcome: trimmed);
+        if (settled == null || !byUser || !_hasOwner(kind: settled.kind)) return (settled, null);
+        await _todos.handOver(id: settled.id);
+        return (settled, await _addTodoItem(todo: settled));
+      },
+    );
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
@@ -1097,7 +1123,7 @@ class InboxService({
       id: todoId,
       profileId: settled.profileId,
       forAgentId: settled.forAgentId,
-      text: _answerNotices.todoRelay(todo: settled),
+      text: _answerNotices.todoRelay(todo: settled, workItemId: workItem?.id),
     );
     await _resolveTodoLinks(todo: settled);
     unawaited(deliverAnswers(profileId: settled.profileId));
@@ -1122,11 +1148,66 @@ class InboxService({
         McpProjectScope() => false,
       };
       if (!covered) continue;
-      await settleTodo(
+      await _settleTodo(
         todoId: todo.id,
         outcome: const TodoOutcomeDone(note: mcpSignedInNote),
+        byUser: false,
       );
     }
+  }
+
+  /// Runs [settle], which stores what the user decided on a page, and hands
+  /// the page it returns to its owner as a work item, both or neither. The
+  /// bridge itself runs an action page's action, so nobody owns one.
+  Future<({QuestionPage page, WorkItem? workItem})?> _handOverPage({
+    required Future<QuestionPage?> Function() settle,
+  }) => _agents.transaction(
+    action: () async {
+      final page = await settle();
+      if (page == null) return null;
+      if (page.action != null) return (page: page, workItem: null);
+      await _pages.handOver(id: page.page.id);
+      return (page: page, workItem: await _addPageItem(page: page));
+    },
+  );
+
+  /// Whether what the user did with a To-do of [kind] needs its owner to act:
+  /// the bridge itself carries out the rest.
+  static bool _hasOwner({required TodoKind kind}) => switch (kind) {
+    TodoOrdinary() || TodoMcpSignIn() => true,
+    TodoIssueReport() || TodoNotification() || TodoApproval() => false,
+  };
+
+  /// Null when nobody can own [page] yet, or it is not settled by the user.
+  Future<WorkItem?> _addPageItem({required QuestionPage page}) async {
+    final outcome = switch (page.state) {
+      QuestionPageAnswered() => "The user answered",
+      QuestionPageRejected() => "The user rejected",
+      QuestionPagePending() || QuestionPageWithdrawn() => null,
+    };
+    if (outcome == null) return null;
+    return await _work.addInboxItem(
+      inboxItemId: page.page.id,
+      profileId: page.profileId,
+      forAgentId: page.forAgentId,
+      name: "$outcome “${page.page.title}”",
+    );
+  }
+
+  /// As [_addPageItem], for [todo].
+  Future<WorkItem?> _addTodoItem({required Todo todo}) async {
+    final outcome = switch (todo.state) {
+      TodoDone() => "The user did",
+      TodoCantDo() => "The user rejected",
+      TodoOpen() || TodoWithdrawn() => null,
+    };
+    if (outcome == null) return null;
+    return await _work.addInboxItem(
+      inboxItemId: todo.id,
+      profileId: todo.profileId,
+      forAgentId: todo.forAgentId,
+      name: "$outcome “${todo.title}”",
+    );
   }
 
   /// The user sent the open To-do [todoId] back to Sesori to refine, with
@@ -1256,6 +1337,7 @@ class InboxService({
             relayed: await _relays.relayed(
               ids: [for (final page in pages) page.page.id, for (final todo in todos) todo.id],
             ),
+            workItems: await _work.openInboxItems(),
           );
         },
         onSent: () async {
@@ -1272,7 +1354,8 @@ class InboxService({
   }
 
   /// Delivers the answers that waited across a restart, in every profile,
-  /// decides again each action page no one claimed, and ends the waits on
+  /// after adding the work item of each answer nobody could own when the user
+  /// gave it. Decides again each action page no one claimed, and ends the waits on
   /// pages and To-dos the user settled before a restart cut the settle short.
   /// Completes once each delivery ends; never throws.
   Future<void> resumePending() async {
@@ -1287,6 +1370,16 @@ class InboxService({
             break;
         }
       }
+      await _agents.transaction(
+        action: () async {
+          for (final page in await _pages.handedOver()) {
+            await _addPageItem(page: page);
+          }
+          for (final todo in await _todos.handedOver()) {
+            await _addTodoItem(todo: todo);
+          }
+        },
+      );
       final (pageProfiles, todoProfiles, questionProfiles) = await (
         _pages.profileIdsWithUnnotified(),
         _todos.profileIdsWithUnnotified(),
@@ -1317,13 +1410,13 @@ class InboxService({
   /// Sends [page]'s answer to the agent it was filed for, then ends the
   /// waits on it. The bridge runs an action page's action and tells whom it
   /// concerns, so an action page relays nothing.
-  Future<void> _pageResolved({required QuestionPage page}) async {
+  Future<void> _pageResolved({required QuestionPage page, required WorkItem? workItem}) async {
     if (page.action == null) {
       await _relay(
         id: page.page.id,
         profileId: page.profileId,
         forAgentId: page.forAgentId,
-        text: _answerNotices.pageRelay(page: page),
+        text: _answerNotices.pageRelay(page: page, workItemId: workItem?.id),
       );
     }
     await _resolvePageLinks(page: page);
@@ -1449,6 +1542,12 @@ class InboxService({
   /// Sends [profileId]'s new counts. Never throws: it runs after a change
   /// already took effect, which a failed refresh must not undo or hide.
   Future<void> _emitCounts({required String profileId}) async {
+    final counts = await _counts(profileId: profileId);
+    if (counts != null && !_countChanges.isClosed) _countChanges.add(counts);
+  }
+
+  /// [profileId]'s counts now, or null when reading them failed. Never throws.
+  Future<InboxCounts?> _counts({required String profileId}) async {
     final int questions;
     final int todos;
     final int unreadPages;
@@ -1462,12 +1561,9 @@ class InboxService({
       ).wait;
     } on Object catch (error, stackTrace) {
       Log.w("Refreshing the inbox counts of profile $profileId failed", error, stackTrace);
-      return;
+      return null;
     }
-    if (_countChanges.isClosed) return;
-    _countChanges.add(
-      InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unreadPages + unreadTodos),
-    );
+    return InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unreadPages + unreadTodos);
   }
 
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {

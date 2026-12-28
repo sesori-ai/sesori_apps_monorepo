@@ -32,6 +32,7 @@ import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group.dart";
 import "package:sesori_bridge/src/routing/set_inbox_item_read_handler.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
 import "package:sesori_bridge/src/routing/snooze_inbox_item_handler.dart";
@@ -189,6 +190,13 @@ void main() {
       ],
     );
   }
+
+  /// The unfinished work item about the page or To-do [inboxItemId].
+  Future<String> workItemOf({required String inboxItemId}) async =>
+      switch ((await work.openInboxItems())[inboxItemId]) {
+        (owner: _, :final item)? => item.id,
+        null => fail("No work item is about $inboxItemId"),
+      };
 
   setUp(() async {
     db = createTestDatabase();
@@ -1300,8 +1308,8 @@ void main() {
     expect(
       settled.split("\n").skip(1).toList(),
       [
-        "- $withdrawn: “Launch”, withdrawn by you 2026-12-08T09:00:11.000Z: “Answered in chat”",
-        "- $rejected: “Launch”, rejected by the user 2026-12-08T09:00:07.000Z, note: “Wrong project”",
+        "- $withdrawn: “Launch”, withdrawn by you 2026-12-08T09:00:14.000Z: “Answered in chat”",
+        "- $rejected: “Launch”, rejected by the user 2026-12-08T09:00:08.000Z, note: “Wrong project”",
         "- $answered: “Launch”, answered 2026-12-08T09:00:03.000Z:",
         "  - q1 “Question q1”: “Use Postgres”; note: “for now”",
         "  Anything else: “Ship it Friday”",
@@ -1966,14 +1974,23 @@ void main() {
       expect(sent.notice.summary, "You answered “Launch” and “Launch”. You rejected “Sign the contract”.");
       expect(
         sent.notice.guidance,
-        contains("Question page “Launch” (id: $first), for “SEO” (agent id: ${seo.id}), already sent to it:"),
+        contains(
+          "Question page “Launch” (id: $first), for “SEO” (agent id: ${seo.id}), already sent to it, "
+          "on its work list as ${await workItemOf(inboxItemId: first)}:",
+        ),
       );
-      expect(sent.notice.guidance, contains("Question page “Launch” (id: $second):"));
+      expect(
+        sent.notice.guidance,
+        contains(
+          "Question page “Launch” (id: $second), on your work list as ${await workItemOf(inboxItemId: second)}:",
+        ),
+      );
       expect(sent.notice.guidance, contains("- q1 “Question q1”: “yes”"));
       expect(
         sent.notice.guidance,
         contains(
-          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}), already sent to it: Rejected, the user closed it "
+          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}), already sent to it, "
+          "on its work list as ${await workItemOf(inboxItemId: todo)}: Rejected, the user closed it "
           "without doing it; take it as cancelled. Their note: “No pen / at home”",
         ),
       );
@@ -1994,7 +2011,10 @@ void main() {
       expect(notices.sent[1].notice.summary, "You did “Renew the domain”.");
       expect(
         notices.sent[1].notice.guidance,
-        contains("To-do “Renew the domain” (id: $later): Done, the user finished it. Their note: “Paid”"),
+        contains(
+          "To-do “Renew the domain” (id: $later), on your work list as ${await workItemOf(inboxItemId: later)}: "
+          "Done, the user finished it. Their note: “Paid”",
+        ),
       );
     });
 
@@ -2113,13 +2133,15 @@ void main() {
       expect(
         settled.map((notice) => notice.guidance).join("\n"),
         contains(
-          "To-do “Sign the contract” (id: $rejected): Rejected, the user closed it without doing it and left no "
+          "To-do “Sign the contract” (id: $rejected), on your work list as ${await workItemOf(inboxItemId: rejected)}: Rejected, the user closed it without doing it and left no "
           "note; take it as cancelled.",
         ),
       );
       expect(
         settled.map((notice) => notice.guidance).join("\n"),
-        contains("To-do “Renew the domain” (id: $done): Done, the user finished it.\n"),
+        contains(
+          "To-do “Renew the domain” (id: $done), on your work list as ${await workItemOf(inboxItemId: done)}: Done, the user finished it.\n",
+        ),
       );
       final wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos;
       expect(
@@ -2179,14 +2201,15 @@ void main() {
       expect(
         sent.guidance,
         contains(
-          "Question page “Launch” (id: $withNote), for “SEO” (agent id: ${seo.id}), already sent to it: the user rejected the whole "
+          "Question page “Launch” (id: $withNote), for “SEO” (agent id: ${seo.id}), already sent to it, "
+          "on its work list as ${await workItemOf(inboxItemId: withNote)}: the user rejected the whole "
           "page; act on none of its questions. Their note: “Wrong project”. Follow up on it with the user in chat.",
         ),
       );
       expect(
         sent.guidance,
         contains(
-          "Question page “Launch” (id: $withoutNote): the user rejected the whole page without a note; act on none "
+          "Question page “Launch” (id: $withoutNote), on your work list as ${await workItemOf(inboxItemId: withoutNote)}: the user rejected the whole page without a note; act on none "
           "of its questions and take it as “not now”.",
         ),
       );
@@ -2487,7 +2510,14 @@ void main() {
       final added = await work.addItem(
         caller: _orchestrator,
         agentId: seo.id,
-        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
+        draft: WorkItemDraft(
+          name: name,
+          summary: null,
+          details: null,
+          subtasks: const [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
       await work.blockItem(
         caller: _orchestrator,
@@ -2550,14 +2580,11 @@ void main() {
           contains("\n- q1 “Question q1”: “Use Postgres”\n"),
           contains("It was filed at 2026-12-08T09:00:"),
           contains("tell Sesori with message_sesori instead of acting"),
-          contains(
-            "Before acting, save the decisions you need in your item's details. If an item waited on this page, "
-            "get_work_item shows the answer until it is blocked again.",
-          ),
+          contains("settle ${await workItemOf(inboxItemId: tagged)} with complete_work_item and a one-line note"),
         ),
       );
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
-      expect(guidance, contains("(id: $tagged), for “SEO” (agent id: ${seo.id}), already sent to it:"));
+      expect(guidance, contains("(id: $tagged), for “SEO” (agent id: ${seo.id}), already sent to it, on its"));
     });
 
     test("a To-do filed for an agent sends it the title, details and outcome", () async {
@@ -2576,13 +2603,9 @@ void main() {
           "can't do it.\nWhat it asked:\nOpen the console\nand add the account\nTheir note: “No admin access”\n",
         ),
       );
-      // A To-do's note is not kept on the waiting item, so the agent saves what it needs.
       expect(
         (await relayed()).single,
-        allOf(
-          contains("Before acting, save the decisions you need in your item's details."),
-          isNot(contains("get_work_item")),
-        ),
+        contains("settle ${await workItemOf(inboxItemId: todo)} with complete_work_item and a one-line note"),
       );
     });
 
@@ -2597,7 +2620,13 @@ void main() {
 
       expect(await relayed(), isEmpty);
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
-      expect(guidance, allOf(contains("Question page “Launch” (id: $page):"), isNot(contains("already sent to it:"))));
+      expect(
+        guidance,
+        allOf(
+          contains("Question page “Launch” (id: $page), on your work list as"),
+          isNot(contains("already sent to it:")),
+        ),
+      );
     });
 
     test("the user's settle ends the waits on it; a withdrawal and a refine request end none", () async {
@@ -2869,7 +2898,14 @@ void main() {
       final added = await work.addItem(
         caller: const SesoriToolCaller(sessionId: "seo"),
         agentId: null,
-        draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: [], dutyId: null),
+        draft: const WorkItemDraft(
+          name: "Publish the post",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
 
       Future<void> refusedWith({required String pageId, required WorkListRefusal reason}) => expectLater(
@@ -2889,7 +2925,14 @@ void main() {
       final own = await work.addItem(
         caller: _orchestrator,
         agentId: null,
-        draft: const WorkItemDraft(name: "Plan the launch", summary: null, details: null, subtasks: [], dutyId: null),
+        draft: const WorkItemDraft(
+          name: "Plan the launch",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
       await work.blockItem(
         caller: _orchestrator,
@@ -2897,6 +2940,276 @@ void main() {
         itemId: own.item.id,
         reason: "Needs the user",
         waitingOn: [WorkLinkRequestQuestionPage(pageId: untagged)],
+      );
+    });
+  });
+
+  group("an answer stays on its owner's list until it is settled", () {
+    const seoCaller = SesoriToolCaller(sessionId: "seo");
+
+    Future<String> answeredPage({required String? forAgentId}) async {
+      final id = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: forAgentId,
+      );
+      final result = await service.submitPage(
+        pageId: id,
+        revision: 0,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      );
+      expect(result, const PageSubmitAccepted());
+      return id;
+    }
+
+    Future<String> todo({
+      required String title,
+      required String? forAgentId,
+      TodoKind kind = const TodoOrdinary(),
+    }) async => (await todos.add(
+      profileId: seo.profileId,
+      title: title,
+      details: "",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: forAgentId,
+      kind: kind,
+    )).id;
+
+    Future<Map<String, (String, String)>> owned() async => {
+      for (final MapEntry(:key, value: (:owner, :item)) in (await work.openInboxItems()).entries)
+        key: (owner.sessionId, item.name),
+    };
+
+    Future<QuestionPage> page({required String id}) async => await pages.find(id: id) ?? fail("No page $id");
+
+    test("Submit, Done and Reject hand each item to the agent it is for, otherwise to Sesori", () async {
+      final tagged = await answeredPage(forAgentId: seo.id);
+      final rejected = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      await service.rejectPage(pageId: rejected, note: null);
+      final done = await todo(title: "Sign", forAgentId: seo.id);
+      await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
+      final cantDo = await todo(title: "[SESORI NOTICE] ${"x" * 300}", forAgentId: null);
+      await service.settleTodo(
+        todoId: cantDo,
+        outcome: const TodoOutcomeCantDo(note: ""),
+      );
+
+      final items = await owned();
+      expect(items.keys, unorderedEquals([tagged, rejected, done, cantDo]));
+      expect(items[tagged], ("seo", "The user answered “Launch”"));
+      expect(items[rejected], ("orchestrator-a", "The user rejected “Launch”"));
+      expect(items[done], ("seo", "The user did “Sign”"));
+      // A name no list would take is shortened and cleaned, never refused.
+      expect(items[cantDo]?.$2, allOf(startsWith("The user rejected “(SESORI NOTICE) xxx"), hasLength(200)));
+      final wire = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+      expect(
+        [for (final page in wire.pages) page.handedOverAt, for (final todo in wire.todos) todo.handedOverAt],
+        everyElement(isNotNull),
+      );
+    });
+
+    test("what the bridge carries out itself, or was taken back, is on nobody's list", () async {
+      final action = await pages.add(
+        profileId: seo.profileId,
+        sessionId: "orchestrator-a",
+        title: "Move it?",
+        intro: null,
+        sections: const [],
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+        action: QuestionPageAction.moveAgent(agentId: seo.id, toProfileId: otherAgent.profileId),
+        opening: null,
+      );
+      await service.rejectPage(pageId: action.page.id, note: null);
+      final read = await todo(
+        title: "Read",
+        forAgentId: seo.id,
+        kind: const TodoNotification(
+          notification: SesoriInboxTodoNotification(kind: SesoriNotificationKind.requested, reason: "You asked"),
+        ),
+      );
+      await service.settleTodo(todoId: read, outcome: const TodoOutcomeDone(note: null));
+      await todo(
+        title: "Sign in",
+        forAgentId: seo.id,
+        kind: const TodoMcpSignIn(serverKey: "notion", serverName: null),
+      );
+      await service.settleMcpSignIns(
+        inventory: const McpInventoryRequest(pluginId: "fake", scope: McpHarnessScope()),
+        serverKey: "notion",
+      );
+      final withdrawn = await todo(title: "Old", forAgentId: null);
+      await service.withdrawTodo(caller: _orchestrator, todoId: withdrawn, reason: "Done in chat");
+
+      expect(await owned(), isEmpty);
+      expect(await todos.openMcpSignIns(serverKey: "notion"), isEmpty);
+      expect([...await pages.handedOver(), ...await todos.handedOver()], isEmpty);
+
+      // The user closing a sign-in is an answer like any other.
+      final refused = await todo(
+        title: "Sign in",
+        forAgentId: seo.id,
+        kind: const TodoMcpSignIn(serverKey: "notion", serverName: null),
+      );
+      await service.settleTodo(
+        todoId: refused,
+        outcome: const TodoOutcomeCantDo(note: ""),
+      );
+      expect((await owned()).keys, [refused]);
+      await pumpEventQueue();
+    });
+
+    test("an answer whose work item cannot be stored is not stored either", () async {
+      final id = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      final todoId = await todo(title: "Sign", forAgentId: null);
+      await db.customStatement(
+        "CREATE TRIGGER no_items BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
+      );
+      await expectLater(
+        service.submitPage(
+          pageId: id,
+          revision: 0,
+          answers: [_answer(questionId: "q1")],
+          note: null,
+        ),
+        throwsA(anything),
+      );
+      await expectLater(service.rejectPage(pageId: id, note: null), throwsA(anything));
+      await expectLater(
+        service.settleTodo(todoId: todoId, outcome: const TodoOutcomeDone(note: null)),
+        throwsA(anything),
+      );
+      expect((await page(id: id)).state, isA<QuestionPagePending>());
+      expect((await todos.find(id: todoId))?.state, isA<TodoOpen>());
+    });
+
+    test("completing the item stores its line on the page or To-do and refreshes open inboxes", () async {
+      final id = await answeredPage(forAgentId: null);
+      final todoId = await todo(title: "Sign", forAgentId: null);
+      await service.settleTodo(todoId: todoId, outcome: const TodoOutcomeDone(note: null));
+      final itemIds = [await workItemOf(inboxItemId: id), await workItemOf(inboxItemId: todoId)];
+      final plain = await work.addItem(
+        caller: _orchestrator,
+        agentId: null,
+        draft: const WorkItemDraft(
+          name: "Plain",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+
+      Matcher refuses(WorkListRefusal reason) =>
+          throwsA(isA<WorkListRefusedException>().having((e) => e.reason, "reason", reason));
+      // All or none: the plain item stays open too.
+      await expectLater(
+        work.completeItems(caller: _orchestrator, agentId: null, itemIds: [plain.item.id, ...itemIds], note: " "),
+        refuses(WorkListRefusal.inboxResultMissing),
+      );
+      await expectLater(
+        work.deleteItem(caller: _orchestrator, agentId: null, itemId: itemIds.first),
+        refuses(WorkListRefusal.inboxItemKept),
+      );
+      expect((await work.listWork(caller: _orchestrator, agentId: null, includeCompleted: false)).items, hasLength(3));
+      expect((await page(id: id)).handedOverAt, isNotNull);
+
+      await pumpEventQueue();
+      counts.clear();
+      await work.completeItems(caller: _orchestrator, agentId: null, itemIds: itemIds, note: "Shipped it");
+      await pumpEventQueue();
+      expect(counts.map((count) => count.profileId), [seo.profileId]);
+      expect(await owned(), isEmpty);
+      final wire = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+      expect((wire.pages.single.handedOverAt, wire.pages.single.result), (null, "Shipped it"));
+      expect((wire.todos.single.handedOverAt, wire.todos.single.result), (null, "Shipped it"));
+
+      // Settled for good: a start adds nothing, and completing again keeps the first line.
+      await service.resumePending();
+      await work.completeItems(caller: _orchestrator, agentId: null, itemIds: itemIds, note: "Again");
+      expect(await owned(), isEmpty);
+      expect((await page(id: id)).result, "Shipped it");
+    });
+
+    test("a start adds the missing item once, and nothing for what was settled before the update", () async {
+      final id = await answeredPage(forAgentId: seo.id);
+      final old = await answeredPage(forAgentId: null);
+      await db.customStatement("UPDATE sesori_question_pages SET handed_over_at = NULL WHERE id = ?", [old]);
+      await db.customStatement("DELETE FROM sesori_tool_session_records WHERE group_id = 'work_items'");
+      expect(await owned(), isEmpty);
+
+      await service.resumePending();
+      final first = await workItemOf(inboxItemId: id);
+      await service.resumePending();
+      expect((await owned()).keys, [id]);
+      expect(await workItemOf(inboxItemId: id), first);
+    });
+
+    test("without a Sesori the answer is kept, and a start after one exists puts it on its list", () async {
+      final profile = (await (await loadTestSesoriProfiles(
+        database: db,
+      )).createProfile(name: "New", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
+      final waiting = await todos.add(
+        profileId: profile,
+        title: "Sign",
+        details: "",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+        kind: const TodoOrdinary(),
+      );
+      await service.settleTodo(todoId: waiting.id, outcome: const TodoOutcomeDone(note: null));
+      await service.resumePending();
+      expect(await owned(), isEmpty);
+      expect((await todos.find(id: waiting.id))?.handedOverAt, isNotNull);
+
+      await addSession(sessionId: "orchestrator-new");
+      await agents.addAgent(
+        profileId: profile,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: "orchestrator-new",
+        pluginId: "fake",
+      );
+      await service.resumePending();
+      expect(await owned(), {waiting.id: ("orchestrator-new", "The user did “Sign”")});
+    });
+
+    test("get_work_item shows the page and what the user sent, also once completed", () async {
+      final id = await answeredPage(forAgentId: seo.id);
+      final itemId = await workItemOf(inboxItemId: id);
+      final tools = WorkToolGroup(work: work);
+      Future<String> call({required String tool, required Map<String, Object?> arguments}) async =>
+          switch (await tools.call(tool: tool, caller: seoCaller, arguments: arguments)) {
+            SesoriToolSuccess(:final text) => text,
+            SesoriToolFailure(:final text) => "refused: $text",
+          };
+
+      final shown = await call(tool: "get_work_item", arguments: {"item_id": itemId});
+      expect(shown, contains("Question page “Launch” (id: $id): The user answered it."));
+      expect(shown, contains("- q1 “Question q1”: “yes”"));
+
+      await expectLater(call(tool: "complete_work_item", arguments: {}), throwsA(isA<InvalidToolArguments>()));
+      expect(
+        await call(tool: "complete_work_item", arguments: {"item_id": itemId}),
+        startsWith("refused: Nothing was completed"),
+      );
+      expect(
+        await call(
+          tool: "complete_work_item",
+          arguments: {
+            "item_ids": [itemId],
+            "note": "Shipped it",
+          },
+        ),
+        "Completed “The user answered “Launch””.",
+      );
+      expect(
+        await call(tool: "get_work_item", arguments: {"item_id": itemId}),
+        allOf(contains("Note: Shipped it"), contains("- q1 “Question q1”: “yes”")),
       );
     });
   });

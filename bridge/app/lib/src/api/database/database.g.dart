@@ -10805,6 +10805,15 @@ mixin $SesoriQuestionPagesTableTableToColumns
   /// it is not snoozed.
   int? get snoozedUntil;
 
+  /// When the user's answer went to Sesori or the agent the page is for, in
+  /// UTC milliseconds, while its work item is not completed yet. Null before
+  /// that and once it settled, and always for one the bridge carries out.
+  int? get handedOverAt;
+
+  /// The line on what was done about the user's answer, which completing its
+  /// work item stores; null until then, and for one settled before v64.
+  String? get result;
+
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   SesoriOpeningPage? get opening;
@@ -10859,6 +10868,12 @@ mixin $SesoriQuestionPagesTableTableToColumns
     }
     if (!nullToAbsent || snoozedUntil != null) {
       map['snoozed_until'] = Variable<int>(snoozedUntil);
+    }
+    if (!nullToAbsent || handedOverAt != null) {
+      map['handed_over_at'] = Variable<int>(handedOverAt);
+    }
+    if (!nullToAbsent || result != null) {
+      map['result'] = Variable<String>(result);
     }
     if (!nullToAbsent || opening != null) {
       map['opening'] = Variable<String>(
@@ -11067,6 +11082,26 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _handedOverAtMeta = const VerificationMeta(
+    'handedOverAt',
+  );
+  @override
+  late final GeneratedColumn<int> handedOverAt = GeneratedColumn<int>(
+    'handed_over_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _resultMeta = const VerificationMeta('result');
+  @override
+  late final GeneratedColumn<String> result = GeneratedColumn<String>(
+    'result',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String>
   opening =
@@ -11098,6 +11133,8 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     readAt,
     lastReadAt,
     snoozedUntil,
+    handedOverAt,
+    result,
     opening,
   ];
   @override
@@ -11211,6 +11248,21 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         ),
       );
     }
+    if (data.containsKey('handed_over_at')) {
+      context.handle(
+        _handedOverAtMeta,
+        handedOverAt.isAcceptableOrUnknown(
+          data['handed_over_at']!,
+          _handedOverAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('result')) {
+      context.handle(
+        _resultMeta,
+        result.isAcceptableOrUnknown(data['result']!, _resultMeta),
+      );
+    }
     return context;
   }
 
@@ -11293,6 +11345,14 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
       snoozedUntil: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}snoozed_until'],
+      ),
+      handedOverAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}handed_over_at'],
+      ),
+      result: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result'],
       ),
       opening: $SesoriQuestionPagesTableTable.$converteropeningn.fromSql(
         attachedDatabase.typeMapping.read(
@@ -11404,6 +11464,17 @@ class SesoriQuestionPageDto extends DataClass
   @override
   final int? snoozedUntil;
 
+  /// When the user's answer went to Sesori or the agent the page is for, in
+  /// UTC milliseconds, while its work item is not completed yet. Null before
+  /// that and once it settled, and always for one the bridge carries out.
+  @override
+  final int? handedOverAt;
+
+  /// The line on what was done about the user's answer, which completing its
+  /// work item stores; null until then, and for one settled before v64.
+  @override
+  final String? result;
+
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   @override
@@ -11426,6 +11497,8 @@ class SesoriQuestionPageDto extends DataClass
     this.readAt,
     this.lastReadAt,
     this.snoozedUntil,
+    this.handedOverAt,
+    this.result,
     this.opening,
   });
   SesoriQuestionPagesTableCompanion toCompanion(bool nullToAbsent) {
@@ -11467,6 +11540,12 @@ class SesoriQuestionPageDto extends DataClass
       snoozedUntil: snoozedUntil == null && nullToAbsent
           ? const Value.absent()
           : Value(snoozedUntil),
+      handedOverAt: handedOverAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handedOverAt),
+      result: result == null && nullToAbsent
+          ? const Value.absent()
+          : Value(result),
       opening: opening == null && nullToAbsent
           ? const Value.absent()
           : Value(opening),
@@ -11500,6 +11579,8 @@ class SesoriQuestionPageDto extends DataClass
       readAt: serializer.fromJson<int?>(json['readAt']),
       lastReadAt: serializer.fromJson<int?>(json['lastReadAt']),
       snoozedUntil: serializer.fromJson<int?>(json['snoozedUntil']),
+      handedOverAt: serializer.fromJson<int?>(json['handedOverAt']),
+      result: serializer.fromJson<String?>(json['result']),
       opening: $SesoriQuestionPagesTableTable.$converteropeningn.fromJson(
         serializer.fromJson<String?>(json['opening']),
       ),
@@ -11530,6 +11611,8 @@ class SesoriQuestionPageDto extends DataClass
       'readAt': serializer.toJson<int?>(readAt),
       'lastReadAt': serializer.toJson<int?>(lastReadAt),
       'snoozedUntil': serializer.toJson<int?>(snoozedUntil),
+      'handedOverAt': serializer.toJson<int?>(handedOverAt),
+      'result': serializer.toJson<String?>(result),
       'opening': serializer.toJson<String?>(
         $SesoriQuestionPagesTableTable.$converteropeningn.toJson(opening),
       ),
@@ -11554,6 +11637,8 @@ class SesoriQuestionPageDto extends DataClass
     Value<int?> readAt = const Value.absent(),
     Value<int?> lastReadAt = const Value.absent(),
     Value<int?> snoozedUntil = const Value.absent(),
+    Value<int?> handedOverAt = const Value.absent(),
+    Value<String?> result = const Value.absent(),
     Value<SesoriOpeningPage?> opening = const Value.absent(),
   }) => SesoriQuestionPageDto(
     id: id ?? this.id,
@@ -11573,6 +11658,8 @@ class SesoriQuestionPageDto extends DataClass
     readAt: readAt.present ? readAt.value : this.readAt,
     lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
     snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
+    handedOverAt: handedOverAt.present ? handedOverAt.value : this.handedOverAt,
+    result: result.present ? result.value : this.result,
     opening: opening.present ? opening.value : this.opening,
   );
   SesoriQuestionPageDto copyWithCompanion(
@@ -11608,6 +11695,10 @@ class SesoriQuestionPageDto extends DataClass
       snoozedUntil: data.snoozedUntil.present
           ? data.snoozedUntil.value
           : this.snoozedUntil,
+      handedOverAt: data.handedOverAt.present
+          ? data.handedOverAt.value
+          : this.handedOverAt,
+      result: data.result.present ? data.result.value : this.result,
       opening: data.opening.present ? data.opening.value : this.opening,
     );
   }
@@ -11632,6 +11723,8 @@ class SesoriQuestionPageDto extends DataClass
           ..write('readAt: $readAt, ')
           ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil, ')
+          ..write('handedOverAt: $handedOverAt, ')
+          ..write('result: $result, ')
           ..write('opening: $opening')
           ..write(')'))
         .toString();
@@ -11656,6 +11749,8 @@ class SesoriQuestionPageDto extends DataClass
     readAt,
     lastReadAt,
     snoozedUntil,
+    handedOverAt,
+    result,
     opening,
   );
   @override
@@ -11679,6 +11774,8 @@ class SesoriQuestionPageDto extends DataClass
           other.readAt == this.readAt &&
           other.lastReadAt == this.lastReadAt &&
           other.snoozedUntil == this.snoozedUntil &&
+          other.handedOverAt == this.handedOverAt &&
+          other.result == this.result &&
           other.opening == this.opening);
 }
 
@@ -11701,6 +11798,8 @@ class SesoriQuestionPagesTableCompanion
   final Value<int?> readAt;
   final Value<int?> lastReadAt;
   final Value<int?> snoozedUntil;
+  final Value<int?> handedOverAt;
+  final Value<String?> result;
   final Value<SesoriOpeningPage?> opening;
   const SesoriQuestionPagesTableCompanion({
     this.id = const Value.absent(),
@@ -11720,6 +11819,8 @@ class SesoriQuestionPagesTableCompanion
     this.readAt = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
+    this.handedOverAt = const Value.absent(),
+    this.result = const Value.absent(),
     this.opening = const Value.absent(),
   });
   SesoriQuestionPagesTableCompanion.insert({
@@ -11740,6 +11841,8 @@ class SesoriQuestionPagesTableCompanion
     this.readAt = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
+    this.handedOverAt = const Value.absent(),
+    this.result = const Value.absent(),
     this.opening = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -11765,6 +11868,8 @@ class SesoriQuestionPagesTableCompanion
     Expression<int>? readAt,
     Expression<int>? lastReadAt,
     Expression<int>? snoozedUntil,
+    Expression<int>? handedOverAt,
+    Expression<String>? result,
     Expression<String>? opening,
   }) {
     return RawValuesInsertable({
@@ -11785,6 +11890,8 @@ class SesoriQuestionPagesTableCompanion
       if (readAt != null) 'read_at': readAt,
       if (lastReadAt != null) 'last_read_at': lastReadAt,
       if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
+      if (handedOverAt != null) 'handed_over_at': handedOverAt,
+      if (result != null) 'result': result,
       if (opening != null) 'opening': opening,
     });
   }
@@ -11807,6 +11914,8 @@ class SesoriQuestionPagesTableCompanion
     Value<int?>? readAt,
     Value<int?>? lastReadAt,
     Value<int?>? snoozedUntil,
+    Value<int?>? handedOverAt,
+    Value<String?>? result,
     Value<SesoriOpeningPage?>? opening,
   }) {
     return SesoriQuestionPagesTableCompanion(
@@ -11827,6 +11936,8 @@ class SesoriQuestionPagesTableCompanion
       readAt: readAt ?? this.readAt,
       lastReadAt: lastReadAt ?? this.lastReadAt,
       snoozedUntil: snoozedUntil ?? this.snoozedUntil,
+      handedOverAt: handedOverAt ?? this.handedOverAt,
+      result: result ?? this.result,
       opening: opening ?? this.opening,
     );
   }
@@ -11891,6 +12002,12 @@ class SesoriQuestionPagesTableCompanion
     if (snoozedUntil.present) {
       map['snoozed_until'] = Variable<int>(snoozedUntil.value);
     }
+    if (handedOverAt.present) {
+      map['handed_over_at'] = Variable<int>(handedOverAt.value);
+    }
+    if (result.present) {
+      map['result'] = Variable<String>(result.value);
+    }
     if (opening.present) {
       map['opening'] = Variable<String>(
         $SesoriQuestionPagesTableTable.$converteropeningn.toSql(opening.value),
@@ -11919,6 +12036,8 @@ class SesoriQuestionPagesTableCompanion
           ..write('readAt: $readAt, ')
           ..write('lastReadAt: $lastReadAt, ')
           ..write('snoozedUntil: $snoozedUntil, ')
+          ..write('handedOverAt: $handedOverAt, ')
+          ..write('result: $result, ')
           ..write('opening: $opening')
           ..write(')'))
         .toString();
@@ -12022,6 +12141,15 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// When the snoozed To-do comes back unread, in UTC milliseconds; null when
   /// it is not snoozed.
   int? get snoozedUntil;
+
+  /// When the user's answer went to Sesori or the agent the To-do is for, in
+  /// UTC milliseconds, while its work item is not completed yet. Null before
+  /// that and once it settled, and always for one the bridge carries out.
+  int? get handedOverAt;
+
+  /// The line on what was done about the user's answer, which completing its
+  /// work item stores; null until then, and for one settled before v64.
+  String? get result;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -12108,6 +12236,12 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     }
     if (!nullToAbsent || snoozedUntil != null) {
       map['snoozed_until'] = Variable<int>(snoozedUntil);
+    }
+    if (!nullToAbsent || handedOverAt != null) {
+      map['handed_over_at'] = Variable<int>(handedOverAt);
+    }
+    if (!nullToAbsent || result != null) {
+      map['result'] = Variable<String>(result);
     }
     return map;
   }
@@ -12429,6 +12563,26 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _handedOverAtMeta = const VerificationMeta(
+    'handedOverAt',
+  );
+  @override
+  late final GeneratedColumn<int> handedOverAt = GeneratedColumn<int>(
+    'handed_over_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _resultMeta = const VerificationMeta('result');
+  @override
+  late final GeneratedColumn<String> result = GeneratedColumn<String>(
+    'result',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -12459,6 +12613,8 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     readAt,
     lastReadAt,
     snoozedUntil,
+    handedOverAt,
+    result,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -12641,6 +12797,21 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         ),
       );
     }
+    if (data.containsKey('handed_over_at')) {
+      context.handle(
+        _handedOverAtMeta,
+        handedOverAt.isAcceptableOrUnknown(
+          data['handed_over_at']!,
+          _handedOverAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('result')) {
+      context.handle(
+        _resultMeta,
+        result.isAcceptableOrUnknown(data['result']!, _resultMeta),
+      );
+    }
     return context;
   }
 
@@ -12771,6 +12942,14 @@ class $SesoriTodosTableTable extends SesoriTodosTable
       snoozedUntil: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}snoozed_until'],
+      ),
+      handedOverAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}handed_over_at'],
+      ),
+      result: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result'],
       ),
     );
   }
@@ -12927,6 +13106,17 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   /// it is not snoozed.
   @override
   final int? snoozedUntil;
+
+  /// When the user's answer went to Sesori or the agent the To-do is for, in
+  /// UTC milliseconds, while its work item is not completed yet. Null before
+  /// that and once it settled, and always for one the bridge carries out.
+  @override
+  final int? handedOverAt;
+
+  /// The line on what was done about the user's answer, which completing its
+  /// work item stores; null until then, and for one settled before v64.
+  @override
+  final String? result;
   const SesoriTodoDto({
     required this.id,
     required this.profileId,
@@ -12956,6 +13146,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.readAt,
     this.lastReadAt,
     this.snoozedUntil,
+    this.handedOverAt,
+    this.result,
   });
   SesoriTodosTableCompanion toCompanion(bool nullToAbsent) {
     return SesoriTodosTableCompanion(
@@ -13027,6 +13219,12 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       snoozedUntil: snoozedUntil == null && nullToAbsent
           ? const Value.absent()
           : Value(snoozedUntil),
+      handedOverAt: handedOverAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handedOverAt),
+      result: result == null && nullToAbsent
+          ? const Value.absent()
+          : Value(result),
     );
   }
 
@@ -13072,6 +13270,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       readAt: serializer.fromJson<int?>(json['readAt']),
       lastReadAt: serializer.fromJson<int?>(json['lastReadAt']),
       snoozedUntil: serializer.fromJson<int?>(json['snoozedUntil']),
+      handedOverAt: serializer.fromJson<int?>(json['handedOverAt']),
+      result: serializer.fromJson<String?>(json['result']),
     );
   }
   @override
@@ -13112,6 +13312,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'readAt': serializer.toJson<int?>(readAt),
       'lastReadAt': serializer.toJson<int?>(lastReadAt),
       'snoozedUntil': serializer.toJson<int?>(snoozedUntil),
+      'handedOverAt': serializer.toJson<int?>(handedOverAt),
+      'result': serializer.toJson<String?>(result),
     };
   }
 
@@ -13144,6 +13346,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<int?> readAt = const Value.absent(),
     Value<int?> lastReadAt = const Value.absent(),
     Value<int?> snoozedUntil = const Value.absent(),
+    Value<int?> handedOverAt = const Value.absent(),
+    Value<String?> result = const Value.absent(),
   }) => SesoriTodoDto(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
@@ -13181,6 +13385,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     readAt: readAt.present ? readAt.value : this.readAt,
     lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
     snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
+    handedOverAt: handedOverAt.present ? handedOverAt.value : this.handedOverAt,
+    result: result.present ? result.value : this.result,
   );
   SesoriTodoDto copyWithCompanion(SesoriTodosTableCompanion data) {
     return SesoriTodoDto(
@@ -13236,6 +13442,10 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       snoozedUntil: data.snoozedUntil.present
           ? data.snoozedUntil.value
           : this.snoozedUntil,
+      handedOverAt: data.handedOverAt.present
+          ? data.handedOverAt.value
+          : this.handedOverAt,
+      result: data.result.present ? data.result.value : this.result,
     );
   }
 
@@ -13269,7 +13479,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('approval: $approval, ')
           ..write('readAt: $readAt, ')
           ..write('lastReadAt: $lastReadAt, ')
-          ..write('snoozedUntil: $snoozedUntil')
+          ..write('snoozedUntil: $snoozedUntil, ')
+          ..write('handedOverAt: $handedOverAt, ')
+          ..write('result: $result')
           ..write(')'))
         .toString();
   }
@@ -13304,6 +13516,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     readAt,
     lastReadAt,
     snoozedUntil,
+    handedOverAt,
+    result,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -13336,7 +13550,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.approval == this.approval &&
           other.readAt == this.readAt &&
           other.lastReadAt == this.lastReadAt &&
-          other.snoozedUntil == this.snoozedUntil);
+          other.snoozedUntil == this.snoozedUntil &&
+          other.handedOverAt == this.handedOverAt &&
+          other.result == this.result);
 }
 
 class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
@@ -13368,6 +13584,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<int?> readAt;
   final Value<int?> lastReadAt;
   final Value<int?> snoozedUntil;
+  final Value<int?> handedOverAt;
+  final Value<String?> result;
   const SesoriTodosTableCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
@@ -13397,6 +13615,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.readAt = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
+    this.handedOverAt = const Value.absent(),
+    this.result = const Value.absent(),
   });
   SesoriTodosTableCompanion.insert({
     required String id,
@@ -13427,6 +13647,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.readAt = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.snoozedUntil = const Value.absent(),
+    this.handedOverAt = const Value.absent(),
+    this.result = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        title = Value(title),
@@ -13463,6 +13685,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<int>? readAt,
     Expression<int>? lastReadAt,
     Expression<int>? snoozedUntil,
+    Expression<int>? handedOverAt,
+    Expression<String>? result,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -13494,6 +13718,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (readAt != null) 'read_at': readAt,
       if (lastReadAt != null) 'last_read_at': lastReadAt,
       if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
+      if (handedOverAt != null) 'handed_over_at': handedOverAt,
+      if (result != null) 'result': result,
     });
   }
 
@@ -13526,6 +13752,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<int?>? readAt,
     Value<int?>? lastReadAt,
     Value<int?>? snoozedUntil,
+    Value<int?>? handedOverAt,
+    Value<String?>? result,
   }) {
     return SesoriTodosTableCompanion(
       id: id ?? this.id,
@@ -13556,6 +13784,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       readAt: readAt ?? this.readAt,
       lastReadAt: lastReadAt ?? this.lastReadAt,
       snoozedUntil: snoozedUntil ?? this.snoozedUntil,
+      handedOverAt: handedOverAt ?? this.handedOverAt,
+      result: result ?? this.result,
     );
   }
 
@@ -13658,6 +13888,12 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (snoozedUntil.present) {
       map['snoozed_until'] = Variable<int>(snoozedUntil.value);
     }
+    if (handedOverAt.present) {
+      map['handed_over_at'] = Variable<int>(handedOverAt.value);
+    }
+    if (result.present) {
+      map['result'] = Variable<String>(result.value);
+    }
     return map;
   }
 
@@ -13691,7 +13927,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('approval: $approval, ')
           ..write('readAt: $readAt, ')
           ..write('lastReadAt: $lastReadAt, ')
-          ..write('snoozedUntil: $snoozedUntil')
+          ..write('snoozedUntil: $snoozedUntil, ')
+          ..write('handedOverAt: $handedOverAt, ')
+          ..write('result: $result')
           ..write(')'))
         .toString();
   }
@@ -26901,6 +27139,8 @@ typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
       Value<int?> readAt,
       Value<int?> lastReadAt,
       Value<int?> snoozedUntil,
+      Value<int?> handedOverAt,
+      Value<String?> result,
       Value<SesoriOpeningPage?> opening,
     });
 typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
@@ -26922,6 +27162,8 @@ typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
       Value<int?> readAt,
       Value<int?> lastReadAt,
       Value<int?> snoozedUntil,
+      Value<int?> handedOverAt,
+      Value<String?> result,
       Value<SesoriOpeningPage?> opening,
     });
 
@@ -27070,6 +27312,16 @@ class $$SesoriQuestionPagesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<SesoriOpeningPage?, SesoriOpeningPage, String>
   get opening => $composableBuilder(
     column: $table.opening,
@@ -27207,6 +27459,16 @@ class $$SesoriQuestionPagesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get opening => $composableBuilder(
     column: $table.opening,
     builder: (column) => ColumnOrderings(column),
@@ -27325,6 +27587,14 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String> get opening =>
       $composableBuilder(column: $table.opening, builder: (column) => column);
 
@@ -27433,6 +27703,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> readAt = const Value.absent(),
                 Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
+                Value<int?> handedOverAt = const Value.absent(),
+                Value<String?> result = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion(
                 id: id,
@@ -27452,6 +27724,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 readAt: readAt,
                 lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
+                handedOverAt: handedOverAt,
+                result: result,
                 opening: opening,
               ),
           createCompanionCallback:
@@ -27473,6 +27747,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> readAt = const Value.absent(),
                 Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
+                Value<int?> handedOverAt = const Value.absent(),
+                Value<String?> result = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion.insert(
                 id: id,
@@ -27492,6 +27768,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 readAt: readAt,
                 lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
+                handedOverAt: handedOverAt,
+                result: result,
                 opening: opening,
               ),
           withReferenceMapper: (p0) => p0
@@ -27607,6 +27885,8 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       Value<int?> readAt,
       Value<int?> lastReadAt,
       Value<int?> snoozedUntil,
+      Value<int?> handedOverAt,
+      Value<String?> result,
     });
 typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
     SesoriTodosTableCompanion Function({
@@ -27638,6 +27918,8 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<int?> readAt,
       Value<int?> lastReadAt,
       Value<int?> snoozedUntil,
+      Value<int?> handedOverAt,
+      Value<String?> result,
     });
 
 final class $$SesoriTodosTableTableReferences
@@ -27846,6 +28128,16 @@ class $$SesoriTodosTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SesoriProfilesTableTableFilterComposer get profileId {
     final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -28032,6 +28324,16 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SesoriProfilesTableTableOrderingComposer get profileId {
     final $$SesoriProfilesTableTableOrderingComposer composer =
         $composerBuilder(
@@ -28191,6 +28493,14 @@ class $$SesoriTodosTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get handedOverAt => $composableBuilder(
+    column: $table.handedOverAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => column);
+
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
     final $$SesoriProfilesTableTableAnnotationComposer composer =
         $composerBuilder(
@@ -28300,6 +28610,8 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> readAt = const Value.absent(),
                 Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
+                Value<int?> handedOverAt = const Value.absent(),
+                Value<String?> result = const Value.absent(),
               }) => SesoriTodosTableCompanion(
                 id: id,
                 profileId: profileId,
@@ -28329,6 +28641,8 @@ class $$SesoriTodosTableTableTableManager
                 readAt: readAt,
                 lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
+                handedOverAt: handedOverAt,
+                result: result,
               ),
           createCompanionCallback:
               ({
@@ -28362,6 +28676,8 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> readAt = const Value.absent(),
                 Value<int?> lastReadAt = const Value.absent(),
                 Value<int?> snoozedUntil = const Value.absent(),
+                Value<int?> handedOverAt = const Value.absent(),
+                Value<String?> result = const Value.absent(),
               }) => SesoriTodosTableCompanion.insert(
                 id: id,
                 profileId: profileId,
@@ -28391,6 +28707,8 @@ class $$SesoriTodosTableTableTableManager
                 readAt: readAt,
                 lastReadAt: lastReadAt,
                 snoozedUntil: snoozedUntil,
+                handedOverAt: handedOverAt,
+                result: result,
               ),
           withReferenceMapper: (p0) => p0
               .map(

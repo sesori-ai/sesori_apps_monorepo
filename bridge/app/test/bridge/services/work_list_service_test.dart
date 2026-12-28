@@ -91,7 +91,14 @@ void main() {
     final added = await service.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
+      draft: WorkItemDraft(
+        name: name,
+        summary: null,
+        details: null,
+        subtasks: const [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
     await pumpEventQueue();
     return added.item.id;
@@ -514,14 +521,28 @@ void main() {
       final added = await service.addItem(
         caller: caller,
         agentId: null,
-        draft: WorkItemDraft(name: "Done $index", summary: null, details: null, subtasks: const [], dutyId: null),
+        draft: WorkItemDraft(
+          name: "Done $index",
+          summary: null,
+          details: null,
+          subtasks: const [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
-      await service.completeItem(caller: caller, agentId: null, itemId: added.item.id, note: null);
+      await service.completeItems(caller: caller, agentId: null, itemIds: [added.item.id], note: null);
     }
     await service.addItem(
       caller: caller,
       agentId: null,
-      draft: const WorkItemDraft(name: "Open", summary: null, details: null, subtasks: [], dutyId: null),
+      draft: const WorkItemDraft(
+        name: "Open",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+        inboxItemId: null,
+      ),
     );
 
     final items = await workOf(agentId: seo.id);
@@ -576,7 +597,14 @@ void main() {
       final added = await service.addItem(
         caller: SesoriToolCaller(sessionId: sessionId),
         agentId: null,
-        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
+        draft: WorkItemDraft(
+          name: name,
+          summary: null,
+          details: null,
+          subtasks: const [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
       );
       return added.item.id;
     }
@@ -824,7 +852,12 @@ void main() {
         notice.notice.summary,
         "Unblocked: “Announce the launch” — “Publish the post”: completed",
       );
-      expect(notice.notice.guidance, startsWith("Your duties, or waits that ended or changed, made the changes above"));
+      expect(
+        notice.notice.guidance,
+        startsWith(
+          "Your duties, an agent that left your profile, or waits that ended or changed, made the changes above",
+        ),
+      );
     });
 
     test("a time wait ends on the timer pass once its time came", () async {
@@ -1279,10 +1312,10 @@ void main() {
 
       repository.failBlockedItems = true;
       await expectLater(
-        service.completeItem(
+        service.completeItems(
           caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
           agentId: null,
-          itemId: waitedOn,
+          itemIds: [waitedOn],
           note: null,
         ),
         throwsA(isA<StateError>()),

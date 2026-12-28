@@ -1476,7 +1476,7 @@ class SesoriAgentService({
     // One transaction, so a restart never leaves duties on a retired agent,
     // and both agents are read inside it, so a retirement or move meanwhile
     // is seen.
-    final (duties, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId) = await _duties
+    final (duties, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, workToTell) = await _duties
         .transaction(
           action: () async {
             final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
@@ -1538,7 +1538,9 @@ class SesoriAgentService({
               );
             }
             await _duties.reassign(handed: handed);
-            return (handed, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId);
+            // Before a merge reads the open work, so it never copies these.
+            final workToTell = await _work.handInboxItemsToOrchestrator(from: agent);
+            return (handed, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, workToTell);
           },
         )
         .onError<Object>((error, stackTrace) async {
@@ -1558,6 +1560,7 @@ class SesoriAgentService({
         unawaited(_tellSecretLost(sessionId: newOwnerSessionId, duty: duty));
       }
     }
+    _tellWorkChanges(members: workToTell);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");
     return SesoriAgentRetirement(
@@ -1566,6 +1569,13 @@ class SesoriAgentService({
       dutiesOwner: dutiesTo,
       openWork: await _work.openItemsOf(member: agent),
     );
+  }
+
+  /// Starts telling each of [members] the changes to its work list.
+  void _tellWorkChanges({required List<SesoriAgent> members}) {
+    for (final id in {for (final member in members) member.id}) {
+      unawaited(_work.resumePending(agentId: id));
+    }
   }
 
   /// Tells the session [sessionId] after its turn that [duty] came to it
@@ -1751,7 +1761,8 @@ class SesoriAgentService({
   /// [LearningService.moveAgentSkills] does. A file that fails to move then
   /// stays behind, logged; the database stays moved. Its session, and so its
   /// work list, pull request watches and messages, goes with it as
-  /// it is: a paused agent stays paused, and a running turn runs on.
+  /// it is, except the items about the user's answers, which stay with the old
+  /// profile's Sesori: a paused agent stays paused, and a running turn runs on.
   Future<SesoriAgentMove> moveToProfile({
     required String agentId,
     required String fromProfileId,
@@ -1759,13 +1770,18 @@ class SesoriAgentService({
   }) async {
     // The checks run inside the transaction, so nothing changes between
     // them and the move.
-    final (checked, duties) = await _duties.transaction(
+    final (checked, duties, workToTell) = await _duties.transaction(
       action: () async {
         final checked = await _checkMove(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
         await _agents.moveToProfile(agentId: agentId, toProfileId: toProfileId);
-        return (checked, await _duties.moveOwnedBy(agentId: agentId, toProfileId: toProfileId, now: _clock.now()));
+        return (
+          checked,
+          await _duties.moveOwnedBy(agentId: agentId, toProfileId: toProfileId, now: _clock.now()),
+          await _work.handInboxItemsToOrchestrator(from: checked.agent),
+        );
       },
     );
+    _tellWorkChanges(members: workToTell);
     final (:agent, :from, :to) = checked;
     final filesLeft = <String>[];
     try {
