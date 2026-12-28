@@ -77,12 +77,12 @@ class const FilesystemApi() {
     return Directory(path).exists();
   }
 
-  /// Whether [path] and [otherPath] are both files holding the same bytes.
+  /// Whether [path] and [otherPath] are both regular files holding the same
+  /// bytes. Reading a pipe, as a password manager may put in place of a
+  /// `.env`, could wait forever.
   Future<bool> haveSameContent({required String path, required String otherPath}) async {
-    final file = File(path);
-    final other = File(otherPath);
-    if (!file.existsSync() || !other.existsSync()) return false;
-    return const ListEquality<int>().equals(await file.readAsBytes(), await other.readAsBytes());
+    if ([path, otherPath].any((path) => FileSystemEntity.typeSync(path) != FileSystemEntityType.file)) return false;
+    return const ListEquality<int>().equals(await File(path).readAsBytes(), await File(otherPath).readAsBytes());
   }
 
   /// Raw process environment for repository-level fallback policy.
