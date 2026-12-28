@@ -191,7 +191,7 @@ function Write-Banner {
         Write-Line "$b$line$r"
     }
     Write-Line ''
-    Write-Line ('  ' + (Use-Paint $Script:C_DIM 'Installing the Sesori Bridge — connect AI coding sessions to your phone'))
+    Write-Line ('  ' + (Use-Paint $Script:C_DIM 'Installing the Sesori Bridge — a team of AI agents on your computer'))
     Write-Line ''
 }
 
