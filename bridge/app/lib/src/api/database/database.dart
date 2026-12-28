@@ -94,7 +94,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 66;
+  int get schemaVersion => 67;
 
   /// Never bind what a user wrote in a migration: if the database closes midway,
   /// the error still quotes the values, and it ends up in logs.
@@ -669,6 +669,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createTable(schema.addedMcpToolSettings);
         await m.createIndex(schema.idxAddedMcpServersName);
         await m.createIndex(schema.idxAddedMcpServerAgentsAgent);
+      },
+      from66To67: (m, schema) async {
+        await m.addColumn(schema.addedMcpServers, schema.addedMcpServers.purpose);
       },
     ),
     beforeOpen: (details) async {

@@ -142,6 +142,51 @@ class AddedMcpServerService({
     return changed;
   }
 
+  /// Gives the server [id] to the agents [giveTo] and takes it from
+  /// [takeFrom], or gives it to all with [toAll]. A non-null [purpose] replaces
+  /// what it is for. Tells each agent of [giveTo] that couldn't use it before.
+  Future<AddedMcpServer> setUse({
+    required String id,
+    required bool toAll,
+    required Set<String> giveTo,
+    required Set<String> takeFrom,
+    required String? purpose,
+  }) async {
+    // One transaction, so that calls at once don't undo each other.
+    final (before, after) = await _agents.transaction(
+      action: () async {
+        final before = await _serverById(id: id);
+        final present = switch (before.access) {
+          AddedMcpAllAgents() when toAll || takeFrom.isEmpty => null,
+          AddedMcpAllAgents() => {
+            for (final member in await _agents.membersOfProfile(profileId: before.profileId)) member.id,
+          },
+          AddedMcpChosenAgents(:final agentIds) => toAll ? null : agentIds,
+        };
+        final after = await _servers.setUse(
+          server: before,
+          access: present == null
+              ? const AddedMcpAllAgents()
+              : AddedMcpChosenAgents(agentIds: present.union(giveTo).difference(takeFrom)),
+          purpose: purpose ?? before.purpose,
+        );
+        return (before, after);
+      },
+    );
+    _notifyChanged();
+    unawaited(
+      _tellUsable(
+        server: after,
+        isTold: (member) => switch (member.role) {
+          // It is the one that gives.
+          SesoriAgentRole.orchestrator => false,
+          SesoriAgentRole.agent => giveTo.contains(member.id) && !before.access.allows(agentId: member.id),
+        },
+      ),
+    );
+    return after;
+  }
+
   /// Removes the server [id] with its key and connection. Does nothing when
   /// it is gone already.
   Future<void> remove({required String id}) async {
@@ -214,16 +259,24 @@ class AddedMcpServerService({
   }
 
   /// Agents of a server for all aren't woken: they read it in their brief.
-  Future<void> _tellAdded({required AddedMcpServer server}) async {
+  Future<void> _tellAdded({required AddedMcpServer server}) => _tellUsable(
+    server: server,
+    isTold: (member) => switch ((member.role, server.access)) {
+      (SesoriAgentRole.orchestrator, _) => true,
+      (SesoriAgentRole.agent, AddedMcpAllAgents()) => false,
+      (SesoriAgentRole.agent, AddedMcpChosenAgents(:final agentIds)) => agentIds.contains(member.id),
+    },
+  );
+
+  Future<void> _tellUsable({
+    required AddedMcpServer server,
+    required bool Function(SesoriAgent member) isTold,
+  }) async {
     try {
       final members = await _agents.membersOfProfile(profileId: server.profileId);
       await Future.wait([
         for (final member in members)
-          if (switch ((member.role, server.access)) {
-            (SesoriAgentRole.orchestrator, _) => true,
-            (SesoriAgentRole.agent, AddedMcpAllAgents()) => false,
-            (SesoriAgentRole.agent, AddedMcpChosenAgents(:final agentIds)) => agentIds.contains(member.id),
-          })
+          if (isTold(member))
             _notices.deliver(
               sessionId: member.sessionId,
               timing: SessionNoticeTiming.derived,

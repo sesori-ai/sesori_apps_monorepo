@@ -2,16 +2,20 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../models/added_mcp_call.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../services/added_mcp_setup_service.dart";
 import "../../../../services/added_tool_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
+import "added_server_text_builder.dart";
 import "added_tool.dart";
 import "added_tool_text_builder.dart";
 
-/// `list_added_tools` and `call_added_tool`: agents use the tools of the MCP
-/// servers the user added in Sesori.
+/// Agents use the tools of the MCP servers the user added in Sesori, and Sesori
+/// decides which agents may.
 class AddedToolGroup({
   required final AddedToolService _tools,
   required final AddedToolTextBuilder _texts,
+  required final AddedMcpSetupService _setup,
+  required final AddedServerTextBuilder _serverTexts,
 }) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
@@ -85,7 +89,30 @@ class AddedToolGroup({
               text: _texts.result(serverName: serverName, result: outcome),
             ),
           };
+        case AddedTool.updateAddedServer:
+          final args = _arguments.parse(json: arguments, fromJson: UpdateAddedServerArguments.fromJson);
+          final giveTo = args.giveTo ?? const [];
+          final takeFrom = args.takeFrom ?? const [];
+          final toAll = args.allAgents ?? false;
+          final purpose = optionalToolText(value: args.purpose);
+          if (toAll && (giveTo.isNotEmpty || takeFrom.isNotEmpty)) {
+            throw const InvalidToolArguments(reason: "Give all_agents, or give_to and take_from, not both.");
+          }
+          if (!toAll && giveTo.isEmpty && takeFrom.isEmpty && purpose == null) {
+            throw const InvalidToolArguments(reason: "Give all_agents, give_to, take_from or purpose.");
+          }
+          final use = await _setup.updateServer(
+            caller: caller,
+            serverName: requiredToolText(value: args.server, field: "server"),
+            toAll: toAll,
+            giveTo: giveTo,
+            takeFrom: takeFrom,
+            purpose: purpose,
+          );
+          return SesoriToolSuccess(text: _serverTexts.use(use: use));
       }
+    } on AddedMcpSetupRefusedException catch (error) {
+      return SesoriToolFailure(text: _serverTexts.refusal(refusal: error.refusal));
     } on AddedToolException catch (error) {
       final problem = _texts.problem(serverName: error.serverName, problem: error.problem);
       return SesoriToolFailure(
@@ -93,7 +120,7 @@ class AddedToolGroup({
           (AddedTool.callAddedTool, AddedToolServerFailed(callMayHaveRun: true)) =>
             "$problem ${AddedToolTextBuilder.mayHaveRun}",
           (AddedTool.callAddedTool, _) => "Nothing was called. $problem",
-          (AddedTool.listAddedTools, _) => problem,
+          (AddedTool.listAddedTools || AddedTool.updateAddedServer, _) => problem,
         },
       );
     }

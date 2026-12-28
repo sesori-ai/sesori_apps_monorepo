@@ -89,6 +89,7 @@ own, because there a session given one breaks the profile's own servers
 | `withdraw_secret_run` | Orchestrator or agent: withdraws its own `run_with_secret` or `save_secret_from_command` run by `run_id` while it still waits for the user's approval, the same way `forget_secret` does, so the approval To-do leaves the inbox and the command never runs; the session learns it from the result ("Withdrew the run"), not a notice. Another session's run, and one that already started, ended, was answered or withdrawn, is refused with "No run of that id from this session waits for the user's approval … nothing changed." and changes nothing. The approval To-do's guarded settle decides a race with the user's answer: when the answer settled it first, the withdrawal is refused and the run goes on as answered; when the withdrawal wrote first, the answer is "already settled" and the command never runs. A failed withdrawal write is an error and leaves the run waiting. |
 | `list_added_tools` | Orchestrator or agent: the tools of the MCP servers the user added in Sesori that the caller may use, of all or of one `server`, with each tool's description and inputs; a tool that is off is left out, and a server that can't be asked says why without hiding the others. At most 8,000 characters: a longer list leaves out the inputs, then shortens and leaves out descriptions, then is cut and says so. With `tool` it gives that one tool with its inputs. |
 | `call_added_tool` | Orchestrator or agent: calls one `tool` of one added `server` with `arguments`, once, and answers with its text (40,000 characters at most). Wrong inputs, an unknown tool, a tool that is off and one to ask about each time are refused with "Nothing was called." and what to change. |
+| `update_added_server` | Orchestrator: gives an added `server` to agents (`give_to`, ids or `sesori`), takes it from others (`take_from`), or gives it to all (`all_agents`), and sets its `purpose`, one line of at most 120 characters. No user approval. Answers with who may use it now. An agent that is given one it couldn't use before gets the notice about it; one that calls the tool is told to ask Sesori. |
 
 ## Required Behavior
 
@@ -141,8 +142,11 @@ own, because there a session given one breaks the profile's own servers
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.
 - `get_brief` also lists the caller's open work items live, after its instructions, so the instructions only need to
   say who the member is and how it works. An empty list adds no section.
-- `get_brief` ends with the added MCP servers the caller may use, by the name the user gave them, and with how to use
-  them. It has no such part for a member that may use none, and never a server's own text.
+- `get_brief` ends with the added MCP servers the caller may use, by the name the user gave them and Sesori's line on
+  what each is for ("Name: purpose"), and with how to use them. It has no such part for a member that may use none, and
+  never a server's own text.
+- Taking a server from an agent while all may use it leaves it to everyone else on the roster then; agents that join
+  later don't get it. Calls of `update_added_server` at once all count.
 - Each `list_added_tools` and `call_added_tool` checks anew on the computer who calls, which servers of its profile it
   may use, and the tool's setting. A retired agent, another profile's agent, an agent that isn't on the server's list
   and a session that isn't Sesori's reach no server. A change counts from the next call, without a restart.

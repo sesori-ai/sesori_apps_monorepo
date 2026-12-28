@@ -20,6 +20,10 @@ final class const AddedMcpServer({
   /// settings; null when it never was.
   required final int? toolCount,
 
+  /// One line on what it is for, by Sesori, which agents read after its name;
+  /// null when it wrote none.
+  required final String? purpose,
+
   /// The tools set to something else than [AddedMcpToolSetting.alwaysAllow].
   required final Map<String, AddedMcpToolSetting> toolSettings,
   required final DateTime createdAt,

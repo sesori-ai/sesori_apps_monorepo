@@ -50,3 +50,4 @@ are separate: see [MCP management](mcp-management.md).
 - `bridge/app/test/bridge/routing/added_mcp_server_handlers_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
+- `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`

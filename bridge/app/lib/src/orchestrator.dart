@@ -289,6 +289,7 @@ import "routing/run_scheduled_task_now_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
+import "routing/sesori_mcp/groups/added_tools/added_server_text_builder.dart";
 import "routing/sesori_mcp/groups/added_tools/added_tool_group.dart";
 import "routing/sesori_mcp/groups/added_tools/added_tool_text_builder.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
@@ -331,6 +332,7 @@ import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
 import "server/services/left_behind_process_service.dart";
 import "services/added_mcp_server_service.dart";
+import "services/added_mcp_setup_service.dart";
 import "services/added_tool_service.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
@@ -1599,7 +1601,12 @@ class Orchestrator({
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
       SecretToolGroup(runs: secretRunService),
-      AddedToolGroup(tools: addedToolService, texts: const AddedToolTextBuilder()),
+      AddedToolGroup(
+        tools: addedToolService,
+        texts: const AddedToolTextBuilder(),
+        setup: AddedMcpSetupService(agents: _sesoriAgents, servers: addedMcpServerService),
+        serverTexts: const AddedServerTextBuilder(),
+      ),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(

@@ -58,6 +58,10 @@ class AddedMcpServersTable() extends Table {
   /// How many tools it offered when it was last asked; null when it never was.
   IntColumn get toolCount => integer().nullable()();
 
+  /// One line on what it is for, which agents read after its name; null when
+  /// Sesori wrote none.
+  TextColumn get purpose => text().nullable()();
+
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
 
