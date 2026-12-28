@@ -674,7 +674,7 @@ class const _DecisionSheet({
           hierarchy: PregoButtonsSolidHierarchy.secondary,
           size: PregoButtonsSolidSize.lg,
           fullWidth: true,
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => context.popModal(false),
         ),
         primary: PregoButtonsSolid(
           key: primary.key,
@@ -683,7 +683,7 @@ class const _DecisionSheet({
           type: primaryType,
           size: PregoButtonsSolidSize.lg,
           fullWidth: true,
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => context.popModal(true),
         ),
       ),
       child: switch (body) {
@@ -715,7 +715,7 @@ class _RejectSheetState() extends State<_RejectSheet> {
     // An over-long note shows why under the field instead of failing at the bridge.
     if (!(_form.currentState?.validate() ?? false)) return;
     final note = _note.text.trim();
-    Navigator.of(context).pop((note: note.isEmpty ? null : note));
+    context.popModal((note: note.isEmpty ? null : note));
   }
 
   @override
@@ -731,7 +731,7 @@ class _RejectSheetState() extends State<_RejectSheet> {
           hierarchy: PregoButtonsSolidHierarchy.secondary,
           size: PregoButtonsSolidSize.lg,
           fullWidth: true,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => context.popModal(),
         ),
         primary: PregoButtonsSolid(
           key: const Key("question-page-reject-confirm"),
@@ -782,7 +782,7 @@ class const _OutcomeSheet({required final double topInset, required final String
         hierarchy: PregoButtonsSolidHierarchy.secondary,
         size: PregoButtonsSolidSize.lg,
         fullWidth: true,
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () => context.popModal(),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 2),

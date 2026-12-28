@@ -121,8 +121,7 @@ Future<({HarnessAccountSummary? account})?> _showSesoriAccountSheet({
                     : PregoButtonsSolidHierarchy.secondary,
                 size: PregoButtonsSolidSize.xl,
                 fullWidth: true,
-                // ignore: no_slop_linter/avoid_navigator_of, pops the sheet _showSesoriAccountSheet pushed
-                onPressed: () => Navigator.of(sheetContext).pop((account: account)),
+                onPressed: () => sheetContext.popModal((account: account)),
               ),
               if (switch (account) {
                     null => computerAccountEmail,

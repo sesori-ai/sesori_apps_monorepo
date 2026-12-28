@@ -25,6 +25,18 @@ extension BuildContextLocalization on BuildContext {
   /// orientation.
   bool get isReducedMotion => prefersReducedMotion(this);
 
+  /// Closes the sheet, dialog or transient page this context belongs to and
+  /// hands [result] to whoever opened it.
+  ///
+  /// go_router's `context.pop()` acts on the router's own navigators instead.
+  /// Over the desktop settings or side panel, which have their own navigator,
+  /// it could close what is underneath rather than the sheet.
+  @optionalTypeArgs
+  void popModal<T>([T? result]) {
+    // ignore: no_slop_linter/avoid_navigator_of, the one place that closes a pageless route by its own context
+    Navigator.of(this).pop(result);
+  }
+
   AppLocalizations get loc {
     final localizations = AppLocalizations.of(this);
     if (localizations == null) {

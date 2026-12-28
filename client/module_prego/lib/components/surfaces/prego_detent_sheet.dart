@@ -44,6 +44,7 @@ Future<T?> showPregoDetentSheet<T>({required BuildContext context, required Preg
     // explicitly, as the standard modal presenters do.
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
   );
+  // ignore: no_slop_linter/avoid_raw_go_router, design module has no go_router dep; pushes the sheet's own route
   return navigator.push(route);
 }
 

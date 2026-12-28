@@ -186,8 +186,7 @@ class _FeedbackSheetState() extends State<FeedbackSheet> with SingleTickerProvid
     _close();
   }
 
-  // ignore: no_slop_linter/avoid_navigator_of, pops the pageless sheet route that showFeedbackSheet pushed
-  void _close() => Navigator.of(context).pop();
+  void _close() => context.popModal();
 
   @override
   Widget build(BuildContext context) {

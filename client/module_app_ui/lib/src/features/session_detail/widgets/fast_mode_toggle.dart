@@ -64,7 +64,7 @@ Future<bool?> _showFastModeConfirmation({required BuildContext context, required
             hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
             size: PregoButtonsSolidSize.xl,
             fullWidth: true,
-            onPressed: () => Navigator.of(sheetContext).pop(true),
+            onPressed: () => sheetContext.popModal(true),
           ),
           const SizedBox(height: PregoSpacing.md),
           PregoButtonsSolid(
@@ -73,7 +73,7 @@ Future<bool?> _showFastModeConfirmation({required BuildContext context, required
             hierarchy: PregoButtonsSolidHierarchy.tertiary,
             size: PregoButtonsSolidSize.xl,
             fullWidth: true,
-            onPressed: () => Navigator.of(sheetContext).pop(false),
+            onPressed: () => sheetContext.popModal(false),
           ),
         ],
       ),

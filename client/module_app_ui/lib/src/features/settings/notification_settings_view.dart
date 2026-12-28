@@ -301,7 +301,7 @@ class const _InboxThresholdRow({
                   builder: (sheetContext) => _InboxThresholdOptions(
                     selected: threshold,
                     onSelected: (choice) {
-                      Navigator.of(sheetContext).pop();
+                      sheetContext.popModal();
                       unawaited(cubit.selectInboxThreshold(threshold: choice));
                     },
                   ),

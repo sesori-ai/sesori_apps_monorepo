@@ -86,7 +86,7 @@ Future<void> showAgentMessageSheet({
           reply: reply,
           onTapLink: onTapLink,
           onOpenAgent: () {
-            Navigator.of(modalContext).pop();
+            modalContext.popModal();
             openAgent(agentId: message.agentId, agentName: message.agentName);
           },
         ),

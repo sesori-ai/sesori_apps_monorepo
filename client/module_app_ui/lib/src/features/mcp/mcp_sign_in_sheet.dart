@@ -244,7 +244,7 @@ class const _Progress({super.key, required final McpSignInState state, required 
                 return;
               }
               unawaited(cubit.cancel());
-              Navigator.of(context).pop();
+              context.popModal();
             },
           ),
       ],
@@ -439,7 +439,7 @@ class const _Outcome({
             hierarchy: PregoButtonsSolidHierarchy.primary,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => context.popModal(),
           )
         else ...[
           PregoButtonsSolid(
@@ -460,7 +460,7 @@ class const _Outcome({
               fullWidth: true,
               onPressed: () {
                 unawaited(askForHelp(note: loc.mcpSignInHelpNote(server, details)));
-                Navigator.of(context).pop();
+                context.popModal();
               },
             ),
           ],
@@ -471,7 +471,7 @@ class const _Outcome({
             hierarchy: PregoButtonsSolidHierarchy.secondary,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => context.popModal(),
           ),
         ],
       ],

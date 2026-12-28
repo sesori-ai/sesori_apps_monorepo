@@ -231,7 +231,7 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
         true,
       ),
     };
-    void choose(_RestartChoice choice) => Navigator.of(context).pop(choice);
+    void choose(_RestartChoice choice) => context.popModal(choice);
     final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
       listenWhen: (_, next) => switch (next) {
@@ -241,7 +241,7 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
       // A choice already popped the sheet; while it animates out, popping
       // again would close the route underneath.
       listener: (context, _) {
-        if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.of(context).pop();
+        if (ModalRoute.of(context)?.isCurrent ?? false) context.popModal();
       },
       child: Padding(
         padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
@@ -297,7 +297,7 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
                   hierarchy: PregoButtonsSolidHierarchy.tertiary,
                   size: PregoButtonsSolidSize.xl,
                   fullWidth: true,
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => context.popModal(),
                 ),
               ],
             ),

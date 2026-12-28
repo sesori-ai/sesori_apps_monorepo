@@ -514,8 +514,7 @@ class _ImageAttachmentViewerState() extends State<ImageAttachmentViewer> with Ti
   void _dismiss() {
     if (_isDismissing) return;
     _isDismissing = true;
-    // ignore: no_slop_linter/avoid_navigator_of, dismisses the transient route that owns this viewer
-    Navigator.of(context).pop();
+    context.popModal();
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's HeroFlightShuttleBuilder

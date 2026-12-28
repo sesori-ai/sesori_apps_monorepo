@@ -909,8 +909,7 @@ class const _OtherTools({
                 harnesses: harnesses,
                 computer: computer,
                 onSetUp: ({required pluginId}) {
-                  // ignore: no_slop_linter/avoid_navigator_of, pops the sheet this trigger pushed
-                  Navigator.of(sheetContext).pop();
+                  sheetContext.popModal();
                   onSetUp(pluginId: pluginId);
                 },
               ),
