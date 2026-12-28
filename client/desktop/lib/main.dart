@@ -89,6 +89,7 @@ Future<void> main(List<String> arguments) async {
   // no second reconnect driver is introduced in the desktop shell.
   logi("Desktop startup: initializing the relay client");
   getIt<ConnectionService>();
+  await getIt<ComposerDraftRepository>().load();
   // Desktop attention derives from the authenticated relay stream and must be
   // listening before a restored session can receive its first user prompt.
   logi("Desktop startup: starting desktop attention");

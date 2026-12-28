@@ -1,33 +1,60 @@
-import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_dart_core/src/api/storage/composer_draft_storage.dart";
-import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
-import "package:sesori_dart_core/src/repositories/composer_draft_repository.dart";
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/testing/test_helpers.dart";
+import "package:sesori_persistence/sesori_persistence.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
+  late InMemoryStringPersister persister;
   late FakeAuthSession authSession;
-  late ComposerDraftRepository repository;
+  late StreamController<SseEvent> events;
+
+  /// The repository as a fresh app start sees it, over the same stored values.
+  Future<ComposerDraftRepository> launch({required PersisterRepository persister}) async {
+    final connectionService = MockConnectionService();
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
+    final repository = ComposerDraftRepository(
+      storage: ComposerDraftStorage(persister: persister),
+      authSession: authSession,
+      connectionService: connectionService,
+    );
+    addTearDown(repository.dispose);
+    await repository.load();
+    return repository;
+  }
 
   setUp(() {
+    persister = InMemoryStringPersister();
     authSession = FakeAuthSession(initialState: const AuthState.initial());
-    repository = ComposerDraftRepository(storage: ComposerDraftStorage(), authSession: authSession);
+    events = StreamController<SseEvent>.broadcast();
+    addTearDown(events.close);
   });
 
-  tearDown(() => repository.dispose());
-
-  test("restores exact mixed attribution for a session", () {
+  test("a relaunch restores each session's own words with their mixed attribution", () async {
     final draft = ComposerDraft(
       text: "typed voice",
       voiceSpans: [VoiceOriginSpan(start: 6, end: 11)],
     );
-
+    final repository = await launch(persister: persister);
     repository.saveForSession(sessionId: "session", draft: draft);
-
+    repository.saveForSession(
+      sessionId: "other",
+      draft: ComposerDraft.typed(text: "else"),
+    );
     expect(repository.readForSession(sessionId: "session"), draft);
+    await pumpEventQueue();
+
+    final relaunched = await launch(persister: persister);
+    expect(relaunched.readForSession(sessionId: "session"), draft);
+    expect(relaunched.readForSession(sessionId: "other").text, "else");
+    expect(relaunched.readForSession(sessionId: "third").text, isEmpty);
   });
 
-  test("whitespace-only save clears the stored draft and attribution", () {
+  test("whitespace-only save clears the stored draft and attribution", () async {
+    final repository = await launch(persister: persister);
     repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft(
@@ -42,17 +69,111 @@ void main() {
     );
 
     expect(repository.readForSession(sessionId: "session"), ComposerDraft.typed(text: ""));
+    await pumpEventQueue();
+    expect(persister.strings, isEmpty);
   });
 
-  test("signing out drops every draft, so the next account's composer opens empty", () async {
+  test("a sent draft never comes back, even while an older save is still being written", () async {
+    final slow = _SlowPersister();
+    final repository = await launch(persister: slow);
+    repository.saveForSession(
+      sessionId: "session",
+      draft: ComposerDraft.typed(text: "one"),
+    );
+    repository.saveForSession(
+      sessionId: "session",
+      draft: ComposerDraft.typed(text: "one two"),
+    );
+    repository.clearForSession(sessionId: "session");
+
+    slow.firstWrite.complete();
+    await pumpEventQueue();
+
+    expect(slow.strings, isEmpty);
+  });
+
+  test("signing out drops every draft, also the stored ones", () async {
+    final repository = await launch(persister: persister);
     repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft.typed(text: "existing"),
     );
 
     authSession.emit(const AuthState.unauthenticated());
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(repository.readForSession(sessionId: "session").text, isEmpty);
+    expect(persister.strings, isEmpty);
   });
+
+  test("a deleted session's draft goes with it", () async {
+    final repository = await launch(persister: persister);
+    repository.saveForSession(
+      sessionId: "session",
+      draft: ComposerDraft.typed(text: "gone"),
+    );
+    repository.saveForSession(
+      sessionId: "other",
+      draft: ComposerDraft.typed(text: "kept"),
+    );
+
+    events.add(
+      SseEvent(
+        data: SesoriSseEvent.sessionDeleted(info: testSession(id: "session")),
+        directory: null,
+      ),
+    );
+    await pumpEventQueue();
+
+    final relaunched = await launch(persister: persister);
+    expect(relaunched.readForSession(sessionId: "session").text, isEmpty);
+    expect(relaunched.readForSession(sessionId: "other").text, "kept");
+  });
+
+  test("neither an unreadable value nor a failed write puts the words into a log", () async {
+    final sink = _RecordingSink();
+    setLogSink(sink: sink);
+    addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+    persister.strings["composer_drafts_v1"] = "{secret words";
+    final repository = await launch(persister: persister);
+    expect(repository.readForSession(sessionId: "session").text, isEmpty);
+
+    final failing = await launch(persister: _FailingPersister());
+    failing.saveForSession(
+      sessionId: "session",
+      draft: ComposerDraft.typed(text: "secret words"),
+    );
+    await pumpEventQueue();
+
+    expect(sink.lines, hasLength(2));
+    expect(sink.lines.last, contains("SQLite code 13"));
+    expect(sink.lines.join("\n"), isNot(contains("secret")));
+  });
+}
+
+class _SlowPersister() extends InMemoryStringPersister {
+  final Completer<void> firstWrite = Completer<void>();
+
+  @override
+  Future<void> writeString({required StringPersistenceKey key, required String value}) async {
+    await firstWrite.future;
+    await super.writeString(key: key, value: value);
+  }
+}
+
+class _FailingPersister() extends InMemoryStringPersister {
+  @override
+  Future<void> writeString({required StringPersistenceKey key, required String value}) async =>
+      throw StateError("SqliteException(13): database or disk is full, parameters: $value");
+}
+
+class _RecordingSink() implements LogSink {
+  final List<String> lines = [];
+
+  @override
+  void write({required LogRecord record}) =>
+      lines.add("${record.message} ${record.diagnosticError} ${record.stackTrace}");
+
+  @override
+  Future<void> flush() async {}
 }
