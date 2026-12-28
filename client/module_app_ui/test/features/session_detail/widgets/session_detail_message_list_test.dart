@@ -3097,6 +3097,7 @@ void main() {
           ),
       ];
       final submission = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "image-prompt",
         text: text,
         inputMode: ComposerInputMode.typed,
@@ -3188,6 +3189,7 @@ void main() {
       filename: "Fixture.png",
     );
     final submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "image-prompt",
       text: "Review this image",
       inputMode: ComposerInputMode.typed,
@@ -3345,6 +3347,41 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets("a restored message says in words that its attachment is gone, waiting and failed", (tester) async {
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    final lost = find.text(AppLocalizationsEn().sessionDetailEditBannerLeftOut(1));
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: const [],
+        initialStreamingText: const {},
+        initialQueuedMessages: const [
+          QueuedTextSubmission(
+            promptId: "prm_restored",
+            text: "",
+            inputMode: ComposerInputMode.typed,
+            attachments: [],
+            missingAttachmentCount: 1,
+            agent: null,
+            agentModel: null,
+            fastMode: false,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(lost, findsOneWidget);
+
+    harnessKey.harness.beginSending();
+    await tester.pump();
+    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false));
+    await tester.pumpAndSettle();
+    expect(lost, findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Retry"), findsNothing);
+    expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
     tester,
   ) async {
@@ -3384,6 +3421,7 @@ void main() {
             child: SizedBox(
               width: 280,
               child: QueuedMessageBubble(
+                missingAttachmentCount: 0,
                 body: null,
                 displayText: "first",
                 isCommand: false,
@@ -3433,6 +3471,7 @@ void main() {
               child: SizedBox(
                 width: 280,
                 child: QueuedMessageBubble(
+                  missingAttachmentCount: 0,
                   body: null,
                   displayText: "first",
                   isCommand: false,
@@ -5662,6 +5701,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Queued while reading history",
       inputMode: ComposerInputMode.typed,
@@ -5703,6 +5743,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "New prompt from history",
       inputMode: ComposerInputMode.typed,
@@ -5769,6 +5810,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Queued before reconnect",
       inputMode: ComposerInputMode.typed,
@@ -5840,6 +5882,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Direct sending prompt",
       inputMode: ComposerInputMode.typed,
@@ -10150,6 +10193,7 @@ void main() {
 
 QueuedSessionSubmission _textSubmission({required String promptId, required String text}) =>
     QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: text,
       inputMode: ComposerInputMode.typed,

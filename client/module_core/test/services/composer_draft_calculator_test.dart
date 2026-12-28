@@ -245,6 +245,7 @@ void main() {
     expect(
       draftOf(
         const QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prm_1",
           text: "spoken",
           inputMode: ComposerInputMode.voiceAssisted,

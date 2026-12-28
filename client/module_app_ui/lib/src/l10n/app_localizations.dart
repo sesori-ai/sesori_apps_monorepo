@@ -5776,7 +5776,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t confirm the edit. Resend to try again; it won\'t apply twice.'**
   String get sessionDetailEditFailed;
 
-  /// Line of the edit banner counting the edited message's attachments the computer could no longer provide.
+  /// Line counting attachments that are gone and have to be added again: in the edit banner, those the computer could no longer provide; on a waiting or failed message, those lost when the app closed.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 attachment couldn\'t be brought back} other{{count} attachments couldn\'t be brought back}}'**

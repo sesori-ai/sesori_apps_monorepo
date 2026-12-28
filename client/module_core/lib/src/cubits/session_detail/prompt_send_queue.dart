@@ -20,6 +20,11 @@ class PromptSendQueue() {
   /// or removes it.
   LocalSendFailed? _failed;
 
+  /// Pending submissions from before the app closed that may have been sent or
+  /// need the user, by prompt id, each with the failure to hold it with once
+  /// [holdUnconfirmedHead] finds it at the head. They hold back later ones.
+  final Map<String, PromptSendFailure> _unconfirmed = {};
+
   /// Retained bridge previews may hold at most one maximum-size submission
   /// across the whole session. Older previews fall back to attachment counts.
   static const maxBridgePreviewBytes = maxComposerPromptAttachmentBytes;
@@ -86,11 +91,47 @@ class PromptSendQueue() {
   /// Add a submission to the end of the queue.
   void enqueue(QueuedSessionSubmission submission) => _items.addLast(submission);
 
+  /// Adds a submission from before the app closed that must not send by
+  /// itself; see [holdUnconfirmedHead].
+  void enqueueUnconfirmed({required QueuedSessionSubmission submission, required PromptSendFailure failure}) {
+    _unconfirmed[submission.promptId] = failure;
+    _items.addLast(submission);
+  }
+
+  /// Keeps a waiting submission from sending by itself, as an earlier opening
+  /// of this chat sent it already.
+  void markUnconfirmed({required String promptId, required PromptSendFailure failure}) =>
+      _unconfirmed[promptId] = failure;
+
+  /// Whether [promptId] waits for [holdUnconfirmedHead].
+  bool isUnconfirmed({required String promptId}) => _unconfirmed.containsKey(promptId);
+
+  /// Moves a head added by [enqueueUnconfirmed] into the failed slot, once the
+  /// chat and the bridge queue turned out not to have it. Returns whether it
+  /// did.
+  bool holdUnconfirmedHead() {
+    final head = _items.firstOrNull;
+    if (_active != null || _failed != null || head == null) return false;
+    final failure = _unconfirmed.remove(head.promptId);
+    if (failure == null) return false;
+    _failed = LocalSendFailed(submission: _items.removeFirst(), failure: failure);
+    return true;
+  }
+
+  /// The submissions still owed to the bridge: pending, failed, or sending and
+  /// not settled by it meanwhile.
+  Set<String> get owedPromptIds => {
+    for (final item in _items) item.promptId,
+    ?_failed?.submission.promptId,
+    if (!isActiveSettledElsewhere) ?_active?.promptId,
+  };
+
   /// Moves the first pending submission into the active slot.
   QueuedSessionSubmission? beginSend() {
     if (_active != null || _failed != null || _items.isEmpty) {
       return null;
     }
+    if (isUnconfirmed(promptId: _items.first.promptId)) return null;
     return _active = _items.removeFirst();
   }
 
@@ -252,12 +293,13 @@ class PromptSendQueue() {
 
   /// Drops everything staged locally (the user stopped the session). With
   /// [keepActive], the submission still sending stays, so its send settles
-  /// through [parkAccepted] or [abandonSend] as usual.
-  void clear({required bool keepActive}) {
-    _items.clear();
+  /// through [parkAccepted] or [abandonSend] as usual. The
+  /// pending and failed ones among [keep] stay as well.
+  void clear({required bool keepActive, required Set<String> keep}) {
+    _items.removeWhere((item) => !keep.contains(item.promptId));
     _awaitingBridge.clear();
     if (!keepActive) _active = null;
-    _failed = null;
+    if (!keep.contains(_failed?.submission.promptId)) _failed = null;
     _settledElsewhere.clear();
     _bridgePromptAttachments.clear();
   }

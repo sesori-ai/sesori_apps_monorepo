@@ -11,6 +11,7 @@ import "../api/filesystem_api.dart";
 import "../api/project_api.dart";
 import "../api/session_api.dart";
 import "../api/storage/composer_draft_storage.dart";
+import "../api/storage/queued_message_storage.dart";
 import "../api/storage/session_launch_storage.dart";
 import "../capabilities/relay/bridge_key_lookup.dart";
 import "../capabilities/relay/relay_client.dart";
@@ -279,11 +280,16 @@ class InMemoryStringPersister() extends Fake implements PersisterRepository {
   Future<void> deleteString({required StringPersistenceKey key}) async => strings.remove(key.storageKey);
 }
 
-ComposerDraftRepository inMemoryComposerDraftRepository() {
+ComposerDraftRepository inMemoryComposerDraftRepository() =>
+    composerDraftRepositoryOver(persister: InMemoryStringPersister());
+
+/// The repository over [persister], for tests that reopen the app.
+ComposerDraftRepository composerDraftRepositoryOver({required PersisterRepository persister}) {
   final connectionService = MockConnectionService();
   when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
   return ComposerDraftRepository(
-    storage: ComposerDraftStorage(persister: InMemoryStringPersister()),
+    storage: ComposerDraftStorage(persister: persister),
+    queuedMessages: QueuedMessageStorage(persister: persister),
     authSession: FakeAuthSession(initialState: const AuthState.initial()),
     connectionService: connectionService,
   );

@@ -259,6 +259,7 @@ void main() {
         messages: [_reply(id: "a1", text: _firstLine)],
         localSend: const LocalSendPhase.sending(
           submission: QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: "prompt-1",
             text: "Catch me up on web",
             inputMode: ComposerInputMode.typed,

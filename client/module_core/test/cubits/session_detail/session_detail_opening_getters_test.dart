@@ -126,6 +126,7 @@ void main() {
 const _answered = SesoriNotice.pagesAnswered(pageIds: ["page-1"], todoIds: []);
 
 const _submission = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   text: "Catch me up on web",
   inputMode: ComposerInputMode.typed,

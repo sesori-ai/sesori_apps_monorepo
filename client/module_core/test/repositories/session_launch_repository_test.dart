@@ -190,6 +190,7 @@ void main() {
 
   group("follow-ups", () {
     QueuedSessionSubmission followUp({required String promptId}) => QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: "and then $promptId",
       inputMode: ComposerInputMode.typed,

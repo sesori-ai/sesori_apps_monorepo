@@ -11,6 +11,7 @@ void main() {
     filename: "a.png",
   );
   QueuedSessionSubmission text({required List<ComposerAttachment> attachments}) => QueuedSessionSubmission.text(
+    missingAttachmentCount: 0,
     promptId: "prm_a",
     text: "then this",
     inputMode: ComposerInputMode.typed,
@@ -129,6 +130,7 @@ void main() {
       final restored = NewSessionSubmissionSnapshot.text(draft: dictated, attachments: const []).withFollowUps(
         followUps: [
           const QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: "prm_a",
             text: "and the tests",
             inputMode: ComposerInputMode.voiceAssisted,
@@ -161,6 +163,7 @@ void main() {
           ).withFollowUps(
             followUps: [
               const QueuedSessionSubmission.text(
+                missingAttachmentCount: 0,
                 promptId: "prm_a",
                 text: "and the tests",
                 inputMode: ComposerInputMode.voiceAssisted,
@@ -179,6 +182,7 @@ void main() {
 
     test("an empty dictated prompt carries no marker", () {
       const submission = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "prm_a",
         text: "",
         inputMode: ComposerInputMode.voiceAssisted,

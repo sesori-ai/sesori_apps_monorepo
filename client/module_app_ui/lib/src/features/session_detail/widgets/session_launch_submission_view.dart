@@ -61,6 +61,7 @@ class const SessionLaunchSubmissionView({
       required List<ComposerAttachment> attachments,
       required QueuedMessageBubblePresentation presentation,
     }) => QueuedMessageBubble(
+      missingAttachmentCount: 0,
       body: null,
       key: key,
       displayText: displayText,
@@ -220,8 +221,8 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
           final name? => loc.sessionDetailSendFailedSessionOpenInHarness(name),
           null => loc.sessionDetailSendFailedSessionOpenElsewhere,
         },
-        // Only the session screen's stale-options recovery names a gone pick.
-        UncertainPromptSend() || PickUnavailablePromptSend() => null,
+        // Only the session screen names a gone pick or restores a message.
+        UncertainPromptSend() || PickUnavailablePromptSend() || NotFoundPromptSend() => null,
       },
       onRetry: onRetry == null || failure is OptionsChangedPromptSend ? null : () => onRetry(promptId: promptId),
       onRemove: onRemove == null || !failure.provesNotRun ? null : () => onRemove(promptId: promptId),

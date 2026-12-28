@@ -38,12 +38,19 @@ sealed class const PromptSendFailure() {
   /// app lets go of the session.
   const factory sessionOpenElsewhere() = SessionOpenElsewherePromptSend;
 
-  /// Whether the bridge proved the prompt did not run, so removing it is safe.
+  /// The prompt was sent before the app closed, and neither the chat nor the
+  /// computer's queue shows it. Not [canRetry] when it lost
+  /// its attachments with the app, or when the bridge may have forgotten its
+  /// id, so that a resend could run it twice.
+  const factory notFound({required bool canRetry}) = NotFoundPromptSend;
+
+  /// Whether the prompt is known not to have run, so removing it is safe.
   bool get provesNotRun => switch (this) {
     RejectedPromptSend() ||
     PickUnavailablePromptSend() ||
     OptionsChangedPromptSend() ||
-    SessionOpenElsewherePromptSend() => true,
+    SessionOpenElsewherePromptSend() ||
+    NotFoundPromptSend() => true,
     UncertainPromptSend() => false,
   };
 }
@@ -87,4 +94,12 @@ final class const SessionOpenElsewherePromptSend() extends PromptSendFailure {
 
   @override
   int get hashCode => runtimeType.hashCode;
+}
+
+final class const NotFoundPromptSend({required final bool canRetry}) extends PromptSendFailure {
+  @override
+  bool operator ==(Object other) => other is NotFoundPromptSend && other.canRetry == canRetry;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, canRetry);
 }

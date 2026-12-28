@@ -251,7 +251,7 @@ class SessionDetailLoadService({
       // An error is also the old-bridge (unknown route) path: no queue info.
       final bridgeQueuedPrompts = switch (queuedPromptsResponse) {
         SuccessResponse(:final data) => data.data,
-        ErrorResponse() => <QueuedSessionPrompt>[],
+        ErrorResponse() => null,
       };
       final childSessions = switch (childrenResponse) {
         SuccessResponse(:final data) => data.items,
@@ -533,7 +533,10 @@ class const SessionDetailSnapshot({
   /// continued, or null when nothing restricts it.
   required final String? cannotContinueMessage,
   required final List<PendingQuestion> pendingQuestions,
-  required final List<QueuedSessionPrompt> bridgeQueuedPrompts,
+
+  /// The prompts the bridge's queue holds, or null when it could not be read.
+  required final List<QueuedSessionPrompt>? bridgeQueuedPrompts,
+
   required final List<PendingPermission> pendingPermissions,
 
   /// Whether the session's file edits run without asking for the rest of the

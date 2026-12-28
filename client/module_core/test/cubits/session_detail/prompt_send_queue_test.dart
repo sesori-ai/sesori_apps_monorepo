@@ -8,6 +8,7 @@ import "package:sesori_dart_core/src/foundation/models/composer/queued_session_s
 import "package:test/test.dart";
 
 const _first = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "first",
@@ -17,6 +18,7 @@ const _first = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _second = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "second",
@@ -26,6 +28,7 @@ const _second = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _same = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "same",
@@ -35,6 +38,7 @@ const _same = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _other = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "other",
@@ -44,6 +48,7 @@ const _other = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _a = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "a",
@@ -53,6 +58,7 @@ const _a = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _b = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "b",
@@ -62,6 +68,7 @@ const _b = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _c = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "c",
@@ -71,6 +78,7 @@ const _c = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _existing = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "existing",
@@ -80,6 +88,7 @@ const _existing = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _retried = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "retried",
@@ -89,6 +98,7 @@ const _retried = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _msg1 = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "msg1",
@@ -98,6 +108,7 @@ const _msg1 = QueuedSessionSubmission.text(
   fastMode: false,
 );
 const _msg2 = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   attachments: [],
   text: "msg2",
@@ -108,6 +119,7 @@ const _msg2 = QueuedSessionSubmission.text(
 );
 QueuedSessionSubmission _imageSubmission({required String promptId, required List<int> byteLengths}) =>
     QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: "Review images",
       inputMode: ComposerInputMode.typed,
@@ -125,6 +137,34 @@ QueuedSessionSubmission _imageSubmission({required String promptId, required Lis
     );
 
 void main() {
+  test("an unconfirmed message holds back later ones until it fails and is retried", () {
+    const failure = PromptSendFailure.notFound(canRetry: true);
+    const later = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
+      promptId: "prompt-2",
+      attachments: [],
+      text: "second",
+      inputMode: ComposerInputMode.typed,
+      agent: null,
+      agentModel: null,
+      fastMode: false,
+    );
+    final queue = PromptSendQueue()
+      ..enqueueUnconfirmed(submission: _first, failure: failure)
+      ..enqueue(later);
+    expect(queue.items, [_first, later]);
+    expect(queue.owedPromptIds, {"prompt-1", "prompt-2"});
+    expect(queue.beginSend(), isNull);
+
+    expect(queue.holdUnconfirmedHead(), isTrue);
+    expect(queue.failed?.failure, failure);
+    expect(queue.owedPromptIds, {"prompt-1", "prompt-2"});
+    expect(queue.beginSend(), isNull);
+
+    queue.retryFailedSend(resend: (failed) => failed.submission);
+    expect(queue.beginSend(), _first);
+  });
+
   group("PromptSendQueue", () {
     late PromptSendQueue queue;
 
@@ -197,12 +237,13 @@ void main() {
       expect(queue.bridgePromptAttachments.keys, ["image-1", "image-2"]);
       queue.reconcileBridgeQueue(promptIds: promptIds);
       expect(queue.bridgePromptAttachments.keys, ["image-1", "image-2"]);
-      queue.clear(keepActive: false);
+      queue.clear(keepActive: false, keep: const {});
       expect(queue.bridgePromptAttachments, isEmpty);
     });
 
     test("a clear that keeps the active send lets it park or be abandoned, and drops the rest", () {
       const sending = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "sending",
         attachments: [],
         text: "sending",
@@ -215,7 +256,7 @@ void main() {
         ..enqueue(sending)
         ..enqueue(_second)
         ..beginSend()
-        ..clear(keepActive: true);
+        ..clear(keepActive: true, keep: const {});
       expect(queue.active, sending);
       expect(queue.items, isEmpty);
       expect(queue.abandonSend(), sending);

@@ -1096,6 +1096,7 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
     latest = initial.copyWith(
       localSend: LocalSendPhase.sending(
         submission: QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prm_sent",
           text: call.namedArguments[#text] as String,
           inputMode: call.namedArguments[#inputMode] as ComposerInputMode,

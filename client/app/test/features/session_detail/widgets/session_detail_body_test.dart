@@ -759,6 +759,7 @@ void main() {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       localSend: const LocalSendPhase.sending(
         submission: QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prompt-1",
           text: "Cold-start prompt",
           inputMode: ComposerInputMode.typed,
@@ -834,6 +835,7 @@ void main() {
       composer: composer,
     );
     final queued = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prm_follow_up",
       text: "Sent before the load",
       inputMode: ComposerInputMode.typed,
@@ -1099,6 +1101,7 @@ void main() {
       tester,
     ) async {
       const queued = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "prm_queued",
         text: "Typed next",
         inputMode: ComposerInputMode.typed,
@@ -1120,6 +1123,7 @@ void main() {
 
     group("a follow-up accepted during the launch", () {
       const typedNext = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "prm_follow",
         text: "Typed next",
         inputMode: ComposerInputMode.typed,
@@ -1323,6 +1327,7 @@ void main() {
       queuedMessages: [
         for (var i = 0; i < 20; i++)
           QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: "prm_follow_up_$i",
             text: "Sent before the load $i",
             inputMode: ComposerInputMode.typed,
@@ -1350,6 +1355,7 @@ void main() {
   testWidgets("a failed first load keeps the launch's follow-ups and Cancel on queued messages", (tester) async {
     QueuedSessionSubmission submission({required String promptId, required String text}) =>
         QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: promptId,
           text: text,
           inputMode: ComposerInputMode.typed,
@@ -2436,6 +2442,7 @@ void main() {
           ],
           queuedMessages: const [
             QueuedSessionSubmission.text(
+              missingAttachmentCount: 0,
               promptId: "local",
               text: "Local queued prompt",
               inputMode: ComposerInputMode.typed,
@@ -2617,6 +2624,7 @@ void main() {
     addTearDown(tester.view.resetPadding);
     QueuedSessionSubmission submission({required String promptId, required String text}) =>
         QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: promptId,
           text: text,
           inputMode: ComposerInputMode.typed,
@@ -3559,6 +3567,7 @@ void main() {
           isArchived: true,
           queuedMessages: const [
             QueuedSessionSubmission.text(
+              missingAttachmentCount: 0,
               promptId: "prompt-1",
               text: "Queued before archive",
               inputMode: ComposerInputMode.typed,
@@ -6589,6 +6598,7 @@ void main() {
 
   testWidgets("acceptance handoff is read-only, deduplicated, and replaced by delivered content", (tester) async {
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "handoff",
       text: "Follow-up prompt",
       inputMode: ComposerInputMode.typed,
@@ -6659,6 +6669,7 @@ void main() {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       queuedMessages: [
         QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prompt-1",
           text: "",
           inputMode: ComposerInputMode.typed,
@@ -6683,6 +6694,7 @@ void main() {
 
   testWidgets("a queued submission renders inline with the transcript", (tester) async {
     final submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Please **review** `main.dart`",
       inputMode: ComposerInputMode.typed,
@@ -6738,6 +6750,7 @@ void main() {
 
   testWidgets("the same inline queued bubble becomes sending in place", (tester) async {
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Cold-start prompt",
       inputMode: ComposerInputMode.typed,
@@ -6747,6 +6760,7 @@ void main() {
       fastMode: false,
     );
     const followingSubmission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-2",
       text: "Next prompt",
       inputMode: ComposerInputMode.typed,
@@ -6812,6 +6826,7 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Cold-start prompt",
       inputMode: ComposerInputMode.typed,
@@ -6851,6 +6866,7 @@ void main() {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       localSend: const LocalSendPhase.sending(
         submission: QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prompt-1",
           text: "Cold-start prompt",
           inputMode: ComposerInputMode.typed,
@@ -7075,6 +7091,7 @@ void main() {
               current.copyWith(
                 localSend: const LocalSendPhase.sending(
                   submission: QueuedSessionSubmission.text(
+                    missingAttachmentCount: 0,
                     promptId: "prompt-1",
                     text: sixLines,
                     inputMode: ComposerInputMode.typed,
@@ -7290,6 +7307,7 @@ void main() {
             current.copyWith(
               localSend: LocalSendPhase.sending(
                 submission: QueuedSessionSubmission.text(
+                  missingAttachmentCount: 0,
                   promptId: "prompt-1",
                   text: text,
                   inputMode: ComposerInputMode.typed,
@@ -7524,6 +7542,7 @@ void main() {
 
   group("failed send actions", () {
     const failedPrompt = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Failed prompt",
       inputMode: ComposerInputMode.typed,
