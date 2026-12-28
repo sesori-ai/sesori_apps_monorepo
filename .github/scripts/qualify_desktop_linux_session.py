@@ -380,6 +380,53 @@ def exercise(*, inputs: Path, probes: Path, output: Path, desktop: Desktop, arch
                 log.close()
 
 
+def logout_diagnostics(*, pid: int, env: dict[str, str]) -> str:
+    """Describe what is still running, and what the session manager waits for, after a logout that did not finish."""
+    manager = ["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager",
+               "org.gnome.SessionManager"]
+    sections = []
+    for arguments in (
+            ["ps", "-L", "-p", str(pid), "-o", "pid,ppid,tid,stat,wchan:32,etimes,comm"],
+            ["ps", "-u", str(os.getuid()), "-o", "pid,ppid,stat,wchan:32,etimes,args"],
+            ["loginctl", "list-sessions", "--no-legend"],
+            [*manager, "GetInhibitors"],
+            [*manager, "GetClients"],
+            ["journalctl", "--user", "-b", "--no-pager", "-o", "short-precise", "-n", "300"],
+            ["sudo", "journalctl", "-b", "--no-pager", "-o", "short-precise", "-n", "200", "-u", "gdm", "-u", "systemd-logind"],
+    ):
+        result = subprocess.run(arguments, env=env, capture_output=True, text=True, timeout=30)
+        sections.append(f"$ {' '.join(arguments)}\n{result.stdout}{result.stderr}")
+    return "\n".join(sections)
+
+
+def hidden_pid(*, processes: Path = Path("/proc")) -> int | None:
+    for entry in processes.iterdir():
+        with suppress(OSError):
+            if entry.name.isdigit() and (entry / "cmdline").read_bytes().split(b"\0")[:-1] == [
+                    part.encode() for part in HIDDEN_LAUNCH]:
+                return int(entry.name)
+    return None
+
+
+def log_out_of_gnome(*, pid: int, env: dict[str, str], processes: Path = Path("/proc")) -> None:
+    # gsd-usb-protection crashes on this runner and restarts five times after login. If it dies while
+    # gnome-session asks its clients about the logout, gnome-session waits for it and never logs out.
+    def settings_services() -> str:
+        return run(arguments=["systemctl", "--user", "show", "-p", "Id", "-p", "ActiveState", "-p", "NRestarts",
+                              "org.gnome.SettingsDaemon.*.service"], env=env)
+
+    def settled() -> bool:
+        before = settings_services()
+        time.sleep(3)
+        return settings_services() == before
+
+    wait_for(description="GNOME settings services to stop restarting", check=settled)
+    # Only the logout may end the application, not a crash during the wait.
+    require(hidden_pid(processes=processes) == pid, "Application exited before the logout")
+    run(arguments=["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager",
+                   "org.gnome.SessionManager", "Logout", "u", "1"], env=env)
+
+
 def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) -> None:
     """Boot the installed signed app through a real display-manager login of the runner user."""
     require(platform.system() == "Linux" and os.environ.get("GITHUB_ACTIONS") == "true",
@@ -425,14 +472,6 @@ def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) ->
             input_text=f"[Autologin]\nUser={user}\nSession=plasma\n")
     run(arguments=["sudo", "systemctl", "start", manager])
 
-    def hidden_pid():
-        for entry in Path("/proc").iterdir():
-            with suppress(OSError):
-                if entry.name.isdigit() and (entry / "cmdline").read_bytes().split(b"\0")[:-1] == [
-                        part.encode() for part in HIDDEN_LAUNCH]:
-                    return int(entry.name)
-        return None
-
     pid = wait_for(description="login-launched hidden application", check=hidden_pid, timeout=180)
     # gnome-session forks the entry in its own cgroup, then moves it into the autostart scope.
     with suppress(TimeoutError):
@@ -473,12 +512,17 @@ def login(*, inputs: Path, output: Path, desktop: Desktop, architecture: str) ->
         require(not [row for row in windows if len(row.split()) > 3 and row.split()[2] == str(pid)],
                 "Hidden launch opened a window despite an available tray")
     if desktop == Desktop.GNOME:
-        run(arguments=["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager",
-                       "org.gnome.SessionManager", "Logout", "u", "1"], env=env)
+        log_out_of_gnome(pid=pid, env=env)
     else:
         run(arguments=["busctl", "--user", "call", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logout"],
             env=env)
-    wait_for(description="application exit at logout", check=lambda: not Path(f"/proc/{pid}").exists())
+    try:
+        wait_for(description="application exit at logout", check=lambda: not Path(f"/proc/{pid}").exists())
+    except TimeoutError:
+        diagnostics = logout_diagnostics(pid=pid, env=env)
+        (output / "logout-timeout.log").write_text(diagnostics)
+        print(diagnostics, flush=True)
+        raise
     leftovers = subprocess.run(["pgrep", "-f", "^/opt/sesori-desktop/"], capture_output=True, text=True, timeout=10)
     require(leftovers.returncode == 1, f"Sesori processes remain after logout: {leftovers.stdout}")
     run(arguments=["sudo", "apt-get", "remove", "--yes", "sesori-desktop"], timeout=120)
