@@ -151,6 +151,23 @@ class LinuxSessionQualificationTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "original error"):
                 qualification.run(arguments=["fixture"])
 
+    def test_gnome_logout_requires_the_application_to_survive_the_wait(self):
+        for dies in (False, True):
+            with self.subTest(dies=dies), tempfile.TemporaryDirectory() as directory:
+                command_line = Path(directory) / "42/cmdline"
+                command_line.parent.mkdir()
+                command_line.write_bytes(b"".join(part.encode() + b"\0" for part in qualification.HIDDEN_LAUNCH))
+                with mock.patch.object(qualification, "run", return_value="settled") as run, \
+                        mock.patch.object(qualification.time, "sleep",
+                                          side_effect=lambda _: command_line.unlink() if dies else None):
+                    if dies:
+                        with self.assertRaisesRegex(ValueError, "exited before the logout"):
+                            qualification.log_out_of_gnome(pid=42, env={}, processes=Path(directory))
+                    else:
+                        qualification.log_out_of_gnome(pid=42, env={}, processes=Path(directory))
+                logouts = [call for call in run.call_args_list if "Logout" in call.kwargs["arguments"]]
+                self.assertEqual(len(logouts), 0 if dies else 1)
+
     def test_workflow_keeps_both_native_cpus_credentials_and_shipping_separate(self):
         workflow = (Path(__file__).parents[1] / "workflows/desktop-linux-session.yml").read_text()
         self.assertIn("runner: ubuntu-24.04\n", workflow)
