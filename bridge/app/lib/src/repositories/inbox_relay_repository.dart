@@ -19,6 +19,9 @@ class InboxRelayRepository({required final SesoriToolRecordDao _dao, required fi
     ),
   );
 
+  /// Forgets that the answer on [id] was relayed, as the user is asked again.
+  Future<void> forget({required String id}) => _dao.deleteRecord(groupId: _groupId, recordKey: id);
+
   /// The ids of [ids] whose answer was relayed.
   // ponytail: one lookup per id; a notice holds few items.
   Future<Set<String>> relayed({required Iterable<String> ids}) async => {

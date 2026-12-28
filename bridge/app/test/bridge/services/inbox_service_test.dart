@@ -599,7 +599,7 @@ void main() {
         questionIds: ["q1"],
         caller: const SesoriToolCaller(sessionId: "seo"),
       ),
-      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.orchestratorOnly)),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.notHandedToAgent)),
     );
     await expectLater(
       update(
@@ -626,6 +626,12 @@ void main() {
         note: null,
       ),
       const PageSubmitResult.accepted(),
+    );
+    await work.completeItems(
+      caller: _orchestrator,
+      agentId: null,
+      itemIds: [await workItemOf(inboxItemId: pageId)],
+      note: "Launched",
     );
     await expectLater(
       update(questionIds: ["q1"]),
@@ -965,7 +971,7 @@ void main() {
     });
     expect(updated, isA<SesoriToolSuccess>(), reason: updated.text);
     expect((await call("list_question_pages", {})).text, contains("“Launch, revised”, urgent, 1 questions, opened"));
-    expect((await call("list_question_pages", {})).text, endsWith(", changed by you since filing"));
+    expect((await call("list_question_pages", {})).text, endsWith(", changed since filing"));
 
     await expectLater(
       call("dismiss_question_page", {"page_id": pageId, "reason": " "}),
@@ -1442,7 +1448,7 @@ void main() {
     expect(replaced, isA<SesoriToolSuccess>(), reason: replaced.text);
     todo = await wire(todoId);
     expect((todo.details, todo.summary), ("Use the CLI", "Two steps"));
-    expect((await call("list_todos", {})).text, endsWith(", changed by you since filing"));
+    expect((await call("list_todos", {})).text, endsWith(", changed since filing"));
 
     expect((await call("update_todo", {"todo_id": "todo-missing", "summary": "S"})).text, contains("no To-do"));
     final other = await service.fileTodo(
@@ -2248,13 +2254,21 @@ void main() {
       expect(
         sent.notice.guidance,
         contains(
-          "The user sent To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}) back for "
-          "you to refine: change or clarify it. It stays open",
+          "The user sent To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}) back to "
+          "refine: change or clarify it. It left their list until it is changed.",
         ),
       );
       expect(sent.notice.guidance, contains("Their note: “Where / is the console?”"));
       // The second request is the To-do's second.
-      expect(sent.notice.guidance, contains("Refine it with update_todo, with question_revision 2"));
+      expect(
+        sent.notice.guidance,
+        contains(
+          "It is on “SEO”'s work list as ${await workItemOf(inboxItemId: todo)}, and it is that agent's to refine. "
+          "The request was already sent to it",
+        ),
+      );
+      final relayed = await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent);
+      expect(relayed.last.text, contains("Refine it with update_todo, with question_revision 2"));
       // The question is told once.
       await service.resumePending();
       expect(notices.sent, hasLength(1));
@@ -2331,7 +2345,10 @@ void main() {
       wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "And the key?"));
       expect(notices.sent, hasLength(2));
-      expect(notices.sent.last.notice.guidance, contains("question_revision 3"));
+      expect(
+        (await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent)).last.text,
+        contains("question_revision 3"),
+      );
 
       // A reply Sesori wrote for the answered question leaves the new one open.
       expect((await update({"summary": "Old", "question_revision": 2})).text, contains("not the one you named"));
@@ -3235,6 +3252,384 @@ void main() {
         await call(tool: "get_work_item", arguments: {"item_id": itemId}),
         allOf(contains("Note: Shipped it"), contains("- q1 “Question q1”: “yes”")),
       );
+    });
+  });
+
+  group("an item With Sesori goes back to the user", () {
+    const seoCaller = SesoriToolCaller(sessionId: "seo");
+    const asked = "Which\naccount?";
+
+    Future<String> sign({
+      String? forAgentId,
+      SesoriInboxPriority priority = SesoriInboxPriority.high,
+      TodoKind kind = const TodoOrdinary(),
+    }) async => (await todos.add(
+      profileId: seo.profileId,
+      title: "Sign",
+      details: "Sign it",
+      summary: null,
+      priority: priority,
+      forAgentId: forAgentId,
+      kind: kind,
+    )).id;
+
+    Future<Todo> todo({required String id}) async => await todos.find(id: id) ?? fail("No To-do $id");
+
+    Future<String> refined({String? forAgentId}) async {
+      final id = await sign(forAgentId: forAgentId);
+      expect(await service.askTodo(todoId: id, question: asked), const TodoSettleResult.accepted());
+      return id;
+    }
+
+    Future<Todo> update({
+      required SesoriToolCaller caller,
+      required String id,
+      int? questionRevision,
+      String title = "Sign the lease",
+    }) => service.updateTodo(
+      caller: caller,
+      todoId: id,
+      title: title,
+      details: null,
+      summary: null,
+      reply: null,
+      questionRevision: questionRevision,
+    );
+
+    Future<InboxPageWriteResult> updatePage({required SesoriToolCaller caller, required String id}) =>
+        service.updatePage(
+          caller: caller,
+          pageId: id,
+          draft: PageDraft(
+            title: "Launch, round 2",
+            intro: null,
+            sections: [
+              _section(questions: [_question(id: "q2", isRequired: true)]),
+            ],
+          ),
+        );
+
+    Future<String> answered({String? forAgentId}) async {
+      final id = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        priority: SesoriInboxPriority.high,
+        forAgentId: forAgentId,
+      );
+      await service.submitPage(
+        pageId: id,
+        revision: 0,
+        answers: [_answer(questionId: "q1")],
+        note: "Hurry",
+      );
+      return id;
+    }
+
+    Matcher refuses(InboxRefusal reason) =>
+        throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", reason));
+
+    Future<WorkItem> itemOf({required String sessionId, required String itemId}) async => (await work.listWork(
+      caller: SesoriToolCaller(sessionId: sessionId),
+      agentId: null,
+      includeCompleted: true,
+    )).items.singleWhere((item) => item.id == itemId);
+
+    /// A work item of SEO's that waits on the To-do [id].
+    Future<String> waiting({required String id}) async {
+      final added = await work.addItem(
+        caller: seoCaller,
+        agentId: null,
+        draft: const WorkItemDraft(
+          name: "Publish",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+      await work.blockItem(
+        caller: seoCaller,
+        agentId: null,
+        itemId: added.item.id,
+        reason: "Needs the user",
+        waitingOn: [WorkLinkRequestTodo(todoId: id)],
+      );
+      return added.item.id;
+    }
+
+    test("Refine hands the To-do to its owner, out of every count, and opens no wait on it", () async {
+      final id = await sign(forAgentId: seo.id);
+      final waiter = await waiting(id: id);
+      await service.snooze(kind: SesoriInboxItemKind.todo, id: id, until: DateTime.utc(2026, 12, 8, 10));
+      await service.askTodo(todoId: id, question: asked);
+
+      final handed = await todo(id: id);
+      expect([handed.state, handed.handedOverAt, handed.snoozedUntil], [isA<TodoOpen>(), isNotNull, null]);
+      expect((counts.last.todos, counts.last.unread), (0, 0));
+      final itemId = await workItemOf(inboxItemId: id);
+      expect((await itemOf(sessionId: "seo", itemId: itemId)).name, "The user asked to refine “Sign”");
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+      final shown = await WorkToolGroup(work: work).call(
+        tool: "get_work_item",
+        caller: seoCaller,
+        arguments: {"item_id": itemId},
+      );
+      expect(
+        shown.text,
+        allOf(contains("change it with update_todo, question_revision 1"), contains("“Which / account?”")),
+      );
+
+      // Apps without the handed-over list still find it among the waiting ones.
+      final wire = await service.inbox(profileId: seo.profileId, settledLimit: 5);
+      expect((wire.todos.single.id, wire.unread), (id, 0));
+      expect(wire.handedOverTodos?.map((todo) => todo.id), [id]);
+
+      // One sent back while snoozed by an older app never reminds.
+      await service.snooze(kind: SesoriInboxItemKind.todo, id: id, until: DateTime.utc(2026, 12, 8, 9));
+      final reminded = <InboxItemPush>[];
+      final subscription = service.remindedItems.listen(reminded.add);
+      addTearDown(subscription.cancel);
+      await service.resolveDueSnoozes();
+      await pumpEventQueue();
+      expect(reminded, isEmpty);
+    });
+
+    test("its agent answering the request gives it back, once, with one push", () async {
+      final id = await refined(forAgentId: seo.id);
+      final itemId = await workItemOf(inboxItemId: id);
+      await pumpEventQueue();
+      pushes.clear();
+      notices.sent.clear();
+
+      await expectLater(update(caller: seoCaller, id: id), refuses(InboxRefusal.todoQuestionChanged));
+      final updated = await update(caller: seoCaller, id: id, questionRevision: 1);
+      expect([updated.title, updated.state, updated.handedOverAt], ["Sign the lease", isA<TodoOpen>(), null]);
+      expect([updated.updatedAt, updated.readAt, updated.question], [isNotNull, null, isA<TodoQuestionAnswered>()]);
+      expect(
+        (await itemOf(sessionId: "seo", itemId: itemId)).state,
+        isA<WorkItemCompleted>().having((state) => state.completion.note, "note", InboxService.givenBackNote),
+      );
+      await pumpEventQueue();
+      expect(
+        [for (final push in pushes) (push.itemId, push.title, push.priority)],
+        [
+          (id, "Sign the lease", SesoriInboxPriority.high),
+        ],
+      );
+      expect((counts.last.todos, counts.last.unread), (1, 1));
+      // The agent did it itself, so nobody tells it.
+      expect(notices.sent.where((sent) => sent.sessionId == "seo"), isEmpty);
+
+      // The user's again: not the agent's to change, and Sesori's change is silent.
+      await expectLater(update(caller: seoCaller, id: id), refuses(InboxRefusal.notHandedToAgent));
+      await update(caller: _orchestrator, id: id);
+      await pumpEventQueue();
+      expect(pushes, hasLength(1));
+    });
+
+    test("a done and a rejected To-do come back open, and can be done again", () async {
+      final id = await sign(forAgentId: seo.id);
+      for (final TodoOutcome outcome in const [TodoOutcomeDone(note: "Signed"), TodoOutcomeCantDo(note: "No pen")]) {
+        await service.settleTodo(todoId: id, outcome: outcome);
+        final itemId = await workItemOf(inboxItemId: id);
+        await update(caller: _orchestrator, id: id);
+        final back = await todo(id: id);
+        expect([back.state, back.handedOverAt, back.result], [isA<TodoOpen>(), null, null]);
+        // Sesori changed it, so the agent hears its item is gone.
+        expect((await itemOf(sessionId: "seo", itemId: itemId)).isCompleted, isTrue);
+        final changes = await WorkListRepository(dao: SesoriToolRecordDao(database: db)).changesOf(sessionId: "seo");
+        expect(changes.map((change) => change.text), contains(contains("gave it back")));
+      }
+      await service.settleTodo(todoId: id, outcome: const TodoOutcomeDone(note: null));
+      expect(await workItemOf(inboxItemId: id), isNotEmpty);
+    });
+
+    test("a submitted and a rejected page come back pending at a new revision, without the old answers", () async {
+      final id = await answered(forAgentId: seo.id);
+      await service.setRead(kind: SesoriInboxItemKind.page, id: id, read: true);
+      await pumpEventQueue();
+      pushes.clear();
+      expect(await updatePage(caller: seoCaller, id: id), isA<InboxPageWritten>());
+      final back = await pages.find(id: id) ?? fail("No page");
+      expect([back.state, back.handedOverAt, back.revision], [isA<QuestionPagePending>(), null, 1]);
+      expect([back.updatedAt, back.readAt, back.page.title], [isNotNull, null, "Launch, round 2"]);
+      expect(await work.openInboxItems(), isEmpty);
+      await pumpEventQueue();
+      expect(pushes.map((push) => push.itemId), [id]);
+
+      // Answers to the first round never land on the second.
+      expect(
+        await service.submitPage(
+          pageId: id,
+          revision: 0,
+          answers: [_answer(questionId: "q1")],
+          note: null,
+        ),
+        const PageSubmitChanged(),
+      );
+      await service.rejectPage(pageId: id, note: "Not now");
+      await updatePage(caller: _orchestrator, id: id);
+      expect((await pages.find(id: id))?.state, isA<QuestionPagePending>());
+    });
+
+    test("an agent changes only what is filed for it and With Sesori", () async {
+      final others = await refined();
+      final otherPage = await answered();
+      final waitingTodo = await sign(forAgentId: seo.id);
+      final waitingPage = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: seo.id,
+      );
+      final settled = await answered(forAgentId: seo.id);
+      await work.completeItems(
+        caller: seoCaller,
+        agentId: null,
+        itemIds: [await workItemOf(inboxItemId: settled)],
+        note: "Shipped",
+      );
+      for (final id in [others, waitingTodo, "todo-missing"]) {
+        await expectLater(update(caller: seoCaller, id: id), refuses(InboxRefusal.notHandedToAgent));
+      }
+      for (final id in [otherPage, waitingPage, settled]) {
+        await expectLater(updatePage(caller: seoCaller, id: id), refuses(InboxRefusal.notHandedToAgent));
+      }
+      await expectLater(
+        update(
+          caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+          id: others,
+        ),
+        refuses(InboxRefusal.unknownTodo),
+      );
+      // What its owner finished stays closed for Sesori too.
+      await expectLater(updatePage(caller: _orchestrator, id: settled), refuses(InboxRefusal.pageSettled));
+    });
+
+    test("a change whose work item can't be completed gives nothing back", () async {
+      final id = await refined();
+      await db.customStatement(
+        "CREATE TRIGGER no_items BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
+      );
+      await expectLater(update(caller: _orchestrator, id: id, questionRevision: 1), throwsA(anything));
+      final kept = await todo(id: id);
+      expect([kept.title, kept.handedOverAt, kept.question], ["Sign", isNotNull, isA<TodoQuestionOpen>()]);
+    });
+
+    test("completing the item of a refined To-do closes it, and names what still waits on it", () async {
+      final id = await sign(forAgentId: seo.id);
+      final waiter = await waiting(id: id);
+      await service.askTodo(todoId: id, question: "");
+      final result = await WorkToolGroup(work: work).call(
+        tool: "complete_work_item",
+        caller: seoCaller,
+        arguments: {
+          "item_id": await workItemOf(inboxItemId: id),
+          "note": "No longer needed",
+        },
+      );
+      expect(result.text, allOf(contains("still wait on it"), contains(waiter), contains("message_sesori")));
+      final closed = await todo(id: id);
+      expect(
+        closed.state,
+        isA<TodoWithdrawn>().having((state) => state.reason, "reason", "No longer needed"),
+      );
+      expect((closed.handedOverAt, closed.result), (null, "No longer needed"));
+    });
+
+    test("withdrawing, or an older app settling, ends a refine request with its item", () async {
+      final withdrawn = await refined(forAgentId: seo.id);
+      await service.withdrawTodo(caller: _orchestrator, todoId: withdrawn, reason: "Stale");
+      expect((await todo(id: withdrawn)).handedOverAt, isNull);
+      expect(await work.openInboxItems(), isEmpty);
+
+      final done = await refined(forAgentId: seo.id);
+      final refining = await workItemOf(inboxItemId: done);
+      await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
+      expect((await itemOf(sessionId: "seo", itemId: refining)).isCompleted, isTrue);
+      expect(await workItemOf(inboxItemId: done), isNot(refining));
+      // Doing it overtook the question, so a change need not name it, and leaves none open.
+      await update(caller: seoCaller, id: done);
+      expect((await todo(id: done)).question, isA<TodoQuestionAnswered>());
+
+      final signIn = await sign(
+        forAgentId: seo.id,
+        kind: const TodoMcpSignIn(serverKey: "notion", serverName: null),
+      );
+      await service.askTodo(todoId: signIn, question: "");
+      await service.settleMcpSignIns(
+        inventory: const McpInventoryRequest(pluginId: "fake", scope: McpHarnessScope()),
+        serverKey: "notion",
+      );
+      expect([(await todo(id: signIn)).state, (await todo(id: signIn)).handedOverAt], [isA<TodoDone>(), null]);
+      expect(await work.openInboxItems(), isEmpty);
+    });
+
+    test("a To-do sent to refine before the update gets its owner at the next start, once", () async {
+      final id = await refined(forAgentId: seo.id);
+      final report = await todos.add(
+        profileId: seo.profileId,
+        title: "Broken",
+        details: "",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: seo.id,
+        kind: const TodoOrdinary(),
+      );
+      await db.customStatement("UPDATE sesori_todos SET handed_over_at = NULL");
+      await db.customStatement("DELETE FROM sesori_tool_session_records WHERE group_id = 'work_items'");
+
+      await service.resumePending();
+      final item = await workItemOf(inboxItemId: id);
+      await service.resumePending();
+      expect((await work.openInboxItems()).map((id, entry) => MapEntry(id, entry.item.id)), {id: item});
+      expect((await todo(id: id)).handedOverAt, isNotNull);
+      expect((await todo(id: report.id)).handedOverAt, isNull);
+    });
+
+    test("a finished item is the newest settled one, and paging meanwhile neither skips nor repeats", () async {
+      Future<String> done() async {
+        final id = await sign();
+        await service.settleTodo(todoId: id, outcome: const TodoOutcomeDone(note: null));
+        return id;
+      }
+
+      final oldPage = await answered();
+      final oldTodo = await done();
+      final newer = [for (var i = 0; i < 21; i++) await done()];
+      for (var i = 0; i < 21; i++) {
+        await answered();
+      }
+      final first = await service.inbox(profileId: seo.profileId, settledLimit: 10);
+      expect(first.todos.map((todo) => todo.id), newer.reversed.take(10));
+
+      await work.completeItems(
+        caller: _orchestrator,
+        agentId: null,
+        itemIds: [
+          await workItemOf(inboxItemId: oldTodo),
+          await workItemOf(inboxItemId: oldPage),
+        ],
+        note: "Filed it",
+      );
+      final cursor = first.olderTodos ?? fail("Nothing older");
+      final second = await service.olderSettledTodos(
+        profileId: seo.profileId,
+        before: InboxSettledCursor.tryParse(encoded: cursor) ?? fail("Unreadable"),
+        limit: 50,
+      );
+      expect(second.todos.map((todo) => todo.id), newer.reversed.skip(10));
+
+      final fresh = await service.inbox(profileId: seo.profileId, settledLimit: 10);
+      expect((fresh.todos.first.id, fresh.todos.first.result), (oldTodo, "Filed it"));
+      expect((fresh.pages.first.page.id, fresh.pages.first.result), (oldPage, "Filed it"));
+
+      final listed = await InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      ).call(tool: "list_question_pages", caller: _orchestrator, arguments: {"status": "settled"});
+      expect(listed.text, contains("- $oldPage: “Launch”, answered; finished by Sesori 2026-"));
+      expect(listed.text, contains("”, answered 2026-"));
     });
   });
 

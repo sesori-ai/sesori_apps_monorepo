@@ -78,6 +78,7 @@ void main() {
     required String name,
     required DateTime at,
     WorkUnblock? until,
+    String? inboxItemId,
   }) async {
     final item = await work.add(
       sessionId: sessionId,
@@ -87,7 +88,7 @@ void main() {
         details: null,
         subtasks: const [],
         dutyId: null,
-        inboxItemId: null,
+        inboxItemId: inboxItemId,
       ),
       now: at,
     );
@@ -411,6 +412,42 @@ void main() {
 
     await passAt(DateTime(2026, 12, 8, 10));
     expect(guidanceOf(sessionId: "sesori-b"), contains("All work lists are moving"));
+  });
+
+  test("the digest names every answer unsettled for 6 hours first, Sesori's own and blocked ones too", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    final at = DateTime(2026, 12, 8, 10);
+    final own = await addItem(
+      sessionId: "sesori-a",
+      name: "The user did “Sign”",
+      at: at.subtract(const Duration(hours: 7)),
+      inboxItemId: "todo-1",
+    );
+    final waiting = await addItem(
+      sessionId: seo.sessionId,
+      name: "The user answered “Launch”",
+      at: at.subtract(const Duration(hours: 6)),
+      until: const WorkUnblock.sesoriDecides(),
+      inboxItemId: "page-1",
+    );
+    await addItem(
+      sessionId: seo.sessionId,
+      name: "The user did “Pay”",
+      at: at.subtract(const Duration(hours: 5)),
+      inboxItemId: "todo-2",
+    );
+    await passAt(DateTime(2026, 12, 8, 9));
+    await passAt(at);
+
+    final lines = guidanceOf(sessionId: "sesori-a").split("\n").where((line) => line.startsWith("- ")).toList();
+    final waitingLine =
+        "- SEO's (agent_id: ${seo.id}) “The user answered “Launch”” (id: ${waiting.id}), about question page or To-do "
+        "page-1, not settled since 2026-12-08 04:00.";
+    final ownLine =
+        "- your “The user did “Sign”” (id: ${own.id}), about question page or To-do todo-1, not settled since "
+        "2026-12-08 03:00.";
+    expect(lines.take(2), unorderedEquals([waitingLine, ownLine]));
+    expect(lines.join("\n"), isNot(contains("todo-2")));
   });
 
   test("the digest lists at most 15 lines and counts the rest", () async {

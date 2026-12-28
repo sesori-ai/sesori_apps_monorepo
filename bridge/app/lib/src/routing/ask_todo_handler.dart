@@ -3,9 +3,9 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
 
-/// Handles `POST /todo/ask`: the user sends an open To-do back to Sesori to
-/// refine, with an optional message; it stays open. Sesori answers by
-/// updating the To-do.
+/// Handles `POST /todo/ask`: the user sends an open To-do back to refine, with
+/// an optional message; it stays open, handed to its owner, who answers by
+/// updating it.
 class AskTodoHandler({required final InboxService _inbox})
     extends BodyRequestHandler<AskTodoRequest, TodoSettleResult> {
   this
@@ -55,6 +55,7 @@ class AskTodoHandler({required final InboxService _inbox})
         InboxRefusal.noteTooLong ||
         InboxRefusal.unknownTodo ||
         InboxRefusal.todoSettled ||
+        InboxRefusal.notHandedToAgent ||
         InboxRefusal.noTodoQuestion ||
         InboxRefusal.todoQuestionChanged ||
         InboxRefusal.todoQuestionNotOpen ||

@@ -22,14 +22,14 @@ SesoriAgent _agent({SesoriAgentPause? pause, DateTime? retiredAt}) => SesoriAgen
   retiredAt: retiredAt,
 );
 
-WorkItem _item({required WorkItemState state}) => WorkItem(
+WorkItem _item({required WorkItemState state, String? inboxItemId}) => WorkItem(
   id: "item-1",
   name: "Step",
   summary: null,
   details: null,
   subtasks: const [],
   dutyId: null,
-  inboxItemId: null,
+  inboxItemId: inboxItemId,
   lastReadAt: null,
   outputAddedAt: null,
   createdAt: _at,
@@ -111,6 +111,21 @@ void main() {
         block: WorkBlock(reason: "PR", blockedAt: _at, until: const WorkUnblock.sesoriDecides()),
       );
       expect(_local(items: [_item(state: blocked)]), _kept(AgentWorktreeKeepReason.agentHasOpenWork));
+    });
+
+    test("lets go of a worktree whose agent only has the user's answers to settle", () {
+      final answer = _item(state: const WorkItemState.open(), inboxItemId: "todo-1");
+      expect(_local(items: [answer]), isNull);
+      expect(
+        _local(
+          items: [
+            answer,
+            _item(state: const WorkItemState.open()),
+          ],
+        ),
+        _kept(AgentWorktreeKeepReason.agentHasOpenWork),
+      );
+      expect(_local(items: [answer], runningTurn: true), _kept(AgentWorktreeKeepReason.agentRunning));
     });
 
     test("does not ask a retired agent's liveness", () {

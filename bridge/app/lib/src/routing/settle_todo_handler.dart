@@ -52,6 +52,7 @@ class SettleTodoHandler({required final InboxService _inbox})
         InboxRefusal.reasonTooLong ||
         InboxRefusal.unknownTodo ||
         InboxRefusal.todoSettled ||
+        InboxRefusal.notHandedToAgent ||
         InboxRefusal.noTodoQuestion ||
         InboxRefusal.todoQuestionChanged ||
         InboxRefusal.todoQuestionNotOpen ||

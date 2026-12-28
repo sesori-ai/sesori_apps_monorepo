@@ -96,7 +96,8 @@ enum WorkTool({
         "Mark a work item done, with an optional note on the outcome. Complete it once the outcome is checked; put "
         "the evidence and any gap in the note. An item about the user's answer on a question page or To-do needs the "
         "note: one short line in plain words on what was done or which work item carries it on. The user reads it in "
-        "their inbox. Several such items can share one call and one note with item_ids; all complete or none.",
+        "their inbox. When they have to do or answer more, use update_question_page or update_todo instead, which "
+        "completes the item. Several such items can share one call and one note with item_ids; all complete or none.",
     inputSchema: {
       "type": "object",
       "properties": {

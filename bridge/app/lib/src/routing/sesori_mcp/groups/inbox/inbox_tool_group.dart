@@ -5,15 +5,16 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "../../../../push/push_send_outcome.dart";
 import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/question_page.dart";
+import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
 import "../../../../services/issue_report_service.dart";
 import "../../../../services/page_answer_text_builder.dart";
 import "../../../../services/user_notification_service.dart";
-import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
+import "../work/withdrawn_waiters_text.dart";
 import "inbox_tool.dart";
 
 /// Question pages and To-dos Sesori's orchestrator files for the user, the
@@ -149,7 +150,7 @@ class InboxToolGroup({
         return SesoriToolSuccess(
           text:
               "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as withdrawn."
-              "${_waiters(waiters: waiters)}",
+              "${withdrawnWaitersText(waiters: waiters, reader: SesoriAgentRole.orchestrator)}",
         );
       case InboxTool.fileTodo:
         final args = _arguments.parse(json: arguments, fromJson: FileTodoArguments.fromJson);
@@ -207,7 +208,7 @@ class InboxToolGroup({
         return SesoriToolSuccess(
           text:
               "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn."
-              "${_waiters(waiters: waiters)}",
+              "${withdrawnWaitersText(waiters: waiters, reader: SesoriAgentRole.orchestrator)}",
         );
       // Unlisted while the server takes no reports, but a client may still call it.
       case InboxTool.reportIssue when !issueReportsEnabled:
@@ -302,22 +303,6 @@ class InboxToolGroup({
           "report it again.",
   };
 
-  static const String _relink =
-      "Tell each agent what replaced it with message_agent, and relink each item with block_work_item, or lift its "
-      "block with unblock_work_item.";
-
-  /// The work items that still wait on a withdrawn page or To-do, since a
-  /// withdrawal ends no wait; empty when none does.
-  static String _waiters({required List<WorkWaiter> waiters}) {
-    if (waiters.isEmpty) return "";
-    return [
-      " These work items still wait on it:",
-      for (final (:owner, :item) in waiters)
-        "- “${item.name}” (item id: ${item.id}) of ${owner.name} (agent id: ${owner.id})",
-      _relink,
-    ].join("\n");
-  }
-
   static SesoriInboxPriority _priority({required SesoriInboxPriority value}) {
     if (value == SesoriInboxPriority.unknown) {
       throw const InvalidToolArguments(reason: "priority must be urgent, high, normal or whenever.");
@@ -386,11 +371,11 @@ class InboxToolGroup({
     final item = "- ${page.page.id}: ${_text.plainText(text: page.page.title)}";
     return switch (page.state) {
       QuestionPageAnswered(:final answers, :final settledAt) => [
-        "$item, answered ${_time(time: settledAt)}:",
+        "$item, answered${_settledTime(page: page, settledAt: settledAt)}:",
         for (final line in _text.answerLines(page: page.page, answers: answers.answers, note: answers.note)) "  $line",
       ],
       QuestionPageRejected(:final note, :final settledAt) => [
-        "$item, rejected by the user ${_time(time: settledAt)}, ${switch (note) {
+        "$item, rejected by the user${_settledTime(page: page, settledAt: settledAt)}, ${switch (note) {
           final note? => "note: ${_text.userText(text: note)}",
           null => "without a note",
         }}",
@@ -403,6 +388,11 @@ class InboxToolGroup({
     };
   }
 
+  /// When the user settled [page], or, once Sesori finished what followed,
+  /// when that ended: [QuestionPageState] keeps only the later.
+  static String _settledTime({required QuestionPage page, required DateTime settledAt}) =>
+      "${page.result == null ? "" : "; finished by Sesori"} ${_time(time: settledAt)}";
+
   static String _time({required DateTime time}) => time.toUtc().toIso8601String();
 
   static String _pageLine({required QuestionPage page}) {
@@ -410,7 +400,7 @@ class InboxToolGroup({
     final opened = page.openedAt == null
         ? "not opened yet"
         : "opened (add_to_question_page is refused; update_question_page still works)";
-    final updated = page.updatedAt == null ? "" : ", changed by you since filing";
+    final updated = page.updatedAt == null ? "" : ", changed since filing";
     return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened$updated";
   }
 
@@ -425,7 +415,7 @@ class InboxToolGroup({
       },
       TodoQuestionAnswered() || null => "",
     };
-    final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
+    final updated = todo.updatedAt == null ? "" : ", changed since filing";
     final kind = switch (todo.kind) {
       TodoMcpSignIn(:final serverKey) => ", sign-in to MCP server ${_text.plainText(text: serverKey)}",
       TodoIssueReport() => ", issue report for the user to send (update_todo is refused)",
@@ -438,7 +428,8 @@ class InboxToolGroup({
 
   String _refusal({required InboxRefusal reason}) {
     return switch (reason) {
-      InboxRefusal.notSesori || InboxRefusal.orchestratorOnly => "Only Sesori, the orchestrator, uses the inbox.",
+      InboxRefusal.notSesori ||
+      InboxRefusal.orchestratorOnly => "Only Sesori, the orchestrator, does this in the inbox.",
       InboxRefusal.unknownAgent =>
         "Your profile has no agent of that id. Leave for_agent out when the item is for no agent; never create "
             "an agent just to file it. Find ids with list_agents.",
@@ -464,6 +455,10 @@ class InboxToolGroup({
       InboxRefusal.todoSettled =>
         "That To-do no longer waits: the user did it or rejected it, or it was withdrawn. File a new one with file_todo "
             "if the user still needs to do something.",
+      InboxRefusal.notHandedToAgent =>
+        "An agent changes only a page or To-do Sesori filed for it, from when the user acts on it until its work "
+            "item is completed. Nothing changed. For anything else about the user's inbox, ask Sesori with "
+            "message_sesori.",
       InboxRefusal.noTodoQuestion =>
         "No refine request on that To-do waits for an answer: the user sent none, or you already answered it. Put "
             "what they need in its details instead.",

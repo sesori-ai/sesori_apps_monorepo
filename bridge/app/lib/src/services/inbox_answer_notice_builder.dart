@@ -171,11 +171,23 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   }
 
   /// The user sent the open [todo] back to refine, with [question] holding
-  /// their optional note. [agentName] names the agent it is for, if any.
-  SessionNotice question({required Todo todo, required TodoQuestion question, required String? agentName}) {
+  /// their optional note. [agentName] names the agent it is for, if any, which
+  /// was sent the request when [relayed]. [workItem] is the item about it.
+  SessionNotice question({
+    required Todo todo,
+    required TodoQuestion question,
+    required String? agentName,
+    required bool relayed,
+    required ({SesoriAgent owner, WorkItem item})? workItem,
+  }) {
     final tag = switch ((todo.forAgentId, agentName)) {
       (final agentId?, final name?) => ", for ${_text.plainText(text: name)} (agent id: $agentId)",
       _ => "",
+    };
+    // Null when it is Sesori's own to refine.
+    final onAgent = switch (workItem) {
+      (:final owner, :final item) when owner.role == SesoriAgentRole.agent => (name: owner.name, itemId: item.id),
+      _ => null,
     };
     final note = question.text.trim();
     final noteLine = switch (note) {
@@ -188,16 +200,26 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         _ => "You sent ${_text.markdownQuoted(text: todo.title)} back to refine: ${_text.markdownQuoted(text: note)}",
       },
       guidance:
-          "The user sent To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag back for you to refine: "
-          "change or clarify it. It stays open and waits for your update.\n"
+          "The user sent To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag back to refine: "
+          "change or clarify it. It left their list until it is changed.\n"
           "$noteLine\n"
-          "Refine it with update_todo, with question_revision ${question.revision}: put what they need in its "
-          "details (step-by-step instructions with links, rewritten as the current state) and add a short reply line. If "
-          "you need an agent to find the answer, ask it with message_agent first. If the To-do no longer makes sense, withdraw it with withdraw_todo.",
+          "${switch (onAgent) {
+            (:final name, :final itemId) => "It is on ${_text.plainText(text: name)}'s work list as $itemId, and it is that agent's to refine. The "
+                "request was ${relayed ? "already sent to it: never relay that again, only add context it lacks." : "not sent to it: forward it with message_agent."}",
+            null => "${workItem == null ? "" : "It is on your work list as ${workItem.item.id}. "}"
+                "${_refineSteps(revision: question.revision)} If "
+                "you need an agent to find the answer, ask it with message_agent first. If the To-do no longer "
+                "makes sense, withdraw it with withdraw_todo.",
+          }}",
       reference: null,
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
     );
   }
+
+  static String _refineSteps({required int revision}) =>
+      "Refine it with update_todo, with question_revision $revision: put what they need in its details "
+      "(step-by-step instructions with links, rewritten as the current state) and add a short reply line. That "
+      "gives it back to the user and completes the work item about it.";
 
   /// The message for the agent [page] was filed for as Sesori files it.
   String pageFiled({required QuestionPage page}) =>
@@ -233,13 +255,31 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         : [...lines, _relayGuidance(filedAt: page.createdAt, workItemId: workItemId)].join("\n");
   }
 
-  /// The message for the agent [todo] was filed for once the user did it or
-  /// rejected it; null in any other state. It repeats what the To-do asked,
-  /// so the agent need not ask Sesori. [workItemId] is the item about it on
+  /// The message for the agent [todo] was filed for once the user did it,
+  /// rejected it or sent it back to refine; null in any other state. It
+  /// repeats what the To-do asked, so the agent need not ask Sesori. [workItemId] is the item about it on
   /// the agent's work list, null when the bridge settled the To-do itself.
   String? todoRelay({required Todo todo, required String? workItemId}) {
     if (todo.kind is TodoIssueReport) return _reportRelay(todo: todo);
     final item = "the To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})";
+    if ((todo.state, todo.question) case (TodoOpen(), TodoQuestionOpen(:final text, :final revision))) {
+      final intro =
+          "The user sent $item that Sesori filed for you back to refine: change or clarify it. It left their list "
+          "until it is changed.";
+      final closing =
+          "${_refineSteps(revision: revision)} If the user need not do it any more, complete the work item with a "
+          "one-line note saying why, which closes the To-do.";
+      return [
+        intro,
+        if (text.trim().isEmpty)
+          "They left no note: make it clearer and easier to do."
+        else
+          "Their note: ${_text.userText(text: text)}",
+        if (todo.details.trim().isNotEmpty) "What it asks now:\n${todo.details.trim()}",
+        closing,
+        if (workItemId != null) "This is $workItemId on your work list, and get_work_item shows it again at any time.",
+      ].join("\n");
+    }
     final (outcome, note) = switch (todo.state) {
       TodoDone(:final note) => ("The user did $item that Sesori filed for you.", note),
       TodoCantDo(:final note) => ("The user rejected $item that Sesori filed for you: they can't do it.", note),
@@ -273,7 +313,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   static String _relayGuidance({required DateTime filedAt, required String? workItemId}) =>
       "Sesori has this answer too. Act only on your own questions: a note or answer that reaches beyond your work, "
       "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
-      "unanswered, block your item on Sesori with block_work_item. After a rejection or a can't do, act on none of it and send any "
+      "unanswered, or the user has to do more, change the page or To-do with update_question_page or update_todo, "
+      "which gives it back to them. After a rejection or a can't do, act on none of it and send any "
       "alternative the note suggests to Sesori with message_sesori; an item that waited on it stays blocked until "
       "Sesori decides. ${workItemId == null ? "" : "This is $workItemId on your work list, and get_work_item shows "
                 "it again at any time. Once you acted on it, passed it on, or another item of yours carries it on, settle "

@@ -295,7 +295,9 @@ class const _InboxItems({
     final withSesori = loaded.withSesoriItems;
     final withSesoriExpanded = expandedSections.contains(InboxSettledSection.withSesori);
     final answeredCount = math.max(settledPageCount - loaded.handedOverPages.length, closedPages.length);
-    final closedCount = math.max(settledTodoCount - loaded.handedOverTodos.length, closedTodos.length);
+    // One sent back to refine is still open, so it is not among the settled.
+    final settledWithSesori = loaded.handedOverTodos.where((todo) => todo.state is! SesoriInboxTodoOpen).length;
+    final closedCount = math.max(settledTodoCount - settledWithSesori, closedTodos.length);
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
     final snoozed = loaded.snoozedItems;
@@ -1024,15 +1026,18 @@ String _todoSummary({required SesoriInboxTodo todo}) {
   return markdownLinePlainText(line: line ?? "");
 }
 
-/// Who closed [todo] and how, or null while it is open.
+/// Who closed [todo] and how, or that Sesori refines it; null while it waits
+/// for the user.
 _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch ((
   InboxTodoPlacement.of(kind: todo.kind),
   todo.state,
 )) {
+  (_, SesoriInboxTodoOpen()) when todo.handedOverAt != null => (tag: loc.sesoriTodoRefiningTag, detail: null),
   (_, SesoriInboxTodoOpen() || SesoriInboxTodoUnknown()) => null,
+  // What Sesori did with one it refined is also its reason; it shows once.
   (_, SesoriInboxTodoWithdrawn(:final reason)) => (
     tag: loc.questionPageWithdrawnTitle,
-    detail: _nonBlank(text: reason),
+    detail: todo.result == null ? _nonBlank(text: reason) : null,
   ),
   // An approval closes as the user answered it.
   (InboxTodoPlacement.approval, SesoriInboxTodoDone()) => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),

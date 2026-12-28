@@ -19,7 +19,8 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return (select(sesoriTodosTable)..where((row) => row.id.equals(id))).getSingleOrNull();
   }
 
-  /// [profileId]'s open To-dos, oldest first.
+  /// [profileId]'s open To-dos, those sent back to refine included, oldest
+  /// first.
   Future<List<SesoriTodoDto>> listOpen({required String profileId}) {
     return (select(sesoriTodosTable)
           ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriTodoStatus.open))
@@ -172,7 +173,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return _count(
       where:
           sesoriTodosTable.profileId.equals(profileId) &
-          sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open) &
+          _waitsForUser(row: sesoriTodosTable) &
           sesoriTodosTable.issueReport.isNull(),
     );
   }
@@ -183,7 +184,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return _count(
       where:
           sesoriTodosTable.profileId.equals(profileId) &
-          sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open) &
+          _waitsForUser(row: sesoriTodosTable) &
           sesoriTodosTable.issueReport.isNull() &
           sesoriTodosTable.readAt.isNull() &
           sesoriTodosTable.snoozedUntil.isNull(),
@@ -208,20 +209,21 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return rows.firstOrNull;
   }
 
-  /// Ends every snooze due at [now] and marks the open To-dos among them
-  /// unread. Returns those woken open rows.
+  /// Ends every snooze due at [now] and marks the To-dos among them that wait
+  /// for the user unread. Returns those woken rows.
   Future<List<SesoriTodoDto>> wakeSnoozed({required int now}) => transaction(() async {
-    final open = sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open);
-    // A To-do settled during its snooze only loses it: it is neither unread nor reminded.
-    await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & open.not())).write(
+    final waiting = _waitsForUser(row: sesoriTodosTable);
+    // A To-do the user acted on during its snooze only loses it: it is neither unread nor reminded.
+    await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not())).write(
       const SesoriTodosTableCompanion(snoozedUntil: Value(null)),
     );
-    return await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & open))
+    return await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting))
         .writeReturning(const SesoriTodosTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
   });
 
-  /// Moves To-do [id] from open to [status] in one statement. Returns the
-  /// updated row, or null when no open To-do has that id.
+  /// Moves To-do [id] from open to [status] in one statement, which ends any
+  /// refine request on it. Returns the updated row, or null when no open To-do
+  /// has that id.
   Future<SesoriTodoDto?> settleOpen({
     required String id,
     required SesoriTodoStatus status,
@@ -239,6 +241,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         withdrawReason: Value(withdrawReason),
         settledAt: Value(settledAt),
         notifiedAt: Value(notifiedAt),
+        handedOverAt: const Value(null),
       ),
     );
     return rows.firstOrNull;
@@ -246,8 +249,8 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
 
   /// Sets the question of the open To-do [id] to [question], asked at
   /// [askedAt], replacing any earlier one and its answer, and numbers it one
-  /// past the last. Returns the updated row, or null when no open To-do has
-  /// that id.
+  /// past the last. That ends a snooze. Returns the updated row, or null when
+  /// no open To-do has that id.
   Future<SesoriTodoDto?> askOpen({required String id, required String question, required int askedAt}) async {
     final statement = update(sesoriTodosTable)
       ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
@@ -260,14 +263,15 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         questionNotifiedAt: const Constant<int>(null),
         answeredAt: const Constant<int>(null),
         reply: const Constant<String>(null),
+        snoozedUntil: const Constant<int>(null),
       ),
     );
     return rows.firstOrNull;
   }
 
-  /// Stamps the open To-do [id] updated at [updatedAt] and writes the given
-  /// fields; a null one stays as it is. Returns whether it did.
-  Future<bool> updateOpen({
+  /// Stamps the To-do [id] updated at [updatedAt] and writes the given fields;
+  /// a null one stays as it is. Returns whether it did.
+  Future<bool> updateContent({
     required String id,
     required String? title,
     required String? details,
@@ -276,8 +280,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     required int? answeredAt,
     required String? reply,
   }) async {
-    final statement = update(sesoriTodosTable)
-      ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id));
     final written = await statement.write(
       SesoriTodosTableCompanion(
         title: Value.absentIfNull(title),
@@ -290,6 +293,21 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
       ),
     );
     return written == 1;
+  }
+
+  /// Makes the To-do [id], which is handed over, wait for the user again.
+  Future<void> reopenHandedOver({required String id}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
+    await statement.write(
+      const SesoriTodosTableCompanion(
+        status: Value(SesoriTodoStatus.open),
+        note: Value(null),
+        settledAt: Value(null),
+        notifiedAt: Value(null),
+        handedOverAt: Value(null),
+        snoozedUntil: Value(null),
+      ),
+    );
   }
 
   /// [profileId]'s open To-dos with a question Sesori has neither heard nor
@@ -323,6 +341,9 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     await statement.write(SesoriTodosTableCompanion(questionNotifiedAt: Value(notifiedAt)));
   }
 
+  static Expression<bool> _waitsForUser({required $SesoriTodosTableTable row}) =>
+      row.status.equalsValue(SesoriTodoStatus.open) & row.handedOverAt.isNull();
+
   static Expression<bool> _unnotifiedQuestion({required $SesoriTodosTableTable row}) =>
       row.status.equalsValue(SesoriTodoStatus.open) &
       row.question.isNotNull() &
@@ -343,15 +364,50 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
           ))
           .get();
 
+  /// The ids of the open To-dos with an unanswered question that no one was
+  /// handed: the user asked before a question handed the To-do over.
+  Future<List<String>> listAskedNotHandedOver() async {
+    final rows =
+        await (select(sesoriTodosTable)..where(
+              (row) =>
+                  _waitsForUser(row: row) &
+                  row.question.isNotNull() &
+                  row.answeredAt.isNull() &
+                  row.issueReport.isNull() &
+                  row.notification.isNull() &
+                  row.approval.isNull(),
+            ))
+            .get();
+    return [for (final row in rows) row.id];
+  }
+
   Future<void> setHandedOver({required String id, required int handedOverAt}) async {
     final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id));
     await statement.write(SesoriTodosTableCompanion(handedOverAt: Value(handedOverAt)));
   }
 
   /// Stores [result] on the To-do [id] while it is handed over, which ends
-  /// that.
-  Future<void> settleHandedOver({required String id, required String result}) async {
-    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
-    await statement.write(SesoriTodosTableCompanion(handedOverAt: const Value(null), result: Value(result)));
-  }
+  /// that, and moves it to the newest of the settled ones, at [settledAt]. One
+  /// the user only sent back to refine is withdrawn for [result].
+  Future<void> settleHandedOver({required String id, required String result, required int settledAt}) =>
+      transaction(() async {
+        await (update(sesoriTodosTable)..where(
+              (row) => row.id.equals(id) & row.handedOverAt.isNotNull() & row.status.equalsValue(SesoriTodoStatus.open),
+            ))
+            .write(
+              SesoriTodosTableCompanion(
+                status: const Value(SesoriTodoStatus.withdrawn),
+                withdrawReason: Value(result),
+                settledAt: Value(settledAt),
+                notifiedAt: Value(settledAt),
+              ),
+            );
+        await (update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull())).write(
+          SesoriTodosTableCompanion(
+            handedOverAt: const Value(null),
+            result: Value(result),
+            settledAt: Value(settledAt),
+          ),
+        );
+      });
 }

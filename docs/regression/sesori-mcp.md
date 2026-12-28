@@ -62,13 +62,13 @@ own, because there a session given one breaks the profile's own servers
 | `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, `pull_request` with `pr` as `owner/repo#123` or its URL, or `time` with an ISO 8601 `at` carrying its UTC offset); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
 | `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
 | `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag, plus an optional `opening` (`past_sessions` or `offer`, any other value refused) that marks the first run's two pages for the app's one-tap card. Its questions (and those of `add_to_question_page` and `update_question_page`) may also be `kind: "secret"` with `secret_form` (`key` or `username_password`) and `secret_retention` (`ephemeral` or `persistent`, which is refused for now); both are required for a secret question, which is never required. Never blocks the orchestrator. |
-| `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
+| `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes. A page its owner finished says "answered; finished by Sesori <time>" (or "rejected by the user; finished by Sesori <time>"), without the time the user answered; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
 | `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
-| `update_question_page` | Orchestrator: replaces a waiting page's title, intro and sections by `page_id`, even after the user opened it; the app marks it Updated. A question that keeps its id keeps the user's draft answer. Refused once the page is answered, rejected or withdrawn. |
+| `update_question_page` | Orchestrator: replaces a waiting page's title, intro and sections by `page_id`, even after the user opened it; the app marks it Updated. A question that keeps its id keeps the user's draft answer. It also gives a page With Sesori back to the user, which an agent may do with a page filed for it ([Giving back](sesori-questions-and-todos.md#giving-an-item-back)). Refused once the page is settled for good. |
 | `dismiss_question_page` | Orchestrator: withdraws a waiting page by `page_id` with a one-line `reason` the user sees ("Withdrawn by Sesori · <reason>"). Refused once the page is answered, rejected or withdrawn. |
 | `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. An optional `mcp_server` makes it an MCP sign-in To-do for that server (see the inbox notes below). |
-| `list_todos` | Orchestrator: the To-dos waiting for the user, oldest first, with their ids and any open refine request. |
-| `update_todo` | Orchestrator: changes a waiting To-do in place: `title` (replace, 1–200 characters), `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. A blank optional field counts as absent, so a call whose only change is a blank title is refused. While a refine request is open, every update must name it by `question_revision`, even one that only changes the title, details or summary. The app marks it Updated. Refused once the To-do is done, rejected or withdrawn. |
+| `list_todos` | Orchestrator: the To-dos waiting for the user or sent back to refine, oldest first, with their ids and any open refine request. |
+| `update_todo` | Orchestrator: changes a waiting To-do in place: `title` (replace, 1–200 characters), `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. A blank optional field counts as absent, so a call whose only change is a blank title is refused. While a refine request is open, every update must name it by `question_revision`, even one that only changes the title, details or summary. The app marks it Updated. It also gives a To-do With Sesori back to the user, which an agent may do with one filed for it ([Giving back](sesori-questions-and-todos.md#giving-an-item-back)). Refused once the To-do is settled for good. |
 | `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. An agent may withdraw only its own waiting issue report. Refused once it is done, rejected or withdrawn. |
 | `report_issue` | Sesori or an agent: files an issue report To-do about a Sesori problem (bridge, app, relay or a Sesori tool, never the user's own project) from `title`, `description`, an optional `excerpt` (at most 16,000 characters) and `priority`. The user reviews it and may edit, send or discard it; nothing leaves the computer without their approval. Refused outside Sesori sessions, past the limits, and for a duplicate title (see the inbox notes below). |
 | `notify_user` | Sesori or an agent: pushes `title` and `body` to the user's phone as `kind` `requested` (the user asked to be told) or `urgent` (critical, can't wait), with a `reason`, and files it as a notification To-do. Waits for the auth server and says whether it reached a device and, if not, why, plus what to do instead (never resend). Refused outside Sesori sessions, past the limits (title 80, body and reason 200 characters), and for a second urgent one from the same sender within 10 minutes (see the inbox notes below). |
@@ -228,7 +228,8 @@ own, because there a session given one breaks the profile's own servers
   instructions name another worktree folder. Worktrees made any other way are never listed or removed. A tracked
   worktree is kept when it is outside the root, another non-retired agent on any profile has its session in it
   (reason "in use by another agent", which stays after that agent moves to another profile and ends once it retires),
-  its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live), it has uncommitted
+  its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live; an item about the user's
+  answer in the inbox has no worktree and keeps none), it has uncommitted
   changes, an ignored `.env`-like file (`.env*`, `*.env`; not inside a wholly ignored folder) that the main checkout
   lacks or has with other content, or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past the merged PR's
   head, or `gh` could not be asked. `list_worktrees` shows that verdict, where an agent's own asking turn does not
@@ -515,7 +516,7 @@ own, because there a session given one breaks the profile's own servers
   rejection note under it, read from pages of the owner's profile only. The
   app gets each item's state with its links, their outcomes and whether the block waits on Sesori, and shows blocked
   items in their own section of an agent's Work tab ([Sesori agents and calendar](sesori-agents-and-calendar.md)).
-- An answered, rejected or done page or To-do is an item on its owner's list until the owner completes it
+- An answered, rejected or done page or To-do, or one sent back to refine, is an item on its owner's list until the owner completes it
   ([Answers and outcomes](sesori-questions-and-todos.md#answers-and-outcomes-reaching-sesori)). When that agent
   retires, is merged or moves to another profile, the item goes to its old profile's Sesori in the same transaction,
   and Sesori is told it took it over; a merge copies only the other items. Items that wait on it keep waiting.
@@ -649,6 +650,7 @@ own, because there a session given one breaks the profile's own servers
   orchestrator of each profile that is not archived, one cadence after it first saw the profile and one cadence
   after its last check-in, with at most one waiting per profile. The notice carries a digest of what the work loop
   can't move, read from the stored lists right before the send, at most 15 lines plus "and N more", in this order:
+  every item about the user's answer in the inbox not settled for 6 hours, Sesori's own and blocked ones included;
   agents (not paused) with open, unblocked items whose list has not changed for 6 hours; every agent block that
   waits on Sesori ("Sesori decides", or a rejected page or can't-do To-do); agent blocks whose waits have not moved
   (set or a link resolved) for 24 hours; then the orchestrator's own blocks in the same two groups. A block that
@@ -707,7 +709,8 @@ own, because there a session given one breaks the profile's own servers
   Skills lists `GET /skills?profile=` by audience (everyone, Sesori only, each agent with its count and newest), newest
   first, each with who learned it and when ("a removed agent" when its agent is gone). Agent rows on both pages open the
   agent's page. Both pages reload after a reconnect. A 1.x bridge, which sends no `checkIns`, shows the check-ins as failed to load.
-- The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
+- The `inbox` tools are the orchestrator's only, except that an agent may give back what is filed for it and With
+  Sesori; an agent or any other session is refused otherwise, and `for_agent` must name
   an agent of the caller's profile. Question pages and To-dos live in `sesori_question_pages` and `sesori_todos`,
   keyed to the profile, never on a session's question flow, so the orchestrator stays promptable while items wait.
   A page takes `send_page`'s limits counted over the whole page, with question ids unique across it. Adding questions
@@ -798,7 +801,7 @@ own, because there a session given one breaks the profile's own servers
 - Each page update bumps the page's `revision` in the same write. The app's submit names the revision it showed and is
   refused as changed when Sesori updated the page meanwhile; `add_to_question_page` is refused the same way when the
   page moved after its ids were checked.
-- Refine is not an outcome: the To-do stays open and Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
+- Refine is not an outcome: the To-do stays open in storage and is With Sesori, on its owner's work list. Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
   notice, "You sent “<title>” back to refine", quoting the note or saying none was left, with the `question_revision`
   to name in `update_todo`.
 - Every filed page and To-do sends one push titled `Sesori · <profile>` with the item title (prefixed `Urgent: `

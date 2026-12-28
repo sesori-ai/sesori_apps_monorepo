@@ -1992,6 +1992,42 @@ void main() {
       expect(find.textContaining("Checked the zone", findRichText: true), findsOneWidget);
     });
 
+    testWidgets("a To-do sent back to refine is read-only with Sesori, and says once what Sesori did", (tester) async {
+      final refined = _dns.copyWith(
+        question: const SesoriInboxTodoQuestion.asked(question: "Split it", askedAt: 4),
+        handedOverAt: 4,
+      );
+      final closed = _dns.copyWith(id: "closed", state: const SesoriInboxTodoState.done(note: null, settledAt: 1));
+      when(() => cubit.state).thenReturn(
+        loaded(open: const [], settled: [closed], handedOverTodos: [refined], expanded: all),
+      );
+      await pump(tester, child: list());
+      expect(find.text("With Sesori · 1"), findsOneWidget);
+      expect(find.text("Closed · 1"), findsOneWidget);
+      expect(find.descendant(of: sentRow, matching: find.text("Sesori is working on it")), findsOneWidget);
+
+      final emitted = StreamController<InboxState>();
+      addTearDown(emitted.close);
+      whenListen(
+        cubit,
+        emitted.stream,
+        initialState: loaded(open: const [], handedOverTodos: [refined]),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pumpDetail(tester, todo: refined);
+      expect(find.text("With Sesori · Refining"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
+
+      final done = refined.copyWith(
+        state: const SesoriInboxTodoState.withdrawn(reason: "Did it myself", settledAt: 9),
+        handedOverAt: null,
+        result: "Did it myself",
+      );
+      emitted.add(loaded(open: const [], settled: [done]));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Did it myself", findRichText: true), findsOneWidget);
+    });
+
     testWidgets("an open To-do fades from With Sesori to its outcome", (tester) async {
       final emitted = StreamController<InboxState>();
       addTearDown(emitted.close);

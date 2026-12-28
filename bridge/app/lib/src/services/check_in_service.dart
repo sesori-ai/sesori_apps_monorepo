@@ -184,11 +184,13 @@ class CheckInService({
   }
 
   /// What the work loop can't move in the profile [profileId], one line
-  /// each, at most [maxDigestLines] and a count of the rest: agents whose
-  /// open work stood still for [staleOpenWork], every block that waits on
-  /// Sesori, and blocks whose waits stood still for [staleBlock], Sesori's
-  /// own last. Empty when every list is moving.
+  /// each, at most [maxDigestLines] and a count of the rest: every answer of
+  /// the user its owner has had for [staleOpenWork], Sesori's own included,
+  /// agents whose open work stood still for [staleOpenWork], every block that
+  /// waits on Sesori, and blocks whose waits stood still for [staleBlock],
+  /// Sesori's own last. Empty when every list is moving.
   Future<List<String>> _digest({required String profileId, required DateTime now}) async {
+    final unsettled = <String>[];
     final stalled = <String>[];
     final onSesori = <String>[];
     final staleBlocks = <String>[];
@@ -210,6 +212,13 @@ class CheckInService({
         }
       }
       for (final item in items) {
+        if (item.inboxItemId case final inboxItemId?
+            when !item.isCompleted && now.difference(item.createdAt) >= staleOpenWork) {
+          unsettled.add(
+            "- $owner “${item.name}” (id: ${item.id}), about question page or To-do $inboxItemId, not settled since "
+            "${_stamp(time: item.createdAt)}.",
+          );
+        }
         if (item.state case WorkItemBlocked(:final block)) {
           final line =
               "- $owner “${item.name}” (id: ${item.id}), blocked since ${_stamp(time: block.blockedAt)}: "
@@ -222,7 +231,7 @@ class CheckInService({
         }
       }
     }
-    final lines = [...stalled, ...onSesori, ...staleBlocks, ...ownOnSesori, ...ownStaleBlocks];
+    final lines = [...unsettled, ...stalled, ...onSesori, ...staleBlocks, ...ownOnSesori, ...ownStaleBlocks];
     if (lines.length <= maxDigestLines) return lines;
     return [...lines.take(maxDigestLines), "- and ${lines.length - maxDigestLines} more"];
   }
@@ -281,7 +290,8 @@ class CheckInService({
 
   static String _digestText({required List<String> digest}) {
     if (digest.isEmpty) {
-      return "All work lists are moving: no agent's open work has stood still for ${staleOpenWork.inHours} hours, "
+      return "All work lists are moving: no answer of the user's is unsettled after ${staleOpenWork.inHours} "
+          "hours, no agent's open work has stood still for ${staleOpenWork.inHours} hours, "
           "no block's waits for ${staleBlock.inHours} hours, and no block waits on you. Leave the lists alone.";
     }
     return [
@@ -289,6 +299,7 @@ class CheckInService({
       ...digest,
       "Open a work list (list_work, get_work_item) only for what this names.",
       "Unblock or relink a block that waits on you, and find out what holds up a stalled agent.",
+      "Settle an answer of the user's on your own list, and have an agent settle one on its list.",
     ].join("\n");
   }
 

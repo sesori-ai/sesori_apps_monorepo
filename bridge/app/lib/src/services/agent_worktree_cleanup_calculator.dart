@@ -37,8 +37,9 @@ class const AgentWorktreeCleanupCalculator() {
     if (checkLiveness && agent.retiredAt == null) {
       if (agent.pause != null) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentPaused);
       if (runningTurn) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentRunning);
-      // A series keeps open or blocked items until its last step.
-      if (items.any((item) => !item.isCompleted)) {
+      // A series keeps open or blocked items until its last step. An item
+      // about the user's answer belongs to no worktree, and can stay for long.
+      if (items.any((item) => !item.isCompleted && item.inboxItemId == null)) {
         return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentHasOpenWork);
       }
     }

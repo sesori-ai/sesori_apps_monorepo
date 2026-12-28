@@ -244,21 +244,27 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return _dao.markOpened(id: id, openedAt: _clock.now().millisecondsSinceEpoch);
   }
 
-  /// Replaces the title, intro and sections of the pending page [id], even
-  /// once opened, marks it updated and moves it to the next revision. Returns
+  /// Replaces the title, intro and sections of the page [id] while it is
+  /// pending, even once opened, or handed over; marks it updated and moves it
+  /// to the next revision. A handed-over one waits for the user again. Returns
   /// the page with the sections it replaced, read in the same transaction, or
-  /// null when it is missing or no longer pending.
+  /// null when it is missing or neither. With [onlyHandedOver] it refuses a
+  /// page that already waits for the user.
   Future<QuestionPageReplacement?> replace({
     required String id,
     required String title,
     required String? intro,
     required List<PageSection> sections,
+    required bool onlyHandedOver,
   }) {
     return _dao.transaction(() async {
       final row = await _dao.getPage(id: id);
       if (row == null) return null;
+      final givenBack = row.handedOverAt != null;
+      if (!givenBack && (onlyHandedOver || row.status != SesoriQuestionPageStatus.pending)) return null;
+      if (givenBack) await _dao.reopenHandedOver(id: id);
       final current = row.pageJson;
-      final replaced = await _dao.replacePendingPage(
+      final replaced = await _dao.replacePage(
         id: id,
         revision: row.revision,
         page: PendingPage(
@@ -273,7 +279,11 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       );
       if (!replaced) return null;
       return switch (await _dao.getPage(id: id)) {
-        final updated? => (page: _fromRow(row: updated), replaced: current.sections),
+        final updated? => (
+          page: _fromRow(row: updated),
+          replaced: current.sections,
+          givenBack: givenBack,
+        ),
         null => null,
       };
     });
@@ -347,9 +357,10 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   ];
 
   /// The owner of the page [id] settled it with [result], what was done about
-  /// the user's answer. Does nothing when it is not handed over.
+  /// the user's answer, which makes it the newest settled one. Does nothing
+  /// when it is not handed over.
   Future<void> settleHandedOver({required String id, required String result}) =>
-      _dao.settleHandedOver(id: id, result: result);
+      _dao.settleHandedOver(id: id, result: result, settledAt: _clock.now().millisecondsSinceEpoch);
 
   static QuestionPage _fromRow({required SesoriQuestionPageDto row}) {
     return QuestionPage(

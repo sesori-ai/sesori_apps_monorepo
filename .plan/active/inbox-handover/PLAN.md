@@ -1,7 +1,7 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Step 1 is merged (#3730), step 2 is the pull request that
-updates this line; steps 3 to 6 are open.
+Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730) and 2 (#3733) are merged, step 3
+is the pull request that updates this line; steps 4 to 6 are open.
 
 ## Goal
 
@@ -84,7 +84,7 @@ An item With Sesori ends as closed, or comes back to "Waiting for you", marked U
   it. Closed items look as today, without the line. Its badge may differ from its list until it updates.
 - **New app, older bridge:** the page behaves as today: Submit, the question about gaps, no Refine.
 - **Items settled before the update** count as handled. No work items appear for them. A To-do sent to refine before the
-  update and not answered yet becomes With Sesori in the schema step, so somebody owns it.
+  update and not answered yet becomes With Sesori at the bridge's first start with step 3, so somebody owns it.
 - **2.0.1 app, page given back after a full Submit:** it can show twice until the app reloads its list.
 
 ## Technical outline
@@ -98,6 +98,7 @@ An item With Sesori ends as closed, or comes back to "Waiting for you", marked U
 - **One transaction** writes the inbox row and the work item, for handing over and for settling. Its name is shortened and
   cleaned first, so it can never refuse the user's answer. The repair at start only covers profiles that had no Sesori
   when the user acted, and looks for an existing item first.
+- **Finishing** an item sets `settled_at` to that moment, so it lands on top of Answered or Closed.
 - **Giving back** a submitted, done or rejected item needs one reopen write: status back to `pending`/`open`, answers to
   `sent_parts`, outcome, `settled_at`, `notified_at` and `handed_over_at` cleared.
 - **Closing** after a partial answer: `answered` with the sent parts. After Refine only: `withdrawn`, with the line as the
