@@ -146,12 +146,8 @@ class AddedToolService({
   }
 
   static AddedMcpServer _named({required String name, required List<AddedMcpServer> servers}) {
-    // Only A to Z ignore case, as in the database's NOCASE: it takes "É" and
-    // "é" for two names.
-    String folded(String name) => name.replaceAllMapped(RegExp("[A-Z]"), (match) => "${match[0]}".toLowerCase());
-    final wanted = folded(name.trim());
     for (final server in servers) {
-      if (folded(server.name) == wanted) return server;
+      if (isSameAddedMcpServerName(name: server.name, other: name.trim())) return server;
     }
     throw AddedToolException(
       problem: AddedToolUnknownServer(serverNames: [for (final server in servers) server.name]),

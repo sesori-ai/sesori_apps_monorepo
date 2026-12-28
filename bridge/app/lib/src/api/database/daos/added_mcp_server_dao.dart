@@ -52,6 +52,12 @@ class AddedMcpServerDao({required AppDatabase database})
     columns: AddedMcpServersTableCompanion(toolCount: Value(toolCount)),
   );
 
+  Future<void> updateUse({required String id, required bool allAgents, required String? purpose}) async {
+    await (update(addedMcpServersTable)..where((row) => row.id.equals(id))).write(
+      AddedMcpServersTableCompanion(allAgents: Value(allAgents), purpose: Value(purpose)),
+    );
+  }
+
   Future<void> _updateLearned({
     required String id,
     required String address,

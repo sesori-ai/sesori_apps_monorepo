@@ -9,9 +9,11 @@ import "package:sesori_bridge/src/repositories/added_mcp_server_repository.dart"
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_server_text_builder.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_tool_text_builder.dart";
 import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
+import "package:sesori_bridge/src/services/added_mcp_setup_service.dart";
 import "package:sesori_bridge/src/services/added_tool_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -100,6 +102,8 @@ void main() {
     group = AddedToolGroup(
       tools: AddedToolService(agents: agents, servers: service),
       texts: const AddedToolTextBuilder(),
+      setup: AddedMcpSetupService(agents: agents, servers: service),
+      serverTexts: const AddedServerTextBuilder(),
     );
     ana = await addAgent(name: "ana", profileId: "work");
     ben = await addAgent(name: "ben", profileId: "work");

@@ -1,7 +1,9 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
-/// The tools agents use the tools of added MCP servers with. There are only
-/// these two, so a new server never changes the list an agent was given.
+import "../../../../services/added_mcp_setup_service.dart";
+
+/// The tools agents use the tools of added MCP servers with, and Sesori
+/// manages those servers with. A new server never changes this list.
 enum AddedTool({
   required final String wireName,
   required final String description,
@@ -49,6 +51,44 @@ enum AddedTool({
         },
       },
       "required": ["server", "tool"],
+      "additionalProperties": false,
+    },
+  ),
+  updateAddedServer(
+    wireName: "update_added_server",
+    readOnly: false,
+    description:
+        "Choose which agents of your profile may use a service (MCP server) the user added in Sesori, and say what it "
+        "is for. It needs no approval, works at once and shows on the server's page in the user's settings. An agent "
+        "that is given one is told. Returns who may use it now. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "server": {"type": "string", "description": "Name of the added server"},
+        "all_agents": {
+          "type": "boolean",
+          "description": "true to let you and every agent use it, also ones that join later.",
+        },
+        "give_to": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Agents to give it to, by id from list_agents; “${AddedMcpSetupService.sesoriId}” is you.",
+        },
+        "take_from": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description":
+              "Agents to take it from, by the same ids. From one that all may use, everyone else who is here now "
+              "keeps it, and agents that join later don't get it.",
+        },
+        "purpose": {
+          "type": "string",
+          "description":
+              "One line on what it is for, in up to ${AddedMcpSetupService.maxPurposeLength} characters, such as "
+              "“drafts and scheduling of social posts”. Each agent that may use it reads it in its brief.",
+        },
+      },
+      "required": ["server"],
       "additionalProperties": false,
     },
   );

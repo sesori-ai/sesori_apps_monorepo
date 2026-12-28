@@ -3545,6 +3545,48 @@
       }
     },
     {
+      "name": "update_added_server",
+      "description": "Choose which agents of your profile may use a service (MCP server) the user added in Sesori, and say what it is for. It needs no approval, works at once and shows on the server's page in the user's settings. An agent that is given one is told. Returns who may use it now. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "Name of the added server"
+          },
+          "all_agents": {
+            "type": "boolean",
+            "description": "true to let you and every agent use it, also ones that join later."
+          },
+          "give_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Agents to give it to, by id from list_agents; “sesori” is you."
+          },
+          "take_from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Agents to take it from, by the same ids. From one that all may use, everyone else who is here now keeps it, and agents that join later don't get it."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "One line on what it is for, in up to 120 characters, such as “drafts and scheduling of social posts”. Each agent that may use it reads it in its brief."
+          }
+        },
+        "required": [
+          "server"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {

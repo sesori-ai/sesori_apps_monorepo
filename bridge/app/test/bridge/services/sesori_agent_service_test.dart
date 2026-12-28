@@ -3300,7 +3300,7 @@ void main() {
   test("get_brief names the added servers this very agent may use, and says nothing of them without one", () async {
     final ana = await createAgent(name: "Ana");
     final ben = await createAgent(name: "Ben");
-    Future<void> add({required String name, required String profileId, required AddedMcpAccess access}) =>
+    Future<AddedMcpServer> add({required String name, required String profileId, required AddedMcpAccess access}) =>
         addedServers.add(
           profileId: profileId,
           name: name,
@@ -3325,9 +3325,16 @@ void main() {
       expect(await succeeded(tool: "get_brief", sessionId: sessionId), isNot(contains("Services the user added")));
     }
 
-    await add(name: "Issues", profileId: profileA, access: const AddedMcpAllAgents());
-    expect(await succeeded(tool: "get_brief", sessionId: "orchestrator-a"), endsWith("$heading\n- Issues"));
-    expect(await succeeded(tool: "get_brief", sessionId: ana.sessionId), endsWith("$heading\n- Posts\n- Issues"));
+    final issues = await add(name: "Issues", profileId: profileA, access: const AddedMcpAllAgents());
+    await addedServers.setUse(server: issues, access: issues.access, purpose: "bugs and plans");
+    expect(
+      await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
+      endsWith("$heading\n- Issues: bugs and plans"),
+    );
+    expect(
+      await succeeded(tool: "get_brief", sessionId: ana.sessionId),
+      endsWith("$heading\n- Posts\n- Issues: bugs and plans"),
+    );
   });
 
   test("the playbook hands work over on the list and keeps Sesori's waits as blocked items", () {

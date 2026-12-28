@@ -1985,7 +1985,13 @@ class SesoriAgentService({
       instructions: await _learning.instructionsOf(member: member),
       skillIndex: await _learning.skillIndex(member: member),
       openWork: await _work.openItemsOf(member: member),
-      addedServers: [for (final server in await _addedTools.serversOf(agent: member)) server.name],
+      addedServers: [
+        for (final server in await _addedTools.serversOf(agent: member))
+          switch (server.purpose) {
+            final purpose? => "${server.name}: $purpose",
+            null => server.name,
+          },
+      ],
     );
   }
 
