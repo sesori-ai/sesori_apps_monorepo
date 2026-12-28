@@ -7,7 +7,8 @@ import "prompt_stamp.dart";
 /// The stamps of prompts this bridge sent, by prompt id, so the user message
 /// that fulfils one can be stamped when its echo arrives, and of the summary
 /// requests a send marked as not sent, by message id, for updates that name
-/// no prompt.
+/// no prompt. Also the prompt an edit restarted a session with, by session,
+/// because a harness names no prompt on its first message.
 ///
 /// Plugin queues live in this process, so nothing here needs to survive a
 /// restart: the history store keeps a stamp once its echo was stamped. The
@@ -18,6 +19,7 @@ class PromptStampTracker() {
 
   final LinkedHashMap<({String sessionId, String promptId}), PromptStamp> _stamps = LinkedHashMap();
   final LinkedHashMap<({String sessionId, String messageId}), MessageHandoffNotSent> _notSentRequests = LinkedHashMap();
+  final LinkedHashMap<String, ({String promptId, String? messageId})> _restarts = LinkedHashMap();
 
   /// Records [stamp] for the prompt [promptId] sent to [sessionId].
   void record({
@@ -39,6 +41,23 @@ class PromptStampTracker() {
   /// [sessionId], if any.
   MessageHandoffNotSent? notSentRequestFor({required String sessionId, required String messageId}) =>
       _notSentRequests[(sessionId: sessionId, messageId: messageId)];
+
+  /// Records that [sessionId] restarted on a new harness session whose first
+  /// user message is the prompt [promptId].
+  void recordRestart({required String sessionId, required String promptId}) =>
+      _put(map: _restarts, key: sessionId, value: (promptId: promptId, messageId: null));
+
+  /// The prompt [sessionId] restarted with, when [messageId], a user message
+  /// that names no prompt, is the first one since then.
+  String? restartPromptFor({required String sessionId, required String messageId}) {
+    final restart = _restarts[sessionId];
+    if (restart == null) return null;
+    if (restart.messageId == null) {
+      _restarts[sessionId] = (promptId: restart.promptId, messageId: messageId);
+      return restart.promptId;
+    }
+    return restart.messageId == messageId ? restart.promptId : null;
+  }
 
   static void _put<K, V>({required LinkedHashMap<K, V> map, required K key, required V value}) {
     map.remove(key);

@@ -771,8 +771,14 @@ class SessionRepository({
   /// [message] with the stamp this bridge recorded under its prompt id. A
   /// notice's echo becomes a Sesori row, which opens no prompt turn.
   ///
-  /// A plugin that named the invocation itself keeps its own value.
+  /// A plugin that named the invocation itself keeps its own value. The first
+  /// message of a session an edit restarted gets the edit's prompt id, so a
+  /// client can tell it is the prompt it sent.
   Message stampLiveMessage({required Message message}) {
+    if (message case MessageUser(:final sessionID, :final id, promptId: null)) {
+      final promptId = _stamps.restartPromptFor(sessionId: sessionID, messageId: id);
+      return promptId == null ? message : message.copyWith(promptId: promptId);
+    }
     if (message case MessageUser(:final sessionID, promptId: final promptId?)) {
       switch (_stamps.stampFor(sessionId: sessionID, promptId: promptId)) {
         case PromptStampCommand(:final invocation) when message.invocation == null:
@@ -973,6 +979,7 @@ class SessionRepository({
   /// startup reconciliation retries it through the tombstone.
   Future<List<String>> replaceBackendSession({
     required String sessionId,
+    required String promptId,
     required List<DeliverablePromptPart> parts,
     required String? userVisibleText,
     required SessionVariant? variant,
@@ -1010,6 +1017,8 @@ class SessionRepository({
             );
             final straySubtree = stray == null ? const <SessionDto>[] : await _getSessionSubtree(root: stray);
             if (stray != null) await _sessionDao.deleteSession(sessionId: stray.sessionId);
+            // Before the binding lets the new session's first message through.
+            _stamps.recordRestart(sessionId: sessionId, promptId: promptId);
             await _sessionDao.rebindBackendSession(sessionId: sessionId, backendSessionId: created.id);
             final children = subtree.skip(1).toList(growable: false);
             for (final child in children) {
