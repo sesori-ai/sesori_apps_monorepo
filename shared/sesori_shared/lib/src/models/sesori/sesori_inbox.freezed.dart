@@ -2217,6 +2217,10 @@ SesoriInboxApproval _$SesoriInboxApprovalFromJson(
           return SesoriApprovalSecretSave.fromJson(
             json
           );
+                case 'mcpServerSetup':
+          return SesoriApprovalMcpServerSetup.fromJson(
+            json
+          );
         
           default:
             return SesoriApprovalUnknown.fromJson(
@@ -2552,6 +2556,812 @@ as String,retention: null == retention ? _self.retention : retention // ignore: 
 as PageSecretRetention,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriApprovalMcpServerSetup implements SesoriInboxApproval {
+  const SesoriApprovalMcpServerSetup({required this.serverName, required this.connection, required this.replaces, required this.access, required this.purpose, required this.why,  String? $type}): $type = $type ?? 'mcpServerSetup';
+  factory SesoriApprovalMcpServerSetup.fromJson(Map<String, dynamic> json) => _$SesoriApprovalMcpServerSetupFromJson(json);
+
+ final  String serverName;
+ final  McpServerSetupConnection connection;
+/// The added server it changes; null for a new one. When both this and
+/// [connection] sign in with a key, the user has to enter it again.
+ final  McpServerSetupReplaced? replaces;
+ final  McpServerSetupAccess access;
+/// Sesori's line on what the server is for; null when it has none.
+ final  String? purpose;
+/// Why Sesori asks, in its own words.
+ final  String why;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriApprovalMcpServerSetupCopyWith<SesoriApprovalMcpServerSetup> get copyWith => _$SesoriApprovalMcpServerSetupCopyWithImpl<SesoriApprovalMcpServerSetup>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriApprovalMcpServerSetupToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalMcpServerSetup&&(identical(other.serverName, serverName) || other.serverName == serverName)&&(identical(other.connection, connection) || other.connection == connection)&&(identical(other.replaces, replaces) || other.replaces == replaces)&&(identical(other.access, access) || other.access == access)&&(identical(other.purpose, purpose) || other.purpose == purpose)&&(identical(other.why, why) || other.why == why));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,serverName,connection,replaces,access,purpose,why);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxApproval.mcpServerSetup(serverName: $serverName, connection: $connection, replaces: $replaces, access: $access, purpose: $purpose, why: $why)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriApprovalMcpServerSetupCopyWith<$Res> implements $SesoriInboxApprovalCopyWith<$Res> {
+  factory $SesoriApprovalMcpServerSetupCopyWith(SesoriApprovalMcpServerSetup value, $Res Function(SesoriApprovalMcpServerSetup) _then) = _$SesoriApprovalMcpServerSetupCopyWithImpl;
+@useResult
+$Res call({
+ String serverName, McpServerSetupConnection connection, McpServerSetupReplaced? replaces, McpServerSetupAccess access, String? purpose, String why
+});
+
+
+$McpServerSetupConnectionCopyWith<$Res> get connection;$McpServerSetupReplacedCopyWith<$Res>? get replaces;$McpServerSetupAccessCopyWith<$Res> get access;
+
+}
+/// @nodoc
+class _$SesoriApprovalMcpServerSetupCopyWithImpl<$Res>
+    implements $SesoriApprovalMcpServerSetupCopyWith<$Res> {
+  _$SesoriApprovalMcpServerSetupCopyWithImpl(this._self, this._then);
+
+  final SesoriApprovalMcpServerSetup _self;
+  final $Res Function(SesoriApprovalMcpServerSetup) _then;
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? serverName = null,Object? connection = null,Object? replaces = freezed,Object? access = null,Object? purpose = freezed,Object? why = null,}) {
+  return _then(SesoriApprovalMcpServerSetup(
+serverName: null == serverName ? _self.serverName : serverName // ignore: cast_nullable_to_non_nullable
+as String,connection: null == connection ? _self.connection : connection // ignore: cast_nullable_to_non_nullable
+as McpServerSetupConnection,replaces: freezed == replaces ? _self.replaces : replaces // ignore: cast_nullable_to_non_nullable
+as McpServerSetupReplaced?,access: null == access ? _self.access : access // ignore: cast_nullable_to_non_nullable
+as McpServerSetupAccess,purpose: freezed == purpose ? _self.purpose : purpose // ignore: cast_nullable_to_non_nullable
+as String?,why: null == why ? _self.why : why // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$McpServerSetupConnectionCopyWith<$Res> get connection {
+  
+  return $McpServerSetupConnectionCopyWith<$Res>(_self.connection, (value) {
+    return _then(_self.copyWith(connection: value));
+  });
+}/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$McpServerSetupReplacedCopyWith<$Res>? get replaces {
+    if (_self.replaces == null) {
+    return null;
+  }
+
+  return $McpServerSetupReplacedCopyWith<$Res>(_self.replaces!, (value) {
+    return _then(_self.copyWith(replaces: value));
+  });
+}/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$McpServerSetupAccessCopyWith<$Res> get access {
+  
+  return $McpServerSetupAccessCopyWith<$Res>(_self.access, (value) {
+    return _then(_self.copyWith(access: value));
+  });
+}
+}
+
+McpServerSetupConnection _$McpServerSetupConnectionFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'web':
+          return McpServerSetupWeb.fromJson(
+            json
+          );
+        
+          default:
+            return McpServerSetupConnectionUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$McpServerSetupConnection {
+
+
+
+  /// Serializes this McpServerSetupConnection to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupConnection);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'McpServerSetupConnection()';
+}
+
+
+}
+
+/// @nodoc
+class $McpServerSetupConnectionCopyWith<$Res>  {
+$McpServerSetupConnectionCopyWith(McpServerSetupConnection _, $Res Function(McpServerSetupConnection) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class McpServerSetupConnectionUnknown implements McpServerSetupConnection {
+  const McpServerSetupConnectionUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory McpServerSetupConnectionUnknown.fromJson(Map<String, dynamic> json) => _$McpServerSetupConnectionUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupConnectionUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupConnectionUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'McpServerSetupConnection.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class McpServerSetupWeb implements McpServerSetupConnection {
+  const McpServerSetupWeb({required this.address, @JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) required this.signIn,  String? $type}): $type = $type ?? 'web';
+  factory McpServerSetupWeb.fromJson(Map<String, dynamic> json) => _$McpServerSetupWebFromJson(json);
+
+/// The exact address.
+ final  String address;
+/// The app can't answer the request for [AddedMcpServerSignIn.unknown].
+@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) final  AddedMcpServerSignIn signIn;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of McpServerSetupConnection
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$McpServerSetupWebCopyWith<McpServerSetupWeb> get copyWith => _$McpServerSetupWebCopyWithImpl<McpServerSetupWeb>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupWebToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupWeb&&(identical(other.address, address) || other.address == address)&&(identical(other.signIn, signIn) || other.signIn == signIn));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,address,signIn);
+}
+
+@override
+String toString() {
+    return 'McpServerSetupConnection.web(address: $address, signIn: $signIn)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $McpServerSetupWebCopyWith<$Res> implements $McpServerSetupConnectionCopyWith<$Res> {
+  factory $McpServerSetupWebCopyWith(McpServerSetupWeb value, $Res Function(McpServerSetupWeb) _then) = _$McpServerSetupWebCopyWithImpl;
+@useResult
+$Res call({
+ String address,@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn signIn
+});
+
+
+
+
+}
+/// @nodoc
+class _$McpServerSetupWebCopyWithImpl<$Res>
+    implements $McpServerSetupWebCopyWith<$Res> {
+  _$McpServerSetupWebCopyWithImpl(this._self, this._then);
+
+  final McpServerSetupWeb _self;
+  final $Res Function(McpServerSetupWeb) _then;
+
+/// Create a copy of McpServerSetupConnection
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? address = null,Object? signIn = null,}) {
+  return _then(McpServerSetupWeb(
+address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
+as String,signIn: null == signIn ? _self.signIn : signIn // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerSignIn,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$McpServerSetupReplaced {
+
+ String get serverId; McpServerSetupConnection get connection;
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$McpServerSetupReplacedCopyWith<McpServerSetupReplaced> get copyWith => _$McpServerSetupReplacedCopyWithImpl<McpServerSetupReplaced>(this as McpServerSetupReplaced, _$identity);
+
+  /// Serializes this McpServerSetupReplaced to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as McpServerSetupReplaced;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupReplaced&&(identical(other.serverId, _this.serverId) || other.serverId == _this.serverId)&&(identical(other.connection, _this.connection) || other.connection == _this.connection));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as McpServerSetupReplaced;
+  return Object.hash(runtimeType,_this.serverId,_this.connection);
+}
+
+@override
+String toString() {
+  final _this = this as McpServerSetupReplaced;
+  return 'McpServerSetupReplaced(serverId: ${_this.serverId}, connection: ${_this.connection})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $McpServerSetupReplacedCopyWith<$Res>  {
+  factory $McpServerSetupReplacedCopyWith(McpServerSetupReplaced value, $Res Function(McpServerSetupReplaced) _then) = _$McpServerSetupReplacedCopyWithImpl;
+@useResult
+$Res call({
+ String serverId, McpServerSetupConnection connection
+});
+
+
+$McpServerSetupConnectionCopyWith<$Res> get connection;
+
+}
+/// @nodoc
+class _$McpServerSetupReplacedCopyWithImpl<$Res>
+    implements $McpServerSetupReplacedCopyWith<$Res> {
+  _$McpServerSetupReplacedCopyWithImpl(this._self, this._then);
+
+  final McpServerSetupReplaced _self;
+  final $Res Function(McpServerSetupReplaced) _then;
+
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? serverId = null,Object? connection = null,}) {
+  return _then(McpServerSetupReplaced(
+serverId: null == serverId ? _self.serverId : serverId // ignore: cast_nullable_to_non_nullable
+as String,connection: null == connection ? _self.connection : connection // ignore: cast_nullable_to_non_nullable
+as McpServerSetupConnection,
+  ));
+}
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$McpServerSetupConnectionCopyWith<$Res> get connection {
+  
+  return $McpServerSetupConnectionCopyWith<$Res>(_self.connection, (value) {
+    return _then(_self.copyWith(connection: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _McpServerSetupReplaced implements McpServerSetupReplaced {
+  const _McpServerSetupReplaced({required this.serverId, required this.connection});
+  factory _McpServerSetupReplaced.fromJson(Map<String, dynamic> json) => _$McpServerSetupReplacedFromJson(json);
+
+@override final  String serverId;
+@override final  McpServerSetupConnection connection;
+
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$McpServerSetupReplacedCopyWith<_McpServerSetupReplaced> get copyWith => __$McpServerSetupReplacedCopyWithImpl<_McpServerSetupReplaced>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupReplacedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _McpServerSetupReplaced&&(identical(other.serverId, serverId) || other.serverId == serverId)&&(identical(other.connection, connection) || other.connection == connection));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,serverId,connection);
+}
+
+@override
+String toString() {
+    return 'McpServerSetupReplaced(serverId: $serverId, connection: $connection)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$McpServerSetupReplacedCopyWith<$Res> implements $McpServerSetupReplacedCopyWith<$Res> {
+  factory _$McpServerSetupReplacedCopyWith(_McpServerSetupReplaced value, $Res Function(_McpServerSetupReplaced) _then) = __$McpServerSetupReplacedCopyWithImpl;
+@override @useResult
+$Res call({
+ String serverId, McpServerSetupConnection connection
+});
+
+
+@override $McpServerSetupConnectionCopyWith<$Res> get connection;
+
+}
+/// @nodoc
+class __$McpServerSetupReplacedCopyWithImpl<$Res>
+    implements _$McpServerSetupReplacedCopyWith<$Res> {
+  __$McpServerSetupReplacedCopyWithImpl(this._self, this._then);
+
+  final _McpServerSetupReplaced _self;
+  final $Res Function(_McpServerSetupReplaced) _then;
+
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? serverId = null,Object? connection = null,}) {
+  return _then(_McpServerSetupReplaced(
+serverId: null == serverId ? _self.serverId : serverId // ignore: cast_nullable_to_non_nullable
+as String,connection: null == connection ? _self.connection : connection // ignore: cast_nullable_to_non_nullable
+as McpServerSetupConnection,
+  ));
+}
+
+/// Create a copy of McpServerSetupReplaced
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$McpServerSetupConnectionCopyWith<$Res> get connection {
+  
+  return $McpServerSetupConnectionCopyWith<$Res>(_self.connection, (value) {
+    return _then(_self.copyWith(connection: value));
+  });
+}
+}
+
+McpServerSetupAccess _$McpServerSetupAccessFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'allAgents':
+          return McpServerSetupAllAgents.fromJson(
+            json
+          );
+                case 'chosenAgents':
+          return McpServerSetupChosenAgents.fromJson(
+            json
+          );
+        
+          default:
+            return McpServerSetupAccessUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$McpServerSetupAccess {
+
+
+
+  /// Serializes this McpServerSetupAccess to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupAccess);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'McpServerSetupAccess()';
+}
+
+
+}
+
+/// @nodoc
+class $McpServerSetupAccessCopyWith<$Res>  {
+$McpServerSetupAccessCopyWith(McpServerSetupAccess _, $Res Function(McpServerSetupAccess) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class McpServerSetupAccessUnknown implements McpServerSetupAccess {
+  const McpServerSetupAccessUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory McpServerSetupAccessUnknown.fromJson(Map<String, dynamic> json) => _$McpServerSetupAccessUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupAccessUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupAccessUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'McpServerSetupAccess.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class McpServerSetupAllAgents implements McpServerSetupAccess {
+  const McpServerSetupAllAgents({ String? $type}): $type = $type ?? 'allAgents';
+  factory McpServerSetupAllAgents.fromJson(Map<String, dynamic> json) => _$McpServerSetupAllAgentsFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupAllAgentsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupAllAgents);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'McpServerSetupAccess.allAgents()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class McpServerSetupChosenAgents implements McpServerSetupAccess {
+  const McpServerSetupChosenAgents({required  List<McpServerSetupAgent> agents,  String? $type}): _agents = agents,$type = $type ?? 'chosenAgents';
+  factory McpServerSetupChosenAgents.fromJson(Map<String, dynamic> json) => _$McpServerSetupChosenAgentsFromJson(json);
+
+ final  List<McpServerSetupAgent> _agents;
+ List<McpServerSetupAgent> get agents {
+  if (_agents is EqualUnmodifiableListView) return _agents;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_agents);
+}
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of McpServerSetupAccess
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$McpServerSetupChosenAgentsCopyWith<McpServerSetupChosenAgents> get copyWith => _$McpServerSetupChosenAgentsCopyWithImpl<McpServerSetupChosenAgents>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupChosenAgentsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupChosenAgents&&const DeepCollectionEquality().equals(other.agents, _agents));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents));
+}
+
+@override
+String toString() {
+    return 'McpServerSetupAccess.chosenAgents(agents: $agents)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $McpServerSetupChosenAgentsCopyWith<$Res> implements $McpServerSetupAccessCopyWith<$Res> {
+  factory $McpServerSetupChosenAgentsCopyWith(McpServerSetupChosenAgents value, $Res Function(McpServerSetupChosenAgents) _then) = _$McpServerSetupChosenAgentsCopyWithImpl;
+@useResult
+$Res call({
+ List<McpServerSetupAgent> agents
+});
+
+
+
+
+}
+/// @nodoc
+class _$McpServerSetupChosenAgentsCopyWithImpl<$Res>
+    implements $McpServerSetupChosenAgentsCopyWith<$Res> {
+  _$McpServerSetupChosenAgentsCopyWithImpl(this._self, this._then);
+
+  final McpServerSetupChosenAgents _self;
+  final $Res Function(McpServerSetupChosenAgents) _then;
+
+/// Create a copy of McpServerSetupAccess
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agents = null,}) {
+  return _then(McpServerSetupChosenAgents(
+agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
+as List<McpServerSetupAgent>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$McpServerSetupAgent {
+
+ String get id; String get name;
+/// Create a copy of McpServerSetupAgent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$McpServerSetupAgentCopyWith<McpServerSetupAgent> get copyWith => _$McpServerSetupAgentCopyWithImpl<McpServerSetupAgent>(this as McpServerSetupAgent, _$identity);
+
+  /// Serializes this McpServerSetupAgent to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as McpServerSetupAgent;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is McpServerSetupAgent&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as McpServerSetupAgent;
+  return Object.hash(runtimeType,_this.id,_this.name);
+}
+
+@override
+String toString() {
+  final _this = this as McpServerSetupAgent;
+  return 'McpServerSetupAgent(id: ${_this.id}, name: ${_this.name})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $McpServerSetupAgentCopyWith<$Res>  {
+  factory $McpServerSetupAgentCopyWith(McpServerSetupAgent value, $Res Function(McpServerSetupAgent) _then) = _$McpServerSetupAgentCopyWithImpl;
+@useResult
+$Res call({
+ String id, String name
+});
+
+
+
+
+}
+/// @nodoc
+class _$McpServerSetupAgentCopyWithImpl<$Res>
+    implements $McpServerSetupAgentCopyWith<$Res> {
+  _$McpServerSetupAgentCopyWithImpl(this._self, this._then);
+
+  final McpServerSetupAgent _self;
+  final $Res Function(McpServerSetupAgent) _then;
+
+/// Create a copy of McpServerSetupAgent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,}) {
+  return _then(McpServerSetupAgent(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _McpServerSetupAgent implements McpServerSetupAgent {
+  const _McpServerSetupAgent({required this.id, required this.name});
+  factory _McpServerSetupAgent.fromJson(Map<String, dynamic> json) => _$McpServerSetupAgentFromJson(json);
+
+@override final  String id;
+@override final  String name;
+
+/// Create a copy of McpServerSetupAgent
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$McpServerSetupAgentCopyWith<_McpServerSetupAgent> get copyWith => __$McpServerSetupAgentCopyWithImpl<_McpServerSetupAgent>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$McpServerSetupAgentToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _McpServerSetupAgent&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name);
+}
+
+@override
+String toString() {
+    return 'McpServerSetupAgent(id: $id, name: $name)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$McpServerSetupAgentCopyWith<$Res> implements $McpServerSetupAgentCopyWith<$Res> {
+  factory _$McpServerSetupAgentCopyWith(_McpServerSetupAgent value, $Res Function(_McpServerSetupAgent) _then) = __$McpServerSetupAgentCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String name
+});
+
+
+
+
+}
+/// @nodoc
+class __$McpServerSetupAgentCopyWithImpl<$Res>
+    implements _$McpServerSetupAgentCopyWith<$Res> {
+  __$McpServerSetupAgentCopyWithImpl(this._self, this._then);
+
+  final _McpServerSetupAgent _self;
+  final $Res Function(_McpServerSetupAgent) _then;
+
+/// Create a copy of McpServerSetupAgent
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,}) {
+  return _then(_McpServerSetupAgent(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -4542,12 +5352,10 @@ as String,
 /// @nodoc
 mixin _$AnswerApprovalRequest {
 
- String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;
-/// Create a copy of AnswerApprovalRequest
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$AnswerApprovalRequestCopyWith<AnswerApprovalRequest> get copyWith => _$AnswerApprovalRequestCopyWithImpl<AnswerApprovalRequest>(this as AnswerApprovalRequest, _$identity);
+ String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;/// The user's note to Sesori, for an MCP server setup.
+ String? get note;/// The key an MCP server setup signs in with, sent to the server as
+/// `Authorization: Bearer <key>`.
+ String? get key;
 
   /// Serializes this AnswerApprovalRequest to a JSON map.
   Map<String, dynamic> toJson();
@@ -4556,56 +5364,21 @@ $AnswerApprovalRequestCopyWith<AnswerApprovalRequest> get copyWith => _$AnswerAp
 @override
 bool operator ==(Object other) {
   final _this = this as AnswerApprovalRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.key, _this.key) || other.key == _this.key));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AnswerApprovalRequest;
-  return Object.hash(runtimeType,_this.todoId,_this.decision);
+  return Object.hash(runtimeType,_this.todoId,_this.decision,_this.note,_this.key);
 }
 
-@override
-String toString() {
-  final _this = this as AnswerApprovalRequest;
-  return 'AnswerApprovalRequest(todoId: ${_this.todoId}, decision: ${_this.decision})';
-}
 
 
 }
 
-/// @nodoc
-abstract mixin class $AnswerApprovalRequestCopyWith<$Res>  {
-  factory $AnswerApprovalRequestCopyWith(AnswerApprovalRequest value, $Res Function(AnswerApprovalRequest) _then) = _$AnswerApprovalRequestCopyWithImpl;
-@useResult
-$Res call({
- String todoId,@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision decision
-});
 
-
-
-
-}
-/// @nodoc
-class _$AnswerApprovalRequestCopyWithImpl<$Res>
-    implements $AnswerApprovalRequestCopyWith<$Res> {
-  _$AnswerApprovalRequestCopyWithImpl(this._self, this._then);
-
-  final AnswerApprovalRequest _self;
-  final $Res Function(AnswerApprovalRequest) _then;
-
-/// Create a copy of AnswerApprovalRequest
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? todoId = null,Object? decision = null,}) {
-  return _then(AnswerApprovalRequest(
-todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
-as String,decision: null == decision ? _self.decision : decision // ignore: cast_nullable_to_non_nullable
-as SesoriApprovalDecision,
-  ));
-}
-
-}
 
 
 
@@ -4613,17 +5386,17 @@ as SesoriApprovalDecision,
 @JsonSerializable()
 
 class _AnswerApprovalRequest implements AnswerApprovalRequest {
-  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision});
+  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision, required this.note, required this.key});
   factory _AnswerApprovalRequest.fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
 
 @override final  String todoId;
 @override@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) final  SesoriApprovalDecision decision;
+/// The user's note to Sesori, for an MCP server setup.
+@override final  String? note;
+/// The key an MCP server setup signs in with, sent to the server as
+/// `Authorization: Bearer <key>`.
+@override final  String? key;
 
-/// Create a copy of AnswerApprovalRequest
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$AnswerApprovalRequestCopyWith<_AnswerApprovalRequest> get copyWith => __$AnswerApprovalRequestCopyWithImpl<_AnswerApprovalRequest>(this, _$identity);
 
 @override
 Map<String, dynamic> toJson() {
@@ -4632,55 +5405,21 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision)&&(identical(other.note, note) || other.note == note)&&(identical(other.key, key) || other.key == key));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,todoId,decision);
+    return Object.hash(runtimeType,todoId,decision,note,key);
 }
 
-@override
-String toString() {
-    return 'AnswerApprovalRequest(todoId: $todoId, decision: $decision)';
-}
 
 
 }
 
-/// @nodoc
-abstract mixin class _$AnswerApprovalRequestCopyWith<$Res> implements $AnswerApprovalRequestCopyWith<$Res> {
-  factory _$AnswerApprovalRequestCopyWith(_AnswerApprovalRequest value, $Res Function(_AnswerApprovalRequest) _then) = __$AnswerApprovalRequestCopyWithImpl;
-@override @useResult
-$Res call({
- String todoId,@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision decision
-});
 
 
-
-
-}
-/// @nodoc
-class __$AnswerApprovalRequestCopyWithImpl<$Res>
-    implements _$AnswerApprovalRequestCopyWith<$Res> {
-  __$AnswerApprovalRequestCopyWithImpl(this._self, this._then);
-
-  final _AnswerApprovalRequest _self;
-  final $Res Function(_AnswerApprovalRequest) _then;
-
-/// Create a copy of AnswerApprovalRequest
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? todoId = null,Object? decision = null,}) {
-  return _then(_AnswerApprovalRequest(
-todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
-as String,decision: null == decision ? _self.decision : decision // ignore: cast_nullable_to_non_nullable
-as SesoriApprovalDecision,
-  ));
-}
-
-
-}
 
 SesoriTodoOutcome _$SesoriTodoOutcomeFromJson(
   Map<String, dynamic> json
@@ -4937,6 +5676,10 @@ TodoSettleResult _$TodoSettleResultFromJson(
           return TodoSettleAlreadySettled.fromJson(
             json
           );
+                case 'tryFailed':
+          return TodoSettleTryFailed.fromJson(
+            json
+          );
         
           default:
             return TodoSettleUnknown.fromJson(
@@ -5095,5 +5838,80 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class TodoSettleTryFailed implements TodoSettleResult {
+  const TodoSettleTryFailed({@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) required this.problem,  String? $type}): $type = $type ?? 'tryFailed';
+  factory TodoSettleTryFailed.fromJson(Map<String, dynamic> json) => _$TodoSettleTryFailedFromJson(json);
+
+@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) final  AddedMcpServerProblem problem;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of TodoSettleResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TodoSettleTryFailedCopyWith<TodoSettleTryFailed> get copyWith => _$TodoSettleTryFailedCopyWithImpl<TodoSettleTryFailed>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TodoSettleTryFailedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TodoSettleTryFailed&&(identical(other.problem, problem) || other.problem == problem));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,problem);
+}
+
+@override
+String toString() {
+    return 'TodoSettleResult.tryFailed(problem: $problem)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TodoSettleTryFailedCopyWith<$Res> implements $TodoSettleResultCopyWith<$Res> {
+  factory $TodoSettleTryFailedCopyWith(TodoSettleTryFailed value, $Res Function(TodoSettleTryFailed) _then) = _$TodoSettleTryFailedCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) AddedMcpServerProblem problem
+});
+
+
+
+
+}
+/// @nodoc
+class _$TodoSettleTryFailedCopyWithImpl<$Res>
+    implements $TodoSettleTryFailedCopyWith<$Res> {
+  _$TodoSettleTryFailedCopyWithImpl(this._self, this._then);
+
+  final TodoSettleTryFailed _self;
+  final $Res Function(TodoSettleTryFailed) _then;
+
+/// Create a copy of TodoSettleResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? problem = null,}) {
+  return _then(TodoSettleTryFailed(
+problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerProblem,
+  ));
+}
+
+
+}
 
 // dart format on
