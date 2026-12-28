@@ -17,6 +17,10 @@ abstract interface class QuestionPageSource() {
   /// Another surface settled the page while it was open here.
   Stream<PageSettledElsewhere> get settledElsewhere;
 
+  /// Something about the page may have changed, so it is worth looking up
+  /// again.
+  Stream<void> get changes;
+
   /// Throws the [ApiError] when the lookup fails.
   Future<QuestionPageLookup> lookup();
 

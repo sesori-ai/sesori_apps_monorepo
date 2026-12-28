@@ -1919,6 +1919,52 @@ void main() {
       expect(opened, ["dns", "logo"]);
     });
 
+    testWidgets("a page sent back shows as refining with the message, or as part answered", (tester) async {
+      final refined = _refund.copyWith(handedOverAt: 5, refineNote: "Add the date");
+      final part = _compare.copyWith(
+        handedOverAt: 5,
+        sentParts: [
+          SesoriInboxSentPart(
+            question: _compare.page.sections.first.questions.first,
+            answer: const PageAnswer(
+              questionId: "which",
+              value: PageTextAnswer(text: "The first"),
+              note: null,
+            ),
+          ),
+        ],
+      );
+      final closed = _logo.copyWith(
+        page: PendingPage(
+          id: "closed",
+          sessionId: "orchestrator",
+          displaySessionId: null,
+          title: "Closed",
+          intro: null,
+          sections: _logo.page.sections,
+        ),
+      );
+      when(() => cubit.state).thenReturn(
+        loaded(
+          open: const [],
+          answered: [sentPage, closed],
+          handedOverPages: [refined, part, sentPage],
+          expanded: all,
+        ).copyWith(settledPageCount: 2),
+      );
+      await pump(tester, child: list());
+
+      expect(find.text("With Sesori · 3"), findsOneWidget);
+      // Only a page the user ended leaves the settled count.
+      expect(find.text("Answered · 1"), findsOneWidget);
+      Finder inRow(String id, String text) =>
+          find.descendant(of: find.byKey(Key("sesori-with-sesori-$id")), matching: find.text(text));
+      expect(inRow("refund", "Refining"), findsOneWidget);
+      expect(inRow("refund", "Add the date"), findsOneWidget);
+      expect(inRow("compare", "Part answered"), findsOneWidget);
+      expect(inRow("compare", "Sesori is working on it"), findsOneWidget);
+    });
+
     testWidgets("folds behind its count, and is absent with nothing in it", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sentTodo], handedOverTodos: [sentTodo]));
       await pump(tester, child: list());

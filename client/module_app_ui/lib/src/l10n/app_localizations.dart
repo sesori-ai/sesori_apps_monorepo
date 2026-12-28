@@ -8068,6 +8068,24 @@ abstract class AppLocalizations {
   /// **'This page was updated. Your answers are kept; check them.'**
   String get questionPageChanged;
 
+  /// Shown when Sesori changed questions of a page while it was open; those questions carry the Updated tag.
+  ///
+  /// In en, this message translates to:
+  /// **'This page was updated. Check the questions marked Updated.'**
+  String get questionPageChangedMarked;
+
+  /// Heading over the line Sesori left on what it changed on a question page it gave back.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated this page'**
+  String get questionPageUpdatedHeading;
+
+  /// On a question page that came back: how many answers the user sent before. A Show button beside it unfolds them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 answer sent} other{{count} answers sent}}'**
+  String questionPageSentEarlier(int count);
+
   /// No description provided for @questionPageImageUnavailable.
   ///
   /// In en, this message translates to:
@@ -9867,6 +9885,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This To-do is closed.'**
   String get sesoriTodoKnownClosed;
+
+  /// Tag on a question page in the With Sesori list that the user answered in part.
+  ///
+  /// In en, this message translates to:
+  /// **'Part answered'**
+  String get sesoriQuestionsPartAnswered;
 
   /// Tag on an open To-do the user sent back to Sesori to refine, until Sesori updates it.
   ///

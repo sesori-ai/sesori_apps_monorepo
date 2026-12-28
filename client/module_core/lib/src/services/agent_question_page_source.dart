@@ -81,20 +81,29 @@ class AgentQuestionPageSource({
     },
   );
 
+  /// An agent's page never changes; [settledElsewhere] says how it ends.
+  @override
+  Stream<void> get changes => const Stream.empty();
+
   @override
   Future<QuestionPageLookup> lookup() async =>
       switch (await _service.lookup(requestId: requestId, sessionId: sessionId)) {
-        PageLookupPending(:final page) => QuestionPageLookupPending(page: page),
+        PageLookupPending(:final page) => QuestionPageLookupPending(
+          page: page,
+          round: QuestionPageRound.whole,
+        ),
         PageLookupAnswered(:final page, :final answers, :final note) => QuestionPageLookupAnswered(
           page: page,
           answers: answers,
           note: note,
+          sentEarlier: const [],
           followUp: null,
         ),
         // The harness's reject carries no note.
         PageLookupDismissed(:final page) => QuestionPageLookupRejected(
           page: page,
           note: null,
+          sentEarlier: const [],
           followUp: null,
         ),
         PageLookupMissing() => const QuestionPageLookupMissing(),

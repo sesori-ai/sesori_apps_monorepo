@@ -59,8 +59,8 @@ sealed class InboxState with _$InboxState {
     /// [handedOverTodos].
     required bool handsOver,
 
-    /// The settled pages and To-dos Sesori or an agent still acts on, all of
-    /// them.
+    /// The pages and To-dos Sesori or an agent still acts on, all of them:
+    /// settled ones, and those the user sent back without ending them.
     required List<SesoriInboxPage> handedOverPages,
     required List<SesoriInboxTodo> handedOverTodos,
   }) = InboxLoaded;

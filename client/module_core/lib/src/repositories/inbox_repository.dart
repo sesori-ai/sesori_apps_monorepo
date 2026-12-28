@@ -186,14 +186,22 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   );
 
   /// How many of [profileId]'s question pages and To-dos wait for the user.
+  /// One handed back to Sesori does not, though it is not settled either.
   Future<ApiResponse<InboxCounts>> loadCounts({required String profileId}) async {
     return switch (await loadInbox(profileId: profileId)) {
       SuccessResponse(:final data) => ApiResponse.success(
         InboxCounts(
           profileId: profileId,
-          questions: data.pages.where((page) => page.state is SesoriInboxPagePending).length,
+          questions: data.pages
+              .where((page) => page.state is SesoriInboxPagePending && page.handedOverAt == null)
+              .length,
           todos: data.todos
-              .where((todo) => todo.state is SesoriInboxTodoOpen && InboxTodoPlacement.of(kind: todo.kind).counts)
+              .where(
+                (todo) =>
+                    todo.state is SesoriInboxTodoOpen &&
+                    todo.handedOverAt == null &&
+                    InboxTodoPlacement.of(kind: todo.kind).counts,
+              )
               .length,
           unread: data.unread,
         ),

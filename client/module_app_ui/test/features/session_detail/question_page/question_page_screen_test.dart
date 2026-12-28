@@ -30,11 +30,13 @@ void _stubUnanswered(_MockPendingPageCubit cubit) {
   when(() => cubit.takesRejectNote).thenReturn(false);
   when(
     () => cubit.unanswered(
+      replies: any(named: "replies"),
       page: any(named: "page"),
       draft: any(named: "draft"),
     ),
   ).thenAnswer(
     (invocation) => (invocation.namedArguments[#draft] as PageDraft).unansweredIn(
+      noteAnswers: true,
       page: invocation.namedArguments[#page] as PendingPage,
     ),
   );
@@ -136,6 +138,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(_questionsPage);
     registerFallbackValue(PageDraft.empty);
+    registerFallbackValue(QuestionPageReplies.whole);
   });
 
   setUp(() {
@@ -194,7 +197,7 @@ void main() {
       .icon;
 
   PageEditing editing({required PageDraft draft, PageFeedback feedback = const PageFeedbackNone()}) =>
-      PageEditing(page: _questionsPage, draft: draft, feedback: feedback);
+      PageEditing(round: QuestionPageRound.whole, page: _questionsPage, draft: draft, feedback: feedback);
 
   testWidgets(
     "under a pointer, a drag selects an option's text and a click still picks it",
@@ -347,7 +350,12 @@ void main() {
     whenListen(
       cubit,
       states.stream,
-      initialState: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      initialState: PageEditing(
+        round: QuestionPageRound.whole,
+        page: page,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
     );
     await tester.pumpWidget(
       _scoped(
@@ -449,7 +457,12 @@ void main() {
     whenListen(
       cubit,
       states.stream,
-      initialState: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      initialState: PageEditing(
+        round: QuestionPageRound.whole,
+        page: page,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
     );
     await tester.pumpWidget(
       _scoped(
@@ -600,7 +613,12 @@ void main() {
     whenListen(
       cubit,
       states.stream,
-      initialState: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      initialState: PageEditing(
+        round: QuestionPageRound.whole,
+        page: page,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
     );
     await tester.pumpWidget(
       _scoped(
@@ -659,17 +677,27 @@ void main() {
     );
     await pumpScreen(
       tester,
-      state: PageEditing(page: long, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      state: PageEditing(
+        round: QuestionPageRound.whole,
+        page: long,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
     );
     final viewport = tester.getRect(find.byType(CustomScrollView));
     expect(tester.getRect(find.text("Rollout plan")).top, greaterThan(viewport.bottom));
 
     await tester.tap(find.byKey(const Key("question-page-submit")));
     verify(() => cubit.submit()).called(1);
-    await emit(tester, PageSubmitting(page: long, draft: PageDraft.empty, action: PageAction.submit), animating: true);
+    await emit(
+      tester,
+      PageSubmitting(round: QuestionPageRound.whole, page: long, draft: PageDraft.empty, action: PageAction.submit),
+      animating: true,
+    );
     await emit(
       tester,
       PageEditing(
+        round: QuestionPageRound.whole,
         page: long,
         draft: PageDraft.empty,
         feedback: PageFeedbackInvalid(questionIds: const ["plan"]),
@@ -710,7 +738,12 @@ void main() {
       );
       await pumpScreen(
         tester,
-        state: PageEditing(page: long, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+        state: PageEditing(
+          round: QuestionPageRound.whole,
+          page: long,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
       );
       final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       position.jumpTo(position.maxScrollExtent);
@@ -742,7 +775,12 @@ void main() {
     (const PageAnsweredBefore(followUp: null), "Answered"),
     (const PageAnsweredBefore(followUp: QuestionPageFollowUp.withSesori()), "With Sesori · You sent 2 answers"),
     (const PageAnsweredBefore(followUp: QuestionPageFollowUp.actedOn(result: "Rolled out")), "Answered"),
-    (const PageAnsweredElsewhere(), "Answered on another device"),
+    (
+      const PageAnsweredElsewhere(
+        followUp: null,
+      ),
+      "Answered on another device",
+    ),
     (const PageRejected(note: null, followUp: null), "Rejected"),
   ]) {
     testWidgets("read-only $reason fills in the answers and disables the controls", (tester) async {
@@ -763,7 +801,7 @@ void main() {
       );
       await pumpScreen(
         tester,
-        state: PageReadOnly(page: _questionsPage, draft: draft, reason: reason),
+        state: PageReadOnly(sentEarlier: const [], page: _questionsPage, draft: draft, reason: reason),
       );
 
       expect(find.text(label), findsOneWidget);
@@ -801,7 +839,7 @@ void main() {
       ]) {
         await pumpScreen(
           tester,
-          state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: reason),
+          state: PageReadOnly(sentEarlier: const [], page: _questionsPage, draft: PageDraft.empty, reason: reason),
         );
         expect(find.text(heading), shown);
         expect(find.textContaining("Rolled out to everyone", findRichText: true), shown);
@@ -811,6 +849,7 @@ void main() {
 
   testWidgets("a note the bridge refused without a pick is kept and asks for one", (tester) async {
     PageEditing editing({required PageFeedback feedback}) => PageEditing(
+      round: QuestionPageRound.whole,
       page: _questionsPage,
       draft: PageDraft.empty.withQuestionNote(questionId: "plan", note: "Yes, go ahead"),
       feedback: feedback,
@@ -826,6 +865,7 @@ void main() {
     await pumpScreen(
       tester,
       state: PageReadOnly(
+        sentEarlier: const [],
         page: _questionsPage,
         draft: PageDraft.empty
             .withChoice(questionId: "plan", optionId: "all")
@@ -833,7 +873,9 @@ void main() {
               questionId: "plan",
               note: "Watch EU",
             ),
-        reason: const PageAnsweredElsewhere(),
+        reason: const PageAnsweredElsewhere(
+          followUp: null,
+        ),
       ),
     );
     final note = find.text("Watch EU");
@@ -857,7 +899,16 @@ void main() {
     await pumpScreen(tester, state: editing(draft: draft));
     final before = tester.getRect(find.text("Rollout plan"));
 
-    states.add(PageReadOnly(page: _questionsPage, draft: draft, reason: const PageAnsweredElsewhere()));
+    states.add(
+      PageReadOnly(
+        sentEarlier: const [],
+        page: _questionsPage,
+        draft: draft,
+        reason: const PageAnsweredElsewhere(
+          followUp: null,
+        ),
+      ),
+    );
     // The fold starts on the frame after the state arrives.
     await tester.pump();
     await tester.pump();
@@ -888,7 +939,12 @@ void main() {
     await tester.tap(find.text("Reject page"));
     await emit(
       tester,
-      PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject),
+      PageSubmitting(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        action: PageAction.reject,
+      ),
       animating: true,
     );
     // Empty notes stay while the request is in flight, so nothing moves.
@@ -898,6 +954,7 @@ void main() {
     await emit(
       tester,
       PageReadOnly(
+        sentEarlier: const [],
         page: _questionsPage,
         draft: PageDraft.empty,
         reason: const PageRejected(note: null, followUp: null),
@@ -949,7 +1006,15 @@ void main() {
 
     for (final (name, next) in [
       ("goes missing", const PageMissing() as PendingPageState),
-      ("loads", PageEditing(page: _questionsPage, draft: PageDraft.empty, feedback: const PageFeedbackNone())),
+      (
+        "loads",
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
+      ),
     ]) {
       testWidgets("without a known title holds its height while the page $name", (tester) async {
         await pumpScreen(tester, state: const PageLoading(), source: source, animating: true);
@@ -972,6 +1037,7 @@ void main() {
     await pumpScreen(
       tester,
       state: PageEditing(
+        round: QuestionPageRound.whole,
         page: _page(
           sections: const [PageSection(heading: "Heads up", body: "Fixture", images: [], questions: [])],
         ),
@@ -988,14 +1054,24 @@ void main() {
     await pumpScreen(tester, state: editing(draft: PageDraft.empty));
     await emit(
       tester,
-      PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit),
+      PageSubmitting(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        action: PageAction.submit,
+      ),
       animating: true,
     );
     final before = tester.getRect(find.byKey(const Key("question-page-closing-note")));
 
     await emit(
       tester,
-      PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit),
+      PageSettledHere(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        action: PageAction.submit,
+      ),
       animating: true,
     );
 
@@ -1055,7 +1131,12 @@ void main() {
   testWidgets("a page closed elsewhere without a known outcome says so neutrally", (tester) async {
     await pumpScreen(
       tester,
-      state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageClosedElsewhere()),
+      state: PageReadOnly(
+        sentEarlier: const [],
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        reason: const PageClosedElsewhere(),
+      ),
     );
     expect(find.text("Closed on another device"), findsOneWidget);
   });
@@ -1077,7 +1158,14 @@ void main() {
     ),
     (
       "finds the page answered elsewhere",
-      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageAnsweredElsewhere()),
+      PageReadOnly(
+        sentEarlier: const [],
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        reason: const PageAnsweredElsewhere(
+          followUp: null,
+        ),
+      ),
     ),
     ("finds the page archived", const PageMissing() as PendingPageState),
   ]) {
@@ -1085,7 +1173,12 @@ void main() {
       await pumpScreen(tester, state: editing(draft: PageDraft.empty));
       await emit(
         tester,
-        PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit),
+        PageSubmitting(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          action: PageAction.submit,
+        ),
         animating: true,
       );
       await emit(tester, outcome);
@@ -1095,8 +1188,24 @@ void main() {
 
   testWidgets("an accepted dismiss closes the page once", (tester) async {
     await pumpScreen(tester, state: editing(draft: PageDraft.empty));
-    await emit(tester, PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject));
-    await emit(tester, PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject));
+    await emit(
+      tester,
+      PageSubmitting(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        action: PageAction.reject,
+      ),
+    );
+    await emit(
+      tester,
+      PageSettledHere(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        action: PageAction.reject,
+      ),
+    );
 
     expect(settledHere, 1);
     expect(find.byKey(const Key("question-page-settled")), findsNothing);
@@ -1238,7 +1347,7 @@ void main() {
     ) async {
       await pumpScreen(
         tester,
-        state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: reason),
+        state: PageReadOnly(sentEarlier: const [], page: _questionsPage, draft: PageDraft.empty, reason: reason),
       );
       expect(find.text(label), findsOneWidget);
 
@@ -1271,7 +1380,15 @@ void main() {
         PageSection(heading: "Follow-up", body: null, images: [], questions: [_why]),
       ],
     );
-    await emit(tester, PageEditing(page: sectioned, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+    await emit(
+      tester,
+      PageEditing(
+        round: QuestionPageRound.whole,
+        page: sectioned,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
+    );
     expect(
       [
         for (final id in ["plan", "checks", "why"]) number(id),
@@ -1292,7 +1409,12 @@ void main() {
     );
     await pumpScreen(
       tester,
-      state: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      state: PageEditing(
+        round: QuestionPageRound.whole,
+        page: page,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
     );
 
     // Shared: heading, body, then each question's title.
@@ -1408,6 +1530,7 @@ void main() {
       await pumpScreen(
         tester,
         state: PageEditing(
+          round: QuestionPageRound.whole,
           page: long,
           draft: PageDraft.empty.withChoice(questionId: "plan", optionId: "canary"),
           feedback: const PageFeedbackNone(),
@@ -1432,6 +1555,7 @@ void main() {
 
   group("images", () {
     PendingPageState imagePage({required PageImage image}) => PageEditing(
+      round: QuestionPageRound.whole,
       page: _page(
         sections: [
           PageSection(heading: null, body: null, images: [image], questions: const []),
@@ -1542,7 +1666,15 @@ void main() {
     // File links in the page's Markdown open through the session's cubit.
     expect(tester.element(find.byType(QuestionPageScreen)).read<SessionDetailCubit>(), session);
 
-    await emit(tester, PageEditing(page: _questionsPage, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+    await emit(
+      tester,
+      PageEditing(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
+    );
     expect(find.text("3 left"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("question-page-close")));
@@ -1564,7 +1696,12 @@ void main() {
       whenListen(
         cubit,
         states.stream,
-        initialState: PageEditing(page: _questionsPage, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+        initialState: PageEditing(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
       );
       await tester.pumpWidget(
         _scoped(
@@ -1593,7 +1730,14 @@ void main() {
     testWidgets("settles the request on the session and slides the page down", (tester) async {
       await open(tester);
 
-      states.add(PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit));
+      states.add(
+        PageSettledHere(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          action: PageAction.submit,
+        ),
+      );
       await tester.pump();
       verify(() => session.acknowledgeQuestionSettlement(requestId: "page-1")).called(1);
       // The pop starts the slide on the next frame.
@@ -1614,7 +1758,14 @@ void main() {
       await tester.tap(find.byKey(const Key("question-page-close")));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      states.add(PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit));
+      states.add(
+        PageSettledHere(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          action: PageAction.submit,
+        ),
+      );
       await tester.pumpAndSettle();
 
       verify(() => session.acknowledgeQuestionSettlement(requestId: "page-1")).called(1);
@@ -1629,7 +1780,14 @@ void main() {
       ).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text("Fixture preview"))));
       await tester.pumpAndSettle();
 
-      states.add(PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.submit));
+      states.add(
+        PageSettledHere(
+          round: QuestionPageRound.whole,
+          page: _questionsPage,
+          draft: PageDraft.empty,
+          action: PageAction.submit,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text("Fixture preview"), findsOneWidget);
       expect(find.byType(QuestionPageScreen, skipOffstage: false), findsNothing);
@@ -1709,15 +1867,22 @@ void main() {
     );
     final pages = {
       // Untouched: three left.
-      "page-1": PageEditing(page: _questionsPage, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      "page-1": PageEditing(
+        round: QuestionPageRound.whole,
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        feedback: const PageFeedbackNone(),
+      ),
       // One optional question left, in its second section.
       "page-2": PageEditing(
+        round: QuestionPageRound.whole,
         page: page2,
         draft: picked,
         feedback: const PageFeedbackNone(),
       ),
       // Two optional questions left, the first far down the page.
       "page-3": PageEditing(
+        round: QuestionPageRound.whole,
         page: page(
           id: "page-3",
           sections: [
@@ -1792,7 +1957,9 @@ void main() {
     verifyNever(pageCubit("page-3").submit);
 
     // Settling page 2 closes only page 2.
-    page2States.add(PageSettledHere(page: page2, draft: picked, action: PageAction.submit));
+    page2States.add(
+      PageSettledHere(round: QuestionPageRound.whole, page: page2, draft: picked, action: PageAction.submit),
+    );
     await tester.pumpAndSettle();
     verify(() => session.acknowledgeQuestionSettlement(requestId: "page-2")).called(1);
     verifyNever(
@@ -1844,7 +2011,12 @@ void main() {
       whenListen(
         cubit,
         states.stream,
-        initialState: PageEditing(page: linkPage, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+        initialState: PageEditing(
+          round: QuestionPageRound.whole,
+          page: linkPage,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
       );
       await tester.pumpWidget(
         MaterialApp(

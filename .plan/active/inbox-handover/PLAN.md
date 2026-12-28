@@ -1,7 +1,8 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730), 2 (#3733) and 3 (#3734) are
-merged, step 4 is the pull request that updates this line; steps 5 and 6 are open.
+Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730), 2 (#3733), 3 (#3734) and
+4 (#3735) are merged, step 5 is the pull request that updates this line; steps
+6 and 7 are open. Step 5 was split in two, so the count went from 6 to 7; merged titles keep their "/6".
 
 ## Goal
 
@@ -136,9 +137,11 @@ The app learns the new state before anything uses it for Refine, so no step show
    Bridge: To-do Refine as a handover, reopening, the one notification, the check-in's line.
 4. `⚙️ [inbox-handover] Take a refine request or part of the answers for a page [step 4/6]`
    Bridge and shared: route, sent parts, `replyMode`.
-5. `⚙️ [inbox-handover] Refine a question page or send part of it [step 5/6]`
-   App: bottom bar, sheet, menu, returned page.
-6. `🌿 [inbox-handover] Run the checks and retire the plan [step 6/6]`
+5. `⚙️ [inbox-handover] Show a page that came back and follow its changes [step 5/7]`
+   App: returned page, live update of an open page, pages With Sesori, the note rule on Approve/Reject pages.
+6. `⚙️ [inbox-handover] Refine a question page or send part of it [step 6/7]`
+   App: bottom bar, sheet, menu, the texts for a refused send.
+7. `🌿 [inbox-handover] Run the checks and retire the plan [step 7/7]`
 
 Each updates the regression docs it touches: `sesori-questions-and-todos.md`, `questions-and-permissions.md`,
 `sesori-mcp.md`, and the work list's part.

@@ -1,17 +1,52 @@
 import "package:injectable/injectable.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
 
-/// Unsent question-page drafts on this surface, keyed by request id. They live
-/// in memory only, so closing and reopening a page keeps the user's picks
-/// until the page settles or the app quits.
+/// A page's version last shown here, and its questions that are new or changed
+/// since the version shown before it.
+typedef _ShownPage = ({PendingPage page, Set<String> updatedQuestionIds});
+
+/// Unsent question-page drafts on this surface, keyed by request id, and the
+/// version of each page they were made on. They live in memory only, so
+/// closing and reopening a page keeps the user's picks until the page settles
+/// or the app quits.
 @lazySingleton
 class PageDraftRepository() {
   final Map<String, PageDraft> _drafts = {};
+  final Map<String, _ShownPage> _shown = {};
 
   PageDraft? get({required String requestId}) => _drafts[requestId];
 
   void save({required String requestId, required PageDraft draft}) => _drafts[requestId] = draft;
 
   void remove({required String requestId}) => _drafts.remove(requestId);
+
+  /// Moves on to version [page] of the page [requestId], whose draft keeps
+  /// only what still fits it, and returns the questions to mark: those new or
+  /// changed since the version shown here before it. None when this is the
+  /// first version shown; the same ones again when it was shown already.
+  Set<String> showVersion({required String requestId, required PendingPage page}) {
+    final last = _shown[requestId];
+    if (last?.page == page) return last?.updatedQuestionIds ?? const {};
+    final Set<String> updated;
+    if (last == null) {
+      updated = const {};
+    } else {
+      final before = {
+        for (final section in last.page.sections)
+          for (final question in section.questions) question.id: question,
+      };
+      updated = {
+        for (final section in page.sections)
+          for (final question in section.questions)
+            if (before[question.id] != question) question.id,
+      };
+    }
+    _shown[requestId] = (page: page, updatedQuestionIds: updated);
+    if (_drafts[requestId] case final draft?) {
+      _drafts[requestId] = draft.fitting(page: page, updatedQuestionIds: updated);
+    }
+    return updated;
+  }
 }

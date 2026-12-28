@@ -4738,6 +4738,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageChanged => 'This page was updated. Your answers are kept; check them.';
 
   @override
+  String get questionPageChangedMarked => 'This page was updated. Check the questions marked Updated.';
+
+  @override
+  String get questionPageUpdatedHeading => 'Sesori updated this page';
+
+  @override
+  String questionPageSentEarlier(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count answers sent',
+      one: '1 answer sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get questionPageImageUnavailable => 'Image unavailable';
 
   @override
@@ -5860,6 +5877,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriTodoKnownClosed => 'This To-do is closed.';
+
+  @override
+  String get sesoriQuestionsPartAnswered => 'Part answered';
 
   @override
   String get sesoriTodoRefiningTag => 'Refining';

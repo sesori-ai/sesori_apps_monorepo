@@ -294,8 +294,10 @@ class const _InboxItems({
     }
     final withSesori = loaded.withSesoriItems;
     final withSesoriExpanded = expandedSections.contains(InboxSettledSection.withSesori);
-    final answeredCount = math.max(settledPageCount - loaded.handedOverPages.length, closedPages.length);
-    // One sent back to refine is still open, so it is not among the settled.
+    // One the user sent back without ending it is still open, so it is not
+    // among the settled.
+    final settledPagesWithSesori = loaded.handedOverPages.where((page) => page.state is! SesoriInboxPagePending).length;
+    final answeredCount = math.max(settledPageCount - settledPagesWithSesori, closedPages.length);
     final settledWithSesori = loaded.handedOverTodos.where((todo) => todo.state is! SesoriInboxTodoOpen).length;
     final closedCount = math.max(settledTodoCount - settledWithSesori, closedTodos.length);
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
@@ -536,6 +538,7 @@ typedef _Outcome = ({String tag, String? detail});
 
 /// How a settled page ended: what the user answered, that they rejected it
 /// (with their note), or that Sesori withdrew it (with its reason).
+/// One the user sent back, to refine or with some answers, has neither.
 _Outcome? _pageOutcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
   SesoriInboxPageAnswered(:final answers, :final note) => (
     tag: loc.sesoriQuestionsAnswered,
@@ -550,6 +553,10 @@ _Outcome? _pageOutcome({required SesoriInboxPage page, required AppLocalizations
 /// that Sesori is working on it.
 _Outcome? _withSesoriOutcome({required InboxOpenItem item, required AppLocalizations loc}) {
   final (outcome, note) = switch (item) {
+    InboxOpenPage(:final page) when page.state is SesoriInboxPagePending => (
+      (tag: _sentAnswers(page: page) ? loc.sesoriQuestionsPartAnswered : loc.sesoriTodoRefiningTag, detail: null),
+      _nonBlank(text: page.refineNote),
+    ),
     InboxOpenPage(:final page) => (
       _pageOutcome(page: page, loc: loc),
       switch (page.state) {
@@ -562,6 +569,13 @@ _Outcome? _withSesoriOutcome({required InboxOpenItem item, required AppLocalizat
     },
   };
   return outcome == null ? null : (tag: outcome.tag, detail: note ?? loc.sesoriInboxWithSesoriWorking);
+}
+
+/// Whether answers went with [page] when the user last sent it back: those
+/// are to questions still on it.
+bool _sentAnswers({required SesoriInboxPage page}) {
+  final onPage = {for (final question in _questionsOf(page: page.page)) question.id};
+  return (page.sentParts ?? const []).any((part) => onPage.contains(part.question.id));
 }
 
 /// The first line of what Sesori did, for a row; null while it has not said.
@@ -1475,7 +1489,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                     if (todo.result case final result?)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                        child: PregoReadableSelectionArea(child: QuestionPageResult(result: result)),
+                        child: PregoReadableSelectionArea(
+                          child: QuestionPageResult(heading: loc.sesoriInboxResultHeading, result: result),
+                        ),
                       ),
                   ],
                 ),

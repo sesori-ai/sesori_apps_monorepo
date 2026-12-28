@@ -165,6 +165,9 @@ class const QuestionPageQuestion({
   /// Its place on the page, such as "2" or "1.2".
   required final String number,
   required final PageAnswer? answer,
+
+  /// Whether it is new or changed since the user last saw the page.
+  required final bool isUpdated,
   required final bool enabled,
   required final QuestionPageIssue? issue,
 
@@ -220,6 +223,14 @@ class const QuestionPageQuestion({
                           key: Key("question-page-question-title-${question.id}"),
                           style: titleStyle.copyWith(color: prego.colors.textPrimary),
                         ),
+                        if (isUpdated)
+                          SelectionContainer.disabled(
+                            child: PregoTag(
+                              key: Key("question-page-updated-${question.id}"),
+                              label: loc.sesoriTodoUpdatedTag,
+                              accent: prego.colors.smallWarningText,
+                            ),
+                          ),
                         if (question.isRequired)
                           SelectionContainer.disabled(
                             child: Text(

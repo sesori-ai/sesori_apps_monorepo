@@ -16,9 +16,13 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   /// The questions of [page] this draft leaves unanswered, required or
   /// optional, in page order. A note alone answers its question. A question of
   /// a kind this app doesn't know can't be answered here, so it never counts.
-  List<PageQuestion> unansweredIn({required PendingPage page}) => [
+  /// On a page that takes only a decision, [noteAnswers] is false: a note
+  /// alone picks nothing.
+  List<PageQuestion> unansweredIn({required PendingPage page, required bool noteAnswers}) => [
     for (final question in page.sections.expand((section) => section.questions))
-      if (isAnswerable(kind: question.kind) && !_isAnswered(question: question, answer: answers[question.id])) question,
+      if (isAnswerable(kind: question.kind) &&
+          !_isAnswered(question: question, answer: answers[question.id], noteAnswers: noteAnswers))
+        question,
   ];
 
   /// Whether this app can answer a question of [kind].
@@ -31,6 +35,22 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   List<PageAnswer> answersIn({required PendingPage page}) => [
     for (final question in page.sections.expand((section) => section.questions)) ?answers[question.id],
   ];
+
+  /// What of this draft still holds on a new version [page]: nothing for a
+  /// question no longer on it, and no pick on one of [updatedQuestionIds], as
+  /// its options may mean something else now. What the user wrote stays.
+  PageDraft fitting({required PendingPage page, required Set<String> updatedQuestionIds}) {
+    var draft = PageDraft(
+      answers: {for (final answer in answersIn(page: page)) answer.questionId: answer},
+      note: note,
+    );
+    for (final id in updatedQuestionIds) {
+      if (draft.answers[id]?.value case PageChoiceAnswer() || PageChoicesAnswer()) {
+        draft = draft.withChoice(questionId: id, optionId: null);
+      }
+    }
+    return draft;
+  }
 
   /// A null [optionId] clears a single-choice pick.
   PageDraft withChoice({required String questionId, required String? optionId}) => _withAnswer(
@@ -108,8 +128,12 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
     return PageDraft(answers: next, note: this.note);
   }
 
-  static bool _isAnswered({required PageQuestion question, required PageAnswer? answer}) =>
-      answer?.note != null ||
+  static bool _isAnswered({
+    required PageQuestion question,
+    required PageAnswer? answer,
+    required bool noteAnswers,
+  }) =>
+      (noteAnswers && answer?.note != null) ||
       switch ((question.kind, answer?.value)) {
         (PageSingleChoice(), PageChoiceAnswer()) ||
         (PageTextInput(), PageTextAnswer()) ||

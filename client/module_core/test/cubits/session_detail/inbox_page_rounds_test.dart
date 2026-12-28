@@ -1,0 +1,354 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/test_helpers.dart";
+
+class _MockInboxRepository() extends Mock implements InboxRepository;
+
+class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
+
+class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
+
+PageQuestion _choice({required String id, String title = "Pick"}) => PageQuestion(
+  id: id,
+  title: title,
+  body: null,
+  images: const [],
+  kind: const PageSingleChoice(
+    options: [
+      PageOption(id: "a", label: "A", description: null, image: null, recommended: false),
+      PageOption(id: "b", label: "B", description: null, image: null, recommended: false),
+    ],
+  ),
+  isRequired: false,
+);
+
+PageQuestion _open({required String id, String title = "Write", PageQuestionKind kind = const PageTextInput()}) =>
+    PageQuestion(id: id, title: title, body: null, images: const [], kind: kind, isRequired: false);
+
+/// A page Sesori has waiting, as the bridge lists it.
+SesoriInboxPage _entry({
+  required List<PageQuestion> questions,
+  int revision = 0,
+  SesoriInboxPageReplyMode? replyMode = SesoriInboxPageReplyMode.parts,
+  SesoriInboxPageState state = const SesoriInboxPageState.pending(),
+  int? openedAt = 2,
+  int? handedOverAt,
+  String? result,
+  String? refineNote,
+  List<SesoriInboxSentPart>? sentParts = const [],
+}) => SesoriInboxPage(
+  page: PendingPage(
+    id: "page",
+    sessionId: "orchestrator",
+    displaySessionId: null,
+    title: "Launch",
+    intro: null,
+    sections: [PageSection(heading: null, body: null, images: const [], questions: questions)],
+  ),
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  openedAt: openedAt,
+  updatedAt: null,
+  revision: revision,
+  state: state,
+  lastReadAt: null,
+  readAt: null,
+  snoozedUntil: null,
+  handedOverAt: handedOverAt,
+  result: result,
+  sentParts: sentParts,
+  refineNote: refineNote,
+  replyMode: replyMode,
+  opening: null,
+);
+
+const _pickA = PageAnswer(
+  questionId: "when",
+  value: PageChoiceAnswer(optionId: "a"),
+  note: null,
+);
+
+void main() {
+  late _MockInboxRepository repository;
+  late PageDraftRepository drafts;
+  late MockConnectionService connection;
+  late StreamController<InboxCounts> counts;
+  late InboxQuestionPageSource source;
+
+  final whenIsIt = _choice(id: "when");
+  final where = _choice(id: "where");
+  final why = _open(id: "why");
+
+  void inboxHas(SesoriInboxPage entry, {bool tracksRead = false}) => when(
+    () => repository.findPage(profileId: "main", pageId: "page"),
+  ).thenAnswer((_) async => ApiResponse.success((page: entry, tracksRead: tracksRead)));
+
+  /// Sesori or another surface changed something in the inbox.
+  void inboxChanged({String profileId = "main"}) =>
+      counts.add(InboxCounts(profileId: profileId, questions: 1, todos: 0, unread: 1));
+
+  setUpAll(registerAllFallbackValues);
+
+  setUp(() {
+    repository = _MockInboxRepository();
+    drafts = PageDraftRepository();
+    connection = MockConnectionService();
+    counts = StreamController<InboxCounts>.broadcast(sync: true);
+    addTearDown(counts.close);
+    when(() => repository.countChanges).thenAnswer((_) => counts.stream);
+    when(
+      () => repository.openPage(pageId: "page"),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+  });
+
+  PendingPageCubit create() {
+    source = InboxQuestionPageSource(
+      repository: repository,
+      productAnalyticsService: stubbedProductAnalyticsService(),
+      profileId: "main",
+      pageId: "page",
+    );
+    final cubit = PendingPageCubit(
+      source: source,
+      drafts: drafts,
+      filePreviews: _MockFilePreviewRepository(),
+      connectionService: connection,
+      fileReferenceOpener: _MockFileReferenceOpenService(),
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
+
+  Future<S> until<S extends PendingPageState>(PendingPageCubit cubit, {bool Function(S state)? that}) async =>
+      await awaitState(
+        cubit: cubit,
+        predicate: (state) => state is S && (that == null || that(state)),
+        description: "$S",
+      ) as S;
+
+  Future<PendingPageCubit> opened() async {
+    final cubit = create();
+    await until<PageEditing>(cubit);
+    return cubit;
+  }
+
+  group("a page back from Sesori", () {
+    test("says what changed, marks the new questions and drops only the picks that no longer fit", () async {
+      inboxHas(
+        _entry(
+          questions: [
+            whenIsIt,
+            where,
+            why,
+            _open(id: "gone"),
+          ],
+        ),
+      );
+      final first = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setChoice(questionId: "where", optionId: "b")
+        ..setQuestionNote(questionId: "where", note: "Near the hall")
+        ..setText(questionId: "why", text: "Typed")
+        ..setText(questionId: "gone", text: "Dropped with its question");
+      await first.close();
+
+      inboxHas(
+        _entry(
+          questions: [
+            _open(id: "why", title: "Why now?"),
+            whenIsIt,
+            _choice(id: "where", title: "Where, by city"),
+            _choice(id: "new"),
+          ],
+          revision: 1,
+          result: "Split by city.",
+        ),
+      );
+      final state = (await opened()).state as PageEditing;
+      expect(state.round.whatChanged, "Split by city.");
+      expect(state.round.updatedQuestionIds, {"why", "where", "new"});
+      expect(state.draft.answers.keys, unorderedEquals(["when", "why", "where"]));
+      expect(state.draft.answers["when"], _pickA);
+      expect(state.draft.answers["why"]?.value, const PageTextAnswer(text: "Typed"));
+      expect(state.draft.answers["where"]?.value, isNot(isA<PageChoiceAnswer>()));
+      expect(state.draft.answers["where"]?.note, "Near the hall");
+    });
+
+    test("lists what went earlier, apart from the page's own questions", () async {
+      final sent = SesoriInboxSentPart(question: whenIsIt, answer: _pickA);
+      inboxHas(_entry(questions: [why], revision: 1, sentParts: [sent]));
+      expect(((await opened()).state as PageEditing).round.sentEarlier, [sent]);
+    });
+
+    test("an open page takes a live change: picks and typed text stay, and it says it was updated", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setText(questionId: "why", text: "Half a sent");
+      inboxHas(
+        _entry(
+          questions: [
+            whenIsIt,
+            why,
+            _choice(id: "new"),
+          ],
+          revision: 1,
+        ),
+      );
+      // Another profile's change is not this page's.
+      inboxChanged(profileId: "other");
+      await pumpEventQueue();
+      expect((cubit.state as PageEditing).round.updatedQuestionIds, isEmpty);
+
+      inboxChanged();
+      final state = await until<PageEditing>(cubit, that: (state) => state.round.updatedQuestionIds.isNotEmpty);
+      expect(state.round.updatedQuestionIds, {"new"});
+      expect(state.feedback, isA<PageFeedbackChanged>());
+      expect(state.draft.answers.keys, ["when", "why"]);
+
+      // The same version again changes nothing.
+      cubit.setText(questionId: "why", text: "Half a sentence");
+      inboxChanged();
+      await pumpEventQueue();
+      final again = cubit.state as PageEditing;
+      expect(again.feedback, isA<PageFeedbackNone>());
+      expect(again.round.updatedQuestionIds, {"new"});
+      expect(again.draft.answers["why"]?.value, const PageTextAnswer(text: "Half a sentence"));
+    });
+
+    test("a lookup that lands after a newer one is dropped", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      final cubit = await opened();
+      final slow = Completer<ApiResponse<InboxPageFound?>>();
+      when(() => repository.findPage(profileId: "main", pageId: "page")).thenAnswer((_) => slow.future);
+      inboxChanged();
+      inboxHas(_entry(questions: [whenIsIt, where], revision: 2));
+      inboxChanged();
+      await until<PageEditing>(cubit, that: (state) => state.page.sections.first.questions.length == 2);
+      slow.complete(
+        ApiResponse.success((page: _entry(questions: [whenIsIt, why, where], revision: 1), tracksRead: false)),
+      );
+      await pumpEventQueue();
+      expect((cubit.state as PageEditing).page.sections.first.questions, [whenIsIt, where]);
+    });
+
+    test("a version no lookup showed still marks its changes and drops their picks", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a");
+      final changed = _choice(id: "when", title: "When, by month");
+      final lookups = [Completer<ApiResponse<InboxPageFound?>>(), Completer<ApiResponse<InboxPageFound?>>()];
+      final waiting = lookups.iterator;
+      when(
+        () => repository.findPage(profileId: "main", pageId: "page"),
+      ).thenAnswer((_) => (waiting..moveNext()).current.future);
+      inboxChanged();
+      inboxChanged();
+      // The first lands while the second runs, so its version never shows.
+      for (final (index, questions) in [
+        [changed],
+        [changed, where],
+      ].indexed) {
+        lookups[index].complete(
+          ApiResponse.success((page: _entry(questions: questions, revision: index + 1), tracksRead: false)),
+        );
+        await pumpEventQueue();
+      }
+      final state = cubit.state as PageEditing;
+      expect(state.round.updatedQuestionIds, {"when", "where"});
+      expect(state.draft.answers, isEmpty);
+    });
+  });
+
+  group("a page with Sesori", () {
+    test("shows what was sent, is never opened or read, and opens for editing when it comes back", () async {
+      inboxHas(
+        _entry(
+          questions: [whenIsIt, why],
+          openedAt: null,
+          handedOverAt: 5,
+          sentParts: [
+            SesoriInboxSentPart(
+              question: where,
+              answer: const PageAnswer(
+                questionId: "where",
+                value: PageChoiceAnswer(optionId: "b"),
+                note: null,
+              ),
+            ),
+            SesoriInboxSentPart(question: whenIsIt, answer: _pickA),
+          ],
+        ),
+        tracksRead: true,
+      );
+      final cubit = create();
+      final state = await until<PageReadOnly>(cubit);
+      expect(state.reason, isA<PageWithSesori>().having((r) => r.refineNote, "refineNote", isNull));
+      expect(state.draft.answers, {"when": _pickA});
+      expect(state.sentEarlier.map((part) => part.question.id), ["where"]);
+      verifyNever(() => repository.openPage(pageId: "page"));
+
+      inboxHas(_entry(questions: [why], revision: 1, result: "Narrowed it down."));
+      inboxChanged();
+      expect((await until<PageEditing>(cubit)).round.whatChanged, "Narrowed it down.");
+    });
+
+    test("closes in place when Sesori finishes it instead", () async {
+      inboxHas(_entry(questions: [whenIsIt], handedOverAt: 5, refineNote: "Is it needed?"));
+      final cubit = create();
+      final asked = await until<PageReadOnly>(cubit);
+      expect(asked.reason, isA<PageWithSesori>().having((r) => r.refineNote, "refineNote", "Is it needed?"));
+      expect(asked.draft.note, isNull);
+
+      inboxHas(
+        _entry(
+          questions: [whenIsIt],
+          state: const SesoriInboxPageState.withdrawn(reason: "No longer needed.", settledAt: 9),
+        ),
+      );
+      inboxChanged();
+      await until<PageReadOnly>(cubit, that: (state) => state.reason is PageWithdrawn);
+    });
+  });
+
+  test("on a page that needs a decision a note alone answers nothing", () async {
+    inboxHas(_entry(questions: [whenIsIt], replyMode: SesoriInboxPageReplyMode.decision));
+    final cubit = await opened()
+      ..setQuestionNote(questionId: "when", note: "Not sure");
+    final state = cubit.state as PageEditing;
+    expect(state.round.replies, QuestionPageReplies.decision);
+    expect(cubit.unanswered(page: state.page, draft: state.draft, replies: state.round.replies), [whenIsIt]);
+    expect(
+      cubit.unanswered(page: state.page, draft: state.draft, replies: QuestionPageReplies.parts),
+      isEmpty,
+    );
+  });
+
+  for (final replyMode in [null, SesoriInboxPageReplyMode.unknown]) {
+    test("with reply mode $replyMode the page takes one reply and keeps every pick through a change", () async {
+      inboxHas(_entry(questions: [whenIsIt], replyMode: replyMode, sentParts: null));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a");
+      inboxHas(
+        _entry(
+          questions: [_choice(id: "when", title: "When?")],
+          revision: 1,
+          replyMode: replyMode,
+          sentParts: null,
+        ),
+      );
+      inboxChanged();
+      final state = await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);
+      expect(state.round, QuestionPageRound.whole);
+      expect(state.draft.answers, {"when": _pickA});
+    });
+  }
+}

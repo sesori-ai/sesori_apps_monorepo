@@ -33,7 +33,7 @@ class PendingPageCubit({
 }) extends Cubit<PendingPageState> {
   this : super(const PageLoading()) {
     _settlements = _source.settledElsewhere.listen(_onSettledElsewhere);
-    _reconnects = MergeStream<void>([
+    _changes = MergeStream<void>([
       _connectionService.status
           .map((status) => status is ConnectionConnected)
           .distinct()
@@ -41,11 +41,16 @@ class PendingPageCubit({
           .skip(1)
           .where((isConnected) => isConnected),
       _connectionService.dataMayBeStale,
+      _source.changes,
     ]).listen((_) => unawaited(_lookAgain()));
     unawaited(_lookup());
   }
   late final StreamSubscription<PageSettledElsewhere> _settlements;
-  late final StreamSubscription<void> _reconnects;
+  late final StreamSubscription<void> _changes;
+
+  /// The lookup started last. One started before it, or before the page
+  /// settled elsewhere, says nothing newer, so it is dropped when it lands.
+  int _latestLookup = 0;
   final Map<String, Future<FilePreviewImageContent?>> _images = {};
 
   /// Looks the page up again after a failed open.
@@ -103,14 +108,18 @@ class PendingPageCubit({
     _ => false,
   };
 
-  /// The questions [draft] leaves unanswered, required or optional, in page order.
-  List<PageQuestion> unanswered({required PendingPage page, required PageDraft draft}) =>
-      draft.unansweredIn(page: page);
+  /// The questions [draft] leaves unanswered, required or optional, in page
+  /// order, on a page that takes [replies].
+  List<PageQuestion> unanswered({
+    required PendingPage page,
+    required PageDraft draft,
+    required QuestionPageReplies replies,
+  }) => draft.unansweredIn(page: page, noteAnswers: replies != QuestionPageReplies.decision);
 
   Future<void> submit() async {
     final current = state;
     if (current is! PageEditing) return;
-    emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.submit));
+    emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: PageAction.submit));
     try {
       final result = await _source.submit(page: current.page, draft: current.draft);
       if (isClosed) return;
@@ -154,7 +163,7 @@ class PendingPageCubit({
     final current = state;
     final source = _source;
     if (current is! PageEditing || source is! RejectableQuestionPageSource) return;
-    emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.reject));
+    emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: PageAction.reject));
     try {
       final result = await source.reject(page: current.page, note: source.takesRejectNote ? note : null);
       if (isClosed) return;
@@ -223,15 +232,16 @@ class PendingPageCubit({
   }
 
   Future<void> _lookup() async {
+    final lookup = ++_latestLookup;
     try {
       final response = await _source.lookup();
-      if (isClosed) return;
+      if (isClosed || lookup != _latestLookup) return;
       final next = _afterLookup(response: response, current: state);
       if (next != null) emit(next);
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
     } on ApiError catch (error) {
-      if (isClosed) return;
+      if (isClosed || lookup != _latestLookup) return;
       switch (state) {
         case PageLoading() || PageLoadFailed():
           emit(PageLoadFailed(cause: error));
@@ -251,6 +261,7 @@ class PendingPageCubit({
   /// elsewhere turns read-only without flashing the feedback first.
   Future<void> _recover({required PageEditing from, required PageFeedback feedback}) async {
     final failed = _editing(from: from, feedback: feedback);
+    _latestLookup++;
     try {
       final response = await _source.lookup();
       if (isClosed) return;
@@ -269,6 +280,7 @@ class PendingPageCubit({
   /// rejected or withdrawn. Without a settled lookup it reads as closed
   /// elsewhere, since any of those may be true, until a reconnect finds out.
   Future<void> _settledElsewhere({required PageEditing from}) async {
+    _latestLookup++;
     try {
       final response = await _source.lookup();
       if (isClosed) return;
@@ -276,6 +288,7 @@ class PendingPageCubit({
         case QuestionPageLookupAnswered() ||
             QuestionPageLookupWithdrawn() ||
             QuestionPageLookupRejected() ||
+            QuestionPageLookupWithSesori() ||
             QuestionPageLookupMissing():
           if (_afterLookup(response: response, current: from) case final next?) {
             emit(next);
@@ -291,14 +304,31 @@ class PendingPageCubit({
       if (isClosed) return;
       logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
     }
-    _settle(page: from.page, draft: from.draft, reason: const PageClosedElsewhere());
+    _drafts.remove(requestId: _source.pageId);
+    emit(
+      PageReadOnly(
+        page: from.page,
+        draft: from.draft.withoutSecretValues(),
+        sentEarlier: from.round.sentEarlier,
+        reason: const PageClosedElsewhere(),
+      ),
+    );
   }
 
-  /// A reconnect may have missed the page settling, so an open page asks
-  /// again, as does one closed elsewhere without a known outcome.
+  /// The page may have changed or settled, also during a reconnect, so an open
+  /// page asks again, as does one Sesori still has, and one closed elsewhere
+  /// without a known outcome.
   Future<void> _lookAgain() async {
     switch (state) {
-      case PageEditing() || PageLoadFailed() || PageReadOnly(reason: PageClosedElsewhere()):
+      case PageEditing() ||
+          PageLoadFailed() ||
+          PageReadOnly(
+            reason: PageClosedElsewhere() ||
+                PageWithSesori() ||
+                PageAnsweredBefore(followUp: QuestionPageWithSesori()) ||
+                PageAnsweredElsewhere(followUp: QuestionPageWithSesori()) ||
+                PageRejected(followUp: QuestionPageWithSesori()),
+          ):
         await _lookup();
       case PageLoading() ||
           PageSubmitting() ||
@@ -314,15 +344,32 @@ class PendingPageCubit({
   PendingPageState? _afterLookup({required QuestionPageLookup response, required PendingPageState current}) {
     // A submit in flight or a settled page knows more than this lookup.
     if (current is PageSubmitting || current is PageSettledHere) return null;
-    if (current is PageReadOnly) {
-      return current.reason is PageClosedElsewhere ? _closedOutcome(response: response, current: current) : null;
-    }
     final editing = current is PageEditing ? current : null;
+    final readOnly = current is PageReadOnly ? current : null;
     switch (response) {
-      case QuestionPageLookupPending(:final page):
+      case QuestionPageLookupPending(:final page, :final round):
+        // The lookup has not caught up with the settle the bridge reported.
+        if (readOnly?.reason is PageClosedElsewhere) return null;
+        // Only a version that is about to show counts as shown, never one a
+        // dropped lookup brought.
+        final updatedQuestionIds = switch (round.replies) {
+          QuestionPageReplies.whole => const <String>{},
+          QuestionPageReplies.parts ||
+          QuestionPageReplies.decision => _drafts.showVersion(requestId: _source.pageId, page: page),
+        };
+        // The draft kept here is already the new version's; the one on screen
+        // also holds the secrets typed.
+        final draft = switch (editing) {
+          PageEditing(page: final shown, :final draft)
+              when shown != page && round.replies != QuestionPageReplies.whole =>
+            draft.fitting(page: page, updatedQuestionIds: updatedQuestionIds),
+          PageEditing(:final draft) => draft,
+          null => _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
+        };
         return PageEditing(
           page: page,
-          draft: editing?.draft ?? _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
+          round: round.copyWith(updatedQuestionIds: updatedQuestionIds),
+          draft: draft,
           feedback: switch (editing) {
             null => const PageFeedbackNone(),
             // A failed submit or reject still says so, and also that the page
@@ -338,75 +385,89 @@ class PendingPageCubit({
             PageEditing(:final feedback) => feedback,
           },
         );
-      case QuestionPageLookupAnswered(:final page, :final answers, :final note, :final followUp):
-        _drafts.remove(requestId: _source.pageId);
-        if (editing != null) {
-          return PageReadOnly(
-            page: page,
-            draft: editing.draft.withoutSecretValues(),
-            reason: const PageAnsweredElsewhere(),
-          );
-        }
+      // The draft stays for the page's return.
+      case QuestionPageLookupWithSesori(:final page, :final answers, :final note, :final sentEarlier):
         return PageReadOnly(
           page: page,
-          draft: PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
-          reason: PageAnsweredBefore(followUp: followUp),
+          draft: PageDraft(
+            answers: {for (final answer in answers) answer.questionId: answer},
+            note: answers.isEmpty ? null : note,
+          ),
+          sentEarlier: sentEarlier,
+          reason: PageWithSesori(refineNote: answers.isEmpty ? note : null),
         );
-      case QuestionPageLookupRejected(:final page, :final note, :final followUp):
+      case QuestionPageLookupAnswered(
+        :final page,
+        :final answers,
+        :final note,
+        :final sentEarlier,
+        :final followUp,
+      ):
+        _drafts.remove(requestId: _source.pageId);
+        // One answered while open here keeps showing the picks made here.
+        final picked = switch (current) {
+          PageEditing(:final draft) ||
+          PageReadOnly(:final draft, reason: PageClosedElsewhere() || PageAnsweredElsewhere()) => draft,
+          PageLoading() ||
+          PageMissing() ||
+          PageUnsupported() ||
+          PageLoadFailed() ||
+          PageSubmitting() ||
+          PageSettledHere() ||
+          PageReadOnly() => null,
+        };
+        return PageReadOnly(
+          page: page,
+          draft:
+              picked?.withoutSecretValues() ??
+              PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
+          sentEarlier: sentEarlier,
+          reason: picked == null ? PageAnsweredBefore(followUp: followUp) : PageAnsweredElsewhere(followUp: followUp),
+        );
+      case QuestionPageLookupRejected(:final page, :final note, :final sentEarlier, :final followUp):
         return _closed(
           page: page,
-          editing: editing,
+          current: current,
+          sentEarlier: sentEarlier,
           reason: PageRejected(note: note, followUp: followUp),
         );
       case QuestionPageLookupWithdrawn(:final page, :final reason):
         return _closed(
           page: page,
-          editing: editing,
+          current: current,
+          sentEarlier: const [],
           reason: PageWithdrawn(reason: reason),
         );
       case QuestionPageLookupMissing():
         _drafts.remove(requestId: _source.pageId);
         return const PageMissing();
       case QuestionPageLookupUnknown():
-        return editing == null ? const PageUnsupported() : null;
+        return editing == null && readOnly == null ? const PageUnsupported() : null;
     }
   }
 
-  /// How a page closed elsewhere without a known outcome actually settled, or
-  /// null while the lookup still has not caught up. The draft was removed
-  /// when it closed; the picks shown stay.
-  PendingPageState? _closedOutcome({required QuestionPageLookup response, required PageReadOnly current}) =>
-      switch (response) {
-        QuestionPageLookupAnswered(:final page) => PageReadOnly(
-          page: page,
-          draft: current.draft,
-          reason: const PageAnsweredElsewhere(),
-        ),
-        QuestionPageLookupRejected(:final page, :final note, :final followUp) => PageReadOnly(
-          page: page,
-          draft: current.draft,
-          reason: PageRejected(note: note, followUp: followUp),
-        ),
-        QuestionPageLookupWithdrawn(:final page, :final reason) => PageReadOnly(
-          page: page,
-          draft: current.draft,
-          reason: PageWithdrawn(reason: reason),
-        ),
-        QuestionPageLookupMissing() => const PageMissing(),
-        QuestionPageLookupPending() || QuestionPageLookupUnknown() => null,
-      };
-
-  /// A page settled without answers, keeping what the user had picked here.
+  /// A page settled without answers, keeping what it showed here.
   PageReadOnly _closed({
     required PendingPage page,
-    required PageEditing? editing,
+    required PendingPageState current,
+    required List<SesoriInboxSentPart> sentEarlier,
     required PageReadOnlyReason reason,
   }) {
     _drafts.remove(requestId: _source.pageId);
-    return PageReadOnly(page: page, draft: editing?.draft.withoutSecretValues() ?? PageDraft.empty, reason: reason);
+    final shown = switch (current) {
+      PageEditing(:final draft) || PageReadOnly(:final draft) => draft.withoutSecretValues(),
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageSubmitting() ||
+      PageSettledHere() => PageDraft.empty,
+    };
+    return PageReadOnly(page: page, draft: shown, sentEarlier: sentEarlier, reason: reason);
   }
 
   void _onSettledElsewhere(PageSettledElsewhere settlement) {
+    _latestLookup++;
     _drafts.remove(requestId: _source.pageId);
     // A submit in flight learns its own outcome from the bridge's answer.
     if (state
@@ -417,10 +478,10 @@ class PendingPageCubit({
               :final draft,
             )) {
       final reason = switch (settlement) {
-        PageSettledElsewhere.answered => const PageAnsweredElsewhere(),
+        PageSettledElsewhere.answered => const PageAnsweredElsewhere(followUp: null),
         PageSettledElsewhere.dismissed => const PageRejected(note: null, followUp: null),
       };
-      emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), reason: reason));
+      emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), sentEarlier: const [], reason: reason));
     }
   }
 
@@ -445,26 +506,28 @@ class PendingPageCubit({
       PageFeedbackSecretTooLong() ||
       PageFeedbackChanged() => const PageFeedbackNone(),
     };
-    emit(PageEditing(page: current.page, draft: draft, feedback: feedback));
+    emit(PageEditing(page: current.page, round: current.round, draft: draft, feedback: feedback));
   }
 
   PageEditing _editing({required PageEditing from, required PageFeedback feedback}) =>
-      PageEditing(page: from.page, draft: from.draft, feedback: feedback);
+      PageEditing(page: from.page, round: from.round, draft: from.draft, feedback: feedback);
 
   void _settleHere({required PageEditing from, required PageAction action}) {
     _drafts.remove(requestId: _source.pageId);
-    emit(PageSettledHere(page: from.page, draft: from.draft.withoutSecretValues(), action: action));
-  }
-
-  void _settle({required PendingPage page, required PageDraft draft, required PageReadOnlyReason reason}) {
-    _drafts.remove(requestId: _source.pageId);
-    emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), reason: reason));
+    emit(
+      PageSettledHere(
+        page: from.page,
+        round: from.round,
+        draft: from.draft.withoutSecretValues(),
+        action: action,
+      ),
+    );
   }
 
   @override
   Future<void> close() async {
     await _settlements.cancel();
-    await _reconnects.cancel();
+    await _changes.cancel();
     await super.close();
   }
 }
