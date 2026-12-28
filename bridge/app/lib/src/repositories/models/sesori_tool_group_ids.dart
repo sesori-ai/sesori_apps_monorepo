@@ -15,10 +15,21 @@ abstract final class SesoriToolGroupIds() {
   static const SesoriToolGroupId inbox = SesoriToolGroupId("inbox");
   static const SesoriToolGroupId learning = SesoriToolGroupId("learning");
   static const SesoriToolGroupId secrets = SesoriToolGroupId("secrets");
+  static const SesoriToolGroupId addedTools = SesoriToolGroupId("added_tools");
 
   /// Every group, in the order the server lists their tools. The orchestrator
   /// asserts that its groups match.
-  static const List<SesoriToolGroupId> all = [...toggled, agents, messages, work, inbox, duties, learning, secrets];
+  static const List<SesoriToolGroupId> all = [
+    ...toggled,
+    agents,
+    messages,
+    work,
+    inbox,
+    duties,
+    learning,
+    secrets,
+    addedTools,
+  ];
 
   /// The groups every session but Sesori's own gets. The others only Sesori's
   /// orchestrators and agents use.
@@ -37,6 +48,7 @@ abstract final class SesoriToolGroupIds() {
     duties,
     learning,
     secrets,
+    addedTools,
   };
 
   /// The [toggled] group [value] names, or null for any other id.

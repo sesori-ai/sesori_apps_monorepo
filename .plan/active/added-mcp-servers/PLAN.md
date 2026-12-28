@@ -188,6 +188,8 @@ the server's page offers "Always allow" and "Off".
 1. `⚙️ [added-mcp-servers] Connect to an MCP server [step 1/14]`: the client with its limits and errors.
 2. `⚙️ [added-mcp-servers] Store MCP servers and use them [step 2/14]`: tables, keys, service; add, change, remove.
 3. `⚙️ [added-mcp-servers] Let agents find and call added tools [step 3/14]`: the two tools, access, brief, notice.
+   Only adding a server tells the agents chosen by name; one chosen later hears it with step 5. A list with one named
+   tool may be longer than 8,000 characters, because cut inputs can't be used. "Ask each time" is refused until step 12.
 4. `⚙️ [added-mcp-servers] Add a server with a key in Settings [step 4/14]`: list, add, remove. What the user types in
    the Key field is sent as `Authorization: Bearer <key>`; the storage keeps the header's name and whole value.
 5. `⚙️ [added-mcp-servers] Choose a server's agents and tools [step 5/14]`: the server's page.

@@ -26,6 +26,8 @@ import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dar
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/wake_up_in_flight_tracker.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_tool_text_builder.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
@@ -40,6 +42,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group
 import "package:sesori_bridge/src/routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_host_impl.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart";
+import "package:sesori_bridge/src/services/added_tool_service.dart";
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -267,6 +270,7 @@ void main() {
         DutyToolGroup(duties: _UnusedDutyService()),
         LearningToolGroup(learning: _UnusedLearningService()),
         SecretToolGroup(runs: _UnusedSecretRunService()),
+        AddedToolGroup(tools: _UnusedAddedToolService(), texts: const AddedToolTextBuilder()),
       ],
       drainTimeout: const Duration(minutes: 1),
     );
@@ -569,6 +573,8 @@ void main() {
           "update_secret",
           "forget_secret",
           "withdraw_secret_run",
+          "list_added_tools",
+          "call_added_tool",
           "get_guide",
         ],
       );
@@ -2160,6 +2166,11 @@ class _UnusedDutyService() implements DutyService {
 }
 
 class _UnusedSecretRunService() implements SecretRunService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedAddedToolService() implements AddedToolService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

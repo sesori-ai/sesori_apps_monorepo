@@ -285,6 +285,8 @@ import "routing/run_scheduled_task_now_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
+import "routing/sesori_mcp/groups/added_tools/added_tool_group.dart";
+import "routing/sesori_mcp/groups/added_tools/added_tool_text_builder.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
@@ -325,6 +327,7 @@ import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
 import "server/services/left_behind_process_service.dart";
 import "services/added_mcp_server_service.dart";
+import "services/added_tool_service.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
@@ -1513,6 +1516,17 @@ class Orchestrator({
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );
+    final addedMcpServerService = AddedMcpServerService(
+      servers: _addedMcpServers,
+      connections: AddedMcpConnectionRepository(
+        createClient: AddedMcpClient.new,
+        useLimit: AddedMcpConnectionRepository.defaultUseLimit,
+        idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
+      ),
+      agents: _sesoriAgents,
+      notices: sessionNoticeService,
+    );
+    final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: learningService,
@@ -1526,6 +1540,7 @@ class Orchestrator({
       notices: sessionNoticeService,
       messages: sesoriMessageService,
       work: workListService,
+      addedTools: addedToolService,
       outsideSessions: outsideSessionService,
       sessionMutations: sessionMutationDispatcher,
       autoApproval: permissionAutoApprovalService,
@@ -1580,6 +1595,7 @@ class Orchestrator({
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
       SecretToolGroup(runs: secretRunService),
+      AddedToolGroup(tools: addedToolService, texts: const AddedToolTextBuilder()),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1832,14 +1848,7 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
-      addedMcpServerService: AddedMcpServerService(
-        servers: _addedMcpServers,
-        connections: AddedMcpConnectionRepository(
-          createClient: AddedMcpClient.new,
-          useLimit: AddedMcpConnectionRepository.defaultUseLimit,
-          idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
-        ),
-      ),
+      addedMcpServerService: addedMcpServerService,
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: secretService.expired, runs: secretRunService),
       secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),

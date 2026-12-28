@@ -30,6 +30,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/sesori_message_hold_tracker.dart";
+import "added_tool_service.dart";
 import "harness_account_service.dart";
 import "harness_handoff_service.dart";
 import "inbox_service.dart";
@@ -165,6 +166,9 @@ final class const SesoriBrief({
   /// The open items of its own work list, live rather than stored, so the
   /// instructions need not track progress.
   required final List<WorkItem> openWork,
+
+  /// The names of the added MCP servers it may use.
+  required final List<String> addedServers,
 });
 
 /// What [SesoriAgentService.retireAgent] left for the orchestrator to hand
@@ -226,6 +230,7 @@ class SesoriAgentService({
   required final SessionNoticeService _notices,
   required final SesoriMessageService _messages,
   required final WorkListService _work,
+  required final AddedToolService _addedTools,
   required final OutsideSessionService _outsideSessions,
   required final SessionMutationDispatcher _sessionMutations,
   required final PermissionAutoApprovalService _autoApproval,
@@ -1971,8 +1976,8 @@ class SesoriAgentService({
     return await _pause(agent: agent, reason: reason, pausedBy: SesoriAgentPauser.self);
   }
 
-  /// Who the caller is, with its instructions, the skills it loads and its
-  /// open work.
+  /// Who the caller is, with its instructions, the skills it loads, its open
+  /// work and the added MCP servers it may use.
   Future<SesoriBrief> brief({required SesoriToolCaller caller}) async {
     final member = await _member(caller: caller);
     return SesoriBrief(
@@ -1980,6 +1985,7 @@ class SesoriAgentService({
       instructions: await _learning.instructionsOf(member: member),
       skillIndex: await _learning.skillIndex(member: member),
       openWork: await _work.openItemsOf(member: member),
+      addedServers: [for (final server in await _addedTools.serversOf(agent: member)) server.name],
     );
   }
 

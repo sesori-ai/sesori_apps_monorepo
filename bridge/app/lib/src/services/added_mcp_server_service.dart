@@ -1,9 +1,15 @@
+import "dart:async";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../models/added_mcp_call.dart";
 import "../repositories/added_mcp_connection_repository.dart";
 import "../repositories/added_mcp_server_repository.dart";
 import "../repositories/models/added_mcp_server.dart";
+import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_notice.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "session_notice_service.dart";
 
 /// Adds, changes, removes and uses the MCP servers the user added in Sesori.
 ///
@@ -13,6 +19,8 @@ import "../repositories/models/added_mcp_server.dart";
 class AddedMcpServerService({
   required final AddedMcpServerRepository _servers,
   required final AddedMcpConnectionRepository _connections,
+  required final SesoriAgentRepository _agents,
+  required final SessionNoticeService _notices,
 }) {
   static const int _maxNameLength = 60;
   static final RegExp _controlCharacter = RegExp(r"[\x00-\x1f\x7f]");
@@ -25,7 +33,8 @@ class AddedMcpServerService({
     caseSensitive: false,
   );
 
-  /// Tries the server and stores it only when that worked.
+  /// Tries the server and stores it only when that worked. Then tells the
+  /// profile's orchestrator and each agent chosen by name.
   Future<AddedMcpServer> add({
     required String profileId,
     required String name,
@@ -41,7 +50,7 @@ class AddedMcpServerService({
       address: uri,
       signInHeaders: _headersOf(signIn: signIn),
     );
-    return await _servers.add(
+    final server = await _servers.add(
       profileId: profileId,
       name: validName,
       address: uri,
@@ -49,6 +58,8 @@ class AddedMcpServerService({
       access: access,
       toolCount: tools.length,
     );
+    unawaited(_tellAdded(server: server));
+    return server;
   }
 
   /// Changes the server [id]. A null [signIn] keeps the present one. A key is
@@ -100,6 +111,9 @@ class AddedMcpServerService({
     await _connections.close(serverId: id);
   }
 
+  /// The servers of the profile [profileId], for whichever of its agents.
+  Future<List<AddedMcpServer>> serversOf({required String profileId}) => _servers.serversOf(profileId: profileId);
+
   /// Every tool the server [id] offers, whatever its setting.
   Future<List<AddedMcpTool>> listTools({required String id}) => _use(
     id: id,
@@ -112,7 +126,7 @@ class AddedMcpServerService({
 
   /// Calls [tool] on the server [id], once. The caller checks first whether
   /// the agent may use the server and what the tool's setting is.
-  Future<AddedMcpCallResult> callTool({
+  Future<AddedMcpCallOutcome> callTool({
     required String id,
     required String tool,
     required Map<String, dynamic> arguments,
@@ -149,6 +163,68 @@ class AddedMcpServerService({
       }
       rethrow;
     }
+  }
+
+  /// Agents of a server for all aren't woken: they read it in their brief.
+  Future<void> _tellAdded({required AddedMcpServer server}) async {
+    try {
+      final members = await _agents.membersOfProfile(profileId: server.profileId);
+      await Future.wait([
+        for (final member in members)
+          if (switch ((member.role, server.access)) {
+            (SesoriAgentRole.orchestrator, _) => true,
+            (SesoriAgentRole.agent, AddedMcpAllAgents()) => false,
+            (SesoriAgentRole.agent, AddedMcpChosenAgents(:final agentIds)) => agentIds.contains(member.id),
+          })
+            _notices.deliver(
+              sessionId: member.sessionId,
+              timing: SessionNoticeTiming.derived,
+              build: () => _addedNotice(serverId: server.id, member: member, members: members),
+              onSent: null,
+            ),
+      ]);
+    } on Object catch (error, stackTrace) {
+      Log.w("Telling the agents about the added MCP server ${server.id} failed", error, stackTrace);
+    }
+  }
+
+  /// Null when the server was removed, or taken from the agent [member],
+  /// before the notice went out.
+  Future<SessionNotice?> _addedNotice({
+    required String serverId,
+    required SesoriAgent member,
+    required List<SesoriAgent> members,
+  }) async {
+    final server = await _servers.serverById(id: serverId);
+    if (server == null) return null;
+    final AddedMcpServer(:name, :access) = server;
+    final mayUse = access.allows(agentId: member.id);
+    final isOrchestrator = member.role == SesoriAgentRole.orchestrator;
+    if (!mayUse && !isOrchestrator) return null;
+    final others = [
+      for (final other in members)
+        if (other.id != member.id && access.allows(agentId: other.id)) other.name,
+    ];
+    return SessionNotice(
+      summary: "The user added the service “$name”.",
+      guidance: [
+        "The user added the service “$name” (an MCP server) in Sesori.",
+        if (mayUse)
+          "You may use it: list_added_tools shows its tools, call_added_tool uses one."
+        else
+          "You can't use it yourself.",
+        if (isOrchestrator)
+          switch (access) {
+            AddedMcpAllAgents() =>
+              "So may all your agents. They read it in their brief, so tell only one whose open work needs it.",
+            AddedMcpChosenAgents() when others.isEmpty => "No agent of yours was chosen for it.",
+            AddedMcpChosenAgents() => "The agents chosen for it, who were told too: ${others.join(", ")}.",
+          },
+        "Nothing to do now, unless it helps with work that is open.",
+      ].join(" "),
+      reference: null,
+      detail: null,
+    );
   }
 
   Future<void> _setState({required AddedMcpServer server, required AddedMcpServerState state}) async {

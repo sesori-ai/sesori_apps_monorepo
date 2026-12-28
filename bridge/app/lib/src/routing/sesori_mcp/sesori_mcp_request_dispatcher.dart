@@ -77,6 +77,12 @@ class SesoriMcpRequestDispatcher({
 
   static const String _shuttingDown = "The bridge is shutting down. Try again once it is back.";
 
+  /// For a tool call that was running: it may have done its work, such as a
+  /// post through an added MCP server, so it must not just be repeated.
+  static const String _shutDownMidCall =
+      "The bridge is shutting down. This call may have gone through all the same: once the bridge is back, check "
+      "before you repeat it.";
+
   /// Logged instead of a tool name no group registers, which the caller made up.
   static const String _unknownTool = "unknown tool";
 
@@ -155,7 +161,7 @@ class SesoriMcpRequestDispatcher({
       _Notification() => const SesoriMcpAcceptedReply(),
       _Request(:final request) when request.method == "tools/call" => _result(
         id: request.id,
-        result: _toolResult(text: _shuttingDown, isError: true),
+        result: _toolResult(text: _shutDownMidCall, isError: true),
       ),
       _Request(:final request) => _error(id: request.id, code: _internalError, message: _shuttingDown),
     };

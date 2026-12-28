@@ -33,7 +33,11 @@ void main() {
     return client;
   }
 
-  Future<AddedMcpCallResult> call(AddedMcpClient client) => client.callTool(tool: "echo", arguments: const {"a": 1});
+  Future<AddedMcpCallResult> call(AddedMcpClient client) async =>
+      switch (await client.callTool(tool: "echo", arguments: const {"a": 1})) {
+        final AddedMcpCallResult result => result,
+        final other => fail("Nothing was called: $other"),
+      };
 
   /// What [use] failed with, and that neither it nor the log gives anything
   /// away.
@@ -106,6 +110,69 @@ void main() {
     );
     final result = await call(connect());
     expect((result.text, result.omittedParts), ("Saved", 1));
+  });
+
+  test("a tool the server doesn't have is not called, and the ones it has are named", () async {
+    server.tools = ["read", "post"];
+    final outcome = await connect().callTool(tool: "echo", arguments: const {});
+    expect(outcome, isA<AddedMcpUnknownTool>().having((it) => it.toolNames, "toolNames", ["read", "post"]));
+    expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
+  test("wrong inputs are not sent, and the wrong field is named", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "post": {
+          "type": "object",
+          "properties": {
+            "text": {"type": "string"},
+          },
+        },
+      },
+      "required": ["post"],
+    };
+    final client = connect();
+    for (final (arguments, field) in [
+      (const <String, dynamic>{}, ""),
+      (
+        const <String, dynamic>{
+          "post": {"text": 1},
+        },
+        "post.text",
+      ),
+    ]) {
+      final outcome = await client.callTool(tool: "echo", arguments: arguments);
+      expect(outcome, isA<AddedMcpWrongInputs>().having((it) => it.problem.field, "field", field));
+    }
+    expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
+  test("inputs the bridge can't check are the server's to judge", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "a": {r"$ref": "https://example.com/missing.json"},
+      },
+    };
+    expect((await call(connect())).text, "hello");
+  });
+
+  test("an answer that doesn't match the tool's output schema still arrives", () async {
+    server.outputSchema = {
+      "type": "object",
+      "required": ["id"],
+    };
+    expect((await call(connect())).text, "hello");
+  });
+
+  test("a call whose list of tools fails never ran", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    server.holdsList = Completer<void>().future;
+    final failure = await failureOf(() => call(client));
+    expect(failure.problem, kind(AddedMcpProblemKind.timeout));
+    expect(failure.callMayHaveRun, isFalse);
+    expect(server.count(rpcMethod: "tools/call"), 0);
   });
 
   test("an answer of the wrong shape is an invalid answer", () async {
@@ -187,12 +254,12 @@ void main() {
     final failure = await failureOf(() => call(client));
     expect(failure.problem, status(400));
     expect(failure.callMayHaveRun, isFalse);
-    expect(server.count(rpcMethod: "tools/call"), 2);
+    expect(server.count(rpcMethod: "tools/call"), 1);
     expect(await client.listTools(), hasLength(1));
     expect(server.count(rpcMethod: "initialize"), 2);
     refused.complete();
     expect((await running).text, "alone");
-    expect(server.count(rpcMethod: "tools/call"), 2);
+    expect(server.count(rpcMethod: "tools/call"), 1);
   });
 
   test("a call whose answer broke off is not sent again", () async {
@@ -239,6 +306,7 @@ void main() {
     server.holdsList = Completer<void>().future;
     final listed = failureOf(client.listTools);
     await Future<void>.delayed(const Duration(milliseconds: 400));
+    server.holdsList = null;
     server.onCall = ({required request, required id}) async {
       await listed;
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -358,6 +426,20 @@ void main() {
       expect(failure.callMayHaveRun, mayHaveRun);
     });
   }
+
+  test("a server's own error with code 0 may have run", () async {
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {"code": 0, "message": "failed after posting"},
+      },
+    );
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, kind(AddedMcpProblemKind.serverError));
+    expect(failure.callMayHaveRun, isTrue);
+  });
 
   test("an answer that quotes the key gives nothing away", () async {
     final client = connect();

@@ -2479,6 +2479,113 @@ String toString() {
 
 
 /// @nodoc
+mixin _$ListAddedToolsArguments {
+
+ String? get server; String? get tool;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ListAddedToolsArguments;
+  return 'ListAddedToolsArguments(server: ${_this.server}, tool: ${_this.tool})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ListAddedToolsArguments implements ListAddedToolsArguments {
+  const _ListAddedToolsArguments({required this.server, required this.tool});
+  factory _ListAddedToolsArguments.fromJson(Map<String, dynamic> json) => _$ListAddedToolsArgumentsFromJson(json);
+
+@override final  String? server;
+@override final  String? tool;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ListAddedToolsArguments(server: $server, tool: $tool)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$CallAddedToolArguments {
+
+ String get server; String get tool; Map<String, dynamic>? get arguments;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as CallAddedToolArguments;
+  return 'CallAddedToolArguments(server: ${_this.server}, tool: ${_this.tool}, arguments: ${_this.arguments})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _CallAddedToolArguments implements CallAddedToolArguments {
+  const _CallAddedToolArguments({required this.server, required this.tool, required  Map<String, dynamic>? arguments}): _arguments = arguments;
+  factory _CallAddedToolArguments.fromJson(Map<String, dynamic> json) => _$CallAddedToolArgumentsFromJson(json);
+
+@override final  String server;
+@override final  String tool;
+ final  Map<String, dynamic>? _arguments;
+@override Map<String, dynamic>? get arguments {
+  final value = _arguments;
+  if (value == null) return null;
+  if (_arguments is EqualUnmodifiableMapView) return _arguments;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'CallAddedToolArguments(server: $server, tool: $tool, arguments: $arguments)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$WithdrawSecretRunArguments {
 
 @JsonKey(name: "run_id") String get runId;

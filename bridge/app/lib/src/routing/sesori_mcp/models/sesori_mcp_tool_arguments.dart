@@ -616,6 +616,26 @@ sealed class ForgetSecretArguments with _$ForgetSecretArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ListAddedToolsArguments with _$ListAddedToolsArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({required String? server, required String? tool}) = _ListAddedToolsArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ListAddedToolsArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class CallAddedToolArguments with _$CallAddedToolArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String server,
+    required String tool,
+    required Map<String, dynamic>? arguments,
+  }) = _CallAddedToolArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$CallAddedToolArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class WithdrawSecretRunArguments with _$WithdrawSecretRunArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({@JsonKey(name: "run_id") required String runId}) = _WithdrawSecretRunArguments;
