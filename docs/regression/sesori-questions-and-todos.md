@@ -277,7 +277,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   was blocked on it unblocks. After Refine alone it ends as withdrawn with the owner's line as the reason, and the
   result names the items still blocked on it.
 - The 2.0.1 app keeps listing such a page as waiting, though the badge no longer counts it, and can still submit or
-  reject it. That, and Sesori's `dismiss_question_page`, overtakes the request and completes its work item.
+  reject it, which overtakes the request and completes its work item. Sesori's `dismiss_question_page` closes the page
+  as completing the work item does.
 
 #### Giving an item back
 

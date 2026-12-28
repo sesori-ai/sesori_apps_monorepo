@@ -59,7 +59,8 @@ enum InboxTool({
     readOnly: true,
     description:
         "List the question pages in your profile. By default the open ones, oldest first, with whether the user has "
-        "opened each, and what they sent on one they sent back to refine or answered in part. With status settled or all, also the pages the user answered or "
+        "opened each, and what they sent on one they sent back to refine or answered in part. "
+        "With status settled or all, also the pages the user answered or "
         "rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen "
         "options, text answers and notes; the time of a finished page is when the work after it ended, not when the "
         "user answered. Before asking the user something, search their earlier answers with "
@@ -111,7 +112,8 @@ enum InboxTool({
         "also in part, sent back to refine or rejected, until its work item is completed: that gives the page back to "
         "the user, marked updated, and completes the work item. That is refused until Sesori, and the agent it is "
         "for, were told what the user did. Then list only what is still to ask: the answers they gave stay on the "
-        "page as sent, and an answered question is refused under its old id. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
+        "page as sent, and an answered question is refused under its old id. "
+        "Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
         "limits and writing as file_question_page. Find ids with list_question_pages. An agent changes only a page "
         "filed for it, and only to give it back like this; $_wordingRule",
     inputSchema: {
@@ -139,7 +141,7 @@ enum InboxTool({
     description:
         "Withdraw a waiting question page the user no longer needs to answer, for example because it went stale "
         "or the user answered it in chat. It leaves the user's Questions and shows as withdrawn, with your reason, "
-        "among the answered pages. Refused once the page is answered or rejected. Find ids with "
+        "among the answered pages; one they answered in part shows as answered. Refused once the page is answered or rejected. Find ids with "
         "list_question_pages. Sesori only.",
     inputSchema: {
       "type": "object",

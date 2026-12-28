@@ -2553,7 +2553,7 @@
     },
     {
       "name": "dismiss_question_page",
-      "description": "Withdraw a waiting question page the user no longer needs to answer, for example because it went stale or the user answered it in chat. It leaves the user's Questions and shows as withdrawn, with your reason, among the answered pages. Refused once the page is answered or rejected. Find ids with list_question_pages. Sesori only.",
+      "description": "Withdraw a waiting question page the user no longer needs to answer, for example because it went stale or the user answered it in chat. It leaves the user's Questions and shows as withdrawn, with your reason, among the answered pages; one they answered in part shows as answered. Refused once the page is answered or rejected. Find ids with list_question_pages. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {

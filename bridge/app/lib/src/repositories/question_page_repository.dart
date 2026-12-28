@@ -248,9 +248,9 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   /// pending, even once opened, or handed over; marks it updated and moves it
   /// to the next revision, with [whatChanged] as the line on it for the user. A
   /// handed-over one waits for the user again and keeps what they answered in
-  /// [QuestionPage.sentParts]. Returns the page with the sections it replaced, read in the same transaction, or
-  /// null when it is missing or neither. With [onlyHandedOver] it refuses a
-  /// page that already waits for the user.
+  /// [QuestionPage.sentParts]. Returns the page with the sections it replaced,
+  /// read in the same transaction, or null when it is missing or neither. With
+  /// [onlyHandedOver] it refuses a page that already waits for the user.
   Future<QuestionPageReplacement?> replace({
     required String id,
     required String title,

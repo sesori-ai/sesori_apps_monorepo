@@ -459,14 +459,14 @@ class InboxService({
     throw InboxRefusedException(reason: refusal);
   }
 
-  /// Replaces the content of the page [pageId] with [draft], even once the
-  /// user opened it, and marks it updated, with [whatChanged] for the user to
-  /// read. The user's app keeps its draft
-  /// answers to the questions whose ids survive. A page handed to its owner
-  /// goes back to the user, which completes the work item about it and is
-  /// announced like a new page; what they answered stays on it, and [draft]
-  /// can't ask that again under the same id. Sesori changes its profile's waiting and
-  /// handed-over pages; an agent only one filed for it, while handed over.
+  /// Replaces the content of the page [pageId] with [draft], even once the user
+  /// opened it, and marks it updated, with [whatChanged] for the user to read.
+  /// The user's app keeps its draft answers to the questions whose ids survive.
+  /// A page handed to its owner goes back to the user, which completes the work
+  /// item about it and is announced like a new page; what they answered stays
+  /// on it, and [draft] can't ask that again under the same id. Sesori changes
+  /// its profile's waiting and handed-over pages; an agent only one filed for
+  /// it, while handed over.
   Future<InboxPageWriteResult> updatePage({
     required SesoriToolCaller caller,
     required String pageId,
@@ -569,26 +569,31 @@ class InboxService({
 
   /// Withdraws the calling orchestrator's page [pageId] for [reason], before
   /// the user settles it, with the work items still waiting on it, since a
-  /// withdrawal ends no wait. Refused once the page settled.
+  /// withdrawal ends no wait. One the user answered in part ends as answered
+  /// instead, which ends them. Refused once the page settled.
   Future<({QuestionPage page, List<WorkWaiter> waiters})> withdrawPage({
     required SesoriToolCaller caller,
     required String pageId,
     required String reason,
   }) async {
     if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
-    await _ownPendingPage(caller: caller, pageId: pageId);
     final editor = await _caller(caller: caller);
     final (withdrawn, toTell) = await _agents.transaction(
-      action: () async => (
-        await _pages.withdraw(id: pageId, reason: reason) ??
-            (throw const InboxRefusedException(reason: InboxRefusal.pageSettled)),
-        // The user may have sent it back.
-        await _work.completeInboxItem(inboxItemId: pageId, note: reason, editor: editor),
-      ),
+      action: () async {
+        await _ownPendingPage(caller: caller, pageId: pageId);
+        return (
+          // One the user sent back closes as when its work item is completed.
+          await _pages.settleHandedOver(id: pageId, result: reason) ??
+              await _pages.withdraw(id: pageId, reason: reason) ??
+              (throw const InboxRefusedException(reason: InboxRefusal.pageSettled)),
+          await _work.completeInboxItem(inboxItemId: pageId, note: reason, editor: editor),
+        );
+      },
     );
     Log.i("Sesori withdrew question page $pageId");
     _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
+    await _resolvePageLinks(page: withdrawn);
     return (
       page: withdrawn,
       waiters: await _work.waitersOf(

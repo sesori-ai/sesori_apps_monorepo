@@ -1336,7 +1336,7 @@ void main() {
     expect(
       settled.split("\n").skip(1).toList(),
       [
-        "- $withdrawn: “Launch”, withdrawn by you 2026-12-08T09:00:15.000Z: “Answered in chat”",
+        "- $withdrawn: “Launch”, withdrawn by you 2026-12-08T09:00:14.000Z: “Answered in chat”",
         "- $rejected: “Launch”, rejected by the user 2026-12-08T09:00:08.000Z, note: “Wrong project”",
         "- $answered: “Launch”, answered 2026-12-08T09:00:03.000Z:",
         "  - q1 “Question q1”: “Use Postgres”; note: “for now”",
@@ -3946,6 +3946,7 @@ void main() {
       final back = await wirePage(id: id);
       expect([back.handedOverAt, back.result, back.refineNote], [null, "Only q2 is left", null]);
       expect(back.sentParts?.map((part) => part.question.id), ["q1"]);
+      expect(await listedPages(status: "waiting"), contains("- q1 “Question q1”: “yes”"));
 
       // Neither an older round's page nor its answers land on this one.
       expect(await sendBack(id: id), const PageSubmitChanged());
@@ -4002,10 +4003,31 @@ void main() {
         final refining = await workItemOf(inboxItemId: id);
         await overtake(id);
         expect((await page(id: id)).state, state);
+        expect((await page(id: id)).handedOverAt, items == 0 ? isNull : isNotNull);
         expect((await itemOf(sessionId: "seo", itemId: refining)).isCompleted, isTrue);
         expect((await work.openInboxItems()).keys.where((key) => key == id), hasLength(items));
         expect(await sendBack(id: id), const PageSubmitAlreadySettled());
       }
+    });
+
+    test("dismissing a page answered in part keeps the answers, tells Sesori and ends the waits on it", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+      await sendBack(
+        id: id,
+        answers: [_answer(questionId: "q1")],
+      );
+      await service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Stale");
+      final closed = await page(id: id);
+      expect([closed.state, closed.handedOverAt, closed.result], [isA<QuestionPageAnswered>(), null, "Stale"]);
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemOpen>());
+      notices.turnEnds = null;
+      turnEnds.complete();
+      await pumpEventQueue();
+      final told = notices.sent.lastWhere((sent) => sent.sessionId == "orchestrator-a").notice;
+      expect(noticeText(told), contains("- q1 “Question q1”: “yes”"));
     });
 
     test("a page that asks for one decision, or moved on while it was sent, is not sent back", () async {

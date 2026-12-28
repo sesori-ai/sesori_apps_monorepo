@@ -9,9 +9,9 @@ import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
 /// question pages, sent one back or settled To-dos, one notice for everything
-/// it has not heard yet, and once the user sent a To-do back to refine. Also the messages
-/// the agent a page or To-do was filed for gets as it is filed and with the
-/// user's answer.
+/// it has not heard yet, and once the user sent a To-do back to refine. Also
+/// the messages the agent a page or To-do was filed for gets as it is filed and
+/// with the user's answer.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
@@ -28,12 +28,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "Then add any lasting rule these answers show to sesori-preferences.";
 
   /// [pages] the user answered, also in part, sent back to refine or rejected
-  /// and [todos] the user settled, each oldest first. [agentNames] maps the ids of the profile's members to their
-  /// names, for the `for` tags; an item whose agent left has none and is
-  /// Sesori's alone. [relayed] holds the ids of the items whose answer the
-  /// bridge stored for their agent; Sesori forwards the others. [workItems]
-  /// holds the unfinished work item about each, by the id of the page or
-  /// To-do; one the bridge carries out itself, or already settled, has none.
+  /// and [todos] the user settled, each oldest first. [agentNames] maps the ids
+  /// of the profile's members to their names, for the `for` tags; an item whose
+  /// agent left has none and is Sesori's alone. [relayed] holds the ids of the
+  /// items whose answer the bridge stored for their agent; Sesori forwards the
+  /// others. [workItems] holds the unfinished work item about each, by the id
+  /// of the page or To-do; one the bridge carries out itself, or already
+  /// settled, has none.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,

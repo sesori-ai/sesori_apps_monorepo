@@ -163,9 +163,10 @@ class InboxToolGroup({
           pageId: args.pageId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
+        final shown = page.state is QuestionPageAnswered ? "answered, with what they sent" : "withdrawn";
         return SesoriToolSuccess(
           text:
-              "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as withdrawn."
+              "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as $shown."
               "${withdrawnWaitersText(waiters: waiters, reader: SesoriAgentRole.orchestrator)}",
         );
       case InboxTool.fileTodo:
@@ -420,7 +421,12 @@ class InboxToolGroup({
         : "opened (add_to_question_page is refused; update_question_page still works)";
     final updated = page.updatedAt == null ? "" : ", changed since filing";
     final item = "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions";
-    if (page.handedOverAt == null) return "$item, $opened$updated";
+    if (page.handedOverAt == null) {
+      return [
+        "$item, $opened$updated",
+        for (final line in _text.earlierLines(page: page)) "  $line",
+      ].join("\n");
+    }
     // Off the user's list until its owner settles the work item about it.
     final sent = page.sentNow.isEmpty ? "sent back to refine" : "answered in part";
     return [
