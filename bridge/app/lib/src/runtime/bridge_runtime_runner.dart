@@ -994,6 +994,12 @@ class const BridgeRuntimeRunner._() {
         platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
         dataDirectory: options.dataDirectory,
       );
+      final addedMcpServers = await Orchestrator.loadAddedMcpServers(
+        database: database,
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+        dataDirectory: options.dataDirectory,
+        clock: clock,
+      );
       final chatHistoryDatabase = ChatHistoryDatabase.create(
         dataDirectory: options.dataDirectory,
       );
@@ -1050,6 +1056,7 @@ class const BridgeRuntimeRunner._() {
         sesoriProfiles: sesoriProfiles,
         sesoriAgents: sesoriAgents,
         persistentSecrets: persistentSecrets,
+        addedMcpServers: addedMcpServers,
       ).create();
       runtime = BridgeRuntime(
         database: database,

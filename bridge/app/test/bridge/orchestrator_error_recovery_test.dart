@@ -17,6 +17,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/added_mcp_test_support.dart";
 import "../helpers/fake_host_update_check_service.dart";
 import "../helpers/fake_left_behind_processes.dart";
 import "../helpers/fakes/fake_bridge_plugin.dart";
@@ -121,6 +122,7 @@ void main() {
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       persistentSecrets: await loadTestPersistentSecrets(database: database),
+      addedMcpServers: await loadTestAddedMcpServers(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();
@@ -221,6 +223,7 @@ void main() {
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       persistentSecrets: await loadTestPersistentSecrets(database: database),
+      addedMcpServers: await loadTestAddedMcpServers(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create().session;
@@ -300,6 +303,7 @@ void main() {
         sesoriProfiles: await loadTestSesoriProfiles(database: database),
         sesoriAgents: await loadTestSesoriAgents(database: database),
         persistentSecrets: await loadTestPersistentSecrets(database: database),
+        addedMcpServers: await loadTestAddedMcpServers(database: database),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
         permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
       );
@@ -444,6 +448,7 @@ class _TestHarness._({
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       persistentSecrets: await loadTestPersistentSecrets(database: database),
+      addedMcpServers: await loadTestAddedMcpServers(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     );

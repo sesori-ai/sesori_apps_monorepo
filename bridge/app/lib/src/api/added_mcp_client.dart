@@ -149,7 +149,7 @@ class AddedMcpClient._({
       maxBytes: _maxAnswerBytes,
       limit: _limit,
     );
-    final transport = http.runWithClient(() => StreamableHttpClientTransport(_address), () => httpClient);
+    final transport = http.runWithClient(() => _IconlessTransport(_address), () => httpClient);
     final client = McpClient(const Implementation(name: "sesori", version: "1"));
     final ready = client.connect(transport);
     final connection = (client: client, transport: transport, httpClient: httpClient, ready: ready);
@@ -215,11 +215,42 @@ class AddedMcpClient._({
     McpError(:final code) when code == ErrorCode.connectionClosed.value => const AddedMcpConnectionProblem(
       kind: AddedMcpProblemKind.unreachable,
     ),
+    // mcp_dart's own words for an answer of the wrong shape.
+    McpError(:final code, :final message)
+        when code == ErrorCode.internalError.value && message.startsWith("Failed to parse result for ") =>
+      const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.invalidAnswer),
     McpError() => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.serverError),
     http.ClientException() || IOException() => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
     // A malformed or mistyped answer: mcp_dart throws many kinds for one.
     _ => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.invalidAnswer),
   };
+}
+
+/// Drops every `icons` before `mcp_dart` parses an answer, plain or from an
+/// event stream. Sesori shows none, and one with a relative address, as the
+/// official TypeScript example server sends, has it reject the whole answer.
+class _IconlessTransport(super.url) extends StreamableHttpClientTransport {
+  @override
+  set onmessage(void Function(JsonRpcMessage message)? handler) =>
+      super.onmessage = handler == null ? null : (message) => handler(_withoutIcons(message: message));
+
+  static JsonRpcMessage _withoutIcons({required JsonRpcMessage message}) {
+    if (message is! JsonRpcResponse) return message;
+    final result = {...message.result};
+    if (result["serverInfo"] case final Map<String, dynamic> info) result["serverInfo"] = _withoutOwnIcons(item: info);
+    // The tools of a list, and the parts of a call's answer: a link in one can
+    // have icons too.
+    for (final field in const ["tools", "content"]) {
+      if (result[field] case final List<Object?> items) {
+        result[field] = [for (final item in items) item is Map<String, dynamic> ? _withoutOwnIcons(item: item) : item];
+      }
+    }
+    return JsonRpcResponse(id: message.id, result: result, meta: message.meta);
+  }
+
+  /// `icon` is the older protocol's single one, which `mcp_dart` parses too.
+  static Map<String, dynamic> _withoutOwnIcons({required Map<String, dynamic> item}) =>
+      {...item}..removeWhere((key, _) => key == "icons" || key == "icon");
 }
 
 typedef _Connection = ({

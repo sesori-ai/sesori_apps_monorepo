@@ -16482,6 +16482,1300 @@ class WaitingPromptsTableCompanion extends UpdateCompanion<WaitingPromptDto> {
   }
 }
 
+mixin $AddedMcpServersTableTableToColumns
+    implements Insertable<AddedMcpServerDto> {
+  String get id;
+  String get profileId;
+  String get name;
+  AddedMcpServerKind get kind;
+
+  /// The web address.
+  String get address;
+  AddedMcpSignInKind get signInKind;
+
+  /// The header the key goes in; set exactly for [AddedMcpSignInKind.keyHeader].
+  String? get keyHeader;
+
+  /// The key's id in the secret store, a new one for each key; set exactly
+  /// for [AddedMcpSignInKind.keyHeader].
+  String? get keyId;
+
+  /// Whether every agent of the profile may use it; otherwise only those in
+  /// `added_mcp_server_agents`.
+  bool get allAgents;
+  AddedMcpServerState get state;
+
+  /// How many tools it offered when it was last asked; null when it never was.
+  int? get toolCount;
+
+  /// UTC milliseconds.
+  int get createdAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    map['name'] = Variable<String>(name);
+    {
+      map['kind'] = Variable<String>(
+        $AddedMcpServersTableTable.$converterkind.toSql(kind),
+      );
+    }
+    map['address'] = Variable<String>(address);
+    {
+      map['sign_in_kind'] = Variable<String>(
+        $AddedMcpServersTableTable.$convertersignInKind.toSql(signInKind),
+      );
+    }
+    if (!nullToAbsent || keyHeader != null) {
+      map['key_header'] = Variable<String>(keyHeader);
+    }
+    if (!nullToAbsent || keyId != null) {
+      map['key_id'] = Variable<String>(keyId);
+    }
+    map['all_agents'] = Variable<bool>(allAgents);
+    {
+      map['state'] = Variable<String>(
+        $AddedMcpServersTableTable.$converterstate.toSql(state),
+      );
+    }
+    if (!nullToAbsent || toolCount != null) {
+      map['tool_count'] = Variable<int>(toolCount);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+}
+
+class $AddedMcpServersTableTable extends AddedMcpServersTable
+    with TableInfo<$AddedMcpServersTableTable, AddedMcpServerDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AddedMcpServersTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_profiles (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AddedMcpServerKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AddedMcpServerKind>(
+        $AddedMcpServersTableTable.$converterkind,
+      );
+  static const VerificationMeta _addressMeta = const VerificationMeta(
+    'address',
+  );
+  @override
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+    'address',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AddedMcpSignInKind, String>
+  signInKind =
+      GeneratedColumn<String>(
+        'sign_in_kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AddedMcpSignInKind>(
+        $AddedMcpServersTableTable.$convertersignInKind,
+      );
+  static const VerificationMeta _keyHeaderMeta = const VerificationMeta(
+    'keyHeader',
+  );
+  @override
+  late final GeneratedColumn<String> keyHeader = GeneratedColumn<String>(
+    'key_header',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _keyIdMeta = const VerificationMeta('keyId');
+  @override
+  late final GeneratedColumn<String> keyId = GeneratedColumn<String>(
+    'key_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _allAgentsMeta = const VerificationMeta(
+    'allAgents',
+  );
+  @override
+  late final GeneratedColumn<bool> allAgents = GeneratedColumn<bool>(
+    'all_agents',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("all_agents" IN (0, 1))',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AddedMcpServerState, String>
+  state =
+      GeneratedColumn<String>(
+        'state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AddedMcpServerState>(
+        $AddedMcpServersTableTable.$converterstate,
+      );
+  static const VerificationMeta _toolCountMeta = const VerificationMeta(
+    'toolCount',
+  );
+  @override
+  late final GeneratedColumn<int> toolCount = GeneratedColumn<int>(
+    'tool_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    profileId,
+    name,
+    kind,
+    address,
+    signInKind,
+    keyHeader,
+    keyId,
+    allAgents,
+    state,
+    toolCount,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'added_mcp_servers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AddedMcpServerDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('address')) {
+      context.handle(
+        _addressMeta,
+        address.isAcceptableOrUnknown(data['address']!, _addressMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addressMeta);
+    }
+    if (data.containsKey('key_header')) {
+      context.handle(
+        _keyHeaderMeta,
+        keyHeader.isAcceptableOrUnknown(data['key_header']!, _keyHeaderMeta),
+      );
+    }
+    if (data.containsKey('key_id')) {
+      context.handle(
+        _keyIdMeta,
+        keyId.isAcceptableOrUnknown(data['key_id']!, _keyIdMeta),
+      );
+    }
+    if (data.containsKey('all_agents')) {
+      context.handle(
+        _allAgentsMeta,
+        allAgents.isAcceptableOrUnknown(data['all_agents']!, _allAgentsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_allAgentsMeta);
+    }
+    if (data.containsKey('tool_count')) {
+      context.handle(
+        _toolCountMeta,
+        toolCount.isAcceptableOrUnknown(data['tool_count']!, _toolCountMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AddedMcpServerDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AddedMcpServerDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: $AddedMcpServersTableTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      address: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}address'],
+      )!,
+      signInKind: $AddedMcpServersTableTable.$convertersignInKind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}sign_in_kind'],
+        )!,
+      ),
+      keyHeader: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key_header'],
+      ),
+      keyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key_id'],
+      ),
+      allAgents: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}all_agents'],
+      )!,
+      state: $AddedMcpServersTableTable.$converterstate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state'],
+        )!,
+      ),
+      toolCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tool_count'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AddedMcpServersTableTable createAlias(String alias) {
+    return $AddedMcpServersTableTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<AddedMcpServerKind, String, String> $converterkind =
+      const EnumNameConverter<AddedMcpServerKind>(AddedMcpServerKind.values);
+  static JsonTypeConverter2<AddedMcpSignInKind, String, String>
+  $convertersignInKind = const EnumNameConverter<AddedMcpSignInKind>(
+    AddedMcpSignInKind.values,
+  );
+  static JsonTypeConverter2<AddedMcpServerState, String, String>
+  $converterstate = const EnumNameConverter<AddedMcpServerState>(
+    AddedMcpServerState.values,
+  );
+  @override
+  bool get withoutRowId => true;
+}
+
+class AddedMcpServerDto extends DataClass
+    with $AddedMcpServersTableTableToColumns {
+  @override
+  final String id;
+  @override
+  final String profileId;
+  @override
+  final String name;
+  @override
+  final AddedMcpServerKind kind;
+
+  /// The web address.
+  @override
+  final String address;
+  @override
+  final AddedMcpSignInKind signInKind;
+
+  /// The header the key goes in; set exactly for [AddedMcpSignInKind.keyHeader].
+  @override
+  final String? keyHeader;
+
+  /// The key's id in the secret store, a new one for each key; set exactly
+  /// for [AddedMcpSignInKind.keyHeader].
+  @override
+  final String? keyId;
+
+  /// Whether every agent of the profile may use it; otherwise only those in
+  /// `added_mcp_server_agents`.
+  @override
+  final bool allAgents;
+  @override
+  final AddedMcpServerState state;
+
+  /// How many tools it offered when it was last asked; null when it never was.
+  @override
+  final int? toolCount;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+  const AddedMcpServerDto({
+    required this.id,
+    required this.profileId,
+    required this.name,
+    required this.kind,
+    required this.address,
+    required this.signInKind,
+    this.keyHeader,
+    this.keyId,
+    required this.allAgents,
+    required this.state,
+    this.toolCount,
+    required this.createdAt,
+  });
+  AddedMcpServersTableCompanion toCompanion(bool nullToAbsent) {
+    return AddedMcpServersTableCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      name: Value(name),
+      kind: Value(kind),
+      address: Value(address),
+      signInKind: Value(signInKind),
+      keyHeader: keyHeader == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keyHeader),
+      keyId: keyId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keyId),
+      allAgents: Value(allAgents),
+      state: Value(state),
+      toolCount: toolCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AddedMcpServerDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AddedMcpServerDto(
+      id: serializer.fromJson<String>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: $AddedMcpServersTableTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      address: serializer.fromJson<String>(json['address']),
+      signInKind: $AddedMcpServersTableTable.$convertersignInKind.fromJson(
+        serializer.fromJson<String>(json['signInKind']),
+      ),
+      keyHeader: serializer.fromJson<String?>(json['keyHeader']),
+      keyId: serializer.fromJson<String?>(json['keyId']),
+      allAgents: serializer.fromJson<bool>(json['allAgents']),
+      state: $AddedMcpServersTableTable.$converterstate.fromJson(
+        serializer.fromJson<String>(json['state']),
+      ),
+      toolCount: serializer.fromJson<int?>(json['toolCount']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(
+        $AddedMcpServersTableTable.$converterkind.toJson(kind),
+      ),
+      'address': serializer.toJson<String>(address),
+      'signInKind': serializer.toJson<String>(
+        $AddedMcpServersTableTable.$convertersignInKind.toJson(signInKind),
+      ),
+      'keyHeader': serializer.toJson<String?>(keyHeader),
+      'keyId': serializer.toJson<String?>(keyId),
+      'allAgents': serializer.toJson<bool>(allAgents),
+      'state': serializer.toJson<String>(
+        $AddedMcpServersTableTable.$converterstate.toJson(state),
+      ),
+      'toolCount': serializer.toJson<int?>(toolCount),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  AddedMcpServerDto copyWith({
+    String? id,
+    String? profileId,
+    String? name,
+    AddedMcpServerKind? kind,
+    String? address,
+    AddedMcpSignInKind? signInKind,
+    Value<String?> keyHeader = const Value.absent(),
+    Value<String?> keyId = const Value.absent(),
+    bool? allAgents,
+    AddedMcpServerState? state,
+    Value<int?> toolCount = const Value.absent(),
+    int? createdAt,
+  }) => AddedMcpServerDto(
+    id: id ?? this.id,
+    profileId: profileId ?? this.profileId,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    address: address ?? this.address,
+    signInKind: signInKind ?? this.signInKind,
+    keyHeader: keyHeader.present ? keyHeader.value : this.keyHeader,
+    keyId: keyId.present ? keyId.value : this.keyId,
+    allAgents: allAgents ?? this.allAgents,
+    state: state ?? this.state,
+    toolCount: toolCount.present ? toolCount.value : this.toolCount,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AddedMcpServerDto copyWithCompanion(AddedMcpServersTableCompanion data) {
+    return AddedMcpServerDto(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      address: data.address.present ? data.address.value : this.address,
+      signInKind: data.signInKind.present
+          ? data.signInKind.value
+          : this.signInKind,
+      keyHeader: data.keyHeader.present ? data.keyHeader.value : this.keyHeader,
+      keyId: data.keyId.present ? data.keyId.value : this.keyId,
+      allAgents: data.allAgents.present ? data.allAgents.value : this.allAgents,
+      state: data.state.present ? data.state.value : this.state,
+      toolCount: data.toolCount.present ? data.toolCount.value : this.toolCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpServerDto(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('address: $address, ')
+          ..write('signInKind: $signInKind, ')
+          ..write('keyHeader: $keyHeader, ')
+          ..write('keyId: $keyId, ')
+          ..write('allAgents: $allAgents, ')
+          ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    profileId,
+    name,
+    kind,
+    address,
+    signInKind,
+    keyHeader,
+    keyId,
+    allAgents,
+    state,
+    toolCount,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AddedMcpServerDto &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.address == this.address &&
+          other.signInKind == this.signInKind &&
+          other.keyHeader == this.keyHeader &&
+          other.keyId == this.keyId &&
+          other.allAgents == this.allAgents &&
+          other.state == this.state &&
+          other.toolCount == this.toolCount &&
+          other.createdAt == this.createdAt);
+}
+
+class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
+  final Value<String> id;
+  final Value<String> profileId;
+  final Value<String> name;
+  final Value<AddedMcpServerKind> kind;
+  final Value<String> address;
+  final Value<AddedMcpSignInKind> signInKind;
+  final Value<String?> keyHeader;
+  final Value<String?> keyId;
+  final Value<bool> allAgents;
+  final Value<AddedMcpServerState> state;
+  final Value<int?> toolCount;
+  final Value<int> createdAt;
+  const AddedMcpServersTableCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.address = const Value.absent(),
+    this.signInKind = const Value.absent(),
+    this.keyHeader = const Value.absent(),
+    this.keyId = const Value.absent(),
+    this.allAgents = const Value.absent(),
+    this.state = const Value.absent(),
+    this.toolCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AddedMcpServersTableCompanion.insert({
+    required String id,
+    required String profileId,
+    required String name,
+    required AddedMcpServerKind kind,
+    required String address,
+    required AddedMcpSignInKind signInKind,
+    this.keyHeader = const Value.absent(),
+    this.keyId = const Value.absent(),
+    required bool allAgents,
+    required AddedMcpServerState state,
+    this.toolCount = const Value.absent(),
+    required int createdAt,
+  }) : id = Value(id),
+       profileId = Value(profileId),
+       name = Value(name),
+       kind = Value(kind),
+       address = Value(address),
+       signInKind = Value(signInKind),
+       allAgents = Value(allAgents),
+       state = Value(state),
+       createdAt = Value(createdAt);
+  static Insertable<AddedMcpServerDto> custom({
+    Expression<String>? id,
+    Expression<String>? profileId,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<String>? address,
+    Expression<String>? signInKind,
+    Expression<String>? keyHeader,
+    Expression<String>? keyId,
+    Expression<bool>? allAgents,
+    Expression<String>? state,
+    Expression<int>? toolCount,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (address != null) 'address': address,
+      if (signInKind != null) 'sign_in_kind': signInKind,
+      if (keyHeader != null) 'key_header': keyHeader,
+      if (keyId != null) 'key_id': keyId,
+      if (allAgents != null) 'all_agents': allAgents,
+      if (state != null) 'state': state,
+      if (toolCount != null) 'tool_count': toolCount,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AddedMcpServersTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? profileId,
+    Value<String>? name,
+    Value<AddedMcpServerKind>? kind,
+    Value<String>? address,
+    Value<AddedMcpSignInKind>? signInKind,
+    Value<String?>? keyHeader,
+    Value<String?>? keyId,
+    Value<bool>? allAgents,
+    Value<AddedMcpServerState>? state,
+    Value<int?>? toolCount,
+    Value<int>? createdAt,
+  }) {
+    return AddedMcpServersTableCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      address: address ?? this.address,
+      signInKind: signInKind ?? this.signInKind,
+      keyHeader: keyHeader ?? this.keyHeader,
+      keyId: keyId ?? this.keyId,
+      allAgents: allAgents ?? this.allAgents,
+      state: state ?? this.state,
+      toolCount: toolCount ?? this.toolCount,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $AddedMcpServersTableTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (signInKind.present) {
+      map['sign_in_kind'] = Variable<String>(
+        $AddedMcpServersTableTable.$convertersignInKind.toSql(signInKind.value),
+      );
+    }
+    if (keyHeader.present) {
+      map['key_header'] = Variable<String>(keyHeader.value);
+    }
+    if (keyId.present) {
+      map['key_id'] = Variable<String>(keyId.value);
+    }
+    if (allAgents.present) {
+      map['all_agents'] = Variable<bool>(allAgents.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(
+        $AddedMcpServersTableTable.$converterstate.toSql(state.value),
+      );
+    }
+    if (toolCount.present) {
+      map['tool_count'] = Variable<int>(toolCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpServersTableCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('address: $address, ')
+          ..write('signInKind: $signInKind, ')
+          ..write('keyHeader: $keyHeader, ')
+          ..write('keyId: $keyId, ')
+          ..write('allAgents: $allAgents, ')
+          ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+mixin $AddedMcpServerAgentsTableTableToColumns
+    implements Insertable<AddedMcpServerAgentDto> {
+  String get serverId;
+  String get agentId;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['server_id'] = Variable<String>(serverId);
+    map['agent_id'] = Variable<String>(agentId);
+    return map;
+  }
+}
+
+class $AddedMcpServerAgentsTableTable extends AddedMcpServerAgentsTable
+    with TableInfo<$AddedMcpServerAgentsTableTable, AddedMcpServerAgentDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AddedMcpServerAgentsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<String> serverId = GeneratedColumn<String>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES added_mcp_servers (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _agentIdMeta = const VerificationMeta(
+    'agentId',
+  );
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+    'agent_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_agents (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [serverId, agentId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'added_mcp_server_agents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AddedMcpServerAgentDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(
+        _agentIdMeta,
+        agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {serverId, agentId};
+  @override
+  AddedMcpServerAgentDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AddedMcpServerAgentDto(
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_id'],
+      )!,
+      agentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}agent_id'],
+      )!,
+    );
+  }
+
+  @override
+  $AddedMcpServerAgentsTableTable createAlias(String alias) {
+    return $AddedMcpServerAgentsTableTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class AddedMcpServerAgentDto extends DataClass
+    with $AddedMcpServerAgentsTableTableToColumns {
+  @override
+  final String serverId;
+  @override
+  final String agentId;
+  const AddedMcpServerAgentDto({required this.serverId, required this.agentId});
+  AddedMcpServerAgentsTableCompanion toCompanion(bool nullToAbsent) {
+    return AddedMcpServerAgentsTableCompanion(
+      serverId: Value(serverId),
+      agentId: Value(agentId),
+    );
+  }
+
+  factory AddedMcpServerAgentDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AddedMcpServerAgentDto(
+      serverId: serializer.fromJson<String>(json['serverId']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'serverId': serializer.toJson<String>(serverId),
+      'agentId': serializer.toJson<String>(agentId),
+    };
+  }
+
+  AddedMcpServerAgentDto copyWith({String? serverId, String? agentId}) =>
+      AddedMcpServerAgentDto(
+        serverId: serverId ?? this.serverId,
+        agentId: agentId ?? this.agentId,
+      );
+  AddedMcpServerAgentDto copyWithCompanion(
+    AddedMcpServerAgentsTableCompanion data,
+  ) {
+    return AddedMcpServerAgentDto(
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpServerAgentDto(')
+          ..write('serverId: $serverId, ')
+          ..write('agentId: $agentId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(serverId, agentId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AddedMcpServerAgentDto &&
+          other.serverId == this.serverId &&
+          other.agentId == this.agentId);
+}
+
+class AddedMcpServerAgentsTableCompanion
+    extends UpdateCompanion<AddedMcpServerAgentDto> {
+  final Value<String> serverId;
+  final Value<String> agentId;
+  const AddedMcpServerAgentsTableCompanion({
+    this.serverId = const Value.absent(),
+    this.agentId = const Value.absent(),
+  });
+  AddedMcpServerAgentsTableCompanion.insert({
+    required String serverId,
+    required String agentId,
+  }) : serverId = Value(serverId),
+       agentId = Value(agentId);
+  static Insertable<AddedMcpServerAgentDto> custom({
+    Expression<String>? serverId,
+    Expression<String>? agentId,
+  }) {
+    return RawValuesInsertable({
+      if (serverId != null) 'server_id': serverId,
+      if (agentId != null) 'agent_id': agentId,
+    });
+  }
+
+  AddedMcpServerAgentsTableCompanion copyWith({
+    Value<String>? serverId,
+    Value<String>? agentId,
+  }) {
+    return AddedMcpServerAgentsTableCompanion(
+      serverId: serverId ?? this.serverId,
+      agentId: agentId ?? this.agentId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (serverId.present) {
+      map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpServerAgentsTableCompanion(')
+          ..write('serverId: $serverId, ')
+          ..write('agentId: $agentId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+mixin $AddedMcpToolSettingsTableTableToColumns
+    implements Insertable<AddedMcpToolSettingDto> {
+  String get serverId;
+  String get tool;
+  AddedMcpToolSetting get setting;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['server_id'] = Variable<String>(serverId);
+    map['tool'] = Variable<String>(tool);
+    {
+      map['setting'] = Variable<String>(
+        $AddedMcpToolSettingsTableTable.$convertersetting.toSql(setting),
+      );
+    }
+    return map;
+  }
+}
+
+class $AddedMcpToolSettingsTableTable extends AddedMcpToolSettingsTable
+    with TableInfo<$AddedMcpToolSettingsTableTable, AddedMcpToolSettingDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AddedMcpToolSettingsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<String> serverId = GeneratedColumn<String>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES added_mcp_servers (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _toolMeta = const VerificationMeta('tool');
+  @override
+  late final GeneratedColumn<String> tool = GeneratedColumn<String>(
+    'tool',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AddedMcpToolSetting, String>
+  setting =
+      GeneratedColumn<String>(
+        'setting',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AddedMcpToolSetting>(
+        $AddedMcpToolSettingsTableTable.$convertersetting,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [serverId, tool, setting];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'added_mcp_tool_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AddedMcpToolSettingDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('tool')) {
+      context.handle(
+        _toolMeta,
+        tool.isAcceptableOrUnknown(data['tool']!, _toolMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toolMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {serverId, tool};
+  @override
+  AddedMcpToolSettingDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AddedMcpToolSettingDto(
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_id'],
+      )!,
+      tool: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool'],
+      )!,
+      setting: $AddedMcpToolSettingsTableTable.$convertersetting.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}setting'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $AddedMcpToolSettingsTableTable createAlias(String alias) {
+    return $AddedMcpToolSettingsTableTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<AddedMcpToolSetting, String, String>
+  $convertersetting = const EnumNameConverter<AddedMcpToolSetting>(
+    AddedMcpToolSetting.values,
+  );
+  @override
+  bool get withoutRowId => true;
+}
+
+class AddedMcpToolSettingDto extends DataClass
+    with $AddedMcpToolSettingsTableTableToColumns {
+  @override
+  final String serverId;
+  @override
+  final String tool;
+  @override
+  final AddedMcpToolSetting setting;
+  const AddedMcpToolSettingDto({
+    required this.serverId,
+    required this.tool,
+    required this.setting,
+  });
+  AddedMcpToolSettingsTableCompanion toCompanion(bool nullToAbsent) {
+    return AddedMcpToolSettingsTableCompanion(
+      serverId: Value(serverId),
+      tool: Value(tool),
+      setting: Value(setting),
+    );
+  }
+
+  factory AddedMcpToolSettingDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AddedMcpToolSettingDto(
+      serverId: serializer.fromJson<String>(json['serverId']),
+      tool: serializer.fromJson<String>(json['tool']),
+      setting: $AddedMcpToolSettingsTableTable.$convertersetting.fromJson(
+        serializer.fromJson<String>(json['setting']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'serverId': serializer.toJson<String>(serverId),
+      'tool': serializer.toJson<String>(tool),
+      'setting': serializer.toJson<String>(
+        $AddedMcpToolSettingsTableTable.$convertersetting.toJson(setting),
+      ),
+    };
+  }
+
+  AddedMcpToolSettingDto copyWith({
+    String? serverId,
+    String? tool,
+    AddedMcpToolSetting? setting,
+  }) => AddedMcpToolSettingDto(
+    serverId: serverId ?? this.serverId,
+    tool: tool ?? this.tool,
+    setting: setting ?? this.setting,
+  );
+  AddedMcpToolSettingDto copyWithCompanion(
+    AddedMcpToolSettingsTableCompanion data,
+  ) {
+    return AddedMcpToolSettingDto(
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      tool: data.tool.present ? data.tool.value : this.tool,
+      setting: data.setting.present ? data.setting.value : this.setting,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpToolSettingDto(')
+          ..write('serverId: $serverId, ')
+          ..write('tool: $tool, ')
+          ..write('setting: $setting')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(serverId, tool, setting);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AddedMcpToolSettingDto &&
+          other.serverId == this.serverId &&
+          other.tool == this.tool &&
+          other.setting == this.setting);
+}
+
+class AddedMcpToolSettingsTableCompanion
+    extends UpdateCompanion<AddedMcpToolSettingDto> {
+  final Value<String> serverId;
+  final Value<String> tool;
+  final Value<AddedMcpToolSetting> setting;
+  const AddedMcpToolSettingsTableCompanion({
+    this.serverId = const Value.absent(),
+    this.tool = const Value.absent(),
+    this.setting = const Value.absent(),
+  });
+  AddedMcpToolSettingsTableCompanion.insert({
+    required String serverId,
+    required String tool,
+    required AddedMcpToolSetting setting,
+  }) : serverId = Value(serverId),
+       tool = Value(tool),
+       setting = Value(setting);
+  static Insertable<AddedMcpToolSettingDto> custom({
+    Expression<String>? serverId,
+    Expression<String>? tool,
+    Expression<String>? setting,
+  }) {
+    return RawValuesInsertable({
+      if (serverId != null) 'server_id': serverId,
+      if (tool != null) 'tool': tool,
+      if (setting != null) 'setting': setting,
+    });
+  }
+
+  AddedMcpToolSettingsTableCompanion copyWith({
+    Value<String>? serverId,
+    Value<String>? tool,
+    Value<AddedMcpToolSetting>? setting,
+  }) {
+    return AddedMcpToolSettingsTableCompanion(
+      serverId: serverId ?? this.serverId,
+      tool: tool ?? this.tool,
+      setting: setting ?? this.setting,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (serverId.present) {
+      map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (tool.present) {
+      map['tool'] = Variable<String>(tool.value);
+    }
+    if (setting.present) {
+      map['setting'] = Variable<String>(
+        $AddedMcpToolSettingsTableTable.$convertersetting.toSql(setting.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpToolSettingsTableCompanion(')
+          ..write('serverId: $serverId, ')
+          ..write('tool: $tool, ')
+          ..write('setting: $setting')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -16537,6 +17831,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PersistentSecretsTableTable(this);
   late final $WaitingPromptsTableTable waitingPromptsTable =
       $WaitingPromptsTableTable(this);
+  late final $AddedMcpServersTableTable addedMcpServersTable =
+      $AddedMcpServersTableTable(this);
+  late final $AddedMcpServerAgentsTableTable addedMcpServerAgentsTable =
+      $AddedMcpServerAgentsTableTable(this);
+  late final $AddedMcpToolSettingsTableTable addedMcpToolSettingsTable =
+      $AddedMcpToolSettingsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -16621,6 +17921,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_sesori_agent_worktrees_agent',
     'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
   );
+  late final Index idxAddedMcpServersName = Index(
+    'idx_added_mcp_servers_name',
+    'CREATE UNIQUE INDEX idx_added_mcp_servers_name ON added_mcp_servers (profile_id, name COLLATE NOCASE)',
+  );
+  late final Index idxAddedMcpServerAgentsAgent = Index(
+    'idx_added_mcp_server_agents_agent',
+    'CREATE INDEX idx_added_mcp_server_agents_agent ON added_mcp_server_agents (agent_id)',
+  );
   late final ProjectsDao projectsDao = ProjectsDao(this as AppDatabase);
   late final SessionDao sessionDao = SessionDao(this as AppDatabase);
   late final CatalogHydrationsDao catalogHydrationsDao = CatalogHydrationsDao(
@@ -16657,6 +17965,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sesoriAgentWorktreesTable,
     persistentSecretsTable,
     waitingPromptsTable,
+    addedMcpServersTable,
+    addedMcpServerAgentsTable,
+    addedMcpToolSettingsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -16678,6 +17989,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxSesoriDutiesProfile,
     idxSesoriAgentWorktreesPath,
     idxSesoriAgentWorktreesAgent,
+    idxAddedMcpServersName,
+    idxAddedMcpServerAgentsAgent,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -16873,6 +18186,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('waiting_prompts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_servers', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'added_mcp_servers',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_server_agents', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_agents',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_server_agents', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'added_mcp_servers',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_tool_settings', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -25590,6 +26931,31 @@ final class $$SesoriProfilesTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $AddedMcpServersTableTable,
+    List<AddedMcpServerDto>
+  >
+  _addedMcpServersTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.addedMcpServersTable,
+        aliasName: 'sesori_profiles__id__added_mcp_servers__profile_id',
+      );
+
+  $$AddedMcpServersTableTableProcessedTableManager
+  get addedMcpServersTableRefs {
+    final manager = $$AddedMcpServersTableTableTableManager(
+      $_db,
+      $_db.addedMcpServersTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpServersTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SesoriProfilesTableTableFilterComposer
@@ -25742,6 +27108,31 @@ class $$SesoriProfilesTableTableFilterComposer
           }) => $$SesoriDutiesTableTableFilterComposer(
             $db: $db,
             $table: $db.sesoriDutiesTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> addedMcpServersTableRefs(
+    Expression<bool> Function($$AddedMcpServersTableTableFilterComposer f) f,
+  ) {
+    final $$AddedMcpServersTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -25966,6 +27357,32 @@ class $$SesoriProfilesTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> addedMcpServersTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpServersTableTableAnnotationComposer a) f,
+  ) {
+    final $$AddedMcpServersTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpServersTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServersTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpServersTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SesoriProfilesTableTableTableManager
@@ -25987,6 +27404,7 @@ class $$SesoriProfilesTableTableTableManager
             bool sesoriQuestionPagesTableRefs,
             bool sesoriTodosTableRefs,
             bool sesoriDutiesTableRefs,
+            bool addedMcpServersTableRefs,
           })
         > {
   $$SesoriProfilesTableTableTableManager(
@@ -26057,6 +27475,7 @@ class $$SesoriProfilesTableTableTableManager
                 sesoriQuestionPagesTableRefs = false,
                 sesoriTodosTableRefs = false,
                 sesoriDutiesTableRefs = false,
+                addedMcpServersTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -26066,6 +27485,7 @@ class $$SesoriProfilesTableTableTableManager
                       db.sesoriQuestionPagesTable,
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
+                    if (addedMcpServersTableRefs) db.addedMcpServersTable,
                   ],
                   addJoins:
                       <
@@ -26181,6 +27601,26 @@ class $$SesoriProfilesTableTableTableManager
                           referencedColumn: 'profile_id',
                           typedResults: items,
                         ),
+                      if (addedMcpServersTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriProfileDto,
+                          $SesoriProfilesTableTable,
+                          AddedMcpServerDto,
+                          $AddedMcpServersTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._addedMcpServersTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).addedMcpServersTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'profile_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -26207,6 +27647,7 @@ typedef $$SesoriProfilesTableTableProcessedTableManager =
         bool sesoriQuestionPagesTableRefs,
         bool sesoriTodosTableRefs,
         bool sesoriDutiesTableRefs,
+        bool addedMcpServersTableRefs,
       })
     >;
 typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
@@ -26375,6 +27816,31 @@ final class $$SesoriAgentsTableTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _sesoriAgentWorktreesTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $AddedMcpServerAgentsTableTable,
+    List<AddedMcpServerAgentDto>
+  >
+  _addedMcpServerAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.addedMcpServerAgentsTable,
+        aliasName: 'sesori_agents__id__added_mcp_server_agents__agent_id',
+      );
+
+  $$AddedMcpServerAgentsTableTableProcessedTableManager
+  get addedMcpServerAgentsTableRefs {
+    final manager = $$AddedMcpServerAgentsTableTableTableManager(
+      $_db,
+      $_db.addedMcpServerAgentsTable,
+    ).filter((f) => f.agentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpServerAgentsTableRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -26608,6 +28074,33 @@ class $$SesoriAgentsTableTableFilterComposer
               }) => $$SesoriAgentWorktreesTableTableFilterComposer(
                 $db: $db,
                 $table: $db.sesoriAgentWorktreesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> addedMcpServerAgentsTableRefs(
+    Expression<bool> Function($$AddedMcpServerAgentsTableTableFilterComposer f)
+    f,
+  ) {
+    final $$AddedMcpServerAgentsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpServerAgentsTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServerAgentsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.addedMcpServerAgentsTable,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -26949,6 +28442,33 @@ class $$SesoriAgentsTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> addedMcpServerAgentsTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpServerAgentsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$AddedMcpServerAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpServerAgentsTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServerAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpServerAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SesoriAgentsTableTableTableManager
@@ -26971,6 +28491,7 @@ class $$SesoriAgentsTableTableTableManager
             bool sesoriTodosTableRefs,
             bool sesoriDutiesTableRefs,
             bool sesoriAgentWorktreesTableRefs,
+            bool addedMcpServerAgentsTableRefs,
           })
         > {
   $$SesoriAgentsTableTableTableManager(
@@ -27075,6 +28596,7 @@ class $$SesoriAgentsTableTableTableManager
                 sesoriTodosTableRefs = false,
                 sesoriDutiesTableRefs = false,
                 sesoriAgentWorktreesTableRefs = false,
+                addedMcpServerAgentsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -27085,6 +28607,8 @@ class $$SesoriAgentsTableTableTableManager
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
                     if (sesoriAgentWorktreesTableRefs)
                       db.sesoriAgentWorktreesTable,
+                    if (addedMcpServerAgentsTableRefs)
+                      db.addedMcpServerAgentsTable,
                   ],
                   addJoins:
                       <
@@ -27209,6 +28733,26 @@ class $$SesoriAgentsTableTableTableManager
                           referencedColumn: 'agent_id',
                           typedResults: items,
                         ),
+                      if (addedMcpServerAgentsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriAgentDto,
+                          $SesoriAgentsTableTable,
+                          AddedMcpServerAgentDto,
+                          $AddedMcpServerAgentsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._addedMcpServerAgentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).addedMcpServerAgentsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'agent_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -27236,6 +28780,7 @@ typedef $$SesoriAgentsTableTableProcessedTableManager =
         bool sesoriTodosTableRefs,
         bool sesoriDutiesTableRefs,
         bool sesoriAgentWorktreesTableRefs,
+        bool addedMcpServerAgentsTableRefs,
       })
     >;
 typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
@@ -30559,6 +32104,1369 @@ typedef $$WaitingPromptsTableTableProcessedTableManager =
       WaitingPromptDto,
       PrefetchHooks Function({bool sessionId})
     >;
+typedef $$AddedMcpServersTableTableCreateCompanionBuilder =
+    AddedMcpServersTableCompanion Function({
+      required String id,
+      required String profileId,
+      required String name,
+      required AddedMcpServerKind kind,
+      required String address,
+      required AddedMcpSignInKind signInKind,
+      Value<String?> keyHeader,
+      Value<String?> keyId,
+      required bool allAgents,
+      required AddedMcpServerState state,
+      Value<int?> toolCount,
+      required int createdAt,
+    });
+typedef $$AddedMcpServersTableTableUpdateCompanionBuilder =
+    AddedMcpServersTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<String> name,
+      Value<AddedMcpServerKind> kind,
+      Value<String> address,
+      Value<AddedMcpSignInKind> signInKind,
+      Value<String?> keyHeader,
+      Value<String?> keyId,
+      Value<bool> allAgents,
+      Value<AddedMcpServerState> state,
+      Value<int?> toolCount,
+      Value<int> createdAt,
+    });
+
+final class $$AddedMcpServersTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AddedMcpServersTableTable,
+          AddedMcpServerDto
+        > {
+  $$AddedMcpServersTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('added_mcp_servers__profile_id__sesori_profiles__id');
+
+  $$SesoriProfilesTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$SesoriProfilesTableTableTableManager(
+      $_db,
+      $_db.sesoriProfilesTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $AddedMcpServerAgentsTableTable,
+    List<AddedMcpServerAgentDto>
+  >
+  _addedMcpServerAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.addedMcpServerAgentsTable,
+        aliasName: 'added_mcp_servers__id__added_mcp_server_agents__server_id',
+      );
+
+  $$AddedMcpServerAgentsTableTableProcessedTableManager
+  get addedMcpServerAgentsTableRefs {
+    final manager = $$AddedMcpServerAgentsTableTableTableManager(
+      $_db,
+      $_db.addedMcpServerAgentsTable,
+    ).filter((f) => f.serverId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpServerAgentsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $AddedMcpToolSettingsTableTable,
+    List<AddedMcpToolSettingDto>
+  >
+  _addedMcpToolSettingsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.addedMcpToolSettingsTable,
+        aliasName: 'added_mcp_servers__id__added_mcp_tool_settings__server_id',
+      );
+
+  $$AddedMcpToolSettingsTableTableProcessedTableManager
+  get addedMcpToolSettingsTableRefs {
+    final manager = $$AddedMcpToolSettingsTableTableTableManager(
+      $_db,
+      $_db.addedMcpToolSettingsTable,
+    ).filter((f) => f.serverId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpToolSettingsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$AddedMcpServersTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AddedMcpServersTableTable> {
+  $$AddedMcpServersTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<AddedMcpServerKind, AddedMcpServerKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<AddedMcpSignInKind, AddedMcpSignInKind, String>
+  get signInKind => $composableBuilder(
+    column: $table.signInKind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get keyHeader => $composableBuilder(
+    column: $table.keyHeader,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get keyId => $composableBuilder(
+    column: $table.keyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get allAgents => $composableBuilder(
+    column: $table.allAgents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    AddedMcpServerState,
+    AddedMcpServerState,
+    String
+  >
+  get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get toolCount => $composableBuilder(
+    column: $table.toolCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SesoriProfilesTableTableFilterComposer get profileId {
+    final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.sesoriProfilesTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriProfilesTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriProfilesTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> addedMcpServerAgentsTableRefs(
+    Expression<bool> Function($$AddedMcpServerAgentsTableTableFilterComposer f)
+    f,
+  ) {
+    final $$AddedMcpServerAgentsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpServerAgentsTable,
+          getReferencedColumn: (t) => t.serverId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServerAgentsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.addedMcpServerAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> addedMcpToolSettingsTableRefs(
+    Expression<bool> Function($$AddedMcpToolSettingsTableTableFilterComposer f)
+    f,
+  ) {
+    final $$AddedMcpToolSettingsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpToolSettingsTable,
+          getReferencedColumn: (t) => t.serverId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpToolSettingsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.addedMcpToolSettingsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AddedMcpServersTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AddedMcpServersTableTable> {
+  $$AddedMcpServersTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get signInKind => $composableBuilder(
+    column: $table.signInKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get keyHeader => $composableBuilder(
+    column: $table.keyHeader,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get keyId => $composableBuilder(
+    column: $table.keyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get allAgents => $composableBuilder(
+    column: $table.allAgents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get toolCount => $composableBuilder(
+    column: $table.toolCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SesoriProfilesTableTableOrderingComposer get profileId {
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AddedMcpServersTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AddedMcpServersTableTable> {
+  $$AddedMcpServersTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AddedMcpServerKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AddedMcpSignInKind, String> get signInKind =>
+      $composableBuilder(
+        column: $table.signInKind,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get keyHeader =>
+      $composableBuilder(column: $table.keyHeader, builder: (column) => column);
+
+  GeneratedColumn<String> get keyId =>
+      $composableBuilder(column: $table.keyId, builder: (column) => column);
+
+  GeneratedColumn<bool> get allAgents =>
+      $composableBuilder(column: $table.allAgents, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AddedMcpServerState, String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get toolCount =>
+      $composableBuilder(column: $table.toolCount, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SesoriProfilesTableTableAnnotationComposer get profileId {
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  Expression<T> addedMcpServerAgentsTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpServerAgentsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$AddedMcpServerAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpServerAgentsTable,
+          getReferencedColumn: (t) => t.serverId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServerAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpServerAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> addedMcpToolSettingsTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpToolSettingsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$AddedMcpToolSettingsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.addedMcpToolSettingsTable,
+          getReferencedColumn: (t) => t.serverId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpToolSettingsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpToolSettingsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AddedMcpServersTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AddedMcpServersTableTable,
+          AddedMcpServerDto,
+          $$AddedMcpServersTableTableFilterComposer,
+          $$AddedMcpServersTableTableOrderingComposer,
+          $$AddedMcpServersTableTableAnnotationComposer,
+          $$AddedMcpServersTableTableCreateCompanionBuilder,
+          $$AddedMcpServersTableTableUpdateCompanionBuilder,
+          (AddedMcpServerDto, $$AddedMcpServersTableTableReferences),
+          AddedMcpServerDto,
+          PrefetchHooks Function({
+            bool profileId,
+            bool addedMcpServerAgentsTableRefs,
+            bool addedMcpToolSettingsTableRefs,
+          })
+        > {
+  $$AddedMcpServersTableTableTableManager(
+    _$AppDatabase db,
+    $AddedMcpServersTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AddedMcpServersTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AddedMcpServersTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AddedMcpServersTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<AddedMcpServerKind> kind = const Value.absent(),
+                Value<String> address = const Value.absent(),
+                Value<AddedMcpSignInKind> signInKind = const Value.absent(),
+                Value<String?> keyHeader = const Value.absent(),
+                Value<String?> keyId = const Value.absent(),
+                Value<bool> allAgents = const Value.absent(),
+                Value<AddedMcpServerState> state = const Value.absent(),
+                Value<int?> toolCount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+              }) => AddedMcpServersTableCompanion(
+                id: id,
+                profileId: profileId,
+                name: name,
+                kind: kind,
+                address: address,
+                signInKind: signInKind,
+                keyHeader: keyHeader,
+                keyId: keyId,
+                allAgents: allAgents,
+                state: state,
+                toolCount: toolCount,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String profileId,
+                required String name,
+                required AddedMcpServerKind kind,
+                required String address,
+                required AddedMcpSignInKind signInKind,
+                Value<String?> keyHeader = const Value.absent(),
+                Value<String?> keyId = const Value.absent(),
+                required bool allAgents,
+                required AddedMcpServerState state,
+                Value<int?> toolCount = const Value.absent(),
+                required int createdAt,
+              }) => AddedMcpServersTableCompanion.insert(
+                id: id,
+                profileId: profileId,
+                name: name,
+                kind: kind,
+                address: address,
+                signInKind: signInKind,
+                keyHeader: keyHeader,
+                keyId: keyId,
+                allAgents: allAgents,
+                state: state,
+                toolCount: toolCount,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AddedMcpServersTableTable, AddedMcpServerDto>(
+                    table,
+                  ),
+                  $$AddedMcpServersTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                profileId = false,
+                addedMcpServerAgentsTableRefs = false,
+                addedMcpToolSettingsTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (addedMcpServerAgentsTableRefs)
+                      db.addedMcpServerAgentsTable,
+                    if (addedMcpToolSettingsTableRefs)
+                      db.addedMcpToolSettingsTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (profileId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.profileId,
+                            referencedTable:
+                                $$AddedMcpServersTableTableReferences
+                                    ._profileIdTable(db),
+                            referencedColumn:
+                                $$AddedMcpServersTableTableReferences
+                                    ._profileIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (addedMcpServerAgentsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AddedMcpServerDto,
+                          $AddedMcpServersTableTable,
+                          AddedMcpServerAgentDto,
+                          $AddedMcpServerAgentsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AddedMcpServersTableTableReferences
+                              ._addedMcpServerAgentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AddedMcpServersTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).addedMcpServerAgentsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'server_id',
+                          typedResults: items,
+                        ),
+                      if (addedMcpToolSettingsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AddedMcpServerDto,
+                          $AddedMcpServersTableTable,
+                          AddedMcpToolSettingDto,
+                          $AddedMcpToolSettingsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AddedMcpServersTableTableReferences
+                              ._addedMcpToolSettingsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AddedMcpServersTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).addedMcpToolSettingsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'server_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$AddedMcpServersTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AddedMcpServersTableTable,
+      AddedMcpServerDto,
+      $$AddedMcpServersTableTableFilterComposer,
+      $$AddedMcpServersTableTableOrderingComposer,
+      $$AddedMcpServersTableTableAnnotationComposer,
+      $$AddedMcpServersTableTableCreateCompanionBuilder,
+      $$AddedMcpServersTableTableUpdateCompanionBuilder,
+      (AddedMcpServerDto, $$AddedMcpServersTableTableReferences),
+      AddedMcpServerDto,
+      PrefetchHooks Function({
+        bool profileId,
+        bool addedMcpServerAgentsTableRefs,
+        bool addedMcpToolSettingsTableRefs,
+      })
+    >;
+typedef $$AddedMcpServerAgentsTableTableCreateCompanionBuilder =
+    AddedMcpServerAgentsTableCompanion Function({
+      required String serverId,
+      required String agentId,
+    });
+typedef $$AddedMcpServerAgentsTableTableUpdateCompanionBuilder =
+    AddedMcpServerAgentsTableCompanion Function({
+      Value<String> serverId,
+      Value<String> agentId,
+    });
+
+final class $$AddedMcpServerAgentsTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AddedMcpServerAgentsTableTable,
+          AddedMcpServerAgentDto
+        > {
+  $$AddedMcpServerAgentsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AddedMcpServersTableTable _serverIdTable(_$AppDatabase db) => db
+      .addedMcpServersTable
+      .createAlias('added_mcp_server_agents__server_id__added_mcp_servers__id');
+
+  $$AddedMcpServersTableTableProcessedTableManager get serverId {
+    final $_column = $_itemColumn<String>('server_id')!;
+
+    final manager = $$AddedMcpServersTableTableTableManager(
+      $_db,
+      $_db.addedMcpServersTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_serverIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SesoriAgentsTableTable _agentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('added_mcp_server_agents__agent_id__sesori_agents__id');
+
+  $$SesoriAgentsTableTableProcessedTableManager get agentId {
+    final $_column = $_itemColumn<String>('agent_id')!;
+
+    final manager = $$SesoriAgentsTableTableTableManager(
+      $_db,
+      $_db.sesoriAgentsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_agentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AddedMcpServerAgentsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AddedMcpServerAgentsTableTable> {
+  $$AddedMcpServerAgentsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$AddedMcpServersTableTableFilterComposer get serverId {
+    final $$AddedMcpServersTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.serverId,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableFilterComposer get agentId {
+    final $$SesoriAgentsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpServerAgentsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AddedMcpServerAgentsTableTable> {
+  $$AddedMcpServerAgentsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$AddedMcpServersTableTableOrderingComposer get serverId {
+    final $$AddedMcpServersTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.serverId,
+          referencedTable: $db.addedMcpServersTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServersTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.addedMcpServersTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableOrderingComposer get agentId {
+    final $$SesoriAgentsTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpServerAgentsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AddedMcpServerAgentsTableTable> {
+  $$AddedMcpServerAgentsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$AddedMcpServersTableTableAnnotationComposer get serverId {
+    final $$AddedMcpServersTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.serverId,
+          referencedTable: $db.addedMcpServersTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServersTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpServersTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableAnnotationComposer get agentId {
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.agentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AddedMcpServerAgentsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AddedMcpServerAgentsTableTable,
+          AddedMcpServerAgentDto,
+          $$AddedMcpServerAgentsTableTableFilterComposer,
+          $$AddedMcpServerAgentsTableTableOrderingComposer,
+          $$AddedMcpServerAgentsTableTableAnnotationComposer,
+          $$AddedMcpServerAgentsTableTableCreateCompanionBuilder,
+          $$AddedMcpServerAgentsTableTableUpdateCompanionBuilder,
+          (AddedMcpServerAgentDto, $$AddedMcpServerAgentsTableTableReferences),
+          AddedMcpServerAgentDto,
+          PrefetchHooks Function({bool serverId, bool agentId})
+        > {
+  $$AddedMcpServerAgentsTableTableTableManager(
+    _$AppDatabase db,
+    $AddedMcpServerAgentsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AddedMcpServerAgentsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AddedMcpServerAgentsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AddedMcpServerAgentsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> serverId = const Value.absent(),
+                Value<String> agentId = const Value.absent(),
+              }) => AddedMcpServerAgentsTableCompanion(
+                serverId: serverId,
+                agentId: agentId,
+              ),
+          createCompanionCallback:
+              ({required String serverId, required String agentId}) =>
+                  AddedMcpServerAgentsTableCompanion.insert(
+                    serverId: serverId,
+                    agentId: agentId,
+                  ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AddedMcpServerAgentsTableTable,
+                    AddedMcpServerAgentDto
+                  >(table),
+                  $$AddedMcpServerAgentsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({serverId = false, agentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (serverId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.serverId,
+                        referencedTable:
+                            $$AddedMcpServerAgentsTableTableReferences
+                                ._serverIdTable(db),
+                        referencedColumn:
+                            $$AddedMcpServerAgentsTableTableReferences
+                                ._serverIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+                    if (agentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.agentId,
+                        referencedTable:
+                            $$AddedMcpServerAgentsTableTableReferences
+                                ._agentIdTable(db),
+                        referencedColumn:
+                            $$AddedMcpServerAgentsTableTableReferences
+                                ._agentIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AddedMcpServerAgentsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AddedMcpServerAgentsTableTable,
+      AddedMcpServerAgentDto,
+      $$AddedMcpServerAgentsTableTableFilterComposer,
+      $$AddedMcpServerAgentsTableTableOrderingComposer,
+      $$AddedMcpServerAgentsTableTableAnnotationComposer,
+      $$AddedMcpServerAgentsTableTableCreateCompanionBuilder,
+      $$AddedMcpServerAgentsTableTableUpdateCompanionBuilder,
+      (AddedMcpServerAgentDto, $$AddedMcpServerAgentsTableTableReferences),
+      AddedMcpServerAgentDto,
+      PrefetchHooks Function({bool serverId, bool agentId})
+    >;
+typedef $$AddedMcpToolSettingsTableTableCreateCompanionBuilder =
+    AddedMcpToolSettingsTableCompanion Function({
+      required String serverId,
+      required String tool,
+      required AddedMcpToolSetting setting,
+    });
+typedef $$AddedMcpToolSettingsTableTableUpdateCompanionBuilder =
+    AddedMcpToolSettingsTableCompanion Function({
+      Value<String> serverId,
+      Value<String> tool,
+      Value<AddedMcpToolSetting> setting,
+    });
+
+final class $$AddedMcpToolSettingsTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AddedMcpToolSettingsTableTable,
+          AddedMcpToolSettingDto
+        > {
+  $$AddedMcpToolSettingsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AddedMcpServersTableTable _serverIdTable(_$AppDatabase db) => db
+      .addedMcpServersTable
+      .createAlias('added_mcp_tool_settings__server_id__added_mcp_servers__id');
+
+  $$AddedMcpServersTableTableProcessedTableManager get serverId {
+    final $_column = $_itemColumn<String>('server_id')!;
+
+    final manager = $$AddedMcpServersTableTableTableManager(
+      $_db,
+      $_db.addedMcpServersTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_serverIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AddedMcpToolSettingsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AddedMcpToolSettingsTableTable> {
+  $$AddedMcpToolSettingsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tool => $composableBuilder(
+    column: $table.tool,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    AddedMcpToolSetting,
+    AddedMcpToolSetting,
+    String
+  >
+  get setting => $composableBuilder(
+    column: $table.setting,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  $$AddedMcpServersTableTableFilterComposer get serverId {
+    final $$AddedMcpServersTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.serverId,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpToolSettingsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AddedMcpToolSettingsTableTable> {
+  $$AddedMcpToolSettingsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tool => $composableBuilder(
+    column: $table.tool,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get setting => $composableBuilder(
+    column: $table.setting,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AddedMcpServersTableTableOrderingComposer get serverId {
+    final $$AddedMcpServersTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.serverId,
+          referencedTable: $db.addedMcpServersTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServersTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.addedMcpServersTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AddedMcpToolSettingsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AddedMcpToolSettingsTableTable> {
+  $$AddedMcpToolSettingsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tool =>
+      $composableBuilder(column: $table.tool, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AddedMcpToolSetting, String> get setting =>
+      $composableBuilder(column: $table.setting, builder: (column) => column);
+
+  $$AddedMcpServersTableTableAnnotationComposer get serverId {
+    final $$AddedMcpServersTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.serverId,
+          referencedTable: $db.addedMcpServersTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AddedMcpServersTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.addedMcpServersTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AddedMcpToolSettingsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AddedMcpToolSettingsTableTable,
+          AddedMcpToolSettingDto,
+          $$AddedMcpToolSettingsTableTableFilterComposer,
+          $$AddedMcpToolSettingsTableTableOrderingComposer,
+          $$AddedMcpToolSettingsTableTableAnnotationComposer,
+          $$AddedMcpToolSettingsTableTableCreateCompanionBuilder,
+          $$AddedMcpToolSettingsTableTableUpdateCompanionBuilder,
+          (AddedMcpToolSettingDto, $$AddedMcpToolSettingsTableTableReferences),
+          AddedMcpToolSettingDto,
+          PrefetchHooks Function({bool serverId})
+        > {
+  $$AddedMcpToolSettingsTableTableTableManager(
+    _$AppDatabase db,
+    $AddedMcpToolSettingsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AddedMcpToolSettingsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AddedMcpToolSettingsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AddedMcpToolSettingsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> serverId = const Value.absent(),
+                Value<String> tool = const Value.absent(),
+                Value<AddedMcpToolSetting> setting = const Value.absent(),
+              }) => AddedMcpToolSettingsTableCompanion(
+                serverId: serverId,
+                tool: tool,
+                setting: setting,
+              ),
+          createCompanionCallback:
+              ({
+                required String serverId,
+                required String tool,
+                required AddedMcpToolSetting setting,
+              }) => AddedMcpToolSettingsTableCompanion.insert(
+                serverId: serverId,
+                tool: tool,
+                setting: setting,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AddedMcpToolSettingsTableTable,
+                    AddedMcpToolSettingDto
+                  >(table),
+                  $$AddedMcpToolSettingsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({serverId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (serverId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.serverId,
+                        referencedTable:
+                            $$AddedMcpToolSettingsTableTableReferences
+                                ._serverIdTable(db),
+                        referencedColumn:
+                            $$AddedMcpToolSettingsTableTableReferences
+                                ._serverIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AddedMcpToolSettingsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AddedMcpToolSettingsTableTable,
+      AddedMcpToolSettingDto,
+      $$AddedMcpToolSettingsTableTableFilterComposer,
+      $$AddedMcpToolSettingsTableTableOrderingComposer,
+      $$AddedMcpToolSettingsTableTableAnnotationComposer,
+      $$AddedMcpToolSettingsTableTableCreateCompanionBuilder,
+      $$AddedMcpToolSettingsTableTableUpdateCompanionBuilder,
+      (AddedMcpToolSettingDto, $$AddedMcpToolSettingsTableTableReferences),
+      AddedMcpToolSettingDto,
+      PrefetchHooks Function({bool serverId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -30655,4 +33563,16 @@ class $AppDatabaseManager {
       );
   $$WaitingPromptsTableTableTableManager get waitingPromptsTable =>
       $$WaitingPromptsTableTableTableManager(_db, _db.waitingPromptsTable);
+  $$AddedMcpServersTableTableTableManager get addedMcpServersTable =>
+      $$AddedMcpServersTableTableTableManager(_db, _db.addedMcpServersTable);
+  $$AddedMcpServerAgentsTableTableTableManager get addedMcpServerAgentsTable =>
+      $$AddedMcpServerAgentsTableTableTableManager(
+        _db,
+        _db.addedMcpServerAgentsTable,
+      );
+  $$AddedMcpToolSettingsTableTableTableManager get addedMcpToolSettingsTable =>
+      $$AddedMcpToolSettingsTableTableTableManager(
+        _db,
+        _db.addedMcpToolSettingsTable,
+      );
 }

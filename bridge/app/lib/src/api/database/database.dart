@@ -22,6 +22,9 @@ import "daos/session_dao.dart";
 import "database.steps.dart";
 import "database_error_interceptor.dart";
 import "tables/accepted_prompts_table.dart";
+import "tables/added_mcp_server_agents_table.dart";
+import "tables/added_mcp_servers_table.dart";
+import "tables/added_mcp_tool_settings_table.dart";
 import "tables/agent_pages_table.dart";
 import "tables/catalog_hydrations_table.dart";
 import "tables/deleted_sessions_table.dart";
@@ -81,6 +84,9 @@ part "database.g.dart";
     HarnessAccountsTable,
     PersistentSecretsTable,
     WaitingPromptsTable,
+    AddedMcpServersTable,
+    AddedMcpServerAgentsTable,
+    AddedMcpToolSettingsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -88,7 +94,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 65;
+  int get schemaVersion => 66;
 
   /// Never bind what a user wrote in a migration: if the database closes midway,
   /// the error still quotes the values, and it ends up in logs.
@@ -656,6 +662,13 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from64To65: (m, schema) async {
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.sentParts);
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.refineNote);
+      },
+      from65To66: (m, schema) async {
+        await m.createTable(schema.addedMcpServers);
+        await m.createTable(schema.addedMcpServerAgents);
+        await m.createTable(schema.addedMcpToolSettings);
+        await m.createIndex(schema.idxAddedMcpServersName);
+        await m.createIndex(schema.idxAddedMcpServerAgentsAgent);
       },
     ),
     beforeOpen: (details) async {

@@ -19,6 +19,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/added_mcp_test_support.dart";
 import "../helpers/fake_host_update_check_service.dart";
 import "../helpers/fake_left_behind_processes.dart";
 import "../helpers/fake_process_runner.dart";
@@ -520,6 +521,7 @@ class _LiveAttachmentHarness({
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       persistentSecrets: await loadTestPersistentSecrets(database: database),
+      addedMcpServers: await loadTestAddedMcpServers(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();

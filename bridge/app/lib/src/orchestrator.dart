@@ -18,9 +18,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolGroup, SesoriToolGroupId;
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 
+import "api/added_mcp_client.dart";
 import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
+import "api/database/daos/added_mcp_server_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
 import "api/database/daos/harness_account_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
@@ -102,6 +104,8 @@ import "push/push_notification_content_builder.dart";
 import "push/push_session_state_tracker.dart";
 import "push/scheduled_task_failure_push_listener.dart";
 import "repositories/accepted_prompts_repository.dart";
+import "repositories/added_mcp_connection_repository.dart";
+import "repositories/added_mcp_server_repository.dart";
 import "repositories/agent_approval_repository.dart";
 import "repositories/agent_page_repository.dart";
 import "repositories/agent_repository.dart";
@@ -320,6 +324,7 @@ import "server/host/bridge_pull_request_linked_work_repository_impl.dart";
 import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
 import "server/services/left_behind_process_service.dart";
+import "services/added_mcp_server_service.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
@@ -486,6 +491,7 @@ class Orchestrator({
   required final SesoriProfileRepository _sesoriProfiles,
   required final SesoriAgentRepository _sesoriAgents,
   required final PersistentSecretRepository _persistentSecrets,
+  required final AddedMcpServerRepository _addedMcpServers,
 }) {
   /// How long shutdown waits for the routed requests and Sesori MCP calls in
   /// flight before answering them as failed. A healthy request ends in well
@@ -517,6 +523,26 @@ class Orchestrator({
       dao: PersistentSecretDao(database: database),
     );
   }
+
+  /// The added MCP servers of [database]. Their keys have a secret store scope
+  /// of their own, as each area deletes what it doesn't know. On Windows a
+  /// scope lists by prefix, so neither may continue the other with a colon.
+  static Future<AddedMcpServerRepository> loadAddedMcpServers({
+    required AppDatabase database,
+    required PlatformOs platform,
+    required String dataDirectory,
+    required Clock clock,
+  }) => AddedMcpServerRepository.load(
+    storage: OsSecretStorageApi.forPlatform(
+      platform: platform,
+      scope: addedMcpKeyScope(dataDirectory: dataDirectory),
+    ),
+    dao: AddedMcpServerDao(database: database),
+    clock: clock,
+  );
+
+  @visibleForTesting
+  static String addedMcpKeyScope({required String dataDirectory}) => "${secretScope(dataDirectory: dataDirectory)}-mcp";
 
   /// Creates a new session with a fresh room key and SSE manager.
   OrchestratorComposition create() {
@@ -1806,6 +1832,14 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
+      addedMcpServerService: AddedMcpServerService(
+        servers: _addedMcpServers,
+        connections: AddedMcpConnectionRepository(
+          createClient: AddedMcpClient.new,
+          useLimit: AddedMcpConnectionRepository.defaultUseLimit,
+          idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
+        ),
+      ),
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: secretService.expired, runs: secretRunService),
       secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),
@@ -2035,6 +2069,7 @@ class OrchestratorSession._({
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
   required final McpSignInTodoListener _mcpSignInTodoListener,
+  required final AddedMcpServerService _addedMcpServerService,
   required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
   required final SecretRunAnswerListener _secretRunAnswerListener,
@@ -2701,6 +2736,7 @@ class OrchestratorSession._({
       attempt(_scheduledCommandService.dispose),
       // Kills running secret commands too.
       attempt(_secretRunService.dispose),
+      attempt(_addedMcpServerService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
       attempt(_secretService.dispose),
