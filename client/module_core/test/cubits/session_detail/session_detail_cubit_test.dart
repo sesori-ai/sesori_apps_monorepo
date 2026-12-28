@@ -920,6 +920,21 @@ void main() {
         description: "loaded",
       ).then((state) => state as SessionDetailLoaded);
 
+      test("says so once for each prompt sent, and not for a refused empty one", () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await loaded(cubit);
+        var sent = 0;
+        final subscription = cubit.promptSentStream.listen((_) => sent++);
+        addTearDown(subscription.cancel);
+
+        await cubit.sendMessage(text: " ", command: null, inputMode: ComposerInputMode.typed, attachments: const []);
+        await cubit.sendMessage(text: "go", command: null, inputMode: ComposerInputMode.typed, attachments: const []);
+        await pumpEventQueue();
+
+        expect(sent, 1);
+      });
+
       test("reconciles fast mode from the prompt defaults and sends it with prompts", () async {
         final cubit = buildCubit();
         addTearDown(cubit.close);

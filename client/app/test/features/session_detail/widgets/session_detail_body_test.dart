@@ -326,6 +326,8 @@ void main() {
 
   // Composer pickers force PregoAnchorMenu's flat cue path on every platform,
   // so the menu rows are Material InkWells.
+  late StreamController<void> promptSent;
+
   setUp(() async {
     KeyboardVisibilityTesting.setVisibilityForTesting(false);
     await GetIt.instance.reset();
@@ -338,6 +340,9 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+    promptSent = StreamController<void>.broadcast();
+    addTearDown(promptSent.close);
+    when(() => cubit.promptSentStream).thenAnswer((_) => promptSent.stream);
     when(() => cubit.isRouteVisible).thenReturn(true);
     when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
     when(
@@ -1814,6 +1819,7 @@ void main() {
 
   testWidgets("the bar carries only Prompts and the menu", (tester) async {
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
@@ -3721,6 +3727,7 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => questions.stream);
     when(() => cubit.permissionStream).thenAnswer((_) => permissions.stream);
     when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.isRouteVisible).thenReturn(false);
 
     await tester.pumpWidget(_buildApp(cubit: cubit));
@@ -3747,6 +3754,7 @@ void main() {
     final notices = StreamController<SessionDetailNotice>.broadcast();
     addTearDown(notices.close);
     when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
 
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
@@ -3761,10 +3769,58 @@ void main() {
     );
   });
 
+  testWidgets("sending from history brings the chat back to its latest message", (tester) async {
+    const jumpToLatest = Key("session-detail-jump-to-latest");
+    final sent = StreamController<void>.broadcast();
+    addTearDown(sent.close);
+    when(() => cubit.promptSentStream).thenAnswer((_) => sent.stream);
+    final state = _loadedState(
+      pendingQuestions: const [],
+      pendingPermissions: const [],
+      messages: [
+        for (var index = 0; index < 40; index++)
+          MessageWithParts(
+            info: Message.user(
+              invocation: null,
+              handoff: null,
+              promptId: null,
+              id: "user-$index",
+              sessionID: "session-1",
+              agent: null,
+              time: null,
+            ),
+            parts: [
+              MessagePart.text(
+                id: "user-$index-text",
+                sessionID: "session-1",
+                messageID: "user-$index",
+                text: "Message $index",
+              ),
+            ],
+          ),
+      ],
+    );
+    when(() => cubit.state).thenReturn(state);
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SessionDetailMessageList), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.byKey(jumpToLatest), findsOneWidget);
+
+    sent.add(null);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(jumpToLatest), findsNothing);
+    expect(find.text("Message 39"), findsOneWidget);
+  });
+
   testWidgets("shows privacy-safe authentication guidance from stale option recovery", (tester) async {
     final notices = StreamController<SessionDetailNotice>.broadcast();
     addTearDown(notices.close);
     when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
 
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
@@ -3781,6 +3837,7 @@ void main() {
     final notices = StreamController<SessionDetailNotice>.broadcast();
     addTearDown(notices.close);
     when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
     notices.add(const SessionDetailQueueCancellationFailed());
@@ -7228,6 +7285,7 @@ void main() {
         ).thenAnswer((_) async {
           final current = cubit.state;
           if (current is! SessionDetailLoaded) return;
+          promptSent.add(null);
           states.add(
             current.copyWith(
               localSend: LocalSendPhase.sending(
@@ -7381,6 +7439,7 @@ void main() {
           composerBefore = composerNow;
           pixelsBefore = position.pixels;
           frames++;
+          if (frames > 600) fail("The list never returned to its latest message.");
         }
 
         expect(frames, greaterThan(8), reason: "The glide carried the list most of the way.");

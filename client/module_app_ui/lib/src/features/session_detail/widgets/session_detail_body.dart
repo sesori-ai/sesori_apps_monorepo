@@ -222,6 +222,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   StreamSubscription<SesoriQuestionAsked>? _questionSub;
   StreamSubscription<SesoriPermissionAsked>? _permissionSub;
   StreamSubscription<SessionDetailNotice>? _noticeSub;
+  StreamSubscription<void>? _promptSentSub;
 
   /// The prompt the transcript is on, as it last laid out.
   final _currentPromptId = ValueNotifier<String?>(null);
@@ -284,6 +285,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     });
     _permissionSub = cubit.permissionStream.listen((permission) => mounted ? _showPermissionModal(permission) : null);
     _noticeSub = cubit.noticeStream.listen((notice) => mounted ? _showNotice(notice) : null);
+    _promptSentSub = cubit.promptSentStream.listen((_) => _jumpNotifier.returnToLatest());
     cubit.clearNotifications();
   }
 
@@ -292,6 +294,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     _questionSub?.cancel();
     _permissionSub?.cancel();
     _noticeSub?.cancel();
+    _promptSentSub?.cancel();
     _currentPromptId.dispose();
     _jumpNotifier.dispose();
     _shown.dispose();

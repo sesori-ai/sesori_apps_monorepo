@@ -1069,6 +1069,7 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
     namesCommandInvocations: false,
   );
 
+  final jumpNotifier = TranscriptJumpNotifier();
   final detailStates = StreamController<SessionDetailState>();
   addTearDown(detailStates.close);
   final detailCubit = _MockSessionDetailCubit();
@@ -1106,10 +1107,10 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
       ),
     );
     detailStates.add(latest);
+    jumpNotifier.returnToLatest();
   });
   final currentPromptId = ValueNotifier<String?>(null);
   addTearDown(currentPromptId.dispose);
-  final jumpNotifier = TranscriptJumpNotifier();
 
   await tester.pumpWidget(
     MaterialApp(

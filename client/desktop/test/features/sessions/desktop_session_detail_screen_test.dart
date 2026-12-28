@@ -245,6 +245,7 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     when(cubit.clearNotifications).thenReturn(null);
     when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
     when(
@@ -369,6 +370,7 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+    when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
     when(cubit.clearNotifications).thenReturn(null);
     when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
     ({String projectId, String sessionId, String? sessionTitle, bool readOnly})? openedSession;
@@ -476,6 +478,7 @@ void main() {
       when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
       when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
       when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
+      when(() => cubit.promptSentStream).thenAnswer((_) => const Stream.empty());
       when(cubit.clearNotifications).thenReturn(null);
       when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
       openedParents = [];
