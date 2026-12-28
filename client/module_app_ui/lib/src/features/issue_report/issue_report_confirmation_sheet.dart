@@ -20,10 +20,8 @@ Future<bool> showIssueReportConfirmation({
     builder: (sheetContext) => SingleChildScrollView(
       child: IssueReportConfirmation(
         request: request,
-        // ignore: no_slop_linter/avoid_navigator_of, pops the modal this helper pushed
-        onSend: () => Navigator.of(sheetContext).pop(true),
-        // ignore: no_slop_linter/avoid_navigator_of, pops the modal this helper pushed
-        onBack: () => Navigator.of(sheetContext).pop(false),
+        onSend: () => sheetContext.popModal(true),
+        onBack: () => sheetContext.popModal(false),
       ),
     ),
   );

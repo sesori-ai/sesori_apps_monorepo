@@ -46,8 +46,7 @@ class const _FounderCallSheet({required final FounderCallCopy copy}) extends Sta
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    // ignore: no_slop_linter/avoid_navigator_of, pops the pageless sheet route showFounderCallSheet pushed
-    void close({required bool book}) => Navigator.of(context).pop(book);
+    void close({required bool book}) => context.popModal(book);
     return Material(
       color: prego.colors.bgSurface2,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(PregoRadius.x8l)),

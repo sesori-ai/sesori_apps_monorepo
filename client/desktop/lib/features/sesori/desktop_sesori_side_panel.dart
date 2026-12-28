@@ -164,6 +164,12 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     _inboxNavigator.currentState?.popUntil((route) => route.isFirst);
   }
 
+  /// Opens [route] over the list of the tab whose own navigator [tabNavigator] is.
+  void _pushInTab({required GlobalKey<NavigatorState> tabNavigator, required Route<void> route}) {
+    // ignore: no_slop_linter/avoid_raw_go_router, a tab's page lives in the panel, which has no address
+    tabNavigator.currentState?.push(route);
+  }
+
   Widget _page({required DesktopSidePanelTab tab}) {
     final content = widget.content;
     return switch (tab) {
@@ -179,8 +185,10 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
                 color: context.prego.colors.bgSurface1,
                 child: SesoriInboxView(
                   onOpenPage: widget.onOpenPage,
-                  onOpenTodo: ({required todo}) =>
-                      _inboxNavigator.currentState?.push(_todoRoute(todo: todo, knownClosed: false)),
+                  onOpenTodo: ({required todo}) => _pushInTab(
+                    tabNavigator: _inboxNavigator,
+                    route: _todoRoute(todo: todo, knownClosed: false),
+                  ),
                   // The tab strip names the tab and counts what waits in it.
                   showsHeading: false,
                 ),
@@ -199,11 +207,16 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
           return [
             MaterialPageRoute<void>(
               builder: (_) => SesoriAgentsPage(
-                onOpenAgent: ({required agent}) =>
-                    _agentsNavigator.currentState?.push(_agentRoute(agentId: agent.id, name: agent.name)),
+                onOpenAgent: ({required agent}) => _pushInTab(
+                  tabNavigator: _agentsNavigator,
+                  route: _agentRoute(agentId: agent.id, name: agent.name),
+                ),
                 onOpenSesori: widget.onOpenSesori,
-                onOpenSesoriWork: () => _agentsNavigator.currentState?.push(
-                  MaterialPageRoute<void>(builder: (_) => SesoriWorkView(createCubit: content.createSesoriWorkCubit)),
+                onOpenSesoriWork: () => _pushInTab(
+                  tabNavigator: _agentsNavigator,
+                  route: MaterialPageRoute<void>(
+                    builder: (_) => SesoriWorkView(createCubit: content.createSesoriWorkCubit),
+                  ),
                 ),
               ),
             ),

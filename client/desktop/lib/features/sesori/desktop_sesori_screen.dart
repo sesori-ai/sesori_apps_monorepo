@@ -731,11 +731,11 @@ class _SesoriChatState() extends State<_SesoriChat> {
       _panel.currentState?.openAgent(agentId: agentId, agentName: agentName);
       return;
     }
-    final navigator = Navigator.of(context);
     // The route sits above Sesori's cubits, so its pull request cards get
     // this one handed on.
     final pullRequests = context.read<SesoriPullRequestsCubit>();
-    navigator.push(
+    // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, a transient page over the chat, which stays open under it
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
         // The page runs under the title line, whose controls stay on top.
         builder: (_) => DesktopTitleLineInset.clearPregoBar(

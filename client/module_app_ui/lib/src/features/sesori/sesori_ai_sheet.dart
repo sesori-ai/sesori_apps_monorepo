@@ -199,8 +199,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
   /// harness the switch button commits, so the sheet stays.
   void _closeFromModels() {
     if (context.read<SesoriAiCubit>().state.onOther) return;
-    // ignore: no_slop_linter/avoid_navigator_of, pops the sheet showSesoriAiSheet pushed
-    Navigator.of(context).pop();
+    context.popModal();
   }
 
   Future<void> _pickAccount({required HarnessAccountSummary? account}) async {

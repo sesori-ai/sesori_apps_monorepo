@@ -34,8 +34,7 @@ Future<void> showIssueReportEditor({
     create: (_) => IssueReportCubit(service: createService(), origin: origin),
     child: IssueReportEditorView(
       chrome: SettingsPageInModal(),
-      // ignore: no_slop_linter/avoid_navigator_of, pops the modal showIssueReportEditor pushed
-      onDone: () => Navigator.of(modalContext).pop(),
+      onDone: () => modalContext.popModal(),
     ),
   ),
 );

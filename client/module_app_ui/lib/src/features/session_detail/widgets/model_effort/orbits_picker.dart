@@ -32,11 +32,13 @@ Future<void> showOrbitsPicker({
   required ValueChanged<bool> onFastModeChanged,
   required ComposerAccountEntry? account,
 }) {
+  // ignore: no_slop_linter/avoid_navigator_of, the picker covers the whole window from its own route
   final navigator = Navigator.of(context, rootNavigator: true);
   final overlayBox = navigator.context.findRenderObject();
   final localAnchor = overlayBox is RenderBox
       ? Rect.fromPoints(overlayBox.globalToLocal(anchorRect.topLeft), overlayBox.globalToLocal(anchorRect.bottomRight))
       : anchorRect;
+  // ignore: no_slop_linter/avoid_raw_go_router, the picker is a transient route without an address
   return navigator.push(
     _OrbitsPickerRoute(
       reducedMotion: context.isReducedMotion,
@@ -321,7 +323,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
   void _close() {
     if (_done) return;
     _done = true;
-    Navigator.of(context).pop();
+    context.popModal();
   }
 
   Future<void> _toggleFastMode() async {

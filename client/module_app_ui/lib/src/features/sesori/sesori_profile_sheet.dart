@@ -75,7 +75,7 @@ class const _ProfileSheet({
                       : ExcludeSemantics(child: _WaitingBadge(count: profile.openCount)),
                   onTap: () {
                     final cubit = context.read<ProfileSwitcherCubit>();
-                    Navigator.of(context).pop();
+                    context.popModal();
                     if (profile.id != openProfileId) unawaited(cubit.select(profileId: profile.id));
                   },
                 ),
@@ -91,7 +91,7 @@ class const _ProfileSheet({
                     return;
                   }
                   final closed = ModalRoute.of(context)?.completed ?? Future<void>.value();
-                  Navigator.of(context).pop();
+                  context.popModal();
                   unawaited(closed.then((_) => onNewProfile()));
                 },
               ),

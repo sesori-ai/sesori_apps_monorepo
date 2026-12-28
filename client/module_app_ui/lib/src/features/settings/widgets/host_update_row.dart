@@ -259,7 +259,7 @@ class const _RestartableSheetBody({required final String version, required final
             hierarchy: PregoButtonsSolidHierarchy.primary,
             size: PregoButtonsSolidSize.xl,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => context.popModal(true),
           ),
           PregoButtonsSolid(
             key: const Key("host_restart_cancel"),
@@ -267,7 +267,7 @@ class const _RestartableSheetBody({required final String version, required final
             hierarchy: PregoButtonsSolidHierarchy.tertiary,
             size: PregoButtonsSolidSize.xl,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => context.popModal(false),
           ),
         ],
       ),

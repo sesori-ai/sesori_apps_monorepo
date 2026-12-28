@@ -134,7 +134,7 @@ class const _BridgeRestartSteps({required final String version, required final S
             hierarchy: PregoButtonsSolidHierarchy.primary,
             size: PregoButtonsSolidSize.xl,
             fullWidth: true,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => context.popModal(),
           ),
         ],
       ),
