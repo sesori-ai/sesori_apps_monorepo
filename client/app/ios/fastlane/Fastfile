@@ -463,6 +463,12 @@ platform :ios do
       raise unless e.message.include?("BuildWatcher exceeded")
 
       UI.user_error!("App Store Connect didn't list the build: check the processing email for an ITMS error")
+    rescue FastlaneCore::Interface::FastlaneError => e
+      # The notes are written last, on a build that is already uploaded and listed.
+      # Apple gives the Developer role only read access there, so it may refuse them.
+      raise unless e.message.start_with?("Could not set changelog:")
+
+      UI.important("The build is on TestFlight without test notes. #{e.message}")
     end
 
     # Write build info for CI summary
