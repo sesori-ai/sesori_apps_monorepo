@@ -2157,6 +2157,16 @@ void main() {
           },
         ),
       );
+      mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "item/started",
+          params: {
+            "threadId": threadId,
+            "startedAtMs": 1794729600000,
+            "item": {"type": "agentMessage", "id": "i-partial", "text": ""},
+          },
+        ),
+      );
       delta(thread: threadId, itemId: "i-partial", text: "1. Apples ");
       // A transport drop: the app-server keeps the turn and the plugin reconnects.
       mapper.resetLiveItemTimes();
@@ -2169,12 +2179,16 @@ void main() {
 
       final events = mapper.mapStoppedTurn(threadId: threadId, params: completed);
 
-      expect(events, hasLength(2));
-      final snapshot = (events[0] as BridgeSseMessagePartUpdated).part;
+      expect(events, hasLength(3));
+      // The message goes along with its own time, which survives the drop.
+      final reply = (events[0] as BridgeSseMessageUpdated).info;
+      expect(reply.id, "i-partial");
+      expect(reply.time, const PluginMessageTime(created: 1794729600000, completed: null));
+      final snapshot = (events[1] as BridgeSseMessagePartUpdated).part;
       expect(snapshot.id, "i-partial-text");
       expect(snapshot.messageID, "i-partial");
       expect(snapshot, isA<PluginMessagePartText>().having((part) => part.text, "text", "1. Apples are crisp."));
-      final stopped = (events[1] as BridgeSseMessageUpdated).info;
+      final stopped = (events[2] as BridgeSseMessageUpdated).info;
       expect(
         stopped,
         isA<PluginMessageError>()

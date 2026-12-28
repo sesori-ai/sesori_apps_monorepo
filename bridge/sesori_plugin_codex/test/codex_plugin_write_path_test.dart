@@ -1712,7 +1712,10 @@ void main() {
               .having((part) => part.text, "text", "The first paragraph"),
         ],
       );
-      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+      // The reply's own message only: a Stopped row belongs to a user's Stop.
+      expect(events.whereType<BridgeSseMessageUpdated>().map((event) => event.info), [
+        isA<PluginMessageAssistant>().having((message) => message.id, "id", "i-partial"),
+      ]);
     });
 
     test(
@@ -1810,7 +1813,12 @@ void main() {
               },
         );
         expect(snapshot, isNonNegative);
-        expect(snapshot, lessThan(events.indexWhere((event) => event is BridgeSseMessageUpdated)));
+        expect(
+          snapshot,
+          lessThan(
+            events.indexWhere((event) => event is BridgeSseMessageUpdated && event.info is PluginMessageError),
+          ),
+        );
         expect((await accountPlugin.getSessionStatuses())["t-account"], isNot(const PluginSessionStatus.busy()));
         expect(accountPlugin.currentWorkState, PluginWorkState.idle);
       },
@@ -3119,7 +3127,9 @@ void main() {
           .single;
       expect(live.id, "u-stopped");
       expect(live.kind, PluginErrorKind.stopped);
-      final stoppedIndex = emittedEvents.indexWhere((event) => event is BridgeSseMessageUpdated);
+      final stoppedIndex = emittedEvents.indexWhere(
+        (event) => event is BridgeSseMessageUpdated && event.info is PluginMessageError,
+      );
       expect(emittedEvents.indexWhere((event) => event is BridgeSseSessionIdle), greaterThan(stoppedIndex));
       // The streamed reply gets its final snapshot before the stopped row.
       final snapshotIndex = emittedEvents.indexWhere(

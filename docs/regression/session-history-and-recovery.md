@@ -659,8 +659,8 @@ reconnect or restart.
   (Codex) or hands it over only once interrupted (Oh My Pi, Claude Code). The bridge takes
   messages and their parts from the plugins until the shutdown's interrupts end;
   nothing else those turns end with, error rows included, reaches the stopping
-  bridge. After `kill -9`
-  the text streamed since the last stored part can be missing.
+  bridge. A chat opened mid-reply keeps the text too, above the stopped row.
+  After `kill -9` the text streamed since the last stored part can be missing.
 - A prompt the bridge captured no reply for before it stopped shows once after
   a re-import, also when the harness finished its turn on its own (Hermes runs
   turns on its shared gateway). It takes the first replayed user message after
