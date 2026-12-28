@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -184,6 +186,52 @@ void main() {
     test("an action a newer bridge added reads as unknown", () {
       final json = todo.toJson()..["approval"] = {"type": "deploy", "target": "prod"};
       expect(SesoriInboxTodo.fromJson(json).kind, const SesoriApprovalUnknown());
+    });
+
+    test("a server to add or change round-trips, and a kind of connection a newer bridge added reads as unknown", () {
+      const setup = SesoriInboxApproval.mcpServerSetup(
+        serverName: "Posts",
+        connection: McpServerSetupConnection.web(address: "https://new.example/mcp", signIn: AddedMcpServerSignIn.key),
+        replaces: McpServerSetupReplaced(
+          serverId: "server-1",
+          connection: McpServerSetupConnection.web(
+            address: "https://old.example/mcp",
+            signIn: AddedMcpServerSignIn.none,
+          ),
+        ),
+        access: McpServerSetupAccess.chosenAgents(
+          agents: [McpServerSetupAgent(id: "agent-1", name: "Ana")],
+        ),
+        purpose: null,
+        why: "It moved.",
+      );
+      final json = jsonDecode(jsonEncode(setup)) as Map<String, dynamic>;
+      expect(SesoriInboxApproval.fromJson(json), setup);
+
+      final program = SesoriInboxApproval.fromJson({
+        ...json,
+        "connection": {"type": "program", "command": "x"},
+      });
+      expect((program as SesoriApprovalMcpServerSetup).connection, isA<McpServerSetupConnectionUnknown>());
+    });
+
+    test("an older app answers without a note or a key, and a key is never printed", () {
+      final old = AnswerApprovalRequest.fromJson({"todoId": "todo-1", "decision": "approve"});
+      expect((old.note, old.key), (null, null));
+      const answer = AnswerApprovalRequest(
+        todoId: "todo-1",
+        decision: SesoriApprovalDecision.approve,
+        note: null,
+        key: "sk-FAKE",
+      );
+      expect("$answer", isNot(contains("sk-FAKE")));
+      expect(
+        TodoSettleResult.fromJson(
+          jsonDecode(jsonEncode(const TodoSettleResult.tryFailed(problem: AddedMcpServerProblem.keyRefused)))
+              as Map<String, dynamic>,
+        ),
+        const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyRefused),
+      );
     });
 
     test("a decision a newer app added reads as unknown", () {
