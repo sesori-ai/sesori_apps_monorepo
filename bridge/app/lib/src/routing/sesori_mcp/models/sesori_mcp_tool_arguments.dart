@@ -636,6 +636,23 @@ sealed class CallAddedToolArguments with _$CallAddedToolArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class RequestAddedServerArguments with _$RequestAddedServerArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String name,
+    required String address,
+    @JsonKey(name: "sign_in") required String signIn,
+    @JsonKey(name: "all_agents") required bool? allAgents,
+    @JsonKey(name: "agent_ids") required List<String>? agentIds,
+    required String? purpose,
+    required String why,
+    @JsonKey(name: "change_address") required bool? changeAddress,
+  }) = _RequestAddedServerArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$RequestAddedServerArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class UpdateAddedServerArguments with _$UpdateAddedServerArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({

@@ -103,13 +103,13 @@ class const PageAnswerTextBuilder() {
 
   /// [text] quoted on one line with Markdown syntax escaped, for a summary,
   /// which renders as Markdown.
-  String markdownQuoted({required String text}) {
-    final inline = text
-        .replaceAll(RegExp(r"\s+"), " ")
-        .trim()
-        .replaceAllMapped(RegExp(r"[\\`*_\[\]<>~|#!]"), (match) => "\\${match[0]}");
-    return "“$inline”";
-  }
+  String markdownQuoted({required String text}) => "“${markdownEscaped(text: text)}”";
+
+  /// [text] on one line with Markdown syntax escaped.
+  String markdownEscaped({required String text}) => text
+      .replaceAll(RegExp(r"\s+"), " ")
+      .trim()
+      .replaceAllMapped(RegExp(r"[\\`*_\[\]<>~|#!]"), (match) => "\\${match[0]}");
 
   /// For an answered [question], its question text and what each chosen
   /// option means, when the page has them. A secret answer adds no value.

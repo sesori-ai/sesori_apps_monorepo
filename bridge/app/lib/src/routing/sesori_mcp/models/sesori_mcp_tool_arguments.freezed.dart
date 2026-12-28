@@ -2586,6 +2586,69 @@ String toString() {
 
 
 /// @nodoc
+mixin _$RequestAddedServerArguments {
+
+ String get name; String get address;@JsonKey(name: "sign_in") String get signIn;@JsonKey(name: "all_agents") bool? get allAgents;@JsonKey(name: "agent_ids") List<String>? get agentIds; String? get purpose; String get why;@JsonKey(name: "change_address") bool? get changeAddress;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as RequestAddedServerArguments;
+  return 'RequestAddedServerArguments(name: ${_this.name}, address: ${_this.address}, signIn: ${_this.signIn}, allAgents: ${_this.allAgents}, agentIds: ${_this.agentIds}, purpose: ${_this.purpose}, why: ${_this.why}, changeAddress: ${_this.changeAddress})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _RequestAddedServerArguments implements RequestAddedServerArguments {
+  const _RequestAddedServerArguments({required this.name, required this.address, @JsonKey(name: "sign_in") required this.signIn, @JsonKey(name: "all_agents") required this.allAgents, @JsonKey(name: "agent_ids") required  List<String>? agentIds, required this.purpose, required this.why, @JsonKey(name: "change_address") required this.changeAddress}): _agentIds = agentIds;
+  factory _RequestAddedServerArguments.fromJson(Map<String, dynamic> json) => _$RequestAddedServerArgumentsFromJson(json);
+
+@override final  String name;
+@override final  String address;
+@override@JsonKey(name: "sign_in") final  String signIn;
+@override@JsonKey(name: "all_agents") final  bool? allAgents;
+ final  List<String>? _agentIds;
+@override@JsonKey(name: "agent_ids") List<String>? get agentIds {
+  final value = _agentIds;
+  if (value == null) return null;
+  if (_agentIds is EqualUnmodifiableListView) return _agentIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+@override final  String? purpose;
+@override final  String why;
+@override@JsonKey(name: "change_address") final  bool? changeAddress;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'RequestAddedServerArguments(name: $name, address: $address, signIn: $signIn, allAgents: $allAgents, agentIds: $agentIds, purpose: $purpose, why: $why, changeAddress: $changeAddress)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$UpdateAddedServerArguments {
 
  String get server;@JsonKey(name: "all_agents") bool? get allAgents;@JsonKey(name: "give_to") List<String>? get giveTo;@JsonKey(name: "take_from") List<String>? get takeFrom; String? get purpose;

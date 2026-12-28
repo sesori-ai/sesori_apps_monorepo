@@ -801,6 +801,27 @@ class InboxService({
     return null;
   }
 
+  /// The approval To-do [todoId]; null when there is no such one.
+  Future<Todo?> approval({required String todoId}) async {
+    final todo = await _todos.find(id: todoId);
+    return todo?.kind is TodoApproval ? todo : null;
+  }
+
+  /// Settles the open MCP server setup To-do [todoId] with [outcome], which
+  /// its profile's orchestrator then hears with the other inbox answers. Null
+  /// when it settled before. It writes only the database, so it may run in a
+  /// transaction that rolls back: once that commits, call [setupSettled].
+  Future<Todo?> settleSetup({required String todoId, required TodoOutcome outcome}) =>
+      _todos.settle(id: todoId, outcome: outcome);
+
+  /// Tells everyone concerned that [settleSetup] settled [todo].
+  Future<void> setupSettled({required Todo todo}) async {
+    Log.i("Setup request ${todo.id} was answered");
+    await _emitCounts(profileId: todo.profileId);
+    await _resolveTodoLinks(todo: todo);
+    unawaited(deliverAnswers(profileId: todo.profileId));
+  }
+
   /// Withdraws the open approval To-do [todoId] for [reason], when what it
   /// asks about is gone. Does nothing once it settled. Returns whether it
   /// withdrew it: the database's guarded write decides between a withdrawal

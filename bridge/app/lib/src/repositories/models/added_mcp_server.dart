@@ -34,7 +34,8 @@ final class const AddedMcpServer({
 /// Whether a profile takes [name] and [other] for the same server's. Only A to
 /// Z ignore case, as in the database's NOCASE: it takes "É" and "é" for two
 /// names.
-bool isSameAddedMcpServerName({required String name, required String other}) => _folded(name: name) == _folded(name: other);
+bool isSameAddedMcpServerName({required String name, required String other}) =>
+    _folded(name: name) == _folded(name: other);
 
 String _folded({required String name}) =>
     name.replaceAllMapped(RegExp("[A-Z]"), (match) => "${match[0]}".toLowerCase());

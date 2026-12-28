@@ -23,7 +23,7 @@ class AddedMcpServerService({
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
 }) {
-  static const int _maxNameLength = 60;
+  static const int maxNameLength = 60;
   static final RegExp _controlCharacter = RegExp(r"[\x00-\x1f\x7f]");
   static final RegExp _headerName = RegExp(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$");
   static final RegExp _headerValue = RegExp(r"^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$");
@@ -45,9 +45,38 @@ class AddedMcpServerService({
   /// number of tools changed.
   Stream<void> get changes => _changes.stream;
 
+  /// The valid form of [name] and [address] for a new server in [profileId],
+  /// without trying it. Throws [AddedMcpRefusedException] when a server like
+  /// this could not be added whatever its key.
+  Future<({String name, Uri address})> checkNew({
+    required String profileId,
+    required String name,
+    required String address,
+    required bool needsKey,
+    required AddedMcpAccess access,
+  }) async {
+    final validName = _validName(name: name);
+    final uri = checkAddress(address: address, needsKey: needsKey);
+    await _servers.checkStorable(id: null, profileId: profileId, name: validName, signIn: null, access: access);
+    return (name: validName, address: uri);
+  }
+
+  /// The valid form of [address], without trying it. Throws
+  /// [AddedMcpRefusedException].
+  Uri checkAddress({required String address, required bool needsKey}) {
+    if (needsKey && !_servers.canKeepKeys) {
+      throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.noSecretStore);
+    }
+    return _validAddress(address: address);
+  }
+
   /// Tries the server and stores it only when that worked. [cancelAdd] with
   /// the same [attemptId] stops it, which throws [AddedMcpProblemKind.closed].
   /// Then tells the profile's orchestrator and each agent chosen by name.
+  ///
+  /// [claimRequest] settles the setup request it answers, in the transaction
+  /// that stores the server: when it throws, nothing is stored. The
+  /// orchestrator then hears the request's outcome instead.
   Future<AddedMcpServer> add({
     required String attemptId,
     required String profileId,
@@ -55,6 +84,8 @@ class AddedMcpServerService({
     required String address,
     required AddedMcpNewSignIn signIn,
     required AddedMcpAccess access,
+    required String? purpose,
+    required Future<void> Function()? claimRequest,
   }) async {
     final cancelled = _adds[attemptId] = Completer<Never>()..future.ignore();
     final String validName;
@@ -82,9 +113,11 @@ class AddedMcpServerService({
       signIn: signIn,
       access: access,
       toolCount: tools.length,
+      purpose: purpose,
+      onStore: claimRequest,
     );
     _notifyChanged();
-    unawaited(_tellAdded(server: added));
+    unawaited(_tellAdded(server: added, tellOrchestrator: claimRequest == null));
     return added;
   }
 
@@ -99,24 +132,26 @@ class AddedMcpServerService({
         ),
       );
 
-  /// Changes the server [id]. A null [signIn] keeps the present one. A key is
+  /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
+  /// present one, and [claimRequest] is as for [add]. A key is
   /// never sent to a changed address, so a new one is needed then. A new
   /// address or sign-in is tried first and stored only when that worked.
   Future<AddedMcpServer> change({
     required String id,
-    required String name,
+    required String? name,
     required String address,
     required AddedMcpNewSignIn? signIn,
-    required AddedMcpAccess access,
+    required AddedMcpAccess? access,
+    required Future<void> Function()? claimRequest,
   }) async {
-    final validName = _validName(name: name);
+    final validName = name == null ? null : _validName(name: name);
     final uri = _validAddress(address: address);
     if (signIn != null) _checkSignIn(signIn: signIn);
     final current = await _serverById(id: id);
     await _servers.checkStorable(
       id: id,
       profileId: current.profileId,
-      name: validName,
+      name: validName ?? current.name,
       signIn: signIn,
       access: access,
     );
@@ -136,6 +171,7 @@ class AddedMcpServerService({
       signIn: signIn,
       access: access,
       toolCount: toolCount,
+      onStore: claimRequest,
     );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
     _notifyChanged();
@@ -259,10 +295,10 @@ class AddedMcpServerService({
   }
 
   /// Agents of a server for all aren't woken: they read it in their brief.
-  Future<void> _tellAdded({required AddedMcpServer server}) => _tellUsable(
+  Future<void> _tellAdded({required AddedMcpServer server, required bool tellOrchestrator}) => _tellUsable(
     server: server,
     isTold: (member) => switch ((member.role, server.access)) {
-      (SesoriAgentRole.orchestrator, _) => true,
+      (SesoriAgentRole.orchestrator, _) => tellOrchestrator,
       (SesoriAgentRole.agent, AddedMcpAllAgents()) => false,
       (SesoriAgentRole.agent, AddedMcpChosenAgents(:final agentIds)) => agentIds.contains(member.id),
     },
@@ -353,7 +389,7 @@ class AddedMcpServerService({
 
   static String _validName({required String name}) {
     final trimmed = name.trim();
-    if (trimmed.isEmpty || trimmed.length > _maxNameLength || trimmed.contains(_controlCharacter)) {
+    if (trimmed.isEmpty || trimmed.length > maxNameLength || trimmed.contains(_controlCharacter)) {
       throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.invalidName);
     }
     return trimmed;
