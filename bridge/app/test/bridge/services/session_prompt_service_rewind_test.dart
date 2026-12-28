@@ -287,6 +287,30 @@ void main() {
       expect(mutations.rewound.single.removedMessageIds, ["u1", "a1", "u2", "a2"]);
     });
 
+    test("names the edit's prompt on the new session's first message only", () async {
+      Message echo({required String id}) => Message.user(
+        invocation: null,
+        id: id,
+        sessionID: "s1",
+        agent: null,
+        time: null,
+        promptId: null,
+        handoff: null,
+      );
+      String? stampedPromptId({required String id}) =>
+          switch (sessionRepository.stampLiveMessage(message: echo(id: id))) {
+            MessageUser(:final promptId) => promptId,
+            final other => fail("not a user message: $other"),
+          };
+      expect(stampedPromptId(id: "u0"), isNull);
+
+      await rewind(messageId: "u1");
+
+      expect(stampedPromptId(id: "new-u1"), "edit-1");
+      expect(stampedPromptId(id: "new-u1"), "edit-1", reason: "later updates of the message keep it");
+      expect(stampedPromptId(id: "new-u2"), isNull);
+    });
+
     test("removes the old sub-agent rows and their history", () async {
       await insertChild();
       await history.service.captureMessage(

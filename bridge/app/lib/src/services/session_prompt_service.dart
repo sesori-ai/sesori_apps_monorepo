@@ -701,6 +701,7 @@ class SessionPromptService({
         removedMessageIds: removedMessageIds,
         edit: () => _replaceHarnessSession(
           sessionId: sessionId,
+          promptId: promptId,
           parts: parts,
           variant: variant,
           fastMode: fastMode,
@@ -768,6 +769,7 @@ class SessionPromptService({
   /// with the old one.
   Future<void> _replaceHarnessSession({
     required String sessionId,
+    required String promptId,
     required List<PromptPart> parts,
     required SessionVariant? variant,
     required bool fastMode,
@@ -777,6 +779,7 @@ class SessionPromptService({
     final userParts = await _deliverableParts(sessionId: sessionId, parts: parts);
     final removedSessionIds = await _sessionRepository.replaceBackendSession(
       sessionId: sessionId,
+      promptId: promptId,
       parts: [
         ...await _worktreeContextParts(sessionId: sessionId),
         ...userParts,

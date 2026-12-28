@@ -1120,6 +1120,7 @@ class FakeSessionRepository({
   @override
   Future<List<String>> replaceBackendSession({
     required String sessionId,
+    required String promptId,
     required List<DeliverablePromptPart> parts,
     required String? userVisibleText,
     required SessionVariant? variant,

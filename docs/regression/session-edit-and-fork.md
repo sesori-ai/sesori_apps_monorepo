@@ -199,6 +199,9 @@ Sessions a v1.16 app forked show their origin:
   running app-server echoes it at once, and Claude Code shows a new session's
   first prompt as soon as it is written, without waiting the seconds a new
   CLI process takes to echo it.
+  A harness names no prompt on a new session's first message, so the bridge
+  adds the edit's prompt id to it. The client then swaps its sending row for
+  the message: the transcript never keeps a second copy marked as sending.
 - The old harness session is deleted the way a session delete does it: it and
   its sub-agent sessions are tombstoned in that same transaction, so catalog
   import and startup cleanup never bring them back, and their sub-agent rows
