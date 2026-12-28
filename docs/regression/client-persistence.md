@@ -52,6 +52,14 @@ desktop do not resolve it. No coding plugin participates.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
+- Sent messages the bridge has not accepted are one plaintext string preference
+  (`queued_messages_v1`) under the same rules: per session, each message's prompt
+  id, words, command, picks, attachment count, and when it was sent and first
+  left the app. That last time is stored before the request leaves; when the
+  write fails the message still goes out and its record is removed, so a restart
+  never treats it as unsent. The bridge accepting or listing it, Remove, taking
+  it back into the composer, Stop, the session's deletion while connected and
+  signing out remove it. New Session submissions are not stored.
 - The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
   owned by the core relay capability) that survives logout. Auth enrolls its
   public key with the refresh token before the first signature of each login;
@@ -178,12 +186,14 @@ channel mocks and old-format package evidence do not establish the L3/L4 matrix.
   Keystore keys, or an iOS restore losing the usable database/master pairing.
 - Unsent text is gone after the app is closed and reopened, shows in another
   chat, comes back after it was sent, survives sign-out, or appears in a log.
+- A message sent while offline is gone after the app is closed and reopened, goes
+  out twice, or goes out by itself after it may already have reached the bridge.
 
 ## Known Limitations
 
-- A session deleted while the app is closed leaves its unsent text on the device
-  until sign-out; no screen shows it. iOS device backups include it, as they do
-  every stored preference.
+- A session deleted while the app is closed leaves its unsent text and waiting
+  messages on the device until sign-out; no screen shows them. iOS device
+  backups include them, as they do every stored preference.
 - Ambiguous stores from unpublished #1779 builds (no marker, surviving legacy
   values and fresh destination credentials) are not repaired. They cannot be
   distinguished from an interrupted ordinary import; no compatibility/safety

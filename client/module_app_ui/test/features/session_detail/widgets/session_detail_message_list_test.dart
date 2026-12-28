@@ -3345,6 +3345,37 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets("a restored message that can't go out again offers only Remove and counts its lost files", (
+    tester,
+  ) async {
+    for (final canRetry in [true, false]) {
+      final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          key: harnessKey,
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: [_textSubmission(promptId: "prm_restored", text: "first")],
+        ),
+      );
+      await tester.pumpAndSettle();
+      harnessKey.harness.beginSending();
+      await tester.pump();
+      harnessKey.harness.failSendingWith(
+        failure: PromptSendFailure.notFound(canRetry: canRetry, missingAttachmentCount: canRetry ? 0 : 2),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextButton, "Retry"), canRetry ? findsOneWidget : findsNothing);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+      expect(
+        find.textContaining(AppLocalizationsEn().sessionDetailQueuedAttachmentCount(2)),
+        canRetry ? findsNothing : findsOneWidget,
+      );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
     tester,
   ) async {

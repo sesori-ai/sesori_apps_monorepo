@@ -4252,6 +4252,7 @@ void main() {
         ),
       );
       await _awaitQueuedMessages(cubit, isEmpty);
+      await pumpEventQueue();
 
       verify(
         () => mockSourceRepository.sendMessage(
@@ -4445,6 +4446,7 @@ void main() {
 
       allowFirstSendToComplete.complete();
       await _awaitQueuedMessages(cubit, isEmpty);
+      await pumpEventQueue();
 
       expect(sentTexts, equals(["first", "second"]));
       expect((cubit.state as SessionDetailLoaded).queuedMessages, isEmpty);
@@ -4516,6 +4518,7 @@ void main() {
 
       allowFirstSendToComplete.complete();
       await _awaitQueuedMessages(cubit, isEmpty);
+      await pumpEventQueue();
 
       verify(
         () => mockSourceRepository.sendMessage(

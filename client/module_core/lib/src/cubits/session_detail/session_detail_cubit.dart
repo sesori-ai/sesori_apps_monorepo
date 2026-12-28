@@ -169,6 +169,14 @@ class SessionDetailCubit(
   final SessionRepository _sessionRepository = promptDispatcher;
   ComposerDraft _composerDraft = _composerDraftRepository.readForSession(sessionId: _sessionId);
   final PromptSendQueue _promptQueue = PromptSendQueue();
+
+  /// The queue's submissions the device stores, so that closing the app does
+  /// not lose them; see [_forgetSettledSubmissions].
+  final Set<String> _storedPromptIds = {};
+
+  /// Whether a load could say which prompts from before the app closed the
+  /// chat and the bridge queue have.
+  bool _canConfirmRestored = false;
   final Set<String> _cancellingBridgePromptIds = {};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
 
@@ -371,6 +379,7 @@ class SessionDetailCubit(
       }
       _emitQueueUpdate();
     }
+    _restoreQueue();
     _streamingBuffer = StreamingTextBuffer(onFlush: _emitStreamingSnapshot);
     // Seed the connection state so the BehaviorSubject's immediate replay isn't
     // treated as a reconnect transition.
@@ -448,6 +457,7 @@ class SessionDetailCubit(
   /// and whether it is Sesori's own chat.
   @override
   void emit(SessionDetailState next) {
+    _forgetSettledSubmissions();
     if (next case SessionDetailLoaded(:final namesCommandInvocations)) {
       _namesCommandInvocations = namesCommandInvocations;
     }
@@ -1674,7 +1684,7 @@ class SessionDetailCubit(
           // The getter wraps its list anew on each read; `==` compares the list
           // behind the wrappers, so it holds until the queue is replaced.
           final bridgeQueuedPrompts = latest.bridgeQueuedPrompts == current.bridgeQueuedPrompts
-              ? snapshot.bridgeQueuedPrompts
+              ? snapshot.bridgeQueuedPrompts ?? const <QueuedSessionPrompt>[]
               : latest.bridgeQueuedPrompts;
           _reconcileStagedWithSnapshot(
             snapshot: snapshot,
@@ -3089,6 +3099,10 @@ class SessionDetailCubit(
           );
     _promptQueue.enqueue(submission);
     _promptSentStream.add(null);
+    _storedPromptIds.add(promptId);
+    unawaited(
+      _composerDraftRepository.addQueued(sessionId: _sessionId, submission: submission, queuedAt: _clock()),
+    );
     _emitQueueUpdate(switch (current) {
       // A prompt authored here is no more the first message's replacement
       // than one the launch sent, so it must not release the launch bubble.
@@ -3104,6 +3118,40 @@ class SessionDetailCubit(
     if (_isConnected && current is SessionDetailLoaded) await _drainQueuedMessages();
   }
 
+  /// Queues what this chat still owed when the app closed. What never left
+  /// the app sends like any waiting message; the rest waits until a load can
+  /// say whether the bridge has it.
+  void _restoreQueue() {
+    final restored = _composerDraftRepository.readQueued(sessionId: _sessionId);
+    if (restored.isEmpty) return;
+    final now = _clock();
+    for (final message in restored) {
+      _storedPromptIds.add(message.submission.promptId);
+      if (message.sendsByItself(now: now)) {
+        _promptQueue.enqueue(message.submission);
+      } else {
+        _promptQueue.enqueueUnconfirmed(
+          submission: message.submission,
+          failure: PromptSendFailure.notFound(
+            canRetry: message.canRetry(now: now),
+            missingAttachmentCount: message.missingAttachmentCount,
+          ),
+        );
+      }
+    }
+    _emitQueueUpdate();
+  }
+
+  /// Drops from the device every submission that left the queue, however it
+  /// did: accepted, listed by the bridge, removed or returned to the composer.
+  void _forgetSettledSubmissions() {
+    if (_storedPromptIds.isEmpty) return;
+    final settled = _storedPromptIds.difference(_promptQueue.owedPromptIds);
+    if (settled.isEmpty) return;
+    _storedPromptIds.removeAll(settled);
+    unawaited(_composerDraftRepository.removeQueued(sessionId: _sessionId, promptIds: settled));
+  }
+
   /// Also before the first load, where the launch-seeded composer queues.
   void cancelQueuedMessage(int index) {
     final removed = _promptQueue.cancel(index);
@@ -3116,7 +3164,8 @@ class SessionDetailCubit(
 
   /// Syncs queued prompt items into the cubit state.
   void _emitQueueUpdate([SessionDetailState? known]) {
-    if (isClosed) return;
+    // A send can settle after this screen closed.
+    if (isClosed) return _forgetSettledSubmissions();
     switch (known ?? state) {
       case final SessionDetailLoaded current:
         final queue = _queueView(bridgePrompts: current.bridgeQueuedPrompts);
@@ -3185,7 +3234,7 @@ class SessionDetailCubit(
         // cannot render, and releasing the local copy on it would blank the
         // row until its first part arrives (same gate as the live path).
         owned.add(promptId);
-        if (!message.hasRenderableUserContent) continue;
+        if (!message.hasRenderableUserContent && !_promptQueue.isUnconfirmed(promptId: promptId)) continue;
         _settlePrompt(promptId: promptId);
       }
     }
@@ -3194,6 +3243,10 @@ class SessionDetailCubit(
     // no longer owns it — settle it instead of showing a ghost bubble
     // forever. Prompts parked after the fetch began are untouched.
     _promptQueue.settleAwaitingAbsent(ownedPromptIds: owned, parkedAtOrBeforeEpoch: parkEpochAtFetch);
+    // A failed queue read, or a store behind its harness, may miss a prompt
+    // the bridge has.
+    if (snapshot.bridgeQueuedPrompts != null && !snapshot.awaitingHarnessSync) _canConfirmRestored = true;
+    if (_canConfirmRestored) _promptQueue.holdUnconfirmedHead();
   }
 
   /// Staged sends not yet owned by the bridge. A staged copy whose id the
@@ -3247,6 +3300,7 @@ class SessionDetailCubit(
     final current = state;
     if (current is! SessionDetailLoaded) return;
     if (!_isConnected) return;
+    if (_canConfirmRestored && _promptQueue.holdUnconfirmedHead()) return _emitQueueUpdate(current);
     if (_refuseWhenInteractionBlocked(action: "drain the prompt queue")) return;
     if (_refuseWhenArchived(action: "drain the prompt queue")) return;
 
@@ -3274,6 +3328,11 @@ class SessionDetailCubit(
     // did not take it, it goes where the stop put the rest instead of staying
     // for a retry.
     bool sendingAtStop() => _ownSendSendingAtStop == submission.promptId;
+    await _composerDraftRepository.markSending(
+      sessionId: _sessionId,
+      submission: submission,
+      sentAt: _clock(),
+    );
     try {
       final result = await _sessionRepository.sendMessage(
         sessionId: _sessionId,
@@ -4803,9 +4862,10 @@ class SessionDetailCubit(
     // The load replaces the loading state, keeping what was sent or staged
     // meanwhile: the launch bubble with its follow-up ids, and the command.
     final loading = state;
+    final bridgeQueuedPrompts = snapshot.bridgeQueuedPrompts ?? const <QueuedSessionPrompt>[];
     _reconcileStagedWithSnapshot(
       snapshot: snapshot,
-      bridgeQueuedPrompts: snapshot.bridgeQueuedPrompts,
+      bridgeQueuedPrompts: bridgeQueuedPrompts,
       parkEpochAtFetch: parkEpochAtFetch,
     );
     final derived = _deriveSnapshot(snapshot);
@@ -4827,7 +4887,7 @@ class SessionDetailCubit(
     );
 
     final initialSessionStatus = _snapshotSessionStatus(snapshot: snapshot);
-    final queue = _queueView(bridgePrompts: snapshot.bridgeQueuedPrompts);
+    final queue = _queueView(bridgePrompts: bridgeQueuedPrompts);
 
     _transcriptGeneration++;
     return SessionDetailLoaded(
@@ -4842,7 +4902,7 @@ class SessionDetailCubit(
       pendingQuestions: _mapPendingQuestions(snapshot.pendingQuestions),
       pendingPermissions: _mapPendingPermissions(snapshot.pendingPermissions),
       editsAutoAccepted: snapshot.editsAutoAccepted,
-      bridgeQueuedPrompts: snapshot.bridgeQueuedPrompts,
+      bridgeQueuedPrompts: bridgeQueuedPrompts,
       removingBridgePromptIds: {..._cancellingBridgePromptIds},
       bridgePromptAttachments: queue.bridgePromptAttachments,
       sessionTitle: snapshot.canonicalSessionTitle,

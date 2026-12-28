@@ -18,6 +18,7 @@ void main() {
     when(() => connectionService.events).thenAnswer((_) => events.stream);
     final repository = ComposerDraftRepository(
       storage: ComposerDraftStorage(persister: persister),
+      queuedMessages: QueuedMessageStorage(persister: persister),
       authSession: authSession,
       connectionService: connectionService,
     );
@@ -149,7 +150,90 @@ void main() {
     expect(sink.lines.last, contains("SQLite code 13"));
     expect(sink.lines.join("\n"), isNot(contains("secret")));
   });
+
+  group("sent messages waiting for the computer", () {
+    final sentAt = DateTime(2026, 12, 28);
+
+    test("come back in order with what they were sent with", () async {
+      const command = QueuedSessionSubmission.command(
+        promptId: "prompt-2",
+        text: "main",
+        command: "review",
+        commandSource: CommandSource.skill,
+        agent: "reviewer",
+        agentModel: AgentModel(providerID: "openai", modelID: "gpt", variant: "high"),
+        fastMode: true,
+      );
+      final repository = await launch(persister: persister);
+      await repository.addQueued(sessionId: "session", submission: _spoken, queuedAt: sentAt);
+      await repository.addQueued(sessionId: "session", submission: command, queuedAt: sentAt);
+      await repository.markSending(sessionId: "session", submission: _spoken, sentAt: sentAt);
+
+      final restored = (await launch(persister: persister)).readQueued(sessionId: "session");
+      expect([for (final message in restored) _fields(message.submission)], [_fields(_spoken), _fields(command)]);
+      expect([for (final message in restored) message.firstSentAt], [sentAt, null]);
+    });
+
+    test("go with sign-out, and with their deleted chat", () async {
+      final repository = await launch(persister: persister);
+      await repository.addQueued(sessionId: "session", submission: _spoken, queuedAt: sentAt);
+      await repository.addQueued(sessionId: "other", submission: _spoken, queuedAt: sentAt);
+
+      events.add(
+        SseEvent(
+          data: SesoriSseEvent.sessionDeleted(info: testSession(id: "session")),
+          directory: null,
+        ),
+      );
+      await pumpEventQueue();
+      final relaunched = await launch(persister: persister);
+      expect(relaunched.readQueued(sessionId: "session"), isEmpty);
+      expect(relaunched.readQueued(sessionId: "other"), hasLength(1));
+
+      authSession.emit(const AuthState.unauthenticated());
+      await pumpEventQueue();
+      expect(relaunched.readQueued(sessionId: "other"), isEmpty);
+      expect(persister.strings, isEmpty);
+    });
+
+    test("never reach a log when they can't be read or written", () async {
+      final sink = _RecordingSink();
+      setLogSink(sink: sink);
+      addTearDown(() => setLogSink(sink: const StdoutLogSink()));
+      persister.strings["queued_messages_v1"] = "{secret words";
+      expect((await launch(persister: persister)).readQueued(sessionId: "session"), isEmpty);
+
+      final failing = await launch(persister: _FailingPersister());
+      await failing.addQueued(sessionId: "session", submission: _spoken, queuedAt: sentAt);
+
+      expect(sink.lines, hasLength(2));
+      expect(sink.lines.last, contains("SQLite code 13"));
+      expect(sink.lines.join("\n"), isNot(contains("secret")));
+    });
+  });
 }
+
+/// Everything a submission is sent with, as submissions compare by identity.
+List<Object?> _fields(QueuedSessionSubmission submission) => [
+  submission.promptId,
+  submission.text,
+  submission.inputMode,
+  submission.command,
+  submission.commandSource,
+  submission.agent,
+  submission.agentModel,
+  submission.fastMode,
+];
+
+const _spoken = QueuedSessionSubmission.text(
+  promptId: "prompt-1",
+  text: "secret words",
+  inputMode: ComposerInputMode.voiceAssisted,
+  attachments: [],
+  agent: null,
+  agentModel: null,
+  fastMode: false,
+);
 
 class _SlowPersister() extends InMemoryStringPersister {
   final Completer<void> firstWrite = Completer<void>();

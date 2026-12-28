@@ -20,6 +20,11 @@ class PromptSendQueue() {
   /// or removes it.
   LocalSendFailed? _failed;
 
+  /// Pending submissions from before the app closed that may have been sent or
+  /// need the user, by prompt id, each with the failure to hold it with once
+  /// [holdUnconfirmedHead] finds it at the head. They hold back later ones.
+  final Map<String, PromptSendFailure> _unconfirmed = {};
+
   /// Retained bridge previews may hold at most one maximum-size submission
   /// across the whole session. Older previews fall back to attachment counts.
   static const maxBridgePreviewBytes = maxComposerPromptAttachmentBytes;
@@ -86,11 +91,42 @@ class PromptSendQueue() {
   /// Add a submission to the end of the queue.
   void enqueue(QueuedSessionSubmission submission) => _items.addLast(submission);
 
+  /// Adds a submission from before the app closed that must not send by
+  /// itself; see [holdUnconfirmedHead].
+  void enqueueUnconfirmed({required QueuedSessionSubmission submission, required PromptSendFailure failure}) {
+    _unconfirmed[submission.promptId] = failure;
+    _items.addLast(submission);
+  }
+
+  /// Whether [promptId] waits for [holdUnconfirmedHead].
+  bool isUnconfirmed({required String promptId}) => _unconfirmed.containsKey(promptId);
+
+  /// Moves a head added by [enqueueUnconfirmed] into the failed slot, once the
+  /// chat and the bridge queue turned out not to have it. Returns whether it
+  /// did.
+  bool holdUnconfirmedHead() {
+    final head = _items.firstOrNull;
+    if (_active != null || _failed != null || head == null) return false;
+    final failure = _unconfirmed.remove(head.promptId);
+    if (failure == null) return false;
+    _failed = LocalSendFailed(submission: _items.removeFirst(), failure: failure);
+    return true;
+  }
+
+  /// The submissions still owed to the bridge: pending, failed, or sending and
+  /// not settled by it meanwhile.
+  Set<String> get owedPromptIds => {
+    for (final item in _items) item.promptId,
+    ?_failed?.submission.promptId,
+    if (!isActiveSettledElsewhere) ?_active?.promptId,
+  };
+
   /// Moves the first pending submission into the active slot.
   QueuedSessionSubmission? beginSend() {
     if (_active != null || _failed != null || _items.isEmpty) {
       return null;
     }
+    if (isUnconfirmed(promptId: _items.first.promptId)) return null;
     return _active = _items.removeFirst();
   }
 

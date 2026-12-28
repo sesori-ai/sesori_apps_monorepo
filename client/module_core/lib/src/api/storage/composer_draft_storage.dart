@@ -55,7 +55,7 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
       if (value == null) return;
       _drafts.addAll(StoredComposerDrafts.fromJson(jsonDecodeMap(value)).drafts);
     } on Object catch (error, stackTrace) {
-      loge("Failed to read the unsent drafts: ${_describe(error: error)}", null, stackTrace);
+      loge("Failed to read the unsent drafts: ${describeStorageError(error: error)}", null, stackTrace);
     }
   }
 
@@ -98,14 +98,15 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
           );
         }
       } on Object catch (error, stackTrace) {
-        loge("Failed to store the unsent drafts: ${_describe(error: error)}", null, stackTrace);
+        loge("Failed to store the unsent drafts: ${describeStorageError(error: error)}", null, stackTrace);
       }
     }
     _writing = false;
   }
+}
 
-  String _describe({required Object error}) {
-    final code = RegExp(r"SqliteException\((\d+)\)").firstMatch(error.toString())?.group(1);
-    return "${error.runtimeType.toString()}, SQLite code ${code ?? "none"}";
-  }
+/// [error] without its message, which can quote the user's words.
+String describeStorageError({required Object error}) {
+  final code = RegExp(r"SqliteException\((\d+)\)").firstMatch(error.toString())?.group(1);
+  return "${error.runtimeType.toString()}, SQLite code ${code ?? "none"}";
 }

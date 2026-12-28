@@ -125,6 +125,33 @@ QueuedSessionSubmission _imageSubmission({required String promptId, required Lis
     );
 
 void main() {
+  test("an unconfirmed message holds back later ones until it fails and is retried", () {
+    const failure = PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0);
+    const later = QueuedSessionSubmission.text(
+      promptId: "prompt-2",
+      attachments: [],
+      text: "second",
+      inputMode: ComposerInputMode.typed,
+      agent: null,
+      agentModel: null,
+      fastMode: false,
+    );
+    final queue = PromptSendQueue()
+      ..enqueueUnconfirmed(submission: _first, failure: failure)
+      ..enqueue(later);
+    expect(queue.items, [_first, later]);
+    expect(queue.owedPromptIds, {"prompt-1", "prompt-2"});
+    expect(queue.beginSend(), isNull);
+
+    expect(queue.holdUnconfirmedHead(), isTrue);
+    expect(queue.failed?.failure, failure);
+    expect(queue.owedPromptIds, {"prompt-1", "prompt-2"});
+    expect(queue.beginSend(), isNull);
+
+    queue.retryFailedSend(resend: (failed) => failed.submission);
+    expect(queue.beginSend(), _first);
+  });
+
   group("PromptSendQueue", () {
     late PromptSendQueue queue;
 

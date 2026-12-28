@@ -1869,7 +1869,14 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
             displayText: submission.displayText,
             isCommand: submission.isCommand,
             shape: widget.promptTurnShapes.ofPrompt(promptId: submission.promptId),
-            attachmentCount: submission.attachments.length,
+            attachmentCount: switch ((transientSubmission.stage, widget.localSend)) {
+              (
+                _TransientStage.failed,
+                LocalSendFailed(failure: NotFoundPromptSend(:final missingAttachmentCount)),
+              ) =>
+                missingAttachmentCount,
+              _ => submission.attachments.length,
+            },
             localAttachments: submission.attachments,
             presentation: switch (transientSubmission.stage) {
               _TransientStage.sending => QueuedMessageBubblePresentation.sending(
@@ -1898,6 +1905,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 onRetry: switch (widget.localSend) {
                   // The composer can't pick another command for it.
                   LocalSendFailed(failure: PickUnavailablePromptSend(pick: PromptPick.command)) => null,
+                  LocalSendFailed(failure: NotFoundPromptSend(canRetry: false)) => null,
                   LocalSendIdle() || LocalSendSending() || LocalSendFailed() => widget.onRetryFailedSend,
                 },
                 onRemove: widget.onRemoveFailedSend,

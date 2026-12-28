@@ -69,6 +69,8 @@ import 'package:sesori_dart_core/src/api/storage/notification_preferences_device
     as _i407;
 import 'package:sesori_dart_core/src/api/storage/product_analytics_preference_storage.dart'
     as _i197;
+import 'package:sesori_dart_core/src/api/storage/queued_message_storage.dart'
+    as _i979;
 import 'package:sesori_dart_core/src/api/storage/session_launch_storage.dart'
     as _i384;
 import 'package:sesori_dart_core/src/api/view_declaration_api.dart' as _i37;
@@ -548,6 +550,11 @@ extension GetItInjectableX on _i174.GetIt {
         persister: gh<_i903.PersisterRepository>(),
       ),
     );
+    gh.lazySingleton<_i979.QueuedMessageStorage>(
+      () => _i979.QueuedMessageStorage(
+        persister: gh<_i903.PersisterRepository>(),
+      ),
+    );
     gh.lazySingleton<_i267.TargetBridgeStorage>(
       () =>
           _i267.TargetBridgeStorage(persister: gh<_i903.PersisterRepository>()),
@@ -747,14 +754,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i572.BridgeRestartTracker(gh<_i369.ConnectionService>()),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i198.ComposerDraftRepository>(
-      () => _i198.ComposerDraftRepository(
-        storage: gh<_i64.ComposerDraftStorage>(),
-        authSession: gh<_i442.AuthSession>(),
-        connectionService: gh<_i369.ConnectionService>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
@@ -879,6 +878,15 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i230.DesktopUpdateOfferRepository(
         api: gh<_i222.DesktopUpdateOfferApi>(),
       ),
+    );
+    gh.lazySingleton<_i198.ComposerDraftRepository>(
+      () => _i198.ComposerDraftRepository(
+        storage: gh<_i64.ComposerDraftStorage>(),
+        queuedMessages: gh<_i979.QueuedMessageStorage>(),
+        authSession: gh<_i442.AuthSession>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),

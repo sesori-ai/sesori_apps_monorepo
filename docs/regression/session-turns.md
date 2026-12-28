@@ -259,6 +259,19 @@ defaults and queued client sends coherent.
   ([session edit and fork](session-edit-and-fork.md)). Editing the first
   message moves the same session onto a new harness session; clients see one
   continuous session.
+- Messages the bridge has not accepted survive closing the app, in order, with
+  their prompt id and picks ([client persistence](client-persistence.md)). One
+  that never left the app and is at most a day old shows as waiting and goes out
+  by itself once the chat loaded. Any other (failed, on its way when the app
+  closed, or older) shows as waiting and holds back later ones until a loaded
+  snapshot could tell: found by prompt id in the transcript or the bridge's
+  queue it is dropped, otherwise it shows "Couldn’t send" with Retry and Remove
+  and is never resent by itself. A snapshot whose queue read failed, or whose
+  store is behind its harness, can't tell. Thirty days after its first send
+  Retry is gone, as the bridge then forgets the prompt id. Attachments are not
+  stored: a message that had some shows "Couldn’t send" with their count and
+  only Remove. Only the loaded page is searched; Retry of an older message the
+  bridge did accept runs nothing twice.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
   Retry and Remove; later local sends wait behind it. When the harness refused
@@ -268,8 +281,8 @@ defaults and queued client sends coherent.
   [could not be ended](plugin-setup-and-lifecycle.md)), the reason fades in with the failure as a second line under
   "Couldn’t send", the prompt row easing its height; a long reason stops at
   four lines and tapping it shows the rest. Other failures, and older bridges'
-  plain-text answers, show no reason. The failed state and its reason live only
-  in this surface's memory, so a reload drops both, as before. Retry resends the same
+  plain-text answers, show no reason. The reason lives only
+  in this surface's memory. Retry resends the same
   prompt id, so the bridge's dedup never runs it twice. A stale-options
   rejection refreshes the options, then compares the refused prompt with them.
   What it was sent with counts as the user's pick, also when it was only the
