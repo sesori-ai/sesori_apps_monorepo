@@ -44,7 +44,10 @@ class AddedMcpServerDao({required AppDatabase database})
   Future<AddedMcpServerDto?> getServer({required String id}) =>
       (select(addedMcpServersTable)..where((row) => row.id.equals(id))).getSingleOrNull();
 
-  Future<List<AddedMcpServerDto>> listServers() => select(addedMcpServersTable).get();
+  /// The secret store ids of every server's key.
+  Future<Set<String>> keyIds() async => {
+    for (final row in await select(addedMcpServersTable).get()) ?row.keyId,
+  };
 
   /// The servers of [profileId], oldest first.
   Future<List<AddedMcpServerDto>> listByProfile({required String profileId}) =>
@@ -92,9 +95,4 @@ class AddedMcpServerDao({required AppDatabase database})
       addedMcpToolSettingsTable,
     )..where((row) => row.serverId.equals(serverId) & row.tool.equals(tool))).go();
   }
-
-  /// Fires after any server row was deleted, also by the cascade of its
-  /// profile.
-  Stream<void> get deletions =>
-      db.tableUpdates(TableUpdateQuery.onTable(addedMcpServersTable, limitUpdateKind: UpdateKind.delete));
 }

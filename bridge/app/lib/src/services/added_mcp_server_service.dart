@@ -1,5 +1,3 @@
-import "dart:async";
-
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../models/added_mcp_call.dart";
@@ -16,10 +14,6 @@ class AddedMcpServerService({
   required final AddedMcpServerRepository _servers,
   required final AddedMcpConnectionRepository _connections,
 }) {
-  this {
-    _removals = _servers.removals.listen((id) => unawaited(_connections.close(serverId: id)));
-  }
-
   static const int _maxNameLength = 60;
   static final RegExp _controlCharacter = RegExp(r"[\x00-\x1f\x7f]");
   static final RegExp _headerName = RegExp(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$");
@@ -30,8 +24,6 @@ class AddedMcpServerService({
     r"^(accept|connection|content-.*|expect|host|last-event-id|mcp-.*|transfer-encoding)$",
     caseSensitive: false,
   );
-
-  late final StreamSubscription<String> _removals;
 
   /// Tries the server and stores it only when that worked.
   Future<AddedMcpServer> add({
@@ -111,10 +103,8 @@ class AddedMcpServerService({
         _connections.callTool(server: server, signInHeaders: headers, tool: tool, arguments: arguments),
   );
 
-  Future<void> dispose() async {
-    await _removals.cancel();
-    await _connections.dispose();
-  }
+  /// Closes every connection. Later uses fail.
+  Future<void> dispose() => _connections.dispose();
 
   Future<T> _use<T>({
     required String id,
