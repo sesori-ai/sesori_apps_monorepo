@@ -433,11 +433,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
                 PregoGroupedRow(
                   iconDot: null,
                   key: Key("sesori-agent-duty-${duty.id}"),
-                  icon: switch (_runOf(duty: duty)) {
-                    _DutyRun.repeats || _DutyRun.script => TablerRegular.repeat,
-                    _DutyRun.once => TablerRegular.alarm,
-                    _DutyRun.unknown => TablerRegular.calendar,
-                  },
+                  icon: sesoriDutyIcon(cadence: duty.cadence),
                   title: Text(duty.name),
                   subtitle: SesoriDutySubtitle(
                     text: [

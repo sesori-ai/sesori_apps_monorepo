@@ -64,6 +64,7 @@ SesoriCalendarDuty _duty({
   required SesoriDutyCadence cadence,
   required String? label,
   List<String> projects = const [],
+  bool enabled = true,
 }) => SesoriCalendarDuty(
   id: id,
   name: "Duty $id",
@@ -72,7 +73,7 @@ SesoriCalendarDuty _duty({
   ownerAgentId: "seo",
   cadence: cadence,
   itemName: id,
-  enabled: true,
+  enabled: enabled,
   nextDueAt: null,
 );
 
@@ -1564,6 +1565,7 @@ void main() {
           ),
         ],
         checks: [_uptime],
+        off: const [],
         agentNames: const {"seo": "SEO"},
         owner: null,
       ),
@@ -1580,6 +1582,53 @@ void main() {
     expect(find.text("Website"), findsNothing);
   });
 
+  testWidgets("Calendar lists duties that are off below Checks, and says so", (tester) async {
+    final cubit = _MockCalendarCubit();
+    final cleanup = _duty(
+      id: "cleanup",
+      cadence: const SesoriDutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 11, minute: 0)),
+        timeZone: "UTC",
+      ),
+      label: null,
+      enabled: false,
+    );
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: const [],
+        checks: [_uptime],
+        off: [cleanup],
+        agentNames: const {"seo": "SEO"},
+        owner: null,
+      ),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const Key("sesori-calendar-off-cleanup"));
+    expect(
+      find.descendant(of: row, matching: find.textContaining(RegExp(r"^SEO · Every day at .* · off$"))),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.text("Off")).dy,
+      greaterThan(tester.getBottomLeft(find.byKey(const Key("sesori-calendar-check-uptime"))).dy),
+    );
+
+    // Only a duty that is off: the page is not empty.
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(days: const [], checks: const [], off: [cleanup], agentNames: const {}, owner: null),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriCalendarView(key: UniqueKey(), createCubit: () => cubit),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(find.text("Nothing is planned for the next two weeks."), findsNothing);
+  });
+
   testWidgets("Calendar offers All, Sesori and a chip per agent, Sesori chosen at first, and filters by owner", (
     tester,
   ) async {
@@ -1588,6 +1637,7 @@ void main() {
       CalendarState.loaded(
         days: const [],
         checks: [_uptime],
+        off: const [],
         agentNames: const {"seo": "SEO", "billing": "Billing"},
         owner: const CalendarOwner.sesori(),
       ),
@@ -1624,7 +1674,13 @@ void main() {
   testWidgets("a Calendar chip answers a tap 21 pt above or below its centre", (tester) async {
     final cubit = _MockCalendarCubit();
     when(() => cubit.state).thenReturn(
-      CalendarState.loaded(days: const [], checks: [_uptime], agentNames: const {"seo": "SEO"}, owner: null),
+      CalendarState.loaded(
+        days: const [],
+        checks: [_uptime],
+        off: const [],
+        agentNames: const {"seo": "SEO"},
+        owner: null,
+      ),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
     await tester.pumpAndSettle();
@@ -1639,7 +1695,7 @@ void main() {
   testWidgets("Calendar shows no owner chips while every duty is Sesori's", (tester) async {
     final cubit = _MockCalendarCubit();
     when(() => cubit.state).thenReturn(
-      CalendarState.loaded(days: const [], checks: [_uptime], agentNames: const {}, owner: null),
+      CalendarState.loaded(days: const [], checks: [_uptime], off: const [], agentNames: const {}, owner: null),
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
     await tester.pumpAndSettle();
@@ -1660,6 +1716,7 @@ void main() {
       CalendarState.loaded(
         days: const [],
         checks: [long],
+        off: const [],
         agentNames: const {"seo": "SEO"},
         owner: null,
       ),
@@ -1677,6 +1734,7 @@ void main() {
       CalendarState.loaded(
         days: const [],
         checks: [_uptime],
+        off: const [],
         agentNames: const {"seo": "SEO"},
         owner: const CalendarOwner.agent(agentId: "seo"),
       ),
@@ -1703,6 +1761,7 @@ void main() {
           ),
         ],
         checks: [_uptime],
+        off: const [],
         agentNames: const {"seo": "SEO", "billing": "Billing"},
         owner: null,
       ),
@@ -1775,6 +1834,7 @@ void main() {
       CalendarState.loaded(
         days: const [],
         checks: [_uptime],
+        off: const [],
         agentNames: const {"seo": "SEO"},
         owner: null,
       ),

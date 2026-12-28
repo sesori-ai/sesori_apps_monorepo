@@ -21,6 +21,10 @@ sealed class CalendarState with _$CalendarState {
     /// reports something, so they have no times to list.
     required List<SesoriCalendarDuty> checks,
 
+    /// The duties that are off, of any cadence; none of them is in [days] or
+    /// [checks].
+    required List<SesoriCalendarDuty> off,
+
     /// The names of the profile's agents, by agent id, oldest first. A duty
     /// owned by none of them is Sesori's.
     required Map<String, String> agentNames,

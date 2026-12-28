@@ -39,6 +39,9 @@ final _watchOff = calendarDuty(
   cadence: const SesoriDutyCadence.script(everyMinutes: 5),
 );
 
+/// A 1.16 task the takeover switched off, whose next time a 2.0.0 bridge kept.
+final _cleanupOff = calendarDuty(id: "cleanup", owner: null, nextDueAt: 5, label: null, enabled: false);
+
 // Local wall-clock times, so the days do not depend on the machine's zone.
 final _mon9 = DateTime(2026, 12, 7, 9);
 final _mon14 = DateTime(2026, 12, 7, 14);
@@ -94,9 +97,10 @@ void main() {
         SesoriCalendar(
           from: 0,
           until: 100,
-          duties: [_seoCheck, _payments, _deps, _watch, _watchOff],
+          duties: [_seoCheck, _payments, _deps, _watch, _watchOff, _cleanupOff],
           occurrences: [
             _fire(duty: _seoCheck, at: _mon9),
+            _fire(duty: _cleanupOff, at: _mon9),
             _fire(duty: _payments, at: _mon14),
             _fire(duty: _payments, at: _tue14),
             _fire(duty: _deps, at: _sun3),
@@ -126,13 +130,14 @@ void main() {
           ),
         ],
         checks: const [],
+        off: [_cleanupOff],
         agentNames: const {"seo": "SEO", "billing": "BILLING"},
         owner: const CalendarOwner.sesori(),
       ),
     );
   });
 
-  test("groups everyone's fires by local day and lists the script duties that are on", () async {
+  test("groups everyone's fires by local day and lists checks and duties that are off apart", () async {
     final cubit = createCubit();
     await pumpEventQueue();
 
@@ -158,6 +163,7 @@ void main() {
           ),
         ],
         checks: [_watch],
+        off: [_watchOff, _cleanupOff],
         agentNames: const {"seo": "SEO", "billing": "BILLING"},
         owner: null,
       ),
@@ -178,11 +184,13 @@ void main() {
       ),
     ]);
     expect(seo.checks, [_watch]);
+    expect(seo.off, [_watchOff]);
 
     cubit.selectOwner(owner: const CalendarOwner.agent(agentId: "billing"));
     final billing = cubit.state as CalendarLoaded;
     expect(billing.days.expand((day) => day.fires).map((fire) => fire.duty), [_payments, _payments]);
     expect(billing.checks, isEmpty);
+    expect(billing.off, isEmpty);
 
     cubit.selectOwner(owner: null);
     final all = cubit.state as CalendarLoaded;

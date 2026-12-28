@@ -13,7 +13,8 @@ import "sesori_agent_parts.dart";
 import "sesori_status_view.dart";
 
 /// The open profile's calendar, read-only: when its duties fire over the next
-/// two weeks, day by day, and the checks that run on a short interval.
+/// two weeks, day by day, the checks that run on a short interval, and the
+/// duties that are off.
 /// Agents manage it; the user asks Sesori to change it.
 class const SesoriCalendarView({super.key, required final CalendarCubit Function() createCubit})
     extends StatelessWidget {
@@ -194,13 +195,13 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final CalendarLoaded(:days, :checks, :agentNames) = loaded;
+    final CalendarLoaded(:days, :checks, :off, :agentNames) = loaded;
     String ownerOf(SesoriCalendarDuty duty) => agentNames[duty.ownerAgentId] ?? sesoriName;
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (days.isEmpty && checks.isEmpty)
+        if (days.isEmpty && checks.isEmpty && off.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
             child: Text(loc.sesoriCalendarEmpty, textAlign: TextAlign.center, style: secondary),
@@ -243,6 +244,29 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: SesoriDutySubtitle(
                     text: "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, duty: duty)}",
+                    duty: duty,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (off.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriCalendarOff,
+            isFirst: days.isEmpty && checks.isEmpty,
+            action: null,
+            accent: null,
+          ),
+          PregoGroupedRows(
+            children: [
+              for (final duty in off)
+                PregoGroupedRow(
+                  iconDot: null,
+                  key: Key("sesori-calendar-off-${duty.id}"),
+                  icon: sesoriDutyIcon(cadence: duty.cadence),
+                  title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: SesoriDutySubtitle(
+                    text: "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, duty: duty)} · ${loc.sesoriDutyOff}",
                     duty: duty,
                   ),
                 ),

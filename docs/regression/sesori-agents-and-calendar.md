@@ -4,7 +4,7 @@
 
 The open profile's agents and duties are visible, read-only, from Sesori's home. Agents lists Sesori and each agent
 with its harness, what it is doing and its label, plus a row for Sesori's own work list. An agent's page shows its
-work, duties (recurring and one-off) and watched pull requests, and its instructions and skills. Calendar is a day-by-day agenda of the next two weeks of duty fires, with script checks listed apart. The user
+work, duties (recurring and one-off) and watched pull requests, and its instructions and skills. Calendar is a day-by-day agenda of the next two weeks of duty fires, with script checks and switched-off duties listed apart. The user
 changes none of this here: Sesori and its agents manage agents and duties through the bridge's tools (see
 [Sesori MCP for agents](sesori-mcp.md)), and the user asks Sesori in the chat.
 
@@ -154,16 +154,20 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,
   owner (agent name, or Sesori, which also owns a retired agent's duties) and local time, with a short cadence tag
   (once, daily, weekdays, weekly, hourly or every N h). The span is the next 14 days from the bridge's now. Past fires
-  are not listed; an overdue duty shows once at its due time. Disabled duties have no fires.
+  are not listed; an overdue duty shows once at its due time. Disabled duties have no fires: they are
+  listed under Off instead.
 - A one-off duty, a reminder an agent set for itself included, is one "once" row on its day. The bridge deletes it
   when it fires, so after the next load it is gone from the Calendar and from its owner's Duties section; the item it
   added stays on the work list. A retired agent's one-offs are handed back with its other duties: they stay on their
   day under Sesori and fire for Sesori.
 - Checks lists enabled script duties apart, each "<owner> · Checks every N min", since their fire times are not known
   ahead. There is no Week view.
+- Off comes below Checks, only while a duty is off: every disabled duty the owner filter shows, of any cadence, each
+  "<owner> · <cadence> · off" with the icon it has in an agent's Duties section. That includes a 1.16 scheduled task
+  the 2.0 takeover switched off, also when a 2.0.0 bridge still sends times for it. Its rows open nothing, as Checks'.
 - A cadence names its zone's city ("Every day at 9:00 AM (Bucharest)") only when the duty's next fire does not land on
   the schedule's time of day on the phone's clock. An unknown cadence asks for a newer app.
-- Empty: "Nothing is planned for the next two weeks." A footer says agents manage these and the user asks Sesori.
+- Empty, with no check and no disabled duty either: "Nothing is planned for the next two weeks." A footer says agents manage these and the user asks Sesori.
 
 ### Other entry points
 
@@ -177,7 +181,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks, owner filter with retired and renamed agents). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Calendar owner chips and their 44 pt tap target; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping, checks and disabled duties, owner filter with retired and renamed agents). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Calendar owner chips and their 44 pt tap target; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, an agent with a merged clean worktree and a dirty one, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub; Remove the dirty worktree (its reason shows) and the merged one (its row closes); have an agent set a one-off duty a few minutes ahead and see it on today's Calendar and under its Duties with the alarm icon, then gone from both after it fires and a pull to refresh. On macOS: the agent page in the panel's Agents tab and a chat message sheet's ⋯ Open opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen agent that retires or disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
@@ -200,7 +204,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - The agent page shows a Messages tab, or opens on any tab but Work.
 - A blocked item shows under Open or Done, an ended wait is not checked, or a refused wait does not end in "Sesori
   decides".
-- Script checks appear as dated fires or as an agent's next fire; a past fire, or a disabled duty's fire, is listed.
+- Script checks appear as dated fires or as an agent's next fire; a past fire, or a disabled duty's fire, is listed,
+  or a disabled duty is missing under Off.
 - A one-off stays in the Calendar or the agent's Duties after it fired and a reload, a retired agent's one-off
   disappears instead of moving to Sesori, or an agent page on a current bridge shows a Wake-ups section.
 - A cadence omits the zone when the fire lands at another local time, or names it when it does not.
