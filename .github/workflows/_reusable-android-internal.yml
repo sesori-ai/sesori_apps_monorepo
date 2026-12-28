@@ -32,6 +32,12 @@ jobs:
     # runs ~5 min, and the lane may re-upload up to twice on a transient Play API
     # "uploads are not completed yet" commit rejection.
     timeout-minutes: 45
+    # Google Play only promotes a build that is on a track, and this upload replaces
+    # the one there. So it waits for an open Submit Release run, and the other way round.
+    concurrency:
+      group: submit-release-production
+      cancel-in-progress: false
+      queue: max
 
     env:
       VERSION_CODE: ${{ inputs.build_number }}

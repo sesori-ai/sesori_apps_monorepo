@@ -161,10 +161,11 @@ platform :android do
     end
   end
 
-  private_lane :_get_all_version_codes do
+  # Adds the tracks it couldn't read to `failures`, for callers that must know.
+  private_lane :_get_all_version_codes do |options|
     tracks = %w[internal alpha beta production]
     version_codes = []
-    failures = {}
+    failures = options[:failures] || {}
 
     tracks.each do |track|
       begin
@@ -331,8 +332,13 @@ platform :android do
     _materialize_secret_files
 
     begin
-      version_codes = _get_all_version_codes
+      failures = {}
+      version_codes = _get_all_version_codes(failures: failures)
       unless version_codes.include?(version_code)
+        unless failures.empty?
+          UI.user_error!("Couldn't read these Google Play tracks: #{failures.keys.join(', ')}. Build #{version_code} " \
+                         "may be there. Nothing was submitted; re-run the failed jobs.")
+        end
         UI.user_error!("Build #{version_code} is on no Google Play track, so it can't be promoted " \
                        "(newest there: #{version_codes.max}). Submit the newest build instead.")
       end
