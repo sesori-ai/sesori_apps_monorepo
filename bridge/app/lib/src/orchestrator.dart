@@ -402,6 +402,7 @@ import "services/session_wake_up_service.dart";
 import "services/side_chat_merge_service.dart";
 import "services/side_question_service.dart";
 import "services/sleep_prevention_service.dart";
+import "services/streaming_text_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/turn_usage_analytics_service.dart";
@@ -879,6 +880,7 @@ class Orchestrator({
       sesoriAgents: _sesoriAgents,
       sesoriMessages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
     );
+    final streamingTextService = StreamingTextService();
     final voiceSummaryService = VoiceSummaryService(
       history: chatHistoryService,
       sessions: sessionRepository,
@@ -1636,7 +1638,11 @@ class Orchestrator({
         GetChildSessionsHandler(sessionRepository: sessionRepository, sessionViews: sessionViews),
         GetSessionHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
         GetSessionAttachmentHandler(chatHistoryService: chatHistoryService),
-        GetSessionMessagesHandler(chatHistoryService: chatHistoryService, sessionPromptService: sessionPromptService),
+        GetSessionMessagesHandler(
+          chatHistoryService: chatHistoryService,
+          sessionPromptService: sessionPromptService,
+          streamingTextService: streamingTextService,
+        ),
         GetSessionMessagesThroughHandler(chatHistoryService: chatHistoryService),
         VoiceSummaryHandler(voiceSummaryService: voiceSummaryService),
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
@@ -1854,6 +1860,7 @@ class Orchestrator({
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
+      streamingTextService: streamingTextService,
       sessionOptionsCreationRefreshListener: sessionOptionsCreationRefreshListener,
       sessionOptionsChangedRefreshListener: sessionOptionsChangedRefreshListener,
       sessionOptionsService: sessionOptionsService,
@@ -2046,6 +2053,7 @@ class OrchestratorSession._({
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
+  required final StreamingTextService _streamingTextService,
   required final SessionOptionsCreationRefreshListener _sessionOptionsCreationRefreshListener,
   required final SessionOptionsChangedRefreshListener _sessionOptionsChangedRefreshListener,
   required final SessionOptionsService _sessionOptionsService,
@@ -2513,6 +2521,9 @@ class OrchestratorSession._({
           }
         })
         .addTo(_subscriptions);
+    _streamingTextService.servedParts
+        .listen((part) => _enqueueWireEvent(_mapper.buildMessagePartEvent(part: part)))
+        .addTo(_subscriptions);
     // An agent's task approval travels as an ordinary permission request,
     // and its session waits on the user until it settles.
     _agentApprovalRepository.events
@@ -2765,6 +2776,7 @@ class OrchestratorSession._({
     Log.v("sse manager stopped (+${teardownSw.elapsedMilliseconds}ms)");
     await Future.wait([
       attempt(_localWireEventsController.close),
+      attempt(_streamingTextService.dispose),
       attempt(_bytesSentController.close),
     ]);
     await attempt(() async {
@@ -3483,6 +3495,7 @@ class OrchestratorSession._({
         _sessionMutationDispatcher.shouldSuppressEventsForSession(sessionId: upsertSessionId)) {
       return;
     }
+    _streamingTextService.observe(event: event);
     _enqueueDelivery(delivery);
     if (event is! SesoriSessionCreated) {
       try {
