@@ -38,6 +38,7 @@ void main() {
               child: Align(
                 alignment: Alignment.topLeft,
                 child: TranscriptMessageMenu(
+                  anchorRect: null,
                   spotlight: PregoMenuSpotlight.listRow,
                   copyText: _markdown,
                   actions: const [],
@@ -82,6 +83,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: TranscriptMessageMenu.wrap(
+              anchorRect: null,
               spotlight: PregoMenuSpotlight.listRow,
               text: null,
               actions: [

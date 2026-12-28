@@ -107,6 +107,7 @@ class _UserMessageCardState() extends State<UserMessageCard> {
         : _transitionDuration;
     if (widget.shape case InvocationPromptTurnShape(:final name, :final source, :final arguments)) {
       return TranscriptMessageMenu.wrap(
+        anchorRect: null,
         spotlight: PregoMenuSpotlight.listRow,
         text: arguments,
         actions: actions,
@@ -123,6 +124,7 @@ class _UserMessageCardState() extends State<UserMessageCard> {
     }
     final markdown = UserMessageCard.markdownOf(message: message);
     return TranscriptMessageMenu.wrap(
+      anchorRect: null,
       spotlight: PregoMenuSpotlight.listRow,
       text: markdown,
       actions: actions,

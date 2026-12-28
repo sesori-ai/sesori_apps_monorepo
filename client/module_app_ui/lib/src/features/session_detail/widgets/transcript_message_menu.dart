@@ -36,7 +36,7 @@ class const TranscriptMessageMenu({
   required final PregoMenuSpotlight spotlight,
 
   /// See [PregoAnchorMenu.anchorRect].
-  final Rect? Function()? anchorRect,
+  required final Rect? Function()? anchorRect,
 
   /// Builds the message, handing its text's selection area the key the menu
   /// reads and selects it through.
@@ -54,7 +54,7 @@ class const TranscriptMessageMenu({
     required PregoMenuSpotlight spotlight,
     required String? text,
     required List<PregoMenuItem> actions,
-    Rect? Function()? anchorRect,
+    required Rect? Function()? anchorRect,
     required Widget Function(GlobalKey<PregoReadableSelectionAreaState>? selectionArea) builder,
   }) {
     if ((text == null || text.isEmpty) && actions.isEmpty) return builder(null);

@@ -2170,6 +2170,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     required Map<String, String> streamingText,
     required int? createdAtMs,
   }) => TranscriptMessageMenu(
+    anchorRect: null,
     spotlight: PregoMenuSpotlight.listRow,
     copyText: AssistantMessageCard.markdownOf(blocks: blocks, streamingText: streamingText),
     actions: const [],

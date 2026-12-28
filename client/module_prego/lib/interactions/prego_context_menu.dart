@@ -36,7 +36,7 @@ class const PregoContextMenu({
   required final PregoMenuSpotlight spotlight,
 
   /// See [PregoAnchorMenu.anchorRect].
-  final Rect? Function()? anchorRect,
+  required final Rect? Function()? anchorRect,
 
   /// Told when the menu opens, and when it has closed, even once the item is
   /// gone.
