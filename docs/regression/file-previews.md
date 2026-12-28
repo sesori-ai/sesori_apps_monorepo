@@ -179,7 +179,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 - An HTML preview shows anything but the file inside the app, stays blank
   while it loads, stops above the home indicator with an app-coloured strip
   below it, keeps its last line under the indicator when scrolled to its end,
-  shows the added style rule in its source or copy, a tapped web or `mailto` link in it does nothing, or its script
+  shows the added style rule in its source or copy, jumps back to its top when
+  its source is shown and hidden again, a tapped web or `mailto` link in it does nothing, or its script
   opens something outside the app without a tap.
 - A remote bridge's path is opened on this computer instead of previewed.
 - The Sesori note shows in a transcript, or a new or resumed Claude Code or Codex

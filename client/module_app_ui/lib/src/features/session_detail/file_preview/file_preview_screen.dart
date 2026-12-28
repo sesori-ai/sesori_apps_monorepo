@@ -289,8 +289,9 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
                     children: [...previous, ?current],
                   ),
                   child: KeyedSubtree(
-                    key: ValueKey((state.runtimeType, _showsSource)),
-                    child: _body(state: state, rendering: _showsSource ? null : rendering),
+                    // HTML switches to its source inside its own view.
+                    key: ValueKey((state.runtimeType, _showsSource && rendering != _Rendering.html)),
+                    child: _body(state: state, rendering: rendering),
                   ),
                 ),
               ),
@@ -320,52 +321,86 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
     );
   }
 
-  /// The view for [state], with text shown as [rendering] or, when null, as
-  /// its source.
+  /// The view for [state], with text shown as [rendering] or as its source.
   Widget _body({required FilePreviewState state, required _Rendering? rendering}) => switch (state) {
     FilePreviewLoading() => const Center(child: PregoActivityIndicator(color: null)),
-    FilePreviewShowsText(:final content) when rendering == _Rendering.markdown => _MarkdownPreview(
+    FilePreviewShowsText(:final content) when rendering == _Rendering.markdown && !_showsSource => _MarkdownPreview(
       content: content,
       openExternalLink: widget.openExternalLink,
     ),
-    // The page fills to the bottom edge, under the home indicator, as in
-    // Safari, with room at its end to scroll its last line out from under it.
-    FilePreviewShowsText(:final content) when rendering == _Rendering.html => Stack(
-      fit: StackFit.expand,
-      children: [
-        Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerUp: (_) => _htmlPageTouchedAt = DateTime.now(),
-          child: WebViewWidget(
-            controller: _htmlPage ??= _loadHtmlPage(
-              page: _withBottomRoom(content: content, bottomInset: MediaQuery.viewPaddingOf(context).bottom),
-              openExternalLink: widget.openExternalLink,
-              justTouched: () => _htmlPageJustTouched,
-              onLoaded: () {
-                if (mounted && !_htmlPageLoaded) setState(() => _htmlPageLoaded = true);
-              },
-            ),
-          ),
-        ),
-        if (!_htmlPageLoaded)
-          ColoredBox(
-            key: const Key("file-preview-html-loading"),
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: const Center(child: PregoActivityIndicator(color: null)),
-          ),
-      ],
-    ),
-    FilePreviewShowsText(:final content) => _CodePreview(
-      content: content,
-      language: _languageOf(fileName: widget.reference.fileName),
-      line: widget.reference.line,
-    ),
+    FilePreviewShowsText(:final content) when rendering == _Rendering.html => _htmlBody(content: content),
+    FilePreviewShowsText(:final content) => _source(content: content),
     // The image viewer takes the whole page instead.
     FilePreviewShowsImage() => const SizedBox.shrink(),
     FilePreviewShowsPdf(:final bytes) => _PdfPreview(bytes: bytes, path: widget.reference.absolutePath),
     FilePreviewShowsVideo(:final pagePath) => _VideoPreview(pagePath: pagePath),
     FilePreviewUnavailable(:final reason) => _UnavailableMessage(reason: reason),
   };
+
+  /// An HTML file's page with its source over it while that shows. The page
+  /// fades out but stays mounted: a web view that leaves the tree comes back
+  /// scrolled to the top.
+  Widget _htmlBody({required String content}) {
+    final duration = context.isReducedMotion ? Duration.zero : _contentDuration;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_htmlPage == null && _showsSource)
+          const SizedBox.shrink()
+        else
+          IgnorePointer(
+            ignoring: _showsSource,
+            child: AnimatedOpacity(
+              opacity: _showsSource ? 0 : 1,
+              duration: duration,
+              child: _htmlPageView(content: content),
+            ),
+          ),
+        AnimatedSwitcher(
+          duration: duration,
+          layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [...previous, ?current],
+          ),
+          child: _showsSource ? _source(content: content) : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  /// The page fills to the bottom edge, under the home indicator, as in
+  /// Safari, with room at its end to scroll its last line out from under it.
+  Widget _htmlPageView({required String content}) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerUp: (_) => _htmlPageTouchedAt = DateTime.now(),
+        child: WebViewWidget(
+          controller: _htmlPage ??= _loadHtmlPage(
+            page: _withBottomRoom(content: content, bottomInset: MediaQuery.viewPaddingOf(context).bottom),
+            openExternalLink: widget.openExternalLink,
+            justTouched: () => _htmlPageJustTouched,
+            onLoaded: () {
+              if (mounted && !_htmlPageLoaded) setState(() => _htmlPageLoaded = true);
+            },
+          ),
+        ),
+      ),
+      if (!_htmlPageLoaded)
+        ColoredBox(
+          key: const Key("file-preview-html-loading"),
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: const Center(child: PregoActivityIndicator(color: null)),
+        ),
+    ],
+  );
+
+  Widget _source({required String content}) => _CodePreview(
+    content: content,
+    language: _languageOf(fileName: widget.reference.fileName),
+    line: widget.reference.line,
+  );
 
   static String? _languageOf({required String fileName}) {
     final dot = fileName.lastIndexOf(".");

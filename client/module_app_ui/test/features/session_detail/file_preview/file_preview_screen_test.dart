@@ -120,6 +120,10 @@ class _FakeWebViewWidget(super.params) extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const SizedBox.expand(key: Key("fake-web-view"));
 }
 
+/// How opaque the fade around [finder] is.
+double _opacityOf(WidgetTester tester, Finder finder) =>
+    tester.widget<AnimatedOpacity>(find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)).first).opacity;
+
 /// A 1×1 transparent PNG.
 final _png = base64Decode(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -728,19 +732,28 @@ void main() {
           openExternalLink: _ignoreLink,
         );
         expect(find.byKey(const Key("fake-web-view")), findsOneWidget);
+        final webView = tester.element(find.byKey(const Key("fake-web-view")));
         final controller = webViews.controllers.single;
         expect(controller.loadedHtml, [page], reason: "without a bottom inset the page needs no room");
         expect(controller.javaScriptMode, JavaScriptMode.unrestricted);
 
         await tester.tap(find.byKey(const Key("file-preview-source-toggle")));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key("fake-web-view")), findsNothing);
+        expect(find.byKey(const Key("fake-web-view")), findsOneWidget);
+        expect(_opacityOf(tester, find.byKey(const Key("fake-web-view"))), 0);
         expect(_spanWithText(tester, "Report"), isNotNull);
 
         await tester.tap(find.byKey(const Key("file-preview-source-toggle")));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key("fake-web-view")), findsOneWidget);
+        expect(_opacityOf(tester, find.byKey(const Key("fake-web-view"))), 1);
+        expect(_spanWithText(tester, "Report"), isNull);
         expect(webViews.controllers.single, same(controller), reason: "the page is kept, not loaded again");
+        expect(
+          tester.element(find.byKey(const Key("fake-web-view"))),
+          same(webView),
+          reason: "a web view that leaves the tree comes back scrolled to the top",
+        );
       });
 
       testWidgets("fills to the bottom edge, under the home indicator", (tester) async {
