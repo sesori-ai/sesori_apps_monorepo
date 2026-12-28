@@ -123,7 +123,7 @@ class SesoriAiCubit({
             providers: providers,
             variantCandidates: [state.model?.variant],
           ),
-          _ => null,
+          null || SesoriAiCatalogLoading() || SesoriAiCatalogFailed() || SesoriAiCatalogLoaded() => null,
         },
         targetAccountId: null,
         catalogs: catalog is SesoriAiCatalogFailed ? ({...state.catalogs}..remove(pluginId)) : state.catalogs,
@@ -139,7 +139,7 @@ class SesoriAiCubit({
     if (state.switching) return const SesoriAiModelRefused(refusal: SesoriAiRefusal.switching);
     final providers = switch (state.catalogs[state.pluginId]) {
       SesoriAiCatalogLoaded(:final providers) => providers,
-      _ => const <ProviderInfo>[],
+      null || SesoriAiCatalogLoading() || SesoriAiCatalogFailed() => const <ProviderInfo>[],
     };
     final model = AgentModel(providerID: providerID, modelID: modelID, variant: null);
     final picked = model.copyWith(

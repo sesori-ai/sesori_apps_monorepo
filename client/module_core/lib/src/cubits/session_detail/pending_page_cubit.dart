@@ -188,7 +188,8 @@ class PendingPageCubit({
       _images[image.path] ??= _loadImage(path: image.path);
 
   Future<FilePreviewImageContent?> _loadImage({required String path}) async {
-    switch (await _filePreviews.load(path: path)) {
+    final preview = await _filePreviews.load(path: path);
+    switch (preview) {
       case final FilePreviewImageContent image:
         return image;
       case FilePreviewFailed(:final innerError, :final stackTrace):
@@ -196,8 +197,12 @@ class PendingPageCubit({
         // A failed read may succeed later; an unavailable image will not.
         unawaited(_images.remove(path));
         return null;
-      case final FilePreviewResult other:
-        logw("Image $path of page ${_source.pageId} is unavailable: ${other.runtimeType}");
+      case FilePreviewTextContent() ||
+          FilePreviewPdfContent() ||
+          FilePreviewVideoContent() ||
+          FilePreviewContentUnavailable() ||
+          FilePreviewBridgeTooOld():
+        logw("Image $path of page ${_source.pageId} is unavailable: ${preview.runtimeType.toString()}");
         return null;
     }
   }
@@ -426,7 +431,13 @@ class PendingPageCubit({
         ],
       ),
       final PageFeedbackInvalid invalid when questionId == null => invalid,
-      _ => const PageFeedbackNone(),
+      PageFeedbackNone() ||
+      PageFeedbackInvalid() ||
+      PageFeedbackFailed() ||
+      PageFeedbackUnknownResult() ||
+      PageFeedbackSecretNotKept() ||
+      PageFeedbackSecretTooLong() ||
+      PageFeedbackChanged() => const PageFeedbackNone(),
     };
     emit(PageEditing(page: current.page, draft: draft, feedback: feedback));
   }

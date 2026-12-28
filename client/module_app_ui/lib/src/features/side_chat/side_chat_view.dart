@@ -425,7 +425,11 @@ class _SideChatViewState() extends State<SideChatView> {
                                 message: _refusalMessage(reason: reason),
                                 onRetry: switch (reason) {
                                   SideQuestionRefusal.harnessUnsupported || SideQuestionRefusal.tooLong => null,
-                                  _ => _retry,
+                                  SideQuestionRefusal.harnessUpdateRequired ||
+                                  SideQuestionRefusal.noTurnYet ||
+                                  SideQuestionRefusal.noAnswer ||
+                                  SideQuestionRefusal.repeatedRunningReply ||
+                                  SideQuestionRefusal.unknown => _retry,
                                 },
                               ),
                               SideQuestionFailed() => _Unanswered(

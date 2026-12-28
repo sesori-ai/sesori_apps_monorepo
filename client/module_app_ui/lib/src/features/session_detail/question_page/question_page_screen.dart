@@ -308,7 +308,13 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     final cubit = context.read<PendingPageCubit>();
     final hasInput = switch (cubit.state) {
       PageEditing(:final draft) => draft.hasInput,
-      _ => false,
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageSubmitting() ||
+      PageSettledHere() ||
+      PageReadOnly() => false,
     };
     // The question is the sheet's own title, which wraps; a modal's header
     // would cut it to one line.
@@ -421,7 +427,13 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           // Brings the first question Submit flagged into view.
           case PageEditing(feedback: PageFeedbackInvalid(questionIds: [final first, ...])):
             _scrollToQuestion(questionId: first);
-          case _:
+          case PageLoading() ||
+              PageMissing() ||
+              PageUnsupported() ||
+              PageLoadFailed() ||
+              PageEditing() ||
+              PageSubmitting() ||
+              PageReadOnly():
             break;
         }
       },
@@ -839,7 +851,14 @@ class const _PageBody({
     final readOnly = state is PageReadOnly;
     final flagged = switch (state) {
       PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) => questionIds.toSet(),
-      _ => const <String>{},
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageEditing() ||
+      PageSubmitting() ||
+      PageSettledHere() ||
+      PageReadOnly() => const <String>{},
     };
     final intro = page.intro;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -1076,7 +1095,14 @@ class const _Bar({
         loc.questionPageWithdrawn(reason),
         (title: loc.questionPageWithdrawnTitle, text: reason),
       ),
-      _ => null,
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageEditing() ||
+      PageSubmitting() ||
+      PageSettledHere() ||
+      PageReadOnly() => null,
     };
     final Widget content;
     if (settled case (final icon, final label, final detail)) {
@@ -1159,7 +1185,14 @@ class const _Bar({
             isLoading: switch (state) {
               // A sent page leaves looking as it did while sending.
               PageSubmitting(action: PageAction.submit) || PageSettledHere(action: PageAction.submit) => true,
-              _ => false,
+              PageLoading() ||
+              PageMissing() ||
+              PageUnsupported() ||
+              PageLoadFailed() ||
+              PageEditing() ||
+              PageSubmitting() ||
+              PageSettledHere() ||
+              PageReadOnly() => false,
             },
             onPressed: state is PageEditing ? onSubmit : null,
           ),

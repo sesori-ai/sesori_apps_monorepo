@@ -446,7 +446,49 @@ sealed class const ProductAnalyticsEvent() {
   /// preference holds it back until the preference is known.
   bool get isActivation => switch (this) {
     SesoriFunnelStepEvent(milestone: SesoriFunnelMilestone.firstReplyReceived) => true,
-    _ => false,
+    AnalyticsSchemaReadyEvent() ||
+    AnalyticsActivationReadyEvent() ||
+    ProjectInventoryLoadedEvent() ||
+    SessionActivityViewedEvent() ||
+    SessionMessageSentEvent() ||
+    SessionCreatedWithMessageEvent() ||
+    PromptFilesSentEvent() ||
+    SessionCreationFailedEvent() ||
+    VoiceTranscriptionCompletedEvent() ||
+    SessionQuestionAnsweredEvent() ||
+    SessionQuestionRejectedEvent() ||
+    SessionPermissionAnsweredEvent() ||
+    SessionAbortSucceededEvent() ||
+    HarnessInstallFinishedEvent() ||
+    TranscriptPromptsOpenedEvent() ||
+    FeedbackPromptAnsweredEvent() ||
+    PrivateFeedbackSentEvent() ||
+    NeedHelpMenuOpenedEvent() ||
+    SupportLinkOpenedEvent() ||
+    WhyBridgeOpenedEvent() ||
+    InstallCommandCopiedEvent() ||
+    InstallCommandSharedEvent() ||
+    RunCommandCopiedEvent() ||
+    RunCommandSharedEvent() ||
+    DesktopLinkCopiedEvent() ||
+    DesktopLinkSharedEvent() ||
+    DesktopLinkEmailedEvent() ||
+    ProductScreenViewedEvent() ||
+    ComputerSwitchedEvent() ||
+    ComputerManagedEvent() ||
+    SessionPinChangedEvent() ||
+    FounderCallShownEvent() ||
+    FounderCallLinkOpenedEvent() ||
+    FounderCallDeclinedEvent() ||
+    SideQuestionAskedEvent() ||
+    SessionMessageEditedEvent() ||
+    QuestionPageFinishedEvent() ||
+    DesktopRestartRequestedEvent() ||
+    SesoriFunnelStepEvent() ||
+    InboxQuestionPageOpenedEvent() ||
+    InboxQuestionPageFinishedEvent() ||
+    InboxTodoFinishedEvent() ||
+    InboxTodoRefineRequestedEvent() => false,
   };
 
   @override

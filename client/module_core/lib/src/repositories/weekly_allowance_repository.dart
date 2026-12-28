@@ -56,7 +56,56 @@ class WeeklyAllowanceRepository({
   Stream<HarnessWeeklyAllowance> get changes => _connectionService.events.expand(
     (event) => switch (event.data) {
       SesoriWeeklyAllowanceChanged(:final allowance) => [?_map(allowance: allowance, displayNames: _displayNames)],
-      _ => const <HarnessWeeklyAllowance>[],
+      SesoriServerConnected() ||
+      SesoriServerHeartbeat() ||
+      SesoriServerInstanceDisposed() ||
+      SesoriGlobalDisposed() ||
+      SesoriCatalogImportProgress() ||
+      SesoriPluginManagementChanged() ||
+      SesoriMcpInventoryChanged() ||
+      SesoriMcpAuthenticationChanged() ||
+      SesoriScheduledTasksChanged() ||
+      SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
+      SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
+      SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
+      SesoriHostUpdateChanged() ||
+      SesoriPluginInstallProgress() ||
+      SesoriPluginAuthenticationProgress() ||
+      SesoriSessionOptionsUpdated() ||
+      SesoriSessionCreated() ||
+      SesoriSessionUpdated() ||
+      SesoriSessionDeleted() ||
+      SesoriSessionError() ||
+      SesoriSessionCompacted() ||
+      SesoriSessionPromptSettled() ||
+      SesoriSessionPromptDefaultsChanged() ||
+      SesoriSessionHistoryRefreshed() ||
+      SesoriSessionStatus() ||
+      SesoriCommandExecuted() ||
+      SesoriSessionQueuedPrompts() ||
+      SesoriSessionEditsAutoAccepted() ||
+      SesoriMessageUpdated() ||
+      SesoriMessageRemoved() ||
+      SesoriMessagePartUpdated() ||
+      SesoriMessagePartDelta() ||
+      SesoriMessagePartRemoved() ||
+      SesoriPermissionAsked() ||
+      SesoriPermissionReplied() ||
+      SesoriPermissionUpdated() ||
+      SesoriQuestionAsked() ||
+      SesoriQuestionReplied() ||
+      SesoriQuestionRejected() ||
+      SesoriTodoUpdated() ||
+      SesoriProjectsSummary() ||
+      SesoriProjectUpdated() ||
+      SesoriVcsBranchUpdated() ||
+      SesoriSessionUnseenChanged() ||
+      SesoriFileEdited() ||
+      SesoriInstallationUpdateAvailable() ||
+      SesoriTuiToastShow() => const <HarnessWeeklyAllowance>[],
     },
   );
 

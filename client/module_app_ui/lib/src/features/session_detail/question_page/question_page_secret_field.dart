@@ -52,7 +52,12 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
         case PageSecretLoginAnswer(:final username, :final password):
           _username.text = username;
           _password.text = password;
-        case _:
+        case null ||
+            PageAnswerUnknown() ||
+            PageChoiceAnswer() ||
+            PageChoicesAnswer() ||
+            PageTextAnswer() ||
+            PageSecretProvided():
           break;
       }
     }

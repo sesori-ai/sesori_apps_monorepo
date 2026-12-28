@@ -34,7 +34,55 @@ class McpService({
             // A sign-in changes a server's authorization, which the bridge
             // announces only as an authentication change.
             SesoriMcpAuthenticationChanged() => request != null,
-            _ => false,
+            SesoriServerConnected() ||
+            SesoriServerHeartbeat() ||
+            SesoriServerInstanceDisposed() ||
+            SesoriGlobalDisposed() ||
+            SesoriCatalogImportProgress() ||
+            SesoriPluginManagementChanged() ||
+            SesoriScheduledTasksChanged() ||
+            SesoriPullRequestWatchesChanged() ||
+            SesoriWorkListChanged() ||
+            SesoriInboxCounts() ||
+            SesoriProfilesChanged() ||
+            SesoriDesktopUpdateChanged() ||
+            SesoriDesktopUpdateRestartStarted() ||
+            SesoriHostUpdateChanged() ||
+            SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
+            SesoriPluginAuthenticationProgress() ||
+            SesoriSessionOptionsUpdated() ||
+            SesoriSessionCreated() ||
+            SesoriSessionUpdated() ||
+            SesoriSessionDeleted() ||
+            SesoriSessionError() ||
+            SesoriSessionCompacted() ||
+            SesoriSessionPromptSettled() ||
+            SesoriSessionPromptDefaultsChanged() ||
+            SesoriSessionHistoryRefreshed() ||
+            SesoriSessionStatus() ||
+            SesoriCommandExecuted() ||
+            SesoriSessionQueuedPrompts() ||
+            SesoriSessionEditsAutoAccepted() ||
+            SesoriMessageUpdated() ||
+            SesoriMessageRemoved() ||
+            SesoriMessagePartUpdated() ||
+            SesoriMessagePartDelta() ||
+            SesoriMessagePartRemoved() ||
+            SesoriPermissionAsked() ||
+            SesoriPermissionReplied() ||
+            SesoriPermissionUpdated() ||
+            SesoriQuestionAsked() ||
+            SesoriQuestionReplied() ||
+            SesoriQuestionRejected() ||
+            SesoriTodoUpdated() ||
+            SesoriProjectsSummary() ||
+            SesoriProjectUpdated() ||
+            SesoriVcsBranchUpdated() ||
+            SesoriSessionUnseenChanged() ||
+            SesoriFileEdited() ||
+            SesoriInstallationUpdateAvailable() ||
+            SesoriTuiToastShow() => false,
           };
           if (stale) {
             _staleVersion++;

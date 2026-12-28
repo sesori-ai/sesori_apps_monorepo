@@ -157,12 +157,21 @@ class const _Progress({super.key, required final McpSignInState state, required 
     final cubit = context.read<McpSignInCubit>();
     final browser = switch (state) {
       McpSignInApproving(:final browser) => browser,
-      _ => null,
+      McpSignInPreparing() ||
+      McpSignInFinishing() ||
+      McpSignInConnected() ||
+      McpSignInStopped() ||
+      McpSignInFailed() ||
+      McpSignInSessionRefused() => null,
     };
     final step = switch (state) {
       McpSignInApproving() => 2,
       McpSignInFinishing() => 3,
-      _ => 1,
+      McpSignInPreparing() ||
+      McpSignInConnected() ||
+      McpSignInStopped() ||
+      McpSignInFailed() ||
+      McpSignInSessionRefused() => 1,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

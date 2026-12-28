@@ -64,24 +64,44 @@ String _sesoriToolLabel({
 }) => switch (tool) {
   "message_agent" => switch (detail) {
     SesoriToolDetailMessageAgent(:final agentName) => loc.sesoriToolMessagedAgent(agentName),
-    _ => loc.sesoriToolMessagedAnAgent,
+    null ||
+    SesoriToolDetailShareSkill() ||
+    SesoriToolDetailWatchPr() ||
+    SesoriToolDetailFiledQuestionPage() ||
+    SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailUnknown() => loc.sesoriToolMessagedAnAgent,
   },
   "message_sesori" => loc.sesoriToolMessagedSesori,
   "send_page" => loc.sesoriToolSentPage,
   "file_question_page" => switch (detail) {
     SesoriToolDetailFiledQuestionPage(:final title) => loc.sesoriToolFiledNamedQuestionPage(title),
-    _ => loc.sesoriToolFiledQuestionPage,
+    null ||
+    SesoriToolDetailMessageAgent() ||
+    SesoriToolDetailShareSkill() ||
+    SesoriToolDetailWatchPr() ||
+    SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailUnknown() => loc.sesoriToolFiledQuestionPage,
   },
   "file_todo" => loc.sesoriToolFiledTodo,
   "create_duty" => switch (detail) {
     SesoriToolDetailCreatedDuty(:final name) => loc.sesoriToolCreatedNamedDuty(name),
-    _ => loc.sesoriToolCreatedDuty,
+    null ||
+    SesoriToolDetailMessageAgent() ||
+    SesoriToolDetailShareSkill() ||
+    SesoriToolDetailWatchPr() ||
+    SesoriToolDetailFiledQuestionPage() ||
+    SesoriToolDetailUnknown() => loc.sesoriToolCreatedDuty,
   },
   "create_agent" || "create_agent_from_session" => loc.sesoriToolCreatedAgent,
   "set_agent_model" => loc.sesoriToolSetAgentModel,
   "watch_pr" => switch (detail) {
     SesoriToolDetailWatchPr(:final pr) => loc.sesoriToolWatchingPrNumber("$pr"),
-    _ => loc.sesoriToolWatchingPr,
+    null ||
+    SesoriToolDetailMessageAgent() ||
+    SesoriToolDetailShareSkill() ||
+    SesoriToolDetailFiledQuestionPage() ||
+    SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailUnknown() => loc.sesoriToolWatchingPr,
   },
   "reply_on_pr" => loc.sesoriToolRepliedOnPr,
   "schedule_wakeup" => loc.sesoriToolScheduledWakeup,

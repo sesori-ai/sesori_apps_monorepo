@@ -30,23 +30,25 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
 
   /// Turns Sesori's tools on or off as a whole.
   Future<AgentToolsSettingsMutationResult> updateAgentTools({required bool enabled}) async {
-    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.agentTools(enabled: enabled))) {
+    final result = await _bridgeSettingsApi.update(update: BridgeSettingUpdate.agentTools(enabled: enabled));
+    return switch (result) {
       BridgeSettingUpdateApiCommitted(update: AgentToolsSettingUpdate(:final enabled)) =>
         AgentToolsSettingsMutationCommitted(enabled: enabled),
-      final uncommitted => _agentToolsUncommitted(result: uncommitted),
+      BridgeSettingUpdateApiCommitted() || BridgeSettingUpdateApiFailure() => _agentToolsUncommitted(result: result),
     };
   }
 
   /// Turns the tool group [id] on or off. Its switch keeps its state while
   /// Sesori's tools are off as a whole.
   Future<AgentToolsSettingsMutationResult> updateToolGroup({required String id, required bool enabled}) async {
-    return switch (await _bridgeSettingsApi.update(
+    final result = await _bridgeSettingsApi.update(
       update: BridgeSettingUpdate.toolGroup(id: id, enabled: enabled),
-    )) {
+    );
+    return switch (result) {
       BridgeSettingUpdateApiCommitted(update: ToolGroupSettingUpdate(id: final committedId, :final enabled))
           when committedId == id =>
         AgentToolsSettingsMutationCommitted(enabled: enabled),
-      final uncommitted => _agentToolsUncommitted(result: uncommitted),
+      BridgeSettingUpdateApiCommitted() || BridgeSettingUpdateApiFailure() => _agentToolsUncommitted(result: result),
     };
   }
 

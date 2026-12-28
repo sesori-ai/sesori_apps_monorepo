@@ -813,7 +813,10 @@ const _sections = [
 
 SesoriInboxPriority _sectionOf({required SesoriInboxPriority priority}) => switch (priority) {
   SesoriInboxPriority.unknown => SesoriInboxPriority.normal,
-  _ => priority,
+  SesoriInboxPriority.urgent ||
+  SesoriInboxPriority.high ||
+  SesoriInboxPriority.normal ||
+  SesoriInboxPriority.whenever => priority,
 };
 
 SesoriInboxPriority _priorityOf({required InboxOpenItem item}) => switch (item) {
@@ -1236,11 +1239,18 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final issueReport = switch (todo.kind) {
       final SesoriInboxIssueReport report => report,
-      _ => null,
+      SesoriInboxTodoOrdinary() ||
+      SesoriInboxTodoNotification() ||
+      SesoriInboxApproval() ||
+      SesoriInboxTodoMcpSignIn() => null,
     };
     final pendingSignIn = switch (todo.kind) {
       final SesoriInboxTodoMcpSignIn signIn when todo.state is SesoriInboxTodoOpen && !widget.knownClosed => signIn,
-      _ => null,
+      SesoriInboxTodoOrdinary() ||
+      SesoriInboxIssueReport() ||
+      SesoriInboxTodoNotification() ||
+      SesoriInboxApproval() ||
+      SesoriInboxTodoMcpSignIn() => null,
     };
     return QuestionPageLinks(
       onTapLink: onTapLink,

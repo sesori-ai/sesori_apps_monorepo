@@ -332,7 +332,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
               // A sent edit holds the composer until the bridge answers.
               lockedNote: switch (editing?.phase) {
                 SessionEditPhase.stopping || SessionEditPhase.sending => context.loc.sessionDetailEditSendingLock,
-                _ => null,
+                null || SessionEditPhase.restoring || SessionEditPhase.composing => null,
               },
               // An edit stays in the composer until the bridge takes it.
               submitAction: editing == null

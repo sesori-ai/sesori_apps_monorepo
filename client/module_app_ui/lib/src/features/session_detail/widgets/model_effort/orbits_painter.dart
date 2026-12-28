@@ -250,7 +250,11 @@ OrbitChoice shownOrbitChoice({required ModelOrbits orbits, required OrbitTarget?
     OrbitLevelTarget(:final levelIndex) => (ringIndex: ringIndex, levelIndex: levelIndex),
     // A name keeps the current level when its model offers it; otherwise the
     // model switch rule decides, so no level is marked.
-    _ => (ringIndex: ringIndex, levelIndex: levelOn(ringIndex: ringIndex)),
+    null ||
+    OrbitNameTarget() ||
+    OrbitAllModelsTarget() ||
+    OrbitFastToggleTarget() ||
+    OrbitAccountTarget() => (ringIndex: ringIndex, levelIndex: levelOn(ringIndex: ringIndex)),
   };
 }
 

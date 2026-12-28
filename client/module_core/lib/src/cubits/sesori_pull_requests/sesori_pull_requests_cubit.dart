@@ -92,7 +92,10 @@ class SesoriPullRequestsCubit({
   void _onComputer(SesoriComputerState computer) {
     final profileId = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile.id,
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     if (profileId == _profileId) return;
     _profileId = profileId;
@@ -221,7 +224,9 @@ class SesoriPullRequestsCubit({
       _emitChanged();
       return switch (outcome) {
         SesoriAutoMergeNotMerged() || SesoriAutoMergeNotWatched() => outcome,
-        _ => const SesoriAutoMergeReplaced(),
+        SesoriAutoMergeChanged() ||
+        SesoriAutoMergeReplaced() ||
+        SesoriAutoMergeFailed() => const SesoriAutoMergeReplaced(),
       };
     }
     _pendingAutoMerge.remove(key);

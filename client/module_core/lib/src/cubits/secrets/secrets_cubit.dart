@@ -80,7 +80,7 @@ class SecretsCubit({
         secrets: secrets,
         pending: switch (state) {
           SecretsReady(:final pending) => pending,
-          _ => const <String, SecretChange>{},
+          SecretsLoading() || SecretsNeedBridgeUpdate() || SecretsFailed() => const <String, SecretChange>{},
         },
       ),
       SecretsUnsupported() => const SecretsNeedBridgeUpdate(),

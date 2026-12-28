@@ -1942,7 +1942,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         createdAtMs: createdAtMs,
         projectId: widget.projectId,
       ),
-      _ => null,
+      MessageUser() || MessageAssistant() || MessageError() => null,
     };
     final card = switch (message.info) {
       // The launch bubble's echo keeps easing like the bubble it replaced.

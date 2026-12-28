@@ -271,17 +271,19 @@ class const DesktopSessionDetailView({
                 session.autoContinuation?.followsComputerSetting != true)
               sessionAutoContinuationMenuEntry(context: context, session: session),
           ];
+    final parentSessionId = session?.parentID;
+    final account = state is SessionDetailLoaded ? state.account : null;
     return DesktopPageToolbar(
-      breadcrumb: switch (session) {
-        Session(parentID: final parentSessionId?) => (
-          label: loc.desktopSessionParentBreadcrumb,
-          onPressed: () => onOpenParentSession(parentSessionId: parentSessionId),
-        ),
-        // Until the session loads, it may yet turn out to have a parent.
-        null when state is SessionDetailLoading => null,
-        // A top-level session's way back is Sesori's chat, as is a failed load's.
-        _ => (label: sesoriName, onPressed: onOpenSesori),
-      },
+      breadcrumb: parentSessionId != null
+          ? (
+              label: loc.desktopSessionParentBreadcrumb,
+              onPressed: () => onOpenParentSession(parentSessionId: parentSessionId),
+            )
+          // Until the session loads, it may yet turn out to have a parent.
+          : session == null && state is SessionDetailLoading
+          ? null
+          // A top-level session's way back is Sesori's chat, as is a failed load's.
+          : (label: sesoriName, onPressed: onOpenSesori),
       // The turning sparkle leads the title while the session works; a waiting question takes its place.
       status: isAwaitingInput || isBusy
           ? DesktopSessionSignals(isAwaitingInput: isAwaitingInput, isRunning: !isAwaitingInput, isUnseen: false)
@@ -290,13 +292,9 @@ class const DesktopSessionDetailView({
       titleDetail: switch ([
         ?projectName,
         if (session case final session?)
-          switch (state) {
-            SessionDetailLoaded(account: final account?) => loc.harnessAccountName(
-              PregoBrandLogo.displayNameFor(session.pluginId),
-              account.label,
-            ),
-            _ => PregoBrandLogo.displayNameFor(session.pluginId),
-          },
+          account == null
+              ? PregoBrandLogo.displayNameFor(session.pluginId)
+              : loc.harnessAccountName(PregoBrandLogo.displayNameFor(session.pluginId), account.label),
       ]) {
         [] => null,
         final parts => parts.join(" · "),

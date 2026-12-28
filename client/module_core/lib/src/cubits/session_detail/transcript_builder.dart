@@ -244,15 +244,31 @@ class const TranscriptBuilder() {
                     agentName: agentName,
                     text: text ?? preview,
                   ),
-                  _ => null,
+                  null ||
+                  SesoriToolDetailShareSkill() ||
+                  SesoriToolDetailWatchPr() ||
+                  SesoriToolDetailFiledQuestionPage() ||
+                  SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailUnknown() => null,
                 },
                 workItem: switch (sesoriDetail) {
                   SesoriToolDetailMessageAgent(:final workItem) => workItem,
-                  _ => null,
+                  null ||
+                  SesoriToolDetailShareSkill() ||
+                  SesoriToolDetailWatchPr() ||
+                  SesoriToolDetailFiledQuestionPage() ||
+                  SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailUnknown() => null,
                 },
                 isPreview: switch (sesoriDetail) {
                   SesoriToolDetailMessageAgent(text: null, :final truncated) => truncated,
-                  _ => false,
+                  null ||
+                  SesoriToolDetailMessageAgent() ||
+                  SesoriToolDetailShareSkill() ||
+                  SesoriToolDetailWatchPr() ||
+                  SesoriToolDetailFiledQuestionPage() ||
+                  SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailUnknown() => false,
                 },
                 status: status,
               ),

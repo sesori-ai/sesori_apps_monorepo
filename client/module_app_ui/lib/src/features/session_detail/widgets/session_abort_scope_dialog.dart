@@ -110,7 +110,10 @@ Future<void> _showNotAccepted({
     SessionAbortRefusalReason.turnStopUnconfirmed => context.loc.sessionDetailStopNotAcceptedUnconfirmedMessage(
       switch (cubit.state) {
         SessionDetailLoaded(:final pluginId?) => PregoBrandLogo.displayNameFor(pluginId),
-        SessionDetailState() => context.loc.sessionDetailHarnessFallbackName,
+        SessionDetailLoading() ||
+        SessionDetailLoaded() ||
+        SessionDetailHarnessUnavailable() ||
+        SessionDetailFailed() => context.loc.sessionDetailHarnessFallbackName,
       },
     ),
     SessionAbortRefusalReason.unknownEnumValue => context.loc.sessionDetailStopNotAcceptedGenericMessage,

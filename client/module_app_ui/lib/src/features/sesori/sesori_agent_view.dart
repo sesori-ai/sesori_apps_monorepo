@@ -165,7 +165,7 @@ class _AgentPageState() extends State<_AgentPage> {
             .map((state) => state is AgentDetailLoaded && state.activity is! SesoriAgentIdle)
             .shareValueSeeded(switch (cubit.state) {
               AgentDetailLoaded(:final activity) => activity is! SesoriAgentIdle,
-              _ => false,
+              AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => false,
             }),
         loadModels: ({required pluginId}) => widget.loadModels(projectId: projectId, pluginId: pluginId),
         accountsOf: ({required pluginId}) => page.accounts[pluginId] ?? const [],
@@ -186,7 +186,7 @@ class _AgentPageState() extends State<_AgentPage> {
     return PregoGlassScaffold(
       title: switch (state) {
         AgentDetailLoaded(:final agent) => agent.name,
-        _ => widget.name ?? loc.sesoriAgents,
+        AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => widget.name ?? loc.sesoriAgents,
       },
       titleLeading: switch (state) {
         AgentDetailLoaded(:final agent, :final activity) => sesoriAgentDot(
@@ -202,7 +202,7 @@ class _AgentPageState() extends State<_AgentPage> {
           ...sesoriAgentStateParts(loc: loc, agent: agent, activity: activity),
           PregoBrandLogo.displayNameFor(agent.pluginId),
         ].join(" · "),
-        _ => null,
+        AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
       },
       actions: switch (state) {
         AgentDetailLoaded(:final agent, :final activity, :final projectId) => [
@@ -254,7 +254,7 @@ class _AgentPageState() extends State<_AgentPage> {
             ),
           ),
         ],
-        _ => null,
+        AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
       },
       onRefresh: _refresh,
       slivers: switch (state) {
@@ -583,7 +583,21 @@ class _WorktreeSectionState() extends State<_WorktreeSection> {
 String _verdictText({required AppLocalizations loc, required SesoriAgentWorktreeVerdict verdict}) => switch (verdict) {
   SesoriAgentWorktreeVerdict.removable => loc.sesoriWorktreeRemovable,
   SesoriAgentWorktreeVerdict.folderGone => loc.sesoriWorktreeFolderGone,
-  _ => loc.sesoriWorktreeKept(_keptReasonText(loc: loc, verdict: verdict)),
+  SesoriAgentWorktreeVerdict.outsideRoot ||
+  SesoriAgentWorktreeVerdict.otherAgentInside ||
+  SesoriAgentWorktreeVerdict.agentPaused ||
+  SesoriAgentWorktreeVerdict.agentRunning ||
+  SesoriAgentWorktreeVerdict.agentHasOpenWork ||
+  SesoriAgentWorktreeVerdict.uncommittedChanges ||
+  SesoriAgentWorktreeVerdict.ownEnvFiles ||
+  SesoriAgentWorktreeVerdict.commitsOnNoBranch ||
+  SesoriAgentWorktreeVerdict.noPullRequest ||
+  SesoriAgentWorktreeVerdict.pullRequestOpen ||
+  SesoriAgentWorktreeVerdict.pullRequestClosed ||
+  SesoriAgentWorktreeVerdict.commitsAfterMerge ||
+  SesoriAgentWorktreeVerdict.pullRequestUnchecked ||
+  SesoriAgentWorktreeVerdict.removalFailed ||
+  SesoriAgentWorktreeVerdict.unknown => loc.sesoriWorktreeKept(_keptReasonText(loc: loc, verdict: verdict)),
 };
 
 /// Why the cleanup keeps a worktree.
@@ -766,14 +780,12 @@ String _ownSkillNote({
   required SesoriSkill skill,
 }) {
   final loc = context.loc;
-  return switch (skill) {
-    SesoriSkill(audience: SesoriSkillAudienceAgents(:final agentIds)) when agentIds.length > 1 =>
-      loc.sesoriSkillSharedWith(agentIds.length - 1),
-    SesoriSkill(:final learnedByAgentId, :final createdAt) when learnedByAgentId == agent.id => loc.sesoriSkillLearned(
-      context.formatTimestamp(createdAt),
-    ),
-    SesoriSkill(:final description) => description,
-  };
+  if (skill.audience case SesoriSkillAudienceAgents(:final agentIds) when agentIds.length > 1) {
+    return loc.sesoriSkillSharedWith(agentIds.length - 1);
+  }
+  return skill.learnedByAgentId == agent.id
+      ? loc.sesoriSkillLearned(context.formatTimestamp(skill.createdAt))
+      : skill.description;
 }
 
 class const _SkillRows({

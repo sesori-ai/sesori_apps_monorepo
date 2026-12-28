@@ -1571,7 +1571,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       OpenRequestSheet.question => pendingQuestions.isNotEmpty,
       OpenRequestSheet.permission => pendingPermissions.isNotEmpty,
     },
-    _ => false,
+    SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
   };
 
   void _unfoldCard() {

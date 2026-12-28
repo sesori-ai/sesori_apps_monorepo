@@ -175,7 +175,11 @@ class const _SesoriPullRequestDetail({
     };
     final words = switch (stage) {
       PullRequestWatchStage.waiting when watch.autoMerge => loc.pullRequestWatchStageWaitingThenMerges,
-      _ => look.words,
+      PullRequestWatchStage.toMerge ||
+      PullRequestWatchStage.agentOnIt ||
+      PullRequestWatchStage.waiting ||
+      PullRequestWatchStage.mergesAutomatically ||
+      PullRequestWatchStage.merged => look.words,
     };
     final tertiary = colors.textTertiary;
     return Column(

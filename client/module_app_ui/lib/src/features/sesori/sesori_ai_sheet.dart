@@ -276,7 +276,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
     final catalog = state.catalogs[pluginId];
     final models = switch (catalog) {
       SesoriAiCatalogLoaded(:final sections) => [for (final section in sections) ...section.models],
-      _ => const <Never>[],
+      null || SesoriAiCatalogLoading() || SesoriAiCatalogFailed() => const <Never>[],
     };
     return Column(
       mainAxisSize: MainAxisSize.min,

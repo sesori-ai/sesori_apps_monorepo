@@ -27,7 +27,56 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
       SesoriInboxCounts(:final profileId, :final questions, :final todos, :final unread) => [
         InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unread),
       ],
-      _ => const <InboxCounts>[],
+      SesoriServerConnected() ||
+      SesoriServerHeartbeat() ||
+      SesoriServerInstanceDisposed() ||
+      SesoriGlobalDisposed() ||
+      SesoriCatalogImportProgress() ||
+      SesoriPluginManagementChanged() ||
+      SesoriMcpInventoryChanged() ||
+      SesoriMcpAuthenticationChanged() ||
+      SesoriScheduledTasksChanged() ||
+      SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
+      SesoriProfilesChanged() ||
+      SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
+      SesoriHostUpdateChanged() ||
+      SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
+      SesoriPluginAuthenticationProgress() ||
+      SesoriSessionOptionsUpdated() ||
+      SesoriSessionCreated() ||
+      SesoriSessionUpdated() ||
+      SesoriSessionDeleted() ||
+      SesoriSessionError() ||
+      SesoriSessionCompacted() ||
+      SesoriSessionPromptSettled() ||
+      SesoriSessionPromptDefaultsChanged() ||
+      SesoriSessionHistoryRefreshed() ||
+      SesoriSessionStatus() ||
+      SesoriCommandExecuted() ||
+      SesoriSessionQueuedPrompts() ||
+      SesoriSessionEditsAutoAccepted() ||
+      SesoriMessageUpdated() ||
+      SesoriMessageRemoved() ||
+      SesoriMessagePartUpdated() ||
+      SesoriMessagePartDelta() ||
+      SesoriMessagePartRemoved() ||
+      SesoriPermissionAsked() ||
+      SesoriPermissionReplied() ||
+      SesoriPermissionUpdated() ||
+      SesoriQuestionAsked() ||
+      SesoriQuestionReplied() ||
+      SesoriQuestionRejected() ||
+      SesoriTodoUpdated() ||
+      SesoriProjectsSummary() ||
+      SesoriProjectUpdated() ||
+      SesoriVcsBranchUpdated() ||
+      SesoriSessionUnseenChanged() ||
+      SesoriFileEdited() ||
+      SesoriInstallationUpdateAvailable() ||
+      SesoriTuiToastShow() => const <InboxCounts>[],
     },
   );
 

@@ -52,7 +52,56 @@ class SesoriWorkCubit({
         .where(
           (event) => switch (event.data) {
             SesoriWorkListChanged(:final agentId) => agentId == _sesori?.agentId,
-            _ => false,
+            SesoriServerConnected() ||
+            SesoriServerHeartbeat() ||
+            SesoriServerInstanceDisposed() ||
+            SesoriGlobalDisposed() ||
+            SesoriCatalogImportProgress() ||
+            SesoriPluginManagementChanged() ||
+            SesoriMcpInventoryChanged() ||
+            SesoriMcpAuthenticationChanged() ||
+            SesoriScheduledTasksChanged() ||
+            SesoriPullRequestWatchesChanged() ||
+            SesoriInboxCounts() ||
+            SesoriProfilesChanged() ||
+            SesoriDesktopUpdateChanged() ||
+            SesoriDesktopUpdateRestartStarted() ||
+            SesoriHostUpdateChanged() ||
+            SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
+            SesoriPluginAuthenticationProgress() ||
+            SesoriSessionOptionsUpdated() ||
+            SesoriSessionCreated() ||
+            SesoriSessionUpdated() ||
+            SesoriSessionDeleted() ||
+            SesoriSessionError() ||
+            SesoriSessionCompacted() ||
+            SesoriSessionPromptSettled() ||
+            SesoriSessionPromptDefaultsChanged() ||
+            SesoriSessionHistoryRefreshed() ||
+            SesoriSessionStatus() ||
+            SesoriCommandExecuted() ||
+            SesoriSessionQueuedPrompts() ||
+            SesoriSessionEditsAutoAccepted() ||
+            SesoriMessageUpdated() ||
+            SesoriMessageRemoved() ||
+            SesoriMessagePartUpdated() ||
+            SesoriMessagePartDelta() ||
+            SesoriMessagePartRemoved() ||
+            SesoriPermissionAsked() ||
+            SesoriPermissionReplied() ||
+            SesoriPermissionUpdated() ||
+            SesoriQuestionAsked() ||
+            SesoriQuestionReplied() ||
+            SesoriQuestionRejected() ||
+            SesoriTodoUpdated() ||
+            SesoriProjectsSummary() ||
+            SesoriProjectUpdated() ||
+            SesoriVcsBranchUpdated() ||
+            SesoriSessionUnseenChanged() ||
+            SesoriFileEdited() ||
+            SesoriInstallationUpdateAvailable() ||
+            SesoriTuiToastShow() => false,
           },
         )
         .listen((_) => unawaited(_load()));

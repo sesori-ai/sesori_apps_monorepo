@@ -491,7 +491,7 @@ class SessionDetailCubit(
         computerAccountEmail: _computerAccountEmail(session: session),
         sesoriChatMatch: _sesoriChatMatch,
       ),
-      _ => next,
+      SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => next,
     };
     super.emit(
       _withInterruptedTurn(
@@ -1089,7 +1089,7 @@ class SessionDetailCubit(
                 // Read before the loading state replaced it.
                 previousSideChatCount: switch (previous) {
                   SessionDetailLoaded(:final archivedSideChatCount) => archivedSideChatCount,
-                  _ => 0,
+                  SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => 0,
                 },
               ),
             );
@@ -2627,7 +2627,7 @@ class SessionDetailCubit(
       SessionDetailLoaded(:final bridgeQueuedPrompts) => bridgeQueuedPrompts.any(
         (prompt) => prompt.id == promptId && prompt.dispatchState.waitsForUser,
       ),
-      _ => false,
+      SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
     };
     if (!_cancellingBridgePromptIds.add(promptId)) return;
     _showRemovingBridgePrompts();
@@ -3929,7 +3929,10 @@ class SessionDetailCubit(
   Future<InterruptedTurnContinueRefusal?> continueInterruptedTurn() async {
     final refusal = switch (state) {
       SessionDetailLoaded(interruptedTurn: InterruptedTurnShown(:final continueRefusal)) => continueRefusal,
-      _ => InterruptedTurnContinueRefusal.noInterruptedTurn,
+      SessionDetailLoading() ||
+      SessionDetailLoaded() ||
+      SessionDetailHarnessUnavailable() ||
+      SessionDetailFailed() => InterruptedTurnContinueRefusal.noInterruptedTurn,
     };
     if (refusal != null) {
       logw("Refused to continue the interrupted turn: ${refusal.name}");

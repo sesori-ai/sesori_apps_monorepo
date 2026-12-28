@@ -179,7 +179,10 @@ class const SesoriHomeView({
     final refused = context.select(
       (ConnectionOverlayCubit cubit) => switch (cubit.state) {
         ConnectionOverlayConnectionLost(:final reason) => reason != ConnectionLostReason.dropped,
-        _ => false,
+        ConnectionOverlayHidden() ||
+        ConnectionOverlayReconnecting() ||
+        ConnectionOverlayBridgeOffline() ||
+        ConnectionOverlayBridgeRestarting() => false,
       },
     );
     void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
