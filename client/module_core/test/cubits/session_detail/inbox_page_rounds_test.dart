@@ -240,6 +240,35 @@ void main() {
       expect((cubit.state as PageEditing).page.sections.first.questions, [whenIsIt, where]);
     });
 
+    test("a change that arrives while the page still loads is not lost", () async {
+      final first = Completer<ApiResponse<InboxPageFound?>>();
+      when(() => repository.findPage(profileId: "main", pageId: "page")).thenAnswer((_) => first.future);
+      final cubit = create();
+      await pumpEventQueue();
+      inboxHas(_entry(questions: [whenIsIt, where], revision: 1));
+      inboxChanged();
+      await pumpEventQueue();
+      first.complete(ApiResponse.success((page: _entry(questions: [whenIsIt]), tracksRead: false)));
+      await pumpEventQueue();
+      expect((cubit.state as PageEditing).page.sections.first.questions, [whenIsIt, where]);
+    });
+
+    test("the change that opening the page makes itself is looked up once, without opening it again", () async {
+      final unopened = _entry(questions: [whenIsIt], openedAt: null);
+      inboxHas(unopened, tracksRead: true);
+      when(() => repository.openPage(pageId: "page")).thenAnswer((_) async {
+        inboxHas(unopened.copyWith(openedAt: 2, readAt: 2), tracksRead: true);
+        inboxChanged();
+        return ApiResponse.success(const SuccessEmptyResponse());
+      });
+      final cubit = await opened();
+      await pumpEventQueue();
+      expect(cubit.state, isA<PageEditing>());
+      verify(() => repository.openPage(pageId: "page")).called(1);
+      // The first lookup before and after opening, and the one for the change.
+      verify(() => repository.findPage(profileId: "main", pageId: "page")).called(3);
+    });
+
     test("a version no lookup showed still marks its changes and drops their picks", () async {
       inboxHas(_entry(questions: [whenIsIt]));
       final cubit = await opened()

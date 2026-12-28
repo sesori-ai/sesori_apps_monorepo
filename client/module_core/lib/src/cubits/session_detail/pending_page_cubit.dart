@@ -316,11 +316,12 @@ class PendingPageCubit({
   }
 
   /// The page may have changed or settled, also during a reconnect, so an open
-  /// page asks again, as does one Sesori still has, and one closed elsewhere
-  /// without a known outcome.
+  /// or loading page asks again, as does one Sesori still has, and one closed
+  /// elsewhere without a known outcome.
   Future<void> _lookAgain() async {
     switch (state) {
-      case PageEditing() ||
+      case PageLoading() ||
+          PageEditing() ||
           PageLoadFailed() ||
           PageReadOnly(
             reason: PageClosedElsewhere() ||
@@ -330,12 +331,7 @@ class PendingPageCubit({
                 PageRejected(followUp: QuestionPageWithSesori()),
           ):
         await _lookup();
-      case PageLoading() ||
-          PageSubmitting() ||
-          PageSettledHere() ||
-          PageReadOnly() ||
-          PageMissing() ||
-          PageUnsupported():
+      case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageMissing() || PageUnsupported():
         break;
     }
   }
@@ -467,7 +463,6 @@ class PendingPageCubit({
   }
 
   void _onSettledElsewhere(PageSettledElsewhere settlement) {
-    _latestLookup++;
     _drafts.remove(requestId: _source.pageId);
     // A submit in flight learns its own outcome from the bridge's answer.
     if (state
@@ -481,6 +476,7 @@ class PendingPageCubit({
         PageSettledElsewhere.answered => const PageAnsweredElsewhere(followUp: null),
         PageSettledElsewhere.dismissed => const PageRejected(note: null, followUp: null),
       };
+      _latestLookup++;
       emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), sentEarlier: const [], reason: reason));
     }
   }

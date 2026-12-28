@@ -618,6 +618,21 @@ void main() {
     expect(cubit.state, isA<PageSettledHere>());
   });
 
+  test("a page that settles elsewhere while it loads still shows how it settled", () async {
+    final slow = Completer<ApiResponse<PageLookupResponse>>();
+    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((_) => slow.future);
+    final cubit = create();
+    await pumpEventQueue();
+    events.add(
+      SseEvent(
+        data: SesoriSseEvent.questionReplied(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
+      ),
+    );
+    await pumpEventQueue();
+    slow.complete(ApiResponse.success(const PageLookupResponse.answered(page: page, answers: [], note: null)));
+    expect((await until<PageReadOnly>(cubit)).reason, isA<PageAnsweredBefore>());
+  });
+
   test("a lookup from before the page settled elsewhere does not open it again", () async {
     final cubit = create();
     await editing(cubit);
