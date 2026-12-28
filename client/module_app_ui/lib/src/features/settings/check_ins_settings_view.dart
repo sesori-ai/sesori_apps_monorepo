@@ -103,7 +103,10 @@ class const _CheckInRows({required final SesoriCheckIns checkIns}) extends State
       return PregoGroupedRows(
         children: [
           switch (checkIns) {
-            SesoriCheckInsLoadFailed() => SesoriSettingsFailedRow(title: loc.settingsCheckInsLoadFailed),
+            SesoriCheckInsLoadFailed() => SesoriSettingsFailedRow(
+              title: loc.settingsCheckInsLoadFailed,
+              onRetry: context.read<SesoriSettingsCubit>().refresh,
+            ),
             SesoriCheckInsLoading() || SesoriCheckInsLoaded() => SesoriSettingsLoadingRow(
               title: loc.settingsCheckInsTitle,
             ),
@@ -265,7 +268,12 @@ class const _AgentRows({
     return PregoGroupedRows(
       children: switch (agents) {
         SesoriSettingsAgentsLoading() => [SesoriSettingsLoadingRow(title: loc.settingsCheckInsAgents)],
-        SesoriSettingsAgentsLoadFailed() => [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
+        SesoriSettingsAgentsLoadFailed() => [
+          SesoriSettingsFailedRow(
+            title: loc.settingsCheckInsAgentsLoadFailed,
+            onRetry: context.read<SesoriSettingsCubit>().refresh,
+          ),
+        ],
         SesoriSettingsAgentsLoaded(skills: SesoriProfileSkills(agents: [])) => [
           PregoGroupedRow(iconDot: null, icon: TablerRegular.robot, title: Text(loc.settingsCheckInsNoAgents)),
         ],

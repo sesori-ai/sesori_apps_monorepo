@@ -41,7 +41,12 @@ class const SkillsSettingsView({
                 children: [SesoriSettingsLoadingRow(title: loc.settingsSkillsTitle)],
               ),
               SesoriSettingsOpen(agents: SesoriSettingsAgentsLoadFailed()) => PregoGroupedRows(
-                children: [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
+                children: [
+                  SesoriSettingsFailedRow(
+                    title: loc.settingsCheckInsAgentsLoadFailed,
+                    onRetry: context.read<SesoriSettingsCubit>().refresh,
+                  ),
+                ],
               ),
               SesoriSettingsOpen(agents: SesoriSettingsAgentsLoaded(:final skills)) => _SkillGroups(
                 loaded: skills,

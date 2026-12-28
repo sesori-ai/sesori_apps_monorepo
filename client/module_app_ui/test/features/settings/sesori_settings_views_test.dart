@@ -99,11 +99,16 @@ Future<SesoriAiRead?> _readOpus() async => (
   accountId: "work",
 );
 
-SesoriSettingsState _open({required SesoriCheckIns checkIns, required SesoriSettingsAi ai}) => SesoriSettingsState.open(
+SesoriSettingsState _open({
+  required SesoriCheckIns checkIns,
+  required SesoriSettingsAi ai,
+  bool supportsAddedMcpServers = true,
+}) => SesoriSettingsState.open(
   profileName: "Main",
   pluginId: "claude",
   ai: ai,
   checkIns: checkIns,
+  supportsAddedMcpServers: supportsAddedMcpServers,
   agents: SesoriSettingsAgents.loaded(
     skills: SesoriProfileSkills(
       agents: const [_seo, _support],
@@ -190,6 +195,7 @@ void main() {
         body: SesoriSettingsSection(
           onOpenCheckIns: () => openedCheckIns++,
           onOpenSkills: () {},
+          onOpenMcpServers: () {},
           aiWritesOf: ({required agentId}) => _writes(read: _readOpus),
           loadModels: ({required projectId, required pluginId}) async => const [],
         ),
@@ -201,6 +207,39 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-settings-check-ins")));
     expect(openedCheckIns, 1);
   });
+
+  for (final supported in [true, false]) {
+    testWidgets("the MCP servers row ${supported ? "opens its page" : "says to update an older computer"}", (
+      tester,
+    ) async {
+      var opened = 0;
+      await pump(
+        tester: tester,
+        state: _open(
+          checkIns: const SesoriCheckIns.loading(),
+          ai: _readyAi,
+          supportsAddedMcpServers: supported,
+        ),
+        child: Scaffold(
+          body: SesoriSettingsSection(
+            onOpenCheckIns: () {},
+            onOpenSkills: () {},
+            onOpenMcpServers: () => opened++,
+            aiWritesOf: ({required agentId}) => _writes(read: _readOpus),
+            loadModels: ({required projectId, required pluginId}) async => const [],
+          ),
+        ),
+      );
+      const update = "Update Sesori on your computer to use this";
+      expect(find.text(update), supported ? findsNothing : findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-settings-mcp-servers")));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(opened, supported ? 1 : 0);
+      expect(find.text(update), supported ? findsNothing : findsNWidgets(2));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+  }
 
   group("Sesori's AI row", () {
     late List<({String projectId, String pluginId})> modelLoads;
@@ -222,6 +261,7 @@ void main() {
         body: SesoriSettingsSection(
           onOpenCheckIns: () {},
           onOpenSkills: () {},
+          onOpenMcpServers: () {},
           aiWritesOf: ({required agentId}) {
             writesAskedFor?.add(agentId);
             return writes;
@@ -337,6 +377,7 @@ void main() {
         body: SesoriSettingsSection(
           onOpenCheckIns: () {},
           onOpenSkills: () {},
+          onOpenMcpServers: () {},
           aiWritesOf: ({required agentId}) => _writes(read: _readOpus),
           loadModels: ({required projectId, required pluginId}) async => const [],
         ),

@@ -10972,6 +10972,312 @@ abstract class AppLocalizations {
   /// **'Skills'**
   String get settingsSkillsTitle;
 
+  /// Settings page and row for the MCP servers the user adds in Sesori for all agents.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get settingsMcpServersTitle;
+
+  /// Subtitle of the MCP servers row, and the alert on a tap, while the computer's Sesori is too old for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on your computer to use this'**
+  String get settingsMcpServersOlderBridge;
+
+  /// First line of Settings › MCP servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools your agents can use in other services. Add a server once and sign in once, for all the agents you choose.'**
+  String get settingsMcpServersIntro;
+
+  /// Button that opens the sheet for a new MCP server, and the sheet's button that adds it.
+  ///
+  /// In en, this message translates to:
+  /// **'Add server'**
+  String get settingsMcpServersAdd;
+
+  /// Heading over the list of added MCP servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Added in Sesori'**
+  String get settingsMcpServersSection;
+
+  /// Note under the list of added MCP servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers you set up in Claude Code, Codex or OpenCode itself stay there, and only that tool uses them.'**
+  String get settingsMcpServersFooter;
+
+  /// Row shown when the list could not be loaded, next to Retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the MCP servers'**
+  String get settingsMcpServersLoadFailed;
+
+  /// Who can use an added MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'All agents'**
+  String get settingsMcpServersAllAgents;
+
+  /// How many tools an added MCP server offers, after who can use it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String settingsMcpServersToolCount(int count);
+
+  /// Under an added MCP server whose key the server refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused its key. To give it a new one, remove the server and add it again.'**
+  String get settingsMcpServersKeyRefused;
+
+  /// Under an added MCP server that worked without a sign-in and now asks for one.
+  ///
+  /// In en, this message translates to:
+  /// **'The server asks for a sign-in now. Remove it and add it again with a key.'**
+  String get settingsMcpServersSignInAsked;
+
+  /// Under an added MCP server whose sign-in ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get settingsMcpServersSignInAgain;
+
+  /// Under an added MCP server in a state this app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to see its state'**
+  String get settingsMcpServersStatusUnknown;
+
+  /// Accessibility label of the ⋯ button on an added MCP server's row.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {server}'**
+  String settingsMcpServersActions(String server);
+
+  /// Item of an added MCP server's ⋯ menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove server'**
+  String get settingsMcpServersRemove;
+
+  /// Title of the confirmation before an added MCP server is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{server}”?'**
+  String settingsMcpServersRemoveTitle(String server);
+
+  /// Confirmation before removing an added MCP server that has a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you need the key.'**
+  String get settingsMcpServersRemoveMessageKey;
+
+  /// Confirmation before removing an added MCP server without a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can\'t use it anymore.'**
+  String get settingsMcpServersRemoveMessage;
+
+  /// Alert when removing an added MCP server was not confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your computer. Try again.'**
+  String get settingsMcpServersRemoveFailed;
+
+  /// Title of the sheet that adds an MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an MCP server'**
+  String get settingsMcpServersAddTitle;
+
+  /// Label of the field for an MCP server's address.
+  ///
+  /// In en, this message translates to:
+  /// **'Web address'**
+  String get settingsMcpServersAddress;
+
+  /// Label of the field for an MCP server's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get settingsMcpServersName;
+
+  /// Heading over how Sesori signs in to an MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get settingsMcpServersSignIn;
+
+  /// Sign-in choice: the user enters a key.
+  ///
+  /// In en, this message translates to:
+  /// **'With a key'**
+  String get settingsMcpServersSignInKey;
+
+  /// Sign-in choice: the server needs none.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in'**
+  String get settingsMcpServersSignInNone;
+
+  /// Label of the field for an MCP server's key.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get settingsMcpServersKey;
+
+  /// Heading over which agents can use an MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can use it'**
+  String get settingsMcpServersAccess;
+
+  /// Note above the button that adds an MCP server with a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents send this server what they need for their work. Your key stays in your computer\'s keychain. Agents never see it.'**
+  String get settingsMcpServersPrivacyKey;
+
+  /// Note above the button that adds an MCP server without a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents send this server what they need for their work.'**
+  String get settingsMcpServersPrivacyNone;
+
+  /// Shown while the computer tries a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Trying the server. This can take up to a minute.'**
+  String get settingsMcpServersTrying;
+
+  /// Stops trying a new MCP server; the fields stay.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsMcpServersCancel;
+
+  /// Error under the name of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name with at most 60 characters.'**
+  String get settingsMcpServersNameMissing;
+
+  /// Error under the name of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a server with this name. Choose another.'**
+  String get settingsMcpServersNameTaken;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the full address, starting with https://. An address with http:// only works for a server on your computer.'**
+  String get settingsMcpServersAddressInvalid;
+
+  /// Error under an empty key of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the key.'**
+  String get settingsMcpServersKeyMissing;
+
+  /// Error under the key of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This key has characters that can\'t be sent. Copy it again.'**
+  String get settingsMcpServersKeyInvalid;
+
+  /// Error under the key of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is too long to save on your computer.'**
+  String get settingsMcpServersKeyTooLong;
+
+  /// Error under the key of a new MCP server on a computer whose secret store does not exist, as on Linux, or did not open.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.'**
+  String get settingsMcpServersNoSecretStore;
+
+  /// Error under the key of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} didn\'t accept this key. Nothing was added. Check it and try again.'**
+  String settingsMcpServersKeyNotAccepted(String server);
+
+  /// Error under the sign-in choice of a new MCP server that was tried without a key.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} asks for a sign-in. Choose “With a key” and enter the key.'**
+  String settingsMcpServersKeyNeeded(String server);
+
+  /// Error under the address of a new MCP server that was tried without a key.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} refused access. Nothing was added. It may need a key.'**
+  String settingsMcpServersAccessRefused(String server);
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer couldn\'t reach this address. Check it and try again.'**
+  String get settingsMcpServersUnreachable;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server took too long to answer. Nothing was added. Try again.'**
+  String get settingsMcpServersTimedOut;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This address leads to another one. Enter the final address.'**
+  String get settingsMcpServersRedirect;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This address didn\'t answer like an MCP server. Check it and try again.'**
+  String get settingsMcpServersNotAServer;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server reported an error. Nothing was added. Try again later.'**
+  String get settingsMcpServersServerError;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server sends more than Sesori can take, so it can\'t be added.'**
+  String get settingsMcpServersTooLarge;
+
+  /// Error under the address of a new MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server only sends compressed answers. Sesori can\'t read them, so it can\'t be added.'**
+  String get settingsMcpServersCompressed;
+
+  /// Shown when the computer stopped trying a new MCP server by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori stopped before the server was added. Try again.'**
+  String get settingsMcpServersStopped;
+
+  /// Shown when a new MCP server was not added for a reason this app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'The server wasn\'t added. Try again.'**
+  String get settingsMcpServersNotAdded;
+
+  /// Shown when the computer's answer to adding an MCP server never arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to your computer was lost. The server may have been added. Check the list before you try again.'**
+  String get settingsMcpServersUnconfirmed;
+
   /// Settings page and row listing the secrets the computer keeps for agents.
   ///
   /// In en, this message translates to:

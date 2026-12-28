@@ -12,6 +12,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "widgets/sesori_settings_rows.dart";
+import "widgets/settings_remove_confirmation.dart";
 import "widgets/settings_section.dart";
 import "widgets/settings_window_page.dart";
 
@@ -51,7 +52,12 @@ class const SecretsSettingsView({super.key, required final SettingsPageChrome ch
                     children: [SesoriSettingsLoadingRow(title: loc.settingsSecretsTitle)],
                   ),
                   SecretsFailed() => PregoGroupedRows(
-                    children: [SesoriSettingsFailedRow(title: loc.settingsSecretsLoadFailed)],
+                    children: [
+                      SesoriSettingsFailedRow(
+                        title: loc.settingsSecretsLoadFailed,
+                        onRetry: context.read<SecretsCubit>().refresh,
+                      ),
+                    ],
                   ),
                   SecretsNeedBridgeUpdate() => Text(
                     loc.settingsSecretsNeedBridgeUpdate,
@@ -280,7 +286,7 @@ class const _SecretRow({
     final confirmed = await showPregoModal<bool>(
       context: context,
       title: loc.settingsSecretsRemoveTitle(secret.title),
-      builder: (_) => _RemoveConfirmation(
+      builder: (_) => SettingsRemoveConfirmation(
         message: switch ((agent, secret.form)) {
           (null, _) || (_, PageSecretForm.unknown) => loc.settingsSecretsRemoveMessageNoAgent,
           (final agent?, PageSecretForm.key) => loc.settingsSecretsRemoveMessageKey(agent),
@@ -443,46 +449,6 @@ class _EditSecretSheetState() extends State<_EditSecretSheet> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// What removing means, then Cancel and a destructive Remove that answers
-/// `true`.
-class const _RemoveConfirmation({required final String message}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    final prego = context.prego;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(message, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)),
-          const SizedBox(height: PregoSpacing.x2l),
-          PregoSheetActions(
-            secondary: PregoButtonsSolid(
-              key: const Key("secret-remove-cancel"),
-              label: loc.computersRemoveCancel,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              onPressed: () => context.pop(false),
-            ),
-            primary: PregoButtonsSolid(
-              key: const Key("secret-remove-confirm"),
-              label: loc.settingsSecretsRemove,
-              hierarchy: PregoButtonsSolidHierarchy.primary,
-              type: PregoButtonsSolidType.destructive,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              onPressed: () => context.pop(true),
-            ),
-          ),
-        ],
       ),
     );
   }

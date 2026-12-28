@@ -217,7 +217,7 @@ void main() {
     expect(find.byType(SecretsSettingsView), findsOneWidget);
   });
 
-  for (final (menuItem, button) in [("edit", "secret-edit-save"), ("remove", "secret-remove-confirm")]) {
+  for (final (menuItem, button) in [("edit", "secret-edit-save"), ("remove", "settings-remove-confirm")]) {
     testWidgets("$menuItem still works after another secret above it was removed", (tester) async {
       when(
         () => cubit.update(secretId: "s1", title: "Sentry: shop", note: null),
@@ -418,12 +418,12 @@ void main() {
       find.text("Your computer deletes it now. Tester has to ask you again the next time it needs this login."),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key("secret-remove-cancel")));
+    await tester.tap(find.byKey(const Key("settings-remove-cancel")));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.remove(secretId: "s2"));
 
     await openRemove();
-    await tester.tap(find.byKey(const Key("secret-remove-confirm")));
+    await tester.tap(find.byKey(const Key("settings-remove-confirm")));
     await tester.pump();
     await tester.pump();
     verify(() => cubit.remove(secretId: "s2")).called(1);

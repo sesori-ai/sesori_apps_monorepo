@@ -1,0 +1,326 @@
+import "dart:async";
+
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockServersCubit() extends MockCubit<AddedMcpServersState> implements AddedMcpServersCubit;
+
+class _MockAddCubit() extends MockCubit<AddMcpServerState> implements AddMcpServerCubit;
+
+AddedMcpServerSummary _server({
+  required String id,
+  required AddedMcpServerSignIn signIn,
+  required AddedMcpServerStatus status,
+  required int? toolCount,
+}) => AddedMcpServerSummary(
+  id: id,
+  name: "Server $id",
+  signIn: signIn,
+  status: status,
+  allAgents: true,
+  toolCount: toolCount,
+);
+
+final _tickets = _server(
+  id: "tickets",
+  signIn: AddedMcpServerSignIn.key,
+  status: AddedMcpServerStatus.ready,
+  toolCount: 14,
+);
+
+AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers}) =>
+    AddedMcpServersReady(profileId: "main", servers: servers, removing: const {});
+
+const _address = Key("add-mcp-server-address");
+const _name = Key("add-mcp-server-name");
+const _key = Key("add-mcp-server-key");
+const _add = Key("add-mcp-server-add");
+const _cancel = Key("add-mcp-server-cancel");
+
+void main() {
+  late _MockServersCubit servers;
+  late _MockAddCubit adding;
+  late StreamController<AddMcpServerState> addStates;
+
+  setUp(() {
+    servers = _MockServersCubit();
+    adding = _MockAddCubit();
+    addStates = StreamController.broadcast();
+    addTearDown(addStates.close);
+    whenListen(adding, addStates.stream, initialState: const AddMcpServerEditing(failure: null));
+    when(adding.close).thenAnswer((_) async {});
+    when(
+      () => adding.add(
+        name: any(named: "name"),
+        address: any(named: "address"),
+        key: any(named: "key"),
+      ),
+    ).thenAnswer((_) async {});
+    when(servers.refresh).thenAnswer((_) async {});
+  });
+
+  Future<void> pump(WidgetTester tester, {required AddedMcpServersState state, bool isDark = false}) async {
+    when(() => servers.state).thenReturn(state);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: ThemeData(
+          brightness: isDark ? Brightness.dark : Brightness.light,
+          extensions: [if (isDark) PregoDesignSystem.dark else PregoDesignSystem.light],
+        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: "/",
+              builder: (_, _) => BlocProvider<AddedMcpServersCubit>.value(
+                value: servers,
+                child: McpServersSettingsView(
+                  chrome: SettingsPageOwnBar(title: "MCP servers", connectionBanner: null),
+                  createAddCubit: ({required profileId}) => adding,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await pump(tester, state: _ready(servers: const []));
+    await tester.tap(find.byKey(const Key("mcp-servers-add")));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapVisible(WidgetTester tester, {required Key key}) async {
+    await tester.ensureVisible(find.byKey(key));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(key));
+    await tester.pump();
+  }
+
+  Future<void> fill(WidgetTester tester) async {
+    await tester.enterText(find.byKey(_address), " https://mcp.example.com ");
+    await tester.enterText(find.byKey(_name), " Tickets ");
+    await tester.enterText(find.byKey(_key), "made-up");
+  }
+
+  group("the list", () {
+    testWidgets("says what each server needs, reason first", (tester) async {
+      AddedMcpServerSummary asking({required AddedMcpServerSignIn signIn}) =>
+          _server(id: signIn.name, signIn: signIn, status: AddedMcpServerStatus.signInNeeded, toolCount: 3);
+      await pump(
+        tester,
+        state: _ready(
+          servers: [
+            _tickets,
+            _server(
+              id: "docs",
+              signIn: AddedMcpServerSignIn.none,
+              status: AddedMcpServerStatus.ready,
+              toolCount: null,
+            ),
+            for (final signIn in AddedMcpServerSignIn.values) asking(signIn: signIn),
+            _server(
+              id: "new",
+              signIn: AddedMcpServerSignIn.key,
+              status: AddedMcpServerStatus.unknown,
+              toolCount: null,
+            ),
+          ],
+        ),
+      );
+      for (final text in [
+        "All agents · 14 tools",
+        "All agents",
+        "The server refused its key. To give it a new one, remove the server and add it again.",
+        "The server asks for a sign-in now. Remove it and add it again with a key.",
+        "Sign in again",
+        "Update the app to see its state",
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    testWidgets("says when it could not be loaded, and tries again", (tester) async {
+      await pump(tester, state: const AddedMcpServersFailed());
+      expect(find.text("Couldn't load the MCP servers"), findsOneWidget);
+      await tester.tap(find.text("Retry"));
+      verify(servers.refresh).called(1);
+    });
+
+    testWidgets("removes a server only after asking, and says when that failed", (tester) async {
+      when(() => servers.remove(serverId: "tickets")).thenAnswer((_) async => false);
+      Future<void> askToRemove() async {
+        await tester.tap(find.byKey(const ValueKey("mcp-server-actions-tickets")));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey("mcp-server-remove-tickets")));
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester, state: _ready(servers: [_tickets]));
+      await askToRemove();
+      expect(find.text("Remove “Server tickets”?"), findsOneWidget);
+      expect(find.textContaining("deletes its key"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("settings-remove-cancel")));
+      await tester.pumpAndSettle();
+      verifyNever(() => servers.remove(serverId: any(named: "serverId")));
+
+      await askToRemove();
+      await tester.tap(find.byKey(const Key("settings-remove-confirm")));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      verify(() => servers.remove(serverId: "tickets")).called(1);
+      expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+  });
+
+  group("the add sheet", () {
+    testWidgets("asks for what is missing before it tries", (tester) async {
+      await openSheet(tester);
+      await tapVisible(tester, key: _add);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("add-mcp-server-problem-address")), findsOneWidget);
+
+      await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("add-mcp-server-problem-address")), findsNothing);
+      await tapVisible(tester, key: _add);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("add-mcp-server-problem-name")), findsOneWidget);
+
+      await tester.enterText(find.byKey(_name), "Tickets");
+      await tapVisible(tester, key: _add);
+      await tester.pumpAndSettle();
+      expect(find.text("Enter the key."), findsOneWidget);
+      verifyNever(
+        () => adding.add(
+          name: any(named: "name"),
+          address: any(named: "address"),
+          key: any(named: "key"),
+        ),
+      );
+    });
+
+    testWidgets("sends the hidden key, and none for a server without a sign-in", (tester) async {
+      await openSheet(tester);
+      await fill(tester);
+      final field = find.descendant(of: find.byKey(_key), matching: find.byType(EditableText));
+      expect(tester.widget<EditableText>(field).obscureText, isTrue);
+      await tapVisible(tester, key: _add);
+      verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: "made-up")).called(1);
+
+      await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_key), findsNothing);
+      expect(find.textContaining("Your key stays"), findsNothing);
+      await tapVisible(tester, key: _add);
+      verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: null)).called(1);
+    });
+
+    testWidgets("shows it is trying, with a way out that keeps the fields", (tester) async {
+      await openSheet(tester);
+      await fill(tester);
+      addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Trying the server. This can take up to a minute."), findsOneWidget);
+      expect(tester.widget<PregoButtonsSolid>(find.byKey(_add)).isLoading, isTrue);
+
+      await tester.ensureVisible(find.byKey(_cancel));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(_cancel));
+      verify(adding.cancel).called(1);
+      addStates.add(const AddMcpServerEditing(failure: null));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_cancel), findsNothing);
+      expect(find.descendant(of: find.byKey(_key), matching: find.text("made-up")), findsOneWidget);
+    });
+
+    testWidgets("closes once the server was added, and leaves the page", (tester) async {
+      await openSheet(tester);
+      addStates.add(const AddMcpServerDone());
+      await tester.pumpAndSettle();
+      expect(find.byKey(_add), findsNothing);
+      expect(find.byType(McpServersSettingsView), findsOneWidget);
+      verify(adding.close).called(1);
+    });
+
+    testWidgets("has a sentence for every problem, and keeps the fields", (tester) async {
+      await openSheet(tester);
+      await fill(tester);
+      final sentences = <String>{};
+      for (final failure in <AddMcpServerFailure>[
+        for (final problem in AddedMcpServerProblem.values) AddMcpServerRefused(problem: problem, name: "Tickets"),
+        const AddMcpServerUnconfirmed(),
+      ]) {
+        addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+        await tester.pump();
+        addStates.add(AddMcpServerEditing(failure: failure));
+        await tester.pumpAndSettle();
+        final shown = find.byWidgetPredicate(
+          (widget) => widget is Text && "${widget.key}".contains("add-mcp-server-problem-"),
+        );
+        sentences.add(tester.widget<Text>(shown).data ?? "");
+        expect(find.descendant(of: find.byKey(_address), matching: find.textContaining("example")), findsOneWidget);
+      }
+      expect(sentences, hasLength(AddedMcpServerProblem.values.length + 1));
+      expect(sentences, contains("Tickets didn't accept this key. Nothing was added. Check it and try again."));
+      expect(sentences.where((sentence) => sentence.contains("this computer")), isEmpty);
+    });
+  });
+
+  for (final (label, size, isDark) in [
+    ("a small phone", const Size(320, 568), false),
+    ("a small phone in dark mode", const Size(320, 568), true),
+    ("a desktop window", const Size(960, 760), false),
+    ("a desktop window in dark mode", const Size(960, 760), true),
+  ]) {
+    testWidgets("everything fits on $label with double text size", (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pump(
+        tester,
+        isDark: isDark,
+        state: _ready(
+          servers: [
+            _tickets,
+            _tickets.copyWith(id: "2", name: "Averylongservername" * 4, status: AddedMcpServerStatus.signInNeeded),
+          ],
+        ),
+      );
+      await tapVisible(tester, key: const Key("mcp-servers-add"));
+      await tester.pumpAndSettle();
+      addStates.add(
+        const AddMcpServerEditing(
+          failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyRefused, name: "Tickets"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
+      addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.ensureVisible(find.byKey(_cancel));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(_cancel).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
