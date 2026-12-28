@@ -1869,14 +1869,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
             displayText: submission.displayText,
             isCommand: submission.isCommand,
             shape: widget.promptTurnShapes.ofPrompt(promptId: submission.promptId),
-            attachmentCount: switch ((transientSubmission.stage, widget.localSend)) {
-              (
-                _TransientStage.failed,
-                LocalSendFailed(failure: NotFoundPromptSend(:final missingAttachmentCount)),
-              ) =>
-                missingAttachmentCount,
-              _ => submission.attachments.length,
-            },
+            attachmentCount: submission.attachments.length,
+            missingAttachmentCount: submission.missingAttachmentCount,
             localAttachments: submission.attachments,
             presentation: switch (transientSubmission.stage) {
               _TransientStage.sending => QueuedMessageBubblePresentation.sending(

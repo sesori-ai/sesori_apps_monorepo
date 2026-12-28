@@ -78,7 +78,6 @@ class ComposerDraftRepository({
     for (final message in _queuedMessages.read(sessionId: sessionId))
       RestoredSubmission(
         submission: _submission(message: message),
-        missingAttachmentCount: message.attachmentCount,
         queuedAt: DateTime.fromMillisecondsSinceEpoch(message.queuedAt),
         firstSentAt: switch (message.firstSentAt) {
           null => null,
@@ -139,6 +138,20 @@ class ComposerDraftRepository({
     ],
   );
 
+  /// The sends still running per chat, also those of a screen already closed.
+  final Map<String, Future<void>> _runningSends = {};
+
+  Future<void>? runningSend({required String sessionId}) => _runningSends[sessionId];
+
+  void trackSend({required String sessionId, required Future<void> send}) {
+    _runningSends[sessionId] = send;
+    unawaited(
+      send.whenComplete(() {
+        if (identical(_runningSends[sessionId], send)) unawaited(_runningSends.remove(sessionId));
+      }),
+    );
+  }
+
   static StoredQueuedMessage _stored({
     required QueuedSessionSubmission submission,
     required int queuedAt,
@@ -161,11 +174,12 @@ class ComposerDraftRepository({
   );
 
   static QueuedSessionSubmission _submission({required StoredQueuedMessage message}) => switch (message.command) {
-    null => QueuedSessionSubmission.text(
+    null => QueuedTextSubmission(
       promptId: message.promptId,
       text: message.text,
       inputMode: message.dictated ? ComposerInputMode.voiceAssisted : ComposerInputMode.typed,
       attachments: const [],
+      missingAttachmentCount: message.attachmentCount,
       agent: message.agent,
       agentModel: message.agentModel,
       fastMode: message.fastMode,

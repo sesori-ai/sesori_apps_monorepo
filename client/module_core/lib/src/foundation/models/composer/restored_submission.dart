@@ -8,7 +8,6 @@ import "queued_session_submission.dart";
 class const RestoredSubmission({
   /// Without its attachments, which are not stored.
   required final QueuedSessionSubmission submission,
-  required final int missingAttachmentCount,
   required final DateTime queuedAt,
 
   /// When it first left the app; null while it never did.
@@ -24,10 +23,11 @@ class const RestoredSubmission({
   /// Whether it can still go out without asking: nothing of it was ever sent,
   /// it is recent, and it is complete.
   bool sendsByItself({required DateTime now}) =>
-      firstSentAt == null && missingAttachmentCount == 0 && now.difference(queuedAt) <= _sendsByItselfFor;
+      firstSentAt == null && submission.missingAttachmentCount == 0 && now.difference(queuedAt) <= _sendsByItselfFor;
 
   bool canRetry({required DateTime now}) {
     final firstSentAt = this.firstSentAt;
-    return missingAttachmentCount == 0 && (firstSentAt == null || now.difference(firstSentAt) < _retryIsSafeFor);
+    return submission.missingAttachmentCount == 0 &&
+        (firstSentAt == null || now.difference(firstSentAt) < _retryIsSafeFor);
   }
 }

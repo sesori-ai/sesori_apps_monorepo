@@ -126,7 +126,7 @@ QueuedSessionSubmission _imageSubmission({required String promptId, required Lis
 
 void main() {
   test("an unconfirmed message holds back later ones until it fails and is retried", () {
-    const failure = PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0);
+    const failure = PromptSendFailure.notFound(canRetry: true);
     const later = QueuedSessionSubmission.text(
       promptId: "prompt-2",
       attachments: [],

@@ -269,8 +269,11 @@ defaults and queued client sends coherent.
   and is never resent by itself. A snapshot whose queue read failed, or whose
   store is behind its harness, can't tell. Thirty days after its first send
   Retry is gone, as the bridge then forgets the prompt id. Attachments are not
-  stored: a message that had some shows "Couldn’t send" with their count and
-  only Remove. Only the loaded page is searched; Retry of an older message the
+  stored: a message that had some says how many couldn't be brought back, while
+  it waits and under "Couldn’t send", and offers only Remove. A chat left
+  mid-send and reopened in the same run shows its messages as waiting and sends
+  nothing until the earlier send ended; then accepted ones go and the rest are
+  looked up. Only the loaded page is searched; Retry of an older message the
   bridge did accept runs nothing twice.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",

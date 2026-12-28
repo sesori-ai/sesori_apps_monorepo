@@ -88,6 +88,9 @@ class const QueuedMessageBubble({
   required final PromptTurnShape shape,
   required final int attachmentCount,
 
+  /// Attachments lost when the app closed; the bubble says so in words.
+  final int missingAttachmentCount = 0,
+
   /// This surface retains bounded local previews through bridge queue dispatch.
   /// Evicted previews and prompts from another surface render an attachment
   /// count instead.
@@ -321,7 +324,9 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
     final attachments = [
       if (localAttachments.isNotEmpty) _QueuedAttachmentPreviews(attachments: localAttachments),
       if (attachmentCount > 0 && (localAttachments.isEmpty || displayText == null))
-        _QueuedAttachmentCount(count: attachmentCount),
+        _QueuedAttachmentCount(label: loc.sessionDetailQueuedAttachmentCount(attachmentCount)),
+      if (widget.missingAttachmentCount > 0)
+        _QueuedAttachmentCount(label: loc.sessionDetailEditBannerLeftOut(widget.missingAttachmentCount)),
     ];
     return Column(
       crossAxisAlignment: edge,
@@ -593,7 +598,7 @@ class const _QueuedFilePreview({required final String fileName, required final d
   }
 }
 
-class const _QueuedAttachmentCount({required final int count}) extends StatelessWidget {
+class const _QueuedAttachmentCount({required final String label}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -604,9 +609,8 @@ class const _QueuedAttachmentCount({required final int count}) extends Stateless
         children: [
           Icon(TablerRegular.paperclip, size: PregoIconSize.sm, color: prego.colors.textBrandPrimary),
           const SizedBox(width: PregoSpacing.xs),
-          Text(
-            context.loc.sessionDetailQueuedAttachmentCount(count),
-            style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textBrandPrimary),
+          Flexible(
+            child: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textBrandPrimary)),
           ),
         ],
       ),

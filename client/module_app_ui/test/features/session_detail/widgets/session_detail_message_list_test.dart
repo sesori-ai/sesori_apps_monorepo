@@ -3345,34 +3345,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets("a restored message that can't go out again offers only Remove and counts its lost files", (
-    tester,
-  ) async {
-    for (final canRetry in [true, false]) {
-      final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
-      await tester.pumpWidget(
-        _SessionDetailMessageListHarness(
-          key: harnessKey,
-          initialMessages: const [],
-          initialStreamingText: const {},
-          initialQueuedMessages: [_textSubmission(promptId: "prm_restored", text: "first")],
-        ),
-      );
-      await tester.pumpAndSettle();
-      harnessKey.harness.beginSending();
-      await tester.pump();
-      harnessKey.harness.failSendingWith(
-        failure: PromptSendFailure.notFound(canRetry: canRetry, missingAttachmentCount: canRetry ? 0 : 2),
-      );
-      await tester.pumpAndSettle();
+  testWidgets("a restored message says in words that its attachment is gone, waiting and failed", (tester) async {
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    final lost = find.text(AppLocalizationsEn().sessionDetailEditBannerLeftOut(1));
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: const [],
+        initialStreamingText: const {},
+        initialQueuedMessages: const [
+          QueuedTextSubmission(
+            promptId: "prm_restored",
+            text: "",
+            inputMode: ComposerInputMode.typed,
+            attachments: [],
+            missingAttachmentCount: 1,
+            agent: null,
+            agentModel: null,
+            fastMode: false,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(lost, findsOneWidget);
 
-      expect(find.widgetWithText(TextButton, "Retry"), canRetry ? findsOneWidget : findsNothing);
-      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
-      expect(
-        find.textContaining(AppLocalizationsEn().sessionDetailQueuedAttachmentCount(2)),
-        canRetry ? findsNothing : findsOneWidget,
-      );
-    }
+    harnessKey.harness.beginSending();
+    await tester.pump();
+    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false));
+    await tester.pumpAndSettle();
+    expect(lost, findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Retry"), findsNothing);
+    expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

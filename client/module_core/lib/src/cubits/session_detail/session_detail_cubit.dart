@@ -89,6 +89,7 @@ enum _SessionRefreshTrigger(final String logValue) {
   waitingForConnection("waiting_for_connection"),
   harnessAvailable("harness_available"),
   queuedEvent("queued_event"),
+  earlierSendEnded("earlier_send_ended"),
   checkSetup("check_setup"),
   historyRefreshed("history_refreshed"),
 }
@@ -177,6 +178,10 @@ class SessionDetailCubit(
   /// Whether a load could say which prompts from before the app closed the
   /// chat and the bridge queue have.
   bool _canConfirmRestored = false;
+
+  /// Whether a send of an earlier opening of this chat still runs. This one
+  /// neither sends nor calls anything unsent until it ended.
+  bool _earlierSendRunning = false;
   final Set<String> _cancellingBridgePromptIds = {};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
 
@@ -1391,7 +1396,8 @@ class SessionDetailCubit(
     if (active != null) {
       _logRefresh(action: _SessionRefreshAction.coalesced, trigger: trigger);
       if (trigger == _SessionRefreshTrigger.connectionReconnected ||
-          trigger == _SessionRefreshTrigger.harnessAvailable) {
+          trigger == _SessionRefreshTrigger.harnessAvailable ||
+          trigger == _SessionRefreshTrigger.earlierSendEnded) {
         _queueConnectionRefreshAfter(activeRefresh: active);
       }
       // This call raced an in-flight refresh. If a staleness signal is
@@ -3132,14 +3138,42 @@ class SessionDetailCubit(
       } else {
         _promptQueue.enqueueUnconfirmed(
           submission: message.submission,
-          failure: PromptSendFailure.notFound(
-            canRetry: message.canRetry(now: now),
-            missingAttachmentCount: message.missingAttachmentCount,
-          ),
+          failure: PromptSendFailure.notFound(canRetry: message.canRetry(now: now)),
+        );
+      }
+    }
+    _earlierSendRunning = _composerDraftRepository.runningSend(sessionId: _sessionId) != null;
+    if (_earlierSendRunning) unawaited(_followEarlierSends());
+    _emitQueueUpdate();
+  }
+
+  /// Waits for the sends of an earlier opening of this chat, then takes over
+  /// what they left: accepted messages go, refused ones are looked up afresh.
+  Future<void> _followEarlierSends() async {
+    Future<void>? running() => _composerDraftRepository.runningSend(sessionId: _sessionId);
+    for (var send = running(); send != null; send = running()) {
+      await send;
+    }
+    if (isClosed) return;
+    _earlierSendRunning = false;
+    final stored = {
+      for (final message in _composerDraftRepository.readQueued(sessionId: _sessionId))
+        message.submission.promptId: message,
+    };
+    for (final item in _promptQueue.items) {
+      final message = stored[item.promptId];
+      if (message == null) {
+        _promptQueue.removeByPromptId(item.promptId);
+      } else if (message.firstSentAt != null) {
+        _promptQueue.markUnconfirmed(
+          promptId: item.promptId,
+          failure: PromptSendFailure.notFound(canRetry: message.canRetry(now: _clock())),
         );
       }
     }
     _emitQueueUpdate();
+    _silentRefresh(trigger: _SessionRefreshTrigger.earlierSendEnded);
+    await _drainQueuedMessages();
   }
 
   /// Drops from the device every submission that left the queue, however it
@@ -3245,7 +3279,9 @@ class SessionDetailCubit(
     _promptQueue.settleAwaitingAbsent(ownedPromptIds: owned, parkedAtOrBeforeEpoch: parkEpochAtFetch);
     // A failed queue read, or a store behind its harness, may miss a prompt
     // the bridge has.
-    if (snapshot.bridgeQueuedPrompts != null && !snapshot.awaitingHarnessSync) _canConfirmRestored = true;
+    if (snapshot.bridgeQueuedPrompts != null && !snapshot.awaitingHarnessSync && !_earlierSendRunning) {
+      _canConfirmRestored = true;
+    }
     if (_canConfirmRestored) _promptQueue.holdUnconfirmedHead();
   }
 
@@ -3294,8 +3330,15 @@ class SessionDetailCubit(
     return failed;
   }
 
-  Future<void> _drainQueuedMessages() async {
-    if (_promptQueue.isSending || _stalePromptOptionsRefreshInFlight || _abortRequestInFlight) return;
+  Future<void> _drainQueuedMessages() {
+    if (_promptQueue.isSending || _earlierSendRunning) return Future.value();
+    final send = _sendPendingHead();
+    if (_promptQueue.isSending) _composerDraftRepository.trackSend(sessionId: _sessionId, send: send);
+    return send;
+  }
+
+  Future<void> _sendPendingHead() async {
+    if (_stalePromptOptionsRefreshInFlight || _abortRequestInFlight) return;
     if (_unsentLaunchFollowUps.isNotEmpty) return;
     final current = state;
     if (current is! SessionDetailLoaded) return;

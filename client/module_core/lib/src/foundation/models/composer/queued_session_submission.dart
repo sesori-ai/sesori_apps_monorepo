@@ -42,6 +42,10 @@ sealed class const QueuedSessionSubmission() {
   CommandSource? get commandSource;
   ComposerInputMode get inputMode;
   List<ComposerAttachment> get attachments;
+
+  /// How many attachments were lost when the app closed. Such a message never
+  /// goes out: it would reach the agent without them.
+  int get missingAttachmentCount;
   String? get agent;
   AgentModel? get agentModel;
 
@@ -78,8 +82,15 @@ sealed class const QueuedSessionSubmission() {
     required AgentModel? agentModel,
     required bool fastMode,
   }) => switch (this) {
-    QueuedTextSubmission(:final promptId, :final text, :final inputMode, :final attachments) =>
-      QueuedSessionSubmission.text(
+    QueuedTextSubmission(
+      :final promptId,
+      :final text,
+      :final inputMode,
+      :final attachments,
+      :final missingAttachmentCount,
+    ) =>
+      QueuedTextSubmission(
+        missingAttachmentCount: missingAttachmentCount,
         promptId: promptId,
         text: text,
         inputMode: inputMode,
@@ -106,6 +117,9 @@ final class const QueuedTextSubmission({
   @override required final String text,
   @override required final ComposerInputMode inputMode,
   @override required final List<ComposerAttachment> attachments,
+
+  /// Only a message restored after the app closed has any.
+  @override final int missingAttachmentCount = 0,
   @override required final String? agent,
   @override required final AgentModel? agentModel,
   @override required final bool fastMode,
@@ -134,4 +148,7 @@ final class const QueuedCommandSubmission({
   /// submission cannot silently strip attachments on its way to the bridge.
   @override
   List<ComposerAttachment> get attachments => const [];
+
+  @override
+  int get missingAttachmentCount => 0;
 }

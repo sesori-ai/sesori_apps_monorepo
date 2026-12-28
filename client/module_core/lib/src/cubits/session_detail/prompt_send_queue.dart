@@ -98,6 +98,11 @@ class PromptSendQueue() {
     _items.addLast(submission);
   }
 
+  /// Keeps a waiting submission from sending by itself, as an earlier opening
+  /// of this chat sent it already.
+  void markUnconfirmed({required String promptId, required PromptSendFailure failure}) =>
+      _unconfirmed[promptId] = failure;
+
   /// Whether [promptId] waits for [holdUnconfirmedHead].
   bool isUnconfirmed({required String promptId}) => _unconfirmed.containsKey(promptId);
 

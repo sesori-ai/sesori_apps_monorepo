@@ -40,9 +40,9 @@ sealed class const PromptSendFailure() {
 
   /// The prompt was sent before the app closed, and neither the chat nor the
   /// computer's queue shows it. Not [canRetry] when it lost
-  /// [missingAttachmentCount] attachments with the app, or when the bridge may
-  /// have forgotten its id, so that a resend could run it twice.
-  const factory notFound({required bool canRetry, required int missingAttachmentCount}) = NotFoundPromptSend;
+  /// its attachments with the app, or when the bridge may have forgotten its
+  /// id, so that a resend could run it twice.
+  const factory notFound({required bool canRetry}) = NotFoundPromptSend;
 
   /// Whether the prompt is known not to have run, so removing it is safe.
   bool get provesNotRun => switch (this) {
@@ -96,14 +96,10 @@ final class const SessionOpenElsewherePromptSend() extends PromptSendFailure {
   int get hashCode => runtimeType.hashCode;
 }
 
-final class const NotFoundPromptSend({required final bool canRetry, required final int missingAttachmentCount})
-    extends PromptSendFailure {
+final class const NotFoundPromptSend({required final bool canRetry}) extends PromptSendFailure {
   @override
-  bool operator ==(Object other) =>
-      other is NotFoundPromptSend &&
-      other.canRetry == canRetry &&
-      other.missingAttachmentCount == missingAttachmentCount;
+  bool operator ==(Object other) => other is NotFoundPromptSend && other.canRetry == canRetry;
 
   @override
-  int get hashCode => Object.hash(runtimeType, canRetry, missingAttachmentCount);
+  int get hashCode => Object.hash(runtimeType, canRetry);
 }

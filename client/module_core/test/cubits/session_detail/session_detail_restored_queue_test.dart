@@ -132,7 +132,7 @@ void main() {
       final promptId = await closeWhileSending(text: "hello");
       final app = await open(online: true);
 
-      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0));
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
       expect(app.failure?.provesNotRun, isTrue);
       expect(app.sent, isEmpty);
 
@@ -190,7 +190,7 @@ void main() {
     expect(app.loaded.localSend, isA<LocalSendFailed>());
 
     final reopened = await open(online: true);
-    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0));
+    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true));
     expect(reopened.sent, isEmpty);
   });
 
@@ -200,7 +200,7 @@ void main() {
 
     final app = await open(online: true);
     expect(app.sent, isEmpty);
-    expect(app.failure, const PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0));
+    expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
     expect(app.waitingTexts, ["two"]);
 
     app.cubit.retryFailedSend();
@@ -213,12 +213,12 @@ void main() {
   test("30 days after its first send a message offers no Retry", () async {
     await closeWhileSending(text: "hello");
     clock.now = clock.now.add(const Duration(days: 29, hours: 23));
-    expect((await open(online: true)).failure, const PromptSendFailure.notFound(canRetry: true, missingAttachmentCount: 0));
+    expect((await open(online: true)).failure, const PromptSendFailure.notFound(canRetry: true));
 
     clock.now = clock.now.add(const Duration(hours: 1));
     expect(
       (await open(online: true)).failure,
-      const PromptSendFailure.notFound(canRetry: false, missingAttachmentCount: 0),
+      const PromptSendFailure.notFound(canRetry: false),
     );
   });
 
@@ -237,7 +237,10 @@ void main() {
 
     final reopened = await open(online: true, bridgeQueue: [_queued(promptId: app.sent.single.promptId)]);
     expect(reopened.sent, isEmpty);
-    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false, missingAttachmentCount: 1));
+    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false));
+
+    final offline = (await open(online: false)).waiting.last;
+    expect(offline.missingAttachmentCount, 1);
   });
 
   test("a waiting message taken back into the composer is forgotten", () async {
@@ -277,6 +280,60 @@ void main() {
     expect(persister.strings, isEmpty);
   });
 
+  group("a chat left mid-send and reopened at once", () {
+    late _App left;
+    late List<Completer<ApiResponse<void>>> answers;
+
+    setUp(() async {
+      answers = [];
+      left = await open(online: true);
+      left.answer = () {
+        answers.add(Completer());
+        return answers.last.future;
+      };
+      unawaited(left.send(text: "one"));
+      await pumpEventQueue();
+      await left.send(text: "two");
+      await left.cubit.close();
+    });
+
+    /// Reopens the chat in the same run of the app.
+    Future<_App> reopen() async {
+      final app = _App(online: true, messages: const [], bridgeQueue: const []);
+      app.open(drafts: left.drafts, clock: clock);
+      addTearDown(app.close);
+      await pumpEventQueue();
+      expect(app.failure, isNull);
+      expect(app.waitingTexts, ["one", "two"]);
+      return app;
+    }
+
+    test("shows both as waiting and sends neither again once they are accepted", () async {
+      final app = await reopen();
+      answers.first.complete(ApiResponse.success(null));
+      await pumpEventQueue();
+      expect(app.failure, isNull);
+      answers.last.complete(ApiResponse.success(null));
+      await pumpEventQueue();
+
+      expect([for (final sent in left.sent) sent.text], ["one", "two"]);
+      expect(app.sent, isEmpty);
+      expect(app.failure, isNull);
+      expect(app.waitingTexts, isEmpty);
+      expect(persister.strings, isEmpty);
+    });
+
+    test("says Couldn't send only after the send was refused and looked up", () async {
+      final app = await reopen();
+      answers.first.complete(ApiResponse.error(ApiError.generic()));
+      await pumpEventQueue();
+
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      expect(app.waitingTexts, ["two"]);
+      expect(app.sent, isEmpty);
+    });
+  });
+
   group("the device is told before the request leaves", () {
     test("so a slow write holds the request back", () async {
       final app = await open(online: true);
@@ -307,13 +364,18 @@ void main() {
 }
 
 /// One run of the app with the chat open.
-class _App({required bool online, required final List<MessageWithParts> messages, required final List<QueuedSessionPrompt>? bridgeQueue}) {
+class _App({
+  required bool online,
+  required final List<MessageWithParts> messages,
+  required final List<QueuedSessionPrompt>? bridgeQueue,
+}) {
   final MockSessionRepository _repository = MockSessionRepository();
   final BehaviorSubject<ConnectionStatus> status = BehaviorSubject.seeded(online ? _connected : _offline);
   final List<({String promptId, String text})> sent = [];
   Future<ApiResponse<void>> Function() answer = () async => ApiResponse.success(null);
   bool isOnline = online;
   late final SessionDetailCubit cubit;
+  late final ComposerDraftRepository drafts;
 
   void goOnline() {
     isOnline = true;
@@ -352,6 +414,7 @@ class _App({required bool online, required final List<MessageWithParts> messages
   }
 
   void open({required ComposerDraftRepository drafts, required ClockProvider clock}) {
+    this.drafts = drafts;
     when(
       () => _repository.sendMessage(
         sessionId: any(named: "sessionId"),
@@ -392,13 +455,21 @@ class _App({required bool online, required final List<MessageWithParts> messages
           : const SessionDetailMetadataLoadResult.waitingForConnection(),
     );
     Future<SessionDetailLoadResult> load(Invocation _) async => isOnline
-        ? SessionDetailLoadResult.loaded(snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue))
+        ? SessionDetailLoadResult.loaded(
+            snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue),
+          )
         : const SessionDetailLoadResult.waitingForConnection();
     when(
-      () => loadService.load(session: any(named: "session"), projectId: any(named: "projectId")),
+      () => loadService.load(
+        session: any(named: "session"),
+        projectId: any(named: "projectId"),
+      ),
     ).thenAnswer(load);
     when(
-      () => loadService.reload(session: any(named: "session"), projectId: any(named: "projectId")),
+      () => loadService.reload(
+        session: any(named: "session"),
+        projectId: any(named: "projectId"),
+      ),
     ).thenAnswer(load);
     cubit = SessionDetailCubit(
       connection,
