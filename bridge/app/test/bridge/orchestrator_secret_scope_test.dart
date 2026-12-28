@@ -35,4 +35,13 @@ void main() {
       isNot(Orchestrator.secretScope(dataDirectory: second.path)),
     );
   });
+
+  test("neither the saved secrets' nor the added MCP keys' scope lists the other's values", () {
+    final secrets = Orchestrator.secretScope(dataDirectory: root.path);
+    final keys = Orchestrator.addedMcpKeyScope(dataDirectory: root.path);
+
+    // Windows lists every value whose name starts with the scope and a colon.
+    expect("$keys:id", isNot(startsWith("$secrets:")));
+    expect("$secrets:id", isNot(startsWith("$keys:")));
+  });
 }
