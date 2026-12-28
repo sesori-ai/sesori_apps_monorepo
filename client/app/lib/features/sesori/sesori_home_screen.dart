@@ -424,13 +424,17 @@ class const _ConnectSetupHome({
       children: [
         _HomeHeader(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
         Expanded(
-          // ignore: no_slop_linter/avoid_flutter_spinners, pull to refresh draws its own spinner under the finger
-          child: RefreshIndicator(
-            onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [ConnectSetupSlivers(arrived: arrived)],
-            ),
+          child: CustomScrollView(
+            // The refresh control needs overscroll, as on PregoGlassScaffold.
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              PregoSliverRefreshControl(
+                onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
+                decorate: null,
+                onPulledExtentChanged: null,
+              ),
+              ConnectSetupSlivers(arrived: arrived),
+            ],
           ),
         ),
       ],
