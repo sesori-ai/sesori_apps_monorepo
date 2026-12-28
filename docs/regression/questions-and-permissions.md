@@ -416,7 +416,9 @@ for a sub-agent's page.
   is refused in the app without asking the bridge. The page scrolls to the first
   flagged question, which says "Answer this question to submit.", and the bar
   says "1 question needs your attention". Answers the bridge refuses as invalid
-  say "This answer wasn't accepted. Check it and submit again." While Submit is
+  say "This answer wasn't accepted. Check it and submit again.", or "Pick an
+  option to submit. Your note is kept." when only a note was sent and the page
+  needs a pick. While Submit is
   in flight its button spins and the controls are disabled. The moment the
   bridge accepts it the page slides down as it was, with nothing on it folding
   or changing, and the needs-you card does not come back while it leaves. The

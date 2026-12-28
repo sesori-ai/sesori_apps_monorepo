@@ -918,9 +918,10 @@ class const _PageBody({
                                     number: numbers[sectionIndex][questionIndex],
                                     answer: draft.answers[question.id],
                                     enabled: enabled,
-                                    issue: switch ((flagged.contains(question.id), draft.answers[question.id]?.value)) {
+                                    issue: switch ((flagged.contains(question.id), draft.answers[question.id])) {
                                       (false, _) => null,
                                       (true, null) => QuestionPageIssue.needsAnswer,
+                                      (true, PageAnswer(value: null)) => QuestionPageIssue.needsPick,
                                       (true, _) => QuestionPageIssue.refused,
                                     },
                                     answerController: answerField(question.id),

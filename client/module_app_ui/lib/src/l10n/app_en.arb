@@ -3196,6 +3196,8 @@
   "questionPageRecommended": "Recommended",
   "@questionPageRecommended": {"description": "Label on the option the agent recommends. It is never picked for the user."},
   "questionPageNeedsAnswer": "Answer this question to submit.",
+  "questionPageNeedsPick": "Pick an option to submit. Your note is kept.",
+  "@questionPageNeedsPick": {"description": "Under a question Submit was refused for because it has only a note and the page needs one of its options picked."},
   "questionPageAnswerRefused": "This answer wasn't accepted. Check it and submit again.",
   "questionPageInvalid": "{count, plural, =1{1 question needs your attention} other{{count} questions need your attention}}",
   "@questionPageInvalid": {

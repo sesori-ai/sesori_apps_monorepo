@@ -7834,6 +7834,12 @@ abstract class AppLocalizations {
   /// **'Answer this question to submit.'**
   String get questionPageNeedsAnswer;
 
+  /// Under a question Submit was refused for because it has only a note and the page needs one of its options picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick an option to submit. Your note is kept.'**
+  String get questionPageNeedsPick;
+
   /// No description provided for @questionPageAnswerRefused.
   ///
   /// In en, this message translates to:

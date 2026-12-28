@@ -83,7 +83,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   and "From <agent>" when it has one. The lists load again when the page closes.
 - `move_agent` has the bridge file a page of its own, "Move <agent> to <profile>?", from that agent: an intro on
   what moves and one required question answered Approve or Reject. Sesori cannot update
-  or withdraw it. Submitting Approve moves the agent; Reject, or rejecting the page, moves nothing. Either way
+  or withdraw it. A note without Approve or Reject picked decides nothing: Submit is refused, the page stays open with
+  the note, and the question says "Pick an option to submit. Your note is kept." Submitting Approve moves the agent; Reject, or rejecting the page, moves nothing. Either way
   Sesori hears the outcome (see [Sesori MCP](sesori-mcp.md)).
 - Answered rows show the muted title, then an outcome tag with its detail: "Answered" with the one answer's text or
   option labels, or "<n> answers" ("No answers" for an empty submit); "Rejected" with the user's note, if any; or

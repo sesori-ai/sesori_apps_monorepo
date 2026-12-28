@@ -4601,6 +4601,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageNeedsAnswer => 'Answer this question to submit.';
 
   @override
+  String get questionPageNeedsPick => 'Pick an option to submit. Your note is kept.';
+
+  @override
   String get questionPageAnswerRefused => 'This answer wasn\'t accepted. Check it and submit again.';
 
   @override
