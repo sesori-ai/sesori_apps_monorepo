@@ -365,8 +365,15 @@ void main() {
     expect(tester.getRect(find.text("Sesori · Main")), title);
   });
 
-  for (final textScale in const [1.0, 2.0]) {
-    testWidgets("on a 320 px phone at ${textScale}x text the title gives way to the buttons", (tester) async {
+  // The voice button leaves the title 10 px here; without it there are 60, too few for the words in larger text.
+  for (final (:textScale, :hasVoice, :tapWidth) in const [
+    (textScale: 1.0, hasVoice: true, tapWidth: 10.0),
+    (textScale: 2.0, hasVoice: true, tapWidth: 10.0),
+    (textScale: 1.35, hasVoice: false, tapWidth: 44.0),
+    (textScale: 2.0, hasVoice: false, tapWidth: 44.0),
+  ]) {
+    testWidgets("on a 320 px phone at ${textScale}x text, ${hasVoice ? "with" : "without"} the voice button, the title "
+        "gives way to the buttons", (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -377,7 +384,7 @@ void main() {
 
       await tester.pumpWidget(
         _app(
-          child: _header(onVoice: () {}, onProfiles: () => opened++),
+          child: _header(onVoice: hasVoice ? () {} : null, onProfiles: () => opened++),
         ),
       );
 
@@ -385,15 +392,16 @@ void main() {
       expect(find.text("Sesori · Main"), findsNothing);
       expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
       final buttons = [
-        for (final name in const ["voice", "agents", "calendar", "settings"])
+        for (final name in [if (hasVoice) "voice", "agents", "calendar", "settings"])
           tester.getRect(find.byKey(Key("sesori-header-$name"))),
       ];
       expect([for (final button in buttons) button.width], everyElement(44));
       expect(buttons.last.right, 320 - PregoSpacing.lg);
       final title = tester.getRect(find.byKey(const Key("sesori-header-profiles")));
+      expect(title.size, Size(tapWidth, 44));
       expect(title.right, lessThanOrEqualTo(buttons.first.left - PregoSpacing.sm));
-      expect(title.height, 44);
-      await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+      expect(tester.getRect(find.byIcon(TablerRegular.chevron_down)).left, title.left);
+      await tester.tapAt(title.centerRight - const Offset(1, 0));
       expect(opened, 1);
       semantics.dispose();
     });

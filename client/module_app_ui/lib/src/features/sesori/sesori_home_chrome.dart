@@ -121,6 +121,8 @@ class const _ProfileTitle({
   /// Room for about three letters at normal text size. Fewer say nothing, so the words then go as a whole.
   static const double _minWordsWidth = 36;
 
+  static const double _minTapWidth = 44;
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -196,10 +198,15 @@ class const _ProfileTitle({
                             chevron,
                           ],
                         )
-                      // As tall as the buttons beside it, and never wider than what they leave.
+                      // As tall as the buttons beside it, and as wide as them where they leave the room. The ▾ keeps
+                      // its start, so the wider tap area moves nothing.
                       : SizedBox(
+                          width: math.min(_minTapWidth, constraints.maxWidth),
                           height: 36,
-                          child: FittedBox(fit: BoxFit.scaleDown, child: chevron),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: FittedBox(fit: BoxFit.scaleDown, child: chevron),
+                          ),
                         ),
                 ),
               ),
