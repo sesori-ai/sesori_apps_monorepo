@@ -891,6 +891,12 @@ class FakeSelectedComputerService() implements SelectedComputerService {
 
   @override
   Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async => null;
+
+  @override
+  bool get isTargetGone => false;
+
+  @override
+  Future<void> leaveGone() async {}
 }
 
 /// [ActiveBridgeLocality] of a surface that supervises no bridge.

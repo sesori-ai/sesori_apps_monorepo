@@ -21,9 +21,10 @@ import "product_analytics_service.dart";
 /// banner is meaningful) and the project list (to pick the bridge-disconnected
 /// recovery flow).
 ///
-/// "Registered" is a latch that only [remove] opens again, when it takes the
-/// account's last bridge (an offline bridge is still registered). The answer is
-/// resolved in three tiers, cheapest first:
+/// "Registered" is a latch that opens again only when the account has no bridge
+/// left (an offline bridge is still registered): [remove] took the last one, or
+/// a fetch found none while no bridge is connected. The answer is resolved in
+/// three tiers, cheapest first:
 ///
 ///  1. the in-process latch ([isRegistered]'s current value) answers instantly;
 ///  2. [RegisteredBridgesStore] answers from its in-memory / persisted latch,
@@ -59,7 +60,7 @@ class RegisteredBridgesService({
   required final BridgeRepository _bridgeRepository,
   required final ProductAnalyticsService _productAnalyticsService,
   required RegisteredBridgesStore registeredBridgesStore,
-  required ConnectionService connectionService,
+  required final ConnectionService _connectionService,
   required AuthSession authSession,
 }) {
   final RegisteredBridgesStore _store = registeredBridgesStore;
@@ -117,8 +118,8 @@ class RegisteredBridgesService({
     // Seed the reactive latch from the persisted answer (no network) so
     // consumers see the right value immediately, independent of connection state.
     unawaited(_seedFromStore());
-    _statusSubscription = connectionService.status.listen(_onConnectionStatusChanged);
-    _presenceSubscription = connectionService.bridgePresence.listen(_onPresence);
+    _statusSubscription = _connectionService.status.listen(_onConnectionStatusChanged);
+    _presenceSubscription = _connectionService.bridgePresence.listen(_onPresence);
     _authSubscription = authSession.authStateStream.listen((state) {
       // Logout: bump the generation so any in-flight lookup/latch retires
       // instead of writing the old account's answer, then drop the reactive
@@ -204,6 +205,12 @@ class RegisteredBridgesService({
         case SuccessResponse(:final data):
           if (mutationGeneration != _mutationGeneration) return _bridges.value;
           if (data.isEmpty) {
+            // The last bridge was removed elsewhere, so the app offers the
+            // setup again. A live connection proves this answer outdated.
+            if (_connectionService.currentStatus is! ConnectionConnected) {
+              await _openLatch(generation: generation);
+              if (generation != _authGeneration) return const [];
+            }
             _emitBridges(bridges: const []);
             _emitLoad(load: const RegisteredBridgesLoaded());
             return const [];
@@ -262,10 +269,9 @@ class RegisteredBridgesService({
       // Nothing registered is left to wait for either, so the latch opens and
       // the app offers the setup again.
       if (remaining.isEmpty) {
-        await _store.clear();
+        await _openLatch(generation: generation);
         if (generation != _authGeneration) return response;
         _bridgesCurrent = false;
-        if (!_isRegistered.isClosed) _isRegistered.add(false);
       }
       _emitBridges(bridges: remaining);
       _afterMutation(action: ComputerManageAction.removed);
@@ -398,6 +404,14 @@ class RegisteredBridgesService({
       return;
     }
     _latchEmit();
+  }
+
+  /// Forgets that the account has a bridge, unless a sign-out since
+  /// [generation] retired the answer.
+  Future<void> _openLatch({required int generation}) async {
+    await _store.clear();
+    if (generation != _authGeneration) return;
+    if (!_isRegistered.isClosed && _isRegistered.value) _isRegistered.add(false);
   }
 
   void _latchEmit() {

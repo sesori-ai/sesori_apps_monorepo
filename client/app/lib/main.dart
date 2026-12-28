@@ -138,6 +138,7 @@ Future<void> _startSesoriApp() {
     },
     startFeedbackPromptFn: () => _startFeedbackPrompt(supportsCrashlytics: firebaseEnabled),
     startFounderCallFn: () => getIt<FounderCallService>().start(),
+    startGoneComputerFn: () => getIt<GoneComputerDispatcher>().start(),
     startAnalyticsRouteListenerFn: () => getIt<AnalyticsRouteListener>().start(),
     startNotificationStartupFn: () => startNotificationStartup(
       localNotificationClient: getIt<LocalNotificationClient>(),
@@ -188,6 +189,7 @@ Future<void> bootstrapSesoriApp({
   required Future<void> Function() startProductAnalyticsFn,
   required void Function() startFeedbackPromptFn,
   required void Function() startFounderCallFn,
+  required void Function() startGoneComputerFn,
   required Future<void> Function() startAnalyticsRouteListenerFn,
   required Future<void> Function() startNotificationStartupFn,
   required Future<AppearanceMode> Function() readAppearanceFn,
@@ -210,6 +212,7 @@ Future<void> bootstrapSesoriApp({
     if (!testMode) {
       startFeedbackPromptFn();
       startFounderCallFn();
+      startGoneComputerFn();
     }
     await startAnalyticsRouteListenerFn();
     if (shouldInitializeFirebase) {
