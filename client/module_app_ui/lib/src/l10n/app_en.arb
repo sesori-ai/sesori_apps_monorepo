@@ -78,6 +78,8 @@
   "@desktopBridgeTakeOver": {"description": "Action to reclaim local or relay bridge ownership."},
   "desktopBridgeLoginRequired": "Your Sesori account is required before the local bridge can start.",
   "@desktopBridgeLoginRequired": {"description": "Recovery card notice for supervised bridge authentication recovery."},
+  "desktopBridgeOffMessageWaits": "This computer's bridge is off, so your message is waiting.",
+  "@desktopBridgeOffMessageWaits": {"description": "Card under a chat whose sent message can't go out because the user turned this computer's bridge off; its button is Start bridge."},
   "desktopBridgeStart": "Start bridge",
   "@desktopBridgeStart": {"description": "Action to recover authentication and start the local bridge."},
   "desktopBridgeCrashGiveUp": "The local bridge stopped after repeated crashes.",

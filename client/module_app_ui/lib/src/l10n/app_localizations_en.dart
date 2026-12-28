@@ -145,6 +145,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopBridgeLoginRequired => 'Your Sesori account is required before the local bridge can start.';
 
   @override
+  String get desktopBridgeOffMessageWaits => 'This computer\'s bridge is off, so your message is waiting.';
+
+  @override
   String get desktopBridgeStart => 'Start bridge';
 
   @override

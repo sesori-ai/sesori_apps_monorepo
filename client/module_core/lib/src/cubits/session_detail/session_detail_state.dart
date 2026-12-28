@@ -278,6 +278,30 @@ sealed class SessionDetailState with _$SessionDetailState {
 }
 
 extension SessionDetailStateX on SessionDetailState {
+  /// Whether something the user sent still needs the bridge: unsent, sending,
+  /// failed, or not yet part of the transcript.
+  bool get hasWaitingMessage => switch (this) {
+    SessionDetailLoaded(
+      :final localSend,
+      :final queuedMessages,
+      :final awaitingBridgeSubmissions,
+      :final bridgeQueuedPrompts,
+      :final launchFollowUps,
+    ) =>
+      localSend is! LocalSendIdle ||
+          queuedMessages.isNotEmpty ||
+          awaitingBridgeSubmissions.isNotEmpty ||
+          bridgeQueuedPrompts.isNotEmpty ||
+          launchFollowUps.isNotEmpty,
+    SessionDetailLoading(:final queuedMessages, :final awaitingBridgeSubmissions, :final launchFollowUps) ||
+    SessionDetailHarnessUnavailable(:final queuedMessages, :final awaitingBridgeSubmissions, :final launchFollowUps) ||
+    SessionDetailFailed(
+      :final queuedMessages,
+      :final awaitingBridgeSubmissions,
+      :final launchFollowUps,
+    ) => queuedMessages.isNotEmpty || awaitingBridgeSubmissions.isNotEmpty || launchFollowUps.isNotEmpty,
+  };
+
   bool get autoContinuationUpdatePending => switch (this) {
     SessionDetailLoaded(:final isUpdatingAutoContinuation) ||
     SessionDetailHarnessUnavailable(:final isUpdatingAutoContinuation) => isUpdatingAutoContinuation,
@@ -368,11 +392,7 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
   bool get hasUserMessage =>
       (userMessagesBeforeOldest ?? 0) > 0 ||
       messages.any((message) => message.info is MessageUser) ||
-      localSend is! LocalSendIdle ||
-      queuedMessages.isNotEmpty ||
-      awaitingBridgeSubmissions.isNotEmpty ||
-      bridgeQueuedPrompts.isNotEmpty ||
-      launchFollowUps.isNotEmpty;
+      hasWaitingMessage;
 
   /// Whether the user has answered Sesori in any way: [hasUserMessage], or a
   /// question page or To-do answer the bridge noted in the chat, such as one

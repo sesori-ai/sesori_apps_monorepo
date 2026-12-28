@@ -3,15 +3,22 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
 
-/// Exceptional supervision, docked under the page rather than over it, so it
-/// never covers the composer. It grows in and fades in, and back out, so the
-/// page above it eases rather than jumps.
+typedef _RecoveryNotice = ({
+  IconData icon,
+  String message,
+  _RecoveryAction primary,
+  _RecoveryAction? secondary,
+  bool isError,
+});
+
+/// Exceptional supervision of this computer's bridge.
 class const DesktopBridgeRecoveryCard({
   super.key,
 
@@ -19,13 +26,97 @@ class const DesktopBridgeRecoveryCard({
   /// bridge also needs a hand.
   required final bool shown,
 }) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => _DockedCard(notice: shown ? _notice(context: context) : null);
+
+  /// What the bridge needs, or null when it needs nothing.
+  _RecoveryNotice? _notice({required BuildContext context}) {
+    final state = context.watch<BridgeControlCubit>().state;
+    final controls = context.read<BridgeControlCubit>();
+    final loc = context.loc;
+    if (state.canTakeOver) {
+      return (
+        icon: TablerRegular.arrows_exchange,
+        message: loc.desktopBridgeTakenOver,
+        primary: (label: loc.desktopBridgeTakeOver, onPressed: () => unawaited(controls.takeOver())),
+        secondary: null,
+        isError: false,
+      );
+    }
+    return switch (state.processState) {
+      BridgeProcessLoginRequired() => (
+        icon: TablerRegular.user_exclamation,
+        message: loc.desktopBridgeLoginRequired,
+        primary: (label: loc.desktopBridgeStart, onPressed: () => unawaited(controls.recoverConnection())),
+        secondary: null,
+        isError: false,
+      ),
+      BridgeProcessStartFailed(:final message) => (
+        icon: TablerRegular.alert_triangle,
+        message: message,
+        primary: (label: loc.projectListRetry, onPressed: () => unawaited(controls.startBridge())),
+        secondary: null,
+        isError: true,
+      ),
+      BridgeProcessCrashGiveUp() => (
+        icon: TablerRegular.alert_triangle,
+        message: loc.desktopBridgeCrashGiveUp,
+        primary: (label: loc.projectListRetry, onPressed: () => unawaited(controls.recoverConnection())),
+        secondary: (label: loc.desktopBridgeOpenLogs, onPressed: () => unawaited(controls.openLogs())),
+        isError: true,
+      ),
+      BridgeProcessContention() ||
+      BridgeProcessStopped() ||
+      BridgeProcessStarting() ||
+      BridgeProcessRunning() ||
+      BridgeProcessStopping() ||
+      BridgeProcessCrashRetryScheduled() => null,
+    };
+  }
+}
+
+/// Offers to start this computer's bridge under a chat whose message waits for
+/// it. A bridge the user turned off is otherwise left alone, without a card.
+class const DesktopWaitingMessageBridgeCard({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final messageWaits = context.select((SessionDetailCubit cubit) => cubit.state.hasWaitingMessage);
+    final bridgeOffline = context.select(
+      (ConnectionOverlayCubit cubit) => cubit.state is ConnectionOverlayBridgeOffline,
+    );
+    final viewsAnotherComputer = context.select((ComputerSwitcherCubit cubit) => cubit.state.viewsAnotherComputer);
+    final stopped = context.select(
+      (BridgeControlCubit cubit) => cubit.state.processState is BridgeProcessStopped && !cubit.state.canTakeOver,
+    );
+    final loc = context.loc;
+    return _DockedCard(
+      notice: messageWaits && bridgeOffline && stopped && !viewsAnotherComputer
+          ? (
+              icon: TablerRegular.broadcast_off,
+              message: loc.desktopBridgeOffMessageWaits,
+              primary: (
+                label: loc.desktopBridgeStart,
+                onPressed: () => unawaited(context.read<BridgeControlCubit>().recoverConnection()),
+              ),
+              secondary: null,
+              isError: false,
+            )
+          : null,
+    );
+  }
+}
+
+/// Docks [notice] under the page rather than over it, so it never covers the
+/// composer. It grows in and fades in, and back out, so the page above it eases
+/// rather than jumps.
+class const _DockedCard({required final _RecoveryNotice? notice}) extends StatelessWidget {
   /// As wide as a short message and its actions need, not the window.
   static const double _maxWidth = 560;
 
   @override
   Widget build(BuildContext context) {
     final duration = context.isReducedMotion ? Duration.zero : PregoMotion.standard;
-    final card = shown ? _card(context: context) : null;
+    final notice = this.notice;
     return AnimatedSize(
       duration: duration,
       curve: PregoMotion.standardCurve,
@@ -33,60 +124,18 @@ class const DesktopBridgeRecoveryCard({
       child: AnimatedSwitcher(
         duration: duration,
         transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-        child: card ?? const SizedBox(key: ValueKey("none"), width: double.infinity),
+        child: notice == null
+            ? const SizedBox(key: ValueKey("none"), width: double.infinity)
+            : _card(context: context, notice: notice),
       ),
     );
   }
 
-  /// The card for what the bridge needs, or null when it needs nothing.
-  Widget? _card({required BuildContext context}) {
-    final state = context.watch<BridgeControlCubit>().state;
-    final controls = context.read<BridgeControlCubit>();
-    final loc = context.loc;
-    final ({IconData icon, String message, _RecoveryAction primary, _RecoveryAction? secondary, bool isError})? notice;
-    if (state.canTakeOver) {
-      notice = (
-        icon: TablerRegular.arrows_exchange,
-        message: loc.desktopBridgeTakenOver,
-        primary: (label: loc.desktopBridgeTakeOver, onPressed: () => unawaited(controls.takeOver())),
-        secondary: null,
-        isError: false,
-      );
-    } else {
-      notice = switch (state.processState) {
-        BridgeProcessLoginRequired() => (
-          icon: TablerRegular.user_exclamation,
-          message: loc.desktopBridgeLoginRequired,
-          primary: (label: loc.desktopBridgeStart, onPressed: () => unawaited(controls.recoverConnection())),
-          secondary: null,
-          isError: false,
-        ),
-        BridgeProcessStartFailed(:final message) => (
-          icon: TablerRegular.alert_triangle,
-          message: message,
-          primary: (label: loc.projectListRetry, onPressed: () => unawaited(controls.startBridge())),
-          secondary: null,
-          isError: true,
-        ),
-        BridgeProcessCrashGiveUp() => (
-          icon: TablerRegular.alert_triangle,
-          message: loc.desktopBridgeCrashGiveUp,
-          primary: (label: loc.projectListRetry, onPressed: () => unawaited(controls.recoverConnection())),
-          secondary: (label: loc.desktopBridgeOpenLogs, onPressed: () => unawaited(controls.openLogs())),
-          isError: true,
-        ),
-        BridgeProcessContention() ||
-        BridgeProcessStopped() ||
-        BridgeProcessStarting() ||
-        BridgeProcessRunning() ||
-        BridgeProcessStopping() ||
-        BridgeProcessCrashRetryScheduled() => null,
-      };
-    }
-    if (notice == null) return null;
+  Widget _card({required BuildContext context, required _RecoveryNotice notice}) {
+    final locked = context.select((BridgeControlCubit cubit) => cubit.state.activity.locksCommands);
     final colors = context.prego.colors;
     final foreground = notice.isError ? colors.textErrorPrimary : colors.textWarningPrimary;
-    final onPrimary = state.activity.locksCommands ? null : notice.primary.onPressed;
+    final onPrimary = locked ? null : notice.primary.onPressed;
     final messageStyle = context.prego.textTheme.textSm.regular.copyWith(color: colors.textPrimary);
     final firstLineHeight = switch (messageStyle) {
       TextStyle(:final fontSize?, :final height?) => MediaQuery.textScalerOf(context).scale(fontSize) * height,

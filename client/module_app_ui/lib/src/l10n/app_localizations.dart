@@ -340,6 +340,12 @@ abstract class AppLocalizations {
   /// **'Your Sesori account is required before the local bridge can start.'**
   String get desktopBridgeLoginRequired;
 
+  /// Card under a chat whose sent message can't go out because the user turned this computer's bridge off; its button is Start bridge.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer\'s bridge is off, so your message is waiting.'**
+  String get desktopBridgeOffMessageWaits;
+
   /// Action to recover authentication and start the local bridge.
   ///
   /// In en, this message translates to:
