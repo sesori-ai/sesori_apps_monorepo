@@ -54,6 +54,14 @@ class const TranscriptStickyPromptOverlay({
   /// Where a message's own bubble is in the transcript's box; null while its
   /// row is not built.
   required final ({double top, double bottom})? Function({required String openerMessageId}) ownBubbleOf,
+
+  /// A message's Edit and resend, as its own menu has it; null while it offers
+  /// none.
+  required final VoidCallback? Function({required MessageWithParts message}) onEditOf,
+
+  /// The message the composer is editing, whose pin is outlined as its bubble
+  /// is.
+  required final String? editingMessageId,
 }) extends StatefulWidget {
   @override
   State<TranscriptStickyPromptOverlay> createState() => _TranscriptStickyPromptOverlayState();
@@ -295,6 +303,11 @@ class _TranscriptStickyPromptOverlayState()
     final shape = _shapeOf(message: opener);
     final text = TranscriptStickyPromptOverlay._textOf(message: opener, shape: shape);
     final key = ValueKey((pinnedPrompt: id));
+    final actions = UserMessageCard.actionsOf(
+      loc: loc,
+      onEdit: widget.onEditOf(message: opener),
+    );
+    final editing = widget.editingMessageId == id;
     return switch (shape) {
       InvocationPromptTurnShape(:final name, :final source, :final arguments) => _cardCopy(
         key: key,
@@ -305,6 +318,8 @@ class _TranscriptStickyPromptOverlayState()
         spoken: text?.head,
         arguments: text?.end,
         copyText: arguments,
+        actions: actions,
+        editing: editing,
         attachments: UserMessageCard.cardAttachmentsOf(message: opener),
       ),
       BubblePromptTurnShape() => _pinnable(
@@ -313,6 +328,8 @@ class _TranscriptStickyPromptOverlayState()
         id: id,
         surface: _PinSurface.bubble,
         copyText: UserMessageCard.markdownOf(message: opener),
+        actions: actions,
+        editing: editing,
         label: text == null
             // A prompt with no text is named by its first attachment.
             ? opener.promptText ?? loc.transcriptStickyPromptAttachment
@@ -346,6 +363,8 @@ class _TranscriptStickyPromptOverlayState()
         arguments: cut(budget: TranscriptStickyPromptOverlay._copyCharacterBudget),
         // Only the start of an unloaded prompt is known.
         copyText: null,
+        actions: const [],
+        editing: false,
         attachments: const [],
       );
     }
@@ -356,6 +375,8 @@ class _TranscriptStickyPromptOverlayState()
       id: entry.messageId,
       surface: _PinSurface.bubble,
       copyText: null,
+      actions: const [],
+      editing: false,
       label: preview == null
           ? loc.transcriptStickyPromptAttachment
           : TranscriptStickyPromptOverlay._spokenLabelOf(loc: loc, source: preview),
@@ -379,6 +400,8 @@ class _TranscriptStickyPromptOverlayState()
     required String? spoken,
     required String? arguments,
     required String? copyText,
+    required List<PregoMenuItem> actions,
+    required bool editing,
     required List<Widget> attachments,
   }) => _pinnable(
     key: key,
@@ -386,6 +409,8 @@ class _TranscriptStickyPromptOverlayState()
     id: id,
     surface: _PinSurface.card,
     copyText: copyText,
+    actions: actions,
+    editing: editing,
     label: [
       loc.invocationCardSemantics(source.name, name),
       if (spoken != null) TranscriptStickyPromptOverlay._spokenLabelOf(loc: loc, source: spoken),
@@ -406,14 +431,29 @@ class _TranscriptStickyPromptOverlayState()
     required String id,
     required _PinSurface surface,
 
-    /// The whole prompt's text, which its menu copies; null when the prompt
-    /// is not loaded, and its copy then has no menu.
+    /// The whole prompt's text, which its menu copies; null when it has none
+    /// or is not loaded.
     required String? copyText,
+
+    /// The prompt's own actions in its menu, ahead of Copy.
+    required List<PregoMenuItem> actions,
+
+    /// Whether the composer is editing the prompt, which outlines its pin.
+    required bool editing,
     required String label,
     required Widget content,
-  }) => _PinCopy(
+  }) => TweenAnimationBuilder(
     key: key,
-    surface: surface,
+    tween: ColorTween(
+      end: UserMessageCard.outlineOf(prego: context.prego, outlined: editing),
+    ),
+    duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+    curve: Curves.easeInOutCubic,
+    builder: (context, outline, child) => _PinCopy(
+      surface: surface,
+      outline: outline,
+      child: child ?? const SizedBox.shrink(),
+    ),
     child: RepaintBoundary(
       // Focus never enters the copy and presses reach only its prompt's menu,
       // so nothing in it can be pressed, selected or scrolled.
@@ -424,7 +464,7 @@ class _TranscriptStickyPromptOverlayState()
           text: copyText,
           // Inside the menu, which offers its long-press to a screen reader
           // around this node, as it does around every message.
-          actions: const [],
+          actions: actions,
           builder: (_) => Semantics(
             container: true,
             button: true,
@@ -451,15 +491,21 @@ enum _PinSurface({required final double inset, required final double radius}) {
   card(inset: InvocationCard.inset, radius: InvocationCard.radius),
 }
 
-/// Which surface its copy stands on.
-class const _PinCopy({super.key, required final _PinSurface surface, required super.child})
+/// Which surface its copy stands on, and the outline that has.
+class const _PinCopy({required final _PinSurface surface, required final Color? outline, required super.child})
     extends ParentDataWidget<_CopyParentData> {
   @override
   void applyParentData(RenderObject renderObject) {
     final parentData = renderObject.parentData;
-    if (parentData is! _CopyParentData || parentData.surface == surface) return;
-    parentData.surface = surface;
-    renderObject.parent?.markNeedsLayout();
+    if (parentData is! _CopyParentData) return;
+    if (parentData.surface != surface) {
+      parentData.surface = surface;
+      renderObject.parent?.markNeedsLayout();
+    }
+    if (parentData.outline != outline) {
+      parentData.outline = outline;
+      renderObject.parent?.markNeedsPaint();
+    }
   }
 
   @override
@@ -1074,6 +1120,11 @@ class RenderTranscriptStickyPrompts({
     if (surface == _PinSurface.card) {
       _cardBorder.paint(context.canvas, shown.shift(offset), borderRadius: BorderRadius.circular(surface.radius));
     }
+    if (child.parentData case _CopyParentData(:final outline?) when outline.a > 0) {
+      Border.all(
+        color: outline,
+      ).paint(context.canvas, shown.shift(offset), borderRadius: BorderRadius.circular(surface.radius));
+    }
   }
 
   /// Paints [child] where [pin] shows it in [bubble], with its cut edge.
@@ -1203,6 +1254,9 @@ class RenderTranscriptStickyPrompts({
 
 final class _CopyParentData() extends ContainerBoxParentData<RenderBox> {
   _PinSurface surface = _PinSurface.bubble;
+
+  /// What the surface is outlined with while the composer edits its prompt.
+  Color? outline;
 }
 
 /// The bubble's own fill; the light desktop page is too near its usual one.

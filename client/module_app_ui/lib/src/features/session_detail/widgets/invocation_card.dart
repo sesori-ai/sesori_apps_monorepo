@@ -80,7 +80,7 @@ class const InvocationCard({
               foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(radius),
                 border: Border.all(
-                  color: prego.colors.borderBrand.withValues(alpha: outlined ? 0.55 : 0),
+                  color: UserMessageCard.outlineOf(prego: prego, outlined: outlined),
                 ),
               ),
               child: InvocationCardContent(

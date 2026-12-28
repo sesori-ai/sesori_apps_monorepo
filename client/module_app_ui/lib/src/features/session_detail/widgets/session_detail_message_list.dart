@@ -1681,6 +1681,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                                 onLayout: _layOutSticky,
                                 onTap: _onPinTap,
                                 ownBubbleOf: _ownBubbleOf,
+                                onEditOf: _editOf,
+                                editingMessageId: widget.editingMessageId,
                               ),
                             ),
                           ),
@@ -2203,23 +2205,27 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         shape: _messageShape(messageId: message.info.id),
         outlineFade: outlineFade,
         editing: widget.editingMessageId == message.info.id,
-        onEdit: switch (widget.onEditMessage) {
-          null => null,
-          // The running turn offers no edit until it finishes, and the message
-          // being edited none over the changes the composer holds.
-          _ when widget.editingMessageId == message.info.id => null,
-          _ when widget.isBusy && _turns.inNewestTurn(messageId: message.info.id) => null,
-          final onEdit => () => onEdit(
-            message: message,
-            refusal: _turns.editRefusal(
-              messageId: message.info.id,
-              shape: _messageShape(messageId: message.info.id),
-            ),
-          ),
-        },
+        onEdit: _editOf(message: message),
       ),
     );
   }
+
+  /// Edit and resend for [message], from its own menu or its pin's; null while
+  /// neither offers it.
+  VoidCallback? _editOf({required MessageWithParts message}) => switch (widget.onEditMessage) {
+    null => null,
+    // The running turn offers no edit until it finishes, and the message
+    // being edited none over the changes the composer holds.
+    _ when widget.editingMessageId == message.info.id => null,
+    _ when widget.isBusy && _turns.inNewestTurn(messageId: message.info.id) => null,
+    final onEdit => () => onEdit(
+      message: message,
+      refusal: _turns.editRefusal(
+        messageId: message.info.id,
+        shape: _messageShape(messageId: message.info.id),
+      ),
+    ),
+  };
 
   /// A handoff's marker or card in place of its prompt's bubble, or null for
   /// any other prompt. The card carries on from the queued card's row, so the
