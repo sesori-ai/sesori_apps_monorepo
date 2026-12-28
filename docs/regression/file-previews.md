@@ -71,6 +71,14 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     address, or the file's path without a line number, and confirms with
     "Copied to clipboard". A long-press on a link in a chat message does the
     same; elsewhere on a phone it selects the link, and Copy copies its target.
+  - On desktop, while the active bridge runs on this computer, the entry after
+    "Copy path" on a file link is "Reveal in Finder", "Show in File Explorer"
+    on Windows or "Show in file manager" on Linux. It selects the file in its
+    folder and never opens or runs it; the path goes out as one argument, never
+    through a shell. A file that is gone answers "File not found", and a file
+    manager that can't show it "Couldn’t show this file". The entry is missing
+    on phones, for a bridge on another computer, and for a relative path
+    without a session directory.
   - Links in an agent's instructions and skills open and copy the same way.
 - A relative path resolves against the session's directory, with Windows path
   rules when that directory is on a drive.

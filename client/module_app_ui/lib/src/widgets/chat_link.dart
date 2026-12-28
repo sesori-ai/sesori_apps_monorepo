@@ -1,6 +1,8 @@
 import "dart:async";
 
+import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:flutter/rendering.dart" show SelectedContent;
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
@@ -8,6 +10,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "../platform/file_reveal_scope.dart";
 import "../utils/copy_text_to_clipboard.dart";
 
 /// Renders every Markdown link in chat as one inline [ChatLink]: an icon and a
@@ -47,7 +50,8 @@ class ChatLinkMarkdownBuilder({required final MarkdownTapLinkCallback onTapLink}
 
 /// A link in chat. A press dims it, a desktop hover shows the full [href], and
 /// selecting any part of it copies [href]. The context menu opened on it starts
-/// with copying its address, or a file's path.
+/// with copying its address, or a file's path, then showing a file of this
+/// computer in its file manager.
 class const ChatLink({
   super.key,
   required final String href,
@@ -132,6 +136,42 @@ class _ChatLinkState() extends State<ChatLink> {
     );
   }
 
+  Future<void> _reveal({required FileRevealScope scope, required String path}) async {
+    final outcome = await scope.reveal(path: path);
+    if (!mounted) return;
+    final title = switch (outcome) {
+      FileRevealOutcome.shown => null,
+      FileRevealOutcome.missing => context.loc.filePreviewMissing,
+      FileRevealOutcome.failed => context.loc.chatLinkRevealFailed,
+    };
+    if (title == null) return;
+    PregoPopupAlertPresenter.of(context).show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
+  /// Shows the link's file in this computer's file manager, or null for any
+  /// other link, a file on another computer, or a path that can't be resolved.
+  PregoPressMenuAction? _revealAction() {
+    final scope = FileRevealScope.maybeRead(context);
+    if (scope == null || widget.presentation is! ChatFileLinkPresentation || !scope.canReveal()) return null;
+    // As a tap resolves it: a relative path needs the session's directory.
+    final directory = context.read<SessionDetailCubit?>()?.state.hydratedSession?.directory;
+    final reference = directory == null
+        ? parseAbsoluteFileReference(raw: widget.href)
+        : parseFileReference(raw: widget.href, sessionDirectory: directory);
+    final label = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS => context.loc.chatLinkRevealMacOS,
+      TargetPlatform.windows => context.loc.chatLinkRevealWindows,
+      TargetPlatform.linux => context.loc.chatLinkRevealLinux,
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => null,
+    };
+    if (reference == null || label == null) return null;
+    return PregoPressMenuAction(
+      label: label,
+      icon: TablerRegular.folder,
+      onPressed: () => unawaited(_reveal(scope: scope, path: reference.absolutePath)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style ?? DefaultTextStyle.of(context).style;
@@ -155,10 +195,15 @@ class _ChatLinkState() extends State<ChatLink> {
       message: href,
       // Hover still shows it on desktop; a long press stays free for selection.
       triggerMode: TooltipTriggerMode.manual,
-      child: PregoPressMenuAction(
-        label: copyLabel,
-        icon: TablerRegular.link,
-        onPressed: () => unawaited(_copy(target: target)),
+      child: PregoPressMenuActions(
+        actionsBuilder: () => [
+          PregoPressMenuAction(
+            label: copyLabel,
+            icon: TablerRegular.link,
+            onPressed: () => unawaited(_copy(target: target)),
+          ),
+          ?_revealAction(),
+        ],
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           // Selectable text sets its own cursor inside this region, the text

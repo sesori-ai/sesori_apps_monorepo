@@ -115,7 +115,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// selection does, so tapping elsewhere clears it.
   void selectAll() {
     if (_outer case final outer?) return outer._selectOnly(nested: _selectionDelegate);
-    _rightClicked = null;
+    _rightClicked = const [];
     _focusNode.requestFocus();
     _selectionArea.currentState?.selectableRegion.selectAll(SelectionChangedCause.toolbar);
   }
@@ -256,11 +256,11 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
 
   /// What the last press right-clicked, which leads the menu it opens. A
   /// long-press has none: it selects the whole link, and Copy copies that.
-  PregoPressMenuAction? _rightClicked;
+  List<PregoPressMenuAction> _rightClicked = const [];
 
   void _recordRightClick(PointerDownEvent event) => _rightClicked = event.buttons == kSecondaryButton
-      ? PregoPressMenuAction.at(context: context, globalPosition: event.position)
-      : null;
+      ? PregoPressMenuActions.at(context: context, globalPosition: event.position)
+      : const [];
 
   /// Escape closes the open selection toolbar, such as a right-click's, and
   /// keeps the selection. The region would close it on a [DismissIntent], which
@@ -282,7 +282,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's SelectableRegionContextMenuBuilder
   Widget _contextMenu(BuildContext context, SelectableRegionState region) {
     final buttonItems = [
-      if (_rightClicked case PregoPressMenuAction(:final label, :final onPressed))
+      for (final PregoPressMenuAction(:label, :onPressed) in _rightClicked)
         ContextMenuButtonItem(
           label: label,
           onPressed: () {

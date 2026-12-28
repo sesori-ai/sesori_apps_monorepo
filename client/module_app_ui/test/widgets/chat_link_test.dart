@@ -1,6 +1,9 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -8,12 +11,16 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_reference_code_syntax.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_message_menu.dart";
 import "package:sesori_app_ui/src/widgets/chat_link.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:theme_prego/module_prego.dart";
 
 const _message =
     "PR https://github.com/acme/widgets/pull/12, site https://docs.flutter.dev/ui, "
     "[the guide](https://example.com/guide), code `lib/src/path.dart:12`, "
     "lock `lib/pubspec.lock`, [notes](</Users/me/My Project/Café.md:4>) and [mail](mailto:team@example.com).";
+
+class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
 Widget _bare(Widget child) => child;
 
@@ -301,6 +308,117 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
     }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
   }
+
+  group("showing a file in this computer's file manager", () {
+    late List<String> revealed;
+
+    Future<void> rightClick({
+      required WidgetTester tester,
+      required String label,
+      required bool canReveal,
+      required FileRevealOutcome outcome,
+      SessionDetailCubit? session,
+    }) async {
+      revealed = [];
+      await pumpMessage(
+        tester: tester,
+        wrap: (child) => FileRevealScope(
+          canReveal: () => canReveal,
+          reveal: ({required path}) async {
+            revealed.add(path);
+            return outcome;
+          },
+          child: session == null ? child : BlocProvider.value(value: session, child: child),
+        ),
+      );
+      await tester.tap(
+        link(label: label),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    List<String?> entries({required WidgetTester tester}) => [
+      for (final item
+          in tester.widget<AdaptiveTextSelectionToolbar>(find.byType(AdaptiveTextSelectionToolbar)).buttonItems ??
+              const <ContextMenuButtonItem>[])
+        item.label ?? item.type.name,
+    ];
+
+    const names = {
+      TargetPlatform.macOS: "Reveal in Finder",
+      TargetPlatform.windows: "Show in File Explorer",
+      TargetPlatform.linux: "Show in file manager",
+    };
+
+    testWidgets("comes after Copy path and shows the file", (tester) async {
+      await rightClick(
+        tester: tester,
+        label: "Café.md (line 4)",
+        canReveal: true,
+        outcome: FileRevealOutcome.shown,
+      );
+      final name = names[debugDefaultTargetPlatformOverride] ?? fail("no name for this platform");
+      expect(entries(tester: tester).take(2), ["Copy path", name]);
+      expect(entries(tester: tester).last, "selectAll");
+
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(revealed, ["/Users/me/My Project/Café.md"]);
+      expect(tapped, isEmpty);
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      expect(find.text("File not found"), findsNothing);
+    }, variant: TargetPlatformVariant(names.keys.toSet()));
+
+    testWidgets("resolves a relative path in its session's directory, as a tap does", (tester) async {
+      final session = _MockSessionDetailCubit();
+      whenListen(
+        session,
+        const Stream<SessionDetailState>.empty(),
+        initialState: SessionDetailState.harnessUnavailable(
+          session: testSession(),
+          interaction: const SessionInteractionChecking(),
+        ),
+      );
+      await rightClick(
+        tester: tester,
+        label: "path.dart (line 12)",
+        canReveal: true,
+        outcome: FileRevealOutcome.shown,
+        session: session,
+      );
+      await tester.tap(find.text("Reveal in Finder"));
+      await tester.pumpAndSettle();
+      expect(revealed, ["/home/user/my-project/lib/src/path.dart"]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    for (final (outcome, alert) in [
+      (FileRevealOutcome.missing, "File not found"),
+      (FileRevealOutcome.failed, "Couldn’t show this file"),
+    ]) {
+      testWidgets("says $alert when it is ${outcome.name}", (tester) async {
+        await rightClick(tester: tester, label: "Café.md (line 4)", canReveal: true, outcome: outcome);
+        await tester.tap(find.text("Reveal in Finder"));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(alert), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 5));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    }
+
+    for (final (label, canReveal, why) in [
+      ("the guide", true, "a web link"),
+      ("path.dart (line 12)", true, "a relative path with no session"),
+      ("Café.md (line 4)", false, "a file on another computer"),
+    ]) {
+      testWidgets("isn't offered for $why", (tester) async {
+        await rightClick(tester: tester, label: label, canReveal: canReveal, outcome: FileRevealOutcome.shown);
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+        expect(find.text("Reveal in Finder"), findsNothing);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    }
+  });
 
   testWidgets("a right-click beside a link offers no Copy link", (tester) async {
     await pumpMessage(tester: tester);

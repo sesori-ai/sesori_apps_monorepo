@@ -206,13 +206,17 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             child: MaterialUiCompatibilityBridge(
               // ignore: deprecated_member_use
               child: CupertinoUiCompatibilityBridge(
-                child: ImageActionsScope(
-                  imageSaver: getIt.get<ImageSaver>,
-                  imageClipboard: getIt.get<ImageClipboard>,
-                  imageSharer: getIt.get<ImageSharer>,
-                  // Linux has no share sheet.
-                  canShareImages: defaultTargetPlatform != TargetPlatform.linux,
-                  child: child ?? const SizedBox.shrink(),
+                child: FileRevealScope(
+                  canReveal: () => getIt<FileReferenceOpenService>().hasLocalFiles,
+                  reveal: ({required path}) => getIt<FileRevealer>().reveal(path: path),
+                  child: ImageActionsScope(
+                    imageSaver: getIt.get<ImageSaver>,
+                    imageClipboard: getIt.get<ImageClipboard>,
+                    imageSharer: getIt.get<ImageSharer>,
+                    // Linux has no share sheet.
+                    canShareImages: defaultTargetPlatform != TargetPlatform.linux,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

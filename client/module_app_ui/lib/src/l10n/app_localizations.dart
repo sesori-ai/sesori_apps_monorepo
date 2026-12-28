@@ -5632,6 +5632,30 @@ abstract class AppLocalizations {
   /// **'Copy path'**
   String get chatLinkCopyPath;
 
+  /// Item of the right-click menu opened on a file link in agent-written text, after Copy path; selects the file in the Mac's Finder without opening it.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal in Finder'**
+  String get chatLinkRevealMacOS;
+
+  /// Item of the right-click menu opened on a file link in agent-written text, after Copy path; selects the file in Windows' File Explorer without opening it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in File Explorer'**
+  String get chatLinkRevealWindows;
+
+  /// Item of the right-click menu opened on a file link in agent-written text, after Copy path; selects the file in the Linux desktop's file manager without opening it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in file manager'**
+  String get chatLinkRevealLinux;
+
+  /// Alert after Reveal in Finder, or its Windows or Linux counterpart, did not work on a file that exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t show this file'**
+  String get chatLinkRevealFailed;
+
   /// No description provided for @sessionDetailCopy.
   ///
   /// In en, this message translates to:

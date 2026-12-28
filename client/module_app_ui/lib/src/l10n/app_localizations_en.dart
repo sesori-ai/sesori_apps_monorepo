@@ -3351,6 +3351,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatLinkCopyPath => 'Copy path';
 
   @override
+  String get chatLinkRevealMacOS => 'Reveal in Finder';
+
+  @override
+  String get chatLinkRevealWindows => 'Show in File Explorer';
+
+  @override
+  String get chatLinkRevealLinux => 'Show in file manager';
+
+  @override
+  String get chatLinkRevealFailed => 'Couldn’t show this file';
+
+  @override
   String get sessionDetailCopy => 'Copy';
 
   @override
