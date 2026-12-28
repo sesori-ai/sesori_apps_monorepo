@@ -297,6 +297,19 @@ final _waitingBubble = find.byWidgetPredicate(
   (widget) => widget is QueuedMessageBubble && widget.presentation is! DeliveredMessageBubblePresentation,
 );
 
+const _userWords = MessageWithParts(
+  info: Message.user(
+    id: "first-words",
+    sessionID: "session-1",
+    agent: null,
+    time: null,
+    promptId: null,
+    invocation: null,
+    handoff: null,
+  ),
+  parts: [MessagePart.text(id: "first-words-text", sessionID: "session-1", messageID: "first-words", text: "Hi there")],
+);
+
 void main() {
   late MockSessionDetailCubit cubit;
   late MockVoiceTranscriptionService voiceTranscriptionService;
@@ -4473,11 +4486,38 @@ void main() {
     expect(find.byType(EditableText), findsNothing);
   });
 
+  testWidgets("a chat only the assistant wrote in keeps the first-prompt hint until the user writes", (tester) async {
+    final opening = _loadedState(
+      pendingQuestions: const [],
+      pendingPermissions: const [],
+      messages: [testMessageWithParts()],
+    );
+    final states = StreamController<SessionDetailState>.broadcast();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: opening);
+
+    await tester.pumpWidget(_buildApp(cubit: cubit, chatInputMode: ChatInputMode.textFirst));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Ask anything..."), findsOneWidget);
+    expect(find.text("Follow up..."), findsNothing);
+
+    states.add(
+      opening.copyWith(
+        messages: [...opening.messages, _userWords],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Follow up..."), findsOneWidget);
+    expect(find.text("Ask anything..."), findsNothing);
+  });
+
   testWidgets("text-first session with messages rests as a follow-up field that expands on tap", (tester) async {
     final state = _loadedState(
       pendingQuestions: const [],
       pendingPermissions: const [],
-      messages: [testMessageWithParts()],
+      messages: [_userWords],
     );
     when(() => cubit.state).thenReturn(state);
     whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);

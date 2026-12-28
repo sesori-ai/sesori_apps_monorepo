@@ -117,8 +117,9 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     // Queued messages count: the user has already "sent" something, so the
     // composer should rest as a follow-up field even before the first message
     // lands in the list.
+    // Sesori's own opening doesn't: the chat waits for the user's first words.
     hasMessages:
-        state.hasRenderableMessages ||
+        (state.hasRenderableMessages && state.hasUserMessage) ||
         state.launchHandoff != null ||
         state.localSend is! LocalSendIdle ||
         state.queuedMessages.isNotEmpty ||
