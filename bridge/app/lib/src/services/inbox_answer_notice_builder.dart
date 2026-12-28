@@ -367,6 +367,4 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current "
       "state before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A "
       "later message from Sesori wins over your reading of this.";
-
-  /// `a`, `a and b`, or `a, b and c`.
 }

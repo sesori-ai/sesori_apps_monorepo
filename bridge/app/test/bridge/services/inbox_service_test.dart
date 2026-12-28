@@ -3970,6 +3970,8 @@ void main() {
       );
       expect((await page(id: id)).result, isNull);
       await pumpEventQueue();
+      // The user's line counts this round alone: the page held only q2 by now.
+      expect(notices.sent.last.notice.summary, "You wrote “yes”.");
       await updatePage(caller: _orchestrator, id: id, questionId: "q3");
       for (final questionId in ["q1", "q2"]) {
         await expectLater(
