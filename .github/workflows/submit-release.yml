@@ -137,6 +137,19 @@ jobs:
             exit 1
           fi
 
+          # 4) The build must belong to this version, and the version must not
+          # have shipped from another commit: the tag job would refuse that too,
+          # but only after the stores already have the build.
+          if [[ "$TAG_NAME" != "v${VERSION}-internal.${N}" ]]; then
+            echo "::error::Tag ${TAG_NAME} does not match version ${VERSION} at ${SHA}."
+            exit 1
+          fi
+          SHIPPED=$(git rev-list -n1 "refs/tags/v${VERSION}" 2>/dev/null || true)
+          if [[ -n "$SHIPPED" && "$SHIPPED" != "$SHA" ]]; then
+            echo "::error::v${VERSION} already shipped from a different commit (${SHIPPED}). Pick a build of a newer version."
+            exit 1
+          fi
+
           {
             echo "build_number=${N}"
             echo "commit_sha=${SHA}"
@@ -149,10 +162,71 @@ jobs:
             echo "- **Version**: \`${VERSION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Read-only: both stores must have the build before either gets a submission,
+  # so a wrong number can't stop the run halfway.
+  check-builds:
+    name: Check the stores have the build
+    if: ${{ inputs.platforms != 'bridge-only' }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
+      VERSION_NAME: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Ruby for iOS
+        if: ${{ inputs.platforms == 'both' || inputs.platforms == 'ios' }}
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: client/app/ios
+
+      - name: Check App Store Connect
+        if: ${{ inputs.platforms == 'both' || inputs.platforms == 'ios' }}
+        working-directory: client/app/ios
+        env:
+          APP_STORE_CONNECT_API_KEY_ID:      ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID:   ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: bundle exec fastlane check_build
+
+      - name: Setup Ruby for Android
+        if: ${{ inputs.platforms == 'both' || inputs.platforms == 'android' }}
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: client/app/android
+
+      # Google keeps every uploaded build, also after a newer one replaced it on
+      # the internal track. Its generated APK also names the version.
+      - name: Check Google Play
+        if: ${{ inputs.platforms == 'both' || inputs.platforms == 'android' }}
+        working-directory: client/app/android
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ needs.resolve.outputs.build_number }}
+          APK_PATH: ${{ runner.temp }}/build-check.apk
+        run: |
+          set -euo pipefail
+          bundle exec fastlane download_universal_apk
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          badging=$("$aapt2" dump badging "$APK_PATH")
+          if [[ "$badging" != *"versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"* ]]; then
+            echo "::error::Google Play's build ${VERSION_CODE} is not version ${VERSION_NAME}."
+            exit 1
+          fi
+          echo "Google Play has build ${VERSION_CODE} (v${VERSION_NAME})."
+
   submit-ios:
     name: Submit iOS to ${{ inputs.track }}
     if: ${{ inputs.platforms == 'both' || inputs.platforms == 'ios' }}
-    needs: resolve
+    needs: [resolve, check-builds]
     runs-on: ubuntu-latest
     # App Store Connect can take 20+ minutes to process uploaded screenshots,
     # and deliver waits up to its default 3600 s for them, so the job must
@@ -279,7 +353,7 @@ jobs:
   submit-android:
     name: Submit Android to ${{ inputs.track }}
     if: ${{ inputs.platforms == 'both' || inputs.platforms == 'android' }}
-    needs: resolve
+    needs: [resolve, check-builds]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # See submit-ios: surface the gate decision for the `tag` job.
@@ -358,8 +432,7 @@ jobs:
           # publish; otherwise empty, so the lane promotes only. Empty also when
           # the checkout was skipped.
           ANDROID_METADATA_PATH:            ${{ steps.gate.outputs.publish == 'true' && format('{0}/store-metadata/android', github.workspace) || '' }}
-          # Promotion would otherwise carry the internal track's commit-message
-          # notes to production. Expose the cloned dir whenever the repo was checked
+          # Promotion alone would ship without "What's new". Expose the cloned dir whenever the repo was checked
           # out (independent of the publish gate) so the lane always uploads the
           # public changelogs/default.txt. Empty when the checkout was skipped.
           ANDROID_RELEASE_NOTES_PATH:       ${{ steps.cometa.outcome == 'success' && format('{0}/store-metadata/android', github.workspace) || '' }}

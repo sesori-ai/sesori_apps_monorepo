@@ -66,6 +66,10 @@ present.
 1. `submit-release.yml` runs on `ubuntu-latest` (no rebuild — submission is pure
    App Store Connect / Play API work). The `resolve` job maps the dispatched
    `build_number` → commit → version.
+   `check-builds` then stops the run unless each requested store has that build
+   with that version, before anything is submitted. The build need not be the
+   newest one: Google Play keeps builds that newer ones replaced on the internal
+   track, and the Android lane promotes the requested one.
 2. Each submit job (`submit-ios`, `submit-android`) — on a **production** submit
    with `STORE_METADATA_REPO` set — checks out the private metadata repo at
    `STORE_METADATA_REF` (default `main`, `fetch-depth: 0` so its tags come too)

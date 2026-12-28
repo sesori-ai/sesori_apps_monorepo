@@ -295,6 +295,36 @@ platform :ios do
     end
   end
 
+  # Read-only gate submit-release.yml runs before it submits to any store.
+  desc "Fail unless BUILD_NUMBER of VERSION_NAME can be submitted to the App Store"
+  lane :check_build do
+    app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_ISSUER_ID"],
+      key_content: ENV["APP_STORE_CONNECT_API_KEY_CONTENT"],
+      is_key_content_base64: false
+    )
+    build_number = ENV.fetch("BUILD_NUMBER")
+    version = _read_marketing_version
+
+    app_identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    app = Spaceship::ConnectAPI::App.find(app_identifier)
+    UI.user_error!("App not found on App Store Connect: #{app_identifier}") if app.nil?
+
+    build = Spaceship::ConnectAPI::Build.all(
+      app_id: app.id,
+      version: version,
+      build_number: build_number,
+      platform: Spaceship::ConnectAPI::Platform::IOS,
+      processing_states: "VALID"
+    ).first
+    if build.nil? || build.expired
+      UI.user_error!("App Store Connect has no processed, unexpired build #{build_number} of version #{version}.")
+    end
+
+    UI.success("App Store Connect has build #{build_number} (v#{version}).")
+  end
+
   desc "Print the next TestFlight build number without building or uploading"
   lane :next_build_number do
     api_key = app_store_connect_api_key(
