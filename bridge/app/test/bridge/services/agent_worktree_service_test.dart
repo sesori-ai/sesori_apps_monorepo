@@ -482,6 +482,29 @@ void main() {
       await expectKept(AgentWorktreeKeepReason.agentHasOpenWork);
     });
 
+    test("an ignored .env file the main checkout lacks or has otherwise keeps the worktree", () async {
+      final worktree = await merged(branch: "env");
+      File(p.join(repo, ".git", "info", "exclude")).writeAsStringSync(".env*\nnode_modules/\n");
+      File envIn(String root) => File(p.join(root, "api", ".env.local"))..parent.createSync(recursive: true);
+      Future<AgentWorktreeVerdict> cleanUp() =>
+          service.cleanUp(worktree: worktree, agent: builder, checkLiveness: false);
+
+      envIn(worktree.path).writeAsStringSync("KEY=worktree\n");
+      expect(await cleanUp(), kept(AgentWorktreeKeepReason.ownEnvFiles));
+      envIn(repo).writeAsStringSync("KEY=main\n");
+      expect(await cleanUp(), kept(AgentWorktreeKeepReason.ownEnvFiles));
+      expect(envIn(worktree.path).readAsStringSync(), "KEY=worktree\n");
+      expect(await tracked(), [worktree.path]);
+
+      // A plain copy, and one inside a dependency folder, are no loss.
+      envIn(repo).writeAsStringSync("KEY=worktree\n");
+      File(p.join(worktree.path, "node_modules", "x", ".env"))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync("KEY=package\n");
+      expect(await cleanUp(), isA<AgentWorktreeRemovable>());
+      expect(Directory(worktree.path).existsSync(), isFalse);
+    });
+
     test("an agent that resumes while GitHub is asked keeps its worktree", () async {
       final worktree = await merged(branch: "resumed");
       final release = Completer<void>();

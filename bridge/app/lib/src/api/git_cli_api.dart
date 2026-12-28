@@ -426,6 +426,22 @@ class GitCliApi({
     );
   }
 
+  /// The ignored files of the worktree at [worktreePath], relative to it with
+  /// `/` separators. An ignored folder is one entry ending in `/`, so this
+  /// never walks dependency or build folders.
+  Future<List<String>> listIgnoredPaths({required String worktreePath}) async {
+    const arguments = ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching"];
+    final result = await runGit(projectPath: worktreePath, arguments: arguments);
+    if (result.exitCode != 0) {
+      throw ProcessException("git", arguments, result.stderr.toString(), result.exitCode);
+    }
+    const ignoredPrefix = "!! ";
+    return [
+      for (final entry in result.stdout.toString().split("\u0000"))
+        if (entry.startsWith(ignoredPrefix)) entry.substring(ignoredPrefix.length),
+    ];
+  }
+
   Future<void> pruneWorktrees({required String projectPath}) async {
     await runGit(projectPath: projectPath, arguments: const ["worktree", "prune"]);
   }

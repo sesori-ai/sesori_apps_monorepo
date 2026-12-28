@@ -325,6 +325,7 @@ class AgentWorktreeService({
     runningTurn: agent.sessionId != askingSessionId && await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
     items: await _work.itemsOf(sessionId: agent.sessionId),
     safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
+    hasOwnEnvFiles: await _worktrees.hasOwnEnvFiles(worktreePath: worktree.path),
     checkLiveness: checkLiveness,
   );
 

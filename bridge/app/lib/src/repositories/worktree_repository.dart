@@ -256,6 +256,36 @@ class WorktreeRepository({
     return WorktreeUnsafe(issues: issues);
   }
 
+  /// Whether the worktree at [worktreePath] holds an ignored `.env`-like file
+  /// that its main checkout lacks or has with other content. Git lets such a
+  /// worktree go without a word, and nothing can build or download the file
+  /// again. Contents are only compared, never logged.
+  Future<bool> hasOwnEnvFiles({required String worktreePath}) async {
+    if (!_filesystemApi.directoryExists(path: worktreePath)) return false;
+    final envFiles = [
+      for (final path in await _gitApi.listIgnoredPaths(worktreePath: worktreePath))
+        if (p.posix.basename(path) case final name
+            when !path.endsWith("/") && (name.startsWith(".env") || name.endsWith(".env")))
+          path,
+    ];
+    if (envFiles.isEmpty) return false;
+    final commonDir = await _gitApi.readGitCommonDir(path: worktreePath);
+    if (commonDir == null) return true;
+    for (final path in envFiles) {
+      try {
+        final isCopy = await _filesystemApi.haveSameContent(
+          path: p.join(worktreePath, path),
+          otherPath: p.join(p.dirname(commonDir), path),
+        );
+        if (!isCopy) return true;
+      } on FileSystemException catch (error, stackTrace) {
+        Log.w("[WorktreeRepository] could not compare an env file of $worktreePath; keeping it", error, stackTrace);
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<bool> removeWorktree({
     required String pluginId,
     required String projectPath,

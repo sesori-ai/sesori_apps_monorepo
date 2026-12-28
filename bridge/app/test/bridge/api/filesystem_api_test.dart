@@ -64,6 +64,18 @@ void main() {
 
     expect(directories.map((entry) => entry.path), [p.join(directory.path, "a")]);
   });
+
+  test("a pipe never compares as the same content, and is not read", () async {
+    final directory = await Directory.systemTemp.createTemp("filesystem_api_test");
+    addTearDown(() => directory.delete(recursive: true));
+    final pipe = p.join(directory.path, ".env");
+    Process.runSync("mkfifo", [pipe]);
+    final file = p.join(directory.path, "copy.env");
+    await File(file).writeAsString("A=1");
+
+    expect(await const FilesystemApi().haveSameContent(path: pipe, otherPath: file), isFalse);
+    expect(await const FilesystemApi().haveSameContent(path: file, otherPath: file), isTrue);
+  }, testOn: "!windows");
 }
 
 int _mode({required String path}) => FileStat.statSync(path).mode & 0x1ff;

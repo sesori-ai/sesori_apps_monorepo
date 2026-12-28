@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:collection/collection.dart";
 import "package:path/path.dart" as p;
 
 import "../foundation/data_directory_hardening.dart";
@@ -74,6 +75,14 @@ class const FilesystemApi() {
     // The async call is the point: a stalled probe runs off the isolate.
     // ignore: avoid_slow_async_io
     return Directory(path).exists();
+  }
+
+  /// Whether [path] and [otherPath] are both regular files holding the same
+  /// bytes. Reading a pipe, as a password manager may put in place of a
+  /// `.env`, could wait forever.
+  Future<bool> haveSameContent({required String path, required String otherPath}) async {
+    if ([path, otherPath].any((path) => FileSystemEntity.typeSync(path) != FileSystemEntityType.file)) return false;
+    return const ListEquality<int>().equals(await File(path).readAsBytes(), await File(otherPath).readAsBytes());
   }
 
   /// Raw process environment for repository-level fallback policy.

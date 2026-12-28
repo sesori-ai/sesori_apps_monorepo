@@ -44,6 +44,7 @@ AgentWorktreeVerdict? _local({
   bool runningTurn = false,
   List<WorkItem> items = const [],
   WorktreeSafetyResult? safety,
+  bool hasOwnEnvFiles = false,
   bool checkLiveness = true,
 }) => _calculator.localVerdict(
   underRoot: underRoot,
@@ -53,6 +54,7 @@ AgentWorktreeVerdict? _local({
   runningTurn: runningTurn,
   items: items,
   safety: safety ?? WorktreeSafe(),
+  hasOwnEnvFiles: hasOwnEnvFiles,
   checkLiveness: checkLiveness,
 );
 

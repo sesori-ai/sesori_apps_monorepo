@@ -436,6 +436,9 @@ class AgentToolGroup({
     AgentWorktreeKeepReason.agentRunning => "its agent is working",
     AgentWorktreeKeepReason.agentHasOpenWork => "its agent has open work",
     AgentWorktreeKeepReason.uncommittedChanges => "uncommitted changes",
+    AgentWorktreeKeepReason.ownEnvFiles =>
+      "an ignored .env file in it is missing from the main checkout or differs there; "
+          "save what is needed, then delete that file",
     AgentWorktreeKeepReason.commitsOnNoBranch => "commits on no branch",
     AgentWorktreeKeepReason.noPullRequest => "no PR for its branch",
     AgentWorktreeKeepReason.pullRequestOpen => "PR not merged",

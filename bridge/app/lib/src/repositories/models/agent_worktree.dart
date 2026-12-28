@@ -63,6 +63,10 @@ enum AgentWorktreeKeepReason() {
   /// It has uncommitted changes or untracked files.
   uncommittedChanges,
 
+  /// It has an ignored `.env`-like file that its main checkout lacks or has
+  /// with other content.
+  ownEnvFiles,
+
   /// Its HEAD has commits that no branch, tag or remote reaches.
   commitsOnNoBranch,
 

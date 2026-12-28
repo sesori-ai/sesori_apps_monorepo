@@ -8626,6 +8626,12 @@ abstract class AppLocalizations {
   /// **'has local changes'**
   String get sesoriWorktreeReasonUncommittedChanges;
 
+  /// No description provided for @sesoriWorktreeReasonOwnEnvFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'has its own .env file'**
+  String get sesoriWorktreeReasonOwnEnvFiles;
+
   /// No description provided for @sesoriWorktreeReasonCommitsOnNoBranch.
   ///
   /// In en, this message translates to:
