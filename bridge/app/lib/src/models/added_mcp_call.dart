@@ -54,10 +54,14 @@ enum AddedMcpProblemKind({required final bool callMayHaveRun}) {
 final class const AddedMcpException({
   required final AddedMcpProblem problem,
 
-  /// Whether a tool call was sent and may have run all the same, so it must
-  /// not just be repeated.
-  required final bool callMayHaveRun,
+  /// Whether it was the tool call itself that failed, not what comes before
+  /// one: connecting and listing the tools.
+  required final bool callSent,
 }) implements Exception {
+  /// Whether the tool call may have run all the same, so it must not just be
+  /// repeated.
+  bool get callMayHaveRun => callSent && problem.callMayHaveRun;
+
   @override
   String toString() => "AddedMcpException($problem)";
 }

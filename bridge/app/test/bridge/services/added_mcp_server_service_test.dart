@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
@@ -457,7 +458,7 @@ void main() {
   });
 
   for (final status in [401, 403]) {
-    test("a key refused with $status needs a new sign-in until a use works again", () async {
+    test("a key refused with $status while the tools are listed needs a new sign-in until a use works again", () async {
       final server = await add(signIn: _keySignIn);
       stub
         ..key = "another"
@@ -473,6 +474,36 @@ void main() {
       await changed;
     });
   }
+
+  Future<void> answerOnly({required String tool, required HttpRequest request, required Object? id}) {
+    final called =
+        (jsonDecode(stub.requests.lastWhere((request) => request.rpcMethod == "tools/call").body)
+                as Map<String, dynamic>)["params"]
+            as Map<String, dynamic>;
+    return called["name"] == tool
+        ? stub.answer(request: request, id: id, text: "from $tool")
+        : stub.refuse(request: request, status: 403);
+  }
+
+  test("a key refused with 403 for one call fails only that call, and another tool still answers", () async {
+    stub.tools = ["echo", "other"];
+    final server = await add(signIn: _keySignIn);
+    stub.onCall = ({required request, required id}) => answerOnly(tool: "other", request: request, id: id);
+    await expectLater(call(server: server), throwsStatus(403));
+    expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+    expect(
+      await service.callTool(id: server.id, tool: "other", arguments: const {}),
+      isA<AddedMcpCallResult>().having((result) => result.text, "text", "from other"),
+    );
+    expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+  });
+
+  test("a key refused with 401 for one call needs a new sign-in", () async {
+    final server = await add(signIn: _keySignIn);
+    stub.onCall = ({required request, required id}) => stub.refuse(request: request, status: 401);
+    await expectLater(call(server: server), throwsStatus(401));
+    expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);
+  });
 
   test("a server without a key needs a sign-in after a 401, not after a 403", () async {
     final server = await add();

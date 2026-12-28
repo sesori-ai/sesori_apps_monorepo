@@ -371,10 +371,30 @@ void main() {
 
     stub.key = "another";
     final signedOut = await refusedCall();
-    expect(signedOut, startsWith("Nothing was called. The user has to sign in to Posts again in Sesori."));
+    expect(
+      signedOut,
+      "Nothing was called. Posts refused the key the user gave Sesori: they have to check or replace it in Settings. "
+      "Tell the user; an agent tells Sesori with message_sesori instead.",
+    );
     for (final text in [mayHaveRun, signedOut, log.text]) {
       expect(text, isNot(anyOf(contains(_key), contains("127.0.0.1"), contains("private words"))));
     }
+  });
+
+  test("a key without the right for one call is told apart from a refused key", () async {
+    await add();
+    stub.onCall = ({required request, required id}) => stub.refuse(request: request, status: 403);
+    expect(
+      await refusedCall(),
+      "Nothing was called. Posts refused this: the user's key has no right for it. Tell the user; an agent tells "
+      "Sesori with message_sesori instead.",
+    );
+    stub
+      ..key = "another"
+      ..keyRefusal = 403;
+    const refused = "Posts refused the key the user gave Sesori: they have to check or replace it in Settings.";
+    expect(await refusedCall(), startsWith("Nothing was called. $refused"));
+    expect(await list(), contains("Its tools can't be listed now. $refused"));
   });
 
   test("a server that fails doesn't keep the others out of the list", () async {

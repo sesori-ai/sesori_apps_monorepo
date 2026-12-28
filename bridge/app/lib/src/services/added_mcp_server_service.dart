@@ -97,7 +97,7 @@ class AddedMcpServerService({
       ?.completeError(
         const AddedMcpException(
           problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
-          callMayHaveRun: false,
+          callSent: false,
         ),
       );
 
@@ -208,7 +208,7 @@ class AddedMcpServerService({
       rethrow;
     } on AddedMcpException catch (error) {
       Log.w("Using the added MCP server $id failed: ${error.problem}");
-      if (_isSignInRefused(problem: error.problem, hasKey: server.signIn is AddedMcpKeySignIn)) {
+      if (isSignInRefused(error: error, hasKey: server.hasKey)) {
         await _setState(server: server, state: AddedMcpServerState.signInNeeded);
       }
       rethrow;
@@ -277,11 +277,12 @@ class AddedMcpServerService({
     );
   }
 
-  /// Whether [problem] says that the server needs another sign-in. A 403 says
-  /// so only to a key.
-  static bool _isSignInRefused({required AddedMcpProblem problem, required bool hasKey}) => switch (problem) {
+  /// Whether [error] says that the server needs another sign-in. A 403 says so
+  /// only to a key, and not to a tool call: the key may just have no right for
+  /// that one.
+  static bool isSignInRefused({required AddedMcpException error, required bool hasKey}) => switch (error.problem) {
     AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized) => true,
-    AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasKey,
+    AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasKey && !error.callSent,
     AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => false,
   };
 

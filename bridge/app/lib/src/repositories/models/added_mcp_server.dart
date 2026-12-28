@@ -24,6 +24,11 @@ final class const AddedMcpServer({
   required final Map<String, AddedMcpToolSetting> toolSettings,
   required final DateTime createdAt,
 }) {
+  bool get hasKey => switch (signIn) {
+    AddedMcpKeySignIn() => true,
+    AddedMcpNoSignIn() => false,
+  };
+
   AddedMcpToolSetting settingOf({required String tool}) => toolSettings[tool] ?? AddedMcpToolSetting.alwaysAllow;
 }
 

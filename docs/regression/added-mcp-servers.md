@@ -21,8 +21,12 @@ are separate: see [MCP management](mcp-management.md).
   stored, also when the stop arrives while they are being stored. Once the add has ended, cancelling does nothing and
   the whole server is in the list.
 - `POST /added-mcp-servers/remove` deletes the server and its key. It succeeds when the server is gone already.
-- A 401, or a 403 to a key, means the sign-in was refused: `keyRefused` or `keyNeeded` when adding, and `signInNeeded`
-  in the list after a later use, until a use works again. A 403 without a key is `accessRefused` and leaves the state.
+- A refused sign-in is `keyRefused` or `keyNeeded` when adding, and `signInNeeded` in the list after a later use, until
+  a use works again. A 401 always means that. A 403 means it only to a key while connecting or listing the tools. A 403
+  to one tool call fails that call alone: the state and the other tools stay. Without a key it is `accessRefused` when
+  adding and leaves the state.
+- An agent reads that the server refused the key and that the user has to check or replace it, or that the key has no
+  right for that one call. It is never told to have the user sign in again for a server with a key.
 - Each key is in the computer's secret store under an id of its own. At bridge start, keys no server names are deleted
   and those in use stay.
 - Without a secret store that opens (Linux; a macOS build that isn't a signed release; a locked keychain), a key is

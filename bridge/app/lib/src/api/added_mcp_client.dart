@@ -140,7 +140,7 @@ class AddedMcpClient._({
       final problem = used?.httpClient.takeCutOff()?.problem ?? _problemOf(error: error);
       // Still connecting: the next use starts over instead of joining it.
       if (error is TimeoutException && !connected && _isCurrent(connection: used)) unawaited(_drop());
-      throw AddedMcpException(problem: problem, callMayHaveRun: callSent && problem.callMayHaveRun);
+      throw AddedMcpException(problem: problem, callSent: callSent);
     } finally {
       _uses.remove(use);
     }
@@ -273,7 +273,7 @@ class AddedMcpClient._({
 
   static AddedMcpException _exceptionOf({required AddedMcpProblemKind kind}) => AddedMcpException(
     problem: AddedMcpConnectionProblem(kind: kind),
-    callMayHaveRun: false,
+    callSent: false,
   );
 
   static AddedMcpProblem _problemOf({required Object error}) => switch (error) {
