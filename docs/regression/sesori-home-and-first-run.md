@@ -165,6 +165,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   Meanwhile the ring waits (a comet travels round it; a still frame under reduced motion), and the choices fade out
   for "Getting ‹tool› ready on ‹computer›…" and "This can take a minute the first time." No spinner. Success opens
   the chat in its opening (below), under the "Sesori now runs on <harness>" divider as the brief arrives.
+  When the harness fails before it reads the opening brief, the bridge answers after 30 s and the chat opens; the brief
+  goes out once the harness works again.
 - On the phone the first run lies on Halo's field (ink navy with a slow veil in dark, cool paper in light), status bar
   included, with the ring's light spilling onto the field where the ring sits. The ring sits one status-bar inset below
   the top, not two. When setup opens the chat, the first run and its ring fade out, the field settles over 1.4 s into

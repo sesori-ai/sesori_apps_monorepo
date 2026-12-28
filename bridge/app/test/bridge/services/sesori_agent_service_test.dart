@@ -380,6 +380,7 @@ void main() {
         ),
         outsideSessions: outsideSessions,
         gitBudget: SesoriSetupService.knownFolderGitBudget,
+        briefWait: SesoriSetupService.openingBriefWait,
         knownFolders: KnownProjectFolderRepository(
           homeAccess: HomeFolderAccessRepository(
             platform: PlatformOs.linux,
