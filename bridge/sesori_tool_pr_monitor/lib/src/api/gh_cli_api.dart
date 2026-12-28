@@ -481,7 +481,7 @@ const String _checkContextNodes = """
             ... on StatusContext { context state createdAt }
           }""";
 
-const String _latestReviewNodes = """
+const String _reviewNodes = """
         nodes {
           id author { login __typename } state submittedAt body
           comments(first: 1) { totalCount }
@@ -517,11 +517,15 @@ $_checkContextNodes
       } } }
       latestReviews(first: 50) {
         pageInfo { hasNextPage endCursor }
-$_latestReviewNodes
+$_reviewNodes
       }
       latestOpinionatedReviews(first: 50) {
         pageInfo { hasNextPage endCursor }
-$_latestReviewNodes
+$_reviewNodes
+      }
+      reviews(last: 100) {
+        pageInfo { hasNextPage endCursor }
+$_reviewNodes
       }
       reviewThreads(first: 100) {
         pageInfo { hasNextPage endCursor }
@@ -560,7 +564,7 @@ query(\$owner: String!, \$repo: String!, \$number: Int!, \$cursor: String!) {
     pullRequest(number: \$number) {
       latestReviews(first: 50, after: \$cursor) {
         pageInfo { hasNextPage endCursor }
-$_latestReviewNodes
+$_reviewNodes
       }
     }
   }
@@ -573,7 +577,7 @@ query(\$owner: String!, \$repo: String!, \$number: Int!, \$cursor: String!) {
     pullRequest(number: \$number) {
       latestOpinionatedReviews(first: 50, after: \$cursor) {
         pageInfo { hasNextPage endCursor }
-$_latestReviewNodes
+$_reviewNodes
       }
     }
   }

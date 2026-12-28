@@ -167,12 +167,24 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin, replyLogins: replyLogins);
     // GitHub sets submittedAt on every submitted review, so a review without
     // one is still pending and is left out with the PENDING ones.
-    final submittedReviews = [
+    List<({GhReviewDto review, GhActorDto author, DateTime submittedAt})> submitted({
+      required Iterable<GhReviewDto> reviews,
+    }) => [
       for (final review in reviews)
         if ((review.author, review.submittedAt) case (final GhActorDto author, final DateTime submittedAt)
             when review.state != GhReviewStateDto.pending)
           (review: review, author: author, submittedAt: submittedAt),
     ];
+    final submittedReviews = submitted(reviews: reviews);
+    // A bot's newer review replaces its older ones, but each text a person
+    // writes counts, also the PR author's own, which latestReviews leaves out.
+    final reviewsWithFeedback = submitted(
+      reviews: {
+        for (final review in reviews) review.id: review,
+        for (final review in pullRequest.reviews.nodes)
+          if (review.author?.kind != GhActorKindDto.bot) review.id: review,
+      }.values,
+    );
     final issueComments = [
       for (final comment in pullRequest.comments.nodes) commentMapper.mapComment(comment: comment),
     ];
@@ -240,7 +252,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
           ),
       ],
       reviewSummaries: [
-        for (final (:review, :author, :submittedAt) in submittedReviews)
+        for (final (:review, :author, :submittedAt) in reviewsWithFeedback)
           if (review.body.trim().isNotEmpty ||
               (review.state == GhReviewStateDto.changesRequested && review.comments.totalCount == 0))
             commentMapper.map(

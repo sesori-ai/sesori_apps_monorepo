@@ -57,6 +57,10 @@
             { "id": "R_changes", "author": { "login": "reviewer-c", "__typename": "User" }, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-20T11:05:00Z", "body": "", "comments": { "totalCount": 0 }, "commit": { "oid": "0123456789abcdef0123456789abcdef01234567" } }
           ]
         },
+        "reviews": {
+          "pageInfo": { "hasNextPage": false, "endCursor": null },
+          "nodes": []
+        },
         "reviewThreads": {
           "pageInfo": { "hasNextPage": true, "endCursor": "threads-1" },
           "nodes": [

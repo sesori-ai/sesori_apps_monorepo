@@ -18,7 +18,9 @@ mixin _$GhPullRequestDto {
 
  String get title; String get url; GhPullRequestStateDto get state;@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto get mergeable; String get headRefOid; String get baseRefName; GhRepositoryDto get repository; GhCommitConnectionDto get commits; GhReviewRequestConnectionDto get reviewRequests; GhReviewConnectionDto get latestReviews;/// Each reviewer's latest review that is not COMMENTED, as GitHub's
 /// merge rules see it: a later comment does not hide an approval.
- GhReviewConnectionDto get latestOpinionatedReviews; GhReviewThreadConnectionDto get reviewThreads; GhIssueCommentConnectionDto get comments; GhLabelConnectionDto get labels;
+ GhReviewConnectionDto get latestOpinionatedReviews;/// Every kind of review, the newest 100. [latestReviews] leaves out the PR
+/// author's own and all but the newest of each reviewer.
+ GhReviewConnectionDto get reviews; GhReviewThreadConnectionDto get reviewThreads; GhIssueCommentConnectionDto get comments; GhLabelConnectionDto get labels;
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $GhPullRequestDtoCopyWith<GhPullRequestDto> get copyWith => _$GhPullRequestDtoCo
 @override
 bool operator ==(Object other) {
   final _this = this as GhPullRequestDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhPullRequestDto&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headRefOid, _this.headRefOid) || other.headRefOid == _this.headRefOid)&&(identical(other.baseRefName, _this.baseRefName) || other.baseRefName == _this.baseRefName)&&(identical(other.repository, _this.repository) || other.repository == _this.repository)&&(identical(other.commits, _this.commits) || other.commits == _this.commits)&&(identical(other.reviewRequests, _this.reviewRequests) || other.reviewRequests == _this.reviewRequests)&&(identical(other.latestReviews, _this.latestReviews) || other.latestReviews == _this.latestReviews)&&(identical(other.latestOpinionatedReviews, _this.latestOpinionatedReviews) || other.latestOpinionatedReviews == _this.latestOpinionatedReviews)&&(identical(other.reviewThreads, _this.reviewThreads) || other.reviewThreads == _this.reviewThreads)&&(identical(other.comments, _this.comments) || other.comments == _this.comments)&&(identical(other.labels, _this.labels) || other.labels == _this.labels));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhPullRequestDto&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headRefOid, _this.headRefOid) || other.headRefOid == _this.headRefOid)&&(identical(other.baseRefName, _this.baseRefName) || other.baseRefName == _this.baseRefName)&&(identical(other.repository, _this.repository) || other.repository == _this.repository)&&(identical(other.commits, _this.commits) || other.commits == _this.commits)&&(identical(other.reviewRequests, _this.reviewRequests) || other.reviewRequests == _this.reviewRequests)&&(identical(other.latestReviews, _this.latestReviews) || other.latestReviews == _this.latestReviews)&&(identical(other.latestOpinionatedReviews, _this.latestOpinionatedReviews) || other.latestOpinionatedReviews == _this.latestOpinionatedReviews)&&(identical(other.reviews, _this.reviews) || other.reviews == _this.reviews)&&(identical(other.reviewThreads, _this.reviewThreads) || other.reviewThreads == _this.reviewThreads)&&(identical(other.comments, _this.comments) || other.comments == _this.comments)&&(identical(other.labels, _this.labels) || other.labels == _this.labels));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhPullRequestDto;
-  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headRefOid,_this.baseRefName,_this.repository,_this.commits,_this.reviewRequests,_this.latestReviews,_this.latestOpinionatedReviews,_this.reviewThreads,_this.comments,_this.labels);
+  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headRefOid,_this.baseRefName,_this.repository,_this.commits,_this.reviewRequests,_this.latestReviews,_this.latestOpinionatedReviews,_this.reviews,_this.reviewThreads,_this.comments,_this.labels);
 }
 
 @override
 String toString() {
   final _this = this as GhPullRequestDto;
-  return 'GhPullRequestDto(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headRefOid: ${_this.headRefOid}, baseRefName: ${_this.baseRefName}, repository: ${_this.repository}, commits: ${_this.commits}, reviewRequests: ${_this.reviewRequests}, latestReviews: ${_this.latestReviews}, latestOpinionatedReviews: ${_this.latestOpinionatedReviews}, reviewThreads: ${_this.reviewThreads}, comments: ${_this.comments}, labels: ${_this.labels})';
+  return 'GhPullRequestDto(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headRefOid: ${_this.headRefOid}, baseRefName: ${_this.baseRefName}, repository: ${_this.repository}, commits: ${_this.commits}, reviewRequests: ${_this.reviewRequests}, latestReviews: ${_this.latestReviews}, latestOpinionatedReviews: ${_this.latestOpinionatedReviews}, reviews: ${_this.reviews}, reviewThreads: ${_this.reviewThreads}, comments: ${_this.comments}, labels: ${_this.labels})';
 }
 
 
@@ -54,11 +56,11 @@ abstract mixin class $GhPullRequestDtoCopyWith<$Res>  {
   factory $GhPullRequestDtoCopyWith(GhPullRequestDto value, $Res Function(GhPullRequestDto) _then) = _$GhPullRequestDtoCopyWithImpl;
 @useResult
 $Res call({
- String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhRepositoryDto repository, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewConnectionDto latestOpinionatedReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
+ String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhRepositoryDto repository, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewConnectionDto latestOpinionatedReviews, GhReviewConnectionDto reviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
 });
 
 
-$GhRepositoryDtoCopyWith<$Res> get repository;$GhCommitConnectionDtoCopyWith<$Res> get commits;$GhReviewRequestConnectionDtoCopyWith<$Res> get reviewRequests;$GhReviewConnectionDtoCopyWith<$Res> get latestReviews;$GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews;$GhReviewThreadConnectionDtoCopyWith<$Res> get reviewThreads;$GhIssueCommentConnectionDtoCopyWith<$Res> get comments;$GhLabelConnectionDtoCopyWith<$Res> get labels;
+$GhRepositoryDtoCopyWith<$Res> get repository;$GhCommitConnectionDtoCopyWith<$Res> get commits;$GhReviewRequestConnectionDtoCopyWith<$Res> get reviewRequests;$GhReviewConnectionDtoCopyWith<$Res> get latestReviews;$GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews;$GhReviewConnectionDtoCopyWith<$Res> get reviews;$GhReviewThreadConnectionDtoCopyWith<$Res> get reviewThreads;$GhIssueCommentConnectionDtoCopyWith<$Res> get comments;$GhLabelConnectionDtoCopyWith<$Res> get labels;
 
 }
 /// @nodoc
@@ -71,7 +73,7 @@ class _$GhPullRequestDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? repository = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? latestOpinionatedReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? repository = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? latestOpinionatedReviews = null,Object? reviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
   return _then(GhPullRequestDto(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
@@ -84,6 +86,7 @@ as GhRepositoryDto,commits: null == commits ? _self.commits : commits // ignore:
 as GhCommitConnectionDto,reviewRequests: null == reviewRequests ? _self.reviewRequests : reviewRequests // ignore: cast_nullable_to_non_nullable
 as GhReviewRequestConnectionDto,latestReviews: null == latestReviews ? _self.latestReviews : latestReviews // ignore: cast_nullable_to_non_nullable
 as GhReviewConnectionDto,latestOpinionatedReviews: null == latestOpinionatedReviews ? _self.latestOpinionatedReviews : latestOpinionatedReviews // ignore: cast_nullable_to_non_nullable
+as GhReviewConnectionDto,reviews: null == reviews ? _self.reviews : reviews // ignore: cast_nullable_to_non_nullable
 as GhReviewConnectionDto,reviewThreads: null == reviewThreads ? _self.reviewThreads : reviewThreads // ignore: cast_nullable_to_non_nullable
 as GhReviewThreadConnectionDto,comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
 as GhIssueCommentConnectionDto,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
@@ -134,6 +137,15 @@ $GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews {
   
   return $GhReviewConnectionDtoCopyWith<$Res>(_self.latestOpinionatedReviews, (value) {
     return _then(_self.copyWith(latestOpinionatedReviews: value));
+  });
+}/// Create a copy of GhPullRequestDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhReviewConnectionDtoCopyWith<$Res> get reviews {
+  
+  return $GhReviewConnectionDtoCopyWith<$Res>(_self.reviews, (value) {
+    return _then(_self.copyWith(reviews: value));
   });
 }/// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
@@ -171,7 +183,7 @@ $GhLabelConnectionDtoCopyWith<$Res> get labels {
 @JsonSerializable(createToJson: false)
 
 class _GhPullRequestDto implements GhPullRequestDto {
-  const _GhPullRequestDto({required this.title, required this.url, required this.state, @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required this.mergeable, required this.headRefOid, required this.baseRefName, required this.repository, required this.commits, required this.reviewRequests, required this.latestReviews, required this.latestOpinionatedReviews, required this.reviewThreads, required this.comments, required this.labels});
+  const _GhPullRequestDto({required this.title, required this.url, required this.state, @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required this.mergeable, required this.headRefOid, required this.baseRefName, required this.repository, required this.commits, required this.reviewRequests, required this.latestReviews, required this.latestOpinionatedReviews, required this.reviews, required this.reviewThreads, required this.comments, required this.labels});
   factory _GhPullRequestDto.fromJson(Map<String, dynamic> json) => _$GhPullRequestDtoFromJson(json);
 
 @override final  String title;
@@ -187,6 +199,9 @@ class _GhPullRequestDto implements GhPullRequestDto {
 /// Each reviewer's latest review that is not COMMENTED, as GitHub's
 /// merge rules see it: a later comment does not hide an approval.
 @override final  GhReviewConnectionDto latestOpinionatedReviews;
+/// Every kind of review, the newest 100. [latestReviews] leaves out the PR
+/// author's own and all but the newest of each reviewer.
+@override final  GhReviewConnectionDto reviews;
 @override final  GhReviewThreadConnectionDto reviewThreads;
 @override final  GhIssueCommentConnectionDto comments;
 @override final  GhLabelConnectionDto labels;
@@ -201,18 +216,18 @@ _$GhPullRequestDtoCopyWith<_GhPullRequestDto> get copyWith => __$GhPullRequestDt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhPullRequestDto&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headRefOid, headRefOid) || other.headRefOid == headRefOid)&&(identical(other.baseRefName, baseRefName) || other.baseRefName == baseRefName)&&(identical(other.repository, repository) || other.repository == repository)&&(identical(other.commits, commits) || other.commits == commits)&&(identical(other.reviewRequests, reviewRequests) || other.reviewRequests == reviewRequests)&&(identical(other.latestReviews, latestReviews) || other.latestReviews == latestReviews)&&(identical(other.latestOpinionatedReviews, latestOpinionatedReviews) || other.latestOpinionatedReviews == latestOpinionatedReviews)&&(identical(other.reviewThreads, reviewThreads) || other.reviewThreads == reviewThreads)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.labels, labels) || other.labels == labels));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhPullRequestDto&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headRefOid, headRefOid) || other.headRefOid == headRefOid)&&(identical(other.baseRefName, baseRefName) || other.baseRefName == baseRefName)&&(identical(other.repository, repository) || other.repository == repository)&&(identical(other.commits, commits) || other.commits == commits)&&(identical(other.reviewRequests, reviewRequests) || other.reviewRequests == reviewRequests)&&(identical(other.latestReviews, latestReviews) || other.latestReviews == latestReviews)&&(identical(other.latestOpinionatedReviews, latestOpinionatedReviews) || other.latestOpinionatedReviews == latestOpinionatedReviews)&&(identical(other.reviews, reviews) || other.reviews == reviews)&&(identical(other.reviewThreads, reviewThreads) || other.reviewThreads == reviewThreads)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.labels, labels) || other.labels == labels));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,title,url,state,mergeable,headRefOid,baseRefName,repository,commits,reviewRequests,latestReviews,latestOpinionatedReviews,reviewThreads,comments,labels);
+    return Object.hash(runtimeType,title,url,state,mergeable,headRefOid,baseRefName,repository,commits,reviewRequests,latestReviews,latestOpinionatedReviews,reviews,reviewThreads,comments,labels);
 }
 
 @override
 String toString() {
-    return 'GhPullRequestDto(title: $title, url: $url, state: $state, mergeable: $mergeable, headRefOid: $headRefOid, baseRefName: $baseRefName, repository: $repository, commits: $commits, reviewRequests: $reviewRequests, latestReviews: $latestReviews, latestOpinionatedReviews: $latestOpinionatedReviews, reviewThreads: $reviewThreads, comments: $comments, labels: $labels)';
+    return 'GhPullRequestDto(title: $title, url: $url, state: $state, mergeable: $mergeable, headRefOid: $headRefOid, baseRefName: $baseRefName, repository: $repository, commits: $commits, reviewRequests: $reviewRequests, latestReviews: $latestReviews, latestOpinionatedReviews: $latestOpinionatedReviews, reviews: $reviews, reviewThreads: $reviewThreads, comments: $comments, labels: $labels)';
 }
 
 
@@ -223,11 +238,11 @@ abstract mixin class _$GhPullRequestDtoCopyWith<$Res> implements $GhPullRequestD
   factory _$GhPullRequestDtoCopyWith(_GhPullRequestDto value, $Res Function(_GhPullRequestDto) _then) = __$GhPullRequestDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhRepositoryDto repository, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewConnectionDto latestOpinionatedReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
+ String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhRepositoryDto repository, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewConnectionDto latestOpinionatedReviews, GhReviewConnectionDto reviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
 });
 
 
-@override $GhRepositoryDtoCopyWith<$Res> get repository;@override $GhCommitConnectionDtoCopyWith<$Res> get commits;@override $GhReviewRequestConnectionDtoCopyWith<$Res> get reviewRequests;@override $GhReviewConnectionDtoCopyWith<$Res> get latestReviews;@override $GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews;@override $GhReviewThreadConnectionDtoCopyWith<$Res> get reviewThreads;@override $GhIssueCommentConnectionDtoCopyWith<$Res> get comments;@override $GhLabelConnectionDtoCopyWith<$Res> get labels;
+@override $GhRepositoryDtoCopyWith<$Res> get repository;@override $GhCommitConnectionDtoCopyWith<$Res> get commits;@override $GhReviewRequestConnectionDtoCopyWith<$Res> get reviewRequests;@override $GhReviewConnectionDtoCopyWith<$Res> get latestReviews;@override $GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews;@override $GhReviewConnectionDtoCopyWith<$Res> get reviews;@override $GhReviewThreadConnectionDtoCopyWith<$Res> get reviewThreads;@override $GhIssueCommentConnectionDtoCopyWith<$Res> get comments;@override $GhLabelConnectionDtoCopyWith<$Res> get labels;
 
 }
 /// @nodoc
@@ -240,7 +255,7 @@ class __$GhPullRequestDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? repository = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? latestOpinionatedReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? repository = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? latestOpinionatedReviews = null,Object? reviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
   return _then(_GhPullRequestDto(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
@@ -253,6 +268,7 @@ as GhRepositoryDto,commits: null == commits ? _self.commits : commits // ignore:
 as GhCommitConnectionDto,reviewRequests: null == reviewRequests ? _self.reviewRequests : reviewRequests // ignore: cast_nullable_to_non_nullable
 as GhReviewRequestConnectionDto,latestReviews: null == latestReviews ? _self.latestReviews : latestReviews // ignore: cast_nullable_to_non_nullable
 as GhReviewConnectionDto,latestOpinionatedReviews: null == latestOpinionatedReviews ? _self.latestOpinionatedReviews : latestOpinionatedReviews // ignore: cast_nullable_to_non_nullable
+as GhReviewConnectionDto,reviews: null == reviews ? _self.reviews : reviews // ignore: cast_nullable_to_non_nullable
 as GhReviewConnectionDto,reviewThreads: null == reviewThreads ? _self.reviewThreads : reviewThreads // ignore: cast_nullable_to_non_nullable
 as GhReviewThreadConnectionDto,comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
 as GhIssueCommentConnectionDto,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
@@ -304,6 +320,15 @@ $GhReviewConnectionDtoCopyWith<$Res> get latestOpinionatedReviews {
   
   return $GhReviewConnectionDtoCopyWith<$Res>(_self.latestOpinionatedReviews, (value) {
     return _then(_self.copyWith(latestOpinionatedReviews: value));
+  });
+}/// Create a copy of GhPullRequestDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhReviewConnectionDtoCopyWith<$Res> get reviews {
+  
+  return $GhReviewConnectionDtoCopyWith<$Res>(_self.reviews, (value) {
+    return _then(_self.copyWith(reviews: value));
   });
 }/// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
