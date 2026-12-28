@@ -128,6 +128,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           create: (_) => SseToastCubit(
             connectionService: getIt<ConnectionService>(),
             routeSource: getIt<RouteSource>(),
+            chatService: getIt<SesoriChatService>(),
           ),
         ),
         BlocProvider<BridgeControlCubit>(

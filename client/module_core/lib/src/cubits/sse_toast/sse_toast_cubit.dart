@@ -7,19 +7,22 @@ import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../platform/route_source.dart";
 import "../../routing/app_routes.dart";
+import "../../services/sesori_chat_service.dart";
 import "sse_toast_state.dart";
 
 /// Surfaces backend-neutral `tui.toast.show` SSE events (backend notifications
 /// and guidance such as a local `/login` hint) as toast states.
 ///
 /// Session-attributed events are accepted only while that session's detail
-/// route is the top route. Unattributed events remain app-wide. Every accepted
+/// route is the top route, or while the home shows it as Sesori's chat.
+/// Unattributed events remain app-wide. Every accepted
 /// event emits a new [SseToastShow] with a monotonic sequence, so equal repeated
 /// guidance is still a distinct effect. Events carrying no renderable text are
 /// dropped.
 class SseToastCubit({
   required final ConnectionService _connectionService,
   required final RouteSource _routeSource,
+  required final SesoriChatService _chatService,
 }) extends Cubit<SseToastState> {
   late final StreamSubscription<SseEvent> _subscription;
   int _sequence = 0;
@@ -49,6 +52,7 @@ class SseToastCubit({
   }
 
   bool _isShowingSession({required String sessionId}) {
+    if (_chatService.isInFront(sessionId: sessionId)) return true;
     if (_routeSource.currentRoute != AppRouteDef.sessionDetail) return false;
     final location = _routeSource.currentLocation;
     final locationSegments = location == null ? null : Uri.tryParse(location)?.pathSegments;

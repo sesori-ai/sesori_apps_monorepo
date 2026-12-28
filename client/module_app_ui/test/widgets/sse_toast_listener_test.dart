@@ -9,6 +9,8 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockConnectionService() extends Mock implements ConnectionService;
 
+class _MockSesoriChatService() extends Mock implements SesoriChatService;
+
 class _EmptyRouteSource() implements RouteSource {
   final BehaviorSubject<AppRouteDef?> _route = BehaviorSubject.seeded(null);
 
@@ -32,6 +34,7 @@ void main() {
     final SseToastCubit cubit = SseToastCubit(
       connectionService: connectionService,
       routeSource: routeSource,
+      chatService: _MockSesoriChatService(),
     );
     addTearDown(cubit.close);
     addTearDown(routeSource.dispose);
