@@ -259,6 +259,54 @@ void main() {
     });
   });
 
+  test("keeps how many tools the server offered last", () async {
+    stub.tools = ["echo", "post"];
+    final server = await add();
+    expect(server.toolCount, 2);
+
+    stub.tools = ["echo"];
+    await service.listTools(id: server.id);
+    expect((await stored(id: server.id)).toolCount, 1);
+
+    final other = await StubMcpServer.start();
+    addTearDown(other.stop);
+    other.tools = ["echo", "post", "read"];
+    expect((await change(server: server, address: other.address)).toolCount, 3);
+    expect(
+      (await change(server: await stored(id: server.id))).toolCount,
+      3,
+      reason: "it wasn't asked anew",
+    );
+  });
+
+  test("a listing that began before the address changed doesn't write its number of tools", () async {
+    final server = await add();
+    final other = await StubMcpServer.start();
+    addTearDown(other.stop);
+    other.tools = ["echo", "post"];
+    final hold = Completer<void>();
+    stub
+      ..tools = ["echo", "post", "read"]
+      ..holdsList = hold.future
+      ..requests.clear();
+    final listing = service.listTools(id: server.id);
+    while (stub.count(rpcMethod: "tools/list") == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    // Only the row: the service would also end the listing.
+    await servers.change(
+      id: server.id,
+      name: server.name,
+      address: other.address,
+      signIn: null,
+      access: server.access,
+      toolCount: 2,
+    );
+    hold.complete();
+    expect(await listing, hasLength(3));
+    expect((await stored(id: server.id)).toolCount, 2);
+  });
+
   test("removing deletes the key and ends the session", () async {
     final server = await add(signIn: _keySignIn);
     await call(server: server);

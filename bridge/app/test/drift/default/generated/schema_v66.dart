@@ -13616,6 +13616,7 @@ mixin AddedMcpServersToColumns implements Insertable<AddedMcpServersData> {
   String? get keyId;
   int get allAgents;
   String get state;
+  int? get toolCount;
   int get createdAt;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13634,6 +13635,9 @@ mixin AddedMcpServersToColumns implements Insertable<AddedMcpServersData> {
     }
     map['all_agents'] = Variable<int>(allAgents);
     map['state'] = Variable<String>(state);
+    if (!nullToAbsent || toolCount != null) {
+      map['tool_count'] = Variable<int>(toolCount);
+    }
     map['created_at'] = Variable<int>(createdAt);
     return map;
   }
@@ -13726,6 +13730,14 @@ class AddedMcpServers extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<int> toolCount = GeneratedColumn<int>(
+    'tool_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
     'created_at',
     aliasedName,
@@ -13746,6 +13758,7 @@ class AddedMcpServers extends Table
     keyId,
     allAgents,
     state,
+    toolCount,
     createdAt,
   ];
   @override
@@ -13799,6 +13812,10 @@ class AddedMcpServers extends Table
         DriftSqlType.string,
         data['${effectivePrefix}state'],
       )!,
+      toolCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tool_count'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -13845,6 +13862,8 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
   @override
   final String state;
   @override
+  final int? toolCount;
+  @override
   final int createdAt;
   const AddedMcpServersData({
     required this.id,
@@ -13857,6 +13876,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
     this.keyId,
     required this.allAgents,
     required this.state,
+    this.toolCount,
     required this.createdAt,
   });
   AddedMcpServersCompanion toCompanion(bool nullToAbsent) {
@@ -13875,6 +13895,9 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
           : Value(keyId),
       allAgents: Value(allAgents),
       state: Value(state),
+      toolCount: toolCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCount),
       createdAt: Value(createdAt),
     );
   }
@@ -13895,6 +13918,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
       keyId: serializer.fromJson<String?>(json['keyId']),
       allAgents: serializer.fromJson<int>(json['allAgents']),
       state: serializer.fromJson<String>(json['state']),
+      toolCount: serializer.fromJson<int?>(json['toolCount']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
     );
   }
@@ -13912,6 +13936,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
       'keyId': serializer.toJson<String?>(keyId),
       'allAgents': serializer.toJson<int>(allAgents),
       'state': serializer.toJson<String>(state),
+      'toolCount': serializer.toJson<int?>(toolCount),
       'createdAt': serializer.toJson<int>(createdAt),
     };
   }
@@ -13927,6 +13952,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
     Value<String?> keyId = const Value.absent(),
     int? allAgents,
     String? state,
+    Value<int?> toolCount = const Value.absent(),
     int? createdAt,
   }) => AddedMcpServersData(
     id: id ?? this.id,
@@ -13939,6 +13965,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
     keyId: keyId.present ? keyId.value : this.keyId,
     allAgents: allAgents ?? this.allAgents,
     state: state ?? this.state,
+    toolCount: toolCount.present ? toolCount.value : this.toolCount,
     createdAt: createdAt ?? this.createdAt,
   );
   AddedMcpServersData copyWithCompanion(AddedMcpServersCompanion data) {
@@ -13955,6 +13982,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
       keyId: data.keyId.present ? data.keyId.value : this.keyId,
       allAgents: data.allAgents.present ? data.allAgents.value : this.allAgents,
       state: data.state.present ? data.state.value : this.state,
+      toolCount: data.toolCount.present ? data.toolCount.value : this.toolCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -13972,6 +14000,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
           ..write('keyId: $keyId, ')
           ..write('allAgents: $allAgents, ')
           ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -13989,6 +14018,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
     keyId,
     allAgents,
     state,
+    toolCount,
     createdAt,
   );
   @override
@@ -14005,6 +14035,7 @@ class AddedMcpServersData extends DataClass with AddedMcpServersToColumns {
           other.keyId == this.keyId &&
           other.allAgents == this.allAgents &&
           other.state == this.state &&
+          other.toolCount == this.toolCount &&
           other.createdAt == this.createdAt);
 }
 
@@ -14019,6 +14050,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
   final Value<String?> keyId;
   final Value<int> allAgents;
   final Value<String> state;
+  final Value<int?> toolCount;
   final Value<int> createdAt;
   const AddedMcpServersCompanion({
     this.id = const Value.absent(),
@@ -14031,6 +14063,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
     this.keyId = const Value.absent(),
     this.allAgents = const Value.absent(),
     this.state = const Value.absent(),
+    this.toolCount = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   AddedMcpServersCompanion.insert({
@@ -14044,6 +14077,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
     this.keyId = const Value.absent(),
     required int allAgents,
     required String state,
+    this.toolCount = const Value.absent(),
     required int createdAt,
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -14065,6 +14099,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
     Expression<String>? keyId,
     Expression<int>? allAgents,
     Expression<String>? state,
+    Expression<int>? toolCount,
     Expression<int>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -14078,6 +14113,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
       if (keyId != null) 'key_id': keyId,
       if (allAgents != null) 'all_agents': allAgents,
       if (state != null) 'state': state,
+      if (toolCount != null) 'tool_count': toolCount,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -14093,6 +14129,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
     Value<String?>? keyId,
     Value<int>? allAgents,
     Value<String>? state,
+    Value<int?>? toolCount,
     Value<int>? createdAt,
   }) {
     return AddedMcpServersCompanion(
@@ -14106,6 +14143,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
       keyId: keyId ?? this.keyId,
       allAgents: allAgents ?? this.allAgents,
       state: state ?? this.state,
+      toolCount: toolCount ?? this.toolCount,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -14143,6 +14181,9 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
     if (state.present) {
       map['state'] = Variable<String>(state.value);
     }
+    if (toolCount.present) {
+      map['tool_count'] = Variable<int>(toolCount.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -14162,6 +14203,7 @@ class AddedMcpServersCompanion extends UpdateCompanion<AddedMcpServersData> {
           ..write('keyId: $keyId, ')
           ..write('allAgents: $allAgents, ')
           ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();

@@ -55,6 +55,9 @@ class AddedMcpServersTable() extends Table {
   BoolColumn get allAgents => boolean()();
   TextColumn get state => textEnum<AddedMcpServerState>()();
 
+  /// How many tools it offered when it was last asked; null when it never was.
+  IntColumn get toolCount => integer().nullable()();
+
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
 

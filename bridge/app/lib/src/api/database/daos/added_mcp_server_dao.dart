@@ -31,10 +31,36 @@ class AddedMcpServerDao({required AppDatabase database})
     required String address,
     required String? keyId,
     required AddedMcpServerState state,
+  }) => _updateLearned(
+    id: id,
+    address: address,
+    keyId: keyId,
+    columns: AddedMcpServersTableCompanion(state: Value(state)),
+  );
+
+  /// Sets how many tools the server [id] offers, only while it has the address
+  /// and key that [toolCount] was learned with.
+  Future<void> updateToolCount({
+    required String id,
+    required String address,
+    required String? keyId,
+    required int toolCount,
+  }) => _updateLearned(
+    id: id,
+    address: address,
+    keyId: keyId,
+    columns: AddedMcpServersTableCompanion(toolCount: Value(toolCount)),
+  );
+
+  Future<void> _updateLearned({
+    required String id,
+    required String address,
+    required String? keyId,
+    required AddedMcpServersTableCompanion columns,
   }) async {
     await (update(addedMcpServersTable)
           ..where((row) => row.id.equals(id) & row.address.equals(address) & row.keyId.equalsNullable(keyId)))
-        .write(AddedMcpServersTableCompanion(state: Value(state)));
+        .write(columns);
   }
 
   Future<void> deleteServer({required String id}) async {

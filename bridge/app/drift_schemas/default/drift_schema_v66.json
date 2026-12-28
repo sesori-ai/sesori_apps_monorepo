@@ -3776,6 +3776,16 @@
             }
           },
           {
+            "name": "tool_count",
+            "getter_name": "toolCount",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "created_at",
             "getter_name": "createdAt",
             "moor_type": "int",
@@ -4668,7 +4678,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"added_mcp_servers\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"address\" TEXT NOT NULL, \"sign_in_kind\" TEXT NOT NULL, \"key_header\" TEXT NULL, \"key_id\" TEXT NULL, \"all_agents\" INTEGER NOT NULL CHECK (\"all_agents\" IN (0, 1)), \"state\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), CHECK ((sign_in_kind = 'keyHeader') = (key_header IS NOT NULL)), CHECK ((sign_in_kind = 'keyHeader') = (key_id IS NOT NULL))) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"added_mcp_servers\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"address\" TEXT NOT NULL, \"sign_in_kind\" TEXT NOT NULL, \"key_header\" TEXT NULL, \"key_id\" TEXT NULL, \"all_agents\" INTEGER NOT NULL CHECK (\"all_agents\" IN (0, 1)), \"state\" TEXT NOT NULL, \"tool_count\" INTEGER NULL, \"created_at\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), CHECK ((sign_in_kind = 'keyHeader') = (key_header IS NOT NULL)), CHECK ((sign_in_kind = 'keyHeader') = (key_id IS NOT NULL))) WITHOUT ROWID;"
         }
       ]
     },

@@ -16,6 +16,10 @@ final class const AddedMcpServer({
   required final AddedMcpAccess access,
   required final AddedMcpServerState state,
 
+  /// How many tools it offered when it was last asked, whatever their
+  /// settings; null when it never was.
+  required final int? toolCount,
+
   /// The tools set to something else than [AddedMcpToolSetting.alwaysAllow].
   required final Map<String, AddedMcpToolSetting> toolSettings,
   required final DateTime createdAt,

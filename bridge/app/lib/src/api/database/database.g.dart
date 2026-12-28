@@ -16505,6 +16505,9 @@ mixin $AddedMcpServersTableTableToColumns
   bool get allAgents;
   AddedMcpServerState get state;
 
+  /// How many tools it offered when it was last asked; null when it never was.
+  int? get toolCount;
+
   /// UTC milliseconds.
   int get createdAt;
   @override
@@ -16535,6 +16538,9 @@ mixin $AddedMcpServersTableTableToColumns
       map['state'] = Variable<String>(
         $AddedMcpServersTableTable.$converterstate.toSql(state),
       );
+    }
+    if (!nullToAbsent || toolCount != null) {
+      map['tool_count'] = Variable<int>(toolCount);
     }
     map['created_at'] = Variable<int>(createdAt);
     return map;
@@ -16659,6 +16665,17 @@ class $AddedMcpServersTableTable extends AddedMcpServersTable
       ).withConverter<AddedMcpServerState>(
         $AddedMcpServersTableTable.$converterstate,
       );
+  static const VerificationMeta _toolCountMeta = const VerificationMeta(
+    'toolCount',
+  );
+  @override
+  late final GeneratedColumn<int> toolCount = GeneratedColumn<int>(
+    'tool_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -16682,6 +16699,7 @@ class $AddedMcpServersTableTable extends AddedMcpServersTable
     keyId,
     allAgents,
     state,
+    toolCount,
     createdAt,
   ];
   @override
@@ -16744,6 +16762,12 @@ class $AddedMcpServersTableTable extends AddedMcpServersTable
       );
     } else if (isInserting) {
       context.missing(_allAgentsMeta);
+    }
+    if (data.containsKey('tool_count')) {
+      context.handle(
+        _toolCountMeta,
+        toolCount.isAcceptableOrUnknown(data['tool_count']!, _toolCountMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -16808,6 +16832,10 @@ class $AddedMcpServersTableTable extends AddedMcpServersTable
           data['${effectivePrefix}state'],
         )!,
       ),
+      toolCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tool_count'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -16867,6 +16895,10 @@ class AddedMcpServerDto extends DataClass
   @override
   final AddedMcpServerState state;
 
+  /// How many tools it offered when it was last asked; null when it never was.
+  @override
+  final int? toolCount;
+
   /// UTC milliseconds.
   @override
   final int createdAt;
@@ -16881,6 +16913,7 @@ class AddedMcpServerDto extends DataClass
     this.keyId,
     required this.allAgents,
     required this.state,
+    this.toolCount,
     required this.createdAt,
   });
   AddedMcpServersTableCompanion toCompanion(bool nullToAbsent) {
@@ -16899,6 +16932,9 @@ class AddedMcpServerDto extends DataClass
           : Value(keyId),
       allAgents: Value(allAgents),
       state: Value(state),
+      toolCount: toolCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCount),
       createdAt: Value(createdAt),
     );
   }
@@ -16925,6 +16961,7 @@ class AddedMcpServerDto extends DataClass
       state: $AddedMcpServersTableTable.$converterstate.fromJson(
         serializer.fromJson<String>(json['state']),
       ),
+      toolCount: serializer.fromJson<int?>(json['toolCount']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
     );
   }
@@ -16948,6 +16985,7 @@ class AddedMcpServerDto extends DataClass
       'state': serializer.toJson<String>(
         $AddedMcpServersTableTable.$converterstate.toJson(state),
       ),
+      'toolCount': serializer.toJson<int?>(toolCount),
       'createdAt': serializer.toJson<int>(createdAt),
     };
   }
@@ -16963,6 +17001,7 @@ class AddedMcpServerDto extends DataClass
     Value<String?> keyId = const Value.absent(),
     bool? allAgents,
     AddedMcpServerState? state,
+    Value<int?> toolCount = const Value.absent(),
     int? createdAt,
   }) => AddedMcpServerDto(
     id: id ?? this.id,
@@ -16975,6 +17014,7 @@ class AddedMcpServerDto extends DataClass
     keyId: keyId.present ? keyId.value : this.keyId,
     allAgents: allAgents ?? this.allAgents,
     state: state ?? this.state,
+    toolCount: toolCount.present ? toolCount.value : this.toolCount,
     createdAt: createdAt ?? this.createdAt,
   );
   AddedMcpServerDto copyWithCompanion(AddedMcpServersTableCompanion data) {
@@ -16991,6 +17031,7 @@ class AddedMcpServerDto extends DataClass
       keyId: data.keyId.present ? data.keyId.value : this.keyId,
       allAgents: data.allAgents.present ? data.allAgents.value : this.allAgents,
       state: data.state.present ? data.state.value : this.state,
+      toolCount: data.toolCount.present ? data.toolCount.value : this.toolCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -17008,6 +17049,7 @@ class AddedMcpServerDto extends DataClass
           ..write('keyId: $keyId, ')
           ..write('allAgents: $allAgents, ')
           ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -17025,6 +17067,7 @@ class AddedMcpServerDto extends DataClass
     keyId,
     allAgents,
     state,
+    toolCount,
     createdAt,
   );
   @override
@@ -17041,6 +17084,7 @@ class AddedMcpServerDto extends DataClass
           other.keyId == this.keyId &&
           other.allAgents == this.allAgents &&
           other.state == this.state &&
+          other.toolCount == this.toolCount &&
           other.createdAt == this.createdAt);
 }
 
@@ -17055,6 +17099,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
   final Value<String?> keyId;
   final Value<bool> allAgents;
   final Value<AddedMcpServerState> state;
+  final Value<int?> toolCount;
   final Value<int> createdAt;
   const AddedMcpServersTableCompanion({
     this.id = const Value.absent(),
@@ -17067,6 +17112,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
     this.keyId = const Value.absent(),
     this.allAgents = const Value.absent(),
     this.state = const Value.absent(),
+    this.toolCount = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   AddedMcpServersTableCompanion.insert({
@@ -17080,6 +17126,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
     this.keyId = const Value.absent(),
     required bool allAgents,
     required AddedMcpServerState state,
+    this.toolCount = const Value.absent(),
     required int createdAt,
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -17101,6 +17148,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
     Expression<String>? keyId,
     Expression<bool>? allAgents,
     Expression<String>? state,
+    Expression<int>? toolCount,
     Expression<int>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -17114,6 +17162,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
       if (keyId != null) 'key_id': keyId,
       if (allAgents != null) 'all_agents': allAgents,
       if (state != null) 'state': state,
+      if (toolCount != null) 'tool_count': toolCount,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -17129,6 +17178,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
     Value<String?>? keyId,
     Value<bool>? allAgents,
     Value<AddedMcpServerState>? state,
+    Value<int?>? toolCount,
     Value<int>? createdAt,
   }) {
     return AddedMcpServersTableCompanion(
@@ -17142,6 +17192,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
       keyId: keyId ?? this.keyId,
       allAgents: allAgents ?? this.allAgents,
       state: state ?? this.state,
+      toolCount: toolCount ?? this.toolCount,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -17185,6 +17236,9 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
         $AddedMcpServersTableTable.$converterstate.toSql(state.value),
       );
     }
+    if (toolCount.present) {
+      map['tool_count'] = Variable<int>(toolCount.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -17204,6 +17258,7 @@ class AddedMcpServersTableCompanion extends UpdateCompanion<AddedMcpServerDto> {
           ..write('keyId: $keyId, ')
           ..write('allAgents: $allAgents, ')
           ..write('state: $state, ')
+          ..write('toolCount: $toolCount, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -32061,6 +32116,7 @@ typedef $$AddedMcpServersTableTableCreateCompanionBuilder =
       Value<String?> keyId,
       required bool allAgents,
       required AddedMcpServerState state,
+      Value<int?> toolCount,
       required int createdAt,
     });
 typedef $$AddedMcpServersTableTableUpdateCompanionBuilder =
@@ -32075,6 +32131,7 @@ typedef $$AddedMcpServersTableTableUpdateCompanionBuilder =
       Value<String?> keyId,
       Value<bool> allAgents,
       Value<AddedMcpServerState> state,
+      Value<int?> toolCount,
       Value<int> createdAt,
     });
 
@@ -32221,6 +32278,11 @@ class $$AddedMcpServersTableTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnFilters<int> get toolCount => $composableBuilder(
+    column: $table.toolCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
@@ -32358,6 +32420,11 @@ class $$AddedMcpServersTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get toolCount => $composableBuilder(
+    column: $table.toolCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -32426,6 +32493,9 @@ class $$AddedMcpServersTableTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<AddedMcpServerState, String> get state =>
       $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get toolCount =>
+      $composableBuilder(column: $table.toolCount, builder: (column) => column);
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -32559,6 +32629,7 @@ class $$AddedMcpServersTableTableTableManager
                 Value<String?> keyId = const Value.absent(),
                 Value<bool> allAgents = const Value.absent(),
                 Value<AddedMcpServerState> state = const Value.absent(),
+                Value<int?> toolCount = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
               }) => AddedMcpServersTableCompanion(
                 id: id,
@@ -32571,6 +32642,7 @@ class $$AddedMcpServersTableTableTableManager
                 keyId: keyId,
                 allAgents: allAgents,
                 state: state,
+                toolCount: toolCount,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -32585,6 +32657,7 @@ class $$AddedMcpServersTableTableTableManager
                 Value<String?> keyId = const Value.absent(),
                 required bool allAgents,
                 required AddedMcpServerState state,
+                Value<int?> toolCount = const Value.absent(),
                 required int createdAt,
               }) => AddedMcpServersTableCompanion.insert(
                 id: id,
@@ -32597,6 +32670,7 @@ class $$AddedMcpServersTableTableTableManager
                 keyId: keyId,
                 allAgents: allAgents,
                 state: state,
+                toolCount: toolCount,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

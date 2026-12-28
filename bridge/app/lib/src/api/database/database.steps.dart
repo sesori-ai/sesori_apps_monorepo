@@ -29719,6 +29719,7 @@ final class Schema66 extends i0.VersionedSchema {
         _column_183,
         _column_184,
         _column_17,
+        _column_185,
         _column_12,
       ],
       attachedDatabase: database,
@@ -29731,7 +29732,7 @@ final class Schema66 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY (server_id, agent_id)'],
-      columns: [_column_185, _column_153],
+      columns: [_column_186, _column_153],
       attachedDatabase: database,
     ),
     alias: null,
@@ -29742,7 +29743,7 @@ final class Schema66 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY (server_id, tool)'],
-      columns: [_column_185, _column_186, _column_187],
+      columns: [_column_186, _column_187, _column_188],
       attachedDatabase: database,
     ),
     alias: null,
@@ -29863,6 +29864,8 @@ class Shape79 extends i0.VersionedTable {
       columnsByName['all_agents']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get state =>
       columnsByName['state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get toolCount =>
+      columnsByName['tool_count']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get createdAt =>
       columnsByName['created_at']! as i1.GeneratedColumn<int>;
 }
@@ -29907,6 +29910,14 @@ i1.GeneratedColumn<int> _column_184(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL CHECK (all_agents IN (0, 1))',
     );
+i1.GeneratedColumn<int> _column_185(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'tool_count',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 
 class Shape80 extends i0.VersionedTable {
   Shape80({required super.source, required super.alias}) : super.aliased();
@@ -29916,7 +29927,7 @@ class Shape80 extends i0.VersionedTable {
       columnsByName['agent_id']! as i1.GeneratedColumn<String>;
 }
 
-i1.GeneratedColumn<String> _column_185(String aliasedName) =>
+i1.GeneratedColumn<String> _column_186(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'server_id',
       aliasedName,
@@ -29936,7 +29947,7 @@ class Shape81 extends i0.VersionedTable {
       columnsByName['setting']! as i1.GeneratedColumn<String>;
 }
 
-i1.GeneratedColumn<String> _column_186(String aliasedName) =>
+i1.GeneratedColumn<String> _column_187(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'tool',
       aliasedName,
@@ -29944,7 +29955,7 @@ i1.GeneratedColumn<String> _column_186(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<String> _column_187(String aliasedName) =>
+i1.GeneratedColumn<String> _column_188(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'setting',
       aliasedName,

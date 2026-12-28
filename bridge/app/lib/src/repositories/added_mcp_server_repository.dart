@@ -79,13 +79,15 @@ class AddedMcpServerRepository._({
     }
   }
 
-  /// Stores a new server that is ready. Throws [AddedMcpRefusedException].
+  /// Stores a new server that is ready and offered [toolCount] tools. Throws
+  /// [AddedMcpRefusedException].
   Future<AddedMcpServer> add({
     required String profileId,
     required String name,
     required Uri address,
     required AddedMcpNewSignIn signIn,
     required AddedMcpAccess access,
+    required int toolCount,
   }) => _store(
     id: generateRandomHexId(secureRandom: _secureRandom, prefix: "mcp-", byteLength: 8),
     signIn: signIn,
@@ -103,6 +105,7 @@ class AddedMcpServerRepository._({
         keyId: columns.keyId,
         allAgents: _isForAll(access: access),
         state: AddedMcpServerState.ready,
+        toolCount: toolCount,
         createdAt: _clock.now().millisecondsSinceEpoch,
       );
       await _dao.insertServer(row: row);
@@ -113,14 +116,16 @@ class AddedMcpServerRepository._({
 
   /// Replaces what is stored of the server [id]. Without a new [signIn] it
   /// keeps the present one, which it can't when that is a key and [address]
-  /// changed. With a new address or sign-in it is ready again. Throws
-  /// [AddedMcpRefusedException].
+  /// changed. With a new address or sign-in it is ready again. A null
+  /// [toolCount], for a server that wasn't asked anew, keeps the present one.
+  /// Throws [AddedMcpRefusedException].
   Future<AddedMcpServer> change({
     required String id,
     required String name,
     required Uri address,
     required AddedMcpNewSignIn? signIn,
     required AddedMcpAccess access,
+    required int? toolCount,
   }) => _store(
     id: id,
     signIn: signIn,
@@ -146,6 +151,7 @@ class AddedMcpServerRepository._({
         keyId: columns.keyId,
         allAgents: _isForAll(access: access),
         state: addressChanged || stored != null ? AddedMcpServerState.ready : current.state,
+        toolCount: toolCount ?? current.toolCount,
         createdAt: current.createdAt,
       );
       await _dao.updateServer(row: row);
@@ -169,11 +175,17 @@ class AddedMcpServerRepository._({
   Future<void> setState({required AddedMcpServer server, required AddedMcpServerState state}) => _dao.updateState(
     id: server.id,
     address: server.address.toString(),
-    keyId: switch (server.signIn) {
-      AddedMcpKeySignIn(:final keyId) => keyId,
-      AddedMcpNoSignIn() => null,
-    },
+    keyId: _keyIdOf(server: server),
     state: state,
+  );
+
+  /// Records how many tools [server] offered. Does nothing when its address or
+  /// key changed since.
+  Future<void> setToolCount({required AddedMcpServer server, required int toolCount}) => _dao.updateToolCount(
+    id: server.id,
+    address: server.address.toString(),
+    keyId: _keyIdOf(server: server),
+    toolCount: toolCount,
   );
 
   Future<void> setToolSetting({
@@ -293,9 +305,15 @@ class AddedMcpServerRepository._({
         ? const AddedMcpAllAgents()
         : AddedMcpChosenAgents(agentIds: (await _dao.chosenAgentIds(serverId: row.id)).toSet()),
     state: row.state,
+    toolCount: row.toolCount,
     toolSettings: {for (final setting in await _dao.toolSettings(serverId: row.id)) setting.tool: setting.setting},
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   );
+
+  static String? _keyIdOf({required AddedMcpServer server}) => switch (server.signIn) {
+    AddedMcpKeySignIn(:final keyId) => keyId,
+    AddedMcpNoSignIn() => null,
+  };
 
   static ({AddedMcpSignInKind kind, String? keyHeader, String? keyId}) _signInColumns({
     required AddedMcpSignIn signIn,

@@ -37,11 +37,18 @@ class AddedMcpServerService({
     final uri = _validAddress(address: address);
     _checkSignIn(signIn: signIn);
     await _servers.checkStorable(id: null, profileId: profileId, name: validName, signIn: signIn, access: access);
-    await _connections.tryServer(
+    final tools = await _connections.tryServer(
       address: uri,
       signInHeaders: _headersOf(signIn: signIn),
     );
-    return await _servers.add(profileId: profileId, name: validName, address: uri, signIn: signIn, access: access);
+    return await _servers.add(
+      profileId: profileId,
+      name: validName,
+      address: uri,
+      signIn: signIn,
+      access: access,
+      toolCount: tools.length,
+    );
   }
 
   /// Changes the server [id]. A null [signIn] keeps the present one. A key is
@@ -65,15 +72,23 @@ class AddedMcpServerService({
       signIn: signIn,
       access: access,
     );
+    int? toolCount;
     if (signIn != null || uri != current.address) {
       final headers = switch ((signIn, current.signIn)) {
         (final signIn?, _) => _headersOf(signIn: signIn),
         (null, AddedMcpNoSignIn()) => const <String, String>{},
         (null, AddedMcpKeySignIn()) => throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.keyNeeded),
       };
-      await _connections.tryServer(address: uri, signInHeaders: headers);
+      toolCount = (await _connections.tryServer(address: uri, signInHeaders: headers)).length;
     }
-    final changed = await _servers.change(id: id, name: validName, address: uri, signIn: signIn, access: access);
+    final changed = await _servers.change(
+      id: id,
+      name: validName,
+      address: uri,
+      signIn: signIn,
+      access: access,
+      toolCount: toolCount,
+    );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
     return changed;
   }
@@ -88,7 +103,11 @@ class AddedMcpServerService({
   /// Every tool the server [id] offers, whatever its setting.
   Future<List<AddedMcpTool>> listTools({required String id}) => _use(
     id: id,
-    work: ({required server, required headers}) => _connections.listTools(server: server, signInHeaders: headers),
+    work: ({required server, required headers}) async {
+      final tools = await _connections.listTools(server: server, signInHeaders: headers);
+      if (server.toolCount != tools.length) await _servers.setToolCount(server: server, toolCount: tools.length);
+      return tools;
+    },
   );
 
   /// Calls [tool] on the server [id], once. The caller checks first whether
