@@ -1203,7 +1203,7 @@ void main() {
 
   test("a notification from Sesori's own chat leaves it alone while it is already in front", () async {
     when(() => routeSource.currentLocation).thenReturn(const AppRoute.sesori().buildPath());
-    chatService.setInFront(home: "home", sessionId: "sesori-session");
+    chatService.setInFront(home: SesoriChatHome(), sessionId: "sesori-session");
     await service.start();
 
     notificationOpens.add(

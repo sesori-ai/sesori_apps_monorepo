@@ -179,6 +179,8 @@ void main() {
   late SettingsCubit settings;
   late _MockOmnioVoiceSwitchCubit voiceSwitch;
 
+  setUpAll(() => registerFallbackValue(SesoriChatHome()));
+
   setUp(() {
     registerDesktopLinkEmailService();
     settings = testSettingsCubit(

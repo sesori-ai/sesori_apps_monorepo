@@ -8,6 +8,10 @@ import "../routing/app_routes.dart";
 import "models/sesori_computer_state.dart";
 import "sesori_profile_service.dart";
 
+/// One mounted home, as [SesoriChatService] tells homes apart. Each home makes
+/// its own; two are never equal.
+final class SesoriChatHome();
+
 /// Links notifications to Sesori's chat on the home, which is no page of its
 /// own: whose session it is, whether it is in front, and asks to show it.
 @lazySingleton
@@ -23,7 +27,7 @@ class SesoriChatService({
 
   /// The chat session each mounted home shows, null while it shows another
   /// tab. Homes overlap while one fades into the next; the newest is last.
-  final Map<Object, String?> _sessionByHome = {};
+  final Map<SesoriChatHome, String?> _sessionByHome = {};
 
   /// Whether the person looks at the chat of session [sessionId] on the home.
   /// The sheet of its own question or permission may lie over it.
@@ -39,10 +43,10 @@ class SesoriChatService({
   Stream<void> get showRequests => _showRequests.stream;
 
   /// Tells which session's chat [home] shows, null while it shows another tab.
-  void setInFront({required Object home, required String? sessionId}) => _sessionByHome[home] = sessionId;
+  void setInFront({required SesoriChatHome home, required String? sessionId}) => _sessionByHome[home] = sessionId;
 
   /// Forgets [home] once it is gone, leaving what a newer home shows.
-  void removeHome({required Object home}) => _sessionByHome.remove(home);
+  void removeHome({required SesoriChatHome home}) => _sessionByHome.remove(home);
 
   /// The profile on computer [bridgeId] (any, when null) whose Sesori chat is
   /// session [sessionId]. Null for any other session, or when Sesori there

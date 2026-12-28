@@ -199,41 +199,42 @@ void main() {
         setUp(() => when(() => routeSource.currentLocation).thenReturn("/sesori"));
 
         test("is not shown while that chat is in front", () async {
-          chatService.setInFront(home: "home", sessionId: "session-1");
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, isEmpty);
         });
 
         test("shows while another tab is in front", () async {
-          chatService.setInFront(home: "home", sessionId: null);
+          chatService.setInFront(home: SesoriChatHome(), sessionId: null);
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
         test("shows while another profile's chat is in front", () async {
-          chatService.setInFront(home: "home", sessionId: "session-2");
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-2");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
         test("is not shown when the home it replaced is gone", () async {
+          final oldHome = SesoriChatHome();
           chatService
-            ..setInFront(home: "old home", sessionId: "session-1")
-            ..setInFront(home: "new home", sessionId: "session-1")
-            ..removeHome(home: "old home");
+            ..setInFront(home: oldHome, sessionId: "session-1")
+            ..setInFront(home: SesoriChatHome(), sessionId: "session-1")
+            ..removeHome(home: oldHome);
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, isEmpty);
         });
 
         test("shows while a page lies over the home", () async {
-          chatService.setInFront(home: "home", sessionId: "session-1");
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
           when(() => routeSource.currentLocation).thenReturn("/settings");
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));
         });
 
         test("shows while a menu or sheet covers that chat", () async {
-          chatService.setInFront(home: "home", sessionId: "session-1");
+          chatService.setInFront(home: SesoriChatHome(), sessionId: "session-1");
           when(() => routeSource.isRouteCovered).thenReturn(true);
           await push(data: {..._sessionIds, "bridgeId": "here"});
           expect(localNotificationClient.shownNotifications, hasLength(1));

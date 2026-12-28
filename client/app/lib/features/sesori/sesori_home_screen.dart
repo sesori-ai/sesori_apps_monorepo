@@ -714,6 +714,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   late final FeedbackPromptCubit _feedbackPrompt;
   late final NotificationAskCubit _notificationAsk;
   late final SesoriHomeCubit _home;
+  final _chatHome = SesoriChatHome();
   late final StreamSubscription<void> _chatRequests;
   bool _homeInFront = true;
 
@@ -759,14 +760,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     _notificationAsk.setChatInFront(sessionId: _homeInFront ? chatSession : null);
     // What lies over the home is the notification's own check: the sheet of
     // the chat's question keeps the chat in front.
-    _home.setChatInFront(home: this, sessionId: chatSession);
+    _home.setChatInFront(home: _chatHome, sessionId: chatSession);
   }
 
   @override
   void dispose() {
     _feedbackPrompt.setInboxInFront(isInFront: false);
     _notificationAsk.setChatInFront(sessionId: null);
-    _home.removeHome(home: this);
+    _home.removeHome(home: _chatHome);
     unawaited(_chatRequests.cancel());
     super.dispose();
   }

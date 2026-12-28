@@ -250,7 +250,7 @@ void main() {
 
       test("leaves the chat alone while it is already in front", () async {
         routeSource.currentLocation = const AppRoute.sesori().buildPath();
-        chatService.setInFront(home: "home", sessionId: "sesori-session");
+        chatService.setInFront(home: SesoriChatHome(), sessionId: "sesori-session");
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
         await Future<void>.delayed(Duration.zero);

@@ -77,7 +77,10 @@ void main() {
     ),
   );
 
-  setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
+  setUpAll(() {
+    registerFallbackValue(const DesktopSidePanelLayout());
+    registerFallbackValue(SesoriChatHome());
+  });
 
   /// Whether Sesori's opening is done on this device: a return visit.
   var openingDone = true;
@@ -760,7 +763,7 @@ void main() {
     ).captured;
 
     await tester.pumpWidget(const SizedBox());
-    verify(() => home.removeHome(home: reported.last as Object)).called(1);
+    verify(() => home.removeHome(home: reported.last as SesoriChatHome)).called(1);
   });
 
   group("while the first setup may still be ahead", () {

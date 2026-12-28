@@ -54,11 +54,11 @@ class SesoriHomeCubit({
 
   /// Tells which session's chat [home] shows, null while it shows something
   /// else, so that chat's notifications stay quiet.
-  void setChatInFront({required Object home, required String? sessionId}) =>
+  void setChatInFront({required SesoriChatHome home, required String? sessionId}) =>
       _chatService.setInFront(home: home, sessionId: sessionId);
 
   /// Forgets what [home] showed once it is gone.
-  void removeHome({required Object home}) => _chatService.removeHome(home: home);
+  void removeHome({required SesoriChatHome home}) => _chatService.removeHome(home: home);
 
   /// Loads Sesori's state on the computer again, such as after a failed load
   /// or once harness settings close.

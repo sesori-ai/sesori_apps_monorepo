@@ -524,6 +524,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
   /// Held, as the chat clears its commands while it is torn down.
   late final DesktopPageCommands _pageCommands;
   late final SesoriHomeCubit _home;
+  final _chatHome = SesoriChatHome();
 
   @override
   void initState() {
@@ -540,11 +541,11 @@ class _SesoriChatState() extends State<_SesoriChat> {
     _reportFront();
   }
 
-  void _reportFront() => _home.setChatInFront(home: this, sessionId: widget.profile.orchestrator?.sessionId);
+  void _reportFront() => _home.setChatInFront(home: _chatHome, sessionId: widget.profile.orchestrator?.sessionId);
 
   @override
   void dispose() {
-    _home.removeHome(home: this);
+    _home.removeHome(home: _chatHome);
     _pageCommands.release(by: this);
     _chatFocus.dispose();
     super.dispose();
