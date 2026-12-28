@@ -1,0 +1,131 @@
+import "dart:async";
+import "dart:convert";
+import "dart:io";
+
+/// One request a [StubMcpServer] got.
+typedef StubMcpRequest = ({String method, String? rpcMethod, HttpHeaders headers, String body});
+
+/// How a [StubMcpServer] answers a tool call.
+typedef StubMcpAnswer = Future<void> Function({required HttpRequest request, required Object? id});
+
+/// An MCP server of the test's own on a free port of 127.0.0.1. It keeps
+/// sessions as the 2025-06-18 protocol does and offers [tools].
+class StubMcpServer._({required final HttpServer _server}) {
+  static Future<StubMcpServer> start() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+      ..autoCompress = false;
+    final stub = StubMcpServer._(server: server);
+    server.listen((HttpRequest request) => unawaited(stub._handle(request: request).onError((_, _) {})));
+    return stub;
+  }
+
+  final List<StubMcpRequest> requests = [];
+  final Set<String> sessions = {};
+  var _lastSession = 0;
+  List<String> tools = ["echo"];
+
+  /// Answers every request with this status when set.
+  int? status;
+
+  /// Never answers `initialize`.
+  bool hangsOnInitialize = false;
+
+  /// Requests with another `x-key` than this get 401 when set.
+  String? key;
+  late StubMcpAnswer onCall = ({required request, required id}) => answer(request: request, id: id, text: "hello");
+
+  Uri get address => Uri.parse("http://127.0.0.1:${_server.port}/mcp");
+
+  int count({required String rpcMethod}) => requests.where((request) => request.rpcMethod == rpcMethod).length;
+
+  Future<void> stop() async {
+    await _server.close(force: true);
+  }
+
+  Future<void> answer({required HttpRequest request, required Object? id, required String text}) => json(
+    request: request,
+    body: {
+      "jsonrpc": "2.0",
+      "id": id,
+      "result": {
+        "content": [
+          {"type": "text", "text": text},
+        ],
+      },
+    },
+  );
+
+  Future<void> json({required HttpRequest request, required Object? body}) async {
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+
+  Future<void> refuse({required HttpRequest request, required int status}) async {
+    request.response.statusCode = status;
+    request.response.write("refused ${request.headers.value("x-key")} at ${request.uri}");
+    await request.response.close();
+  }
+
+  Future<void> _handle({required HttpRequest request}) async {
+    final body = await utf8.decodeStream(request);
+    final message = body.isEmpty ? null : jsonDecode(body) as Map<String, dynamic>;
+    final rpcMethod = message?["method"] as String?;
+    final id = message?["id"];
+    requests.add((method: request.method, rpcMethod: rpcMethod, headers: request.headers, body: body));
+    if (status case final status?) return await refuse(request: request, status: status);
+    if (key != null && request.headers.value("x-key") != key) return await refuse(request: request, status: 401);
+    final session = request.headers.value("mcp-session-id");
+    if (request.method == "DELETE") {
+      sessions.remove(session);
+      await request.response.close();
+      return;
+    }
+    switch (rpcMethod) {
+      case "server/discover":
+        await refuse(request: request, status: 400);
+      case "initialize":
+        if (hangsOnInitialize) return;
+        final started = "s${++_lastSession}";
+        sessions.add(started);
+        request.response.headers.set("mcp-session-id", started);
+        await json(
+          request: request,
+          body: {
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {"tools": <String, Object?>{}},
+              "serverInfo": {"name": "stub", "version": "1"},
+            },
+          },
+        );
+      case _ when !sessions.contains(session):
+        await refuse(request: request, status: 404);
+      case "tools/list":
+        await json(
+          request: request,
+          body: {
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+              "tools": [
+                for (final tool in tools)
+                  {
+                    "name": tool,
+                    "description": "Does $tool",
+                    "inputSchema": {"type": "object"},
+                  },
+              ],
+            },
+          },
+        );
+      case "tools/call":
+        await onCall(request: request, id: id);
+      default:
+        request.response.statusCode = 202;
+        await request.response.close();
+    }
+  }
+}

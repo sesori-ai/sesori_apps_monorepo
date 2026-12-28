@@ -1,0 +1,227 @@
+import "dart:async";
+import "dart:convert";
+import "dart:io";
+
+import "package:sesori_bridge/src/api/added_mcp_client.dart";
+import "package:sesori_bridge/src/models/added_mcp_call.dart";
+import "package:test/test.dart";
+
+import "../../helpers/log_capture.dart";
+import "../../helpers/stub_mcp_server.dart";
+
+const _key = "sk-test-very-secret";
+
+void main() {
+  late StubMcpServer server;
+
+  setUp(() async {
+    server = await StubMcpServer.start();
+    addTearDown(server.stop);
+  });
+
+  AddedMcpClient connect({Uri? address, Duration limit = const Duration(seconds: 10)}) {
+    final client = AddedMcpClient(
+      address: address ?? server.address,
+      signInHeaders: const {"x-key": _key},
+      limit: limit,
+    );
+    addTearDown(client.close);
+    return client;
+  }
+
+  Future<AddedMcpCallResult> call(AddedMcpClient client) => client.callTool(tool: "echo", arguments: const {"a": 1});
+
+  /// What [use] failed with, and that neither it nor the log gives anything
+  /// away.
+  Future<AddedMcpException> failureOf(Future<Object?> Function() use) async {
+    AddedMcpException? failure;
+    final log = captureLogOutput();
+    try {
+      await use();
+    } on AddedMcpException catch (error) {
+      failure = error;
+    }
+    for (final text in ["$failure", log.text]) {
+      expect(text, isNot(contains(_key)));
+      expect(text, isNot(contains("127.0.0.1")));
+    }
+    return failure ?? fail("The use did not fail");
+  }
+
+  Matcher kind(AddedMcpProblemKind kind) =>
+      isA<AddedMcpConnectionProblem>().having((problem) => problem.kind, "kind", kind);
+  Matcher status(int status) => isA<AddedMcpHttpStatusProblem>().having((problem) => problem.status, "status", status);
+
+  test("lists and calls tools on one connection, with the sign-in on every request", () async {
+    final client = connect();
+    final tools = await client.listTools();
+    final result = await call(client);
+
+    expect(tools.single.name, "echo");
+    expect(tools.single.description, "Does echo");
+    expect(tools.single.inputSchema, containsPair("type", "object"));
+    expect((result.text, result.isError, result.isCut, result.omittedParts), ("hello", false, false, 0));
+    expect(server.count(rpcMethod: "initialize"), 1);
+    expect(server.requests.map((request) => request.headers.value("x-key")).toSet(), {_key});
+    expect(server.requests.where((request) => request.method == "GET"), isEmpty);
+  });
+
+  test("two first uses at once share one connection", () async {
+    final client = connect();
+    await Future.wait([call(client), call(client)]);
+    expect(server.count(rpcMethod: "initialize"), 1);
+    expect(server.count(rpcMethod: "tools/call"), 2);
+  });
+
+  test("closing ends the session, and a use running then fails", () async {
+    final client = connect();
+    final called = Completer<void>();
+    server.onCall = ({required request, required id}) async => called.complete();
+    final running = failureOf(() => call(client));
+    await called.future;
+    await client.close();
+
+    final failure = await running;
+    expect(failure.problem, kind(AddedMcpProblemKind.closed));
+    expect(failure.callMayHaveRun, isTrue);
+    expect(server.sessions, isEmpty);
+    expect((await failureOf(() => call(client))).callMayHaveRun, isFalse);
+  });
+
+  test("a forgotten session starts anew without the use noticing", () async {
+    final client = connect();
+    await call(client);
+    server.sessions.clear();
+    expect((await call(client)).text, "hello");
+    expect(server.count(rpcMethod: "initialize"), 2);
+  });
+
+  for (final code in [301, 302, 303, 307, 308]) {
+    test("a $code to another host is refused, and that host gets nothing", () async {
+      final other = await StubMcpServer.start();
+      addTearDown(other.stop);
+      server.onCall = ({required request, required id}) async {
+        request.response
+          ..statusCode = code
+          ..headers.set("location", other.address.replace(host: "localhost").toString());
+        await request.response.close();
+      };
+      final failure = await failureOf(() => call(connect()));
+      expect(failure.problem, kind(AddedMcpProblemKind.redirect));
+      expect(failure.callMayHaveRun, isFalse);
+      expect(other.requests, isEmpty);
+    });
+  }
+
+  for (final (name, contentType) in [("json", "application/json"), ("event stream", "text/event-stream")]) {
+    test("an endless $name answer is cut off", () async {
+      final client = connect();
+      server.onCall = ({required request, required id}) async {
+        request.response
+          ..bufferOutput = false
+          ..headers.set("content-type", contentType)
+          ..write("data: ");
+        for (var chunk = 0; chunk < 200; chunk++) {
+          request.response.write("x" * 65536);
+          await request.response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+      };
+      final failure = await failureOf(() => call(client));
+      expect(failure.problem, kind(AddedMcpProblemKind.tooLarge));
+      expect(failure.callMayHaveRun, isTrue);
+    });
+  }
+
+  test("a compressed answer is refused", () async {
+    server.onCall = ({required request, required id}) async {
+      request.response
+        ..headers.set("content-encoding", "gzip")
+        ..add(gzip.encode(utf8.encode("{}")));
+      await request.response.close();
+    };
+    expect((await failureOf(() => call(connect()))).problem, kind(AddedMcpProblemKind.compressed));
+  });
+
+  test("a call that hangs ends at the limit and may have run", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    server.onCall = ({required request, required id}) async {};
+    final failure = await failureOf(() => call(client));
+    expect(failure.problem, kind(AddedMcpProblemKind.timeout));
+    expect(failure.callMayHaveRun, isTrue);
+
+    server.onCall = ({required request, required id}) => server.answer(request: request, id: id, text: "back");
+    expect((await call(client)).text, "back");
+  });
+
+  test("a connection that hangs ends at the limit, and the call never ran", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    server.hangsOnInitialize = true;
+    final failure = await failureOf(() => call(client));
+    expect(failure.problem, kind(AddedMcpProblemKind.timeout));
+    expect(failure.callMayHaveRun, isFalse);
+
+    server.hangsOnInitialize = false;
+    expect((await call(client)).text, "hello");
+  });
+
+  test("a refused sign-in is its status", () async {
+    server.key = "another";
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, status(401));
+    expect(failure.callMayHaveRun, isFalse);
+  });
+
+  for (final (code, mayHaveRun) in [(400, false), (403, false), (404, false), (500, true)]) {
+    test("a call answered with $code is that status, without the server's text", () async {
+      server.onCall = ({required request, required id}) => server.refuse(request: request, status: code);
+      final failure = await failureOf(() => call(connect()));
+      expect(failure.problem, status(code));
+      expect(failure.callMayHaveRun, mayHaveRun);
+    });
+  }
+
+  test("an answer that quotes the key gives nothing away", () async {
+    final client = connect();
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {"code": -32000, "message": "bad key ${request.headers.value("x-key")} at ${server.address}"},
+      },
+    );
+    await failureOf(() => call(client));
+    server.onCall = ({required request, required id}) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write("not json ${request.headers.value("x-key")}");
+      await request.response.close();
+    };
+    expect((await failureOf(() => call(client))).problem, kind(AddedMcpProblemKind.invalidAnswer));
+  });
+
+  test("a server that is gone is unreachable", () async {
+    final client = connect();
+    await server.stop();
+    expect((await failureOf(() => call(client))).problem, kind(AddedMcpProblemKind.unreachable));
+  });
+
+  test("only text is kept, up to the limit", () async {
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": {
+          "isError": true,
+          "content": [
+            {"type": "text", "text": "x" * 50000},
+            {"type": "image", "data": "aGk=", "mimeType": "image/png"},
+          ],
+        },
+      },
+    );
+    final result = await call(connect());
+    expect((result.text.length, result.isError, result.isCut, result.omittedParts), (40000, true, true, 1));
+  });
+}
