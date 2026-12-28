@@ -8,7 +8,7 @@ their phone, send the user a page of questions, set wake-ups for their own sessi
 own sessions set one-off duties instead), and have the bridge watch a GitHub pull request
 ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
 The tools come in groups. Every session gets `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents`, `messages`, `work`, `inbox`, `duties`, `learning` and `secrets` groups reach only Sesori's own
+`agents`, `messages`, `work`, `inbox`, `duties`, `learning`, `secrets` and `added_tools` groups reach only Sesori's own
 sessions, its orchestrator and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
 that names the calling session. The tools are always on: neither the app nor
@@ -87,13 +87,15 @@ own, because there a session given one breaks the profile's own servers
 | `update_secret` | Orchestrator or agent: changes `name` and/or `note` (`"none"` clears the note) of a secret `list_secrets` shows it. A name another secret of the same profile already has (ignoring case and spacing, locked ones included) is refused, here, in `save_secret_from_command` and when a secret question is filed, so an approval never shows one secret as another; a secret outside its list is "No secret of that id is available to this session". |
 | `forget_secret` | Orchestrator or agent that received the secret: drops an ephemeral one and withdraws its runs still waiting for the user. Any other session, or a secret that expired (a day) or went with a restart, is "No secret of that id is available to this session". A persistent secret is refused ("only the user removes it, in Settings › Secrets"); one whose secret store is locked on this start is "“<title>” is saved, but this computer's secret store wasn't available when Sesori started; it becomes usable after Sesori restarts with the store unlocked (normally after logging in to this computer)." for its receivers, for `run_with_secret` too. |
 | `withdraw_secret_run` | Orchestrator or agent: withdraws its own `run_with_secret` or `save_secret_from_command` run by `run_id` while it still waits for the user's approval, the same way `forget_secret` does, so the approval To-do leaves the inbox and the command never runs; the session learns it from the result ("Withdrew the run"), not a notice. Another session's run, and one that already started, ended, was answered or withdrawn, is refused with "No run of that id from this session waits for the user's approval … nothing changed." and changes nothing. The approval To-do's guarded settle decides a race with the user's answer: when the answer settled it first, the withdrawal is refused and the run goes on as answered; when the withdrawal wrote first, the answer is "already settled" and the command never runs. A failed withdrawal write is an error and leaves the run waiting. |
+| `list_added_tools` | Orchestrator or agent: the tools of the MCP servers the user added in Sesori that the caller may use, of all or of one `server`, with each tool's description and inputs; a tool that is off is left out, and a server that can't be asked says why without hiding the others. At most 8,000 characters: a longer list leaves out the inputs, then shortens and leaves out descriptions, then is cut and says so. With `tool` it gives that one tool with its inputs. |
+| `call_added_tool` | Orchestrator or agent: calls one `tool` of one added `server` with `arguments`, once, and answers with its text (40,000 characters at most). Wrong inputs, an unknown tool, a tool that is off and one to ask about each time are refused with "Nothing was called." and what to change. Text patterns in the inputs are left for the server to check. |
 
 ## Required Behavior
 
 - The endpoint binds only the loopback interface before any plugin starts and closes at shutdown after in-flight
   answers finish. Shutdown waits at most 5 s for them: a tool call still running then (a stalled `gh`) is answered
   as failed because the bridge is shutting down, even one still waiting on its grant lookup, and no tool starts after
-  that. The PR monitor's `gh` commands, from a tool call or a background poll, are killed; git and other commands
+  that. The answer says that the call may have gone through, so the agent checks before it repeats it. The PR monitor's `gh` commands, from a tool call or a background poll, are killed; git and other commands
   finish.
 - It refuses before reading the body: any `Origin` header (403), a `Host` other than `127.0.0.1` or `localhost` with its
   own port (403), another path (404), another method (405 with `Allow: POST`), a non-JSON content type (415), a
@@ -112,8 +114,8 @@ own, because there a session given one breaks the profile's own servers
 - `tools/list` and the `initialize` instructions cover only the token's groups, and a call to another group's tool is
   the same -32602 "Unknown tool" as a name that does not exist.
 - Once Sesori is set up, every launch also mints `pr_monitor`, `agents`, `messages`, `work`, `inbox`, `duties`,
-  `learning` and `secrets`. A session Sesori runs itself (its orchestrator or one of its
-  agents) gets those eight groups and only those, so no `schedule_wakeup`: it sets a one-off duty instead; any
+  `learning`, `secrets` and `added_tools`. A session Sesori runs itself (its orchestrator or one of its
+  agents) gets those nine groups and only those, so no `schedule_wakeup`: it sets a one-off duty instead; any
   other session is narrowed to `tasks`, `pages`, `wake_ups` and `pr_monitor` once its launch is bound. Before binding, a launch lists every group it was minted with, so
   a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups; calls to
   groups outside the narrowed grant are refused. A bound non-pivot session never reaches `agents`, `messages`, `work` or
@@ -139,6 +141,18 @@ own, because there a session given one breaks the profile's own servers
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.
 - `get_brief` also lists the caller's open work items live, after its instructions, so the instructions only need to
   say who the member is and how it works. An empty list adds no section.
+- `get_brief` ends with the added MCP servers the caller may use, by the name the user gave them, and with how to use
+  them. It has no such part for a member that may use none, and never a server's own text.
+- Each `list_added_tools` and `call_added_tool` checks anew on the computer who calls, which servers of its profile it
+  may use, and the tool's setting. A retired agent, another profile's agent, an agent that isn't on the server's list
+  and a session that isn't Sesori's reach no server. A change counts from the next call, without a restart.
+- Before a call the bridge asks the server for its tools and checks the inputs against the tool's own schema. It sends
+  a call at most once; after a failure the agent hears whether it may have gone through, so it doesn't just repeat it.
+- An added server's names, descriptions and inputs are quoted on their own line under a sentence that says whose they
+  are, and every line of its answer starts with "> ", so none can pass for Sesori's words or a notice. Errors name the
+  server and what to do, never an address or a key; the log holds no arguments and no answers.
+- When the user adds a server, the profile's orchestrator gets one notice, and so does each agent chosen for it by
+  name. A server for all agents wakes no agent, and a server that was refused or is already gone tells nobody.
 - Both fixed "How you work" playbooks, Sesori's and the agents', say what to do on a Mac without Apple's developer
   tools: tell the user to install them (macOS's question, which may be behind Sesori's window, or
   `xcode-select --install`), and ask before working around the missing git. An agent says it to whoever gave it the
@@ -1198,6 +1212,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   its own caller, and the pass may remove a retired agent's worktree with open work still on its list. Or the pass or
   `remove_worktree` removes a worktree another non-retired agent's session works in, also after that agent moved to
   another profile, or keeps it after that agent retired.
+
+- A session that may not use an added server gets its tools or an answer from it, a tool that is off is listed or
+  runs, a call runs twice, or an added server's text reads like Sesori's own words or a notice.
+- An address, a key, or a call's inputs or answer of an added MCP server appears in the log or in an error to an agent.
 
 ## Known Limitations
 

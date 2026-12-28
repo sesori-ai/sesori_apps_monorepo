@@ -33,7 +33,11 @@ void main() {
     return client;
   }
 
-  Future<AddedMcpCallResult> call(AddedMcpClient client) => client.callTool(tool: "echo", arguments: const {"a": 1});
+  Future<AddedMcpCallResult> call(AddedMcpClient client) async =>
+      switch (await client.callTool(tool: "echo", arguments: const {"a": 1})) {
+        final AddedMcpCallResult result => result,
+        final other => fail("Nothing was called: $other"),
+      };
 
   /// What [use] failed with, and that neither it nor the log gives anything
   /// away.
@@ -108,6 +112,191 @@ void main() {
     expect((result.text, result.omittedParts), ("Saved", 1));
   });
 
+  test("a tool the server doesn't have is not called, and the ones it has are named", () async {
+    server.tools = ["read", "post"];
+    final outcome = await connect().callTool(tool: "echo", arguments: const {});
+    expect(outcome, isA<AddedMcpUnknownTool>().having((it) => it.toolNames, "toolNames", ["read", "post"]));
+    expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
+  test("wrong inputs are not sent, and the wrong field is named", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "post": {
+          "type": "object",
+          "properties": {
+            "text": {"type": "string"},
+          },
+        },
+      },
+      "required": ["post"],
+    };
+    final client = connect();
+    for (final (arguments, field) in [
+      (const <String, dynamic>{}, ""),
+      (
+        const <String, dynamic>{
+          "post": {"text": 1},
+        },
+        "post.text",
+      ),
+    ]) {
+      final outcome = await client.callTool(tool: "echo", arguments: arguments);
+      expect(outcome, isA<AddedMcpWrongInputs>().having((it) => it.problem.field, "field", field));
+    }
+    expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
+  test("inputs the bridge can't check are the server's to judge", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "a": {r"$ref": "https://example.com/missing.json"},
+      },
+    };
+    expect((await call(connect())).text, "hello");
+  });
+
+  const letters = {"type": "string", "pattern": r"^[a-z]+$"};
+  for (final (name, schema) in <(String, Map<String, Object?>)>[
+    (
+      "an input",
+      {
+        "properties": {"a": letters},
+      },
+    ),
+    (
+      "a list, by a reference",
+      {
+        r"$defs": {"letters": letters},
+        "properties": {
+          "a": {
+            "items": {r"$ref": r"#/$defs/letters"},
+          },
+        },
+      },
+    ),
+    ("the names", {"propertyNames": letters}),
+    (
+      "names that are the only ones allowed",
+      {
+        "patternProperties": {"^x-": true},
+        "additionalProperties": false,
+      },
+    ),
+    (
+      "names of a part, with no others allowed",
+      {
+        "allOf": [
+          {
+            "patternProperties": {"^x-": true},
+          },
+        ],
+        "unevaluatedProperties": false,
+      },
+    ),
+    (
+      "what is forbidden",
+      {
+        "properties": {
+          "a": {"not": letters},
+        },
+      },
+    ),
+    (
+      "one of two choices",
+      {
+        "properties": {
+          "a": {
+            "oneOf": [
+              letters,
+              {"type": "string"},
+            ],
+          },
+        },
+      },
+    ),
+    (
+      "a condition",
+      {
+        "if": {
+          "properties": {"a": letters},
+        },
+        "then": false,
+      },
+    ),
+    (
+      "how many may match",
+      {
+        "properties": {
+          "a": {"contains": letters, "maxContains": 0},
+        },
+      },
+    ),
+    (
+      "a fixed value that looks like one",
+      {
+        "properties": {
+          "b": {
+            "const": {"pattern": "x"},
+          },
+        },
+      },
+    ),
+  ]) {
+    test("text patterns are the server's to check: $name", () async {
+      server.inputSchema = {"type": "object", ...schema};
+      final client = connect();
+      final arguments = <String, dynamic>{
+        "a": name.startsWith("a list") || name.startsWith("how many") ? ["B 2"] : "B 2",
+        "x-1": 1,
+        "b": {"pattern": "x"},
+      };
+      expect(await client.callTool(tool: "echo", arguments: arguments), isA<AddedMcpCallResult>());
+      expect((await client.listTools()).single.inputSchema, server.inputSchema);
+    });
+  }
+
+  test("the rest of a schema with a text pattern is still checked, also an input called pattern", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "pattern": letters,
+        "count": {"type": "integer"},
+      },
+      "required": ["pattern"],
+      "additionalProperties": false,
+    };
+    final client = connect();
+    for (final arguments in <Map<String, dynamic>>[
+      {},
+      {"pattern": 1},
+      {"pattern": "a", "count": "b"},
+      {"pattern": "a", "other": 1},
+    ]) {
+      expect(await client.callTool(tool: "echo", arguments: arguments), isA<AddedMcpWrongInputs>());
+    }
+    expect(await client.callTool(tool: "echo", arguments: {"pattern": "B 2"}), isA<AddedMcpCallResult>());
+  });
+
+  test("an answer that doesn't match the tool's output schema still arrives", () async {
+    server.outputSchema = {
+      "type": "object",
+      "required": ["id"],
+    };
+    expect((await call(connect())).text, "hello");
+  });
+
+  test("a call whose list of tools fails never ran", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    server.holdsList = Completer<void>().future;
+    final failure = await failureOf(() => call(client));
+    expect(failure.problem, kind(AddedMcpProblemKind.timeout));
+    expect(failure.callMayHaveRun, isFalse);
+    expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
   test("an answer of the wrong shape is an invalid answer", () async {
     server.onCall = ({required request, required id}) => server.json(
       request: request,
@@ -152,6 +341,20 @@ void main() {
     expect(server.count(rpcMethod: "initialize"), 2);
   });
 
+  test("a call that a new session failed before it was sent again never ran", () async {
+    server.onCall = ({required request, required id}) async {
+      server
+        ..sessions.clear()
+        ..status = null;
+      await server.refuse(request: request, status: 404);
+      server.status = 503;
+    };
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, status(503));
+    expect(failure.callMayHaveRun, isFalse);
+    expect(server.count(rpcMethod: "tools/call"), 1);
+  });
+
   test("a forgotten session leaves a call that is running alone", () async {
     final client = connect();
     final called = Completer<void>();
@@ -187,12 +390,12 @@ void main() {
     final failure = await failureOf(() => call(client));
     expect(failure.problem, status(400));
     expect(failure.callMayHaveRun, isFalse);
-    expect(server.count(rpcMethod: "tools/call"), 2);
+    expect(server.count(rpcMethod: "tools/call"), 1);
     expect(await client.listTools(), hasLength(1));
     expect(server.count(rpcMethod: "initialize"), 2);
     refused.complete();
     expect((await running).text, "alone");
-    expect(server.count(rpcMethod: "tools/call"), 2);
+    expect(server.count(rpcMethod: "tools/call"), 1);
   });
 
   test("a call whose answer broke off is not sent again", () async {
@@ -239,6 +442,7 @@ void main() {
     server.holdsList = Completer<void>().future;
     final listed = failureOf(client.listTools);
     await Future<void>.delayed(const Duration(milliseconds: 400));
+    server.holdsList = null;
     server.onCall = ({required request, required id}) async {
       await listed;
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -358,6 +562,20 @@ void main() {
       expect(failure.callMayHaveRun, mayHaveRun);
     });
   }
+
+  test("a server's own error with code 0 may have run", () async {
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {"code": 0, "message": "failed after posting"},
+      },
+    );
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, kind(AddedMcpProblemKind.serverError));
+    expect(failure.callMayHaveRun, isTrue);
+  });
 
   test("an answer that quotes the key gives nothing away", () async {
     final client = connect();

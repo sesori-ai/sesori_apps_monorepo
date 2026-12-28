@@ -976,6 +976,30 @@ _ForgetSecretArguments _$ForgetSecretArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'secretId': 'secret_id'});
 
+_ListAddedToolsArguments _$ListAddedToolsArgumentsFromJson(Map json) =>
+    $checkedCreate('_ListAddedToolsArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['server', 'tool']);
+      final val = _ListAddedToolsArguments(
+        server: $checkedConvert('server', (v) => v as String?),
+        tool: $checkedConvert('tool', (v) => v as String?),
+      );
+      return val;
+    });
+
+_CallAddedToolArguments _$CallAddedToolArgumentsFromJson(Map json) =>
+    $checkedCreate('_CallAddedToolArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['server', 'tool', 'arguments']);
+      final val = _CallAddedToolArguments(
+        server: $checkedConvert('server', (v) => v as String),
+        tool: $checkedConvert('tool', (v) => v as String),
+        arguments: $checkedConvert(
+          'arguments',
+          (v) => (v as Map?)?.map((k, e) => MapEntry(k as String, e)),
+        ),
+      );
+      return val;
+    });
+
 _WithdrawSecretRunArguments _$WithdrawSecretRunArgumentsFromJson(Map json) =>
     $checkedCreate('_WithdrawSecretRunArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['run_id']);

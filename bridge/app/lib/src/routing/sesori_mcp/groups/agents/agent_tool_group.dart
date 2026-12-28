@@ -25,6 +25,11 @@ class AgentToolGroup({
   required final OutsideSessionService _outsideSessions,
   required final AgentWorktreeService _worktrees,
 }) implements SesoriToolGroup {
+  static const String _addedServersHeading =
+      "Services the user added for you. list_added_tools shows their tools, call_added_tool uses one. Using them for "
+      "your work is approved; only publishing or sending something that people outside see follows the ask-first rule "
+      "above:";
+
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
   static const UndeliveredMessagesFormatter _undelivered = UndeliveredMessagesFormatter();
 
@@ -323,6 +328,12 @@ class AgentToolGroup({
       if (brief.openWork.isNotEmpty)
         ["Your open work:", for (final item in brief.openWork) _openWorkLine(item: item)].join("\n"),
       brief.skillIndex ?? "You have no skills yet.",
+      // After the playbook, which holds the ask-first rule it names.
+      if (brief.addedServers.isNotEmpty)
+        [
+          _addedServersHeading,
+          for (final server in brief.addedServers) "- $server",
+        ].join("\n"),
     ].join("\n\n");
   }
 

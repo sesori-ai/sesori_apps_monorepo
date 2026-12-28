@@ -71,6 +71,25 @@ final class const AddedMcpTool({
   required final Map<String, dynamic> inputSchema,
 });
 
+/// What came of calling a tool, unless it threw an [AddedMcpException].
+sealed class const AddedMcpCallOutcome();
+
+/// The server has no such tool, so nothing was called.
+final class const AddedMcpUnknownTool({
+  /// The tools it does have, whatever their settings.
+  required final List<String> toolNames,
+}) extends AddedMcpCallOutcome;
+
+/// [tool] doesn't take the arguments, so nothing was called.
+final class const AddedMcpWrongInputs({
+  required final AddedMcpTool tool,
+  required final AddedMcpInputProblem problem,
+}) extends AddedMcpCallOutcome;
+
+/// What is wrong with a call's arguments. `field` is the path of the wrong
+/// one, empty for the arguments as a whole. Both can quote the server's text.
+typedef AddedMcpInputProblem = ({String field, String message});
+
 /// What a tool call answered.
 final class const AddedMcpCallResult({
   required final String text,
@@ -83,4 +102,4 @@ final class const AddedMcpCallResult({
 
   /// How many images and other parts that are not text were left out.
   required final int omittedParts,
-});
+}) extends AddedMcpCallOutcome;

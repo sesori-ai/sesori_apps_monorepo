@@ -53,7 +53,13 @@ final class const AddedMcpNewKeySignIn({
 }) extends AddedMcpNewSignIn;
 
 /// Which agents of its profile may use an added MCP server.
-sealed class const AddedMcpAccess();
+sealed class const AddedMcpAccess() {
+  /// Whether the agent [agentId] of the server's profile may use it.
+  bool allows({required String agentId}) => switch (this) {
+    AddedMcpAllAgents() => true,
+    AddedMcpChosenAgents(:final agentIds) => agentIds.contains(agentId),
+  };
+}
 
 /// Every agent and the orchestrator, also ones that join later.
 final class const AddedMcpAllAgents() extends AddedMcpAccess;

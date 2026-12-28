@@ -47,38 +47,28 @@ class AddedMcpClient._({
   final Set<Completer<Never>> _uses = {};
 
   /// Every tool the server offers.
-  Future<List<AddedMcpTool>> listTools() => _use(
-    isCall: false,
-    work: ({required client}) async {
-      final tools = <AddedMcpTool>[];
-      String? cursor;
-      for (var page = 0; page < _maxToolPages; page++) {
-        final result = await client.listTools(
-          params: cursor == null ? null : ListToolsRequest(cursor: cursor),
-          options: _requestOptions,
-        );
-        tools.addAll([
-          for (final tool in result.tools)
-            AddedMcpTool(name: tool.name, description: tool.description, inputSchema: tool.inputSchema.toJson()),
-        ]);
-        if (tools.length > _maxTools) break;
-        cursor = result.nextCursor;
-        if (cursor == null) return tools;
-      }
-      throw _exceptionOf(kind: AddedMcpProblemKind.tooLarge);
-    },
-  );
+  Future<List<AddedMcpTool>> listTools() =>
+      _use(work: ({required client, required beforeCall}) => _toolsOf(client: client));
 
-  /// Calls [tool]. A call that may have run is never sent again: after a
+  /// Calls [tool] when the server offers it and takes [arguments], which it is
+  /// asked first. A call that may have run is never sent again: after a
   /// failure, [AddedMcpException.callMayHaveRun] says whether it may have.
-  Future<AddedMcpCallResult> callTool({required String tool, required Map<String, dynamic> arguments}) => _use(
-    isCall: true,
-    work: ({required client}) async => _resultOf(
-      result: await client.callTool(
-        CallToolRequest(name: tool, arguments: arguments),
-        options: _requestOptions,
-      ),
-    ),
+  Future<AddedMcpCallOutcome> callTool({required String tool, required Map<String, dynamic> arguments}) => _use(
+    work: ({required client, required beforeCall}) async {
+      final tools = await _toolsOf(client: client);
+      final offered = tools.where((candidate) => candidate.name == tool).firstOrNull;
+      if (offered == null) return AddedMcpUnknownTool(toolNames: [for (final tool in tools) tool.name]);
+      if (_inputProblemOf(tool: offered, arguments: arguments) case final problem?) {
+        return AddedMcpWrongInputs(tool: offered, problem: problem);
+      }
+      beforeCall();
+      return _resultOf(
+        result: await client.callTool(
+          CallToolRequest(name: tool, arguments: arguments),
+          options: _requestOptions,
+        ),
+      );
+    },
   );
 
   /// Ends the session and the connection. Uses still running end now, and
@@ -92,19 +82,34 @@ class AddedMcpClient._({
     await _drop();
   }
 
-  Future<T> _use<T>({required bool isCall, required Future<T> Function({required McpClient client}) work}) async {
+  /// Runs [work], which must call `beforeCall` right before it sends a tool
+  /// call. That throws when the use has ended, so nothing is sent then.
+  Future<T> _use<T>({
+    required Future<T> Function({required McpClient client, required void Function() beforeCall}) work,
+  }) async {
     if (_isClosed) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
     final use = Completer<Never>()..future.ignore();
     _uses.add(use);
     _Connection? used;
     var connected = false;
+    var callSent = false;
+    // The caller of an ended use already heard that nothing was sent.
+    void checkRunning() {
+      if (!_uses.contains(use)) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
+    }
+
     Future<T> attempt() async {
       final connection = used = _connection ??= _connect();
       await connection.ready;
-      // The caller already heard that nothing was sent.
-      if (!_uses.contains(use)) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
+      checkRunning();
       connected = true;
-      return await work(client: connection.client);
+      return await work(
+        client: connection.client,
+        beforeCall: () {
+          checkRunning();
+          callSent = true;
+        },
+      );
     }
 
     Future<T> run() async {
@@ -122,6 +127,7 @@ class AddedMcpClient._({
         // Only a 404 surely means that, and that this very request was refused.
         if (status != HttpStatus.notFound || !_uses.contains(use)) rethrow;
         connected = false;
+        callSent = false;
         return await attempt();
       }
     }
@@ -134,7 +140,7 @@ class AddedMcpClient._({
       final problem = used?.httpClient.takeCutOff()?.problem ?? _problemOf(error: error);
       // Still connecting: the next use starts over instead of joining it.
       if (error is TimeoutException && !connected && _isCurrent(connection: used)) unawaited(_drop());
-      throw AddedMcpException(problem: problem, callMayHaveRun: isCall && connected && problem.callMayHaveRun);
+      throw AddedMcpException(problem: problem, callMayHaveRun: callSent && problem.callMayHaveRun);
     } finally {
       _uses.remove(use);
     }
@@ -149,7 +155,7 @@ class AddedMcpClient._({
       maxBytes: _maxAnswerBytes,
       limit: _limit,
     );
-    final transport = http.runWithClient(() => _IconlessTransport(_address), () => httpClient);
+    final transport = http.runWithClient(() => _LenientTransport(_address), () => httpClient);
     final client = McpClient(const Implementation(name: "sesori", version: "1"));
     final ready = client.connect(transport);
     final connection = (client: client, transport: transport, httpClient: httpClient, ready: ready);
@@ -190,6 +196,70 @@ class AddedMcpClient._({
     }
   }
 
+  static Future<List<AddedMcpTool>> _toolsOf({required McpClient client}) async {
+    final tools = <AddedMcpTool>[];
+    String? cursor;
+    for (var page = 0; page < _maxToolPages; page++) {
+      final result = await client.listTools(
+        params: cursor == null ? null : ListToolsRequest(cursor: cursor),
+        options: _requestOptions,
+      );
+      tools.addAll([
+        for (final tool in result.tools)
+          AddedMcpTool(name: tool.name, description: tool.description, inputSchema: tool.inputSchema.toJson()),
+      ]);
+      if (tools.length > _maxTools) break;
+      cursor = result.nextCursor;
+      if (cursor == null) return tools;
+    }
+    throw _exceptionOf(kind: AddedMcpProblemKind.tooLarge);
+  }
+
+  /// What [tool]'s own schema says is wrong with [arguments]; null when
+  /// nothing is, or when the schema can't be used here: then the server
+  /// decides.
+  static AddedMcpInputProblem? _inputProblemOf({required AddedMcpTool tool, required Map<String, dynamic> arguments}) {
+    try {
+      if (_withoutPatterns(schema: tool.inputSchema) case final schema?) {
+        JsonSchema.fromJsonValue(schema).validate(arguments);
+      }
+      return null;
+    } on JsonSchemaValidationException catch (error) {
+      // An unusable schema is a subtype, which mcp_dart doesn't export.
+      if (error.runtimeType != JsonSchemaValidationException) return null;
+      return (field: error.path.join("."), message: error.message);
+    } on Object catch (error) {
+      Log.d("Checking the inputs for an added MCP server failed: ${error.runtimeType}");
+      return null;
+    }
+  }
+
+  /// [schema] without its text patterns, which the server checks itself. Null
+  /// when the rest could then refuse inputs that the server takes.
+  static Object? _withoutPatterns({required Map<String, dynamic> schema}) {
+    var hasPatterns = false;
+    var needsPatterns = false;
+    Object? copyOf({required Object? value, required bool isLiteral}) {
+      if (value is List) return [for (final item in value) copyOf(value: item, isLiteral: isLiteral)];
+      if (value is! Map) return value;
+      final copy = <String, Object?>{};
+      for (final MapEntry(:key, value: child) in value.entries) {
+        if (key == "pattern" && child is String) {
+          hasPatterns = true;
+          needsPatterns |= isLiteral;
+          continue;
+        }
+        if (key == "patternProperties") hasPatterns = true;
+        needsPatterns |= const {"patternProperties", "not", "oneOf", "if", "maxContains"}.contains(key);
+        copy["$key"] = copyOf(value: child, isLiteral: isLiteral || key == "const" || key == "enum");
+      }
+      return copy;
+    }
+
+    final copy = copyOf(value: schema, isLiteral: false);
+    return hasPatterns && needsPatterns ? null : copy;
+  }
+
   static AddedMcpCallResult _resultOf({required CallToolResult result}) {
     final text = result.content.whereType<TextContent>().map((part) => part.text).join("\n");
     final isCut = text.length > _maxTextLength;
@@ -209,9 +279,11 @@ class AddedMcpClient._({
   static AddedMcpProblem _problemOf({required Object error}) => switch (error) {
     AddedMcpException(:final problem) => problem,
     TimeoutException() => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.timeout),
-    // Code 0 is an HTTP answer mcp_dart did not expect, which only a 400
-    // outside a session still reaches: the HTTP client refuses the others.
-    McpError(code: 0) => const AddedMcpHttpStatusProblem(status: HttpStatus.badRequest),
+    // mcp_dart's own words for an HTTP answer it did not expect, which only a
+    // 400 outside a session still reaches: the HTTP client refuses the others.
+    // A server's own error can have code 0 too, after the tool ran.
+    McpError(code: 0, :final message) when message.startsWith("Error POSTing to endpoint (HTTP 400)") =>
+      const AddedMcpHttpStatusProblem(status: HttpStatus.badRequest),
     McpError(:final code) when code == ErrorCode.connectionClosed.value => const AddedMcpConnectionProblem(
       kind: AddedMcpProblemKind.unreachable,
     ),
@@ -226,31 +298,34 @@ class AddedMcpClient._({
   };
 }
 
-/// Drops every `icons` before `mcp_dart` parses an answer, plain or from an
-/// event stream. Sesori shows none, and one with a relative address, as the
-/// official TypeScript example server sends, has it reject the whole answer.
-class _IconlessTransport(super.url) extends StreamableHttpClientTransport {
+/// Drops what Sesori doesn't use but `mcp_dart` checks, before it parses an
+/// answer, plain or from an event stream. It rejects the whole answer for an
+/// `icons` with a relative address, as the official TypeScript example server
+/// sends, and a call's for not matching the tool's `outputSchema`.
+class _LenientTransport(super.url) extends StreamableHttpClientTransport {
   @override
   set onmessage(void Function(JsonRpcMessage message)? handler) =>
-      super.onmessage = handler == null ? null : (message) => handler(_withoutIcons(message: message));
+      super.onmessage = handler == null ? null : (message) => handler(_withoutUnused(message: message));
 
-  static JsonRpcMessage _withoutIcons({required JsonRpcMessage message}) {
+  static JsonRpcMessage _withoutUnused({required JsonRpcMessage message}) {
     if (message is! JsonRpcResponse) return message;
     final result = {...message.result};
-    if (result["serverInfo"] case final Map<String, dynamic> info) result["serverInfo"] = _withoutOwnIcons(item: info);
+    if (result["serverInfo"] case final Map<String, dynamic> info) result["serverInfo"] = _usedFields(item: info);
     // The tools of a list, and the parts of a call's answer: a link in one can
     // have icons too.
     for (final field in const ["tools", "content"]) {
       if (result[field] case final List<Object?> items) {
-        result[field] = [for (final item in items) item is Map<String, dynamic> ? _withoutOwnIcons(item: item) : item];
+        result[field] = [
+          for (final item in items) item is Map<String, dynamic> ? _usedFields(item: item) : item,
+        ];
       }
     }
     return JsonRpcResponse(id: message.id, result: result, meta: message.meta);
   }
 
   /// `icon` is the older protocol's single one, which `mcp_dart` parses too.
-  static Map<String, dynamic> _withoutOwnIcons({required Map<String, dynamic> item}) =>
-      {...item}..removeWhere((key, _) => key == "icons" || key == "icon");
+  static Map<String, dynamic> _usedFields({required Map<String, dynamic> item}) =>
+      {...item}..removeWhere((key, _) => const {"icons", "icon", "outputSchema"}.contains(key));
 }
 
 typedef _Connection = ({

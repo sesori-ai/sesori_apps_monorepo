@@ -39,7 +39,7 @@ void main() {
       expect(decoded["id"], 7);
       final result = decoded["result"] as Map<String, dynamic>;
       expect(result["isError"], isTrue);
-      expect(jsonEncode(result["content"]), contains("shutting down"));
+      expect(jsonEncode(result["content"]), allOf(contains("shutting down"), contains("may have gone through")));
 
       // The stalled call failing later, as one does once the bridge closes
       // what it was using, raises nothing.

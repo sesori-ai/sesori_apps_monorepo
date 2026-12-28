@@ -6,6 +6,7 @@ import "dart:math";
 import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
@@ -19,6 +20,8 @@ import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dar
 import "package:sesori_bridge/src/foundation/gated_folders.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
+import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
+import "package:sesori_bridge/src/repositories/added_mcp_server_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
@@ -28,6 +31,7 @@ import "package:sesori_bridge/src/repositories/home_folder_access_repository.dar
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -58,6 +62,8 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_gr
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntimeBlocked, PluginRuntimeFailed;
+import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
+import "package:sesori_bridge/src/services/added_tool_service.dart";
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
@@ -102,6 +108,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/added_mcp_test_support.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
@@ -138,6 +145,7 @@ void main() {
   late SesoriMessageService messages;
   late SesoriMessageHoldTracker messageHolds;
   late WorkListService work;
+  late AddedMcpServerRepository addedServers;
   late SesoriAgentService service;
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
@@ -343,6 +351,7 @@ void main() {
       random: Random(0),
     );
     secretRuns = _SecretRuns();
+    addedServers = await loadTestAddedMcpServers(database: db);
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
@@ -404,6 +413,19 @@ void main() {
       notices: notices,
       messages: messages,
       work: work,
+      addedTools: AddedToolService(
+        agents: agents,
+        servers: AddedMcpServerService(
+          servers: addedServers,
+          connections: AddedMcpConnectionRepository(
+            createClient: AddedMcpClient.new,
+            useLimit: const Duration(seconds: 1),
+            idleLimit: const Duration(seconds: 1),
+          ),
+          agents: agents,
+          notices: _UnusedNotices(),
+        ),
+      ),
       outsideSessions: outsideSessions,
       sessionMutations: mutations,
       autoApproval: approvals,
@@ -3273,6 +3295,39 @@ void main() {
         endsWith("$sesoriPlaybook\n\nYour instructions:\n\nReport every morning.\n\nYou have no skills yet."),
       ),
     );
+  });
+
+  test("get_brief names the added servers this very agent may use, and says nothing of them without one", () async {
+    final ana = await createAgent(name: "Ana");
+    final ben = await createAgent(name: "Ben");
+    Future<void> add({required String name, required String profileId, required AddedMcpAccess access}) =>
+        addedServers.add(
+          profileId: profileId,
+          name: name,
+          address: Uri.parse("https://mcp.example"),
+          signIn: const AddedMcpNewNoSignIn(),
+          access: access,
+          toolCount: 1,
+        );
+    await add(
+      name: "Posts",
+      profileId: profileA,
+      access: AddedMcpChosenAgents(agentIds: {ana.id}),
+    );
+    await add(name: "Elsewhere", profileId: profileB, access: const AddedMcpAllAgents());
+    const heading =
+        "Services the user added for you. list_added_tools shows their tools, call_added_tool uses one. Using them for "
+        "your work is approved; only publishing or sending something that people outside see follows the ask-first rule "
+        "above:";
+
+    expect(await succeeded(tool: "get_brief", sessionId: ana.sessionId), endsWith("\n\n$heading\n- Posts"));
+    for (final sessionId in [ben.sessionId, "orchestrator-a"]) {
+      expect(await succeeded(tool: "get_brief", sessionId: sessionId), isNot(contains("Services the user added")));
+    }
+
+    await add(name: "Issues", profileId: profileA, access: const AddedMcpAllAgents());
+    expect(await succeeded(tool: "get_brief", sessionId: "orchestrator-a"), endsWith("$heading\n- Issues"));
+    expect(await succeeded(tool: "get_brief", sessionId: ana.sessionId), endsWith("$heading\n- Posts\n- Issues"));
   });
 
   test("the playbook hands work over on the list and keeps Sesori's waits as blocked items", () {

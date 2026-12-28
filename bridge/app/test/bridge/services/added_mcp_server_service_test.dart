@@ -15,6 +15,7 @@ import "package:test/test.dart";
 
 import "../../helpers/added_mcp_test_support.dart";
 import "../../helpers/log_capture.dart";
+import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/stub_mcp_server.dart";
@@ -29,6 +30,7 @@ void main() {
   late SesoriAgentRepository agents;
   late AddedMcpServerRepository servers;
   late AddedMcpServerService service;
+  late ScriptedSessionNotices notices;
 
   Future<void> start({Duration idleLimit = const Duration(minutes: 1)}) async {
     servers = await loadTestAddedMcpServers(database: database, storage: storage);
@@ -39,6 +41,8 @@ void main() {
         useLimit: const Duration(seconds: 10),
         idleLimit: idleLimit,
       ),
+      agents: agents,
+      notices: notices,
     );
     addTearDown(service.dispose);
   }
@@ -62,10 +66,15 @@ void main() {
       );
     }
     agents = await loadTestSesoriAgents(database: database);
+    notices = ScriptedSessionNotices();
     await start();
   });
 
-  Future<SesoriAgent> addAgent({required String name, required String profileId}) async {
+  Future<SesoriAgent> addAgent({
+    required String name,
+    required String profileId,
+    SesoriAgentRole role = SesoriAgentRole.agent,
+  }) async {
     await insertTestSession(
       db: database,
       sessionId: name,
@@ -82,7 +91,7 @@ void main() {
     );
     return await agents.addAgent(
       profileId: profileId,
-      role: SesoriAgentRole.agent,
+      role: role,
       name: name,
       label: null,
       sessionId: name,
@@ -116,7 +125,10 @@ void main() {
       await servers.serverById(id: id) ?? fail("The server $id is gone");
 
   Future<String> call({required AddedMcpServer server}) async =>
-      (await service.callTool(id: server.id, tool: "echo", arguments: const {})).text;
+      switch (await service.callTool(id: server.id, tool: "echo", arguments: const {})) {
+        AddedMcpCallResult(:final text) => text,
+        final other => fail("Nothing was called: $other"),
+      };
 
   List<String> keys() => [for (final value in storage.values.values) utf8.decode(value)];
 
@@ -203,6 +215,88 @@ void main() {
       await expectLater(add(signIn: _keySignIn), refuses(AddedMcpRefusal.noSecretStore));
       expect(await call(server: await add()), "hello");
     });
+  });
+
+  group("tells about a new server", () {
+    late SesoriAgent sesori;
+    late SesoriAgent ana;
+
+    setUp(() async {
+      sesori = await addAgent(name: "sesori", profileId: "work", role: SesoriAgentRole.orchestrator);
+      await addAgent(name: "sesori-home", profileId: "home", role: SesoriAgentRole.orchestrator);
+      ana = await addAgent(name: "Ana", profileId: "work");
+      await addAgent(name: "Ben", profileId: "work");
+    });
+
+    Map<String, String> told() => {for (final sent in notices.sent) sent.sessionId: sent.notice.guidance};
+
+    test("for all agents, only Sesori", () async {
+      await add();
+      await pumpEventQueue();
+      expect(told(), {
+        "sesori":
+            "The user added the service “Posts” (an MCP server) in Sesori. You may use it: list_added_tools shows its "
+            "tools, call_added_tool uses one. So may all your agents. They read it in their brief, so tell only one "
+            "whose open work needs it. Nothing to do now, unless it helps with work that is open.",
+      });
+      expect(notices.sent.single.notice.summary, "The user added the service “Posts”.");
+    });
+
+    test("for chosen agents, Sesori and those", () async {
+      await add(access: AddedMcpChosenAgents(agentIds: {ana.id}));
+      await pumpEventQueue();
+      expect(told(), {
+        "sesori":
+            "The user added the service “Posts” (an MCP server) in Sesori. You can't use it yourself. The agents chosen "
+            "for it, who were told too: Ana. Nothing to do now, unless it helps with work that is open.",
+        "Ana":
+            "The user added the service “Posts” (an MCP server) in Sesori. You may use it: list_added_tools shows its "
+            "tools, call_added_tool uses one. Nothing to do now, unless it helps with work that is open.",
+      });
+    });
+
+    test("for Sesori alone, no other agent is named", () async {
+      await add(access: AddedMcpChosenAgents(agentIds: {sesori.id}));
+      await pumpEventQueue();
+      expect(told().keys, ["sesori"]);
+      expect(told()["sesori"], contains("uses one. No agent of yours was chosen for it."));
+    });
+
+    test("nobody of one that refused, or that is gone before the notice goes out", () async {
+      stub.key = "another";
+      await expectLater(add(signIn: _keySignIn), throwsStatus401);
+      stub.key = null;
+      final turn = Completer<void>();
+      notices.turnEnds = turn.future;
+      final server = await add();
+      await service.remove(id: server.id);
+      turn.complete();
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+    });
+  });
+
+  test("an agent that loses access before the notice goes out isn't told", () async {
+    final ana = await addAgent(name: "Ana", profileId: "work");
+    final ben = await addAgent(name: "Ben", profileId: "work");
+    final turn = Completer<void>();
+    notices.turnEnds = turn.future;
+    final server = await add(
+      access: AddedMcpChosenAgents(agentIds: {ana.id, ben.id}),
+    );
+    while (notices.waiting < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await service.change(
+      id: server.id,
+      name: server.name,
+      address: "${server.address}",
+      signIn: null,
+      access: AddedMcpChosenAgents(agentIds: {ben.id}),
+    );
+    turn.complete();
+    await pumpEventQueue();
+    expect(notices.sent.map((sent) => sent.sessionId), ["Ben"]);
   });
 
   group("changing", () {

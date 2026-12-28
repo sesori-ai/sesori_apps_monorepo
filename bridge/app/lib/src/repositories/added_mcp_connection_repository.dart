@@ -43,7 +43,7 @@ class AddedMcpConnectionRepository({
   Future<List<AddedMcpTool>> listTools({required AddedMcpServer server, required Map<String, String> signInHeaders}) =>
       _use(server: server, signInHeaders: signInHeaders, work: (client) => client.listTools());
 
-  Future<AddedMcpCallResult> callTool({
+  Future<AddedMcpCallOutcome> callTool({
     required AddedMcpServer server,
     required Map<String, String> signInHeaders,
     required String tool,

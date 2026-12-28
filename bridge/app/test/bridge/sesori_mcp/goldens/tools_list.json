@@ -3494,6 +3494,57 @@
       }
     },
     {
+      "name": "list_added_tools",
+      "description": "List the tools you can use in other services, such as social media, issue trackers, mail or calendars. The user added these services (MCP servers) in Sesori and is signed in already. Look here before you say that you have no access to a service, and before you try its website, API or command line. Returns each tool's name, description and inputs, for one server or for all. A long list leaves the inputs out; give the server and the tool to get them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "Name of one added server. Leave out for all."
+          },
+          "tool": {
+            "type": "string",
+            "description": "Name of one tool, to get its inputs."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "call_added_tool",
+      "description": "Call one tool of a service the user added in Sesori. Take the server, the tool name and the inputs exactly as list_added_tools gives them. If the inputs are wrong nothing is called, and the error says what to change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "Name of the added server"
+          },
+          "tool": {
+            "type": "string",
+            "description": "Name of the tool on that server"
+          },
+          "arguments": {
+            "type": "object",
+            "description": "The tool's own inputs, as list_added_tools shows them",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "server",
+          "tool"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {
