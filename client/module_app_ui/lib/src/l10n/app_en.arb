@@ -80,6 +80,8 @@
   "@desktopBridgeLoginRequired": {"description": "Recovery card notice for supervised bridge authentication recovery."},
   "desktopBridgeOffMessageWaits": "This computer's bridge is off, so your message is waiting.",
   "@desktopBridgeOffMessageWaits": {"description": "Card under a chat whose sent message can't go out because the user turned this computer's bridge off; its button is Start bridge."},
+  "desktopBridgeOffMessageFailed": "This computer's bridge is off. Start it, then retry your message.",
+  "@desktopBridgeOffMessageFailed": {"description": "The same card when the unsent message is marked \"Couldn't send\": after the bridge starts it still needs Retry in the chat."},
   "desktopBridgeStart": "Start bridge",
   "@desktopBridgeStart": {"description": "Action to recover authentication and start the local bridge."},
   "desktopBridgeCrashGiveUp": "The local bridge stopped after repeated crashes.",
