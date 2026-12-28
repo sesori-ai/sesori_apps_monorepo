@@ -17,6 +17,7 @@ import "package:sesori_desktop/features/sessions/desktop_session_detail_screen.d
 import "package:sesori_desktop/features/sessions/desktop_side_chat_panel.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
@@ -31,21 +32,55 @@ class _MockDesktopUpdatedNoticeCubit()
     extends MockCubit<DesktopUpdatedNoticeState>
     implements DesktopUpdatedNoticeCubit;
 
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+
+/// What the page's bridge card reads of the shell, with a running bridge.
+List<BlocProvider> _bridgeCardProviders({
+  BridgeControlCubit? bridge,
+  ConnectionOverlayCubit? overlay,
+  String? targetId,
+}) {
+  final runningBridge = _MockBridgeControlCubit();
+  whenListen(runningBridge, const Stream<BridgeControlState>.empty(), initialState: _runningBridge);
+  final connected = _MockConnectionOverlayCubit();
+  whenListen(
+    connected,
+    const Stream<ConnectionOverlayState>.empty(),
+    initialState: const ConnectionOverlayState.hidden(connected: true),
+  );
+  final computers = _MockComputerSwitcherCubit();
+  whenListen(
+    computers,
+    const Stream<ComputerSwitcherState>.empty(),
+    initialState: ComputerSwitcherState(
+      computers: const [],
+      targetId: targetId,
+      localId: "this-computer",
+      waitingCounts: const {},
+    ),
+  );
+  return [
+    BlocProvider<BridgeControlCubit>.value(value: bridge ?? runningBridge),
+    BlocProvider<ConnectionOverlayCubit>.value(value: overlay ?? connected),
+    BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+  ];
+}
+
 /// The shell's record of what covers the page's trailing edge.
 RepositoryProvider<DesktopTrailingPanelCover> _panelCover() =>
     RepositoryProvider(create: (_) => DesktopTrailingPanelCover(), dispose: (cover) => cover.dispose());
 
-/// A bridge running on this computer, as the connection pill reads it.
-const _runningBridge = BridgeControlState(
+/// This computer's bridge, as the connection pill reads it.
+BridgeControlState _bridgeState({required BridgeProcessState process}) => BridgeControlState(
   trayAvailability: SystemTrayAvailability.available,
   activity: BridgeControlActivity.idle,
   statusLabel: "Bridge status",
   statusDetail: null,
-  processState: BridgeProcessRunning(pid: 42),
+  processState: process,
   desiredState: BridgeProcessDesiredState.on,
   toggleTarget: BridgeProcessDesiredState.off,
   launchAtLoginEnabled: false,
-  controlStatus: BridgeControlStatus(
+  controlStatus: const BridgeControlStatus(
     startup: ControlStartupState.ready,
     helperOnline: false,
     bridgeId: null,
@@ -53,8 +88,10 @@ const _runningBridge = BridgeControlState(
     unhealthyPlugins: [],
     activeSessionCount: 0,
   ),
-  updateState: DesktopUpdateManagedBySystem(),
+  updateState: const DesktopUpdateManagedBySystem(),
 );
+
+final _runningBridge = _bridgeState(process: const BridgeProcessRunning(pid: 42));
 
 class _MockMessageImageRepository() extends Mock implements MessageImageRepository;
 
@@ -263,6 +300,7 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider<SessionDetailCubit>.value(value: cubit),
+          ..._bridgeCardProviders(),
           _panelCover(),
         ],
         child: MaterialApp(
@@ -379,6 +417,7 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider<SessionDetailCubit>.value(value: cubit),
+          ..._bridgeCardProviders(),
           _panelCover(),
         ],
         // The desktop shell always runs under a pointer scope.
@@ -455,6 +494,7 @@ void main() {
     late MockSideChatRepository sideChats;
     late List<SideChatCubit> createdSideChats;
     late _MockConnectionOverlayCubit overlay;
+    late _MockBridgeControlCubit bridge;
 
     /// Another session page, as a subtask pushed over the one under test.
     late Widget Function() pushablePage;
@@ -469,6 +509,9 @@ void main() {
       Brightness brightness = Brightness.light,
       Key? pageKey,
       ConnectionOverlayState connection = const ConnectionOverlayState.hidden(connected: true),
+      BridgeProcessState bridgeProcess = const BridgeProcessRunning(pid: 42),
+      Stream<BridgeControlState> bridgeStates = const Stream.empty(),
+      String? targetId,
     }) async {
       cubit = _MockSessionDetailCubit();
       when(() => cubit.isRouteVisible).thenReturn(true);
@@ -490,8 +533,9 @@ void main() {
       createdSideChats = [];
       overlay = _MockConnectionOverlayCubit();
       whenListen(overlay, const Stream<ConnectionOverlayState>.empty(), initialState: connection);
-      final bridge = _MockBridgeControlCubit();
-      whenListen(bridge, const Stream<BridgeControlState>.empty(), initialState: _runningBridge);
+      bridge = _MockBridgeControlCubit();
+      whenListen(bridge, bridgeStates, initialState: _bridgeState(process: bridgeProcess));
+      when(bridge.recoverConnection).thenAnswer((_) async {});
       final startup = _MockLocalBridgeStartupCubit();
       whenListen(
         startup,
@@ -564,8 +608,7 @@ void main() {
           providers: [
             BlocProvider<SessionDetailCubit>.value(value: cubit),
             // The shell's connection pill, over the page as in the cockpit.
-            BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
-            BlocProvider<BridgeControlCubit>.value(value: bridge),
+            ..._bridgeCardProviders(bridge: bridge, overlay: overlay, targetId: targetId),
             BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
             BlocProvider<DesktopUpdatedNoticeCubit>.value(value: updatedNotice),
             _panelCover(),
@@ -594,6 +637,94 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
+
+    group("with this computer's bridge off", () {
+      setUpAll(() async {
+        // The test font is too wide for the message and its button to share a row.
+        final font = FontLoader("packages/theme_prego/Satoshi Prego");
+        for (final weight in ["Regular", "Medium", "Bold"]) {
+          font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+        }
+        await font.load();
+      });
+
+      final card = find.byKey(const Key("desktop-bridge-recovery"));
+      final idle = _loadedState(session: _session);
+      final waiting = idle.copyWith(
+        queuedMessages: const [
+          QueuedSessionSubmission.text(
+            promptId: "prompt-1",
+            text: "Sent while the bridge is off",
+            inputMode: ComposerInputMode.typed,
+            attachments: [],
+            missingAttachmentCount: 0,
+            agent: null,
+            agentModel: null,
+            fastMode: false,
+          ),
+        ],
+      );
+      const offline = ConnectionOverlayState.bridgeOffline();
+      const off = BridgeProcessStopped();
+
+      testWidgets("a waiting message brings Start bridge, which leaves as the bridge starts", (tester) async {
+        final states = StreamController<SessionDetailState>();
+        final bridgeStates = StreamController<BridgeControlState>();
+        addTearDown(states.close);
+        addTearDown(bridgeStates.close);
+        await pumpPage(
+          tester,
+          session: _session,
+          initialState: idle,
+          states: states.stream,
+          connection: offline,
+          bridgeProcess: off,
+          bridgeStates: bridgeStates.stream,
+        );
+        expect(card, findsNothing);
+        final pageHeight = tester.getSize(find.byType(SessionDetailBody)).height;
+
+        states.add(waiting);
+        await tester.pumpAndSettle();
+        expect(find.text("This computer's bridge is off, so your message is waiting."), findsOneWidget);
+        expect(
+          tester.getRect(find.byType(SessionDetailBody)).bottom,
+          lessThanOrEqualTo(tester.getRect(card).top),
+          reason: "the card docks under the composer, never over it",
+        );
+        final cardRect = tester.getRect(card);
+        final composer = tester.getRect(find.byType(PromptInput));
+        expect((cardRect.left, cardRect.right), (composer.left, composer.right));
+        final startBridge = find.widgetWithText(PregoButtonsSolid, "Start bridge");
+        expect(tester.getCenter(startBridge).dy, moreOrLessEquals(cardRect.center.dy, epsilon: 1));
+        expect(tester.getRect(startBridge).right, greaterThan(cardRect.right - 24), reason: "beside the message");
+
+        await tester.tap(startBridge);
+        verify(bridge.recoverConnection).called(1);
+
+        bridgeStates.add(_bridgeState(process: const BridgeProcessStarting()));
+        await tester.pumpAndSettle();
+        expect(card, findsNothing);
+        expect(tester.getSize(find.byType(SessionDetailBody)).height, pageHeight);
+      });
+
+      testWidgets("no card while the app works on another computer", (tester) async {
+        await pumpPage(
+          tester,
+          session: _session,
+          initialState: waiting,
+          connection: offline,
+          bridgeProcess: off,
+          targetId: "other-computer",
+        );
+        expect(card, findsNothing);
+      });
+
+      testWidgets("no card while the message can still go out", (tester) async {
+        await pumpPage(tester, session: _session, initialState: waiting, bridgeProcess: off);
+        expect(card, findsNothing);
+      });
+    });
 
     testWidgets("the toolbar can disable auto continuation for an unavailable harness", (tester) async {
       await pumpPage(

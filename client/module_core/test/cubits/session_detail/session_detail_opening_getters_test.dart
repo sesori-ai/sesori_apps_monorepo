@@ -1,5 +1,6 @@
 import "package:sesori_dart_core/src/cubits/session_detail/local_send_phase.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
+import "package:sesori_dart_core/src/errors/remote_failure_reason.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/queued_session_submission.dart";
 import "package:sesori_dart_core/src/foundation/models/session_interaction_state.dart";
@@ -61,6 +62,23 @@ void main() {
 
       expect(state.hasUserMessage, isFalse);
     });
+  });
+
+  test("hasWaitingMessage covers a message a failed load still owes", () {
+    const failed = SessionDetailFailed(reason: RemoteFailureReason.unknown);
+    const message = QueuedSessionSubmission.text(
+      promptId: "p1",
+      text: "Hello",
+      inputMode: ComposerInputMode.typed,
+      attachments: [],
+      missingAttachmentCount: 0,
+      agent: null,
+      agentModel: null,
+      fastMode: false,
+    );
+
+    expect(failed.hasWaitingMessage, isFalse);
+    expect(failed.copyWith(queuedMessages: const [message]).hasWaitingMessage, isTrue);
   });
 
   group("hasUserAnswer", () {

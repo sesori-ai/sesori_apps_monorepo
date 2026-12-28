@@ -132,7 +132,9 @@ home's states and first run in
 - On every other page the bridge recovery card docks under the page, never over it, so it never covers the composer:
   centred, at most 560 wide, its long guidance scrolling within 180 points. Take over for takeover, Start bridge for
   login required, Retry for a start failure, and Retry beside Open logs for crash give-up. Command locks disable its
-  primary action; start failures offer no child logs. It grows and fades in and out (`PregoMotion.standard`, none under reduced motion),
+  primary action; start failures offer no child logs. A bridge the user turned off gets no card, except under a chat
+  with a message still waiting (queued, sending, failed or not yet in the transcript) on this computer: "This
+  computer's bridge is off, so your message is waiting." with Start bridge, gone once the bridge starts. It grows and fades in and out (`PregoMotion.standard`, none under reduced motion),
   here and under Sesori's kept chat, so the page above eases instead of jumping.
 - The connection pill floats over the page's top-end corner under the toolbar band without changing the page's
   bounds, appears after the shared grace period, keeps Reconnect until a reconnect starts, and fades out on recovery
@@ -266,8 +268,9 @@ L3 live macOS checks, against a live bridge:
   computer and back, double-click zoom on the corner, dragging by the toolbar band and the login
   screen's top, full screen in and out with no bar over the content, and the chrome following a system appearance
   switch.
-- Stop this computer's bridge from the computer menu: Sesori's page explains it with no card under it; open a 1.x
-  session page from a notification and see the card docked under it with the composer uncovered; Start recovers.
+- Stop this computer's bridge from the computer menu with a loaded chat open: the chat stays with no card under it.
+  Send a message: it waits, and the card with Start bridge docks under the composer, on Sesori's chat and on a 1.x
+  session page. Start bridge: the card leaves and the message goes out by itself.
 - Cmd+K: run Settings, Go back and a computer switch from the palette; type an agent's, a profile's and a tab's name
   and open each, also from a 1.x session page.
 - Text size from General, the shortcuts and the View menu: the chat, the panel, menus and Settings, nothing clipped at

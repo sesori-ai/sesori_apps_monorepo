@@ -7,6 +7,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/widgets/desktop_bridge_recovery_card.dart";
 import "../../core/widgets/desktop_composer_presentation_scope.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_pane_drop_target.dart";
@@ -158,7 +159,7 @@ class const DesktopSessionDetailView({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return DesktopSideChatPanelHost(
+    final page = DesktopSideChatPanelHost(
       createCubit: createSideChatCubit,
       builder: (context, {required openSideChat, required panel}) => SessionDetailPresentationScope(
         messageImageRepository: messageImageRepository,
@@ -208,6 +209,12 @@ class const DesktopSessionDetailView({
           ],
         ),
       ),
+    );
+    return Column(
+      children: [
+        Expanded(child: page),
+        const DesktopWaitingMessageBridgeCard(),
+      ],
     );
   }
 
