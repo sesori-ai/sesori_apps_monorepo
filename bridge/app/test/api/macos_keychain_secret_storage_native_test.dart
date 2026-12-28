@@ -97,7 +97,9 @@ void main() {
       address: address,
       signIn: signIn("Bearer $name"),
       access: const AddedMcpAllAgents(),
+      purpose: null,
       toolCount: 1,
+      onStore: null,
     );
 
     final kept = await add("kept");
@@ -111,6 +113,7 @@ void main() {
       signIn: signIn("Bearer replaced"),
       access: const AddedMcpAllAgents(),
       toolCount: 1,
+      onStore: null,
     );
     expect(await servers.signInHeaders(server: changed), {"Authorization": "Bearer replaced"});
     expect(await storage.ids(), hasLength(2));
