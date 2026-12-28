@@ -1,13 +1,13 @@
-import "package:sesori_bridge/src/services/streaming_text_service.dart";
+import "package:sesori_bridge/src/services/streaming_text_tracker.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
-  late StreamingTextService service;
+  late StreamingTextTracker service;
   late List<MessagePart> served;
 
   setUp(() {
-    service = StreamingTextService();
+    service = StreamingTextTracker();
     addTearDown(service.dispose);
     served = [];
     addTearDown(service.servedParts.listen(served.add).cancel);

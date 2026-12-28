@@ -3,7 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/models/history_window.dart";
 import "../services/chat_history_service.dart";
 import "../services/session_prompt_service.dart";
-import "../services/streaming_text_service.dart";
+import "../services/streaming_text_tracker.dart";
 import "request_handler.dart";
 
 /// Handles `POST /session/messages` — returns a page of a session's messages,
@@ -11,7 +11,7 @@ import "request_handler.dart";
 class GetSessionMessagesHandler({
   required final ChatHistoryService _chatHistoryService,
   required final SessionPromptService _sessionPromptService,
-  required final StreamingTextService _streamingTextService,
+  required final StreamingTextTracker _streamingTextTracker,
 }) extends BodyRequestHandler<SessionMessagesRequest, MessageWithPartsResponse> {
   this
     : super(
@@ -61,7 +61,7 @@ class GetSessionMessagesHandler({
               .timeout(_reconcileTimeout, onTimeout: () => null)
         : null;
     return MessageWithPartsResponse(
-      messages: _streamingTextService.withTextSoFar(sessionId: sessionId, messages: page.messages),
+      messages: _streamingTextTracker.withTextSoFar(sessionId: sessionId, messages: page.messages),
       nextCursor: page.nextCursor,
       replayedPromptDefaults: reconciled ?? page.replayedPromptDefaults,
       awaitingHarnessSync: page.awaitingHarnessSync,

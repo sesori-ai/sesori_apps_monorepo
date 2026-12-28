@@ -9,7 +9,7 @@ typedef _StreamingPart = ({String messageId, MessagePart Function(String text) w
 ///
 /// A part starts with its empty announcement, grows with each delta, and is
 /// dropped when its full text arrives, it is removed or the turn ends.
-class StreamingTextService() {
+class StreamingTextTracker() {
   final Map<String, Map<String, _StreamingPart>> _parts = {};
   // Synchronous, so a served part enters the event queue at the exact text it
   // was read at: every earlier delta before it, every later one behind it.

@@ -5,7 +5,7 @@ import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/routing/get_session_messages_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
-import "package:sesori_bridge/src/services/streaming_text_service.dart";
+import "package:sesori_bridge/src/services/streaming_text_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -29,7 +29,7 @@ void main() {
       handler = GetSessionMessagesHandler(
         chatHistoryService: history.service,
         sessionPromptService: prompts = _RecordingPrompts(),
-        streamingTextService: StreamingTextService(),
+        streamingTextTracker: StreamingTextTracker(),
       );
     });
 
@@ -231,7 +231,7 @@ void main() {
             await GetSessionMessagesHandler(
               chatHistoryService: history.service,
               sessionPromptService: _RecordingPrompts(),
-              streamingTextService: StreamingTextService(),
+              streamingTextTracker: StreamingTextTracker(),
             ).handle(
               request: makeRequest("POST", "/session/messages"),
               body: const SessionMessagesRequest(sessionId: "s1", limit: null, before: null),
