@@ -8,6 +8,8 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "desktop_transcript_width.dart";
+
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
 
 typedef _RecoveryNotice = ({
@@ -27,7 +29,8 @@ class const DesktopBridgeRecoveryCard({
   required final bool shown,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => _DockedCard(notice: shown ? _notice(context: context) : null);
+  Widget build(BuildContext context) =>
+      _DockedCard(underComposer: false, notice: shown ? _notice(context: context) : null);
 
   /// What the bridge needs, or null when it needs nothing.
   _RecoveryNotice? _notice({required BuildContext context}) {
@@ -90,6 +93,7 @@ class const DesktopWaitingMessageBridgeCard({super.key}) extends StatelessWidget
     );
     final loc = context.loc;
     return _DockedCard(
+      underComposer: true,
       notice: messageWaits && bridgeOffline && stopped && !viewsAnotherComputer
           ? (
               icon: TablerRegular.broadcast_off,
@@ -109,7 +113,13 @@ class const DesktopWaitingMessageBridgeCard({super.key}) extends StatelessWidget
 /// Docks [notice] under the page rather than over it, so it never covers the
 /// composer. It grows in and fades in, and back out, so the page above it eases
 /// rather than jumps.
-class const _DockedCard({required final _RecoveryNotice? notice}) extends StatelessWidget {
+class const _DockedCard({
+  required final _RecoveryNotice? notice,
+
+  /// Whether the card sits right under the composer. It then takes the
+  /// composer's edges, with its action beside the message when both fit.
+  required final bool underComposer,
+}) extends StatelessWidget {
   /// As wide as a short message and its actions need, not the window.
   static const double _maxWidth = 560;
 
@@ -141,8 +151,44 @@ class const _DockedCard({required final _RecoveryNotice? notice}) extends Statel
       TextStyle(:final fontSize?, :final height?) => MediaQuery.textScalerOf(context).scale(fontSize) * height,
       _ => null,
     };
+    final message = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Centred on the first line, the 13px glyph's ink spans the
+        // message's cap top to its baseline; a larger icon towers
+        // over the text.
+        SizedBox(
+          height: firstLineHeight,
+          child: Icon(notice.icon, size: 13, color: foreground),
+        ),
+        const SizedBox(width: PregoSpacing.sm),
+        Flexible(child: Text(notice.message, style: messageStyle)),
+      ],
+    );
+    final actions = Wrap(
+      spacing: PregoSpacing.xs,
+      runSpacing: PregoSpacing.sm,
+      children: [
+        PregoButtonsSolid(
+          label: notice.primary.label,
+          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+          size: PregoButtonsSolidSize.xs,
+          onPressed: onPrimary,
+        ),
+        if (notice.secondary case final action?)
+          PregoButtonsSolid(
+            label: action.label,
+            hierarchy: PregoButtonsSolidHierarchy.tertiary,
+            size: PregoButtonsSolidSize.xs,
+            onPressed: action.onPressed,
+          ),
+      ],
+    );
     final card = Padding(
-      padding: const EdgeInsets.all(PregoSpacing.md),
+      padding: underComposer
+          ? const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.none, PregoSpacing.xl, PregoSpacing.md)
+          : const EdgeInsetsDirectional.all(PregoSpacing.md),
       child: DecoratedBox(
         key: const Key("desktop-bridge-recovery"),
         // Neutral surface: only the icon and border carry the status colour, so
@@ -161,44 +207,21 @@ class const _DockedCard({required final _RecoveryNotice? notice}) extends Statel
           child: PregoSingleChildScrollView(
             controller: null,
             padding: const EdgeInsets.all(PregoSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Centred on the first line, the 13px glyph's ink spans the
-                    // message's cap top to its baseline; a larger icon towers
-                    // over the text.
-                    SizedBox(
-                      height: firstLineHeight,
-                      child: Icon(notice.icon, size: 13, color: foreground),
+            child: SizedBox(
+              width: double.infinity,
+              child: underComposer
+                  ? Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: PregoSpacing.lg,
+                      runSpacing: PregoSpacing.md,
+                      children: [message, actions],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: PregoSpacing.lg,
+                      children: [message, actions],
                     ),
-                    const SizedBox(width: PregoSpacing.sm),
-                    Expanded(child: Text(notice.message, style: messageStyle)),
-                  ],
-                ),
-                const SizedBox(height: PregoSpacing.lg),
-                Wrap(
-                  spacing: PregoSpacing.xs,
-                  runSpacing: PregoSpacing.sm,
-                  children: [
-                    PregoButtonsSolid(
-                      label: notice.primary.label,
-                      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                      size: PregoButtonsSolidSize.xs,
-                      onPressed: onPrimary,
-                    ),
-                    if (notice.secondary case final action?)
-                      PregoButtonsSolid(
-                        label: action.label,
-                        hierarchy: PregoButtonsSolidHierarchy.tertiary,
-                        size: PregoButtonsSolidSize.xs,
-                        onPressed: action.onPressed,
-                      ),
-                  ],
-                ),
-              ],
             ),
           ),
         ),
@@ -208,7 +231,7 @@ class const _DockedCard({required final _RecoveryNotice? notice}) extends Statel
       key: const ValueKey("card"),
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxWidth),
+        constraints: BoxConstraints(maxWidth: underComposer ? desktopComposerWidth : _maxWidth),
         child: card,
       ),
     );

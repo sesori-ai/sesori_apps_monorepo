@@ -639,6 +639,15 @@ void main() {
     }
 
     group("with this computer's bridge off", () {
+      setUpAll(() async {
+        // The test font is too wide for the message and its button to share a row.
+        final font = FontLoader("packages/theme_prego/Satoshi Prego");
+        for (final weight in ["Regular", "Medium", "Bold"]) {
+          font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+        }
+        await font.load();
+      });
+
       final card = find.byKey(const Key("desktop-bridge-recovery"));
       final idle = _loadedState(session: _session);
       final waiting = idle.copyWith(
@@ -683,7 +692,14 @@ void main() {
           lessThanOrEqualTo(tester.getRect(card).top),
           reason: "the card docks under the composer, never over it",
         );
-        await tester.tap(find.widgetWithText(PregoButtonsSolid, "Start bridge"));
+        final cardRect = tester.getRect(card);
+        final composer = tester.getRect(find.byType(PromptInput));
+        expect((cardRect.left, cardRect.right), (composer.left, composer.right));
+        final startBridge = find.widgetWithText(PregoButtonsSolid, "Start bridge");
+        expect(tester.getCenter(startBridge).dy, moreOrLessEquals(cardRect.center.dy, epsilon: 1));
+        expect(tester.getRect(startBridge).right, greaterThan(cardRect.right - 24), reason: "beside the message");
+
+        await tester.tap(startBridge);
         verify(bridge.recoverConnection).called(1);
 
         bridgeStates.add(_bridgeState(process: const BridgeProcessStarting()));
