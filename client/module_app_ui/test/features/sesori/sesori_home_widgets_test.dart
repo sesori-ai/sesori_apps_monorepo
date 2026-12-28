@@ -37,7 +37,12 @@ class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> impl
 
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header({VoidCallback? onProfiles, bool othersWaiting = false, Widget? subtitle}) {
+Widget _header({
+  VoidCallback? onProfiles,
+  bool othersWaiting = false,
+  Widget? subtitle,
+  VoidCallback? onVoice,
+}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -66,7 +71,7 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false, Widget? su
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},
-      onVoice: null,
+      onVoice: onVoice,
       subtitle: subtitle,
     ),
   );
@@ -359,6 +364,40 @@ void main() {
     expect(dotScale(), 1);
     expect(tester.getRect(find.text("Sesori · Main")), title);
   });
+
+  for (final textScale in const [1.0, 2.0]) {
+    testWidgets("on a 320 px phone at ${textScale}x text the title gives way to the buttons", (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final semantics = tester.ensureSemantics();
+      var opened = 0;
+
+      await tester.pumpWidget(
+        _app(
+          child: _header(onVoice: () {}, onProfiles: () => opened++),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text("Sesori · Main"), findsNothing);
+      expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
+      final buttons = [
+        for (final name in const ["voice", "agents", "calendar", "settings"])
+          tester.getRect(find.byKey(Key("sesori-header-$name"))),
+      ];
+      expect([for (final button in buttons) button.width], everyElement(44));
+      expect(buttons.last.right, 320 - PregoSpacing.lg);
+      final title = tester.getRect(find.byKey(const Key("sesori-header-profiles")));
+      expect(title.right, lessThanOrEqualTo(buttons.first.left - PregoSpacing.sm));
+      expect(title.height, 44);
+      await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+      expect(opened, 1);
+      semantics.dispose();
+    });
+  }
 
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
     tester.view.physicalSize = const Size(1206, 2622);

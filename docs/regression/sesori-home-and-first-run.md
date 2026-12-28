@@ -218,6 +218,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 - The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet), then Agents, Calendar, the computer button
   and Settings. Agents closing onto the chat from its Sesori row selects the Chat tab.
+- Where the buttons leave less than about three letters for the title, as on a 320 px phone with the voice button at
+  any text size, the words give way as a whole: the ▾ stands alone, still opens Profiles and still reads the title to
+  screen readers. The buttons keep their size and place, and nothing runs over.
 - A floating glass tab bar holds Chat and Inbox, and PRs once the profile has watched a pull request.
   PRs stays while selected, even after its last pull request ends, and goes once the user leaves it or another
   profile without any opens. The bar adds or removes PRs only once nothing touches it for a moment.
