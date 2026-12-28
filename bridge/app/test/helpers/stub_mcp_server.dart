@@ -27,6 +27,9 @@ class StubMcpServer._({required final HttpServer _server}) {
   /// Answers every request with this status when set.
   int? status;
 
+  /// The answer to a session this server doesn't know.
+  int unknownSessionStatus = 404;
+
   /// Never answers `initialize`.
   bool hangsOnInitialize = false;
 
@@ -108,7 +111,7 @@ class StubMcpServer._({required final HttpServer _server}) {
           },
         );
       case _ when !sessions.contains(session):
-        await refuse(request: request, status: 404);
+        await refuse(request: request, status: unknownSessionStatus);
       case "tools/list":
         await holdsList;
         await json(

@@ -4,6 +4,7 @@ import "dart:io";
 
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/models/added_mcp_call.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:test/test.dart";
 
 import "../../helpers/log_capture.dart";
@@ -17,6 +18,9 @@ void main() {
   setUp(() async {
     server = await StubMcpServer.start();
     addTearDown(server.stop);
+    final level = Log.level;
+    Log.level = LogLevel.verbose;
+    addTearDown(() => Log.level = level);
   });
 
   AddedMcpClient connect({Uri? address, Duration limit = const Duration(seconds: 10)}) {
@@ -112,6 +116,31 @@ void main() {
     listed.complete();
     expect((await running).text, "once");
     expect(server.count(rpcMethod: "tools/call"), 1);
+  });
+
+  test("a session the server forgot with a 400 fails one call, unrepeated, and leaves others alone", () async {
+    server.unknownSessionStatus = 400;
+    final client = connect();
+    final called = Completer<void>();
+    final refused = Completer<void>();
+    server.onCall = ({required request, required id}) async {
+      called.complete();
+      await refused.future;
+      await server.answer(request: request, id: id, text: "alone");
+    };
+    final running = call(client);
+    await called.future;
+    server.sessions.clear();
+
+    final failure = await failureOf(() => call(client));
+    expect(failure.problem, status(400));
+    expect(failure.callMayHaveRun, isFalse);
+    expect(server.count(rpcMethod: "tools/call"), 2);
+    expect(await client.listTools(), hasLength(1));
+    expect(server.count(rpcMethod: "initialize"), 2);
+    refused.complete();
+    expect((await running).text, "alone");
+    expect(server.count(rpcMethod: "tools/call"), 2);
   });
 
   test("a call whose answer broke off is not sent again", () async {
@@ -219,6 +248,17 @@ void main() {
     });
   }
 
+  test("a server that compresses when asked is not asked", () async {
+    server.onCall = ({required request, required id}) async {
+      if (request.headers.value("accept-encoding")?.contains("gzip") ?? false) {
+        request.response.headers.set("content-encoding", "gzip");
+      }
+      await server.answer(request: request, id: id, text: "plain");
+    };
+    expect((await call(connect())).text, "plain");
+    expect(server.requests.map((request) => request.headers.value("accept-encoding")).toSet(), {"identity"});
+  });
+
   test("a compressed answer is refused", () async {
     server.onCall = ({required request, required id}) async {
       request.response
@@ -290,6 +330,10 @@ void main() {
     final client = connect();
     await server.stop();
     expect((await failureOf(() => call(client))).problem, kind(AddedMcpProblemKind.unreachable));
+
+    final log = captureLogOutput();
+    await expectLater(call(client), throwsA(isA<AddedMcpException>()));
+    expect(log.text, contains("Using an added MCP server failed: _ClientSocketException"));
   });
 
   test("only text is kept, up to the limit", () async {

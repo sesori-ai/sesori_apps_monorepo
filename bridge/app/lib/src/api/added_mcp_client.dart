@@ -40,7 +40,11 @@ class AddedMcpClient._({
   }
 
   _Connection? _connection;
-  final Completer<Never> _closed = Completer<Never>()..future.ignore();
+  bool _isClosed = false;
+
+  /// What ends each use still running when the client closes. A use that isn't
+  /// in here has ended, so it sends nothing more.
+  final Set<Completer<Never>> _uses = {};
 
   /// Every tool the server offers.
   Future<List<AddedMcpTool>> listTools() => _use(
@@ -80,20 +84,25 @@ class AddedMcpClient._({
   /// Ends the session and the connection. Uses still running end now, and
   /// later ones fail.
   Future<void> close() async {
-    if (!_closed.isCompleted) _closed.completeError(_exceptionOf(kind: AddedMcpProblemKind.closed));
+    _isClosed = true;
+    for (final use in _uses) {
+      use.completeError(_exceptionOf(kind: AddedMcpProblemKind.closed));
+    }
+    _uses.clear();
     await _drop();
   }
 
   Future<T> _use<T>({required bool isCall, required Future<T> Function({required McpClient client}) work}) async {
+    if (_isClosed) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
+    final use = Completer<Never>()..future.ignore();
+    _uses.add(use);
     _Connection? used;
     var connected = false;
-    var ended = false;
     Future<T> attempt() async {
-      if (_closed.isCompleted) await _closed.future;
       final connection = used = _connection ??= _connect();
       await connection.ready;
       // The caller already heard that nothing was sent.
-      if (ended) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
+      if (!_uses.contains(use)) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
       connected = true;
       return await work(client: connection.client);
     }
@@ -102,27 +111,32 @@ class AddedMcpClient._({
       try {
         return await attempt();
       } on AddedMcpException catch (error) {
-        final isForgotten = switch (error.problem) {
-          AddedMcpHttpStatusProblem(:final status) => status == HttpStatus.notFound,
-          AddedMcpConnectionProblem() => false,
+        final status = switch (error.problem) {
+          AddedMcpHttpStatusProblem(:final status) => status,
+          AddedMcpConnectionProblem() => null,
         };
-        if (!isForgotten || !connected || ended) rethrow;
-        // The server forgot the session and refused this very request, so it
-        // is safe to send again. Other uses may still wait on the connection.
+        if (!connected || (status != HttpStatus.notFound && status != HttpStatus.badRequest)) rethrow;
+        // The server forgot the session, so the next use connects anew. Other
+        // uses may still wait on this connection, so it stays open for them.
         if (_isCurrent(connection: used)) _connection = null;
+        // Only a 404 surely means that, and that this very request was refused.
+        if (status != HttpStatus.notFound || !_uses.contains(use)) rethrow;
         connected = false;
         return await attempt();
       }
     }
 
     try {
-      return await Future.any([run(), _closed.future]).timeout(_limit);
+      return await Future.any([run(), use.future]).timeout(_limit);
     } on Object catch (error) {
-      ended = true;
+      // Only the type: the error's text can quote the address, the key or an answer.
+      Log.d("Using an added MCP server failed: ${error.runtimeType}");
       final problem = used?.httpClient.takeCutOff()?.problem ?? _problemOf(error: error);
       // Still connecting: the next use starts over instead of joining it.
       if (error is TimeoutException && !connected && _isCurrent(connection: used)) unawaited(_drop());
       throw AddedMcpException(problem: problem, callMayHaveRun: isCall && connected && problem.callMayHaveRun);
+    } finally {
+      _uses.remove(use);
     }
   }
 
@@ -164,14 +178,13 @@ class AddedMcpClient._({
         if (transport.protocolVersion case final version?) goodbye.headers["mcp-protocol-version"] = version;
         await httpClient.send(goodbye).timeout(_goodbyeLimit);
       }
-    } on Object {
-      // The server is gone, slow or keeps its session. The error can quote it.
-      Log.d("Ending the session of an added MCP server failed");
+    } on Object catch (error) {
+      Log.d("Ending the session of an added MCP server failed: ${error.runtimeType}");
     }
     try {
       await client.close();
-    } on Object {
-      Log.d("Closing the connection of an added MCP server failed");
+    } on Object catch (error) {
+      Log.d("Closing the connection of an added MCP server failed: ${error.runtimeType}");
     } finally {
       httpClient.close();
     }
@@ -196,8 +209,8 @@ class AddedMcpClient._({
   static AddedMcpProblem _problemOf({required Object error}) => switch (error) {
     AddedMcpException(:final problem) => problem,
     TimeoutException() => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.timeout),
-    // Code 0 is an HTTP answer mcp_dart did not expect, which only a 400 still
-    // reaches: the HTTP client refuses the others.
+    // Code 0 is an HTTP answer mcp_dart did not expect, which only a 400
+    // outside a session still reaches: the HTTP client refuses the others.
     McpError(code: 0) => const AddedMcpHttpStatusProblem(status: HttpStatus.badRequest),
     McpError(:final code) when code == ErrorCode.connectionClosed.value => const AddedMcpConnectionProblem(
       kind: AddedMcpProblemKind.unreachable,

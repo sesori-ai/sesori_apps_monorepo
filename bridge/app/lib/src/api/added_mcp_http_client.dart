@@ -70,6 +70,8 @@ class AddedMcpHttpClient({
           ..followRedirects = false
           ..headers.addAll(request.headers)
           ..headers.addAll(_signInHeaders)
+          // Else dart:io asks for gzip by itself.
+          ..headers["accept-encoding"] = "identity"
           ..bodyBytes = request.bodyBytes;
     final http.StreamedResponse response;
     try {
@@ -82,7 +84,7 @@ class AddedMcpHttpClient({
     final status = response.statusCode;
     if (status >= 300 && status < 400) {
       refuseKind(AddedMcpProblemKind.redirect);
-    } else if (status >= 400 && status != HttpStatus.badRequest) {
+    } else if (status >= 400 && (status != HttpStatus.badRequest || request.headers.containsKey("mcp-session-id"))) {
       // mcp_dart needs the 400 of a server that doesn't know its first request.
       // It must not see a 404: it would send every running call again.
       refuse(AddedMcpHttpStatusProblem(status: status));
