@@ -69,7 +69,10 @@ class CalendarCubit({
   void _onComputer(SesoriComputerState computer) {
     final profileId = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile.id,
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     if (profileId == _profileId) return;
     _profileId = profileId;

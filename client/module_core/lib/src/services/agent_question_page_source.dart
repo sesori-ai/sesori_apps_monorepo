@@ -27,7 +27,57 @@ class AgentQuestionPageSource({
     (event) => switch (event.data) {
       SesoriQuestionReplied(requestID: final id) when id == requestId => const [PageSettledElsewhere.answered],
       SesoriQuestionRejected(requestID: final id) when id == requestId => const [PageSettledElsewhere.dismissed],
-      _ => const <PageSettledElsewhere>[],
+      SesoriServerConnected() ||
+      SesoriServerHeartbeat() ||
+      SesoriServerInstanceDisposed() ||
+      SesoriGlobalDisposed() ||
+      SesoriCatalogImportProgress() ||
+      SesoriPluginManagementChanged() ||
+      SesoriMcpInventoryChanged() ||
+      SesoriMcpAuthenticationChanged() ||
+      SesoriScheduledTasksChanged() ||
+      SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
+      SesoriInboxCounts() ||
+      SesoriProfilesChanged() ||
+      SesoriDesktopUpdateChanged() ||
+      SesoriDesktopUpdateRestartStarted() ||
+      SesoriHostUpdateChanged() ||
+      SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
+      SesoriPluginAuthenticationProgress() ||
+      SesoriSessionOptionsUpdated() ||
+      SesoriSessionCreated() ||
+      SesoriSessionUpdated() ||
+      SesoriSessionDeleted() ||
+      SesoriSessionError() ||
+      SesoriSessionCompacted() ||
+      SesoriSessionPromptSettled() ||
+      SesoriSessionPromptDefaultsChanged() ||
+      SesoriSessionHistoryRefreshed() ||
+      SesoriSessionStatus() ||
+      SesoriCommandExecuted() ||
+      SesoriSessionQueuedPrompts() ||
+      SesoriSessionEditsAutoAccepted() ||
+      SesoriMessageUpdated() ||
+      SesoriMessageRemoved() ||
+      SesoriMessagePartUpdated() ||
+      SesoriMessagePartDelta() ||
+      SesoriMessagePartRemoved() ||
+      SesoriPermissionAsked() ||
+      SesoriPermissionReplied() ||
+      SesoriPermissionUpdated() ||
+      SesoriQuestionAsked() ||
+      SesoriQuestionReplied() ||
+      SesoriQuestionRejected() ||
+      SesoriTodoUpdated() ||
+      SesoriProjectsSummary() ||
+      SesoriProjectUpdated() ||
+      SesoriVcsBranchUpdated() ||
+      SesoriSessionUnseenChanged() ||
+      SesoriFileEdited() ||
+      SesoriInstallationUpdateAvailable() ||
+      SesoriTuiToastShow() => const <PageSettledElsewhere>[],
     },
   );
 

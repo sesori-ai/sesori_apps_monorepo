@@ -105,7 +105,56 @@ class AgentDetailCubit({
         .where(
           (event) => switch (event.data) {
             SesoriWorkListChanged(:final agentId) => agentId == _agentId,
-            _ => false,
+            SesoriServerConnected() ||
+            SesoriServerHeartbeat() ||
+            SesoriServerInstanceDisposed() ||
+            SesoriGlobalDisposed() ||
+            SesoriCatalogImportProgress() ||
+            SesoriPluginManagementChanged() ||
+            SesoriMcpInventoryChanged() ||
+            SesoriMcpAuthenticationChanged() ||
+            SesoriScheduledTasksChanged() ||
+            SesoriPullRequestWatchesChanged() ||
+            SesoriInboxCounts() ||
+            SesoriProfilesChanged() ||
+            SesoriDesktopUpdateChanged() ||
+            SesoriDesktopUpdateRestartStarted() ||
+            SesoriHostUpdateChanged() ||
+            SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
+            SesoriPluginAuthenticationProgress() ||
+            SesoriSessionOptionsUpdated() ||
+            SesoriSessionCreated() ||
+            SesoriSessionUpdated() ||
+            SesoriSessionDeleted() ||
+            SesoriSessionError() ||
+            SesoriSessionCompacted() ||
+            SesoriSessionPromptSettled() ||
+            SesoriSessionPromptDefaultsChanged() ||
+            SesoriSessionHistoryRefreshed() ||
+            SesoriSessionStatus() ||
+            SesoriCommandExecuted() ||
+            SesoriSessionQueuedPrompts() ||
+            SesoriSessionEditsAutoAccepted() ||
+            SesoriMessageUpdated() ||
+            SesoriMessageRemoved() ||
+            SesoriMessagePartUpdated() ||
+            SesoriMessagePartDelta() ||
+            SesoriMessagePartRemoved() ||
+            SesoriPermissionAsked() ||
+            SesoriPermissionReplied() ||
+            SesoriPermissionUpdated() ||
+            SesoriQuestionAsked() ||
+            SesoriQuestionReplied() ||
+            SesoriQuestionRejected() ||
+            SesoriTodoUpdated() ||
+            SesoriProjectsSummary() ||
+            SesoriProjectUpdated() ||
+            SesoriVcsBranchUpdated() ||
+            SesoriSessionUnseenChanged() ||
+            SesoriFileEdited() ||
+            SesoriInstallationUpdateAvailable() ||
+            SesoriTuiToastShow() => false,
           },
         )
         .listen((_) => unawaited(_loadWork()));
@@ -251,7 +300,10 @@ class AgentDetailCubit({
   void _onComputer(SesoriComputerState computer) {
     final profileId = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile.id,
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     if (profileId == _profileId) return;
     _profileId = profileId;
@@ -279,7 +331,11 @@ class AgentDetailCubit({
 
   String? get _orchestratorSessionId => switch (_profileService.computer.value) {
     SesoriComputerReady(openProfile: SesoriProfileSummary(:final orchestrator?)) => orchestrator.sessionId,
-    _ => null,
+    SesoriComputerPending() ||
+    SesoriComputerBridgeOutdated() ||
+    SesoriComputerLoadFailed() ||
+    SesoriComputerNotSetUp() ||
+    SesoriComputerReady() => null,
   };
 
   /// The account the session runs on as last seen, following it from now on.
@@ -340,7 +396,10 @@ class AgentDetailCubit({
             blocked: blockedItems,
             done: doneItems,
           ),
-          _ => _split(work: work),
+          AgentDetailLoading() ||
+          AgentDetailLoadFailed() ||
+          AgentDetailMissing() ||
+          AgentDetailLoaded() => _split(work: work),
         };
         emit(
           AgentDetailState.loaded(
@@ -348,7 +407,7 @@ class AgentDetailCubit({
             // as it is.
             agent: switch (current) {
               AgentDetailLoaded(agent: final shown) when agentLoad != _agentLoads => shown,
-              _ => agent,
+              AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() || AgentDetailLoaded() => agent,
             },
             projectId: projectId,
             ai: _ai.shown,
@@ -365,7 +424,7 @@ class AgentDetailCubit({
             // they are.
             wakeUps: switch (current) {
               AgentDetailLoaded(wakeUps: final shown) when wakeUpLoad != _wakeUpLoads => shown,
-              _ => wakeUps,
+              AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() || AgentDetailLoaded() => wakeUps,
             },
             // Pull requests that cannot load, or that a newer watch change
             // already loaded, keep showing as they are.
@@ -379,7 +438,7 @@ class AgentDetailCubit({
             skills: skills,
             worktrees: switch (current) {
               AgentDetailLoaded(:final worktrees) => worktrees,
-              _ => const [],
+              AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => const [],
             },
           ),
         );

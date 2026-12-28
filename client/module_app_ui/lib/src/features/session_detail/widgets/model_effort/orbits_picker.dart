@@ -238,7 +238,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
       );
       final onThisRing = switch (target) {
         OrbitLevelTarget(ringIndex: final hit) || OrbitNameTarget(ringIndex: final hit) => hit == ringIndex,
-        _ => false,
+        null || OrbitAllModelsTarget() || OrbitFastToggleTarget() || OrbitAccountTarget() => false,
       };
       if (onThisRing) return target;
     }
@@ -272,15 +272,12 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
   void _release({required OrbitTarget? target}) {
     final pressed = _pressed;
     _endGesture();
-    switch (target) {
-      // The fast toggle answers only a press that started on it, so a slide
-      // that ends there cannot switch speed by accident.
-      case OrbitFastToggleTarget() when pressed is! OrbitFastToggleTarget:
-        _close();
-      case final target?:
-        _activate(target);
-      case null:
-        _close();
+    // The fast toggle answers only a press that started on it, so a slide
+    // that ends there cannot switch speed by accident.
+    if (target == null || (target is OrbitFastToggleTarget && pressed is! OrbitFastToggleTarget)) {
+      _close();
+    } else {
+      _activate(target);
     }
   }
 
@@ -509,10 +506,12 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
           target(
             center: geometry.dotCenter(ringIndex: ringIndex, levelIndex: levelIndex),
             size: dotSize,
-            label: switch (orbits.rings[ringIndex].levels[levelIndex].level) {
-              EffortLevel.off => loc.orbitsPickerLevelOff(orbits.rings[ringIndex].name),
-              final level => loc.orbitsPickerLevel(orbits.rings[ringIndex].name, level.wireId),
-            },
+            label: orbits.rings[ringIndex].levels[levelIndex].level == EffortLevel.off
+                ? loc.orbitsPickerLevelOff(orbits.rings[ringIndex].name)
+                : loc.orbitsPickerLevel(
+                    orbits.rings[ringIndex].name,
+                    orbits.rings[ringIndex].levels[levelIndex].level.wireId,
+                  ),
             selected:
                 orbits.rings[ringIndex] == orbits.current &&
                 orbits.rings[ringIndex].levels[levelIndex].level == orbits.currentLevel,

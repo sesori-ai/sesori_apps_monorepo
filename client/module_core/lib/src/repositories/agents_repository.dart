@@ -51,7 +51,12 @@ class AgentsRepository({required final AgentsApi _api}) {
             NonSuccessCodeError(errorCode: 404) => AgentHarnessSwitchOutcome.notFound,
             NonSuccessCodeError(errorCode: 409) => AgentHarnessSwitchOutcome.refused,
             NonSuccessCodeError(errorCode: 400) => AgentHarnessSwitchOutcome.unavailable,
-            _ => AgentHarnessSwitchOutcome.failed,
+            JsonParsingError() ||
+            DartHttpClientError() ||
+            GenericError() ||
+            NotAuthenticatedError() ||
+            NonSuccessCodeError() ||
+            EmptyResponseError() => AgentHarnessSwitchOutcome.failed,
           },
         );
     }
@@ -70,7 +75,12 @@ class AgentsRepository({required final AgentsApi _api}) {
           outcome: switch (error) {
             NonSuccessCodeError(errorCode: 404) => AgentAccountSwitchOutcome.notFound,
             NonSuccessCodeError(errorCode: 409, :final rawErrorString) => _refusalOf(body: rawErrorString),
-            _ => AgentAccountSwitchOutcome.failed,
+            JsonParsingError() ||
+            DartHttpClientError() ||
+            GenericError() ||
+            NotAuthenticatedError() ||
+            NonSuccessCodeError() ||
+            EmptyResponseError() => AgentAccountSwitchOutcome.failed,
           },
         );
     }
@@ -134,7 +144,7 @@ class AgentsRepository({required final AgentsApi _api}) {
           when error.errorCode == 405 ||
               (error.errorCode == 404 && (error.rawErrorString?.startsWith("no handler found for ") ?? false)) =>
         throw SesoriAgentPauseUnavailableException(innerError: error),
-      _ => response,
+      SuccessResponse() || ErrorResponse() => response,
     };
   }
 

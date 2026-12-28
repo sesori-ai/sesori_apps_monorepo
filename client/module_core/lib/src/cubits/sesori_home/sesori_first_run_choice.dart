@@ -55,15 +55,22 @@ final class const SesoriFirstRunTool({
       final id when id == SesoriFirstRunChoice.freeModelsPluginId => SesoriFirstRunTier.freeModels,
       _ => SesoriFirstRunTier.other,
     },
-    action: switch (harness) {
-      SesoriEligibleHarness(available: true) => SesoriFirstRunAction.use,
-      SesoriEligibleHarness(unavailableReason: SesoriHarnessUnavailableReason.signInRequired) =>
-        SesoriFirstRunAction.signIn,
-      SesoriEligibleHarness(unavailableReason: SesoriHarnessUnavailableReason.notInstalled) =>
-        SesoriFirstRunAction.install,
-      SesoriEligibleHarness(unavailableReason: SesoriHarnessUnavailableReason.checking) => SesoriFirstRunAction.wait,
-      _ => SesoriFirstRunAction.setUp,
-    },
+    action: harness.available
+        ? SesoriFirstRunAction.use
+        : switch (harness.unavailableReason) {
+            SesoriHarnessUnavailableReason.signInRequired => SesoriFirstRunAction.signIn,
+            SesoriHarnessUnavailableReason.notInstalled => SesoriFirstRunAction.install,
+            SesoriHarnessUnavailableReason.checking => SesoriFirstRunAction.wait,
+            SesoriHarnessUnavailableReason.installing ||
+            SesoriHarnessUnavailableReason.outdated ||
+            SesoriHarnessUnavailableReason.unusable ||
+            SesoriHarnessUnavailableReason.failed ||
+            SesoriHarnessUnavailableReason.stopping ||
+            SesoriHarnessUnavailableReason.turnedOff ||
+            SesoriHarnessUnavailableReason.setupUnknown ||
+            SesoriHarnessUnavailableReason.unknown ||
+            null => SesoriFirstRunAction.setUp,
+          },
     unavailableReason: harness.available ? null : harness.unavailableReason,
   );
 

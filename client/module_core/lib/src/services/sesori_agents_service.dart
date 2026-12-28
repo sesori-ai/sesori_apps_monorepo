@@ -64,7 +64,10 @@ class SesoriAgentsService({
                 sessionNumber: orchestrator.sessionNumber,
               ),
         ],
-        _ => const <SesoriAgentChat>[],
+        SesoriComputerPending() ||
+        SesoriComputerBridgeOutdated() ||
+        SesoriComputerLoadFailed() ||
+        SesoriComputerNotSetUp() => const <SesoriAgentChat>[],
       },
     ),
   ]);
@@ -237,7 +240,10 @@ class SesoriAgentsService({
   Future<SesoriChat?> _chatOf({required String agentId}) async {
     final profile = switch (_profileService.computer.value) {
       SesoriComputerReady(:final openProfile) => openProfile,
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     if (profile == null) return null;
     // The roster leaves the orchestrator out; its profile names its chat.
@@ -347,7 +353,10 @@ class SesoriAgentsService({
       SesoriComputerReady(:final sesori) => sesori.profiles.firstWhereOrNull(
         (profile) => profile.orchestrator?.sessionId == sessionId,
       ),
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     },
   );
 

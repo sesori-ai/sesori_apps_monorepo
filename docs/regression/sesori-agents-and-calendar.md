@@ -80,8 +80,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), then "Blocked · N": each blocked
   item's name, reason and, under "Waiting on", one line per wait: "PR #n", "“item” (agent)" (just "“item”" when the
   bridge no longer knows the agent), "To-do “…”", "Question “…”", "Until <when>", or "Something a newer app shows" for a
-  kind this app doesn't know. An ended wait is checked; a rejected page or a To-do the user can't do reads
-  "· rejected" / "· can't do" with a cross, and the card then ends with "Sesori decides", as does a block with no
+  kind this app doesn't know. An ended wait is checked; one that ended without being done (a PR closed without a merge,
+  a deleted item) has a cross read out as "Not done", and one that ended in a way this app doesn't know an empty circle.
+  A rejected page or a To-do the user can't do reads "· rejected" / "· can't do" with a cross, and the card then ends with "Sesori decides", as does a block with no
   waits. The card's text is selectable like an open item's, and it opens nothing. Then "Wake-ups": each wake-up the
   agent scheduled, soonest first, with its label and "<when>" plus "Repeats" / "Runs a command" when they apply, and a
   Cancel button. Cancel removes the row; when the bridge refuses or is unreachable the row stays and an alert says
@@ -202,7 +203,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - A wait that ends, or a list edit made mid-turn, leaves a shown work list stale until the turn ends, or a change to
   one member's list reloads another's.
 - The agent page shows a Messages tab, or opens on any tab but Work.
-- A blocked item shows under Open or Done, an ended wait is not checked, or a refused wait does not end in "Sesori
+- A blocked item shows under Open or Done, an ended wait is not checked, a wait on a closed PR or a deleted item is
+  checked, or a refused wait does not end in "Sesori
   decides".
 - Script checks appear as dated fires or as an agent's next fire; a past fire, or a disabled duty's fire, is listed,
   or a disabled duty is missing under Off.

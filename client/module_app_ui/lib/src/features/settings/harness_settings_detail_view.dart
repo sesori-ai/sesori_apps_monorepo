@@ -169,7 +169,20 @@ class const _HarnessControlCard({
     // A cancel waiting for the bridge's answer holds this harness's sign-in row.
     final authenticationCancelling = switch (authentication) {
       PluginAuthenticationPresentationCancelling(pluginId: final targetPluginId) => targetPluginId == pluginId,
-      _ => false,
+      PluginAuthenticationPresentationIdle() ||
+      PluginAuthenticationPresentationStarting() ||
+      PluginAuthenticationPresentationChallenge() ||
+      PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserWaiting() ||
+      PluginAuthenticationPresentationBrowserFinalizing() ||
+      PluginAuthenticationPresentationBrowserLaunchFailedState() ||
+      PluginAuthenticationPresentationCodeRetry() ||
+      PluginAuthenticationPresentationCodeSubmitting() ||
+      PluginAuthenticationPresentationCodeSubmitted() ||
+      PluginAuthenticationPresentationCancellingUncertain() ||
+      PluginAuthenticationPresentationSucceeded() ||
+      PluginAuthenticationPresentationCancelled() ||
+      PluginAuthenticationPresentationFailed() => false,
     };
     final authenticationActive = switch (authentication) {
       PluginAuthenticationPresentationIdle() ||

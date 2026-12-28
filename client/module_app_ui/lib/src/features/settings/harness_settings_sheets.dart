@@ -900,7 +900,10 @@ Future<void> _cancelSignIn({required BuildContext context, required PluginManage
       title: _authenticationErrorDescription(context: context, failure: failure),
       variant: PregoPopupAlertsNotificationsVariant.error,
     ),
-    _ => null,
+    PluginManagementLoading() ||
+    PluginManagementUnsupported() ||
+    PluginManagementFailure() ||
+    PluginManagementReady() => null,
   };
   if (reason == null) return;
   PregoPopupAlertPresenter.of(context).show(title: reason.title, variant: reason.variant);

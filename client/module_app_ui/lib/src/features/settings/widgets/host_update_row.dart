@@ -116,7 +116,12 @@ class const HostUpdateRow({
       // A failure's detail is worth copying; the tap still checks again.
       selectableText: switch (state) {
         HostUpdateShown(status: HostUpdateFailed(), requesting: false) => true,
-        _ => false,
+        HostUpdateHidden() ||
+        HostUpdateBridgeTooOld() ||
+        HostUpdateLoadFailed() ||
+        HostUpdateShown() ||
+        HostUpdateRestarting() ||
+        HostUpdateUpdated() => false,
       },
       trailing: trailing,
       onTap: switch (tap) {

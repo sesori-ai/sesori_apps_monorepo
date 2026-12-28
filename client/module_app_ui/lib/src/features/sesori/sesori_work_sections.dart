@@ -238,7 +238,23 @@ class const _BlockedItemCard({
         iconLabel: null,
         text: loc.sesoriWorkLinkCantDo(label),
       ),
-      _ => PregoIconTextLine(icon: TablerRegular.circle_check, iconLabel: loc.sesoriWorkLineDone, text: label),
+      SesoriWorkLinkOutcome.closed || SesoriWorkLinkOutcome.deleted => PregoIconTextLine(
+        icon: TablerRegular.circle_x,
+        iconLabel: loc.sesoriWorkLineNotDone,
+        text: label,
+      ),
+      // The wait ended in a way only a newer app can name.
+      SesoriWorkLinkOutcome.unknown => PregoIconTextLine(icon: TablerRegular.circle, iconLabel: null, text: label),
+      SesoriWorkLinkOutcome.approved ||
+      SesoriWorkLinkOutcome.merged ||
+      SesoriWorkLinkOutcome.completed ||
+      SesoriWorkLinkOutcome.done ||
+      SesoriWorkLinkOutcome.answered ||
+      SesoriWorkLinkOutcome.reached => PregoIconTextLine(
+        icon: TablerRegular.circle_check,
+        iconLabel: loc.sesoriWorkLineDone,
+        text: label,
+      ),
     };
   }
 }

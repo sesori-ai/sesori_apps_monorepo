@@ -352,17 +352,17 @@ class InboxCubit({
           change: (loaded) => loaded.copyWith(
             openTodos: [
               for (final todo in loaded.openTodos)
-                switch (todo) {
-                  SesoriInboxTodo(:final id) when id != todoId => todo,
-                  // A reload that landed first may already hold Sesori's answer to it:
-                  // an answer the To-do didn't have before this request.
-                  SesoriInboxTodo(question: final SesoriInboxTodoQuestionAnswered answered)
-                      when answered.question == question && answered != previous =>
-                    todo,
-                  _ => todo.copyWith(
+                if (todo.id != todoId)
+                  todo
+                // A reload that landed first may already hold Sesori's answer to it:
+                // an answer the To-do didn't have before this request.
+                else if (todo.question case final SesoriInboxTodoQuestionAnswered answered
+                    when answered.question == question && answered != previous)
+                  todo
+                else
+                  todo.copyWith(
                     question: SesoriInboxTodoQuestion.asked(question: question, askedAt: askedAt),
                   ),
-                },
             ],
           ),
         );
@@ -385,7 +385,10 @@ class InboxCubit({
         bridgeId: bridgeId,
         profileId: openProfile.id,
       ),
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     if (profile == _profile) return;
     _profile = profile;

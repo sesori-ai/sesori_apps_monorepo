@@ -501,25 +501,23 @@ class SessionRepository({
   /// OpenCode 502 can still run the prompt), a transport error or a timeout
   /// may have reached the harness anyway.
   static PromptSendFailure sendFailureFor({required ApiError error}) => switch (error) {
-    NonSuccessCodeError(errorCode: >= 400 && < 500) => switch (_sendPromptErrorResponse(error: error)) {
-      SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions) =>
-        const PromptSendFailure.optionsChanged(),
-      SendPromptErrorResponse(
-        code: SendPromptErrorCode.refused,
-        refusalReason: SendPromptRefusalReason.sessionOpenElsewhere,
-      ) =>
-        const PromptSendFailure.sessionOpenElsewhere(),
-      SendPromptErrorResponse(code: SendPromptErrorCode.refused, :final message) => PromptSendFailure.rejected(
-        reason: message,
-      ),
-      _ => const PromptSendFailure.rejected(reason: null),
-    },
+    NonSuccessCodeError(errorCode: >= 400 && < 500) => _rejectedSend(
+      response: _sendPromptErrorResponse(error: error),
+    ),
     NotAuthenticatedError() => const PromptSendFailure.rejected(reason: null),
     NonSuccessCodeError() ||
     DartHttpClientError() ||
     GenericError() ||
     EmptyResponseError() ||
     JsonParsingError() => const PromptSendFailure.uncertain(),
+  };
+
+  static PromptSendFailure _rejectedSend({required SendPromptErrorResponse? response}) => switch (response?.code) {
+    SendPromptErrorCode.staleSessionOptions => const PromptSendFailure.optionsChanged(),
+    SendPromptErrorCode.refused when response?.refusalReason == SendPromptRefusalReason.sessionOpenElsewhere =>
+      const PromptSendFailure.sessionOpenElsewhere(),
+    SendPromptErrorCode.refused => PromptSendFailure.rejected(reason: response?.message),
+    SendPromptErrorCode.unknown || null => const PromptSendFailure.rejected(reason: null),
   };
 
   static SendPromptErrorResponse? _sendPromptErrorResponse({required ApiError error}) {

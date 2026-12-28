@@ -57,7 +57,30 @@ class OmnioOrchestratorService({
           startedSinceIdle = true;
         case SesoriSessionPromptSettled(:final promptID) when promptID == promptId:
           signals.add(_Signal.promptSettled);
-        default:
+        case SesoriSessionCreated() ||
+            SesoriSessionUpdated() ||
+            SesoriSessionDeleted() ||
+            SesoriSessionError() ||
+            SesoriSessionCompacted() ||
+            SesoriSessionPromptSettled() ||
+            SesoriSessionPromptDefaultsChanged() ||
+            SesoriSessionHistoryRefreshed() ||
+            SesoriSessionStatus() ||
+            SesoriCommandExecuted() ||
+            SesoriSessionQueuedPrompts() ||
+            SesoriSessionEditsAutoAccepted() ||
+            SesoriMessageUpdated() ||
+            SesoriMessageRemoved() ||
+            SesoriMessagePartUpdated() ||
+            SesoriMessagePartDelta() ||
+            SesoriMessagePartRemoved() ||
+            SesoriPermissionAsked() ||
+            SesoriPermissionReplied() ||
+            SesoriQuestionAsked() ||
+            SesoriQuestionReplied() ||
+            SesoriQuestionRejected() ||
+            SesoriTodoUpdated() ||
+            SesoriTuiToastShow():
           break;
       }
     });
@@ -164,7 +187,7 @@ class OmnioOrchestratorService({
     if (failed) return const _ReplySettled(text: null);
     final completed = switch (lastAgent?.info) {
       MessageAssistant(:final time) => time?.completed != null,
-      _ => false,
+      null || MessageUser() || MessageError() => false,
     };
     if (!completed && signal == _Signal.idle) return const _ReplyPending();
     final text = lastAgent == null ? "" : omnioMessageText(message: lastAgent);

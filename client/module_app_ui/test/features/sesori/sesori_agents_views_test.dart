@@ -1497,6 +1497,61 @@ void main() {
     expect(find.text("Blocked · 2"), findsOneWidget);
   });
 
+  testWidgets("a wait that ended without being done never reads as done", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    SesoriWorkLink link(SesoriWorkLinkOutcome outcome) => SesoriWorkLink.todo(
+      todoId: outcome.name,
+      title: outcome.name,
+      resolution: SesoriWorkLinkResolution(outcome: outcome, resolvedAt: 1, detail: null),
+    );
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(
+        openItems: const [],
+        recurring: const [],
+        doneItems: const [],
+        blockedItems: [
+          _blocked(
+            id: "setup",
+            until: SesoriWorkUnblock.links(
+              links: [
+                link(SesoriWorkLinkOutcome.done),
+                link(SesoriWorkLinkOutcome.closed),
+                link(SesoriWorkLinkOutcome.deleted),
+                link(SesoriWorkLinkOutcome.unknown),
+              ],
+            ),
+            waitsOnSesori: false,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    IconData iconOf(SesoriWorkLinkOutcome outcome) => tester
+        .widget<PregoIconTextLine>(
+          find.ancestor(of: find.text("To-do “${outcome.name}”"), matching: find.byType(PregoIconTextLine)),
+        )
+        .icon;
+    expect(iconOf(SesoriWorkLinkOutcome.done), TablerRegular.circle_check);
+    expect(iconOf(SesoriWorkLinkOutcome.closed), TablerRegular.circle_x);
+    expect(iconOf(SesoriWorkLinkOutcome.deleted), TablerRegular.circle_x);
+    expect(iconOf(SesoriWorkLinkOutcome.unknown), TablerRegular.circle);
+  });
+
   testWidgets("an agent's Skills tab shows its instructions, its own skills, then shared ones", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);

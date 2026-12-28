@@ -286,7 +286,13 @@ class const QuestionPageQuestion({
             isMultiple: false,
             selected: switch (answer?.value) {
               PageChoiceAnswer(:final optionId) => {optionId},
-              _ => const {},
+              null ||
+              PageAnswerUnknown() ||
+              PageChoicesAnswer() ||
+              PageTextAnswer() ||
+              PageSecretKeyAnswer() ||
+              PageSecretLoginAnswer() ||
+              PageSecretProvided() => const {},
             },
             enabled: enabled,
             // Tapping the picked option clears it, so an optional question can
@@ -299,13 +305,25 @@ class const QuestionPageQuestion({
             isMultiple: true,
             selected: switch (answer?.value) {
               PageChoicesAnswer(:final optionIds) => optionIds.toSet(),
-              _ => const {},
+              null ||
+              PageAnswerUnknown() ||
+              PageChoiceAnswer() ||
+              PageTextAnswer() ||
+              PageSecretKeyAnswer() ||
+              PageSecretLoginAnswer() ||
+              PageSecretProvided() => const {},
             },
             enabled: enabled,
             onTap: ({required optionId, required isSelected}) {
               final picked = switch (answer?.value) {
                 PageChoicesAnswer(:final optionIds) => optionIds,
-                _ => const <String>[],
+                null ||
+                PageAnswerUnknown() ||
+                PageChoiceAnswer() ||
+                PageTextAnswer() ||
+                PageSecretKeyAnswer() ||
+                PageSecretLoginAnswer() ||
+                PageSecretProvided() => const <String>[],
               };
               // Kept in the options' order, whatever order they were tapped in.
               final next = {...picked, optionId};

@@ -72,7 +72,10 @@ class AgentsCubit({
   void _onComputer(SesoriComputerState computer) {
     final profile = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile,
-      _ => null,
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
     };
     final sameProfile = profile?.id == _profile?.id;
     _profile = profile;

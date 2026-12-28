@@ -3,7 +3,7 @@ import "dart:async";
 import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import "package:flutter/services.dart";
 import "package:injectable/injectable.dart";
-import "package:nativeapi/nativeapi.dart" as native show Application, Brightness;
+import "package:nativeapi/nativeapi.dart" as native show Application, Brightness, WindowScaleFactorChangedEvent;
 import "package:screen_retriever/screen_retriever.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
@@ -45,7 +45,11 @@ class FlutterWindowHost.forTesting({
 
   static Window? _findAppWindow() => switch (defaultTargetPlatform) {
     TargetPlatform.windows => findWindowsRunnerWindow(),
-    _ => WindowManager.instance.getCurrent(),
+    TargetPlatform.android ||
+    TargetPlatform.fuchsia ||
+    TargetPlatform.iOS ||
+    TargetPlatform.linux ||
+    TargetPlatform.macOS => WindowManager.instance.getCurrent(),
   };
 
   @override
@@ -152,7 +156,16 @@ class FlutterWindowHost.forTesting({
         if (_currentState == WindowHostState.hidden) {
           _emitState(state: WindowHostState.unfocused);
         }
-      default:
+      case WindowMaximizedEvent() ||
+          WindowCreatedEvent() ||
+          WindowClosedEvent() ||
+          WindowEnteredFullScreenEvent() ||
+          WindowExitedFullScreenEvent() ||
+          WindowPropertyChangedEvent() ||
+          WindowOcclusionChangedEvent() ||
+          WindowDockedEvent() ||
+          WindowUndockedEvent() ||
+          native.WindowScaleFactorChangedEvent():
         break;
     }
   }

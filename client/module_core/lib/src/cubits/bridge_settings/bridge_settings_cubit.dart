@@ -2,7 +2,6 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
@@ -486,16 +485,18 @@ class BridgeSettingsCubit({
   void _publishLoad({required BridgeSettingsLoadResult result}) {
     switch (result) {
       case BridgeSettingsLoadSupported(:final response, :final releaseTrackInternalBuilds, :final preventSleepStatus):
+        final agentToolsEnabled = response.agentToolsEnabled;
         emit(
           BridgeSettingsReady(
             yoloEnabled: response.yolo.enabled,
             yoloMutation: const YoloMutationIdle(),
-            agentTools: switch (response) {
-              BridgeSettingsResponse(agentToolsEnabled: final bool enabled, :final toolGroups)
-                  when toolGroups.isNotEmpty =>
-                AgentToolsSettings(enabled: enabled, groups: toolGroups, mutation: const AgentToolsMutationIdle()),
-              BridgeSettingsResponse() => null,
-            },
+            agentTools: agentToolsEnabled == null || response.toolGroups.isEmpty
+                ? null
+                : AgentToolsSettings(
+                    enabled: agentToolsEnabled,
+                    groups: response.toolGroups,
+                    mutation: const AgentToolsMutationIdle(),
+                  ),
             releaseTrack: switch (releaseTrackInternalBuilds) {
               final bool internalBuilds => ReleaseTrackSettings(
                 internalBuilds: internalBuilds,

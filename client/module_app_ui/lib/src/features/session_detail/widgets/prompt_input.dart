@@ -3068,7 +3068,11 @@ class _PromptInputState() extends State<PromptInput> {
               onAskInComposer();
               _focusComposerField();
             },
-          _ => null,
+          null ||
+          ComposerSideQuestionOpen() ||
+          ComposerSideQuestionAsking() ||
+          ComposerSideQuestionBlocked() ||
+          ComposerSideQuestionPending() => null,
         },
         onClose: close,
       ),

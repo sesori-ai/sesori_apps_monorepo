@@ -48,7 +48,55 @@ class SesoriAiWriteService({
           for (final writes in _byTarget.values) {
             writes.accountChanged(sessionId: info.id, accountId: info.accountId);
           }
-        default:
+        case SesoriServerConnected() ||
+            SesoriServerHeartbeat() ||
+            SesoriServerInstanceDisposed() ||
+            SesoriGlobalDisposed() ||
+            SesoriCatalogImportProgress() ||
+            SesoriPluginManagementChanged() ||
+            SesoriMcpInventoryChanged() ||
+            SesoriMcpAuthenticationChanged() ||
+            SesoriScheduledTasksChanged() ||
+            SesoriPullRequestWatchesChanged() ||
+            SesoriWorkListChanged() ||
+            SesoriInboxCounts() ||
+            SesoriProfilesChanged() ||
+            SesoriDesktopUpdateChanged() ||
+            SesoriDesktopUpdateRestartStarted() ||
+            SesoriHostUpdateChanged() ||
+            SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
+            SesoriPluginAuthenticationProgress() ||
+            SesoriSessionOptionsUpdated() ||
+            SesoriSessionCreated() ||
+            SesoriSessionDeleted() ||
+            SesoriSessionError() ||
+            SesoriSessionCompacted() ||
+            SesoriSessionPromptSettled() ||
+            SesoriSessionHistoryRefreshed() ||
+            SesoriSessionStatus() ||
+            SesoriCommandExecuted() ||
+            SesoriSessionQueuedPrompts() ||
+            SesoriSessionEditsAutoAccepted() ||
+            SesoriMessageUpdated() ||
+            SesoriMessageRemoved() ||
+            SesoriMessagePartUpdated() ||
+            SesoriMessagePartDelta() ||
+            SesoriMessagePartRemoved() ||
+            SesoriPermissionAsked() ||
+            SesoriPermissionReplied() ||
+            SesoriPermissionUpdated() ||
+            SesoriQuestionAsked() ||
+            SesoriQuestionReplied() ||
+            SesoriQuestionRejected() ||
+            SesoriTodoUpdated() ||
+            SesoriProjectsSummary() ||
+            SesoriProjectUpdated() ||
+            SesoriVcsBranchUpdated() ||
+            SesoriSessionUnseenChanged() ||
+            SesoriFileEdited() ||
+            SesoriInstallationUpdateAvailable() ||
+            SesoriTuiToastShow():
           break;
       }
     });

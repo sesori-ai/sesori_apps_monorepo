@@ -95,7 +95,7 @@ SesoriNewProfileState _toState({required SesoriComputerState computer, required 
         eligibleHarnesses: sesori.eligibleHarnesses,
         setup: switch (previous) {
           SesoriNewProfilePicking(:final setup) => setup,
-          _ => const SesoriFirstRunSetup.idle(),
+          null || SesoriNewProfileUnavailable() || SesoriNewProfileAdded() => const SesoriFirstRunSetup.idle(),
         },
       ),
       (

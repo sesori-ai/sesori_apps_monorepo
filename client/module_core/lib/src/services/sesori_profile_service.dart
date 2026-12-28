@@ -208,7 +208,11 @@ class SesoriProfileService({
         SesoriComputerReady(:final sesori) when before.bridgeId == bridgeId => {
           for (final profile in sesori.profiles) profile.id,
         },
-        _ => const {},
+        SesoriComputerPending() ||
+        SesoriComputerBridgeOutdated() ||
+        SesoriComputerLoadFailed() ||
+        SesoriComputerNotSetUp() ||
+        SesoriComputerReady() => const {},
       },
     );
     _add = add;
@@ -285,7 +289,11 @@ class SesoriProfileService({
           return;
         }
         await _load(bridgeId: bridgeId, generation: generation);
-      case _:
+      case ConnectionDisconnected() ||
+          ConnectionConnected() ||
+          ConnectionReconnecting() ||
+          ConnectionLost() ||
+          ConnectionBridgeOffline():
         // Reconnecting to the same computer keeps what it showed; another
         // computer, or none, is unknown until it answers.
         if (bridgeId != _computer.value.bridgeId) _publish(state: const SesoriComputerState.pending());
