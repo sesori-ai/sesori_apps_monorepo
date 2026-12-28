@@ -49,9 +49,10 @@ sealed class SesoriInbox with _$SesoriInbox {
     // show no read state. Remove the nullability once no supported bridge predates read state.
     required int? unread,
 
-    /// Every settled page and To-do still handed over to its owner, however
-    /// old. Each also counts as settled, and is in [pages] or [todos] while
-    /// recent enough.
+    /// Every page and To-do still handed over to its owner, however old. One
+    /// the user settled also counts as settled, and is in [pages] or [todos]
+    /// while recent enough; one sent back to refine or answered in part is
+    /// among their waiting items too, for apps that predate these lists.
     // COMPATIBILITY 2026-12-28 (v2.0.2): bridges before handovers omit both, which read as null; apps then
     // list every settled item as closed. Remove the nullability once no supported bridge predates handovers.
     required List<SesoriInboxPage>? handedOverPages,
@@ -87,6 +88,31 @@ sealed class SesoriInboxSettledTodos with _$SesoriInboxSettledTodos {
   }) = _SesoriInboxSettledTodos;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxSettledTodosFromJson(json);
+}
+
+/// What the user can send for a page.
+enum SesoriInboxPageReplyMode() {
+  /// A refine request or some of the answers with
+  /// [ReturnInboxPageRequest], or a submit or reject.
+  @JsonValue("parts")
+  parts,
+
+  /// One decision: only a submit or a reject.
+  @JsonValue("decision")
+  decision,
+
+  // Forward-compatible fallback for modes added by newer bridges.
+  @JsonValue("unknown")
+  unknown,
+}
+
+/// A question the user answered on a page, as it was asked but without its
+/// images, and their [answer].
+@Freezed(copyWith: false, fromJson: true, toJson: true, toStringOverride: false)
+sealed class SesoriInboxSentPart with _$SesoriInboxSentPart {
+  const factory({required PageQuestion question, required PageAnswer answer}) = _SesoriInboxSentPart;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxSentPartFromJson(json);
 }
 
 /// The agent an item is for, as a display tag. Answers still go to Sesori.
@@ -166,8 +192,21 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     // show a settled item without either. Remove this note once no supported bridge predates them.
     required int? handedOverAt,
 
-    /// The line on what they did about the answer; null until they settled it.
+    /// The line on what they did about the answer, once they settled it. On a
+    /// waiting page, the line on what changed since the user sent it back.
     required String? result,
+
+    /// What the user sent before the page came back, and with a [handedOverAt]
+    /// pending page also what they just sent: those questions are still on
+    /// [page]. Oldest first, one per question.
+    // COMPATIBILITY 2026-12-28 (v2.0.2): older bridges omit it, [refineNote] and [replyMode], which read as
+    // null; apps then offer only a submit or reject. Remove the nullability of this and [replyMode] once no
+    // supported bridge predates them.
+    required List<SesoriInboxSentPart>? sentParts,
+
+    /// The message the user sent the page back with, until it comes back.
+    required String? refineNote,
+    @JsonKey(unknownEnumValue: SesoriInboxPageReplyMode.unknown) required SesoriInboxPageReplyMode? replyMode,
   }) = _SesoriInboxPage;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
@@ -601,6 +640,24 @@ sealed class SubmitInboxPageRequest with _$SubmitInboxPageRequest {
   }) = _SubmitInboxPageRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SubmitInboxPageRequestFromJson(json);
+}
+
+/// `POST /inbox/page/return`: the user sent a page back to refine, with no
+/// [answers], or some of its answers, and keeps the page: it comes back with
+/// what is still to ask. [note] is their message about the whole page.
+/// Answered with a [PageSubmitResult].
+@Freezed(fromJson: true, toJson: true)
+sealed class ReturnInboxPageRequest with _$ReturnInboxPageRequest {
+  const factory({
+    required String pageId,
+
+    /// As [SubmitInboxPageRequest.revision].
+    required int revision,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) = _ReturnInboxPageRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$ReturnInboxPageRequestFromJson(json);
 }
 
 /// `POST /inbox/page/reject`: the user rejected a whole page, with an

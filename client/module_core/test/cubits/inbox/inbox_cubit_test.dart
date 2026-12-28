@@ -64,6 +64,9 @@ SesoriInboxPage _page({
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: null,
 );
 
@@ -1431,6 +1434,21 @@ void main() {
         final after = await reload(cubit);
         expect([for (final item in after.withSesoriItems) item.id], ["settled"]);
         expect(after.closedPages, [closed, older]);
+      });
+
+      test("a page sent back is there, and waits for the user no more", () async {
+        final waiting = _page(id: "waiting", priority: SesoriInboxPriority.normal, createdAt: 1);
+        final sentBack = _page(id: "sent-back", priority: SesoriInboxPriority.normal, createdAt: 2).copyWith(
+          handedOverAt: 7,
+          refineNote: "Ask less",
+        );
+        inboxes["main"] = inbox(pages: [waiting, sentBack], handedOverPages: [sentBack], handedOverTodos: []);
+        final cubit = createCubit();
+        await pumpEventQueue();
+
+        final loaded = cubit.state as InboxLoaded;
+        expect(loaded.waitingPages, [waiting]);
+        expect([for (final item in loaded.withSesoriItems) item.id], ["sent-back"]);
       });
 
       test("stays empty with a bridge that doesn't say, so every settled item is closed", () async {

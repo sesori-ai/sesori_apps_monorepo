@@ -594,9 +594,10 @@ class WorkListService({
   /// Completes the items [itemIds], all or none, with an optional [note] on
   /// the outcome. An item already completed keeps its first completion. An
   /// item about the user's answer on a question page or To-do needs the note,
-  /// and settles that page or To-do with it in the same transaction. One the
-  /// user only sent back to refine is withdrawn, which ends no wait, so the
-  /// result names the items still waiting on it.
+  /// and settles that page or To-do with it in the same transaction. A page
+  /// answered in part ends as answered, with the waits on it. One the user only
+  /// sent back to refine is withdrawn, which ends no wait, so the result names
+  /// the items still waiting on it.
   Future<({SesoriAgent owner, List<WorkItem> items, List<WorkWaiter> stillWaiting})> completeItems({
     required SesoriToolCaller caller,
     required String? agentId,
@@ -613,7 +614,16 @@ class WorkListService({
       if (current.inboxItemId case final inboxItemId?) {
         if (checkedNote == null) throw const WorkListRefusedException(reason: WorkListRefusal.inboxResultMissing);
         // Its id is one of either, so the other finds nothing.
-        await _pages.settleHandedOver(id: inboxItemId, result: checkedNote);
+        final page = await _pages.settleHandedOver(id: inboxItemId, result: checkedNote);
+        if (page?.state is QuestionPageAnswered) {
+          waiters.addAll(
+            await _resolveLinks(
+              target: WorkLinkTarget.questionPage(pageId: inboxItemId),
+              outcome: WorkLinkOutcome.answered,
+              detail: null,
+            ),
+          );
+        }
         await _todos.settleHandedOver(id: inboxItemId, result: checkedNote);
         settledInbox.add(inboxItemId);
       }
@@ -637,10 +647,8 @@ class WorkListService({
       items: items,
       stillWaiting: [
         for (final id in settledInbox)
-          ...await waitersOf(
-            profileId: target.owner.profileId,
-            target: WorkLinkTarget.todo(todoId: id),
-          ),
+          for (final waitedOn in [WorkLinkTarget.questionPage(pageId: id), WorkLinkTarget.todo(todoId: id)])
+            ...await waitersOf(profileId: target.owner.profileId, target: waitedOn),
       ],
     );
   }

@@ -30,6 +30,7 @@ import "package:sesori_bridge/src/routing/get_inbox_settled_handlers.dart";
 import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
+import "package:sesori_bridge/src/routing/return_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group.dart";
@@ -443,6 +444,7 @@ void main() {
       service.updatePage(
         caller: _orchestrator,
         pageId: pageId,
+        whatChanged: null,
         draft: PageDraft(
           title: "Launch",
           intro: null,
@@ -470,6 +472,7 @@ void main() {
       final updated = await service.updatePage(
         caller: _orchestrator,
         pageId: changedId,
+        whatChanged: null,
         draft: PageDraft(
           title: "Launch, revised",
           intro: null,
@@ -568,6 +571,7 @@ void main() {
       return service.updatePage(
         caller: caller,
         pageId: pageId,
+        whatChanged: null,
         draft: PageDraft(
           title: "Launch, revised",
           intro: "Plans changed.",
@@ -671,6 +675,7 @@ void main() {
     final updated = await service.updatePage(
       caller: _orchestrator,
       pageId: filedPage.page.id,
+      whatChanged: null,
       draft: PageDraft(
         title: "Launch",
         intro: null,
@@ -1116,8 +1121,8 @@ void main() {
     expect(question.isRequired, isFalse);
   });
 
-  test("a secret answer stays in the secret store: never a database row, the inbox, a notice, "
-      "list_question_pages or the logs", () async {
+  Future<void> sendsSecret({required bool sentBack}) async {
+    final send = sentBack ? service.returnPage : service.submitPage;
     const fakeSecret = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
     final page = await pages.add(
       profileId: seo.profileId,
@@ -1154,7 +1159,7 @@ void main() {
 
     final output = await captureOutput(() async {
       expect(
-        await service.submitPage(
+        await send(
           pageId: page.page.id,
           revision: page.revision,
           answers: const [
@@ -1171,7 +1176,11 @@ void main() {
       await pumpEventQueue();
     });
 
-    expect(output, contains("Question page ${page.page.id} was answered"), reason: "the logs were captured");
+    expect(
+      output,
+      contains("Question page ${page.page.id} was ${sentBack ? "sent back" : "answered"}"),
+      reason: "the logs were captured",
+    );
     expect(output, isNot(contains(fakeSecret)));
     final tables = await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get();
     for (final table in tables) {
@@ -1182,9 +1191,14 @@ void main() {
 
     final inbox = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
     expect(jsonEncode(inbox.toJson()), isNot(contains(fakeSecret)));
-    final secretId = switch (inbox.pages.single.state) {
-      SesoriInboxPageAnswered(answers: [PageAnswer(value: PageSecretProvided(:final secretId))]) => secretId,
-      final state => fail("No marker: ${state.toJson()}"),
+    final secretId = switch (inbox.pages.single) {
+      SesoriInboxPage(
+        state: SesoriInboxPageAnswered(answers: [PageAnswer(value: PageSecretProvided(:final secretId))]),
+      ) ||
+      SesoriInboxPage(
+        sentParts: [SesoriInboxSentPart(answer: PageAnswer(value: PageSecretProvided(:final secretId)))],
+      ) => secretId,
+      final page => fail("No marker: ${page.toJson()}"),
     };
 
     final group = InboxToolGroup(
@@ -1196,7 +1210,7 @@ void main() {
     final listed = await group.call(
       tool: "list_question_pages",
       caller: _orchestrator,
-      arguments: {"status": "settled"},
+      arguments: {"status": sentBack ? "waiting" : "settled"},
     );
     expect(listed.text, contains("- token “Deploy token”: secret provided as secret_id $secretId"));
     expect(listed.text, isNot(contains(fakeSecret)));
@@ -1214,7 +1228,15 @@ void main() {
     final stored = secrets.find(id: secretId);
     expect(stored?.value, isA<SecretKeyValue>().having((value) => value.key, "key", fakeSecret));
     expect(stored?.receiverSessionIds, {_orchestrator.sessionId, "seo"});
-  });
+  }
+
+  test(
+    "a secret answer stays in the secret store: never a database row, the inbox, a notice, "
+    "list_question_pages or the logs",
+    () => sendsSecret(sentBack: false),
+  );
+
+  test("so does a secret in part of the answers", () => sendsSecret(sentBack: true));
 
   test("a failed answer write drops the secret it took in", () async {
     final page = await pages.add(
@@ -1632,6 +1654,23 @@ void main() {
     expect((await post(open, "/inbox/page/open", {"pageId": pageId})).status, 200);
     expect((await post(open, "/inbox/page/open", {"pageId": "question-page-missing"})).status, 404);
 
+    final sendBack = ReturnInboxPageHandler(inbox: service);
+    for (final (id, note, status) in [
+      (pageId, "x" * (InboxService.maxRejectNoteLength + 1), 400),
+      ("question-page-missing", null, 404),
+      (pageId, "Ask less", 200),
+    ]) {
+      final sent = await post(sendBack, "/inbox/page/return", {
+        "pageId": id,
+        "revision": 0,
+        "answers": <Object?>[],
+        "note": note,
+      });
+      expect(sent.status, status);
+    }
+    expect((await pages.find(id: pageId))?.refineNote, "Ask less");
+
+    // An app without the handed-over list still submits it.
     final submit = SubmitInboxPageHandler(inbox: service);
     final submitted = await post(submit, "/inbox/page/submit", {
       "pageId": pageId,
@@ -3307,18 +3346,23 @@ void main() {
       questionRevision: questionRevision,
     );
 
-    Future<InboxPageWriteResult> updatePage({required SesoriToolCaller caller, required String id}) =>
-        service.updatePage(
-          caller: caller,
-          pageId: id,
-          draft: PageDraft(
-            title: "Launch, round 2",
-            intro: null,
-            sections: [
-              _section(questions: [_question(id: "q2", isRequired: true)]),
-            ],
-          ),
-        );
+    Future<InboxPageWriteResult> updatePage({
+      required SesoriToolCaller caller,
+      required String id,
+      String questionId = "q2",
+      String? whatChanged,
+    }) => service.updatePage(
+      caller: caller,
+      pageId: id,
+      whatChanged: whatChanged,
+      draft: PageDraft(
+        title: "Launch, round 2",
+        intro: null,
+        sections: [
+          _section(questions: [_question(id: questionId, isRequired: true)]),
+        ],
+      ),
+    );
 
     Future<String> answered({String? forAgentId}) async {
       final id = await filePage(
@@ -3335,6 +3379,13 @@ void main() {
       await pumpEventQueue();
       return id;
     }
+
+    Future<PageSubmitResult?> sendBack({
+      required String id,
+      int revision = 0,
+      List<PageAnswer> answers = const [],
+      String? note,
+    }) => service.returnPage(pageId: id, revision: revision, answers: answers, note: note);
 
     Matcher refuses(InboxRefusal reason) =>
         throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", reason));
@@ -3486,12 +3537,12 @@ void main() {
       expect((await pages.find(id: id))?.state, isA<QuestionPagePending>());
     });
 
-    for (final kind in ["page", "done To-do", "refined To-do"]) {
+    for (final kind in ["submitted page", "refined page", "part-answered page", "done To-do", "refined To-do"]) {
       for (final caller in [_orchestrator, seoCaller]) {
         for (final sesoriFirst in [true, false]) {
           final (first, second) = sesoriFirst ? ("Sesori", "its agent") : ("its agent", "Sesori");
           test("a $kind goes back by ${caller.sessionId} only once $first, then $second, was told", () async {
-            final id = kind == "page"
+            final id = kind.endsWith("page")
                 ? await filePage(
                     questions: [_question(id: "q1", isRequired: true)],
                     forAgentId: seo.id,
@@ -3501,7 +3552,13 @@ void main() {
             notices.sent.clear();
 
             Future<void> act() => switch (kind) {
-              "page" => service.submitPage(
+              "refined page" => sendBack(id: id, note: "Hurry"),
+              "part-answered page" => sendBack(
+                id: id,
+                answers: [_answer(questionId: "q1")],
+                note: "Hurry",
+              ),
+              "submitted page" => service.submitPage(
                 pageId: id,
                 revision: 0,
                 answers: [_answer(questionId: "q1")],
@@ -3513,10 +3570,10 @@ void main() {
               ),
               _ => service.askTodo(todoId: id, question: "Hurry"),
             };
-            Future<Object> change() => kind == "page"
+            Future<Object> change() => kind.endsWith("page")
                 ? updatePage(caller: caller, id: id)
                 : update(caller: caller, id: id, questionRevision: kind == "refined To-do" ? 1 : null);
-            Future<Object?> stored() => kind == "page"
+            Future<Object?> stored() => kind.endsWith("page")
                 ? SesoriQuestionPageDao(database: db).getPage(id: id)
                 : SesoriTodoDao(database: db).getTodo(id: id);
             Future<void> refusedFor(String name) async {
@@ -3556,7 +3613,7 @@ void main() {
 
             // What the user does next is told anew.
             notices.sent.clear();
-            await (kind == "page" ? service.rejectPage(pageId: id, note: "Hurry") : act());
+            await (kind.endsWith("page") ? service.rejectPage(pageId: id, note: "Hurry") : act());
             await pumpEventQueue();
             expect(notices.sent.map((sent) => sent.sessionId), containsAll(["seo", "orchestrator-a"]));
           });
@@ -3733,6 +3790,397 @@ void main() {
       expect(listed.text, contains("- $oldPage: “Launch”, answered; finished by Sesori 2026-"));
       expect(listed.text, contains("”, answered 2026-"));
     });
+
+    Future<QuestionPage> page({required String id}) async => await pages.find(id: id) ?? fail("No page $id");
+
+    Future<SesoriInboxPage> wirePage({required String id}) async => (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: 5,
+    )).pages.singleWhere((page) => page.page.id == id);
+
+    Future<String> twoQuestions({String? forAgentId}) => filePage(
+      questions: [
+        _question(id: "q1", isRequired: true),
+        _question(id: "q2", isRequired: true),
+      ],
+      forAgentId: forAgentId,
+    );
+
+    Future<String> pageWaiter({required String id}) async {
+      final added = await work.addItem(
+        caller: seoCaller,
+        agentId: null,
+        draft: const WorkItemDraft(
+          name: "Launch it",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+      await work.blockItem(
+        caller: seoCaller,
+        agentId: null,
+        itemId: added.item.id,
+        reason: "Needs the user",
+        waitingOn: [WorkLinkRequestQuestionPage(pageId: id)],
+      );
+      return added.item.id;
+    }
+
+    Future<String> shownItem({required String itemId}) async => (await WorkToolGroup(work: work).call(
+      tool: "get_work_item",
+      caller: seoCaller,
+      arguments: {"item_id": itemId},
+    )).text;
+
+    Future<String> listedPages({required String status}) async => (await InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    ).call(tool: "list_question_pages", caller: _orchestrator, arguments: {"status": status})).text;
+
+    test("Refine hands the whole page to its owner, out of every count, and opens no wait on it", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      await service.snooze(kind: SesoriInboxItemKind.page, id: id, until: DateTime.utc(2026, 12, 8, 10));
+      expect(await sendBack(id: id, note: " Ask\nless "), const PageSubmitAccepted());
+      expect(await sendBack(id: id), const PageSubmitWithSesori());
+      await pumpEventQueue();
+
+      final sent = await page(id: id);
+      expect([sent.state, sent.handedOverAt, sent.snoozedUntil], [isA<QuestionPagePending>(), isNotNull, null]);
+      expect((counts.last.questions, counts.last.unread), (0, 0));
+      final itemId = await workItemOf(inboxItemId: id);
+      expect((await itemOf(sessionId: "seo", itemId: itemId)).name, "The user asked to refine “Launch”");
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+      expect(
+        await shownItem(itemId: itemId),
+        allOf(contains("“Ask / less”"), contains(PageAnswerTextBuilder.returnedSteps), isNot(contains("no answer"))),
+      );
+      expect(await listedPages(status: "waiting"), contains("sent back to refine by the user: not waiting for them"));
+      for (final sessionId in ["seo", "orchestrator-a"]) {
+        final notice = notices.sent.lastWhere((sent) => sent.sessionId == sessionId).notice;
+        expect(noticeText(notice), allOf(contains("“Ask / less”"), contains("update_question_page"), contains(itemId)));
+      }
+      final wire = await wirePage(id: id);
+      expect([wire.refineNote, wire.sentParts, wire.replyMode], ["Ask\nless", isEmpty, SesoriInboxPageReplyMode.parts]);
+      expect((await service.inbox(profileId: seo.profileId, settledLimit: 5)).handedOverPages, [wire]);
+
+      // Closing it without a change is a withdrawal with the reason, which ends no wait.
+      final closed = await WorkToolGroup(work: work).call(
+        tool: "complete_work_item",
+        caller: seoCaller,
+        arguments: {"item_id": itemId, "note": "No longer needed"},
+      );
+      expect(closed.text, allOf(contains("still wait on it"), contains(waiter)));
+      expect(
+        (await page(id: id)).state,
+        isA<QuestionPageWithdrawn>().having((state) => state.reason, "reason", "No longer needed"),
+      );
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+    });
+
+    test("part of the answers goes to its owner, and closing the page answers it and what waits on it", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      expect(
+        await sendBack(
+          id: id,
+          answers: [_answer(questionId: "q1")],
+          note: "Rest later",
+        ),
+        const PageSubmitAccepted(),
+      );
+      await pumpEventQueue();
+      final itemId = await workItemOf(inboxItemId: id);
+      expect((await itemOf(sessionId: "seo", itemId: itemId)).name, "The user answered part of “Launch”");
+      for (final text in [
+        await shownItem(itemId: itemId),
+        await listedPages(status: "waiting"),
+        for (final sessionId in ["seo", "orchestrator-a"])
+          noticeText(notices.sent.lastWhere((sent) => sent.sessionId == sessionId).notice),
+      ]) {
+        expect(
+          text,
+          allOf(
+            contains("- q1 “Question q1”: “yes”"),
+            contains("- q2 “Question q2”: no answer"),
+            contains("Rest later"),
+          ),
+        );
+      }
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+
+      await work.completeItems(caller: seoCaller, agentId: null, itemIds: [itemId], note: "q2 is moot");
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemOpen>());
+      final closed = await wirePage(id: id);
+      expect(
+        closed.state,
+        isA<SesoriInboxPageAnswered>()
+            .having((state) => state.answers, "answers", [_answer(questionId: "q1")])
+            .having((state) => state.note, "note", "Rest later"),
+      );
+      expect([closed.handedOverAt, closed.result], [null, "q2 is moot"]);
+    });
+
+    test("every round's answers stay on the page, and none is asked again under its id", () async {
+      final id = await twoQuestions();
+      await sendBack(
+        id: id,
+        answers: [_answer(questionId: "q1")],
+        note: "Hurry",
+      );
+      await pumpEventQueue();
+      await expectLater(
+        updatePage(caller: _orchestrator, id: id, questionId: "q1"),
+        refuses(InboxRefusal.questionAnswered),
+      );
+      await expectLater(
+        updatePage(caller: _orchestrator, id: id, whatChanged: "x" * (InboxService.maxWhatChangedLength + 1)),
+        refuses(InboxRefusal.whatChangedTooLong),
+      );
+      await updatePage(caller: _orchestrator, id: id, whatChanged: "Only q2 is left");
+      final back = await wirePage(id: id);
+      expect([back.handedOverAt, back.result, back.refineNote], [null, "Only q2 is left", null]);
+      expect(back.sentParts?.map((part) => part.question.id), ["q1"]);
+      expect(await listedPages(status: "waiting"), contains("- q1 “Question q1”: “yes”"));
+
+      // Neither an older round's page nor its answers land on this one.
+      expect(await sendBack(id: id), const PageSubmitChanged());
+      expect(
+        await service.submitPage(
+          pageId: id,
+          revision: 1,
+          answers: [_answer(questionId: "q2")],
+          note: null,
+        ),
+        const PageSubmitAccepted(),
+      );
+      expect((await page(id: id)).result, isNull);
+      await pumpEventQueue();
+      await updatePage(caller: _orchestrator, id: id, questionId: "q3");
+      for (final questionId in ["q1", "q2"]) {
+        await expectLater(
+          updatePage(caller: _orchestrator, id: id, questionId: questionId),
+          refuses(InboxRefusal.questionAnswered),
+        );
+      }
+      await sendBack(id: id, revision: 2);
+      await pumpEventQueue();
+      expect((await wirePage(id: id)).sentParts?.map((part) => part.question.id), ["q1", "q2"]);
+      expect(await listedPages(status: "waiting"), contains("Answered before the page came back to them:"));
+      await work.completeItems(
+        caller: _orchestrator,
+        agentId: null,
+        itemIds: [await workItemOf(inboxItemId: id)],
+        note: "Enough",
+      );
+      expect((await page(id: id)).state, isA<QuestionPageAnswered>());
+      expect(await listedPages(status: "settled"), allOf(contains("- q1 “"), contains("- q2 “"), contains("- q3 “")));
+    });
+
+    test("Submit, Reject or a withdrawal overtakes a page that is back with its owner", () async {
+      Future<void> submit(String id) => service.submitPage(
+        pageId: id,
+        revision: 0,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      );
+      for (final (overtake, state, items) in [
+        (submit, isA<QuestionPageAnswered>(), 1),
+        ((String id) => service.rejectPage(pageId: id, note: null), isA<QuestionPageRejected>(), 1),
+        (
+          (String id) => service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Stale"),
+          isA<QuestionPageWithdrawn>(),
+          0,
+        ),
+      ]) {
+        final id = await twoQuestions(forAgentId: seo.id);
+        await sendBack(id: id);
+        final refining = await workItemOf(inboxItemId: id);
+        await overtake(id);
+        expect((await page(id: id)).state, state);
+        expect((await page(id: id)).handedOverAt, items == 0 ? isNull : isNotNull);
+        expect((await itemOf(sessionId: "seo", itemId: refining)).isCompleted, isTrue);
+        expect((await work.openInboxItems()).keys.where((key) => key == id), hasLength(items));
+        expect(await sendBack(id: id), const PageSubmitAlreadySettled());
+      }
+    });
+
+    test("dismissing a page answered in part keeps the answers, tells Sesori and ends the waits on it", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+      await sendBack(
+        id: id,
+        answers: [_answer(questionId: "q1")],
+      );
+      await service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Stale");
+      final closed = await page(id: id);
+      expect([closed.state, closed.handedOverAt, closed.result], [isA<QuestionPageAnswered>(), null, "Stale"]);
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemOpen>());
+      notices.turnEnds = null;
+      turnEnds.complete();
+      await pumpEventQueue();
+      final told = notices.sent.lastWhere((sent) => sent.sessionId == "orchestrator-a").notice;
+      expect(noticeText(told), contains("- q1 “Question q1”: “yes”"));
+    });
+
+    test("dismissing a page that came back after a partial answer answers it, without a notice", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      await sendBack(
+        id: id,
+        answers: [_answer(questionId: "q1")],
+      );
+      await pumpEventQueue();
+      await updatePage(caller: _orchestrator, id: id);
+      await pumpEventQueue();
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+
+      final result = await InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      ).call(tool: "dismiss_question_page", caller: _orchestrator, arguments: {"page_id": id, "reason": "q2 is moot"});
+      expect(result.text, contains("The user sees it as answered, with what they sent."));
+      final closed = await page(id: id);
+      expect([closed.state, closed.result], [isA<QuestionPageAnswered>(), "q2 is moot"]);
+      expect(closed.sentParts.map((part) => part.question.id), ["q1"]);
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemOpen>());
+      expect(await pages.unnotified(profileId: seo.profileId), isEmpty);
+    });
+
+    test("a page that asks for one decision, or moved on while it was sent, is not sent back", () async {
+      final decision = (await pages.add(
+        profileId: seo.profileId,
+        sessionId: "orchestrator-a",
+        title: "Move it?",
+        intro: null,
+        sections: const [],
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+        action: QuestionPageAction.moveAgent(agentId: seo.id, toProfileId: otherAgent.profileId),
+        opening: null,
+      )).page.id;
+      expect(await sendBack(id: decision), const PageSubmitDecisionOnly());
+      expect((await wirePage(id: decision)).replyMode, SesoriInboxPageReplyMode.decision);
+      expect(await sendBack(id: "question-page-missing"), isNull);
+
+      final id = await twoQuestions();
+      expect(await sendBack(id: id, revision: 1), const PageSubmitChanged());
+      expect(
+        await sendBack(
+          id: id,
+          answers: [_answer(questionId: "q9")],
+        ),
+        const PageSubmitInvalid(questionIds: ["q9"]),
+      );
+      // Of two taps at once, one hands it over.
+      expect(
+        await Future.wait([sendBack(id: id), sendBack(id: id)]),
+        unorderedEquals([const PageSubmitAccepted(), const PageSubmitWithSesori()]),
+      );
+      expect(await work.openInboxItems(), hasLength(1));
+    });
+
+    for (final (name, overtake, told) in [
+      (
+        "submitting",
+        (String id) => service.submitPage(
+          pageId: id,
+          revision: 0,
+          answers: [_answer(questionId: "q2")],
+          note: null,
+        ),
+        "- q2 “Question q2”: “yes”",
+      ),
+      ("rejecting", (String id) => service.rejectPage(pageId: id, note: "Not now"), "“Not now”"),
+    ]) {
+      for (final returnConfirmedFirst in [true, false]) {
+        final order = returnConfirmedFirst ? "before" : "after";
+        test("$name a page over its return, confirmed $order that, tells Sesori how it ended", () async {
+          final toldReturn = Completer<PluginSesoriPromptReach>();
+          final toldOutcome = Completer<PluginSesoriPromptReach>();
+          notices.reaches.addAll([toldReturn.future, toldOutcome.future]);
+          final id = await twoQuestions();
+          await sendBack(id: id, note: "Ask less");
+          await pumpEventQueue();
+          await overtake(id);
+          await pumpEventQueue();
+          expect(notices.sent, hasLength(2), reason: "it goes out while the return is unconfirmed");
+          expect(noticeText(notices.sent.last.notice), contains(told));
+
+          Future<List<String>> untold() async => [
+            for (final page in await pages.unnotified(profileId: seo.profileId)) page.page.id,
+          ];
+          final (first, last) = returnConfirmedFirst ? (toldReturn, toldOutcome) : (toldOutcome, toldReturn);
+          first.complete(PluginSesoriPromptReach.read);
+          await pumpEventQueue();
+          expect(await untold(), returnConfirmedFirst ? [id] : isEmpty);
+          last.complete(PluginSesoriPromptReach.read);
+          await pumpEventQueue();
+          expect(await untold(), isEmpty);
+        });
+      }
+    }
+
+    test("a submit over a return Sesori was told of meanwhile is still told", () async {
+      final toldReturn = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(toldReturn.future);
+      final id = await twoQuestions();
+      await sendBack(id: id, note: "Ask less");
+      await pumpEventQueue();
+      final busy = Completer<void>();
+      notices.turnEnds = busy.future;
+      await service.submitPage(
+        pageId: id,
+        revision: 0,
+        answers: [_answer(questionId: "q2")],
+        note: null,
+      );
+      toldReturn.complete(PluginSesoriPromptReach.read);
+      await pumpEventQueue();
+      busy.complete();
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
+      expect(noticeText(notices.sent.last.notice), contains("- q2 “Question q2”: “yes”"));
+      expect(await pages.unnotified(profileId: seo.profileId), isEmpty);
+    });
+
+    test("withdrawing what the user sent back to refine names their message", () async {
+      final group = InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      );
+      final pageId = await twoQuestions();
+      await sendBack(id: pageId, note: "Ask\nless");
+      final todoId = await sign();
+      await service.askTodo(todoId: todoId, question: "Ask\nless");
+      for (final (tool, id) in [
+        ("dismiss_question_page", {"page_id": pageId}),
+        ("withdraw_todo", {"todo_id": todoId}),
+      ]) {
+        final result = await group.call(tool: tool, caller: _orchestrator, arguments: {...id, "reason": "Stale"});
+        expect(result.text, contains("The user had sent it back to refine: “Ask / less”."), reason: tool);
+      }
+    });
+
+    test("a page sent back whose notice was lost is told at the next start", () async {
+      notices.reaches.add(Completer<PluginSesoriPromptReach>().future);
+      final id = await twoQuestions();
+      await sendBack(id: id, note: "Ask less");
+      await pumpEventQueue();
+      expect((await pages.unnotified(profileId: seo.profileId)).map((page) => page.page.id), [id]);
+      expect(await pages.profileIdsWithUnnotified(), {seo.profileId});
+    });
   });
 
   group("read and snooze state", () {
@@ -3797,6 +4245,7 @@ void main() {
       final updated = await service.updatePage(
         caller: _orchestrator,
         pageId: pageId,
+        whatChanged: null,
         draft: PageDraft(
           title: "Launch, revised",
           intro: null,

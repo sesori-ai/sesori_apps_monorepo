@@ -667,12 +667,14 @@ InboxLoaded _loaded({
   required InboxState previous,
   required Set<InboxSettledSection>? storedSections,
 }) {
-  final waitingPages = [
-    for (final page in inbox.pages)
-      if (page.state is SesoriInboxPagePending) page,
-  ];
   final handedOverPages = inbox.handedOverPages ?? const <SesoriInboxPage>[];
   final handedOverTodos = inbox.handedOverTodos ?? const <SesoriInboxTodo>[];
+  // A page sent back is still pending, but no longer the user's.
+  final handedOverPageIds = {for (final page in handedOverPages) page.page.id};
+  final waitingPages = [
+    for (final page in inbox.pages)
+      if (page.state is SesoriInboxPagePending && !handedOverPageIds.contains(page.page.id)) page,
+  ];
   // A To-do sent back to refine is still open, but no longer the user's.
   final handedOverTodoIds = {for (final todo in handedOverTodos) todo.id};
   final openTodos = [

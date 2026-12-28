@@ -31,6 +31,9 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: null,
 );
 

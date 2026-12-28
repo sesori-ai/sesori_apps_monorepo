@@ -1124,6 +1124,14 @@ PageSubmitResult _$PageSubmitResultFromJson(
           return PageSubmitSecretTooLong.fromJson(
             json
           );
+                case 'withSesori':
+          return PageSubmitWithSesori.fromJson(
+            json
+          );
+                case 'decisionOnly':
+          return PageSubmitDecisionOnly.fromJson(
+            json
+          );
         
           default:
             return PageSubmitUnknown.fromJson(
@@ -1406,6 +1414,76 @@ bool operator ==(Object other) {
 int get hashCode {
     return Object.hash(runtimeType,maxBytes);
 }
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSubmitWithSesori implements PageSubmitResult {
+  const PageSubmitWithSesori({ String? $type}): $type = $type ?? 'withSesori';
+  factory PageSubmitWithSesori.fromJson(Map<String, dynamic> json) => _$PageSubmitWithSesoriFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSubmitWithSesoriToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitWithSesori);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSubmitDecisionOnly implements PageSubmitResult {
+  const PageSubmitDecisionOnly({ String? $type}): $type = $type ?? 'decisionOnly';
+  factory PageSubmitDecisionOnly.fromJson(Map<String, dynamic> json) => _$PageSubmitDecisionOnlyFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSubmitDecisionOnlyToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitDecisionOnly);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
 
 
 

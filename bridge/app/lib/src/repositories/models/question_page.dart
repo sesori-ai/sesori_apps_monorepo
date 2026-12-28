@@ -1,6 +1,20 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PageAnswer, PageSection, PendingPage, SesoriInboxPriority, SesoriOpeningPage;
+    show
+        PageAnswer,
+        PageMultipleChoice,
+        PageOption,
+        PageQuestion,
+        PageQuestionKind,
+        PageQuestionKindUnknown,
+        PageSecretInput,
+        PageSection,
+        PageSingleChoice,
+        PageTextInput,
+        PendingPage,
+        SesoriInboxPriority,
+        SesoriInboxSentPart,
+        SesoriOpeningPage;
 
 part "question_page.freezed.dart";
 part "question_page.g.dart";
@@ -51,9 +65,90 @@ final class const QuestionPage({
   /// before that and once settled.
   required final DateTime? handedOverAt,
 
-  /// What its owner did about the user's answer; null until settled so.
+  /// What its owner did about the user's answer; null until settled so. On a
+  /// page that came back to the user, what changed.
   required final String? result,
-});
+
+  /// What the user answered without ending the page, one per question, oldest
+  /// first. The parts about questions still on [page] are the latest round's:
+  /// a page never comes back with a question they answered.
+  required final List<SesoriInboxSentPart> sentParts,
+
+  /// The user's message about the whole page, while it is back with its owner.
+  required final String? refineNote,
+}) {
+  List<PageQuestion> get questions => [for (final section in page.sections) ...section.questions];
+
+  /// The answers in [sentParts] to questions still on [page].
+  List<PageAnswer> get sentNow {
+    final onPage = {for (final question in questions) question.id};
+    return [
+      for (final part in sentParts)
+        if (onPage.contains(part.question.id)) part.answer,
+    ];
+  }
+
+  /// The [sentParts] of the rounds before this one.
+  List<SesoriInboxSentPart> get sentEarlier {
+    final onPage = {for (final question in questions) question.id};
+    return [
+      for (final part in sentParts)
+        if (!onPage.contains(part.question.id)) part,
+    ];
+  }
+
+  /// Everything the user answered so far, also with the submit that settled
+  /// the page.
+  List<SesoriInboxSentPart> get allSentParts => switch (state) {
+    QuestionPageAnswered(:final answers) => sentPartsWith(answers: answers.answers),
+    QuestionPagePending() || QuestionPageWithdrawn() || QuestionPageRejected() => sentParts,
+  };
+
+  /// [sentParts] with [answers] to the questions on [page], each in place of
+  /// an earlier answer to the same question.
+  List<SesoriInboxSentPart> sentPartsWith({required List<PageAnswer> answers}) {
+    final given = {
+      for (final answer in answers)
+        if (answer.value != null || answer.note != null) answer.questionId: answer,
+    };
+    return {
+      for (final part in sentParts) part.question.id: part,
+      for (final question in questions)
+        if (given[question.id] case final answer?)
+          question.id: SesoriInboxSentPart(
+            question: _withoutImages(question: question),
+            answer: answer,
+          ),
+    }.values.toList();
+  }
+
+  static PageQuestion _withoutImages({required PageQuestion question}) {
+    List<PageOption> plain({required List<PageOption> options}) => [
+      for (final option in options)
+        PageOption(
+          id: option.id,
+          label: option.label,
+          description: option.description,
+          image: null,
+          recommended: option.recommended,
+        ),
+    ];
+    return PageQuestion(
+      id: question.id,
+      title: question.title,
+      body: question.body,
+      images: const [],
+      kind: switch (question.kind) {
+        PageSingleChoice(:final options) => PageQuestionKind.single(options: plain(options: options)),
+        PageMultipleChoice(:final options) => PageQuestionKind.multiple(options: plain(options: options)),
+        final PageTextInput kind => kind,
+        final PageSecretInput kind => kind,
+        final PageQuestionKindUnknown kind => kind,
+      },
+      isRequired: question.isRequired,
+    );
+  }
+}
 
 /// What the bridge does once the user decides a page it filed, stored as
 /// JSON. Its page asks one question, answered with a

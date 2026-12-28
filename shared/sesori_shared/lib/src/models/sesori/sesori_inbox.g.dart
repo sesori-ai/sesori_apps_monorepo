@@ -80,6 +80,23 @@ Map<String, dynamic> _$SesoriInboxSettledTodosToJson(
   'older': ?instance.older,
 };
 
+_SesoriInboxSentPart _$SesoriInboxSentPartFromJson(Map json) =>
+    _SesoriInboxSentPart(
+      question: PageQuestion.fromJson(
+        Map<String, dynamic>.from(json['question'] as Map),
+      ),
+      answer: PageAnswer.fromJson(
+        Map<String, dynamic>.from(json['answer'] as Map),
+      ),
+    );
+
+Map<String, dynamic> _$SesoriInboxSentPartToJson(
+  _SesoriInboxSentPart instance,
+) => <String, dynamic>{
+  'question': instance.question.toJson(),
+  'answer': instance.answer.toJson(),
+};
+
 _SesoriInboxAgentTag _$SesoriInboxAgentTagFromJson(Map json) =>
     _SesoriInboxAgentTag(
       id: json['id'] as String,
@@ -119,6 +136,18 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   ),
   handedOverAt: (json['handedOverAt'] as num?)?.toInt(),
   result: json['result'] as String?,
+  sentParts: (json['sentParts'] as List<dynamic>?)
+      ?.map(
+        (e) =>
+            SesoriInboxSentPart.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  refineNote: json['refineNote'] as String?,
+  replyMode: $enumDecodeNullable(
+    _$SesoriInboxPageReplyModeEnumMap,
+    json['replyMode'],
+    unknownValue: SesoriInboxPageReplyMode.unknown,
+  ),
 );
 
 Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
@@ -137,6 +166,9 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'opening': ?_$SesoriOpeningPageEnumMap[instance.opening],
       'handedOverAt': ?instance.handedOverAt,
       'result': ?instance.result,
+      'sentParts': ?instance.sentParts?.map((e) => e.toJson()).toList(),
+      'refineNote': ?instance.refineNote,
+      'replyMode': ?_$SesoriInboxPageReplyModeEnumMap[instance.replyMode],
     };
 
 const _$SesoriInboxPriorityEnumMap = {
@@ -151,6 +183,12 @@ const _$SesoriOpeningPageEnumMap = {
   SesoriOpeningPage.pastSessions: 'pastSessions',
   SesoriOpeningPage.offer: 'offer',
   SesoriOpeningPage.unknown: 'unknown',
+};
+
+const _$SesoriInboxPageReplyModeEnumMap = {
+  SesoriInboxPageReplyMode.parts: 'parts',
+  SesoriInboxPageReplyMode.decision: 'decision',
+  SesoriInboxPageReplyMode.unknown: 'unknown',
 };
 
 SesoriInboxPageUnknown _$SesoriInboxPageUnknownFromJson(Map json) =>
@@ -606,6 +644,25 @@ _SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
 
 Map<String, dynamic> _$SubmitInboxPageRequestToJson(
   _SubmitInboxPageRequest instance,
+) => <String, dynamic>{
+  'pageId': instance.pageId,
+  'revision': instance.revision,
+  'answers': instance.answers.map((e) => e.toJson()).toList(),
+  'note': ?instance.note,
+};
+
+_ReturnInboxPageRequest _$ReturnInboxPageRequestFromJson(Map json) =>
+    _ReturnInboxPageRequest(
+      pageId: json['pageId'] as String,
+      revision: (json['revision'] as num).toInt(),
+      answers: (json['answers'] as List<dynamic>)
+          .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      note: json['note'] as String?,
+    );
+
+Map<String, dynamic> _$ReturnInboxPageRequestToJson(
+  _ReturnInboxPageRequest instance,
 ) => <String, dynamic>{
   'pageId': instance.pageId,
   'revision': instance.revision,

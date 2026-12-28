@@ -1276,6 +1276,9 @@ SesoriInboxPage _inboxPage({
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: opening,
 );
 

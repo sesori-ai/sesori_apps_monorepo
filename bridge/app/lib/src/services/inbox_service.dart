@@ -50,14 +50,21 @@ enum InboxRefusal() {
   /// The page changed while the added questions were checked against it.
   pageChanged,
 
+  /// A replacement asks a question again that the user already answered on
+  /// that page.
+  questionAnswered,
+
+  /// The line on what changed on a page is too long.
+  whatChangedTooLong,
+
   /// A page was filed, or replaced, without a single question.
   noQuestions,
   titleTooLong,
   detailsTooLong,
   reasonTooLong,
 
-  /// The user's note on a rejected page, or on a To-do they marked done or
-  /// rejected, is too long.
+  /// The user's note on a page they rejected or sent back, or on a To-do they
+  /// marked done or rejected, is too long.
   noteTooLong,
 
   /// The caller's profile has no To-do of that id.
@@ -158,8 +165,14 @@ final class const InboxApprovalAnswered({
 });
 
 /// An item a delivery tells the session [sessionId] about: an answered page or
-/// settled To-do, or with [questionRevision] that refine request on a To-do.
-typedef _ToldItem = ({String sessionId, String itemId, int? questionRevision});
+/// settled To-do, a page the user sent back when [pending], which may settle
+/// before that is told, or with [questionRevision] that refine request on a
+/// To-do.
+typedef _ToldItem = ({String sessionId, String itemId, bool pending, int? questionRevision});
+
+/// A page the user acted on, the work item about it on its owner's list, if
+/// any, and the members whose lists that changed.
+typedef _HandedOverPage = ({QuestionPage page, WorkItem? workItem, List<SesoriAgent> toTell});
 
 /// An item to push: newly filed, or back from a snooze.
 final class const InboxItemPush({
@@ -213,7 +226,10 @@ class InboxService({
   static const String issueReportPushTitle = "An agent bug report for Sesori is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
+
+  /// The longest note the user can send with a page they reject or send back.
   static const int maxRejectNoteLength = 4000;
+  static const int maxWhatChangedLength = 500;
   static const int maxTodoSummaryLength = PageDraftService.maxTitleLength;
   static const int maxTodoReplyLength = 500;
   static const int maxTodoQuestionLength = 4000;
@@ -373,7 +389,8 @@ class InboxService({
 
   /// Records that the decided action page [pageId] is being acted on, so
   /// Sesori hears of it once: false when it was claimed before.
-  Future<bool> claimDecision({required String pageId}) async => await _pages.markNotified(ids: [pageId]) == 1;
+  Future<bool> claimDecision({required String pageId}) async =>
+      await _pages.markNotified(ids: [pageId], pending: false) == 1;
 
   /// The calling orchestrator's waiting pages that mention [query], or all of
   /// them when it is null, oldest first.
@@ -445,17 +462,23 @@ class InboxService({
     throw InboxRefusedException(reason: refusal);
   }
 
-  /// Replaces the content of the page [pageId] with [draft], even once the
-  /// user opened it, and marks it updated. The user's app keeps its draft
-  /// answers to the questions whose ids survive. A page handed to its owner
-  /// goes back to the user, which completes the work item about it and is
-  /// announced like a new page. Sesori changes its profile's waiting and
-  /// handed-over pages; an agent only one filed for it, while handed over.
+  /// Replaces the content of the page [pageId] with [draft], even once the user
+  /// opened it, and marks it updated, with [whatChanged] for the user to read.
+  /// The user's app keeps its draft answers to the questions whose ids survive.
+  /// A page handed to its owner goes back to the user, which completes the work
+  /// item about it and is announced like a new page; what they answered stays
+  /// on it, and [draft] can't ask that again under the same id. Sesori changes
+  /// its profile's waiting and handed-over pages; an agent only one filed for
+  /// it, while handed over.
   Future<InboxPageWriteResult> updatePage({
     required SesoriToolCaller caller,
     required String pageId,
     required PageDraft draft,
+    required String? whatChanged,
   }) async {
+    if (whatChanged != null && whatChanged.length > maxWhatChangedLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.whatChangedTooLong);
+    }
     final editor = await _caller(caller: caller);
     final page = await _pages.find(id: pageId);
     _requireChangeable(
@@ -494,11 +517,18 @@ class InboxService({
               sesoriTold: untold.every((page) => page.page.id != pageId),
             );
           }
+          final answeredIds = {
+            for (final part in current?.allSentParts ?? const <SesoriInboxSentPart>[]) part.question.id,
+          };
+          if (composed.sections.any((section) => section.questions.any((asked) => answeredIds.contains(asked.id)))) {
+            throw const InboxRefusedException(reason: InboxRefusal.questionAnswered);
+          }
           final replacement = await _pages.replace(
             id: pageId,
             title: draft.title,
             intro: draft.intro,
             sections: composed.sections,
+            whatChanged: whatChanged,
             onlyHandedOver: editor.role == SesoriAgentRole.agent,
           );
           return (
@@ -541,20 +571,30 @@ class InboxService({
   }
 
   /// Withdraws the calling orchestrator's page [pageId] for [reason], before
-  /// the user answers it, with the work items still waiting on it, since a
-  /// withdrawal ends no wait. Refused once the page settled.
+  /// the user settles it, with the work items still waiting on it, since a
+  /// withdrawal ends no wait. One the user answered in part ends as answered
+  /// instead, which ends them. Refused once the page settled.
   Future<({QuestionPage page, List<WorkWaiter> waiters})> withdrawPage({
     required SesoriToolCaller caller,
     required String pageId,
     required String reason,
   }) async {
     if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
-    await _ownPendingPage(caller: caller, pageId: pageId);
-    final withdrawn =
-        await _pages.withdraw(id: pageId, reason: reason) ??
-        (throw const InboxRefusedException(reason: InboxRefusal.pageSettled));
+    final editor = await _caller(caller: caller);
+    final (withdrawn, toTell) = await _agents.transaction(
+      action: () async {
+        await _ownPendingPage(caller: caller, pageId: pageId);
+        return (
+          await _pages.withdraw(id: pageId, reason: reason) ??
+              (throw const InboxRefusedException(reason: InboxRefusal.pageSettled)),
+          await _work.completeInboxItem(inboxItemId: pageId, note: reason, editor: editor),
+        );
+      },
+    );
     Log.i("Sesori withdrew question page $pageId");
+    _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
+    await _resolvePageLinks(page: withdrawn);
     return (
       page: withdrawn,
       waiters: await _work.waitersOf(
@@ -945,10 +985,10 @@ class InboxService({
 
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
   /// recently settled ones of each kind, and all it handed over.
-  // COMPATIBILITY 2026-12-28 (v2.0.2): the waiting To-dos include those sent
-  // back to refine, which an app without `handedOverTodos` shows as refining;
-  // later apps take them out by id. Retire once every supported app reads
-  // `handedOverTodos`.
+  // COMPATIBILITY 2026-12-28 (v2.0.2): the waiting pages and To-dos include
+  // those the user sent back, which an app without `handedOverPages` and
+  // `handedOverTodos` shows as waiting pages and refining To-dos; later apps
+  // take them out by id. Retire once every supported app reads both.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
     final (pending, answered, open, settled, pageCount, todoCount, members, unreadPages, unreadTodos) = await (
       _pages.pending(profileId: profileId, query: null),
@@ -1131,6 +1171,55 @@ class InboxService({
   }) async {
     final page = await _pages.find(id: pageId);
     if (page == null) return null;
+    return await _sendPage(
+      page: page,
+      revision: revision,
+      answers: answers,
+      store: ({required kept}) => _pages.answer(id: pageId, revision: revision, answers: kept, note: note),
+    );
+  }
+
+  /// The user sent page [pageId], as they saw it at [revision], back without
+  /// ending it: to refine, with no [answers], or with some of its answers.
+  /// [note] is their message about the page, at most [maxRejectNoteLength]
+  /// characters once trimmed; a blank one counts as none. Its owner has to
+  /// change it, which gives it back, or close it; nothing waiting on it is
+  /// released before that. Refused for a page that is back with its owner
+  /// already, and for one the bridge acts on. Null when there is no such page.
+  Future<PageSubmitResult?> returnPage({
+    required String pageId,
+    required int revision,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) async {
+    final checkedNote = _checkedPageNote(note: note);
+    final page = await _pages.find(id: pageId);
+    if (page == null) return null;
+    if (page.action != null) return const PageSubmitDecisionOnly();
+    if (_handedBack(page: page)) return const PageSubmitWithSesori();
+    return await _sendPage(
+      page: page,
+      revision: revision,
+      answers: answers,
+      store: ({required kept}) => _pages.storeSent(id: pageId, revision: revision, answers: kept, note: checkedNote),
+    );
+  }
+
+  /// Whether the user sent [page] back and its owner has not changed or closed
+  /// it yet.
+  static bool _handedBack({required QuestionPage page}) =>
+      page.state is QuestionPagePending && page.handedOverAt != null;
+
+  /// Checks [answers] against [page], still waiting at [revision], moves its
+  /// secrets to the store and has [store] keep the rest, then hands the page
+  /// to its owner and tells who has to hear of it.
+  Future<PageSubmitResult> _sendPage({
+    required QuestionPage page,
+    required int revision,
+    required List<PageAnswer> answers,
+    required Future<QuestionPage?> Function({required List<PageAnswer> kept}) store,
+  }) async {
+    final pageId = page.page.id;
     if (page.state is! QuestionPagePending) return const PageSubmitAlreadySettled();
     if (page.revision != revision) return const PageSubmitChanged();
     final invalid = _validator.invalidQuestionIds(
@@ -1153,13 +1242,11 @@ class InboxService({
         SecretStoreRefusedException() => const PageSubmitSecretNotKept(),
       };
     }
-    // Settles only at the revision validated above, so a concurrent update
+    // Stores only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final ({QuestionPage page, WorkItem? workItem})? answered;
+    final _HandedOverPage? answered;
     try {
-      answered = await _handOverPage(
-        settle: () => _pages.answer(id: pageId, revision: revision, answers: kept, note: note),
-      );
+      answered = await _handOverPage(store: () => store(kept: kept));
     } on Object {
       await _secrets.discard(answers: kept);
       rethrow;
@@ -1167,15 +1254,22 @@ class InboxService({
     if (answered == null) {
       await _secrets.discard(answers: kept);
       return switch (await _pages.find(id: pageId)) {
+        final current? when _handedBack(page: current) => const PageSubmitWithSesori(),
         QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
         _ => const PageSubmitAlreadySettled(),
       };
     }
-    Log.i("Question page $pageId was answered");
-    await _emitCounts(profileId: answered.page.profileId);
-    await _pageResolved(page: answered.page, workItem: answered.workItem);
-    _settled(page: answered.page);
+    Log.i("Question page $pageId was ${_handedBack(page: answered.page) ? "sent back" : "answered"}");
+    await _pageHandedOver(handedOver: answered);
     return const PageSubmitAccepted();
+  }
+
+  /// [note] trimmed, or null when blank. Refused when too long.
+  static String? _checkedPageNote({required String? note}) {
+    final trimmed = note?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    if (trimmed.length > maxRejectNoteLength) throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
+    return trimmed;
   }
 
   /// The user rejected the whole page [pageId], with an optional [note] of at
@@ -1183,20 +1277,14 @@ class InboxService({
   /// as none. No answers are applied, and Sesori is told. Null when there is
   /// no such page.
   Future<PageSubmitResult?> rejectPage({required String pageId, required String? note}) async {
-    final trimmed = note?.trim();
-    final checkedNote = trimmed == null || trimmed.isEmpty ? null : trimmed;
-    if (checkedNote != null && checkedNote.length > maxRejectNoteLength) {
-      throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
-    }
+    final checkedNote = _checkedPageNote(note: note);
     if (await _pages.find(id: pageId) == null) return null;
     final rejected = await _handOverPage(
-      settle: () => _pages.reject(id: pageId, note: checkedNote),
+      store: () => _pages.reject(id: pageId, note: checkedNote),
     );
     if (rejected == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was rejected");
-    await _emitCounts(profileId: rejected.page.profileId);
-    await _pageResolved(page: rejected.page, workItem: rejected.workItem);
-    _settled(page: rejected.page);
+    await _pageHandedOver(handedOver: rejected);
     return const PageSubmitAccepted();
   }
 
@@ -1297,21 +1385,37 @@ class InboxService({
     }
   }
 
-  /// Runs [settle], which stores what the user decided on a page, and hands
-  /// the page it returns to its owner as a work item, both or neither. The
-  /// bridge itself runs an action page's action, so nobody owns one.
-  Future<({QuestionPage page, WorkItem? workItem})?> _handOverPage({
-    required Future<QuestionPage?> Function() settle,
-  }) => _agents.transaction(
+  /// Runs [store], which stores what the user sent on a page, and hands the
+  /// page it returns to its owner as a work item, both or neither. The bridge
+  /// itself runs an action page's action, so nobody owns one.
+  Future<_HandedOverPage?> _handOverPage({required Future<QuestionPage?> Function() store}) => _agents.transaction(
     action: () async {
-      final page = await settle();
+      final stored = await store();
+      if (stored == null) return null;
+      if (stored.action != null) return (page: stored, workItem: null, toTell: const <SesoriAgent>[]);
+      final id = stored.page.id;
+      // An app without the handed-over list still settles a page sent back,
+      // which overtakes that request.
+      final toTell = await _work.completeInboxItem(
+        inboxItemId: id,
+        note: "The user settled it instead.",
+        editor: null,
+      );
+      final page = await _pages.handOver(id: id);
       if (page == null) return null;
-      if (page.action != null) return (page: page, workItem: null);
-      await _pages.handOver(id: page.page.id);
-      await _relays.forget(id: page.page.id);
-      return (page: page, workItem: await _addPageItem(page: page));
+      await _relays.forget(id: id);
+      return (page: page, workItem: await _addPageItem(page: page), toTell: toTell);
     },
   );
+
+  /// Tells everyone concerned that the user acted on a page, once stored.
+  Future<void> _pageHandedOver({required _HandedOverPage handedOver}) async {
+    final (:page, :workItem, :toTell) = handedOver;
+    _work.tell(members: toTell);
+    await _emitCounts(profileId: page.profileId);
+    await _pageResolved(page: page, workItem: workItem);
+    _settled(page: page);
+  }
 
   /// Whether what the user did with a To-do of [kind] needs its owner to act:
   /// the bridge itself carries out the rest.
@@ -1320,12 +1424,13 @@ class InboxService({
     TodoIssueReport() || TodoNotification() || TodoApproval() => false,
   };
 
-  /// Null when nobody can own [page] yet, or it is not settled by the user.
+  /// Null when nobody can own [page], which is handed over, yet.
   Future<WorkItem?> _addPageItem({required QuestionPage page}) async {
     final outcome = switch (page.state) {
       QuestionPageAnswered() => "The user answered",
       QuestionPageRejected() => "The user rejected",
-      QuestionPagePending() || QuestionPageWithdrawn() => null,
+      QuestionPagePending() => page.sentNow.isEmpty ? "The user asked to refine" : "The user answered part of",
+      QuestionPageWithdrawn() => null,
     };
     if (outcome == null) return null;
     return await _work.addInboxItem(
@@ -1428,7 +1533,12 @@ class InboxService({
           final todo = unnotified.where((candidate) => candidate.id == todoId).firstOrNull;
           final question = todo?.question;
           if (todo == null || question is! TodoQuestionOpen) return null;
-          final key = (sessionId: orchestrator.sessionId, itemId: todoId, questionRevision: question.revision);
+          final key = (
+            sessionId: orchestrator.sessionId,
+            itemId: todoId,
+            pending: false,
+            questionRevision: question.revision,
+          );
           if (!_telling.add(key)) return null;
           told = (question: question, key: key);
           final agentId = todo.forAgentId;
@@ -1467,7 +1577,10 @@ class InboxService({
       }
       var pages = const <QuestionPage>[];
       var todos = const <Todo>[];
-      _ToldItem keyOf(String itemId) => (sessionId: orchestrator.sessionId, itemId: itemId, questionRevision: null);
+      _ToldItem keyOf({required String itemId, required bool pending}) =>
+          (sessionId: orchestrator.sessionId, itemId: itemId, pending: pending, questionRevision: null);
+      _ToldItem pageKey(QuestionPage page) => keyOf(itemId: page.page.id, pending: page.state is QuestionPagePending);
+      _ToldItem todoKey(Todo todo) => keyOf(itemId: todo.id, pending: false);
       final outcome = await _notices.deliver(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.derived,
@@ -1483,13 +1596,13 @@ class InboxService({
           // Whoever runs an action page's action tells Sesori how it went.
           pages = [
             for (final page in unnotifiedPages)
-              if (page.action == null && !_telling.contains(keyOf(page.page.id))) page,
+              if (page.action == null && !_telling.contains(pageKey(page))) page,
           ];
           todos = [
             for (final todo in unnotifiedTodos)
-              if (!_telling.contains(keyOf(todo.id))) todo,
+              if (!_telling.contains(todoKey(todo))) todo,
           ];
-          told = {for (final page in pages) keyOf(page.page.id), for (final todo in todos) keyOf(todo.id)};
+          told = {...pages.map(pageKey), ...todos.map(todoKey)};
           _telling.addAll(told);
           if (pages.isEmpty && todos.isEmpty) return null;
           return _answerNotices.answered(
@@ -1505,7 +1618,15 @@ class InboxService({
           );
         },
         onSent: () async {
-          await _pages.markNotified(ids: [for (final page in pages) page.page.id]);
+          for (final pending in [true, false]) {
+            await _pages.markNotified(
+              ids: [
+                for (final page in pages)
+                  if ((page.state is QuestionPagePending) == pending) page.page.id,
+              ],
+              pending: pending,
+            );
+          }
           await _todos.markNotified(ids: [for (final todo in todos) todo.id]);
         },
       );
@@ -1589,7 +1710,7 @@ class InboxService({
   }
 
   /// Ends the work-item waits on [page] once the user answered or rejected
-  /// it. A withdrawal ends no wait. Repeats change nothing. Only the outcome
+  /// it. A withdrawal, a refine request or a part of the answers ends no wait. Repeats change nothing. Only the outcome
   /// goes on the waits: a waiter may have moved to another profile, so the
   /// user's note reaches the agent only through the profile-checked relay.
   Future<void> _resolvePageLinks({required QuestionPage page}) async {

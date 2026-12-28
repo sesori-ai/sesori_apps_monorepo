@@ -486,6 +486,7 @@ sealed class UpdateQuestionPageArguments with _$UpdateQuestionPageArguments {
     required String title,
     required String? intro,
     required List<PageSectionArgument> sections,
+    @JsonKey(name: "what_changed") required String? whatChanged,
   }) = _UpdateQuestionPageArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateQuestionPageArgumentsFromJson(json);

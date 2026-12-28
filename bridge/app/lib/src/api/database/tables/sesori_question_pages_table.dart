@@ -87,8 +87,17 @@ class SesoriQuestionPagesTable() extends Table {
   IntColumn get handedOverAt => integer().nullable()();
 
   /// The line on what was done about the user's answer, which completing its
-  /// work item stores; null until then, and for one settled before v64.
+  /// work item stores; null until then, and for one settled before v64. On a
+  /// page that came back to the user, the line on what changed.
   TextColumn get result => text().nullable()();
+
+  /// Each question the user answered in a round that did not end the page,
+  /// with its answer and without images, as a JSON list; null for none.
+  TextColumn get sentParts => text().nullable()();
+
+  /// The message the user sent the page back with; null for none, and again
+  /// once the page came back.
+  TextColumn get refineNote => text().nullable()();
 
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.

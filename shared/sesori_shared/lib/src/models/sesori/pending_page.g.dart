@@ -333,6 +333,20 @@ Map<String, dynamic> _$PageSubmitSecretTooLongToJson(
   PageSubmitSecretTooLong instance,
 ) => <String, dynamic>{'maxBytes': instance.maxBytes, 'type': instance.$type};
 
+PageSubmitWithSesori _$PageSubmitWithSesoriFromJson(Map json) =>
+    PageSubmitWithSesori($type: json['type'] as String?);
+
+Map<String, dynamic> _$PageSubmitWithSesoriToJson(
+  PageSubmitWithSesori instance,
+) => <String, dynamic>{'type': instance.$type};
+
+PageSubmitDecisionOnly _$PageSubmitDecisionOnlyFromJson(Map json) =>
+    PageSubmitDecisionOnly($type: json['type'] as String?);
+
+Map<String, dynamic> _$PageSubmitDecisionOnlyToJson(
+  PageSubmitDecisionOnly instance,
+) => <String, dynamic>{'type': instance.$type};
+
 _PageLookupRequest _$PageLookupRequestFromJson(Map json) => _PageLookupRequest(
   sessionId: json['sessionId'] as String,
   requestId: json['requestId'] as String,

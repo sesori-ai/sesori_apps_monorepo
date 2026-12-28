@@ -56,6 +56,9 @@ SesoriInboxPage _page({
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: opening,
 );
 

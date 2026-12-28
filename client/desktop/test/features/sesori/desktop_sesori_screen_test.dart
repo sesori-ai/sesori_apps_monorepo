@@ -2143,6 +2143,9 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: null,
 );
 

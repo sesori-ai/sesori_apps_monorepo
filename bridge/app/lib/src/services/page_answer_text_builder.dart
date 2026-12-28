@@ -1,5 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/models/question_page.dart";
+
 /// How the notices that carry what the user answered write that text: the
 /// answer lines of a question page, and user and agent text quoted on one
 /// line so it can't pass for a line of the notice or break its frame.
@@ -12,6 +14,14 @@ class const PageAnswerTextBuilder() {
       "with no answer and no note is still open: don't act on your recommendation. A note is a reply to act on, not "
       "a reason to ask the same options again; when it contradicts the pick, clarify first.";
 
+  /// How the owner of an inbox page settles it while the user expects it back,
+  /// after a refine request or some of its answers.
+  static const String returnedSteps =
+      "Change it with update_question_page: list only what is still to ask. A question that did not change keeps its "
+      "id; one they answered can't come back under its old id. Say in what_changed, in one line, what is different. "
+      "That gives the page back to the user and completes the work item about it. If nothing is left to ask, "
+      "complete that work item instead with a one-line note on why, which closes the page.";
+
   // ponytail: question text and option descriptions are cut at 300 characters each, and all of them together get
   // 4,000 characters per page; the full page is in the inbox.
   static const int _contextLimit = 300;
@@ -22,22 +32,64 @@ class const PageAnswerTextBuilder() {
   /// act on them. Each element is one line. Every answer and note is kept;
   /// the optional “Asked” and “means” lines stop once [_contextBudget] runs
   /// out.
-  List<String> answerLines({required PendingPage page, required List<PageAnswer> answers, required String? note}) {
+  List<String> answerLines({required PendingPage page, required List<PageAnswer> answers, required String? note}) =>
+      _lines(
+        questions: [for (final section in page.sections) ...section.questions],
+        answers: answers,
+        note: note,
+      );
+
+  /// All the user sent on the inbox page [page]: as [answerLines] in its
+  /// latest round, or only their message when they answered nothing, then
+  /// [earlierLines].
+  List<String> sentLines({required QuestionPage page}) {
+    final (answers, note) = switch (page.state) {
+      QuestionPageAnswered(:final answers) => (answers.answers, answers.note),
+      QuestionPageRejected(:final note) => (null, note),
+      QuestionPagePending() || QuestionPageWithdrawn() => (page.sentNow.isEmpty ? null : page.sentNow, page.refineNote),
+    };
+    return [
+      if (answers != null)
+        ...answerLines(page: page.page, answers: answers, note: note)
+      else if (note != null)
+        "Their note: ${userText(text: note)}",
+      ...earlierLines(page: page),
+    ];
+  }
+
+  /// What the user answered before the inbox page [page] last came back to
+  /// them, or nothing.
+  List<String> earlierLines({required QuestionPage page}) {
+    final earlier = page.sentEarlier;
+    if (earlier.isEmpty) return const [];
+    return [
+      "Answered before the page came back to them:",
+      ..._lines(
+        questions: [for (final part in earlier) part.question],
+        answers: [for (final part in earlier) part.answer],
+        note: null,
+      ),
+    ];
+  }
+
+  List<String> _lines({
+    required List<PageQuestion> questions,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) {
     final byQuestion = {for (final answer in answers) answer.questionId: answer};
     var budget = _contextBudget;
     final lines = <String>[];
-    for (final section in page.sections) {
-      for (final question in section.questions) {
-        final answer = byQuestion[question.id];
-        lines.add(_answerLine(question: question, answer: answer));
-        for (final line in _contextLines(question: question, answer: answer)) {
-          if (line.length > budget) {
-            budget = 0;
-            break;
-          }
-          budget -= line.length;
-          lines.add(line);
+    for (final question in questions) {
+      final answer = byQuestion[question.id];
+      lines.add(_answerLine(question: question, answer: answer));
+      for (final line in _contextLines(question: question, answer: answer)) {
+        if (line.length > budget) {
+          budget = 0;
+          break;
         }
+        budget -= line.length;
+        lines.add(line);
       }
     }
     return [...lines, if (note != null) "Anything else: ${userText(text: note)}"];

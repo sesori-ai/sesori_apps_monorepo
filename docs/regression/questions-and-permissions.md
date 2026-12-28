@@ -382,6 +382,9 @@ for a sub-agent's page.
   leaves it pending, and the card comes back. Picks and notes stay in memory
   per surface until the page settles, so reopening keeps them. They are not
   synced.
+- These pages have one Submit: the agent's tool waits for exactly one reply. Refine and sending part of the answers
+  (`POST /inbox/page/return`) are for pages in [the Inbox](sesori-questions-and-todos.md#sending-a-page-back), and that
+  route answers 404 for these.
 - Questions are single choice, multiple choice or text, and each choice
   question has an optional note. The page ends with an "Anything else?" note. A recommended
   option shows "Recommended" and is never preselected. A question of a kind the

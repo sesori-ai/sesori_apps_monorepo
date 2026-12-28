@@ -8,10 +8,10 @@ import "../repositories/models/work_item.dart";
 import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
-/// question pages or settled To-dos, one notice for everything it has not
-/// heard yet, and once the user sent a To-do back to refine. Also the messages
-/// the agent a page or To-do was filed for gets as it is filed and with the
-/// user's answer.
+/// question pages, sent one back or settled To-dos, one notice for everything
+/// it has not heard yet, and once the user sent a To-do back to refine. Also
+/// the messages the agent a page or To-do was filed for gets as it is filed and
+/// with the user's answer.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
@@ -27,13 +27,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "line. Those on an agent's list are the agent's to settle. get_work_item shows the answer again at any time. "
       "Then add any lasting rule these answers show to sesori-preferences.";
 
-  /// [pages] the user answered or rejected and [todos] the user settled, each oldest
-  /// first. [agentNames] maps the ids of the profile's members to their
-  /// names, for the `for` tags; an item whose agent left has none and is
-  /// Sesori's alone. [relayed] holds the ids of the items whose answer the
-  /// bridge stored for their agent; Sesori forwards the others. [workItems]
-  /// holds the unfinished work item about each, by the id of the page or
-  /// To-do; one the bridge carries out itself, or already settled, has none.
+  /// [pages] the user answered, also in part, sent back to refine or rejected
+  /// and [todos] the user settled, each oldest first. [agentNames] maps the ids
+  /// of the profile's members to their names, for the `for` tags; an item whose
+  /// agent left has none and is Sesori's alone. [relayed] holds the ids of the
+  /// items whose answer the bridge stored for their agent; Sesori forwards the
+  /// others. [workItems] holds the unfinished work item about each, by the id
+  /// of the page or To-do; one the bridge carries out itself, or already
+  /// settled, has none.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,
@@ -49,6 +50,15 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       for (final page in pages)
         if (page.state case QuestionPageRejected(:final note)) (page: page, note: note),
     ];
+    final returnedPages = [
+      for (final page in pages)
+        if (page.state is QuestionPagePending) page,
+    ];
+    final partlyAnswered = returnedPages.where((page) => page.sentNow.isNotEmpty).toList();
+    final refined = returnedPages.where((page) => page.sentNow.isEmpty).toList();
+    const returnedGuidance =
+        "Each page sent back to refine or answered in part left the user's list until its owner settles it. If that is "
+        "you: ${PageAnswerTextBuilder.returnedSteps}";
     final reports = [
       for (final todo in todos)
         if (todo.kind is TodoIssueReport) todo,
@@ -106,6 +116,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       summary: [
         if (answeredPages.isNotEmpty)
           "You answered ${quotedTitles(titles: [for (final entry in answeredPages) entry.page.page.title])}.",
+        if (partlyAnswered.isNotEmpty)
+          "You answered part of ${quotedTitles(titles: [for (final page in partlyAnswered) page.page.title])}.",
+        for (final page in refined)
+          switch ((_text.markdownQuoted(text: page.page.title), page.refineNote)) {
+            (final title, final note?) => "You sent $title back to refine: ${_text.markdownQuoted(text: note)}",
+            (final title, null) => "You sent $title back to refine.",
+          },
         if (rejectedPages.isNotEmpty)
           "You rejected ${quotedTitles(titles: [for (final entry in rejectedPages) entry.page.page.title])}.",
         if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
@@ -117,11 +134,18 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       ].join(" "),
       guidance: [
         _intro,
-        if (answeredPages.isNotEmpty) PageAnswerTextBuilder.answerFormat,
+        if (answeredPages.isNotEmpty || partlyAnswered.isNotEmpty) PageAnswerTextBuilder.answerFormat,
         for (final (:page, :answers) in answeredPages) ...[
           "${pageItem(page: page)}:",
           ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
         ],
+        for (final page in partlyAnswered) ...[
+          "${pageItem(page: page)}: the user sent part of the answers and expects the rest back.",
+          ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote),
+        ],
+        for (final page in refined)
+          "${pageItem(page: page)}: the user sent the whole page back to refine. ${_refineNote(page: page)}",
+        if (returnedPages.isNotEmpty) returnedGuidance,
         for (final (:page, :note) in rejectedPages)
           switch (note) {
             final note? =>
@@ -160,7 +184,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       detail: SesoriNotice.pagesAnswered(
         pageIds: [
           for (final page in pages)
-            if (page.state is QuestionPageAnswered || page.state is QuestionPageRejected) page.page.id,
+            if (page.state is! QuestionPageWithdrawn) page.page.id,
         ],
         todoIds: [
           for (final todo in todos)
@@ -216,6 +240,12 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     );
   }
 
+  /// The user's message on [page], which they sent back to refine.
+  String _refineNote({required QuestionPage page}) => switch (page.refineNote) {
+    final note? => "Their note: ${_text.userText(text: note)}",
+    null => "They left no note: make it clearer and easier to answer.",
+  };
+
   static String _refineSteps({required int revision}) =>
       "Refine it with update_todo, with question_revision $revision: put what they need in its details "
       "(step-by-step instructions with links, rewritten as the current state) and add a short reply line. That "
@@ -233,11 +263,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "The outcome reaches you as a message once the user settles it. To wait on it, block your item with "
       'block_work_item, waiting_on [{"kind":"todo","todo_id":"${todo.id}"}].';
 
-  /// The message for the agent [page] was filed for once the user answered
-  /// or rejected it; null in any other state. [workItemId] is the item about
+  /// The message for the agent [page] was filed for once the user answered it,
+  /// also in part, rejected it or sent it back to refine; null in any other
+  /// state. [workItemId] is the item about
   /// it on the agent's work list.
   String? pageRelay({required QuestionPage page, required String? workItemId}) {
     final item = "the question page ${_text.plainText(text: page.page.title)} (id: ${page.page.id})";
+    const steps = "It left their list until you settle it. ${PageAnswerTextBuilder.returnedSteps}";
     final lines = switch (page.state) {
       QuestionPageAnswered(:final answers) => [
         "The user answered $item that Sesori filed for you.",
@@ -247,6 +279,17 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       QuestionPageRejected(:final note) => [
         "The user rejected the whole of $item that Sesori filed for you: act on none of its questions.",
         if (note != null) "Their note: ${_text.userText(text: note)}",
+      ],
+      QuestionPagePending() when page.sentNow.isNotEmpty => [
+        "The user answered part of $item that Sesori filed for you, and expects the rest back. $steps",
+        PageAnswerTextBuilder.answerFormat,
+        ..._text.answerLines(page: page.page, answers: page.sentNow, note: page.refineNote),
+      ],
+      QuestionPagePending() when page.handedOverAt != null => [
+        "The user sent the whole of $item that Sesori filed for you back to refine. $steps",
+        _refineNote(page: page),
+        "It asks now:",
+        ..._text.answerLines(page: page.page, answers: const [], note: null),
       ],
       QuestionPagePending() || QuestionPageWithdrawn() => null,
     };

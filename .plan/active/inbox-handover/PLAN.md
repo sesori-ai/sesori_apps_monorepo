@@ -1,7 +1,7 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730) and 2 (#3733) are merged, step 3
-is the pull request that updates this line; steps 4 to 6 are open.
+Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730), 2 (#3733) and 3 (#3734) are
+merged, step 4 is the pull request that updates this line; steps 5 and 6 are open.
 
 ## Goal
 
@@ -154,6 +154,7 @@ Each updates the regression docs it touches: `sesori-questions-and-todos.md`, `q
 | Bridge restarted between the user's action and the settling: exactly one work item | x | |
 | Agent ignores it: woken, then Sesori is told, then the check-in names it | x | |
 | Tagged agent retired while it holds an item | x | |
+| An agent gives an item back, live | x | |
 | 2.0.1 app with the new bridge, new app with the 2.0.1 bridge | x | |
 
 Live once with Claude Code and once with Codex, to see that agents really settle items.
