@@ -70,6 +70,33 @@ void main() {
     expect(server.requests.where((request) => request.method == "GET"), isEmpty);
   });
 
+  for (final (form, asStream) in [("plain", false), ("event stream", true)]) {
+    test("a relative icon address doesn't matter in a $form answer", () async {
+      server
+        ..answersAsStream = asStream
+        ..icons = [
+          {"src": "./mcp.svg"},
+        ];
+      final client = connect();
+      expect((await client.listTools()).single.name, "echo");
+      expect((await call(client)).text, "hello");
+    });
+  }
+
+  test("an answer of the wrong shape is an invalid answer", () async {
+    server.onCall = ({required request, required id}) => server.json(
+      request: request,
+      body: {
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": {"content": "$_key at ${server.address}"},
+      },
+    );
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, kind(AddedMcpProblemKind.invalidAnswer));
+    expect(failure.callMayHaveRun, isTrue);
+  });
+
   test("two first uses at once share one connection", () async {
     final client = connect();
     await Future.wait([call(client), call(client)]);

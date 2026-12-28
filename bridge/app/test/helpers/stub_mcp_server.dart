@@ -24,6 +24,12 @@ class StubMcpServer._({required final HttpServer _server}) {
   var _lastSession = 0;
   List<String> tools = ["echo"];
 
+  /// Of the server and each tool.
+  List<Object?> icons = [];
+
+  /// Answers as an event stream instead of plain JSON.
+  bool answersAsStream = false;
+
   /// Answers every request with this status when set.
   int? status;
 
@@ -64,8 +70,13 @@ class StubMcpServer._({required final HttpServer _server}) {
   );
 
   Future<void> json({required HttpRequest request, required Object? body}) async {
-    request.response.headers.contentType = ContentType.json;
-    request.response.write(jsonEncode(body));
+    if (answersAsStream) {
+      request.response.headers.set("content-type", "text/event-stream");
+      request.response.write("data: ${jsonEncode(body)}\n\n");
+    } else {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode(body));
+    }
     await request.response.close();
   }
 
@@ -106,7 +117,7 @@ class StubMcpServer._({required final HttpServer _server}) {
             "result": {
               "protocolVersion": "2025-06-18",
               "capabilities": {"tools": <String, Object?>{}},
-              "serverInfo": {"name": "stub", "version": "1"},
+              "serverInfo": {"name": "stub", "version": "1", "icons": icons},
             },
           },
         );
@@ -125,6 +136,7 @@ class StubMcpServer._({required final HttpServer _server}) {
                   {
                     "name": tool,
                     "description": "Does $tool",
+                    "icons": icons,
                     "inputSchema": {"type": "object"},
                   },
               ],
