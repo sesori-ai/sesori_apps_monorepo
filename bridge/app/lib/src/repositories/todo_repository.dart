@@ -356,11 +356,9 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<List<Todo>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
 
   /// The owner of the To-do [id] settled it with [result], what was done about
-  /// the user's answer. Null when it is not handed over.
-  Future<Todo?> settleHandedOver({required String id, required String result}) async {
-    final row = await _dao.settleHandedOver(id: id, result: result);
-    return row == null ? null : _fromRow(row: row);
-  }
+  /// the user's answer. Does nothing when it is not handed over.
+  Future<void> settleHandedOver({required String id, required String result}) =>
+      _dao.settleHandedOver(id: id, result: result);
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(

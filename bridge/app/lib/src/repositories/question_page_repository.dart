@@ -344,11 +344,9 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   Future<List<QuestionPage>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
 
   /// The owner of the page [id] settled it with [result], what was done about
-  /// the user's answer. Null when it is not handed over.
-  Future<QuestionPage?> settleHandedOver({required String id, required String result}) async {
-    final row = await _dao.settleHandedOver(id: id, result: result);
-    return row == null ? null : _fromRow(row: row);
-  }
+  /// the user's answer. Does nothing when it is not handed over.
+  Future<void> settleHandedOver({required String id, required String result}) =>
+      _dao.settleHandedOver(id: id, result: result);
 
   static QuestionPage _fromRow({required SesoriQuestionPageDto row}) {
     return QuestionPage(

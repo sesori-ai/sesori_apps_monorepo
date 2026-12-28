@@ -3010,7 +3010,7 @@ void main() {
         name: "The user answered “Launch”",
       );
       if (answered == null) fail("No item for the answer");
-      await work.addItem(
+      final publish = await work.addItem(
         caller: sesori,
         agentId: seo.id,
         draft: const WorkItemDraft(
@@ -3022,6 +3022,27 @@ void main() {
           inboxItemId: null,
         ),
       );
+      final announce = await work.addItem(
+        caller: sesori,
+        agentId: docs.id,
+        draft: const WorkItemDraft(
+          name: "Announce",
+          summary: null,
+          details: null,
+          subtasks: [],
+          dutyId: null,
+          inboxItemId: null,
+        ),
+      );
+      for (final (owner, item) in [(seo, publish.item), (docs, announce.item)]) {
+        await work.blockItem(
+          caller: sesori,
+          agentId: owner.id,
+          itemId: item.id,
+          reason: "After the answer",
+          waitingOn: [WorkLinkRequestWorkItem(agentId: seo.id, itemId: answered.id)],
+        );
+      }
       notices.delivered.clear();
 
       await succeeded(tool: tool, sessionId: "orchestrator-a", arguments: {"agent_id": seo.id, ...extra(docs.id)});
@@ -3032,12 +3053,16 @@ void main() {
       expect((await work.openItemsOf(member: seo)).map((item) => item.name), ["Publish"]);
       expect(
         (await work.openItemsOf(member: docs)).map((item) => item.name),
-        tool == "merge_agent" ? ["Publish"] : isEmpty,
+        tool == "merge_agent" ? ["Announce", "Publish"] : ["Announce"],
       );
+      // What waits on the answer waits on until Sesori settles it, a merged item too.
+      expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemBlocked>()));
       expect(
         notices.delivered.where((sent) => sent.sessionId == "orchestrator-a").map((sent) => sent.notice.summary),
         contains(contains("took over “The user answered “Launch”” from SEO")),
       );
+      await work.completeItems(caller: sesori, agentId: null, itemIds: [answered.id], note: "Launched");
+      expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemOpen>()));
     });
   }
 

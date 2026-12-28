@@ -852,7 +852,12 @@ void main() {
         notice.notice.summary,
         "Unblocked: “Announce the launch” — “Publish the post”: completed",
       );
-      expect(notice.notice.guidance, startsWith("Your duties, or waits that ended or changed, made the changes above"));
+      expect(
+        notice.notice.guidance,
+        startsWith(
+          "Your duties, an agent that left your profile, or waits that ended or changed, made the changes above",
+        ),
+      );
     });
 
     test("a time wait ends on the timer pass once its time came", () async {

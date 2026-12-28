@@ -307,16 +307,12 @@ class WorkListService({
           WorkLinkQuestionPage() ||
           WorkLinkTime() => link,
         };
-        WorkBlock movedBlock(WorkBlock block) => switch (block.until) {
-          WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
-          WorkUnblockSesoriDecides() => block,
-        };
         for (final item in items) {
           final copy = copies[item.id];
           if (copy == null) continue;
           var text = "added “${copy.name}”";
           if (item.state case WorkItemBlocked(:final block)) {
-            final kept = movedBlock(block);
+            final kept = _movedBlock(block: block, moved: moved);
             await _save(
               owner: into,
               item: copy.copyWith(state: WorkItemState.blocked(block: kept)),
@@ -335,17 +331,7 @@ class WorkListService({
         // Every other wait on a carried item, across profiles as resolving
         // matches; the copies already point at each other, and the retired
         // source's own rows stay as they were.
-        for (final blocked in await _work.blockedItems()) {
-          if (blocked.sessionId == from.sessionId) continue;
-          if (blocked.item.state case WorkItemBlocked(:final block)) {
-            final kept = movedBlock(block);
-            if (kept == block) continue;
-            await _work.put(
-              sessionId: blocked.sessionId,
-              item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
-            );
-          }
-        }
+        await _moveWaits(moved: moved, exceptSessionId: from.sessionId);
         return copies.isNotEmpty;
       },
     );
@@ -410,25 +396,40 @@ class WorkListService({
   };
 
   /// Moves the unfinished items about the user's answers from the list of
-  /// [from], which is leaving the profile, to that profile's orchestrator.
-  /// Without one they go, and the inbox adds them again once there is one. A
-  /// wait on such an item ends. Runs in the caller's transaction; returns the
-  /// members to tell once it commits.
+  /// [from], which is leaving the profile, to that profile's orchestrator,
+  /// with the waits on them. Without one they go, which ends those waits, and
+  /// the inbox adds them again once there is one. Runs in the caller's
+  /// transaction; returns the members to tell once it commits.
   Future<List<SesoriAgent>> handInboxItemsToOrchestrator({required SesoriAgent from}) async {
     final orchestrator = await _agents.orchestratorOf(profileId: from.profileId);
     final toTell = <SesoriAgent>[];
     for (final item in await openItemsOf(member: from)) {
       if (item.inboxItemId == null) continue;
       await _work.delete(sessionId: from.sessionId, itemId: item.id);
-      toTell.addAll(
-        await _resolveLinks(
-          target: WorkLinkTarget.workItem(agentId: from.id, itemId: item.id),
-          outcome: WorkLinkOutcome.deleted,
-          detail: null,
-        ),
-      );
-      if (orchestrator == null) continue;
+      if (orchestrator == null) {
+        toTell.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: from.id, itemId: item.id),
+            outcome: WorkLinkOutcome.deleted,
+            detail: null,
+          ),
+        );
+        continue;
+      }
       await _save(owner: orchestrator, item: item);
+      await _moveWaits(
+        moved: (link) => switch (link) {
+          WorkLinkWorkItem(:final agentId, :final itemId, :final itemName, :final resolution)
+              when agentId == from.id && itemId == item.id =>
+            WorkLinkWorkItem(agentId: orchestrator.id, itemId: itemId, itemName: itemName, resolution: resolution),
+          WorkLinkPullRequest() ||
+          WorkLinkWorkItem() ||
+          WorkLinkTodo() ||
+          WorkLinkQuestionPage() ||
+          WorkLinkTime() => link,
+        },
+        exceptSessionId: null,
+      );
       await _work.addChange(
         sessionId: orchestrator.sessionId,
         itemId: item.id,
@@ -440,6 +441,31 @@ class WorkListService({
       toTell.add(orchestrator);
     }
     return toTell;
+  }
+
+  static WorkBlock _movedBlock({required WorkBlock block, required WorkLink Function(WorkLink link) moved}) =>
+      switch (block.until) {
+        WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
+        WorkUnblockSesoriDecides() => block,
+      };
+
+  /// Applies [moved] to every wait of every blocked item, in every profile,
+  /// but for the list of [exceptSessionId].
+  Future<void> _moveWaits({
+    required WorkLink Function(WorkLink link) moved,
+    required String? exceptSessionId,
+  }) async {
+    for (final blocked in await _work.blockedItems()) {
+      if (blocked.sessionId == exceptSessionId) continue;
+      if (blocked.item.state case WorkItemBlocked(:final block)) {
+        final kept = _movedBlock(block: block, moved: moved);
+        if (kept == block) continue;
+        await _work.put(
+          sessionId: blocked.sessionId,
+          item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
+        );
+      }
+    }
   }
 
   /// The item the duty [dutyId] added to [owner]'s list that is not

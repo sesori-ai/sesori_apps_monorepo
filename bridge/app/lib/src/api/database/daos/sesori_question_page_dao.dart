@@ -275,13 +275,10 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Stores [result] on the page [id] while it is handed over, which ends
-  /// that. Returns the updated row, or null when it is not handed over.
-  Future<SesoriQuestionPageDto?> settleHandedOver({required String id, required String result}) async {
+  /// that.
+  Future<void> settleHandedOver({required String id, required String result}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
-    final rows = await statement.writeReturning(
-      SesoriQuestionPagesTableCompanion(handedOverAt: const Value(null), result: Value(result)),
-    );
-    return rows.firstOrNull;
+    await statement.write(SesoriQuestionPagesTableCompanion(handedOverAt: const Value(null), result: Value(result)));
   }
 }

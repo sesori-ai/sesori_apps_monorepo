@@ -342,12 +342,9 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// Stores [result] on the To-do [id] while it is handed over, which ends
-  /// that. Returns the updated row, or null when it is not handed over.
-  Future<SesoriTodoDto?> settleHandedOver({required String id, required String result}) async {
+  /// that.
+  Future<void> settleHandedOver({required String id, required String result}) async {
     final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
-    final rows = await statement.writeReturning(
-      SesoriTodosTableCompanion(handedOverAt: const Value(null), result: Value(result)),
-    );
-    return rows.firstOrNull;
+    await statement.write(SesoriTodosTableCompanion(handedOverAt: const Value(null), result: Value(result)));
   }
 }

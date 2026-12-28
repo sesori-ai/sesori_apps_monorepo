@@ -518,7 +518,7 @@ own, because there a session given one breaks the profile's own servers
 - An answered, rejected or done page or To-do is an item on its owner's list until the owner completes it
   ([Answers and outcomes](sesori-questions-and-todos.md#answers-and-outcomes-reaching-sesori)). When that agent
   retires, is merged or moves to another profile, the item goes to its old profile's Sesori in the same transaction,
-  and Sesori is told it took it over; a merge copies only the other items. A wait on such an item ends as deleted.
+  and Sesori is told it took it over; a merge copies only the other items. Items that wait on it keep waiting.
 - Each change the orchestrator makes to an agent's list is stored for the agent and told in a `workChanged` notice
   ("Sesori changed <agent>'s work list:" over each run of edits, one line per change, with each ended wait as its own
   line between them) that steers into a busy turn where the harness steers, otherwise after the turn; one notice
@@ -1157,7 +1157,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   time is taken; an agent's item links a page or To-do not filed for it; a withdrawal unblocks an item;
   `get_work_item` shows no answers under a settled page wait, or answers from another profile's page.
 - An item about the user's answer completes without a line, completes only some of `item_ids`, can be deleted, or goes
-  along with an agent that retires, merges or moves.
+  along with an agent that retires, merges or moves; or that move opens an item that waits on it, or leaves one
+  waiting for good.
 - A duty fires twice for one due time, adds no item or more than one, sends a notice to a paused owner or none to a
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - An agent creates a duty for another owner, reassigns a duty, or changes or deletes one it does not own;
