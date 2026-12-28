@@ -1992,6 +1992,27 @@ void main() {
       expect(find.textContaining("Checked the zone", findRichText: true), findsOneWidget);
     });
 
+    testWidgets("an open To-do fades from With Sesori to its outcome", (tester) async {
+      final emitted = StreamController<InboxState>();
+      addTearDown(emitted.close);
+      whenListen(
+        cubit,
+        emitted.stream,
+        initialState: loaded(open: const [], settled: [sentTodo], handedOverTodos: [sentTodo]),
+      );
+      await pumpDetail(tester, todo: sentTodo);
+
+      emitted.add(loaded(open: const [], settled: [sentTodo.copyWith(handedOverAt: null)]));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("With Sesori · Done · Zone moved"), findsOneWidget);
+      expect(find.text("Done · Zone moved"), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text("With Sesori · Done · Zone moved"), findsNothing);
+      expect(find.text("Done · Zone moved"), findsOneWidget);
+    });
+
     test("the chat's cards open what is with Sesori, and several unfold its list", () {
       when(() => cubit.state).thenReturn(
         loaded(open: const [], handedOverPages: [sentPage], handedOverTodos: [sentTodo]),

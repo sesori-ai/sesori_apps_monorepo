@@ -1327,6 +1327,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
       SesoriInboxApproval() ||
       SesoriInboxTodoMcpSignIn() => null,
     };
+    final outcomeLine = [
+      if (todo.handedOverAt != null) loc.sesoriInboxWithSesori,
+      ?outcome?.tag,
+      ?outcome?.detail,
+    ].join(" · ");
     return QuestionPageLinks(
       onTapLink: onTapLink,
       child: Padding(
@@ -1442,27 +1447,33 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
             ],
             if (outcome != null) ...[
               const SizedBox(height: PregoSpacing.lg),
-              Text(
-                [
-                  if (todo.handedOverAt != null) loc.sesoriInboxWithSesori,
-                  outcome.tag,
-                  ?outcome.detail,
-                ].join(" · "),
-                key: const Key("sesori-todo-outcome"),
-                style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
-              ),
-              // Grows in when Sesori is done while the To-do is open.
+              // Fades to the new outcome and grows the result in when Sesori
+              // is done while the To-do is open.
               PregoAnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
-                child: switch (todo.result) {
-                  final result? => Padding(
-                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                    child: PregoReadableSelectionArea(child: QuestionPageResult(result: result)),
-                  ),
-                  null => const SizedBox(width: double.infinity),
-                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedSwitcher(
+                      key: const Key("sesori-todo-outcome"),
+                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                      layoutBuilder: (current, previous) =>
+                          Stack(alignment: AlignmentDirectional.topStart, children: [...previous, ?current]),
+                      child: Text(
+                        key: ValueKey(outcomeLine),
+                        outcomeLine,
+                        style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                      ),
+                    ),
+                    if (todo.result case final result?)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                        child: PregoReadableSelectionArea(child: QuestionPageResult(result: result)),
+                      ),
+                  ],
+                ),
               ),
             ] else if (blocked == _Blocked.gone) ...[
               const SizedBox(height: PregoSpacing.lg),
