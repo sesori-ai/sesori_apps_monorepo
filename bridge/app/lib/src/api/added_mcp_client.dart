@@ -216,11 +216,13 @@ class AddedMcpClient._({
   }
 
   /// What [tool]'s own schema says is wrong with [arguments]; null when
-  /// nothing is, or when the schema itself can't be used: then the server
+  /// nothing is, or when the schema can't be used here: then the server
   /// decides.
   static AddedMcpInputProblem? _inputProblemOf({required AddedMcpTool tool, required Map<String, dynamic> arguments}) {
     try {
-      JsonSchema.fromJson(tool.inputSchema).validate(arguments);
+      if (_withoutPatterns(schema: tool.inputSchema) case final schema?) {
+        JsonSchema.fromJsonValue(schema).validate(arguments);
+      }
       return null;
     } on JsonSchemaValidationException catch (error) {
       // An unusable schema is a subtype, which mcp_dart doesn't export.
@@ -230,6 +232,32 @@ class AddedMcpClient._({
       Log.d("Checking the inputs for an added MCP server failed: ${error.runtimeType}");
       return null;
     }
+  }
+
+  /// [schema] without its text patterns, which the server checks itself. Null
+  /// when the rest could then refuse inputs that the server takes.
+  static Object? _withoutPatterns({required Map<String, dynamic> schema}) {
+    var hasPatterns = false;
+    var needsPatterns = false;
+    Object? copyOf({required Object? value, required bool isLiteral}) {
+      if (value is List) return [for (final item in value) copyOf(value: item, isLiteral: isLiteral)];
+      if (value is! Map) return value;
+      final copy = <String, Object?>{};
+      for (final MapEntry(:key, value: child) in value.entries) {
+        if (key == "pattern" && child is String) {
+          hasPatterns = true;
+          needsPatterns |= isLiteral;
+          continue;
+        }
+        if (key == "patternProperties") hasPatterns = true;
+        needsPatterns |= const {"patternProperties", "not", "oneOf", "if", "maxContains"}.contains(key);
+        copy["$key"] = copyOf(value: child, isLiteral: isLiteral || key == "const" || key == "enum");
+      }
+      return copy;
+    }
+
+    final copy = copyOf(value: schema, isLiteral: false);
+    return hasPatterns && needsPatterns ? null : copy;
   }
 
   static AddedMcpCallResult _resultOf({required CallToolResult result}) {

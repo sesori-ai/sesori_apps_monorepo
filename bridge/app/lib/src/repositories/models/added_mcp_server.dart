@@ -31,6 +31,14 @@ final class const AddedMcpServer({
   AddedMcpToolSetting settingOf({required String tool}) => toolSettings[tool] ?? AddedMcpToolSetting.alwaysAllow;
 }
 
+/// Whether a profile takes [name] and [other] for the same server's. Only A to
+/// Z ignore case, as in the database's NOCASE: it takes "É" and "é" for two
+/// names.
+bool isSameAddedMcpServerName({required String name, required String other}) => _folded(name: name) == _folded(name: other);
+
+String _folded({required String name}) =>
+    name.replaceAllMapped(RegExp("[A-Z]"), (match) => "${match[0]}".toLowerCase());
+
 /// How the bridge signs in to an added MCP server, without the key itself.
 sealed class const AddedMcpSignIn();
 

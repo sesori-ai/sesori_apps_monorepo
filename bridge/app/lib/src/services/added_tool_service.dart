@@ -44,6 +44,9 @@ final class const AddedToolException({
 
   /// The server it is about, once one was found.
   required final String? serverName,
+
+  /// What using the server failed with, if it was asked.
+  required final Exception? innerError,
 }) implements Exception {
   @override
   String toString() => "AddedToolException(${problem.runtimeType})";
@@ -102,9 +105,9 @@ class AddedToolService({
       case AddedMcpToolSetting.alwaysAllow:
         break;
       case AddedMcpToolSetting.askEachTime:
-        throw AddedToolException(problem: const AddedToolAsksEachTime(), serverName: server.name);
+        throw AddedToolException(problem: const AddedToolAsksEachTime(), serverName: server.name, innerError: null);
       case AddedMcpToolSetting.off:
-        throw AddedToolException(problem: const AddedToolOff(), serverName: server.name);
+        throw AddedToolException(problem: const AddedToolOff(), serverName: server.name, innerError: null);
     }
     final outcome = await _use(
       server: server,
@@ -126,18 +129,20 @@ class AddedToolService({
 
   Future<List<AddedMcpServer>> _serversOfCaller({required SesoriToolCaller caller}) async {
     final agent = await _agents.agentForSession(sessionId: caller.sessionId);
-    if (agent == null) throw const AddedToolException(problem: AddedToolNotSesori(), serverName: null);
+    if (agent == null) {
+      throw const AddedToolException(problem: AddedToolNotSesori(), serverName: null, innerError: null);
+    }
     return await serversOf(agent: agent);
   }
 
   static AddedMcpServer _named({required String name, required List<AddedMcpServer> servers}) {
-    final wanted = name.trim().toLowerCase();
     for (final server in servers) {
-      if (server.name.toLowerCase() == wanted) return server;
+      if (isSameAddedMcpServerName(name: server.name, other: name.trim())) return server;
     }
     throw AddedToolException(
       problem: AddedToolUnknownServer(serverNames: [for (final server in servers) server.name]),
       serverName: null,
+      innerError: null,
     );
   }
 
@@ -165,37 +170,39 @@ class AddedToolService({
   static Future<T> _use<T>({required AddedMcpServer server, required Future<T> Function() work}) async {
     try {
       return await work();
-    } on AddedMcpException catch (error) {
-      throw AddedToolException(
-        problem: switch (error.problem) {
-          AddedMcpHttpStatusProblem(status: 401) => const AddedToolSignInNeeded(),
-          final problem && (AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem()) => AddedToolServerFailed(
-            problem: problem,
-            callMayHaveRun: error.callMayHaveRun,
-          ),
-        },
-        serverName: server.name,
+    } on AddedMcpException catch (error, stackTrace) {
+      final problem = switch (error.problem) {
+        AddedMcpHttpStatusProblem(status: 401) => const AddedToolSignInNeeded(),
+        final problem && (AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem()) => AddedToolServerFailed(
+          problem: problem,
+          callMayHaveRun: error.callMayHaveRun,
+        ),
+      };
+      Error.throwWithStackTrace(
+        AddedToolException(problem: problem, serverName: server.name, innerError: error),
+        stackTrace,
       );
-    } on AddedMcpRefusedException catch (error) {
-      throw AddedToolException(
-        problem: switch (error.refusal) {
-          AddedMcpRefusal.keyMissing => const AddedToolSignInNeeded(),
-          AddedMcpRefusal.noSecretStore => const AddedToolNoSecretStore(),
-          // Removed since it was found.
-          AddedMcpRefusal.unknownServer => const AddedToolServerFailed(
-            problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
-            callMayHaveRun: false,
-          ),
-          // Only storing a server refuses for these.
-          AddedMcpRefusal.invalidName ||
-          AddedMcpRefusal.nameTaken ||
-          AddedMcpRefusal.invalidAddress ||
-          AddedMcpRefusal.invalidKey ||
-          AddedMcpRefusal.keyTooLong ||
-          AddedMcpRefusal.keyNeeded ||
-          AddedMcpRefusal.unknownAgent => throw StateError("Using a server refused with ${error.refusal.name}"),
-        },
-        serverName: server.name,
+    } on AddedMcpRefusedException catch (error, stackTrace) {
+      final problem = switch (error.refusal) {
+        AddedMcpRefusal.keyMissing => const AddedToolSignInNeeded(),
+        AddedMcpRefusal.noSecretStore => const AddedToolNoSecretStore(),
+        // Removed since it was found.
+        AddedMcpRefusal.unknownServer => const AddedToolServerFailed(
+          problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
+          callMayHaveRun: false,
+        ),
+        // Only storing a server refuses for these.
+        AddedMcpRefusal.invalidName ||
+        AddedMcpRefusal.nameTaken ||
+        AddedMcpRefusal.invalidAddress ||
+        AddedMcpRefusal.invalidKey ||
+        AddedMcpRefusal.keyTooLong ||
+        AddedMcpRefusal.keyNeeded ||
+        AddedMcpRefusal.unknownAgent => throw StateError("Using a server refused with ${error.refusal.name}"),
+      };
+      Error.throwWithStackTrace(
+        AddedToolException(problem: problem, serverName: server.name, innerError: error),
+        stackTrace,
       );
     }
   }

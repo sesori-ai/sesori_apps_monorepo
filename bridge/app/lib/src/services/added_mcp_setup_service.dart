@@ -103,8 +103,9 @@ class AddedMcpSetupService({
 
   Future<AddedMcpServer> _named({required String name, required String profileId}) async {
     final servers = await _servers.serversOf(profileId: profileId);
-    final wanted = name.trim().toLowerCase();
-    return servers.where((server) => server.name.toLowerCase() == wanted).firstOrNull ??
+    return servers
+            .where((server) => isSameAddedMcpServerName(name: server.name, other: name.trim()))
+            .firstOrNull ??
         (throw AddedMcpSetupRefusedException(
           refusal: AddedMcpSetupUnknownServer(serverNames: [for (final server in servers) server.name]),
         ));

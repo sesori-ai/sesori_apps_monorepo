@@ -99,7 +99,7 @@ the service in 155 of 156 runs; no strong model was tested.
     then one line per server, such as "Typefully: drafts and scheduling of social posts".
 - **A list answer has at most 8,000 characters,** because Codex cuts longer ones out of the middle. Above that it gives names
   and descriptions, and the inputs per tool on request.
-- **Inputs are checked before the call.** An error says that nothing was called, which field is wrong, and the tool's inputs.
+- **Inputs are checked before the call**, except for text patterns, which the server checks. An error says that nothing was called, which field is wrong, and the tool's inputs.
   An empty server or tool counts as left out; upper and lower case in a server's name don't matter.
 - **The brief says that using these services is approved,** and that publishing or sending something people outside see still
   follows the agent's ask-first rule. Without it, agents stopped to ask even for a draft.

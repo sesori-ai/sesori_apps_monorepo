@@ -158,6 +158,128 @@ void main() {
     expect((await call(connect())).text, "hello");
   });
 
+  const letters = {"type": "string", "pattern": r"^[a-z]+$"};
+  for (final (name, schema) in <(String, Map<String, Object?>)>[
+    (
+      "an input",
+      {
+        "properties": {"a": letters},
+      },
+    ),
+    (
+      "a list, by a reference",
+      {
+        r"$defs": {"letters": letters},
+        "properties": {
+          "a": {
+            "items": {r"$ref": r"#/$defs/letters"},
+          },
+        },
+      },
+    ),
+    ("the names", {"propertyNames": letters}),
+    (
+      "names that are the only ones allowed",
+      {
+        "patternProperties": {"^x-": true},
+        "additionalProperties": false,
+      },
+    ),
+    (
+      "names of a part, with no others allowed",
+      {
+        "allOf": [
+          {
+            "patternProperties": {"^x-": true},
+          },
+        ],
+        "unevaluatedProperties": false,
+      },
+    ),
+    (
+      "what is forbidden",
+      {
+        "properties": {
+          "a": {"not": letters},
+        },
+      },
+    ),
+    (
+      "one of two choices",
+      {
+        "properties": {
+          "a": {
+            "oneOf": [
+              letters,
+              {"type": "string"},
+            ],
+          },
+        },
+      },
+    ),
+    (
+      "a condition",
+      {
+        "if": {
+          "properties": {"a": letters},
+        },
+        "then": false,
+      },
+    ),
+    (
+      "how many may match",
+      {
+        "properties": {
+          "a": {"contains": letters, "maxContains": 0},
+        },
+      },
+    ),
+    (
+      "a fixed value that looks like one",
+      {
+        "properties": {
+          "b": {
+            "const": {"pattern": "x"},
+          },
+        },
+      },
+    ),
+  ]) {
+    test("text patterns are the server's to check: $name", () async {
+      server.inputSchema = {"type": "object", ...schema};
+      final client = connect();
+      final arguments = <String, dynamic>{
+        "a": name.startsWith("a list") || name.startsWith("how many") ? ["B 2"] : "B 2",
+        "x-1": 1,
+        "b": {"pattern": "x"},
+      };
+      expect(await client.callTool(tool: "echo", arguments: arguments), isA<AddedMcpCallResult>());
+      expect((await client.listTools()).single.inputSchema, server.inputSchema);
+    });
+  }
+
+  test("the rest of a schema with a text pattern is still checked, also an input called pattern", () async {
+    server.inputSchema = {
+      "type": "object",
+      "properties": {
+        "pattern": letters,
+        "count": {"type": "integer"},
+      },
+      "required": ["pattern"],
+      "additionalProperties": false,
+    };
+    final client = connect();
+    for (final arguments in <Map<String, dynamic>>[
+      {},
+      {"pattern": 1},
+      {"pattern": "a", "count": "b"},
+      {"pattern": "a", "other": 1},
+    ]) {
+      expect(await client.callTool(tool: "echo", arguments: arguments), isA<AddedMcpWrongInputs>());
+    }
+    expect(await client.callTool(tool: "echo", arguments: {"pattern": "B 2"}), isA<AddedMcpCallResult>());
+  });
+
   test("an answer that doesn't match the tool's output schema still arrives", () async {
     server.outputSchema = {
       "type": "object",
@@ -217,6 +339,20 @@ void main() {
     server.sessions.clear();
     expect((await call(client)).text, "hello");
     expect(server.count(rpcMethod: "initialize"), 2);
+  });
+
+  test("a call that a new session failed before it was sent again never ran", () async {
+    server.onCall = ({required request, required id}) async {
+      server
+        ..sessions.clear()
+        ..status = null;
+      await server.refuse(request: request, status: 404);
+      server.status = 503;
+    };
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, status(503));
+    expect(failure.callMayHaveRun, isFalse);
+    expect(server.count(rpcMethod: "tools/call"), 1);
   });
 
   test("a forgotten session leaves a call that is running alone", () async {
