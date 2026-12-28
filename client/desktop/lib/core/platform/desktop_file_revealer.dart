@@ -4,25 +4,20 @@ import "package:dbus/dbus.dart";
 import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import "package:injectable/injectable.dart";
 import "package:path/path.dart" as path;
-import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 /// Selects a file in Finder, File Explorer or the Linux desktop's file manager.
 ///
 /// The paths come from agent-written text: each goes out as one argument, never
 /// through a shell, and only to a command that selects a file and never opens it.
-@lazySingleton
+@LazySingleton(as: FileRevealer)
 class DesktopFileRevealer.forTesting({
-  required final ConnectionService _connectionService,
-  required final ActiveBridgeLocality _locality,
   required final Future<int> Function({required String executable, required List<String> arguments}) _runProcess,
   required final DBusClient Function() _connectToSessionBus,
-}) {
+}) implements FileRevealer {
   @factoryMethod
-  new({required ConnectionService connectionService, required ActiveBridgeLocality locality})
+  new()
     : this.forTesting(
-        connectionService: connectionService,
-        locality: locality,
         runProcess: ({required executable, required arguments}) async =>
             (await Process.run(executable, arguments)).exitCode,
         connectToSessionBus: DBusClient.session,
@@ -31,12 +26,7 @@ class DesktopFileRevealer.forTesting({
   @visibleForTesting
   this;
 
-  /// Whether the connected bridge runs on this computer.
-  bool get canReveal {
-    final bridgeId = _connectionService.activeConfig?.bridgeId;
-    return bridgeId != null && _locality.isLocalBridge(bridgeId: bridgeId);
-  }
-
+  @override
   Future<FileRevealOutcome> reveal({required String path}) async {
     try {
       if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) return FileRevealOutcome.missing;

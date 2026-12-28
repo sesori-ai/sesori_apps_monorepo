@@ -39,6 +39,13 @@ void main() {
     urlLauncher: launcher,
   );
 
+  test("files are local only with a bridge on this computer", () {
+    expect(service(localBridgeId: "br_here").hasLocalFiles, isTrue);
+    expect(service(localBridgeId: "br_elsewhere").hasLocalFiles, isFalse);
+    when(() => connection.activeConfig).thenReturn(null);
+    expect(service(localBridgeId: "br_here").hasLocalFiles, isFalse);
+  });
+
   test("opens a file on this computer in its default app", () async {
     when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
 

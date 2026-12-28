@@ -122,6 +122,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i880.DesktopFileSaveClient>(
       () => _i880.DesktopFileSaveClient(),
     );
+    gh.lazySingleton<_i948.FileRevealer>(() => _i479.DesktopFileRevealer());
     gh.lazySingleton<_i948.OnDeviceSpeechSource>(
       () => _i567.UnsupportedOnDeviceSpeechSource(),
     );
@@ -209,12 +210,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i824.DesktopPersistenceDirectory(
         directories: gh<_i316.DesktopApplicationSupportDirectory>(),
-      ),
-    );
-    gh.lazySingleton<_i479.DesktopFileRevealer>(
-      () => _i479.DesktopFileRevealer(
-        connectionService: gh<_i948.ConnectionService>(),
-        locality: gh<_i948.ActiveBridgeLocality>(),
       ),
     );
     gh.lazySingleton<_i948.VoiceCapture>(

@@ -1,13 +1,5 @@
 import "package:flutter/widgets.dart";
-
-/// How showing a file in this computer's file manager ended.
-enum FileRevealOutcome() {
-  shown,
-
-  /// The file is not there, such as moved or deleted.
-  missing,
-  failed,
-}
+import "package:sesori_dart_core/sesori_dart_core.dart";
 
 /// Shows files in this computer's file manager. A shell on a computer provides
 /// it once above its router; without it no file offers that.

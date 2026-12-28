@@ -15,11 +15,14 @@ class FileReferenceOpenService({
   required final ActiveBridgeLocality _locality,
   required final UrlLauncher _urlLauncher,
 }) {
-  Future<FileReferenceOpenOutcome> open({required FileReference reference}) async {
+  /// Whether the connected bridge, and so its files, is on this computer.
+  bool get hasLocalFiles {
     final bridgeId = _connectionService.activeConfig?.bridgeId;
-    if (bridgeId == null || !_locality.isLocalBridge(bridgeId: bridgeId)) {
-      return FileReferenceNeedsPreview(reference: reference);
-    }
+    return bridgeId != null && _locality.isLocalBridge(bridgeId: bridgeId);
+  }
+
+  Future<FileReferenceOpenOutcome> open({required FileReference reference}) async {
+    if (!hasLocalFiles) return FileReferenceNeedsPreview(reference: reference);
     final uri = Uri.file(reference.absolutePath);
     try {
       if (await _urlLauncher.launch(uri, mode: UrlLaunchMode.externalApp)) return const FileReferenceOpenedLocally();

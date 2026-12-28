@@ -3,20 +3,9 @@ import "dart:io";
 import "package:dbus/dbus.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:mocktail/mocktail.dart";
 import "package:path/path.dart" as path;
-import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_desktop/core/platform/desktop_file_revealer.dart";
-
-class const _Locality({@override required final String? localBridgeId}) implements ActiveBridgeLocality {
-  @override
-  Stream<String?> get localBridgeIdStream => Stream.value(localBridgeId);
-
-  @override
-  bool isLocalBridge({required String bridgeId}) => bridgeId == localBridgeId;
-}
 
 /// A file manager on the session bus that records what it was asked to show.
 class _FileManager() extends DBusObject {
@@ -35,16 +24,11 @@ class _FileManager() extends DBusObject {
 }
 
 void main() {
-  late MockConnectionService connection;
   late Directory directory;
   late List<({String executable, List<String> arguments})> ran;
   late int exitCode;
 
   setUp(() async {
-    connection = MockConnectionService();
-    when(() => connection.activeConfig).thenReturn(
-      const ServerConnectionConfig(relayUrl: "relay", authToken: null, bridgeId: "br_here"),
-    );
     directory = await Directory.systemTemp.createTemp("reveal");
     ran = [];
     exitCode = 0;
@@ -56,11 +40,8 @@ void main() {
   });
 
   DesktopFileRevealer revealer({
-    String? localBridgeId = "br_here",
     DBusClient Function()? connectToSessionBus,
   }) => DesktopFileRevealer.forTesting(
-    connectionService: connection,
-    locality: _Locality(localBridgeId: localBridgeId),
     runProcess: ({required executable, required arguments}) async {
       ran.add((executable: executable, arguments: arguments));
       return exitCode;
@@ -73,13 +54,6 @@ void main() {
     await file.writeAsString("x");
     return file.path;
   }
-
-  test("offers files only of a bridge on this computer", () {
-    expect(revealer().canReveal, isTrue);
-    expect(revealer(localBridgeId: "br_elsewhere").canReveal, isFalse);
-    when(() => connection.activeConfig).thenReturn(null);
-    expect(revealer().canReveal, isFalse);
-  });
 
   test("Finder gets a hostile name as one argument, after -R", () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
