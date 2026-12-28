@@ -1,4 +1,4 @@
-"""Source contracts: production promotion always replaces internal commit-message notes."""
+"""Source contracts: production promotion always uploads the public notes."""
 import re
 import unittest
 from pathlib import Path
@@ -24,6 +24,16 @@ class StoreReleaseNotesTest(unittest.TestCase):
         self.assertIn("skip_upload_changelogs: release_notes_dir.nil?", lane)
         self.assertIn("skip_upload_metadata: !have_meta", lane)
         self.assertIn("play_opts[:metadata_path] = release_notes_dir if release_notes_dir", lane)
+
+    def test_android_promotes_the_requested_build_after_newer_ones_replaced_it(self):
+        lane = ANDROID_FASTFILE.read_text().split("lane :submit_android", 1)[1].split("\n  end\n", 1)[0]
+        for option in ("track_promote_force: true", "version_code: version_code.to_i", "version_name: version_name"):
+            self.assertIn(option, lane)
+
+    def test_no_store_gets_a_submission_before_both_have_the_build(self):
+        workflow = WORKFLOW.read_text()
+        for job in ("submit-ios", "submit-android"):
+            self.assertIn("    needs: [resolve, check-builds]\n", workflow.split(f"\n  {job}:\n", 1)[1].split("    steps:\n", 1)[0])
 
 
 if __name__ == "__main__":
