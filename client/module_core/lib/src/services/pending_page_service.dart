@@ -30,7 +30,7 @@ class PendingPageService({
 
   /// The required questions [draft] leaves unanswered, in page order.
   List<String> unansweredRequired({required PendingPage page, required PageDraft draft}) => [
-    for (final question in draft.unansweredIn(page: page))
+    for (final question in draft.unansweredIn(page: page, noteAnswers: true))
       if (question.isRequired) question.id,
   ];
 

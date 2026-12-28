@@ -21,6 +21,8 @@ import "../session_detail_presentation_scope.dart";
 import "question_page_image.dart";
 import "question_page_numbers.dart";
 import "question_page_question.dart";
+import "question_page_scroll_anchor.dart";
+import "question_page_sent_answers.dart";
 
 typedef PendingPageCubitFactory = PendingPageCubit Function({required String requestId, required String sessionId});
 
@@ -301,6 +303,37 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     required String? text,
   }) => fields[questionId] ??= TextEditingController(text: text);
 
+  /// Sets the fields to [draft]'s texts, after the page became another version
+  /// or turned read-only or back. Typing never needs it: the draft follows
+  /// the fields.
+  void _syncFields({required PageDraft draft}) {
+    void sync({required TextEditingController field, required String? text}) {
+      if (field.text != (text ?? "")) field.text = text ?? "";
+    }
+
+    for (final MapEntry(key: id, value: field) in _answerFields.entries) {
+      sync(
+        field: field,
+        text: _answerText(answer: draft.answers[id]),
+      );
+    }
+    for (final MapEntry(key: id, value: field) in _noteFields.entries) {
+      sync(field: field, text: draft.answers[id]?.note);
+    }
+    if (_closingNote case final field?) sync(field: field, text: draft.note);
+  }
+
+  static String? _answerText({required PageAnswer? answer}) => switch (answer?.value) {
+    PageTextAnswer(:final text) => text,
+    PageAnswerUnknown() ||
+    PageChoiceAnswer() ||
+    PageChoicesAnswer() ||
+    PageSecretKeyAnswer() ||
+    PageSecretLoginAnswer() ||
+    PageSecretProvided() ||
+    null => null,
+  };
+
   /// Rejects the page. A page whose reject carries a note asks for one
   /// first; otherwise it asks only when the user has picked or written
   /// something that rejecting would throw away.
@@ -351,14 +384,18 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     await cubit.reject(note: null);
   }
 
-  /// Submits the page, asking first when a question is left unanswered. Where
-  /// the page requires answers, an unanswered required question goes straight
-  /// to Submit, which flags it.
+  /// Submits the page, asking first when a question is left unanswered. A page
+  /// that needs a decision, and an unanswered required question on one that
+  /// requires answers, go straight to Submit, which flags what is missing.
   Future<void> _submit() async {
     final cubit = context.read<PendingPageCubit>();
-    if (cubit.state case PageEditing(:final page, :final draft)) {
-      final unanswered = cubit.unanswered(page: page, draft: draft);
-      final blocked = cubit.requiresAnswers && unanswered.any((question) => question.isRequired);
+    if (cubit.state case PageEditing(:final page, :final draft, :final round)) {
+      final unanswered = cubit.unanswered(page: page, draft: draft, replies: round.replies);
+      final blocked = switch (round.replies) {
+        QuestionPageReplies.decision => true,
+        QuestionPageReplies.whole ||
+        QuestionPageReplies.parts => cubit.requiresAnswers && unanswered.any((question) => question.isRequired),
+      };
       if (unanswered case [final first, ...] when !blocked) {
         final topInset = MediaQuery.paddingOf(context).top;
         final loc = context.loc;
@@ -415,9 +452,15 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     };
     final title = _title = page?.title ?? _title;
     return BlocListener<PendingPageCubit, PendingPageState>(
-      listenWhen: (previous, current) =>
-          current is PageSettledHere ||
-          (previous is PageSubmitting && current is PageEditing && current.feedback is PageFeedbackInvalid),
+      listenWhen: (previous, current) {
+        final before = _shown(state: previous);
+        final now = _shown(state: current);
+        if (before != null && now != null && (before.page != now.page || before.readOnly != now.readOnly)) {
+          _syncFields(draft: now.draft);
+        }
+        return current is PageSettledHere ||
+            (previous is PageSubmitting && current is PageEditing && current.feedback is PageFeedbackInvalid);
+      },
       listener: (_, state) {
         switch (state) {
           // Only an accepted Submit or Reject closes the page; any other
@@ -504,16 +547,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                               answerField: (id) => _field(
                                 fields: _answerFields,
                                 questionId: id,
-                                text: switch (draft.answers[id]?.value) {
-                                  PageTextAnswer(:final text) => text,
-                                  PageAnswerUnknown() ||
-                                  PageChoiceAnswer() ||
-                                  PageChoicesAnswer() ||
-                                  PageSecretKeyAnswer() ||
-                                  PageSecretLoginAnswer() ||
-                                  PageSecretProvided() ||
-                                  null => null,
-                                },
+                                text: _answerText(answer: draft.answers[id]),
                               ),
                               noteField: (id) =>
                                   _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
@@ -534,6 +568,22 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     );
   }
 }
+
+/// The page [state] shows, whether read-only, and the draft its fields hold;
+/// null while it shows none.
+({PendingPage page, PageDraft draft, bool readOnly})? _shown({required PendingPageState state}) => switch (state) {
+  PageEditing(:final page, :final draft) ||
+  PageSubmitting(:final page, :final draft) ||
+  PageSettledHere(:final page, :final draft) => (page: page, draft: draft, readOnly: false),
+  PageReadOnly(:final page, :final draft) => (page: page, draft: draft, readOnly: true),
+  PageLoading() || PageMissing() || PageUnsupported() || PageLoadFailed() => null,
+};
+
+/// What [state]'s page says about its rounds with Sesori.
+QuestionPageRound _roundOf({required PendingPageState state}) => switch (state) {
+  PageEditing(:final round) || PageSubmitting(:final round) || PageSettledHere(:final round) => round,
+  PageReadOnly() || PageLoading() || PageMissing() || PageUnsupported() || PageLoadFailed() => QuestionPageRound.whole,
+};
 
 class const _Header({
   required final String? title,
@@ -830,8 +880,10 @@ class const _Message({required final String text, required final VoidCallback? o
   }
 }
 
-/// What Sesori, or the agent an item was for, did about the user's answer.
-class const QuestionPageResult({super.key, required final String result}) extends StatelessWidget {
+/// What Sesori, or the agent an item was for, did about the user's answer, or
+/// what it changed on a page it gave back, under its [heading].
+class const QuestionPageResult({super.key, required final String heading, required final String result})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -849,7 +901,7 @@ class const QuestionPageResult({super.key, required final String result}) extend
           spacing: PregoSpacing.sm,
           children: [
             Text(
-              context.loc.sesoriInboxResultHeading,
+              heading,
               style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
             ),
             QuestionPageMarkdown(data: result, textStyle: null, linkStyle: null),
@@ -891,12 +943,14 @@ class const _PageBody({
       PageReadOnly() => const <String>{},
     };
     final intro = page.intro;
+    final round = _roundOf(state: state);
     final result = switch (state) {
       PageReadOnly(
         reason: PageAnsweredBefore(followUp: QuestionPageActedOn(:final result)) ||
+            PageAnsweredElsewhere(followUp: QuestionPageActedOn(:final result)) ||
             PageRejected(followUp: QuestionPageActedOn(:final result)),
       ) =>
-        result,
+        (heading: loc.sesoriInboxResultHeading, text: result),
       PageLoading() ||
       PageMissing() ||
       PageUnsupported() ||
@@ -904,7 +958,20 @@ class const _PageBody({
       PageEditing() ||
       PageSubmitting() ||
       PageSettledHere() ||
-      PageReadOnly() => null,
+      PageReadOnly() => switch (round.whatChanged) {
+        final changed? => (heading: loc.questionPageUpdatedHeading, text: changed),
+        null => null,
+      },
+    };
+    final sentEarlier = switch (state) {
+      PageReadOnly(:final sentEarlier) => sentEarlier,
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageEditing() ||
+      PageSubmitting() ||
+      PageSettledHere() => round.sentEarlier,
     };
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
@@ -933,7 +1000,10 @@ class const _PageBody({
                   slivers: [
                     SliverPadding(
                       padding: const EdgeInsets.all(PregoSpacing.xl),
-                      sliver: SliverToBoxAdapter(
+                      sliver: QuestionPageScrollAnchor(
+                        page: page,
+                        isEditing: !readOnly,
+                        questionKeys: questionKeys,
                         // Only the page's text joins the selection around the
                         // scroll view; the options, fields and the rest stay out.
                         child: PregoSelectionOnlyInNestedAreas(
@@ -954,10 +1024,16 @@ class const _PageBody({
                                       key: const Key("question-page-title"),
                                       style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
                                     ),
-                                    if (result != null) ...[
-                                      const SizedBox(height: PregoSpacing.lg),
-                                      QuestionPageResult(result: result),
-                                    ],
+                                    QuestionPageFold(
+                                      shown: result != null,
+                                      child: switch (result) {
+                                        (:final heading, :final text) => Padding(
+                                          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                                          child: QuestionPageResult(heading: heading, result: text),
+                                        ),
+                                        null => const SizedBox.shrink(),
+                                      },
+                                    ),
                                     if (intro != null) ...[
                                       const SizedBox(height: PregoSpacing.md),
                                       QuestionPageMarkdown(
@@ -968,6 +1044,13 @@ class const _PageBody({
                                       ),
                                     ],
                                   ],
+                                ),
+                              ),
+                              QuestionPageFold(
+                                shown: sentEarlier.isNotEmpty,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                                  child: QuestionPageSentAnswers(parts: sentEarlier),
                                 ),
                               ),
                               for (final (sectionIndex, section) in page.sections.indexed) ...[
@@ -985,6 +1068,7 @@ class const _PageBody({
                                     question: question,
                                     number: numbers[sectionIndex][questionIndex],
                                     answer: draft.answers[question.id],
+                                    isUpdated: round.updatedQuestionIds.contains(question.id),
                                     enabled: enabled,
                                     issue: switch ((flagged.contains(question.id), draft.answers[question.id])) {
                                       (false, _) => null,
@@ -1125,9 +1209,22 @@ class const _Bar({
         null,
       ),
       PageReadOnly(reason: PageAnsweredBefore()) => (TablerRegular.circle_check, loc.questionPageAnswered, null),
-      PageReadOnly(reason: PageAnsweredElsewhere()) => (
-        TablerRegular.circle_check,
-        loc.questionPageAnsweredElsewhere,
+      PageReadOnly(reason: PageWithSesori(:final refineNote?)) => (
+        TablerRegular.clock,
+        [loc.sesoriInboxWithSesori, loc.sesoriTodoRefineSentNote(refineNote)].join(" · "),
+        (title: loc.sesoriTodoRefineSent, text: refineNote),
+      ),
+      PageReadOnly(reason: PageWithSesori(refineNote: null)) => (
+        TablerRegular.clock,
+        [loc.sesoriInboxWithSesori, loc.questionPageAnswersSent(draft.answers.length)].join(" · "),
+        null,
+      ),
+      PageReadOnly(reason: PageAnsweredElsewhere(:final followUp)) => (
+        followUp is QuestionPageWithSesori ? TablerRegular.clock : TablerRegular.circle_check,
+        [
+          if (followUp is QuestionPageWithSesori) loc.sesoriInboxWithSesori,
+          loc.questionPageAnsweredElsewhere,
+        ].join(" · "),
         null,
       ),
       // No outcome is known yet, so nothing suggests the answers were taken.
@@ -1231,7 +1328,14 @@ class const _Bar({
           const SizedBox(width: PregoSpacing.lg),
           if (hasQuestions) ...[
             _LeftPill(
-              left: context.read<PendingPageCubit>().unanswered(page: page, draft: draft).length,
+              left: context
+                  .read<PendingPageCubit>()
+                  .unanswered(
+                    page: page,
+                    draft: draft,
+                    replies: _roundOf(state: state).replies,
+                  )
+                  .length,
             ),
             const SizedBox(width: PregoSpacing.md),
           ],
@@ -1300,7 +1404,8 @@ class const _Bar({
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackSecretNotKept()) => loc.questionPageSecretNotKept,
     PageEditing(feedback: PageFeedbackSecretTooLong()) => loc.questionPageSecretTooLong,
-    PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
+    PageEditing(feedback: PageFeedbackChanged(), :final round) =>
+      round.updatedQuestionIds.isEmpty ? loc.questionPageChanged : loc.questionPageChangedMarked,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>
       loc.questionPageInvalid(
         questionIds.length,

@@ -113,7 +113,9 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - A To-do sent back to refine is there too, as "Refining", read-only, and in no waiting list or count. Closed by its
   owner without another round, it reads "Withdrawn by Sesori" with what Sesori did.
 - A page sent back to refine, or answered in part, is in `handedOverPages` while still `pending`, and in no waiting list
-  or count. The app has no action for sending one back yet.
+  or count. Its row is tagged "Refining" or "Part answered". It opens read-only with what was sent last and "With Sesori ·
+  You sent <n> answers", or "With Sesori · Refining · <note>", and doesn't mark the page opened or read. The app
+  has no action for sending one back yet.
 - A settled item with a `result` shows its first line in its row in place of the answer or note, and the whole line in
   a "What Sesori did" box when opened: under a page's title, under a To-do's outcome. A To-do open while Sesori settles
   it grows the box in place.
@@ -153,7 +155,9 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   still replace it with `update_question_page` or withdraw it.
 - Answers are partial: Submit never blocks on a required question. With any question unanswered it asks "Submit
   with <n> unanswered question(s)?" first, and a fully answered page sends at once. Text in a question's note answers
-  it, even with no option picked; the agent then reads "no option picked" and the note.
+  it, even with no option picked; the agent then reads "no option picked" and the note. On a
+  page with `replyMode` `decision` a note alone does not count as an answer, and Submit without a pick marks the question
+  at once.
 - Each submit names the revision of the version the user saw. A page Sesori updated since is refused as changed:
   the page reloads with the kept answers and "This page was updated. Your answers are kept; check them." A
   withdrawn page turns read-only with "Withdrawn by Sesori · <reason>".
@@ -161,8 +165,10 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   [agent question pages](questions-and-permissions.md#agent-question-pages). An already settled page is looked up
   and shows how it settled; a changed page reloads with the answers kept; an invalid or unknown answer from the
   bridge keeps the page editable with its draft and asks to update the app; a failed send keeps the page and says so.
-- There is no live settled-elsewhere signal: a page answered on another surface or withdrawn while open shows so
-  only when a submit or reject is refused, or the page is looked up again (for example after a reconnect).
+- An open page is looked up again on every counts event of its profile and after a reconnect. One Sesori changed swaps in
+  place with "This page was updated. Your answers are kept; check them.", or, with questions tagged Updated, "This page was
+  updated. Check the questions marked Updated."; the question the user is at stays where it is and typed text and the
+  cursor stay. One settled, withdrawn or sent back on another surface turns read-only.
 - Inbox pages report their own product analytics, never content: `inbox_question_page_opened` (question count
   bucket) on a page's first open, and `inbox_question_page_finished` (answered or rejected, `page`, question count
   bucket) when the bridge accepts an answer or rejection. `question_page_finished` stays for agent
@@ -170,6 +176,16 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   `inbox_todo_refine_requested` when the bridge accepts a refine request; a failed or already-settled request
   reports nothing. Each is reported even if the user has left the screen by the time the bridge answers. See
   [analytics](analytics.md).
+
+### A page back from Sesori
+
+Only for a page whose `replyMode` the app knows. Submit and Reject work on it as on any page.
+
+- A returned page shows Sesori's `result` in a "Sesori updated this page" box, then "<n> answers sent" with Show and Hide
+  for the answers of earlier rounds, read-only. A sent secret reads "Secret provided".
+- Questions Sesori changed or added since this device last showed the page are tagged Updated. A pick on a changed question
+  is dropped, its text and note are kept. The device compares versions in memory, so nothing is tagged after an app
+  restart or on another device.
 
 ### Secret questions on the page
 
@@ -383,7 +399,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Answered once Sesori completes its work item. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the With Sesori section, its rows, opened items, result lines, moves without a jump and an older bridge, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the With Sesori section, its rows, opened items, result lines, moves without a jump and an older bridge, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; Answered folded by default, unfolded (kept across a restart), and Show older past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown (orange dot and "Updated" once it was read); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
@@ -401,6 +417,8 @@ provided" instead of the fields. The key field, on phone and desktop:
 
 - A page Sesori adds questions to after the user opened it, or answers applied to content the user didn't see.
 - An inbox page refusing Submit because a required question is unanswered.
+- An answer still editable after it was sent.
+- An open page that jumps, or loses typed text or the cursor, when Sesori updates it.
 - A To-do detail closing a different route, or closing after a refused or failed send.
 - Lists or counts that stay stale after an answer, a reconnect or a profile switch, or another profile's items
   showing.
@@ -417,8 +435,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 
 ## Known Limitations
 
-- An open inbox page has no live settled-elsewhere or updated signal; it learns on a refused send or its next
-  lookup.
+- Which questions changed is known only to the device that showed the version before, until the app restarts.
 - Opening a To-do reports no analytics event; only finishing or refining one does.
 
 ## Sources
@@ -426,7 +443,8 @@ provided" instead of the fields. The key field, on phone and desktop:
 - `client/module_app_ui/lib/src/features/sesori/sesori_inbox_views.dart`
 - `client/module_app_ui/lib/src/features/sesori/sesori_chat_actions.dart`
 - `client/module_app_ui/lib/src/features/session_detail/widgets/sesori_notice_card.dart`
-- `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`
+- `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`,
+  `question_page_sent_answers.dart`, `question_page_scroll_anchor.dart`
 - `client/module_core/lib/src/cubits/inbox/inbox_cubit.dart`
 - `client/module_core/lib/src/cubits/session_detail/pending_page_cubit.dart`
 - `client/module_core/lib/src/services/question_page_source.dart`
@@ -440,6 +458,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 - `bridge/app/lib/src/routing/open_inbox_page_handler.dart`, `submit_inbox_page_handler.dart`,
   `reject_inbox_page_handler.dart`, `settle_todo_handler.dart`, `ask_todo_handler.dart`, `get_inbox_handler.dart`
 - Tests: `client/module_core/test/cubits/inbox/inbox_cubit_test.dart`,
+  `client/module_core/test/cubits/session_detail/inbox_page_rounds_test.dart`,
   `client/module_core/test/services/inbox_question_page_source_test.dart`,
   `client/module_core/test/repositories/inbox_repository_test.dart`,
   `client/module_app_ui/test/features/sesori/sesori_inbox_views_test.dart`,

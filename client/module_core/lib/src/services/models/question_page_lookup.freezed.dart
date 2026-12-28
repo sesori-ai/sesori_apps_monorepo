@@ -47,10 +47,11 @@ $QuestionPageLookupCopyWith(QuestionPageLookup _, $Res Function(QuestionPageLook
 
 
 class QuestionPageLookupPending implements QuestionPageLookup {
-  const QuestionPageLookupPending({required this.page});
+  const QuestionPageLookupPending({required this.page, required this.round});
   
 
  final  PendingPage page;
+ final  QuestionPageRound round;
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
@@ -62,18 +63,18 @@ $QuestionPageLookupPendingCopyWith<QuestionPageLookupPending> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupPending&&(identical(other.page, page) || other.page == page));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupPending&&(identical(other.page, page) || other.page == page)&&(identical(other.round, round) || other.round == round));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page);
+    return Object.hash(runtimeType,page,round);
 }
 
 @override
 String toString() {
-    return 'QuestionPageLookup.pending(page: $page)';
+    return 'QuestionPageLookup.pending(page: $page, round: $round)';
 }
 
 
@@ -84,11 +85,11 @@ abstract mixin class $QuestionPageLookupPendingCopyWith<$Res> implements $Questi
   factory $QuestionPageLookupPendingCopyWith(QuestionPageLookupPending value, $Res Function(QuestionPageLookupPending) _then) = _$QuestionPageLookupPendingCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page
+ PendingPage page, QuestionPageRound round
 });
 
 
-
+$QuestionPageRoundCopyWith<$Res> get round;
 
 }
 /// @nodoc
@@ -101,21 +102,31 @@ class _$QuestionPageLookupPendingCopyWithImpl<$Res>
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? page = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? round = null,}) {
   return _then(QuestionPageLookupPending(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
-as PendingPage,
+as PendingPage,round: null == round ? _self.round : round // ignore: cast_nullable_to_non_nullable
+as QuestionPageRound,
   ));
 }
 
-
+/// Create a copy of QuestionPageLookup
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$QuestionPageRoundCopyWith<$Res> get round {
+  
+  return $QuestionPageRoundCopyWith<$Res>(_self.round, (value) {
+    return _then(_self.copyWith(round: value));
+  });
+}
 }
 
 /// @nodoc
 
 
-class QuestionPageLookupAnswered implements QuestionPageLookup {
-  const QuestionPageLookupAnswered({required this.page, required  List<PageAnswer> answers, required this.note, required this.followUp}): _answers = answers;
+class QuestionPageLookupWithSesori implements QuestionPageLookup {
+  const QuestionPageLookupWithSesori({required this.page, required  List<PageAnswer> answers, required this.note, required  List<SesoriInboxSentPart> sentEarlier}): _answers = answers,_sentEarlier = sentEarlier;
   
 
  final  PendingPage page;
@@ -127,6 +138,99 @@ class QuestionPageLookupAnswered implements QuestionPageLookup {
 }
 
  final  String? note;
+ final  List<SesoriInboxSentPart> _sentEarlier;
+ List<SesoriInboxSentPart> get sentEarlier {
+  if (_sentEarlier is EqualUnmodifiableListView) return _sentEarlier;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sentEarlier);
+}
+
+
+/// Create a copy of QuestionPageLookup
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QuestionPageLookupWithSesoriCopyWith<QuestionPageLookupWithSesori> get copyWith => _$QuestionPageLookupWithSesoriCopyWithImpl<QuestionPageLookupWithSesori>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupWithSesori&&(identical(other.page, page) || other.page == page)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.sentEarlier, _sentEarlier));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,page,const DeepCollectionEquality().hash(_answers),note,const DeepCollectionEquality().hash(_sentEarlier));
+}
+
+@override
+String toString() {
+    return 'QuestionPageLookup.withSesori(page: $page, answers: $answers, note: $note, sentEarlier: $sentEarlier)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QuestionPageLookupWithSesoriCopyWith<$Res> implements $QuestionPageLookupCopyWith<$Res> {
+  factory $QuestionPageLookupWithSesoriCopyWith(QuestionPageLookupWithSesori value, $Res Function(QuestionPageLookupWithSesori) _then) = _$QuestionPageLookupWithSesoriCopyWithImpl;
+@useResult
+$Res call({
+ PendingPage page, List<PageAnswer> answers, String? note, List<SesoriInboxSentPart> sentEarlier
+});
+
+
+
+
+}
+/// @nodoc
+class _$QuestionPageLookupWithSesoriCopyWithImpl<$Res>
+    implements $QuestionPageLookupWithSesoriCopyWith<$Res> {
+  _$QuestionPageLookupWithSesoriCopyWithImpl(this._self, this._then);
+
+  final QuestionPageLookupWithSesori _self;
+  final $Res Function(QuestionPageLookupWithSesori) _then;
+
+/// Create a copy of QuestionPageLookup
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? answers = null,Object? note = freezed,Object? sentEarlier = null,}) {
+  return _then(QuestionPageLookupWithSesori(
+page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
+as PendingPage,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
+as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,sentEarlier: null == sentEarlier ? _self._sentEarlier : sentEarlier // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxSentPart>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class QuestionPageLookupAnswered implements QuestionPageLookup {
+  const QuestionPageLookupAnswered({required this.page, required  List<PageAnswer> answers, required this.note, required  List<SesoriInboxSentPart> sentEarlier, required this.followUp}): _answers = answers,_sentEarlier = sentEarlier;
+  
+
+ final  PendingPage page;
+ final  List<PageAnswer> _answers;
+ List<PageAnswer> get answers {
+  if (_answers is EqualUnmodifiableListView) return _answers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_answers);
+}
+
+ final  String? note;
+ final  List<SesoriInboxSentPart> _sentEarlier;
+ List<SesoriInboxSentPart> get sentEarlier {
+  if (_sentEarlier is EqualUnmodifiableListView) return _sentEarlier;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sentEarlier);
+}
+
  final  QuestionPageFollowUp? followUp;
 
 /// Create a copy of QuestionPageLookup
@@ -139,18 +243,18 @@ $QuestionPageLookupAnsweredCopyWith<QuestionPageLookupAnswered> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupAnswered&&(identical(other.page, page) || other.page == page)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note)&&(identical(other.followUp, followUp) || other.followUp == followUp));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupAnswered&&(identical(other.page, page) || other.page == page)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.sentEarlier, _sentEarlier)&&(identical(other.followUp, followUp) || other.followUp == followUp));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,const DeepCollectionEquality().hash(_answers),note,followUp);
+    return Object.hash(runtimeType,page,const DeepCollectionEquality().hash(_answers),note,const DeepCollectionEquality().hash(_sentEarlier),followUp);
 }
 
 @override
 String toString() {
-    return 'QuestionPageLookup.answered(page: $page, answers: $answers, note: $note, followUp: $followUp)';
+    return 'QuestionPageLookup.answered(page: $page, answers: $answers, note: $note, sentEarlier: $sentEarlier, followUp: $followUp)';
 }
 
 
@@ -161,7 +265,7 @@ abstract mixin class $QuestionPageLookupAnsweredCopyWith<$Res> implements $Quest
   factory $QuestionPageLookupAnsweredCopyWith(QuestionPageLookupAnswered value, $Res Function(QuestionPageLookupAnswered) _then) = _$QuestionPageLookupAnsweredCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page, List<PageAnswer> answers, String? note, QuestionPageFollowUp? followUp
+ PendingPage page, List<PageAnswer> answers, String? note, List<SesoriInboxSentPart> sentEarlier, QuestionPageFollowUp? followUp
 });
 
 
@@ -178,12 +282,13 @@ class _$QuestionPageLookupAnsweredCopyWithImpl<$Res>
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? answers = null,Object? note = freezed,Object? followUp = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? answers = null,Object? note = freezed,Object? sentEarlier = null,Object? followUp = freezed,}) {
   return _then(QuestionPageLookupAnswered(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String?,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
+as String?,sentEarlier: null == sentEarlier ? _self._sentEarlier : sentEarlier // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxSentPart>,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
 as QuestionPageFollowUp?,
   ));
 }
@@ -207,11 +312,18 @@ $QuestionPageFollowUpCopyWith<$Res>? get followUp {
 
 
 class QuestionPageLookupRejected implements QuestionPageLookup {
-  const QuestionPageLookupRejected({required this.page, required this.note, required this.followUp});
+  const QuestionPageLookupRejected({required this.page, required this.note, required  List<SesoriInboxSentPart> sentEarlier, required this.followUp}): _sentEarlier = sentEarlier;
   
 
  final  PendingPage page;
  final  String? note;
+ final  List<SesoriInboxSentPart> _sentEarlier;
+ List<SesoriInboxSentPart> get sentEarlier {
+  if (_sentEarlier is EqualUnmodifiableListView) return _sentEarlier;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sentEarlier);
+}
+
  final  QuestionPageFollowUp? followUp;
 
 /// Create a copy of QuestionPageLookup
@@ -224,18 +336,18 @@ $QuestionPageLookupRejectedCopyWith<QuestionPageLookupRejected> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupRejected&&(identical(other.page, page) || other.page == page)&&(identical(other.note, note) || other.note == note)&&(identical(other.followUp, followUp) || other.followUp == followUp));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageLookupRejected&&(identical(other.page, page) || other.page == page)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.sentEarlier, _sentEarlier)&&(identical(other.followUp, followUp) || other.followUp == followUp));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,note,followUp);
+    return Object.hash(runtimeType,page,note,const DeepCollectionEquality().hash(_sentEarlier),followUp);
 }
 
 @override
 String toString() {
-    return 'QuestionPageLookup.rejected(page: $page, note: $note, followUp: $followUp)';
+    return 'QuestionPageLookup.rejected(page: $page, note: $note, sentEarlier: $sentEarlier, followUp: $followUp)';
 }
 
 
@@ -246,7 +358,7 @@ abstract mixin class $QuestionPageLookupRejectedCopyWith<$Res> implements $Quest
   factory $QuestionPageLookupRejectedCopyWith(QuestionPageLookupRejected value, $Res Function(QuestionPageLookupRejected) _then) = _$QuestionPageLookupRejectedCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page, String? note, QuestionPageFollowUp? followUp
+ PendingPage page, String? note, List<SesoriInboxSentPart> sentEarlier, QuestionPageFollowUp? followUp
 });
 
 
@@ -263,11 +375,12 @@ class _$QuestionPageLookupRejectedCopyWithImpl<$Res>
 
 /// Create a copy of QuestionPageLookup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? note = freezed,Object? followUp = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? page = null,Object? note = freezed,Object? sentEarlier = null,Object? followUp = freezed,}) {
   return _then(QuestionPageLookupRejected(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
-as String?,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
+as String?,sentEarlier: null == sentEarlier ? _self._sentEarlier : sentEarlier // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxSentPart>,followUp: freezed == followUp ? _self.followUp : followUp // ignore: cast_nullable_to_non_nullable
 as QuestionPageFollowUp?,
   ));
 }
@@ -420,6 +533,179 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$QuestionPageRound {
+
+ QuestionPageReplies get replies;/// What Sesori says it changed; null when it did not say or change it.
+ String? get whatChanged;/// What the user answered in earlier rounds, oldest first. Those questions
+/// are no longer on the page.
+ List<SesoriInboxSentPart> get sentEarlier;/// The questions that are new or changed since the user last saw the page
+/// on this surface. A lookup names none: only the cubit knows which
+/// versions it showed.
+ Set<String> get updatedQuestionIds;
+/// Create a copy of QuestionPageRound
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QuestionPageRoundCopyWith<QuestionPageRound> get copyWith => _$QuestionPageRoundCopyWithImpl<QuestionPageRound>(this as QuestionPageRound, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as QuestionPageRound;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageRound&&(identical(other.replies, _this.replies) || other.replies == _this.replies)&&(identical(other.whatChanged, _this.whatChanged) || other.whatChanged == _this.whatChanged)&&const DeepCollectionEquality().equals(other.sentEarlier, _this.sentEarlier)&&const DeepCollectionEquality().equals(other.updatedQuestionIds, _this.updatedQuestionIds));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as QuestionPageRound;
+  return Object.hash(runtimeType,_this.replies,_this.whatChanged,const DeepCollectionEquality().hash(_this.sentEarlier),const DeepCollectionEquality().hash(_this.updatedQuestionIds));
+}
+
+@override
+String toString() {
+  final _this = this as QuestionPageRound;
+  return 'QuestionPageRound(replies: ${_this.replies}, whatChanged: ${_this.whatChanged}, sentEarlier: ${_this.sentEarlier}, updatedQuestionIds: ${_this.updatedQuestionIds})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QuestionPageRoundCopyWith<$Res>  {
+  factory $QuestionPageRoundCopyWith(QuestionPageRound value, $Res Function(QuestionPageRound) _then) = _$QuestionPageRoundCopyWithImpl;
+@useResult
+$Res call({
+ QuestionPageReplies replies, String? whatChanged, List<SesoriInboxSentPart> sentEarlier, Set<String> updatedQuestionIds
+});
+
+
+
+
+}
+/// @nodoc
+class _$QuestionPageRoundCopyWithImpl<$Res>
+    implements $QuestionPageRoundCopyWith<$Res> {
+  _$QuestionPageRoundCopyWithImpl(this._self, this._then);
+
+  final QuestionPageRound _self;
+  final $Res Function(QuestionPageRound) _then;
+
+/// Create a copy of QuestionPageRound
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? replies = null,Object? whatChanged = freezed,Object? sentEarlier = null,Object? updatedQuestionIds = null,}) {
+  return _then(QuestionPageRound(
+replies: null == replies ? _self.replies : replies // ignore: cast_nullable_to_non_nullable
+as QuestionPageReplies,whatChanged: freezed == whatChanged ? _self.whatChanged : whatChanged // ignore: cast_nullable_to_non_nullable
+as String?,sentEarlier: null == sentEarlier ? _self.sentEarlier : sentEarlier // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxSentPart>,updatedQuestionIds: null == updatedQuestionIds ? _self.updatedQuestionIds : updatedQuestionIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+
+
+class _QuestionPageRound implements QuestionPageRound {
+  const _QuestionPageRound({required this.replies, required this.whatChanged, required  List<SesoriInboxSentPart> sentEarlier, required  Set<String> updatedQuestionIds}): _sentEarlier = sentEarlier,_updatedQuestionIds = updatedQuestionIds;
+  
+
+@override final  QuestionPageReplies replies;
+/// What Sesori says it changed; null when it did not say or change it.
+@override final  String? whatChanged;
+/// What the user answered in earlier rounds, oldest first. Those questions
+/// are no longer on the page.
+ final  List<SesoriInboxSentPart> _sentEarlier;
+/// What the user answered in earlier rounds, oldest first. Those questions
+/// are no longer on the page.
+@override List<SesoriInboxSentPart> get sentEarlier {
+  if (_sentEarlier is EqualUnmodifiableListView) return _sentEarlier;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sentEarlier);
+}
+
+/// The questions that are new or changed since the user last saw the page
+/// on this surface. A lookup names none: only the cubit knows which
+/// versions it showed.
+ final  Set<String> _updatedQuestionIds;
+/// The questions that are new or changed since the user last saw the page
+/// on this surface. A lookup names none: only the cubit knows which
+/// versions it showed.
+@override Set<String> get updatedQuestionIds {
+  if (_updatedQuestionIds is EqualUnmodifiableSetView) return _updatedQuestionIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_updatedQuestionIds);
+}
+
+
+/// Create a copy of QuestionPageRound
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$QuestionPageRoundCopyWith<_QuestionPageRound> get copyWith => __$QuestionPageRoundCopyWithImpl<_QuestionPageRound>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QuestionPageRound&&(identical(other.replies, replies) || other.replies == replies)&&(identical(other.whatChanged, whatChanged) || other.whatChanged == whatChanged)&&const DeepCollectionEquality().equals(other.sentEarlier, _sentEarlier)&&const DeepCollectionEquality().equals(other.updatedQuestionIds, _updatedQuestionIds));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,replies,whatChanged,const DeepCollectionEquality().hash(_sentEarlier),const DeepCollectionEquality().hash(_updatedQuestionIds));
+}
+
+@override
+String toString() {
+    return 'QuestionPageRound(replies: $replies, whatChanged: $whatChanged, sentEarlier: $sentEarlier, updatedQuestionIds: $updatedQuestionIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$QuestionPageRoundCopyWith<$Res> implements $QuestionPageRoundCopyWith<$Res> {
+  factory _$QuestionPageRoundCopyWith(_QuestionPageRound value, $Res Function(_QuestionPageRound) _then) = __$QuestionPageRoundCopyWithImpl;
+@override @useResult
+$Res call({
+ QuestionPageReplies replies, String? whatChanged, List<SesoriInboxSentPart> sentEarlier, Set<String> updatedQuestionIds
+});
+
+
+
+
+}
+/// @nodoc
+class __$QuestionPageRoundCopyWithImpl<$Res>
+    implements _$QuestionPageRoundCopyWith<$Res> {
+  __$QuestionPageRoundCopyWithImpl(this._self, this._then);
+
+  final _QuestionPageRound _self;
+  final $Res Function(_QuestionPageRound) _then;
+
+/// Create a copy of QuestionPageRound
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? replies = null,Object? whatChanged = freezed,Object? sentEarlier = null,Object? updatedQuestionIds = null,}) {
+  return _then(_QuestionPageRound(
+replies: null == replies ? _self.replies : replies // ignore: cast_nullable_to_non_nullable
+as QuestionPageReplies,whatChanged: freezed == whatChanged ? _self.whatChanged : whatChanged // ignore: cast_nullable_to_non_nullable
+as String?,sentEarlier: null == sentEarlier ? _self._sentEarlier : sentEarlier // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxSentPart>,updatedQuestionIds: null == updatedQuestionIds ? _self._updatedQuestionIds : updatedQuestionIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,
+  ));
+}
+
+
+}
 
 /// @nodoc
 mixin _$QuestionPageFollowUp {

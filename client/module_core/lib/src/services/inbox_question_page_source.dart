@@ -15,9 +15,8 @@ import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
 /// adding questions to it, any subset of its answers may be sent, and the user
-/// may reject it with a note for Sesori. A page changed or settled elsewhere
-/// (answered, rejected, or withdrawn by Sesori) shows once a submit here is
-/// refused or the page is looked up again.
+/// may reject it with a note for Sesori. [changes] says when to look it up
+/// again: another surface or Sesori may have changed or settled it.
 @injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
@@ -37,12 +36,21 @@ class InboxQuestionPageSource({
   @override
   Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
 
+  /// The bridge sends the counts again whenever something in the inbox changed.
+  @override
+  Stream<void> get changes => _repository.countChanges.where((counts) => counts.profileId == profileId);
+
   @override
   Future<QuestionPageLookup> lookup() async {
     final found = await _found();
     switch (found) {
       case (
-        page: SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null, page: final unopened),
+        page: SesoriInboxPage(
+          state: SesoriInboxPagePending(),
+          handedOverAt: null,
+          openedAt: null,
+          page: final unopened,
+        ),
         tracksRead: _,
       ):
         if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
@@ -58,10 +66,20 @@ class InboxQuestionPageSource({
         }
         _reportOpened(page: opened?.page ?? unopened);
         return _respond(entry: opened);
-      case (page: SesoriInboxPage(state: SesoriInboxPagePending(), readAt: null), tracksRead: true):
-        // An opened page that is unread again: Sesori changed it, or the user
-        // marked it unread. Opening it again reads it on every surface; the
-        // lock stays as it was. The page shows either way.
+      // An opened page that is unread again: Sesori changed it, or the user
+      // marked it unread. Opening it again reads it on every surface; the
+      // lock stays as it was. The page shows either way. One marked unread
+      // elsewhere while this version is open here stays unread.
+      case (
+            page: SesoriInboxPage(
+              state: SesoriInboxPagePending(),
+              handedOverAt: null,
+              readAt: null,
+              page: final unread,
+            ),
+            tracksRead: true,
+          )
+          when !_revisions.containsKey(unread):
         if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) {
           logw("Could not mark question page $pageId read", error);
         }
@@ -86,12 +104,23 @@ class InboxQuestionPageSource({
 
   QuestionPageLookup _response({required SesoriInboxPage? entry}) => switch (entry) {
     null => const QuestionPageLookupMissing(),
-    SesoriInboxPage(state: SesoriInboxPagePending(), :final page) => QuestionPageLookupPending(page: page),
+    SesoriInboxPage(state: SesoriInboxPagePending(), handedOverAt: _?, :final page, :final refineNote) =>
+      QuestionPageLookupWithSesori(
+        page: page,
+        answers: _sentNow(entry: entry),
+        note: refineNote,
+        sentEarlier: _sentEarlier(entry: entry),
+      ),
+    SesoriInboxPage(state: SesoriInboxPagePending(), :final page) => QuestionPageLookupPending(
+      page: page,
+      round: _round(entry: entry),
+    ),
     SesoriInboxPage(state: SesoriInboxPageAnswered(:final answers, :final note), :final page) =>
       QuestionPageLookupAnswered(
         page: page,
         answers: answers,
         note: note,
+        sentEarlier: _sentEarlier(entry: entry),
         followUp: _followUp(entry: entry),
       ),
     SesoriInboxPage(state: SesoriInboxPageWithdrawn(:final reason), :final page) => QuestionPageLookupWithdrawn(
@@ -101,9 +130,50 @@ class InboxQuestionPageSource({
     SesoriInboxPage(state: SesoriInboxPageRejected(:final note), :final page) => QuestionPageLookupRejected(
       page: page,
       note: note,
+      sentEarlier: _sentEarlier(entry: entry),
       followUp: _followUp(entry: entry),
     ),
     SesoriInboxPage(state: SesoriInboxPageUnknown()) => const QuestionPageLookupUnknown(),
+  };
+
+  QuestionPageRound _round({required SesoriInboxPage entry}) {
+    final replies = switch (entry.replyMode) {
+      SesoriInboxPageReplyMode.parts => QuestionPageReplies.parts,
+      SesoriInboxPageReplyMode.decision => QuestionPageReplies.decision,
+      // A bridge that takes no parts, or a page this app doesn't know how to
+      // send back: it takes one reply.
+      SesoriInboxPageReplyMode.unknown || null => QuestionPageReplies.whole,
+    };
+    if (replies == QuestionPageReplies.whole) return QuestionPageRound.whole;
+    return QuestionPageRound(
+      replies: replies,
+      whatChanged: entry.result,
+      sentEarlier: _sentEarlier(entry: entry),
+      updatedQuestionIds: const {},
+    );
+  }
+
+  /// What the user sent last on a page Sesori has: its questions are still on
+  /// the page, while those of earlier rounds are gone from it.
+  static List<PageAnswer> _sentNow({required SesoriInboxPage entry}) {
+    final onPage = _questionIds(page: entry.page);
+    return [
+      for (final part in entry.sentParts ?? const <SesoriInboxSentPart>[])
+        if (onPage.contains(part.question.id)) part.answer,
+    ];
+  }
+
+  static List<SesoriInboxSentPart> _sentEarlier({required SesoriInboxPage entry}) {
+    final onPage = _questionIds(page: entry.page);
+    return [
+      for (final part in entry.sentParts ?? const <SesoriInboxSentPart>[])
+        if (!onPage.contains(part.question.id)) part,
+    ];
+  }
+
+  static Set<String> _questionIds({required PendingPage page}) => {
+    for (final section in page.sections)
+      for (final question in section.questions) question.id,
   };
 
   static QuestionPageFollowUp? _followUp({required SesoriInboxPage entry}) =>

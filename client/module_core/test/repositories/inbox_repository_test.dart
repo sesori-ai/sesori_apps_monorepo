@@ -72,13 +72,14 @@ void main() {
 
   tearDown(() => events.close());
 
-  test("counts the pages and To-dos that still wait, issue reports left out", () async {
+  test("counts the pages and To-dos that still wait for the user, issue reports left out", () async {
     when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer(
       (_) async => ApiResponse.success(
         completeInbox(
           pages: [
             _page(id: "p1", state: const SesoriInboxPageState.pending()),
             _page(id: "p2", state: const SesoriInboxPageState.pending()),
+            _page(id: "with-sesori", state: const SesoriInboxPageState.pending()).copyWith(handedOverAt: 5),
             _page(
               id: "p3",
               state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 2),
@@ -86,6 +87,7 @@ void main() {
           ],
           todos: [
             _todo(id: "t1", state: const SesoriInboxTodoState.open()),
+            _todo(id: "with-sesori", state: const SesoriInboxTodoState.open()).copyWith(handedOverAt: 5),
             _todo(id: "report", state: const SesoriInboxTodoState.open()).copyWith(
               kind: const SesoriInboxIssueReport(
                 excerpt: null,

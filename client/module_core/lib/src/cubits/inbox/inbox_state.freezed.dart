@@ -193,11 +193,11 @@ class InboxLoaded implements InboxState {
 /// acts on. One that doesn't lists none in [handedOverPages] and
 /// [handedOverTodos].
  final  bool handsOver;
-/// The settled pages and To-dos Sesori or an agent still acts on, all of
-/// them.
+/// The pages and To-dos Sesori or an agent still acts on, all of them:
+/// settled ones, and those the user sent back without ending them.
  final  List<SesoriInboxPage> _handedOverPages;
-/// The settled pages and To-dos Sesori or an agent still acts on, all of
-/// them.
+/// The pages and To-dos Sesori or an agent still acts on, all of them:
+/// settled ones, and those the user sent back without ending them.
  List<SesoriInboxPage> get handedOverPages {
   if (_handedOverPages is EqualUnmodifiableListView) return _handedOverPages;
   // ignore: implicit_dynamic_type

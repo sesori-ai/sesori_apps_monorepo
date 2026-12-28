@@ -527,7 +527,14 @@ void main() {
       pageCubitsMade = [];
       when(
         () => page.state,
-      ).thenReturn(PageEditing(page: _pastSessions.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      ).thenReturn(
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: _pastSessions.page,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
+      );
       when(() => page.submit()).thenAnswer((_) async {});
       when(() => page.retry()).thenAnswer((_) async {});
     });
@@ -596,7 +603,14 @@ void main() {
               "($name, ${expanded ? "Other ideas open" : "closed"})", (tester) async {
             when(
               () => page.state,
-            ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+            ).thenReturn(
+              PageEditing(
+                round: QuestionPageRound.whole,
+                page: _bigOffer.page,
+                draft: PageDraft.empty,
+                feedback: const PageFeedbackNone(),
+              ),
+            );
             await pumpCard(
               tester,
               waiting: [_bigOffer],
@@ -645,7 +659,14 @@ void main() {
           "(${screen.width.toInt()}×${screen.height.toInt()})", (tester) async {
         when(
           () => page.state,
-        ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+        ).thenReturn(
+          PageEditing(
+            round: QuestionPageRound.whole,
+            page: _bigOffer.page,
+            draft: PageDraft.empty,
+            feedback: const PageFeedbackNone(),
+          ),
+        );
         await pumpCard(
           tester,
           waiting: [_bigOffer],
@@ -687,7 +708,14 @@ void main() {
             "(${screen.width.toInt()}×${screen.height.toInt()})", (tester) async {
           when(
             () => page.state,
-          ).thenReturn(PageEditing(page: _bigOffer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+          ).thenReturn(
+            PageEditing(
+              round: QuestionPageRound.whole,
+              page: _bigOffer.page,
+              draft: PageDraft.empty,
+              feedback: const PageFeedbackNone(),
+            ),
+          );
           await pumpCard(
             tester,
             waiting: [_bigOffer],
@@ -736,7 +764,14 @@ void main() {
       ) async {
         when(
           () => page.state,
-        ).thenReturn(PageEditing(page: _longAnswers.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+        ).thenReturn(
+          PageEditing(
+            round: QuestionPageRound.whole,
+            page: _longAnswers.page,
+            draft: PageDraft.empty,
+            feedback: const PageFeedbackNone(),
+          ),
+        );
         await pumpCard(
           tester,
           waiting: [_longAnswers],
@@ -772,7 +807,14 @@ void main() {
       );
       when(
         () => page.state,
-      ).thenReturn(PageEditing(page: updated.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      ).thenReturn(
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: updated.page,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
+      );
       await pumpCard(tester, waiting: [_pastSessions]);
 
       expect(find.text("Read your recent chats?"), findsOneWidget);
@@ -808,7 +850,14 @@ void main() {
         ),
         opening: SesoriOpeningPage.pastSessions,
       ).page;
-      states.add(PageEditing(page: textRevision, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      states.add(
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: textRevision,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
@@ -890,7 +939,12 @@ void main() {
       whenListen(
         page,
         states.stream,
-        initialState: PageEditing(page: _pastSessions.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+        initialState: PageEditing(
+          round: QuestionPageRound.whole,
+          page: _pastSessions.page,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
       );
       await pumpCard(tester, waiting: [_pastSessions]);
 
@@ -904,7 +958,14 @@ void main() {
       verify(() => page.submit()).called(1);
 
       // The wait shows on the answer the user tapped, not on the suggested one.
-      states.add(PageSubmitting(page: _pastSessions.page, draft: PageDraft.empty, action: PageAction.submit));
+      states.add(
+        PageSubmitting(
+          round: QuestionPageRound.whole,
+          page: _pastSessions.page,
+          draft: PageDraft.empty,
+          action: PageAction.submit,
+        ),
+      );
       await tester.pump();
       expect(
         tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-opening-card-suggested"))).isLoading,
@@ -944,6 +1005,7 @@ void main() {
     testWidgets("an answer that didn't send says so, and the next tap sends again", (tester) async {
       when(() => page.state).thenReturn(
         PageEditing(
+          round: QuestionPageRound.whole,
           page: _pastSessions.page,
           draft: PageDraft.empty,
           feedback: PageFeedbackFailed(action: PageAction.submit, cause: ApiError.generic(), pageChanged: false),
@@ -974,7 +1036,14 @@ void main() {
       );
       when(
         () => page.state,
-      ).thenReturn(PageEditing(page: _offer.page, draft: PageDraft.empty, feedback: const PageFeedbackNone()));
+      ).thenReturn(
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: _offer.page,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackNone(),
+        ),
+      );
       await pumpCard(tester, waiting: [_offer], state: answered);
       expect(find.text("Want me to tidy yesterday's changes?"), findsOneWidget);
       // The opening ended with the first answer; the transcript shows.

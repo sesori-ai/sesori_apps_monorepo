@@ -114,33 +114,33 @@ void main() {
 
   test("opens a waiting page the first time only", () async {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
     verify(() => repository.openPage(pageId: "page")).called(1);
     expect(reported(), [
       const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.twoToFive),
     ]);
 
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())]);
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
     verifyNever(() => repository.openPage(pageId: "page"));
     expectNothingReported();
   });
 
   test("reads an opened page that is unread again, without reporting a new open", () async {
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
     verify(() => repository.openPage(pageId: "page")).called(1);
     expectNothingReported();
 
     inboxHas(pages: [_entry(openedAt: 2, readAt: 3, state: const SesoriInboxPageState.pending())], tracksRead: true);
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
     verifyNever(() => repository.openPage(pageId: "page"));
   });
 
   test("still shows an unread page when reading it fails", () async {
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
     when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
   });
 
   test("reports the open even when the load after opening fails", () async {
@@ -200,7 +200,7 @@ void main() {
     when(
       () => repository.findPage(profileId: "main", pageId: "page"),
     ).thenAnswer((_) async => ApiResponse.success(_found(page: loads.removeAt(0), tracksRead: false)));
-    expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
+    expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: frozen));
     // It counts the questions of the page the user sees.
     expect(reported(), [
       const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.none),
@@ -215,7 +215,7 @@ void main() {
       ),
       (
         SesoriInboxPageState.rejected(note: "Not now", settledAt: 3),
-        QuestionPageLookup.rejected(page: _page, note: "Not now", followUp: null),
+        QuestionPageLookup.rejected(sentEarlier: [], page: _page, note: "Not now", followUp: null),
       ),
     ]) {
       inboxHas(pages: [_entry(openedAt: 2, state: state)]);
@@ -262,7 +262,13 @@ void main() {
     );
     expect(
       await source.lookup(),
-      const QuestionPageLookup.answered(page: _page, answers: answers, note: "Go", followUp: null),
+      const QuestionPageLookup.answered(
+        sentEarlier: [],
+        page: _page,
+        answers: answers,
+        note: "Go",
+        followUp: null,
+      ),
     );
 
     inboxHas(pages: []);
@@ -276,6 +282,7 @@ void main() {
     expect(
       await source.lookup(),
       const QuestionPageLookup.answered(
+        sentEarlier: [],
         page: _page,
         answers: [],
         note: null,
@@ -289,6 +296,7 @@ void main() {
     expect(
       await source.lookup(),
       const QuestionPageLookup.rejected(
+        sentEarlier: [],
         page: _page,
         note: null,
         followUp: QuestionPageFollowUp.actedOn(result: "Dropped it"),

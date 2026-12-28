@@ -110,7 +110,7 @@ void main() {
     String ids(String note) => PageDraft.empty
         .withQuestionNote(questionId: "plan", note: note)
         .withQuestionNote(questionId: "extras", note: note)
-        .unansweredIn(page: page)
+        .unansweredIn(noteAnswers: true, page: page)
         .map((q) => q.id)
         .join(",");
     expect(ids("What does B cost?"), "why");
@@ -127,7 +127,7 @@ void main() {
   });
 
   test("unanswered lists required and optional gaps in page order, and an emptied multiple choice counts", () {
-    String ids(PageDraft draft) => draft.unansweredIn(page: page).map((q) => q.id).join(",");
+    String ids(PageDraft draft) => draft.unansweredIn(noteAnswers: true, page: page).map((q) => q.id).join(",");
     expect(ids(PageDraft.empty), "plan,extras,why");
     expect(ids(answeredDraft), "extras");
     expect(ids(answeredDraft.withChoices(questionId: "extras", optionIds: [])), "extras");

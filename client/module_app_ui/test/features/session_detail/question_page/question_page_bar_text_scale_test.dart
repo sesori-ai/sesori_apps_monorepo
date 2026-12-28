@@ -43,6 +43,7 @@ void main() {
   setUpAll(() async {
     registerFallbackValue(_page);
     registerFallbackValue(PageDraft.empty);
+    registerFallbackValue(QuestionPageReplies.whole);
     final font = FontLoader(PregoTextTheme.fontFamily);
     for (final weight in ["Regular", "Medium", "Bold"]) {
       font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
@@ -80,6 +81,7 @@ void main() {
       when(() => cubit.takesRejectNote).thenReturn(false);
       when(
         () => cubit.unanswered(
+          replies: any(named: "replies"),
           page: any(named: "page"),
           draft: any(named: "draft"),
         ),
@@ -87,7 +89,12 @@ void main() {
       whenListen(
         cubit,
         const Stream<PendingPageState>.empty(),
-        initialState: PageEditing(page: _page, draft: PageDraft.empty, feedback: feedback),
+        initialState: PageEditing(
+          round: QuestionPageRound.whole,
+          page: _page,
+          draft: PageDraft.empty,
+          feedback: feedback,
+        ),
       );
       await tester.pumpWidget(
         MaterialApp(

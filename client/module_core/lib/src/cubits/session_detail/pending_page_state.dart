@@ -11,8 +11,14 @@ sealed class const PageReadOnlyReason();
 /// with its [followUp], if any.
 final class const PageAnsweredBefore({required final QuestionPageFollowUp? followUp}) extends PageReadOnlyReason;
 
-/// Another surface answered the page while it was open here.
-final class const PageAnsweredElsewhere() extends PageReadOnlyReason;
+/// The user sent the page back without ending it: to refine, or with some of
+/// its answers. Sesori has it until it gives the page back or closes it.
+/// [refineNote] is what they asked for; null when they sent answers instead.
+final class const PageWithSesori({required final String? refineNote}) extends PageReadOnlyReason;
+
+/// Another surface answered the page while it was open here, with its
+/// [followUp], if any.
+final class const PageAnsweredElsewhere({required final QuestionPageFollowUp? followUp}) extends PageReadOnlyReason;
 
 /// The user rejected the page, before it was opened or on another surface
 /// while it was open here, with the [note] they left and its [followUp], if
@@ -49,12 +55,14 @@ final class const PageLoadFailed({required final ApiError cause}) extends Pendin
 
 final class const PageEditing({
   required final PendingPage page,
+  required final QuestionPageRound round,
   required final PageDraft draft,
   required final PageFeedback feedback,
 }) extends PendingPageState;
 
 final class const PageSubmitting({
   required final PendingPage page,
+  required final QuestionPageRound round,
   required final PageDraft draft,
   required final PageAction action,
 }) extends PendingPageState;
@@ -63,14 +71,17 @@ final class const PageSubmitting({
 /// was, so nothing on it moves while it goes.
 final class const PageSettledHere({
   required final PendingPage page,
+  required final QuestionPageRound round,
   required final PageDraft draft,
   required final PageAction action,
 }) extends PendingPageState;
 
 /// [draft] holds the answers the page settled with, or this surface's own
-/// picks when the page settled elsewhere while open.
+/// picks when the page settled elsewhere while open. [sentEarlier] holds what
+/// went in rounds before, for questions no longer on [page].
 final class const PageReadOnly({
   required final PendingPage page,
+  required final List<SesoriInboxSentPart> sentEarlier,
   required final PageDraft draft,
   required final PageReadOnlyReason reason,
 }) extends PendingPageState;
