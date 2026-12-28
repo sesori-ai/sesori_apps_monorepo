@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/models/added_mcp_call.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_server_repository.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
@@ -297,6 +298,56 @@ void main() {
       await refusedCall(server: "Hidden"),
       "Nothing was called. You have no added server of that name. Yours: Posts.",
     );
+  });
+
+  test("two names that differ only in the case of an accented letter are two servers", () async {
+    await add(name: "Équipe");
+    await add(
+      name: "équipe",
+      access: AddedMcpChosenAgents(agentIds: {ben.id}),
+    );
+    expect(await call(session: "ben", server: "ÉQUIPE"), startsWith("Équipe answered."));
+    expect(await call(session: "ben", server: "éQUIPE"), startsWith("équipe answered."));
+    expect(await refusedCall(server: "équipe"), endsWith("no added server of that name. Yours: Équipe."));
+  });
+
+  test("a server that is removed while it is asked for its tools gets no call", () async {
+    final server = await add();
+    stub.requests.clear();
+    final hold = Completer<void>();
+    final goodbye = Completer<void>();
+    stub
+      ..holdsList = hold.future
+      ..holdsGoodbye = goodbye.future;
+    final refused = refusedCall();
+    while (stub.count(rpcMethod: "tools/list") == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    final removed = service.remove(id: server.id);
+    expect(await refused, startsWith("Nothing was called. Posts was just changed or removed"));
+    // The connection is still saying goodbye when the tools arrive.
+    hold.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    goodbye.complete();
+    await removed;
+    expectNothingCalled();
+  });
+
+  test("a failed use keeps the error it came from, with its stack trace", () async {
+    await add();
+    stub.status = 503;
+    try {
+      await AddedToolService(agents: agents, servers: service).call(
+        caller: const SesoriToolCaller(sessionId: "ana"),
+        serverName: "Posts",
+        tool: "echo",
+        arguments: const {},
+      );
+      fail("The call went through");
+    } on AddedToolException catch (error, stackTrace) {
+      expect(error.innerError, isA<AddedMcpException>());
+      expect("$stackTrace", contains("added_mcp_client.dart"));
+    }
   });
 
   test("a failed call says whether it may have run, and gives nothing away", () async {

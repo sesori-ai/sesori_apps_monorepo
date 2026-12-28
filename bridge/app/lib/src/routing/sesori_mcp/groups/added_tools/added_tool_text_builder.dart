@@ -67,8 +67,14 @@ class const AddedToolTextBuilder() {
             AddedToolsListed(serverName: serverName, tools: named),
     ];
     if (found.isNotEmpty) {
+      final full = _listing(notes: const [], listings: found, line: _withInputs);
+      if (full.length <= _maxToolLength) return full;
       return _cut(
-        text: _listing(notes: const [], listings: found, line: _withInputs),
+        text: _listing(
+          notes: const ["Long descriptions are cut."],
+          listings: found,
+          line: (tool) => "${_withShortDescription(tool)}\n${_inputs(tool)}",
+        ),
         length: _maxToolLength,
       );
     }
@@ -165,7 +171,9 @@ class const AddedToolTextBuilder() {
       ].join("\n"),
   ].join("\n\n");
 
-  static String _withInputs(AddedMcpTool tool) => "${_withDescription(tool)}\n  inputs: ${_json(tool.inputSchema)}";
+  static String _withInputs(AddedMcpTool tool) => "${_withDescription(tool)}\n${_inputs(tool)}";
+
+  static String _inputs(AddedMcpTool tool) => "  inputs: ${_json(tool.inputSchema)}";
 
   static String _withDescription(AddedMcpTool tool) => switch (tool.description) {
     null || "" => "- ${_name(tool.name)}",

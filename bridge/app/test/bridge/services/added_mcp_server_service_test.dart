@@ -276,6 +276,29 @@ void main() {
     });
   });
 
+  test("an agent that loses access before the notice goes out isn't told", () async {
+    final ana = await addAgent(name: "Ana", profileId: "work");
+    final ben = await addAgent(name: "Ben", profileId: "work");
+    final turn = Completer<void>();
+    notices.turnEnds = turn.future;
+    final server = await add(
+      access: AddedMcpChosenAgents(agentIds: {ana.id, ben.id}),
+    );
+    while (notices.waiting < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await service.change(
+      id: server.id,
+      name: server.name,
+      address: "${server.address}",
+      signIn: null,
+      access: AddedMcpChosenAgents(agentIds: {ben.id}),
+    );
+    turn.complete();
+    await pumpEventQueue();
+    expect(notices.sent.map((sent) => sent.sessionId), ["Ben"]);
+  });
+
   group("changing", () {
     test("the address needs a new key, never sends the old one there and deletes it", () async {
       final server = await add(signIn: _keySignIn);
