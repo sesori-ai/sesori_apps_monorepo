@@ -325,7 +325,7 @@ abstract class AppLocalizations {
   /// Recovery card notice when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) holds its connection and can be taken over. Other computers never cause it.
   ///
   /// In en, this message translates to:
-  /// **'Another copy of this computer\'s bridge is running, here or on a cloned machine.'**
+  /// **'Another copy of this computer\'s bridge is running, here or on a cloned machine. If it comes back after you take over, turn off the service that starts it.'**
   String get desktopBridgeTakenOver;
 
   /// Action to reclaim local or relay bridge ownership.

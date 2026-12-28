@@ -364,6 +364,9 @@ class BridgeControlCubit._create({
     _rebuildMenu();
     try {
       await _takeoverOrchestrator.takeOver();
+      // The app may have stopped at the replaced bridge's refusal, which it
+      // never retries on its own.
+      unawaited(_relayConnectionService.recoverForAuthenticatedDestination());
     } on Object catch (error, stackTrace) {
       logw("Desktop bridge takeover command failed", error, stackTrace);
     } finally {

@@ -42,7 +42,7 @@ Two rules carry the weight: **no `Failed` after `Stopping`** (a clean shutdown m
 
 ### `start()` contract
 
-- Runs under the bridge's cross-instance startup mutex; the mutex is held until `start()` settles. The bridge never abandons a start with `Future.timeout` — long phases must check `host.startAborted` at every phase boundary and roll back when aborted. An aborted start settles by throwing `PluginStartAbortedException` after the rollback.
+- The bridge holds no cross-instance lock during `start()`: another bridge of the same user may be running or starting. The bridge never abandons a start with `Future.timeout` — long phases must check `host.startAborted` at every phase boundary and roll back when aborted. An aborted start settles by throwing `PluginStartAbortedException` after the rollback.
 - On failure, release everything acquired (processes, records, sockets) before throwing — `PluginStartException` for expected failure modes.
 
 ### `shutdown()` contract

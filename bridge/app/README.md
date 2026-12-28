@@ -44,7 +44,7 @@ Clients <--(E2E encrypted)--> Relay Server <--(E2E encrypted)--> Bridge CLI -> [
 
 1. The bridge loads `plugins.disabled`; every registered plugin not in that denylist is eligible.
 2. The bridge authenticates with the auth backend (OAuth PKCE).
-3. It inspects eligible descriptors concurrently without installing anything, probes setup-ready plugins, resolves existing runtimes under one startup mutex, and starts each ready plugin as its resolution settles.
+3. It inspects eligible descriptors concurrently without installing anything, probes setup-ready plugins, resolves existing runtimes, and starts each ready plugin as its resolution settles.
 4. The bridge connects to the relay WebSocket with role `"bridge"`.
 5. The client connects to the same relay, grouped by user ID.
 6. Key exchange: the client sends its X25519 public key; the bridge derives a shared secret via HKDF-SHA256 and sends an encrypted ready message containing the room key.

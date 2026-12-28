@@ -1069,9 +1069,8 @@ class const OpenCodePluginDescriptor({
       // keeps retrying and recovers the tracker.
       //
       // The await is bounded by [_coldStartBudget]: a service that passed the
-      // health probe but stalls a REST call must not hang start() under the
-      // bridge's cross-instance startup mutex. Past the budget the cold-start
-      // keeps running in the background and the plugin starts degraded.
+      // health probe but stalls a REST call must not hang start().
+      // Past the budget the cold-start keeps running in the background and the plugin starts degraded.
       await ManagedRuntimeColdStartService(
         budget: _coldStartBudget,
         logTag: "opencode",

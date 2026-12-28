@@ -65,8 +65,7 @@ const Duration openCodeDegradedDebounce = Duration(seconds: 5);
 
 /// Budget for the awaited cold-start in `descriptor.start()`: a service that
 /// passed the health probe but stalls a REST call must surface as degraded,
-/// not hang `start()` under the bridge's cross-instance startup mutex. The
-/// cold-start keeps running in the background after the budget elapses.
+/// not hang `start()`. The cold-start keeps running in the background after the budget elapses.
 const Duration openCodeColdStartBudget = Duration(seconds: 15);
 
 /// Total budget for the pre-start `opencode --version` availability probe. A
@@ -366,7 +365,7 @@ Future<({int statusCode, OpenCodeProbeResponse? body})> _getOpenCodeJson({
   }
   // One timeout bounds the send AND the body read together (mirroring the
   // legacy probe): a service that returns headers but never closes the body
-  // must fail the attempt, not hang the supervisor under the startup mutex.
+  // must fail the attempt, not hang the supervisor.
   return () async {
     final response = await client.send(request);
     final bytes = BytesBuilder(copy: false);

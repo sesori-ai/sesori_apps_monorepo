@@ -24,8 +24,8 @@ import "../../helpers/skill_bundle_test_support.dart";
 
 // The plugin-specific start flows (managed start, attach mode, ownership
 // records) live with OpenCodePluginDescriptor in sesori_plugin_opencode;
-// these tests cover the generation factory's mutex → singleton → host → start
-// orchestration with a fake descriptor.
+// these tests cover the generation factory's ownership check (mutex → singleton)
+// and its host → start orchestration with a fake descriptor.
 void main() {
   group("PluginGenerationFactory", () {
     late _FakeStartupMutexRepository startupMutexRepository;
@@ -62,6 +62,7 @@ void main() {
     Future<BridgePlugin> startPlugin({
       String? stateDirectory,
       List<RuntimeProvisionProgress>? observedProgress,
+      bool enforceOwnership = false,
     }) async {
       final directory = stateDirectory ?? runtimeDirectory.path;
       final managedRuntimePaths = ManagedRuntimePaths(
@@ -95,6 +96,7 @@ void main() {
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
         hasSesoriProfiles: () => false,
       );
+      if (enforceOwnership) await factory.enforceBridgeOwnership();
       BridgePlugin? startedPlugin;
       await for (final event in factory.start(
         registration: PluginRuntimeRegistration(
@@ -172,7 +174,7 @@ void main() {
         terminatedBridges: <ProcessIdentity>[terminatedBridge],
       );
 
-      final plugin = await startPlugin();
+      final plugin = await startPlugin(enforceOwnership: true);
 
       expect(startupMutexRepository.lockRequests, hasLength(1));
       expect(startupMutexRepository.lockRequests.single, equals((pid: 100, startMarker: "bridge-start")));
@@ -329,45 +331,19 @@ void main() {
       _retainStartedPlugins(observation: healthyObservation, startedPlugins: startedPlugins);
     });
 
-    test("holds startup mutex until every descriptor start settles", () async {
-      final slowStartStarted = Completer<void>();
-      final slowStartGate = Completer<void>();
-      final slow = _GatedDescriptor(
-        id: "mutex-slow-start",
-        startStarted: slowStartStarted,
-        startGate: slowStartGate,
-      );
-      final fast = _GatedDescriptor(id: "mutex-fast-start");
-      final factory = createFactory();
-      final slowStart = _observeGenerationStart(
-        factory.start(
-          registration: registrationFor(testDescriptor: slow),
-          startAborted: StartAbortSignal.never,
-          residency: PluginGenerationResidencyController(initial: PluginGenerationResidency.normal),
-        ),
-      );
-      final fastStart = _observeGenerationStart(
-        factory.start(
-          registration: registrationFor(testDescriptor: fast),
-          startAborted: StartAbortSignal.never,
-          residency: PluginGenerationResidencyController(initial: PluginGenerationResidency.normal),
-        ),
+    test("a second bridge that is already running does not stop a plugin start", () async {
+      startupMutexRepository.rejectLock = true;
+      bridgeInstanceService.resolution = const BridgeInstanceResolution(
+        status: BridgeInstanceResolutionStatus.nonInteractive,
+        existingBridges: <ProcessIdentity>[],
+        terminatedBridges: <ProcessIdentity>[],
       );
 
-      try {
-        await slowStartStarted.future.timeout(const Duration(seconds: 1));
-        final fastObservation = await fastStart.timeout(const Duration(seconds: 1));
-        expect(fastObservation.events, contains(isA<PluginGenerationStarted>()));
-        expect(startupMutexRepository.lockHeld, isTrue);
-        expect(slowStartGate.isCompleted, isFalse);
-      } finally {
-        if (!slowStartGate.isCompleted) slowStartGate.complete();
-        final observations = await Future.wait([slowStart, fastStart]).timeout(const Duration(seconds: 1));
-        for (final observation in observations) {
-          _retainStartedPlugins(observation: observation, startedPlugins: startedPlugins);
-        }
-      }
-      expect(startupMutexRepository.lockHeld, isFalse);
+      final plugin = await startPlugin();
+
+      expect(identical(plugin, descriptor.startedPlugin), isTrue);
+      expect(startupMutexRepository.lockRequests, isEmpty);
+      expect(bridgeInstanceService.currentPids, isEmpty);
     });
 
     test("forwards only changed idle timeout values through the plugin host", () async {
@@ -453,7 +429,7 @@ void main() {
       expect(descriptor.stateDirectoryExistedAtStartLog.single, isTrue);
     });
 
-    test("singleton decline aborts before the descriptor starts", () async {
+    test("singleton decline aborts the bridge start", () async {
       bridgeInstanceService.resolution = const BridgeInstanceResolution(
         status: BridgeInstanceResolutionStatus.declined,
         existingBridges: <ProcessIdentity>[],
@@ -461,7 +437,7 @@ void main() {
       );
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -470,11 +446,9 @@ void main() {
           ),
         ),
       );
-
-      expect(descriptor.startedHosts, isEmpty);
     });
 
-    test("non-interactive singleton conflict aborts before the descriptor starts", () async {
+    test("non-interactive singleton conflict aborts the bridge start", () async {
       bridgeInstanceService.resolution = const BridgeInstanceResolution(
         status: BridgeInstanceResolutionStatus.nonInteractive,
         existingBridges: <ProcessIdentity>[],
@@ -482,7 +456,7 @@ void main() {
       );
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -491,17 +465,15 @@ void main() {
           ),
         ),
       );
-
-      expect(descriptor.startedHosts, isEmpty);
     });
 
-    test("mutex rejection aborts before singleton or descriptor work", () async {
+    test("mutex rejection aborts before the singleton check", () async {
       startupMutexRepository.rejectLock = true;
       startupMutexRepository.rejection = _startupLockRejection();
       bridgeInstanceService.startupLockStatus = BridgeInstanceResolutionStatus.declined;
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -512,7 +484,6 @@ void main() {
       );
 
       expect(bridgeInstanceService.currentPids, isEmpty);
-      expect(descriptor.startedHosts, isEmpty);
     });
 
     test("mutex rejection with unidentifiable holder includes lock path recovery", () async {
@@ -524,7 +495,7 @@ void main() {
       );
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -537,14 +508,13 @@ void main() {
       expect(bridgeInstanceService.startupLockContentionCalls, isEmpty);
     });
 
-    test("startup lock takeover retries mutex and starts the descriptor", () async {
+    test("startup lock takeover retries mutex", () async {
       startupMutexRepository.rejectSequence = <bool>[true, false];
       startupMutexRepository.rejection = _startupLockRejection();
       bridgeInstanceService.startupLockStatus = BridgeInstanceResolutionStatus.allowed;
 
-      final plugin = await startPlugin();
+      await createFactory().enforceBridgeOwnership();
 
-      expect(identical(plugin, descriptor.startedPlugin), isTrue);
       expect(startupMutexRepository.lockRequests, hasLength(2));
       expect(bridgeInstanceService.startupLockContentionCalls.single.lock.bridgePid, equals(201));
       expect(bridgeInstanceService.currentPids, equals(<int>[100]));
@@ -556,7 +526,7 @@ void main() {
       bridgeInstanceService.startupLockStatus = BridgeInstanceResolutionStatus.declined;
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -573,7 +543,7 @@ void main() {
       bridgeInstanceService.startupLockStatus = BridgeInstanceResolutionStatus.nonInteractive;
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -590,7 +560,7 @@ void main() {
       bridgeInstanceService.startupLockStatus = BridgeInstanceResolutionStatus.allowed;
 
       await expectLater(
-        startPlugin(),
+        createFactory().enforceBridgeOwnership(),
         throwsA(
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
@@ -872,7 +842,6 @@ class _FakeStartupMutexRepository() implements StartupMutexRepository {
   StartupLockRejection? rejection;
   final List<({int pid, String? startMarker})> lockRequests = <({int pid, String? startMarker})>[];
   final List<String> operations = <String>[];
-  bool lockHeld = false;
 
   @override
   Future<T> withLock<T>({
@@ -894,12 +863,7 @@ class _FakeStartupMutexRepository() implements StartupMutexRepository {
             ),
       );
     }
-    lockHeld = true;
-    try {
-      return await onLockAcquired();
-    } finally {
-      lockHeld = false;
-    }
+    return await onLockAcquired();
   }
 }
 

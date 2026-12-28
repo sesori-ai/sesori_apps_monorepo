@@ -170,8 +170,11 @@ and keep native close/quit behavior safe.
   preserve their intent even if process state changes before dispatch; failed
   starts/crashes offer recovery, not a misleading Stop. Busy states still permit
   diagnostics. Take Over is an explicit action for contention/displacement; it
-  persists On, performs one stop-and-respawn, and accepts only replacement
-  prompts from the fresh helper. The title line's computer and Settings buttons stay on every page, while exceptional
+  persists On, performs one stop-and-respawn, accepts only replacement
+  prompts from the fresh helper, and then reconnects the app by itself, also when
+  the replaced bridge had refused it. An ordinary start declines the replacement prompt at once, so
+  the Take over card appears right away when another bridge is running. Its card says to turn off the service that
+  starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
   composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the
   supervised helper or opens its logs and never offers mobile CLI-install instructions.
@@ -325,7 +328,8 @@ verify the actual relocated helper, not merely the presence of its binary.
 - Desired Off restores On, last-On never restores, startup bypasses auth gating,
   or bridge restore begins before the control dispatcher owns its event stream.
   Quit while desired On unexpectedly persists Off, or an explicit Take Over is
-  missing when local or relay ownership is lost.
+  missing when local or relay ownership is lost, or leaves the app disconnected
+  until Reconnect is pressed.
 - A release uses an arbitrary development/PATH helper, loses its native assets,
   accepts mismatched GUI/helper identities, caches a manifest across package
   replacement, or hides the repair/restart explanation when startup is refused.
@@ -370,7 +374,7 @@ verify the actual relocated helper, not merely the presence of its binary.
   operation context, not URI path/query/fragment payloads, including debug-level messages.
 - Window and tray disagree on desired state, status, or active-session count.
 - Takeover, login-required, or crash give-up is rendered as healthy/connected,
-  a takeover starts a restart war, crash
+  a takeover starts a restart war, an ordinary start waits minutes before it offers Take over, crash
   diagnostics are inaccessible, Open Logs fails to prepare/open the logs directory, or a
   supervised Full Disk Access warning tells the user to authorize only
   Terminal instead of the process running the bridge.

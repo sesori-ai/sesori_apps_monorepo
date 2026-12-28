@@ -26,8 +26,7 @@ class ManagedProcessService<R>({
   /// Honors the cooperative abort [startAborted] at every phase boundary: an
   /// aborted start rolls back everything it acquired (kills the child, deletes
   /// the record) and settles by throwing [PluginStartAbortedException] — never
-  /// by abandonment, because the bridge holds its startup mutex until this
-  /// settles. A spawn that cannot even launch propagates from the explicit
+  /// by abandonment, because the bridge waits until this settles. A spawn that cannot even launch propagates from the explicit
   /// path and is retried on the dynamic path; any other start failure rolls
   /// back and throws [PluginStartException].
   Future<OwnedRuntimeHandle<R>> start({
@@ -278,8 +277,7 @@ class ManagedProcessService<R>({
     final deadline = _clock.now().add(policy.deadline);
     // The same clock-independent backstop as the port-release wait: a
     // non-advancing clock can never reach the deadline, so only a poll
-    // cap keeps an unhealthy runtime from spinning this loop forever
-    // under the startup mutex.
+    // cap keeps an unhealthy runtime from spinning this loop forever.
     final maxPolls = _boundedMaxPolls(timeout: policy.deadline, pollInterval: policy.pollInterval);
     var polls = 0;
     while (true) {

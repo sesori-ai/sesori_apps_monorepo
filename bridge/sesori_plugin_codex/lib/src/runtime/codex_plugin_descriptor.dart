@@ -844,9 +844,8 @@ class const CodexPluginDescriptor({
     // whole bridge — the listener accepted a TCP probe, so it is addressable.
     //
     // The await is bounded by [codexColdStartBudget]: a server that passed the
-    // readiness probe but stalls the handshake must not hang start() under the
-    // bridge's cross-instance startup mutex. Past the budget the cold-start
-    // keeps running in the background and the plugin starts degraded.
+    // readiness probe but stalls the handshake must not hang start().
+    // Past the budget the cold-start keeps running in the background and the plugin starts degraded.
     await const ManagedRuntimeColdStartService(
       budget: codexColdStartBudget,
       logTag: "codex",

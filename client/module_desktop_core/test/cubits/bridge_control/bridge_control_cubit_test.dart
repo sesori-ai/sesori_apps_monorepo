@@ -358,6 +358,11 @@ void main() {
       await pumpEventQueue(times: 2);
 
       expect(takeoverOrchestrator.takeOverCalls, 1);
+      expect(
+        relayConnectionService.recoverCalls,
+        1,
+        reason: "the app must leave the replaced bridge's refusal by itself",
+      );
     });
 
     test("exposes Take Over when the relay was displaced", () async {
@@ -1386,6 +1391,9 @@ class _FakeDesktopBridgeTakeoverOrchestrator() implements DesktopBridgeTakeoverO
       throw error;
     }
   }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FakeUrlLauncher() implements UrlLauncher {

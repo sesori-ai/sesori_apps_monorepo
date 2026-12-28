@@ -43,8 +43,7 @@ abstract class PluginHost() {
 
   /// Cooperative abort signal for the current `start()` call.
   ///
-  /// The bridge holds its cross-instance startup mutex until `start()`
-  /// settles — it never abandons a start with `Future.timeout`. Instead it
+  /// The bridge never abandons a start with `Future.timeout`. Instead it
   /// asks the plugin to abort through this signal; `start()` must check it
   /// at every phase boundary and roll back everything acquired so far.
   StartAbortSignal get startAborted;

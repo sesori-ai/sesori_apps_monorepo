@@ -37,7 +37,7 @@ class AcpBridgePlugin({
     final wrapper = AcpBridgePlugin(plugin: plugin, clock: host.clock);
     // Race the eager connect against the abort signal: an abort that lands
     // while the handshake hangs must start the rollback now, not after the
-    // whole connect budget — the bridge's startup mutex is held meanwhile.
+    // whole connect budget.
     // connect() never throws, and once aborted it returns without marking
     // status, so the rollback below disposes a plugin whose connect is either
     // settled or failing fast against the disposed client.
