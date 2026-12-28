@@ -982,15 +982,11 @@ final class ClaudeSessionService({
   /// nothing resident, interrupts and tears the process down, cancelling every
   /// task with it.
   Future<PluginAbortResult> abort({required String sessionId, required PluginAbortSubAgentPolicy subAgents}) =>
-      _abort(sessionId: sessionId, subAgents: subAgents, userStop: true);
+      _abort(sessionId: sessionId, subAgents: subAgents);
 
-  /// [userStop] is false for a shutdown, which skips waiting for the
-  /// interrupted turn to end: only a user Stop shows the stopped row that the
-  /// turn's end carries.
   Future<PluginAbortResult> _abort({
     required String sessionId,
     required PluginAbortSubAgentPolicy subAgents,
-    required bool userStop,
   }) async {
     final state = _turns[sessionId];
     if (state == null) return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
@@ -999,7 +995,7 @@ final class ClaudeSessionService({
       // The in-flight abort may have kept work this caller wants stopped; run
       // the requested scope once its fence releases.
       await activeAbort.future;
-      return await _abort(sessionId: sessionId, subAgents: subAgents, userStop: userStop);
+      return await _abort(sessionId: sessionId, subAgents: subAgents);
     }
     final runningSubAgents = state.runningTaskIds.values.where((type) => type == ClaudeTaskType.subAgent).length;
     if (subAgents == PluginAbortSubAgentPolicy.confirm && runningSubAgents > 0) {
@@ -1056,7 +1052,6 @@ final class ClaudeSessionService({
       try {
         await _processes.interrupt(
           sessionId: sessionId,
-          awaitTurnEnd: userStop,
           selfStartedTurnEnd: state.selfStartedTurn?.future,
         );
       } on Object catch (error, stack) {
@@ -1091,7 +1086,7 @@ final class ClaudeSessionService({
       if (activeSessionIds.isEmpty) return const <String>{};
       await Future.wait([
         for (final sessionId in activeSessionIds)
-          _abort(sessionId: sessionId, subAgents: PluginAbortSubAgentPolicy.stop, userStop: false),
+          _abort(sessionId: sessionId, subAgents: PluginAbortSubAgentPolicy.stop),
       ]);
       if (currentWorkState != PluginWorkState.idle) {
         await workState.firstWhere((state) => state == PluginWorkState.idle);

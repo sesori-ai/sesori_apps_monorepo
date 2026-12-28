@@ -92,7 +92,8 @@ class CodexEventMapper({
   /// rollout, so a Stop snapshots this text for the chat history to keep. It
   /// outlives a transport drop: the app-server keeps the turn running and the
   /// plugin reconnects to it, so the text the user saw before the drop stays.
-  final Map<({String threadId, String itemId}), StringBuffer> _streamedReplies = {};
+  /// The reply's time is kept with it, because the drop clears [_itemTimes].
+  final Map<({String threadId, String itemId}), ({StringBuffer text, PluginMessageTime? time})> _streamedReplies = {};
 
   /// The turn of each thread that already shows its own failed row, until its
   /// `turn/completed` arrives.
@@ -321,7 +322,8 @@ class CodexEventMapper({
         final itemId = _optionalString(map: params, key: "itemId");
         final delta = _optionalString(map: params, key: "delta");
         if (threadId != null && itemId != null && delta != null) {
-          _streamedReplies.putIfAbsent((threadId: threadId, itemId: itemId), StringBuffer.new).write(delta);
+          final key = (threadId: threadId, itemId: itemId);
+          _streamedReplies.putIfAbsent(key, () => (text: StringBuffer(), time: _itemTimes[key])).text.write(delta);
         }
         return _deltaEvent(params: params, partSuffix: "text");
 
@@ -425,10 +427,16 @@ class CodexEventMapper({
   }
 
   /// A final snapshot of each reply [threadId] is streaming, so the chat
-  /// history stores the text the user saw before its turn ends early.
+  /// history stores the text the user saw before its turn ends early. It
+  /// sends the message too, as a normal end does: a chat opened mid-reply was
+  /// imported after the message's last update, so with the part alone the next
+  /// import would take the reply for one Codex removed.
   List<BridgeSseEvent> snapshotStreamedReplies({required String threadId}) => [
-    for (final MapEntry(:key, value: text) in _streamedReplies.entries)
-      if (key.threadId == threadId)
+    for (final MapEntry(:key, value: (:text, :time)) in _streamedReplies.entries)
+      if (key.threadId == threadId) ...[
+        BridgeSseMessageUpdated(
+          info: _assistantMessage(itemId: key.itemId, threadId: threadId, time: time),
+        ),
         BridgeSseMessagePartUpdated(
           part: PluginMessagePart.text(
             id: "${key.itemId}-text",
@@ -437,6 +445,7 @@ class CodexEventMapper({
             text: text.toString(),
           ),
         ),
+      ],
   ];
 
   /// The failed row for a turn cut short because its added account was

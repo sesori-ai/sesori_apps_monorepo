@@ -28,6 +28,7 @@ class SessionEventDispatcher({required final SessionEventService _sessionEventSe
   final StreamController<NormalizedSourcedBridgeEvent> _eventsController =
       StreamController<NormalizedSourcedBridgeEvent>.broadcast();
   final KeyedParallelLock<String> _dispatchLock = KeyedParallelLock<String>();
+  bool _shuttingDown = false;
   bool _disposed = false;
 
   Stream<NormalizedSourcedBridgeEvent> get events => _eventsController.stream;
@@ -49,6 +50,7 @@ class SessionEventDispatcher({required final SessionEventService _sessionEventSe
     required bool allowDuringStop,
     required Completer<void>? terminalHandoffConsumed,
   }) {
+    if (_shuttingDown && !_isMessageContent(event: source.event)) return Future.value();
     return _dispatch(
       pluginId: source.pluginId,
       operation: () async {
@@ -103,6 +105,18 @@ class SessionEventDispatcher({required final SessionEventService _sessionEventSe
   void addSourceError(Object error, StackTrace stackTrace) {
     if (!_eventsController.isClosed) _eventsController.addError(error, stackTrace);
   }
+
+  /// Drops every plugin event but messages and their parts from now on. The
+  /// idles an interrupted turn also ends with must not act on a stopping
+  /// bridge, and its error rows ("This operation was aborted") tell the user
+  /// nothing.
+  void beginShutdown() => _shuttingDown = true;
+
+  bool _isMessageContent({required BridgeSseEvent event}) =>
+      (event is BridgeSseMessageUpdated && event.info is! PluginMessageError) ||
+      event is BridgeSseMessageRemoved ||
+      event is BridgeSseMessagePartUpdated ||
+      event is BridgeSseMessagePartRemoved;
 
   Future<void> dispose() async {
     if (_disposed) return;

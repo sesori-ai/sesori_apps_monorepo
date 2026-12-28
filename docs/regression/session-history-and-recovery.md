@@ -654,6 +654,13 @@ reconnect or restart.
   the same way, so it shows once. Opening the session, or the bridge accepting
   a prompt for it, acknowledges the interruption with one session update; an
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
+- A bridge that stops by signal or restarts for an update keeps the text a reply
+  had streamed so far, also for a harness that records no interrupted message
+  (Codex) or hands it over only once interrupted (Oh My Pi, Claude Code). The bridge takes
+  messages and their parts from the plugins until the shutdown's interrupts end;
+  nothing else those turns end with, error rows included, reaches the stopping
+  bridge. A chat opened mid-reply keeps the text too, above the stopped row.
+  After `kill -9` the text streamed since the last stored part can be missing.
 - A prompt the bridge captured no reply for before it stopped shows once after
   a re-import, also when the harness finished its turn on its own (Hermes runs
   turns on its shared gateway). It takes the first replayed user message after
@@ -864,6 +871,8 @@ rules where supported.
   the row the cut-off turn ended on shows next to its replayed copy, or opening
   or sending to the session leaves it unacknowledged or announces it more than
   once.
+- After a stop by signal mid-reply, the text streamed before the stop is missing
+  or shows twice.
 - After a restart, Sesori or an active agent with open work, a cut-off turn or a
   cut-off sub-agent gets no restart notice; one session gets it twice in a run;
   a paused or retired agent, Sesori or an agent with none of these, or an

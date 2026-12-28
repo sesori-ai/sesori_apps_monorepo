@@ -1788,6 +1788,10 @@ class CodexPlugin._({
       };
       if (activeSessionIds.isEmpty) return const <String>{};
 
+      // Codex records no interrupted message, so this is the text's only copy.
+      for (final sessionId in activeSessionIds) {
+        _eventMapper.snapshotStreamedReplies(threadId: sessionId).forEach(_eventBuffer.add);
+      }
       await _abortSessions(sessionIds: activeSessionIds, userStop: false);
       await _notificationWork;
       if (currentWorkState != PluginWorkState.idle) {
