@@ -61,6 +61,7 @@ class const SessionLaunchSubmissionView({
       required List<ComposerAttachment> attachments,
       required QueuedMessageBubblePresentation presentation,
     }) => QueuedMessageBubble(
+      missingAttachmentCount: 0,
       body: null,
       key: key,
       displayText: displayText,

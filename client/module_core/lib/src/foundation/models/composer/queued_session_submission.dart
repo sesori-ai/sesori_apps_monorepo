@@ -14,6 +14,7 @@ sealed class const QueuedSessionSubmission() {
     required String text,
     required ComposerInputMode inputMode,
     required List<ComposerAttachment> attachments,
+    required int missingAttachmentCount,
     required String? agent,
     required AgentModel? agentModel,
     required bool fastMode,
@@ -89,7 +90,7 @@ sealed class const QueuedSessionSubmission() {
       :final attachments,
       :final missingAttachmentCount,
     ) =>
-      QueuedTextSubmission(
+      QueuedSessionSubmission.text(
         missingAttachmentCount: missingAttachmentCount,
         promptId: promptId,
         text: text,
@@ -119,7 +120,7 @@ final class const QueuedTextSubmission({
   @override required final List<ComposerAttachment> attachments,
 
   /// Only a message restored after the app closed has any.
-  @override final int missingAttachmentCount = 0,
+  @override required final int missingAttachmentCount,
   @override required final String? agent,
   @override required final AgentModel? agentModel,
   @override required final bool fastMode,

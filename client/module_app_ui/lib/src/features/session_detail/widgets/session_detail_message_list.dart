@@ -1745,6 +1745,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         child: _animatedPromptRow(
           deliveredMessageId: null,
           child: QueuedMessageBubble(
+            missingAttachmentCount: 0,
             body: null,
             displayText: submission.displayText,
             isCommand: submission is NewSessionCommandSubmissionSnapshot,
@@ -1794,6 +1795,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           child: _animatedPromptRow(
             deliveredMessageId: null,
             child: QueuedMessageBubble(
+              missingAttachmentCount: 0,
               body: card == null ? null : HandoffCard(card: card),
               displayText: _bridgePromptDisplayText(prompt),
               isCommand: prompt.command != null,
@@ -1839,6 +1841,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         child: _animatedPromptRow(
           deliveredMessageId: null,
           child: QueuedMessageBubble(
+            missingAttachmentCount: 0,
             body: null,
             displayText: submission.displayText,
             isCommand: submission.isCommand,
@@ -2206,6 +2209,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       return _animatedPromptRow(
         deliveredMessageId: id,
         child: QueuedMessageBubble(
+          missingAttachmentCount: 0,
           body: null,
           displayText: null,
           isCommand: false,
@@ -2227,6 +2231,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   Widget _deliveredPromptRow({required MessageWithParts message}) => _animatedPromptRow(
     deliveredMessageId: message.info.id,
     child: QueuedMessageBubble(
+      missingAttachmentCount: 0,
       body: null,
       displayText: null,
       isCommand: false,

@@ -6,8 +6,8 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/persistence/persistence_keys.dart";
+import "../../foundation/persistence/storage_error_description.dart";
 import "../../logging/logging.dart";
-import "composer_draft_storage.dart";
 
 part "queued_message_storage.freezed.dart";
 part "queued_message_storage.g.dart";

@@ -341,6 +341,7 @@ void main() {
     late List<ApiResponse<void>> sendResponses;
 
     QueuedSessionSubmission followUp({required String promptId}) => QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: "and then $promptId",
       inputMode: ComposerInputMode.typed,
@@ -437,6 +438,7 @@ void main() {
       service.addFollowUp(
         launchId: "launch-1",
         submission: QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prm_a",
           text: "and then this",
           inputMode: ComposerInputMode.typed,
@@ -486,6 +488,7 @@ void main() {
       service.addFollowUp(
         launchId: "launch-1",
         submission: const QueuedSessionSubmission.text(
+          missingAttachmentCount: 0,
           promptId: "prm_a",
           text: "and then this",
           inputMode: ComposerInputMode.voiceAssisted,

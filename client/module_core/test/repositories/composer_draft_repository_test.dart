@@ -226,6 +226,7 @@ List<Object?> _fields(QueuedSessionSubmission submission) => [
 ];
 
 const _spoken = QueuedSessionSubmission.text(
+  missingAttachmentCount: 0,
   promptId: "prompt-1",
   text: "secret words",
   inputMode: ComposerInputMode.voiceAssisted,

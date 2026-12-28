@@ -185,6 +185,7 @@ void main() {
 
   testWidgets("a message accepted but not yet listed reads as still sending, not as queued", (tester) async {
     QueuedSessionSubmission submission({required String promptId}) => QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: promptId,
       inputMode: ComposerInputMode.typed,
@@ -217,6 +218,7 @@ void main() {
 
   testWidgets("a follow-up accepted mid-wait keeps the clock it was sent under", (tester) async {
     const followUp = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prm_follow_up",
       text: "and then",
       inputMode: ComposerInputMode.typed,
@@ -262,6 +264,7 @@ void main() {
       launchFollowUps: [
         LaunchFollowUp.queued(
           submission: const QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: "prm_follow_up",
             text: "and then",
             inputMode: ComposerInputMode.typed,

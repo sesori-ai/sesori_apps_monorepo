@@ -5,6 +5,7 @@ import "package:test/test.dart";
 void main() {
   QueuedSessionSubmission text({required String text, required ComposerInputMode inputMode}) =>
       QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "prm_a",
         text: text,
         inputMode: inputMode,

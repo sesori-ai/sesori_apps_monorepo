@@ -80,6 +80,7 @@ void main() {
       expect(
         calculator.ofSubmission(
           submission: const QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: "p2",
             text: "/fixture-greeter looks like a command",
             inputMode: ComposerInputMode.typed,

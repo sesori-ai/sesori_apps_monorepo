@@ -3097,6 +3097,7 @@ void main() {
           ),
       ];
       final submission = QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: "image-prompt",
         text: text,
         inputMode: ComposerInputMode.typed,
@@ -3188,6 +3189,7 @@ void main() {
       filename: "Fixture.png",
     );
     final submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "image-prompt",
       text: "Review this image",
       inputMode: ComposerInputMode.typed,
@@ -3419,6 +3421,7 @@ void main() {
             child: SizedBox(
               width: 280,
               child: QueuedMessageBubble(
+                missingAttachmentCount: 0,
                 body: null,
                 displayText: "first",
                 isCommand: false,
@@ -3468,6 +3471,7 @@ void main() {
               child: SizedBox(
                 width: 280,
                 child: QueuedMessageBubble(
+                  missingAttachmentCount: 0,
                   body: null,
                   displayText: "first",
                   isCommand: false,
@@ -5697,6 +5701,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Queued while reading history",
       inputMode: ComposerInputMode.typed,
@@ -5738,6 +5743,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "New prompt from history",
       inputMode: ComposerInputMode.typed,
@@ -5804,6 +5810,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Queued before reconnect",
       inputMode: ComposerInputMode.typed,
@@ -5875,6 +5882,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const submission = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: "prompt-1",
       text: "Direct sending prompt",
       inputMode: ComposerInputMode.typed,
@@ -10185,6 +10193,7 @@ void main() {
 
 QueuedSessionSubmission _textSubmission({required String promptId, required String text}) =>
     QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
       promptId: promptId,
       text: text,
       inputMode: ComposerInputMode.typed,

@@ -3976,6 +3976,7 @@ void main() {
       }
 
       QueuedSessionSubmission followUp({required String promptId}) => QueuedSessionSubmission.text(
+        missingAttachmentCount: 0,
         promptId: promptId,
         text: "and then $promptId",
         inputMode: ComposerInputMode.typed,
@@ -4202,6 +4203,7 @@ void main() {
             queuedBehind: [
               LaunchFollowUp.queued(
                 submission: const QueuedSessionSubmission.text(
+                  missingAttachmentCount: 0,
                   promptId: "prm_b",
                   text: "and then prm_b",
                   inputMode: ComposerInputMode.voiceAssisted,
@@ -4214,6 +4216,7 @@ void main() {
               ),
               LaunchFollowUp.queued(
                 submission: QueuedSessionSubmission.text(
+                  missingAttachmentCount: 0,
                   promptId: "prm_c",
                   text: "and then prm_c",
                   inputMode: ComposerInputMode.typed,
@@ -4317,6 +4320,7 @@ void main() {
 
         QueuedSessionSubmission withImage({required String promptId, required String text}) =>
             QueuedSessionSubmission.text(
+              missingAttachmentCount: 0,
               promptId: promptId,
               text: text,
               inputMode: ComposerInputMode.typed,
@@ -4340,6 +4344,7 @@ void main() {
           );
           final (:cubit, repository: _) = await stopWhileSending(
             first: QueuedSessionSubmission.text(
+              missingAttachmentCount: 0,
               promptId: "prm_a",
               text: "and then prm_a",
               inputMode: ComposerInputMode.typed,

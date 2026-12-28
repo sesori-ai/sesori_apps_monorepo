@@ -89,7 +89,7 @@ class const QueuedMessageBubble({
   required final int attachmentCount,
 
   /// Attachments lost when the app closed; the bubble says so in words.
-  final int missingAttachmentCount = 0,
+  required final int missingAttachmentCount,
 
   /// This surface retains bounded local previews through bridge queue dispatch.
   /// Evicted previews and prompts from another surface render an attachment

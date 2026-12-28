@@ -332,6 +332,41 @@ void main() {
       expect(app.waitingTexts, ["two"]);
       expect(app.sent, isEmpty);
     });
+
+    for (final (name, act) in [
+      ("Remove", (_App app) async => app.cubit.cancelQueuedMessage(1)),
+      ("Stop", (_App app) => app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop)),
+    ]) {
+      test("$name also keeps the closed screen from sending the message behind it", () async {
+        final app = await reopen();
+        await act(app);
+        answers.first.complete(ApiResponse.success(null));
+        await pumpEventQueue();
+
+        expect([for (final sent in left.sent) sent.text], ["one"]);
+        expect(app.sent, isEmpty);
+      });
+    }
+
+    test("a load that began before the send ended can't call it unsent", () async {
+      final app = _App(online: true, messages: const [], bridgeQueue: const []);
+      final firstLoad = app.loadGate = Completer<void>();
+      app.open(drafts: left.drafts, clock: clock);
+      addTearDown(app.close);
+      await pumpEventQueue();
+      answers.first.complete(ApiResponse.error(ApiError.generic()));
+      await pumpEventQueue();
+
+      final secondLoad = app.loadGate = Completer<void>();
+      firstLoad.complete();
+      await pumpEventQueue();
+      expect(app.failure, isNull);
+      expect(app.waitingTexts, ["one", "two"]);
+
+      secondLoad.complete();
+      await pumpEventQueue();
+      expect(app.failure, isA<NotFoundPromptSend>());
+    });
   });
 
   group("the device is told before the request leaves", () {
@@ -374,6 +409,9 @@ class _App({
   final List<({String promptId, String text})> sent = [];
   Future<ApiResponse<void>> Function() answer = () async => ApiResponse.success(null);
   bool isOnline = online;
+
+  /// Holds each load that starts while it is set.
+  Completer<void>? loadGate;
   late final SessionDetailCubit cubit;
   late final ComposerDraftRepository drafts;
 
@@ -454,11 +492,15 @@ class _App({
           ? SessionDetailMetadataLoadResult.found(session: testSession(id: _sessionId))
           : const SessionDetailMetadataLoadResult.waitingForConnection(),
     );
-    Future<SessionDetailLoadResult> load(Invocation _) async => isOnline
-        ? SessionDetailLoadResult.loaded(
-            snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue),
-          )
-        : const SessionDetailLoadResult.waitingForConnection();
+    Future<SessionDetailLoadResult> load(Invocation _) async {
+      await loadGate?.future;
+      return isOnline
+          ? SessionDetailLoadResult.loaded(
+              snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue),
+            )
+          : const SessionDetailLoadResult.waitingForConnection();
+    }
+
     when(
       () => loadService.load(
         session: any(named: "session"),

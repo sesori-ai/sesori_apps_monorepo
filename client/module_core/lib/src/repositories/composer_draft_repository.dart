@@ -174,7 +174,7 @@ class ComposerDraftRepository({
   );
 
   static QueuedSessionSubmission _submission({required StoredQueuedMessage message}) => switch (message.command) {
-    null => QueuedTextSubmission(
+    null => QueuedSessionSubmission.text(
       promptId: message.promptId,
       text: message.text,
       inputMode: message.dictated ? ComposerInputMode.voiceAssisted : ComposerInputMode.typed,

@@ -7,6 +7,7 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../../foundation/persistence/persistence_keys.dart";
+import "../../foundation/persistence/storage_error_description.dart";
 import "../../logging/logging.dart";
 
 part "composer_draft_storage.freezed.dart";
@@ -103,10 +104,4 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
     }
     _writing = false;
   }
-}
-
-/// [error] without its message, which can quote the user's words.
-String describeStorageError({required Object error}) {
-  final code = RegExp(r"SqliteException\((\d+)\)").firstMatch(error.toString())?.group(1);
-  return "${error.runtimeType.toString()}, SQLite code ${code ?? "none"}";
 }

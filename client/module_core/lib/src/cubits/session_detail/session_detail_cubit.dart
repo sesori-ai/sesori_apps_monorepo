@@ -182,6 +182,10 @@ class SessionDetailCubit(
   /// Whether a send of an earlier opening of this chat still runs. This one
   /// neither sends nor calls anything unsent until it ended.
   bool _earlierSendRunning = false;
+
+  /// The [_parkEpoch] when that send ended: a load whose fetch began before it
+  /// can't tell what became of the message.
+  int _earlierSendEndedEpoch = 0;
   final Set<String> _cancellingBridgePromptIds = {};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
 
@@ -1088,6 +1092,8 @@ class SessionDetailCubit(
             if (snapshot.isArchived) unawaited(_countArchivedSideChats(sideQuestions: snapshot.sideQuestions));
             if (becameAvailable) {
               _silentRefresh(trigger: _SessionRefreshTrigger.harnessAvailable);
+            } else if (parkEpochAtFetch < _earlierSendEndedEpoch) {
+              _silentRefresh(trigger: _SessionRefreshTrigger.earlierSendEnded);
             } else if (_interaction.canInteract) {
               // A stale-options refresh captures through the plugin runtime.
               // While blocked the options are unusable anyway, and restored
@@ -3086,6 +3092,7 @@ class SessionDetailCubit(
     final promptId = generatePromptId();
     final submission = normalizedCommand == null
         ? QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: promptId,
             text: trimmed,
             inputMode: inputMode,
@@ -3156,6 +3163,7 @@ class SessionDetailCubit(
     }
     if (isClosed) return;
     _earlierSendRunning = false;
+    _earlierSendEndedEpoch = ++_parkEpoch;
     final stored = {
       for (final message in _composerDraftRepository.readQueued(sessionId: _sessionId))
         message.submission.promptId: message,
@@ -3175,6 +3183,10 @@ class SessionDetailCubit(
     _silentRefresh(trigger: _SessionRefreshTrigger.earlierSendEnded);
     await _drainQueuedMessages();
   }
+
+  bool _isStored({required String promptId}) => _composerDraftRepository
+      .readQueued(sessionId: _sessionId)
+      .any((message) => message.submission.promptId == promptId);
 
   /// Drops from the device every submission that left the queue, however it
   /// did: accepted, listed by the bridge, removed or returned to the composer.
@@ -3279,7 +3291,10 @@ class SessionDetailCubit(
     _promptQueue.settleAwaitingAbsent(ownedPromptIds: owned, parkedAtOrBeforeEpoch: parkEpochAtFetch);
     // A failed queue read, or a store behind its harness, may miss a prompt
     // the bridge has.
-    if (snapshot.bridgeQueuedPrompts != null && !snapshot.awaitingHarnessSync && !_earlierSendRunning) {
+    if (snapshot.bridgeQueuedPrompts != null &&
+        !snapshot.awaitingHarnessSync &&
+        !_earlierSendRunning &&
+        parkEpochAtFetch >= _earlierSendEndedEpoch) {
       _canConfirmRestored = true;
     }
     if (_canConfirmRestored) _promptQueue.holdUnconfirmedHead();
@@ -3349,6 +3364,9 @@ class SessionDetailCubit(
 
     final pendingSubmission = _promptQueue.items.firstOrNull;
     if (pendingSubmission == null) return;
+    // Removed or stopped where the chat was opened again after this screen
+    // closed, or gone with its chat or a sign-out.
+    if (isClosed && !_isStored(promptId: pendingSubmission.promptId)) return;
     if (!canDeliverComposerAttachments(
       attachments: pendingSubmission.attachments,
       inlineImages: current.supportsPromptAttachments,
@@ -4033,6 +4051,7 @@ class SessionDetailCubit(
       if (!_accountedUserMessages.any((message) => message.promptId == attempt.promptId)) {
         _promptQueue.adoptAccepted(
           submission: QueuedSessionSubmission.text(
+            missingAttachmentCount: 0,
             promptId: attempt.promptId,
             text: text,
             inputMode: ComposerInputMode.typed,
