@@ -15,15 +15,16 @@ import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
 /// adding questions to it, any subset of its answers may be sent, and the user
-/// may reject it with a note for Sesori. [changes] says when to look it up
-/// again: another surface or Sesori may have changed or settled it.
+/// may reject it with a note for Sesori, or send it back to refine or with
+/// some of its answers. [changes] says when to look it up again: another
+/// surface or Sesori may have changed or settled it.
 @injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
   required final ProductAnalyticsService _productAnalyticsService,
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
-}) implements RejectableQuestionPageSource {
+}) implements RejectableQuestionPageSource, RefinableQuestionPageSource {
   /// The revision of each version of the page a lookup returned, by its
   /// content. A submit sends the revision of the version it answers, which
   /// need not be the newest: a lookup may land while the user still sees an
@@ -200,6 +201,30 @@ class InboxQuestionPageSource({
     };
     if (result is PageSubmitAccepted) _reportFinished(outcome: AnalyticsQuestionPageOutcome.answered, page: page);
     return result;
+  }
+
+  @override
+  Future<PageSubmitResult> refine({required PendingPage page, required String note}) =>
+      _return(page: page, answers: const [], note: note);
+
+  @override
+  Future<PageSubmitResult> sendAnswers({required PendingPage page, required PageDraft draft}) => _return(
+    page: page,
+    answers: draft.answersIn(page: page),
+    note: draft.note,
+  );
+
+  Future<PageSubmitResult> _return({
+    required PendingPage page,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) async {
+    final revision = _revisions[page];
+    if (revision == null) return const PageSubmitChanged();
+    return switch (await _repository.returnPage(pageId: pageId, revision: revision, answers: answers, note: note)) {
+      SuccessResponse(:final data) => data,
+      ErrorResponse(:final error) => throw error,
+    };
   }
 
   @override

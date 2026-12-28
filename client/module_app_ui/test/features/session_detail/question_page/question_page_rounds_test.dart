@@ -9,6 +9,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../support/image_actions_fixture.dart";
@@ -66,12 +67,15 @@ QuestionPageRound _round({
 );
 
 const _submit = Key("question-page-submit");
+const _refine = Key("question-page-refine");
+const _message = Key("question-page-refine-note");
 
 void main() {
   late _MockPendingPageCubit cubit;
   late StreamController<PendingPageState> states;
   final page = _page(questions: [_tent, _lamps, _sign]);
   final one = PageDraft.empty.withChoice(questionId: "tent", optionId: "a");
+  final all = one.withChoice(questionId: "lamps", optionId: "b").withText(questionId: "sign", text: "Bread");
 
   setUpAll(() async {
     registerFallbackValue(page);
@@ -92,6 +96,8 @@ void main() {
     when(() => cubit.canReject).thenReturn(true);
     when(() => cubit.takesRejectNote).thenReturn(true);
     when(() => cubit.submit()).thenAnswer((_) async {});
+    when(() => cubit.sendAnswers()).thenAnswer((_) async {});
+    when(() => cubit.refine(note: any(named: "note"))).thenAnswer((_) async {});
     when(
       () => cubit.unanswered(
         page: any(named: "page"),
@@ -113,7 +119,7 @@ void main() {
     PageFeedback feedback = const PageFeedbackNone(),
   }) => PageEditing(page: of ?? page, round: round ?? _round(), draft: draft, feedback: feedback);
 
-  Future<void> pumpScreen(WidgetTester tester, {required PendingPageState state}) async {
+  Future<void> pumpScreen(WidgetTester tester, {required PendingPageState state, double textScale = 1}) async {
     tester.view.physicalSize = const Size(375 * 3, 667 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -123,7 +129,10 @@ void main() {
         theme: buildPregoThemeData(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: (_, child) => imageActionsScope(saver: RecordingImageSaver(), child: child),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: imageActionsScope(saver: RecordingImageSaver(), child: child),
+        ),
         home: SessionDetailPresentationScope(
           returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
           openHarnessSettings: () {},
@@ -152,10 +161,121 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String submitLabel(WidgetTester tester) => tester.widget<PregoButtonsSolid>(find.byKey(_submit)).label ?? "";
+
   Finder field(Key key) => find.descendant(of: find.byKey(key), matching: find.byType(TextField));
 
-  for (final replies in QuestionPageReplies.values) {
-    testWidgets("a page taking ${replies.name} replies counts what is left and can be submitted", (tester) async {
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key("question-page-menu")));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("the one main button sends the answers so far, and submits once all are given", (tester) async {
+    await pumpScreen(tester, state: editing(draft: PageDraft.empty));
+    expect(submitLabel(tester), "Submit");
+    expect(find.text("3 left"), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(_refine)).dx,
+      lessThan(tester.getTopLeft(find.byKey(_submit)).dx),
+    );
+
+    await emit(tester, editing(draft: one));
+    expect(submitLabel(tester), "Send 1 of 3 answers");
+    expect(find.text("2 left"), findsNothing);
+    await tester.tap(find.byKey(_submit));
+    await tester.pumpAndSettle();
+    verify(() => cubit.sendAnswers()).called(1);
+    verifyNever(() => cubit.submit());
+
+    await emit(tester, editing(draft: all));
+    expect(submitLabel(tester), "Submit");
+    await tester.tap(find.byKey(_submit));
+    await tester.pumpAndSettle();
+    verify(() => cubit.submit()).called(1);
+  });
+
+  testWidgets("with nothing answered a tap goes to the first question and says why", (tester) async {
+    final state = editing(draft: PageDraft.empty);
+    await pumpScreen(tester, state: state);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final refused = editing(
+      draft: PageDraft.empty,
+      feedback: const PageFeedbackNothingAnswered(firstQuestionId: "tent"),
+    );
+    when(() => cubit.sendAnswers()).thenAnswer((_) async {
+      when(() => cubit.state).thenReturn(refused);
+      states.add(refused);
+    });
+    await tester.tap(find.byKey(_submit));
+    await tester.pumpAndSettle();
+    expect(find.text("Answer a question first, or use Refine to write to Sesori."), findsOneWidget);
+    expect(tester.getTopLeft(find.text("Rent a tent?")).dy, inInclusiveRange(0, 200));
+  });
+
+  testWidgets("Refine asks for a message, keeps it when closed, and sends it", (tester) async {
+    await pumpScreen(tester, state: editing(draft: one));
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.text("Refine this page"), findsOneWidget);
+    expect(find.textContaining("Your answer stays as it is and isn't sent yet."), findsOneWidget);
+    expect(find.textContaining("Secrets you typed"), findsNothing);
+
+    // An empty message says why it isn't sent.
+    await tester.tap(find.byKey(const Key("question-page-refine-confirm")));
+    await tester.pumpAndSettle();
+    expect(find.text("Write what Sesori should know or change"), findsOneWidget);
+    verifyNever(() => cubit.refine(note: any(named: "note")));
+
+    await tester.enterText(field(_message), "  Fewer questions ");
+    await tester.tap(find.byKey(const Key("question-page-refine-cancel")));
+    await tester.pumpAndSettle();
+    verifyNever(() => cubit.refine(note: any(named: "note")));
+
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.text("  Fewer questions "), findsOneWidget);
+    await tester.tap(find.byKey(const Key("question-page-refine-confirm")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.refine(note: "Fewer questions")).called(1);
+  });
+
+  testWidgets("Refine says that typed secrets are not kept", (tester) async {
+    await pumpScreen(
+      tester,
+      state: editing(
+        draft: one.withSecretKey(questionId: "sign", key: "fixture"),
+      ),
+    );
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Secrets you typed aren't kept."), findsOneWidget);
+    expect(find.textContaining("Your answer stays"), findsOneWidget);
+  });
+
+  testWidgets("the menu can submit and skip the rest while some questions are answered", (tester) async {
+    await pumpScreen(tester, state: editing(draft: PageDraft.empty));
+    await openMenu(tester);
+    expect(find.byKey(const Key("question-page-reject")), findsOneWidget);
+    expect(find.byKey(const Key("question-page-skip-rest")), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await emit(tester, editing(draft: one));
+    await openMenu(tester);
+    await tester.tap(find.byKey(const Key("question-page-skip-rest")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.submit()).called(1);
+    verifyNever(() => cubit.sendAnswers());
+
+    await emit(tester, editing(draft: all));
+    await openMenu(tester);
+    expect(find.byKey(const Key("question-page-reject")), findsOneWidget);
+    expect(find.byKey(const Key("question-page-skip-rest")), findsNothing);
+  });
+
+  for (final replies in [QuestionPageReplies.decision, QuestionPageReplies.whole]) {
+    testWidgets("a page taking ${replies.name} replies offers no Refine and no parts", (tester) async {
       await pumpScreen(
         tester,
         state: editing(
@@ -163,19 +283,39 @@ void main() {
           round: _round(replies: replies),
         ),
       );
+      expect(find.byKey(_refine), findsNothing);
+      expect(submitLabel(tester), "Submit");
       expect(find.text("2 left"), findsOneWidget);
+      await openMenu(tester);
+      expect(find.byKey(const Key("question-page-skip-rest")), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(_submit));
       await tester.pumpAndSettle();
+      verifyNever(() => cubit.sendAnswers());
       switch (replies) {
-        // Without a pick there is no decision, so Submit flags it at once.
-        case QuestionPageReplies.decision:
-          break;
-        case QuestionPageReplies.whole || QuestionPageReplies.parts:
+        // An older bridge's page still asks before it skips questions.
+        case QuestionPageReplies.whole:
+          expect(find.byKey(const Key("question-page-gaps-submit")), findsOneWidget);
           verifyNever(() => cubit.submit());
-          await tester.tap(find.byKey(const Key("question-page-gaps-submit")));
-          await tester.pumpAndSettle();
+        case QuestionPageReplies.decision || QuestionPageReplies.parts:
+          verify(() => cubit.submit()).called(1);
       }
-      verify(() => cubit.submit()).called(1);
+    });
+  }
+
+  for (final action in [PageAction.refine, PageAction.sendAnswers]) {
+    testWidgets("while ${action.name} is on its way its button is busy and neither sends again", (tester) async {
+      await pumpScreen(
+        tester,
+        state: PageSubmitting(page: page, round: _round(), draft: one, action: action),
+      );
+      PregoButtonsSolid button(Key key) => tester.widget<PregoButtonsSolid>(find.byKey(key));
+      expect(button(_refine).onPressed, isNull);
+      expect(button(_submit).onPressed, isNull);
+      expect(button(_refine).isLoading, action == PageAction.refine);
+      expect(button(_submit).isLoading, action == PageAction.sendAnswers);
     });
   }
 
@@ -288,11 +428,15 @@ void main() {
   });
 
   testWidgets("a page with Sesori shows what went and takes nothing", (tester) async {
-    PageReadOnly withSesori({required String? refineNote, required PageDraft draft}) => PageReadOnly(
+    PageReadOnly withSesori({
+      required String? refineNote,
+      required PageDraft draft,
+      bool sendRefused = false,
+    }) => PageReadOnly(
       page: page,
       sentEarlier: const [],
       draft: draft,
-      reason: PageWithSesori(refineNote: refineNote),
+      reason: PageWithSesori(refineNote: refineNote, sendRefused: sendRefused),
     );
     await pumpScreen(
       tester,
@@ -302,9 +446,37 @@ void main() {
     expect(find.byKey(const Key("question-page-menu")).hitTestable(), findsNothing);
     expect(find.byKey(_submit), findsNothing);
 
+    await emit(tester, withSesori(refineNote: null, draft: one, sendRefused: true));
+    expect(find.text("Sesori is already working on this page. Nothing was sent."), findsOneWidget);
+
     await emit(tester, withSesori(refineNote: "Fewer questions", draft: PageDraft.empty));
     await tester.tap(find.textContaining("Fewer questions"));
     await tester.pumpAndSettle();
     expect(find.text("Fewer questions"), findsOneWidget);
   });
+
+  for (final (feedback, text) in [
+    (const PageFeedbackWithSesori(), "Sesori is already working on this page. Nothing was sent."),
+    (const PageFeedbackDecisionOnly(), "This page only takes a decision. Pick one and submit."),
+    (
+      PageFeedbackFailed(action: PageAction.refine, cause: ApiError.generic(), pageChanged: false),
+      "Couldn't send your message. Try again.",
+    ),
+    (
+      PageFeedbackFailed(action: PageAction.refine, cause: ApiError.generic(), pageChanged: true),
+      "Couldn't send your message, and the page was updated. Check it first.",
+    ),
+  ]) {
+    testWidgets("at 160% text the bar shows '$text' in full over both buttons", (tester) async {
+      await pumpScreen(
+        tester,
+        state: editing(draft: one, feedback: feedback),
+        textScale: 1.6,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text(text), findsOneWidget);
+      expect(find.byKey(_refine).hitTestable(), findsOneWidget);
+      expect(find.byKey(_submit).hitTestable(), findsOneWidget);
+    });
+  }
 }

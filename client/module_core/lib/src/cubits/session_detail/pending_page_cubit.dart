@@ -116,32 +116,100 @@ class PendingPageCubit({
     required QuestionPageReplies replies,
   }) => draft.unansweredIn(page: page, noteAnswers: replies != QuestionPageReplies.decision);
 
-  Future<void> submit() async {
+  /// Ends the page with the answers it has.
+  Future<void> submit() => _send(
+    action: PageAction.submit,
+    request: (current) => _source.submit(page: current.page, draft: current.draft),
+  );
+
+  /// Rejects the page with the user's [note], which is dropped unless
+  /// [takesRejectNote].
+  Future<void> reject({required String? note}) async {
+    if (_source case final RejectableQuestionPageSource source) {
+      await _send(
+        action: PageAction.reject,
+        request: (current) => source.reject(page: current.page, note: source.takesRejectNote ? note : null),
+      );
+    }
+  }
+
+  /// Sends the page back for changes to all of it, as [note] asks. The answers
+  /// given so far stay here, unsent, for the page's return.
+  Future<void> refine({required String note}) async {
+    if (_source case final RefinableQuestionPageSource source) {
+      await _send(
+        action: PageAction.refine,
+        request: (current) => source.refine(page: current.page, note: note),
+      );
+    }
+  }
+
+  /// Sends the answers given so far and leaves the rest of the page to come
+  /// back. With none given it sends nothing and says so.
+  Future<void> sendAnswers() async {
     final current = state;
     if (current is! PageEditing) return;
-    emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: PageAction.submit));
+    final PageEditing(:page, :draft, :round) = current;
+    final left = unanswered(page: page, draft: draft, replies: round.replies);
+    if (left case [final first, ...] when left.length == PageDraft.answerableIn(page: page)) {
+      emit(
+        _editing(
+          from: current,
+          feedback: PageFeedbackNothingAnswered(firstQuestionId: first.id),
+        ),
+      );
+      return;
+    }
+    if (_source case final RefinableQuestionPageSource source) {
+      await _send(
+        action: PageAction.sendAnswers,
+        request: (current) => source.sendAnswers(page: current.page, draft: current.draft),
+      );
+    }
+  }
+
+  Future<void> _send({
+    required PageAction action,
+    // ignore: no_slop_linter/prefer_required_named_parameters, one obvious argument
+    required Future<PageSubmitResult> Function(PageEditing current) request,
+  }) async {
+    final current = state;
+    if (current is! PageEditing) return;
+    emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: action));
     try {
-      final result = await _source.submit(page: current.page, draft: current.draft);
+      final result = await request(current);
+      // What was sent is no draft anymore, even if the page was closed since.
+      // A refine sends no answers, so they stay for the page's return.
+      if (result is PageSubmitAccepted && action != PageAction.refine) _drafts.remove(requestId: _source.pageId);
       if (isClosed) return;
       switch (result) {
         case PageSubmitAccepted():
-          _settleHere(from: current, action: PageAction.submit);
+          _settleHere(from: current, action: action);
         case PageSubmitAlreadySettled():
           await _settledElsewhere(from: current);
         case PageSubmitInvalid(:final questionIds):
           emit(
             _editing(
               from: current,
-              feedback: PageFeedbackInvalid(questionIds: questionIds),
+              feedback: switch (action) {
+                PageAction.submit || PageAction.sendAnswers => PageFeedbackInvalid(questionIds: questionIds),
+                // Neither names a question, so this is an answer their routes
+                // never give, as an unknown reply is.
+                PageAction.reject || PageAction.refine => const PageFeedbackUnknownResult(),
+              },
             ),
           );
-        // A submit is never answered with the last two.
-        case PageSubmitUnknown() || PageSubmitWithSesori() || PageSubmitDecisionOnly():
+        case PageSubmitUnknown():
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         case PageSubmitSecretNotKept():
           emit(_editing(from: current, feedback: const PageFeedbackSecretNotKept()));
         case PageSubmitSecretTooLong():
           emit(_editing(from: current, feedback: const PageFeedbackSecretTooLong()));
+        // Another surface sent the page back first: show it as it is now.
+        case PageSubmitWithSesori():
+          await _recover(from: current, feedback: const PageFeedbackWithSesori());
+        case PageSubmitDecisionOnly():
+          await _recover(from: current, feedback: const PageFeedbackDecisionOnly());
         // The page changed under the user: show the new one, keeping their answers.
         case PageSubmitChanged():
           await _recover(from: current, feedback: const PageFeedbackChanged());
@@ -152,47 +220,7 @@ class PendingPageCubit({
       if (isClosed) return;
       await _recover(
         from: current,
-        feedback: PageFeedbackFailed(action: PageAction.submit, cause: error, pageChanged: false),
-      );
-    }
-  }
-
-  /// Rejects the page with the user's [note], which is dropped unless
-  /// [takesRejectNote].
-  Future<void> reject({required String? note}) async {
-    final current = state;
-    final source = _source;
-    if (current is! PageEditing || source is! RejectableQuestionPageSource) return;
-    emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: PageAction.reject));
-    try {
-      final result = await source.reject(page: current.page, note: source.takesRejectNote ? note : null);
-      if (isClosed) return;
-      switch (result) {
-        case PageSubmitAccepted():
-          _settleHere(from: current, action: PageAction.reject);
-        case PageSubmitAlreadySettled():
-          await _settledElsewhere(from: current);
-        // A reject names no questions, so none is an answer the reject
-        // route gives: the app is older than the bridge, as with an unknown
-        // reply. The page stays editable with its draft.
-        case PageSubmitInvalid() ||
-            PageSubmitUnknown() ||
-            PageSubmitSecretNotKept() ||
-            PageSubmitSecretTooLong() ||
-            PageSubmitWithSesori() ||
-            PageSubmitDecisionOnly():
-          emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
-        // The page changed under the user: show the new one, keeping their answers.
-        case PageSubmitChanged():
-          await _recover(from: current, feedback: const PageFeedbackChanged());
-      }
-      // ApiError is an expected transport failure despite extending Error.
-      // ignore: avoid_catching_errors
-    } on ApiError catch (error) {
-      if (isClosed) return;
-      await _recover(
-        from: current,
-        feedback: PageFeedbackFailed(action: PageAction.reject, cause: error, pageChanged: false),
+        feedback: PageFeedbackFailed(action: action, cause: error, pageChanged: false),
       );
     }
   }
@@ -383,6 +411,7 @@ class PendingPageCubit({
         );
       // The draft stays for the page's return.
       case QuestionPageLookupWithSesori(:final page, :final answers, :final note, :final sentEarlier):
+        final shownReason = readOnly?.reason;
         return PageReadOnly(
           page: page,
           draft: PageDraft(
@@ -390,7 +419,12 @@ class PendingPageCubit({
             note: answers.isEmpty ? null : note,
           ),
           sentEarlier: sentEarlier,
-          reason: PageWithSesori(refineNote: answers.isEmpty ? note : null),
+          reason: PageWithSesori(
+            refineNote: answers.isEmpty ? note : null,
+            sendRefused:
+                editing?.feedback is PageFeedbackWithSesori ||
+                (shownReason is PageWithSesori && shownReason.sendRefused),
+          ),
         );
       case QuestionPageLookupAnswered(
         :final page,
@@ -498,6 +532,9 @@ class PendingPageCubit({
       PageFeedbackInvalid() ||
       PageFeedbackFailed() ||
       PageFeedbackUnknownResult() ||
+      PageFeedbackNothingAnswered() ||
+      PageFeedbackWithSesori() ||
+      PageFeedbackDecisionOnly() ||
       PageFeedbackSecretNotKept() ||
       PageFeedbackSecretTooLong() ||
       PageFeedbackChanged() => const PageFeedbackNone(),
@@ -509,7 +546,6 @@ class PendingPageCubit({
       PageEditing(page: from.page, round: from.round, draft: from.draft, feedback: feedback);
 
   void _settleHere({required PageEditing from, required PageAction action}) {
-    _drafts.remove(requestId: _source.pageId);
     emit(
       PageSettledHere(
         page: from.page,

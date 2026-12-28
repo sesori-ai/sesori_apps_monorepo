@@ -14,7 +14,10 @@ final class const PageAnsweredBefore({required final QuestionPageFollowUp? follo
 /// The user sent the page back without ending it: to refine, or with some of
 /// its answers. Sesori has it until it gives the page back or closes it.
 /// [refineNote] is what they asked for; null when they sent answers instead.
-final class const PageWithSesori({required final String? refineNote}) extends PageReadOnlyReason;
+/// [sendRefused] says that another surface did so first, so what the user just
+/// tried to send from here did not go.
+final class const PageWithSesori({required final String? refineNote, required final bool sendRefused})
+    extends PageReadOnlyReason;
 
 /// Another surface answered the page while it was open here, with its
 /// [followUp], if any.
@@ -36,8 +39,15 @@ final class const PageWithdrawn({required final String reason}) extends PageRead
 final class const PageClosedElsewhere() extends PageReadOnlyReason;
 
 enum PageAction() {
+  /// Ends the page with the answers it has.
   submit,
   reject,
+
+  /// Sends the page back with a message about it.
+  refine,
+
+  /// Sends the answers given so far; the rest of the page comes back.
+  sendAnswers,
 }
 
 sealed class const PendingPageState();
@@ -67,8 +77,8 @@ final class const PageSubmitting({
   required final PageAction action,
 }) extends PendingPageState;
 
-/// The bridge accepted this surface's submit or reject. The page leaves as it
-/// was, so nothing on it moves while it goes.
+/// The bridge accepted this surface's submit or reject, or took the page back.
+/// The page leaves as it was, so nothing on it moves while it goes.
 final class const PageSettledHere({
   required final PendingPage page,
   required final QuestionPageRound round,
@@ -103,6 +113,16 @@ final class const PageFeedbackFailed({
   required final ApiError cause,
   required final bool pageChanged,
 }) extends PageFeedback;
+
+/// Nothing is answered yet, so there was nothing to send. [firstQuestionId] is
+/// the first question to answer.
+final class const PageFeedbackNothingAnswered({required final String firstQuestionId}) extends PageFeedback;
+
+/// The page is back with Sesori already, so nothing was sent.
+final class const PageFeedbackWithSesori() extends PageFeedback;
+
+/// The page takes only a decision, so nothing was sent.
+final class const PageFeedbackDecisionOnly() extends PageFeedback;
 
 /// The bridge answered the submit in a shape this app doesn't know.
 final class const PageFeedbackUnknownResult() extends PageFeedback;

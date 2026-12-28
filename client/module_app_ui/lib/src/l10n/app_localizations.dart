@@ -8068,6 +8068,78 @@ abstract class AppLocalizations {
   /// **'This page was updated. Your answers are kept; check them.'**
   String get questionPageChanged;
 
+  /// Item of a question page's menu that ends the page with the answers it has, leaving the others unanswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit and skip the rest'**
+  String get questionPageSubmitSkipRest;
+
+  /// Main button of a question page with only some questions answered: sends those, and the page comes back with the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {count} of {total} answers'**
+  String questionPageSendAnswers(int count, int total);
+
+  /// Shown in the question page's bottom bar when the user taps Submit with nothing answered; the page scrolls to its first question.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer a question first, or use Refine to write to Sesori.'**
+  String get questionPageNothingAnswered;
+
+  /// Title of the sheet that asks Sesori to change a whole question page. 'Refine' is also its button.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine this page'**
+  String get questionPageRefineTitle;
+
+  /// Label of the message field in the sheet that asks Sesori to change a question page.
+  ///
+  /// In en, this message translates to:
+  /// **'What should Sesori know or change?'**
+  String get questionPageRefineLabel;
+
+  /// Under the message field of the refine sheet: how many answers the user has given on the page.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Sesori changes the page and gives it back.} =1{Sesori changes the page and gives it back. Your answer stays as it is and isn\'t sent yet.} other{Sesori changes the page and gives it back. Your {count} answers stay as they are and aren\'t sent yet.}}'**
+  String questionPageRefineHelper(int count);
+
+  /// Under the refine sheet's message field when the page holds a secret the user typed, which is never stored.
+  ///
+  /// In en, this message translates to:
+  /// **'Secrets you typed aren\'t kept. Enter them again when the page is back.'**
+  String get questionPageRefineSecrets;
+
+  /// Under the empty message field of the refine sheet when the user taps Refine.
+  ///
+  /// In en, this message translates to:
+  /// **'Write what Sesori should know or change'**
+  String get questionPageRefineNeedsNote;
+
+  /// Shown in the question page's bottom bar when a refine request could not be sent; the message is kept in the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your message. Try again.'**
+  String get questionPageRefineFailed;
+
+  /// Shown when a refine request failed and the page also changed meanwhile.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your message, and the page was updated. Check it first.'**
+  String get questionPageRefineFailedChanged;
+
+  /// Shown when the user sends something about a question page that is already back with Sesori, such as from another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is already working on this page. Nothing was sent.'**
+  String get questionPageAlreadyWithSesori;
+
+  /// Shown when a question page refused a refine request or a partial answer because it only takes one decision.
+  ///
+  /// In en, this message translates to:
+  /// **'This page only takes a decision. Pick one and submit.'**
+  String get questionPageDecisionOnly;
+
   /// Shown when Sesori changed questions of a page while it was open; those questions carry the Updated tag.
   ///
   /// In en, this message translates to:

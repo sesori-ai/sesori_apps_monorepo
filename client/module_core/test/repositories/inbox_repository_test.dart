@@ -124,6 +124,20 @@ void main() {
     );
   });
 
+  test("sends a page back with its version, answers and note", () async {
+    const answer = PageAnswer(
+      questionId: "when",
+      value: PageChoiceAnswer(optionId: "a"),
+      note: null,
+    );
+    const request = ReturnInboxPageRequest(pageId: "p1", revision: 3, answers: [answer], note: "Rest later");
+    when(
+      () => api.returnPage(request: request),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
+    final response = await repository.returnPage(pageId: "p1", revision: 3, answers: [answer], note: "Rest later");
+    expect(response, ApiResponse.success(const PageSubmitResult.accepted()));
+  });
+
   test("passes a failed load on", () async {
     final failure = ApiResponse<SesoriInbox>.error(ApiError.generic());
     when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer((_) async => failure);

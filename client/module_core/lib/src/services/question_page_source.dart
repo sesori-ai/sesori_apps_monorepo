@@ -39,7 +39,20 @@ abstract interface class RejectableQuestionPageSource() implements QuestionPageS
   Future<PageSubmitResult> reject({required PendingPage page, required String? note});
 }
 
-/// The longest reject note the bridge accepts, once trimmed.
+/// A page the user may send back to whoever asked without ending it, while its
+/// lookup says it takes parts.
+abstract interface class RefinableQuestionPageSource() implements QuestionPageSource {
+  /// Asks for changes to the whole [page] with [note], at most
+  /// [maxRejectNoteLength] characters once trimmed. No answer goes along.
+  /// Throws the [ApiError] when the request fails.
+  Future<PageSubmitResult> refine({required PendingPage page, required String note});
+
+  /// Sends the answers [draft] has, with its note, and leaves the rest of
+  /// [page] to come back. Throws the [ApiError] when the request fails.
+  Future<PageSubmitResult> sendAnswers({required PendingPage page, required PageDraft draft});
+}
+
+/// The longest reject or refine note the bridge accepts, once trimmed.
 const int maxRejectNoteLength = 4000;
 
 /// How another surface settled a page.

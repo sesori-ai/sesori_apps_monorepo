@@ -282,6 +282,10 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   final _noteFields = <String, TextEditingController>{};
   TextEditingController? _closingNote;
 
+  /// The refine sheet's message, kept while the page is open: closing the
+  /// sheet or a failed send loses nothing.
+  final _refineNote = TextEditingController();
+
   /// The last title the page had, so it stays in the header once the page
   /// goes missing.
   late String? _title = widget.title;
@@ -289,6 +293,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _refineNote.dispose();
     for (final controller in [..._answerFields.values, ..._noteFields.values, ?_closingNote]) {
       controller.dispose();
     }
@@ -333,6 +338,28 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     PageSecretProvided() ||
     null => null,
   };
+
+  /// Asks for one message about the whole page and sends it back with that.
+  Future<void> _refine() async {
+    final cubit = context.read<PendingPageCubit>();
+    if (cubit.state case PageEditing(:final page, :final draft, :final round)) {
+      final topInset = MediaQuery.paddingOf(context).top;
+      final kept = draft.withoutSecretValues();
+      final left = cubit.unanswered(page: page, draft: kept, replies: round.replies).length;
+      final note = await showPregoModalRoute<String>(
+        context: context,
+        routeSettings: null,
+        builder: (_) => _RefineSheet(
+          topInset: topInset,
+          note: _refineNote,
+          answers: PageDraft.answerableIn(page: page) - left,
+          losesSecrets: kept.answers.length < draft.answers.length,
+        ),
+      );
+      if (!mounted || note == null) return;
+      await cubit.refine(note: note);
+    }
+  }
 
   /// Rejects the page. A page whose reject carries a note asks for one
   /// first; otherwise it asks only when the user has picked or written
@@ -384,18 +411,28 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     await cubit.reject(note: null);
   }
 
-  /// Submits the page, asking first when a question is left unanswered. A page
-  /// that needs a decision, and an unanswered required question on one that
-  /// requires answers, go straight to Submit, which flags what is missing.
+  /// Submits the page. One that takes parts sends the answers it has while a
+  /// question is left, and with none goes to the first. Another asks first
+  /// when a question is left unanswered, except where that goes straight to
+  /// Submit, which flags it: on a page that needs a decision, and for a
+  /// required question on one that requires answers.
   Future<void> _submit() async {
     final cubit = context.read<PendingPageCubit>();
     if (cubit.state case PageEditing(:final page, :final draft, :final round)) {
       final unanswered = cubit.unanswered(page: page, draft: draft, replies: round.replies);
       final blocked = switch (round.replies) {
         QuestionPageReplies.decision => true,
-        QuestionPageReplies.whole ||
-        QuestionPageReplies.parts => cubit.requiresAnswers && unanswered.any((question) => question.isRequired),
+        QuestionPageReplies.whole => cubit.requiresAnswers && unanswered.any((question) => question.isRequired),
+        QuestionPageReplies.parts => false,
       };
+      if (round.replies == QuestionPageReplies.parts && unanswered.isNotEmpty) {
+        await cubit.sendAnswers();
+        if (!mounted) return;
+        if (cubit.state case PageEditing(feedback: PageFeedbackNothingAnswered(:final firstQuestionId))) {
+          _scrollToQuestion(questionId: firstQuestionId);
+        }
+        return;
+      }
       if (unanswered case [final first, ...] when !blocked) {
         final topInset = MediaQuery.paddingOf(context).top;
         final loc = context.loc;
@@ -451,6 +488,20 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       PageLoading() || PageMissing() || PageUnsupported() || PageLoadFailed() => null,
     };
     final title = _title = page?.title ?? _title;
+    final skipsRest = switch (state) {
+      PageEditing(:final page, :final draft, :final round) =>
+        round.replies == QuestionPageReplies.parts &&
+            switch (context.read<PendingPageCubit>().unanswered(page: page, draft: draft, replies: round.replies)) {
+              final left => left.isNotEmpty && left.length < PageDraft.answerableIn(page: page),
+            },
+      PageLoading() ||
+      PageMissing() ||
+      PageUnsupported() ||
+      PageLoadFailed() ||
+      PageSubmitting() ||
+      PageSettledHere() ||
+      PageReadOnly() => false,
+    };
     return BlocListener<PendingPageCubit, PendingPageState>(
       listenWhen: (previous, current) {
         final before = _shown(state: previous);
@@ -499,6 +550,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                     title: title,
                     source: widget.source,
                     onClose: widget.onClose,
+                    onSkipRest: skipsRest ? context.read<PendingPageCubit>().submit : null,
                     onReject: switch (state) {
                       PageEditing() => _reject,
                       PageLoading() ||
@@ -553,6 +605,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                                   _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
                               closingNote: _closingNote ??= TextEditingController(text: draft.note),
                               onSubmit: _submit,
+                              onRefine: _refine,
                             ),
                           },
                         ),
@@ -589,6 +642,9 @@ class const _Header({
   required final String? title,
   required final String? source,
   required final VoidCallback onClose,
+
+  /// Ends the page with the answers it has; null when it is not offered.
+  required final VoidCallback? onSkipRest,
 
   /// Null while the page can't be dismissed, such as during a submit.
   required final VoidCallback? onReject,
@@ -669,6 +725,17 @@ class const _Header({
                       flat: true,
                       placement: PregoMenuPlacement.belowRightAligned,
                       entriesBuilder: () => [
+                        if (onSkipRest case final onSkipRest?)
+                          PregoMenuItem(
+                            key: const Key("question-page-skip-rest"),
+                            title: loc.questionPageSubmitSkipRest,
+                            subtitle: null,
+                            isSelected: false,
+                            isEnabled: true,
+                            leadingIcon: TablerRegular.checks,
+                            shortcutLabel: null,
+                            onTap: onSkipRest,
+                          ),
                         PregoMenuItem(
                           key: const Key("question-page-reject"),
                           title: loc.questionPageReject,
@@ -817,6 +884,93 @@ class _RejectSheetState() extends State<_RejectSheet> {
   }
 }
 
+/// Asks for the one message a page goes back to Sesori with. Pops it, or
+/// nothing when cancelled; [note] keeps what was written either way.
+class const _RefineSheet({
+  required final double topInset,
+  required final TextEditingController note,
+
+  /// How many answers stay on the page.
+  required final int answers,
+
+  /// Whether the page holds secrets the user typed, which do not.
+  required final bool losesSecrets,
+}) extends StatefulWidget {
+  @override
+  State<_RefineSheet> createState() => _RefineSheetState();
+}
+
+class _RefineSheetState() extends State<_RefineSheet> {
+  final _form = GlobalKey<FormState>();
+
+  void _refine() {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    context.popModal(widget.note.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    return PregoActionSheet(
+      title: loc.questionPageRefineTitle,
+      topInset: widget.topInset,
+      actions: PregoSheetActions(
+        secondary: PregoButtonsSolid(
+          key: const Key("question-page-refine-cancel"),
+          label: loc.questionPageRejectConfirmCancel,
+          hierarchy: PregoButtonsSolidHierarchy.secondary,
+          size: PregoButtonsSolidSize.lg,
+          fullWidth: true,
+          onPressed: () => context.popModal(),
+        ),
+        primary: PregoButtonsSolid(
+          key: const Key("question-page-refine-confirm"),
+          label: loc.sesoriTodoRefine,
+          hierarchy: PregoButtonsSolidHierarchy.primary,
+          size: PregoButtonsSolidSize.lg,
+          fullWidth: true,
+          onPressed: _refine,
+        ),
+      ),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PregoInputField(
+              key: const Key("question-page-refine-note"),
+              controller: widget.note,
+              label: loc.questionPageRefineLabel,
+              hintText: "",
+              textCapitalization: TextCapitalization.sentences,
+              minLines: 3,
+              maxLines: 6,
+              validator: (value) => switch ((value ?? "").trim().length) {
+                0 => loc.questionPageRefineNeedsNote,
+                final length when length > maxRejectNoteLength => loc.questionPageRejectNoteTooLong(
+                  maxRejectNoteLength,
+                  length,
+                ),
+                _ => null,
+              },
+            ),
+            const SizedBox(height: PregoSpacing.md),
+            Text(
+              [
+                loc.questionPageRefineHelper(widget.answers),
+                if (widget.losesSecrets) loc.questionPageRefineSecrets,
+              ].join(" "),
+              key: const Key("question-page-refine-helper"),
+              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A settled page's full rejection note or withdrawal reason, which the bar cuts to two lines.
 class const _OutcomeSheet({required final double topInset, required final String title, required final String text})
     extends StatelessWidget {
@@ -922,6 +1076,7 @@ class const _PageBody({
   required final TextEditingController Function(String questionId) noteField,
   required final TextEditingController closingNote,
   required final VoidCallback onSubmit,
+  required final VoidCallback onRefine,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1126,7 +1281,7 @@ class const _PageBody({
             ),
           ),
         ),
-        _Bar(page: page, draft: draft, state: state, bottomInset: bottomInset, onSubmit: onSubmit),
+        _Bar(page: page, draft: draft, state: state, bottomInset: bottomInset, onSubmit: onSubmit, onRefine: onRefine),
       ],
     );
   }
@@ -1192,6 +1347,7 @@ class const _Bar({
   required final PendingPageState state,
   required final double bottomInset,
   required final VoidCallback onSubmit,
+  required final VoidCallback onRefine,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1209,6 +1365,11 @@ class const _Bar({
         null,
       ),
       PageReadOnly(reason: PageAnsweredBefore()) => (TablerRegular.circle_check, loc.questionPageAnswered, null),
+      PageReadOnly(reason: PageWithSesori(sendRefused: true)) => (
+        TablerRegular.clock,
+        loc.questionPageAlreadyWithSesori,
+        null,
+      ),
       PageReadOnly(reason: PageWithSesori(:final refineNote?)) => (
         TablerRegular.clock,
         [loc.sesoriInboxWithSesori, loc.sesoriTodoRefineSentNote(refineNote)].join(" · "),
@@ -1303,63 +1464,70 @@ class const _Bar({
       // a control, whose label stays out of the selection.
       content = detail == null ? row : SelectionContainer.disabled(child: row);
     } else {
-      final problem = _problem(state: state, loc: loc);
-      content = Row(
-        key: const ValueKey("open"),
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: AnimatedSwitcher(
-                duration: duration,
-                layoutBuilder: (current, previous) =>
-                    Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
-                child: switch (problem) {
-                  final problem? => Text(
-                    problem,
-                    key: ValueKey(problem),
-                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
-                  ),
-                  null => const SizedBox.shrink(),
-                },
-              ),
-            ),
-          ),
-          const SizedBox(width: PregoSpacing.lg),
-          if (hasQuestions) ...[
-            _LeftPill(
-              left: context
-                  .read<PendingPageCubit>()
-                  .unanswered(
-                    page: page,
-                    draft: draft,
-                    replies: _roundOf(state: state).replies,
-                  )
-                  .length,
-            ),
-            const SizedBox(width: PregoSpacing.md),
-          ],
-          PregoButtonsSolid(
-            key: const Key("question-page-submit"),
-            label: hasQuestions ? loc.questionPageSubmit : loc.questionPageDone,
-            hierarchy: PregoButtonsSolidHierarchy.primary,
-            size: PregoButtonsSolidSize.md,
-            isLoading: switch (state) {
-              // A sent page leaves looking as it did while sending.
-              PageSubmitting(action: PageAction.submit) || PageSettledHere(action: PageAction.submit) => true,
-              PageLoading() ||
-              PageMissing() ||
-              PageUnsupported() ||
-              PageLoadFailed() ||
-              PageEditing() ||
-              PageSubmitting() ||
-              PageSettledHere() ||
-              PageReadOnly() => false,
-            },
-            onPressed: state is PageEditing ? onSubmit : null,
-          ),
-        ],
+      final round = _roundOf(state: state);
+      final left = context.read<PendingPageCubit>().unanswered(page: page, draft: draft, replies: round.replies).length;
+      final total = PageDraft.answerableIn(page: page);
+      final problemText = switch (_problem(state: state, loc: loc)) {
+        final problem? => Text(
+          problem,
+          key: ValueKey(problem),
+          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+        ),
+        null => null,
+      };
+      final sending = switch (state) {
+        // A sent page leaves looking as it did while sending.
+        PageSubmitting(:final action) || PageSettledHere(:final action) => action,
+        PageLoading() ||
+        PageMissing() ||
+        PageUnsupported() ||
+        PageLoadFailed() ||
+        PageEditing() ||
+        PageReadOnly() => null,
+      };
+      final takesParts = round.replies == QuestionPageReplies.parts;
+      final sendsSome = takesParts && left > 0 && left < total;
+      final submit = PregoButtonsSolid(
+        key: const Key("question-page-submit"),
+        label: switch (hasQuestions) {
+          true when sendsSome => loc.questionPageSendAnswers(total - left, total),
+          true => loc.questionPageSubmit,
+          false => loc.questionPageDone,
+        },
+        hierarchy: PregoButtonsSolidHierarchy.primary,
+        size: PregoButtonsSolidSize.md,
+        isLoading: switch (sending) {
+          PageAction.submit || PageAction.sendAnswers => true,
+          PageAction.reject || PageAction.refine || null => false,
+        },
+        onPressed: state is PageEditing ? onSubmit : null,
       );
+      content = takesParts
+          ? _PartsActions(
+              key: const ValueKey("open"),
+              problem: problemText,
+              refine: PregoButtonsSolid(
+                key: const Key("question-page-refine"),
+                label: loc.sesoriTodoRefine,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.md,
+                isLoading: sending == PageAction.refine,
+                onPressed: state is PageEditing ? onRefine : null,
+              ),
+              left: hasQuestions && !sendsSome ? _LeftPill(left: left) : null,
+              submit: submit,
+            )
+          : Row(
+              key: const ValueKey("open"),
+              children: [
+                Expanded(
+                  child: _Problem(text: problemText, alignment: AlignmentDirectional.centerStart),
+                ),
+                const SizedBox(width: PregoSpacing.lg),
+                if (hasQuestions) ...[_LeftPill(left: left), const SizedBox(width: PregoSpacing.md)],
+                submit,
+              ],
+            );
     }
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1393,14 +1561,23 @@ class const _Bar({
 
   /// What the last submit or dismiss left wrong, if anything.
   static String? _problem({required PendingPageState state, required AppLocalizations loc}) => switch (state) {
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit, pageChanged: false)) =>
+    PageEditing(
+      feedback: PageFeedbackFailed(action: PageAction.submit || PageAction.sendAnswers, pageChanged: false),
+    ) =>
       loc.questionPageSubmitFailed,
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit, pageChanged: true)) =>
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit || PageAction.sendAnswers, pageChanged: true)) =>
       loc.questionPageSubmitFailedChanged,
     PageEditing(feedback: PageFeedbackFailed(action: PageAction.reject, pageChanged: false)) =>
       loc.questionPageRejectFailed,
     PageEditing(feedback: PageFeedbackFailed(action: PageAction.reject, pageChanged: true)) =>
       loc.questionPageRejectFailedChanged,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.refine, pageChanged: false)) =>
+      loc.questionPageRefineFailed,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.refine, pageChanged: true)) =>
+      loc.questionPageRefineFailedChanged,
+    PageEditing(feedback: PageFeedbackNothingAnswered()) => loc.questionPageNothingAnswered,
+    PageEditing(feedback: PageFeedbackWithSesori()) => loc.questionPageAlreadyWithSesori,
+    PageEditing(feedback: PageFeedbackDecisionOnly()) => loc.questionPageDecisionOnly,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackSecretNotKept()) => loc.questionPageSecretNotKept,
     PageEditing(feedback: PageFeedbackSecretTooLong()) => loc.questionPageSecretTooLong,
@@ -1419,6 +1596,67 @@ class const _Bar({
     PageUnsupported() ||
     PageLoadFailed() => null,
   };
+}
+
+/// What the last send left wrong, which cross-fades with the message before it.
+class const _Problem({required final Text? text, required final AlignmentDirectional alignment})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: AnimatedSwitcher(
+      duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+      layoutBuilder: (current, previous) => Stack(alignment: alignment, children: [...previous, ?current]),
+      child: text ?? const SizedBox.shrink(),
+    ),
+  );
+}
+
+/// The bar of a page that takes parts: [refine] at its start, [left] and
+/// [submit] at its end, and [problem] above them, so it has the whole width.
+/// Actions too wide for one line, as with large text, wrap onto two.
+class const _PartsActions({
+  super.key,
+  required final Text? problem,
+  required final Widget refine,
+
+  /// Null while [submit] itself counts the answers.
+  required final Widget? left,
+  required final Widget submit,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _Problem(
+        text: problem,
+        alignment: AlignmentDirectional.topStart,
+      ),
+      if (problem != null) const SizedBox(height: PregoSpacing.md),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: PregoSpacing.md,
+        runSpacing: PregoSpacing.md,
+        children: [
+          refine,
+          PregoAnimatedSize(
+            duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+            curve: Curves.easeOutCubic,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (left case final left?) ...[left, const SizedBox(width: PregoSpacing.md)],
+                Flexible(child: submit),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 /// How many questions are [left] unanswered, or a check mark once none is.
