@@ -2,6 +2,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/components/menus/anchored_flat_panel.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../helpers/trackpad_overscroll.dart";
@@ -39,6 +40,10 @@ Widget _rows(BuildContext context, VoidCallback close) => Column(
   mainAxisSize: MainAxisSize.min,
   children: [for (var i = 0; i < 40; i++) const SizedBox(height: 60, child: Text("row"))],
 );
+
+double _fadeOpacity({required WidgetTester tester}) => tester
+    .widget<AnimatedOpacity>(find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity)))
+    .opacity;
 
 Rect _panel({required WidgetTester tester}) =>
     tester.getRect(find.descendant(of: find.byType(AnchoredFlatPanel), matching: find.byType(Material)).first);
@@ -98,6 +103,28 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(PregoSingleChildScrollView), findsOneWidget);
   }, variant: _everyPlatform);
+
+  testWidgets("a long popover fades its last row while more follows, and shows it whole at the end", (tester) async {
+    await tester.pumpWidget(_harness(contentBuilder: _rows));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(_fadeOpacity(tester: tester), 1);
+
+    await tester.drag(find.byType(PregoSingleChildScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(_fadeOpacity(tester: tester), 1);
+
+    await tester.drag(find.byType(PregoSingleChildScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(_fadeOpacity(tester: tester), 0);
+  });
+
+  testWidgets("a popover that fits has no fade", (tester) async {
+    await tester.pumpWidget(_harness(contentBuilder: _bodyWithClose));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(_fadeOpacity(tester: tester), 0);
+  });
 
   testWidgets("opens and closes at once under reduced motion", (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);

@@ -1,6 +1,7 @@
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -8,7 +9,12 @@ void main() {
 
   setUp(() => picked = []);
 
-  Future<void> pumpList({required WidgetTester tester, required PregoInteractionMode mode}) async {
+  Future<void> pumpList({
+    required WidgetTester tester,
+    required PregoInteractionMode mode,
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only two short rows
+    List<String> names = const ["first", "second"],
+  }) async {
     tester.view.physicalSize = const Size(390, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -22,7 +28,7 @@ void main() {
               searchHint: "Search",
               onQueryChanged: (_) {},
               rows: [
-                for (final name in ["first", "second"])
+                for (final name in names)
                   PregoPickerSearchOption(isSelected: false, onPick: () => picked.add(name), child: Text(name)),
               ],
               emptyText: null,
@@ -89,6 +95,27 @@ void main() {
     expect(highlighted(tester: tester, label: "first"), isTrue);
     await press(tester: tester, key: LogicalKeyboardKey.enter);
     expect(picked, ["second", "first"]);
+  });
+
+  testWidgets("under a pointer the option Down reaches stands clear of the fade, down to the last one", (tester) async {
+    await pumpList(
+      tester: tester,
+      mode: PregoInteractionMode.pointer,
+      names: [for (var i = 0; i < 40; i++) "option $i"],
+    );
+    final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+
+    for (var i = 1; i < 40; i++) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowDown);
+      expect(highlighted(tester: tester, label: "option $i"), isTrue);
+      if (tester.widget<AnimatedOpacity>(fade).opacity == 0) continue;
+      expect(tester.getRect(find.text("option $i")).bottom, lessThanOrEqualTo(tester.getRect(fade).top));
+    }
+    expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
+    expect(find.text("option 39").hitTestable(), findsOneWidget);
+
+    await press(tester: tester, key: LogicalKeyboardKey.arrowUp);
+    expect(find.text("option 38").hitTestable(), findsOneWidget);
   });
 
   testWidgets("rows added for the same query keep the option the user moved to; a new query starts from the top", (

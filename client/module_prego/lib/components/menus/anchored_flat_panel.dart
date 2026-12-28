@@ -9,6 +9,7 @@ import "../../motion/prego_pointer_motion.dart";
 import "../../motion/prego_reduced_motion.dart";
 import "../../theme/prego_theme.dart";
 import "../prego_single_child_scroll_view.dart";
+import "more_below_fade.dart";
 
 /// Where an [AnchoredFlatPanel] sits against the rect it anchors to.
 enum AnchoredPanelPlacement() {
@@ -158,6 +159,7 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
     // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route CueModalTransition pushed
     void close() => Navigator.of(context).pop();
 
+    final surface = pointer ? prego.colors.bgSurface3 : prego.colors.bgSecondary;
     final panel = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -178,7 +180,7 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
         ],
       ),
       child: Material(
-        color: pointer ? prego.colors.bgSurface3 : prego.colors.bgSecondary,
+        color: surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
@@ -193,10 +195,13 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
         // shrink-wraps as before.
         child: widget.contentScrolls
             ? widget.childBuilder(context, close)
-            : PregoSingleChildScrollView(
-                controller: null,
-                reverse: widget.reverseScroll,
-                child: widget.childBuilder(context, close),
+            : MoreBelowFade(
+                color: surface,
+                child: PregoSingleChildScrollView(
+                  controller: null,
+                  reverse: widget.reverseScroll,
+                  child: widget.childBuilder(context, close),
+                ),
               ),
       ),
     );
