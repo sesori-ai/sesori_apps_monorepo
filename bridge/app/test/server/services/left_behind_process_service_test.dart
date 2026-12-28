@@ -122,7 +122,7 @@ void main() {
     final (:harness, :children) = await startHarness(
       bridge: bridge,
       script:
-          r"sleep 60 & command=$!; trap 'kill $command; exit' TERM; echo $command; wait $command; "
+          r"sleep 60 & command=$!; trap 'kill $command; exit' INT; echo $command; wait $command; "
           "echo > '${carriedOn.path}'; sleep 60",
       childCount: 1,
     );
@@ -133,6 +133,23 @@ void main() {
     expect(await _isRunning(pid: harness), isFalse);
     expect(await _isRunning(pid: children.single), isFalse);
     expect(carriedOn.existsSync(), isFalse);
+  });
+
+  test("a harness that saves its reply only on an interrupt gets to save it", () async {
+    final saved = File("${directory.path}/saved");
+    final bridge = await startBridge();
+    final (:harness, children: _) = await startHarness(
+      bridge: bridge,
+      // As Claude Code: an interrupt saves the unfinished reply, SIGTERM drops it.
+      script: "trap \"echo reply > '${saved.path}'; exit\" INT; trap exit TERM; sleep 60 & echo \$!; wait",
+      childCount: 1,
+    );
+    await killBridge(bridge);
+
+    await startNextBridge();
+
+    expect(await _isRunning(pid: harness), isFalse);
+    expect(saved.existsSync(), isTrue);
   });
 
   test("a harness installed with npm, which runs through node, ends", () async {
@@ -160,7 +177,7 @@ void main() {
     final bridge = await startBridge();
     final (:harness, :children) = await startHarness(
       bridge: bridge,
-      script: r"trap '' TERM; (while :; do sleep 0.2; done) & echo $!; while :; do sleep 0.2; done",
+      script: r"trap '' INT TERM; (while :; do sleep 0.2; done) & echo $!; while :; do sleep 0.2; done",
       childCount: 1,
     );
     await killBridge(bridge);
@@ -337,7 +354,7 @@ void main() {
     final bridge = await startBridge();
     final (:harness, children: _) = await startHarness(
       bridge: bridge,
-      script: "trap '' TERM; while :; do sleep 0.2; done",
+      script: "trap '' INT TERM; while :; do sleep 0.2; done",
       childCount: 0,
     );
     await killBridge(bridge);
@@ -359,7 +376,7 @@ void main() {
     final bridge = await startBridge();
     final (:harness, children: _) = await startHarness(
       bridge: bridge,
-      script: "trap 'sleep 1; exit' TERM; while :; do sleep 0.1; done",
+      script: "trap 'sleep 1; exit' INT; while :; do sleep 0.1; done",
       childCount: 0,
     );
     await killBridge(bridge);
@@ -682,6 +699,12 @@ class _SignalCountingProcessRepository({required super.inner}) extends _Delegati
   final List<int> forced = [];
 
   @override
+  Future<SignalResult> sendInterruptSignal({required int pid}) {
+    graceful.add(pid);
+    return super.sendInterruptSignal(pid: pid);
+  }
+
+  @override
   Future<SignalResult> sendGracefulSignal({required int pid}) {
     graceful.add(pid);
     return super.sendGracefulSignal(pid: pid);
@@ -696,6 +719,9 @@ class _SignalCountingProcessRepository({required super.inner}) extends _Delegati
 
 /// Delivers no signal, as if the process were stuck.
 class _UnstoppableProcessRepository({required super.inner}) extends _DelegatingProcessRepository {
+  @override
+  Future<SignalResult> sendInterruptSignal({required int pid}) => sendGracefulSignal(pid: pid);
+
   @override
   Future<SignalResult> sendGracefulSignal({required int pid}) async =>
       _undelivered(pid: pid, requestedSignal: ShutdownSignal.graceful);
@@ -751,6 +777,9 @@ class _DelegatingProcessRepository({required final ProcessRepository _inner}) im
   @override
   Future<List<int>> listDescendants({required int pid, required Set<String> sharedHelperArguments}) =>
       _inner.listDescendants(pid: pid, sharedHelperArguments: sharedHelperArguments);
+
+  @override
+  Future<SignalResult> sendInterruptSignal({required int pid}) => _inner.sendInterruptSignal(pid: pid);
 
   @override
   Future<SignalResult> sendGracefulSignal({required int pid}) => _inner.sendGracefulSignal(pid: pid);
