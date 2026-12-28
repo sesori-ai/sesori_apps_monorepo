@@ -6,7 +6,7 @@ require 'yaml'
 class ReleaseApprovalTest < Minitest::Test
   WORKFLOWS = File.expand_path('../workflows', __dir__)
   APPROVAL = "${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}".freeze
-  STORE = "${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}".freeze
+  STORE_KEY = /\bsecrets\b[^}]*(APP_STORE_CONNECT|APPLE_TEAM_ID|GOOGLE_PLAY|METADATA_REPO_TOKEN)/.freeze
   STATUS_FUNCTION = /\b(always|success|failure|cancelled)\s*\(/i.freeze
 
   def load(name)
@@ -118,19 +118,45 @@ class ReleaseApprovalTest < Minitest::Test
     end
   end
 
-  def test_only_approved_jobs_use_the_store_keys
-    expected = [
+  # Internal builds and the APK download need no approval. They run from main only and publish nothing to users: these
+  # are the only store commands they may run.
+  UNAPPROVED = {
+    %w[_reusable-android-internal.yml deploy] => %w[deploy_internal],
+    %w[_reusable-ios-testflight.yml deploy] => %w[deploy_testflight],
+    %w[_reusable-next-build-number.yml compute] => %w[next_build_number next_version_code],
+    %w[android-release-apk.yml attach] => %w[download_universal_apk]
+  }.freeze
+
+  def test_only_known_jobs_use_the_store_keys
+    approved = [
       %w[bridge-npm-publish.yml publish-platform], %w[bridge-npm-publish.yml publish-wrapper],
       ['publish-firebase-analytics-release-cutoff.yml', all['publish-firebase-analytics-release-cutoff.yml']['jobs'].keys.first],
-      %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios], %w[submit-release.yml tag-metadata]
+      %w[submit-release.yml check-builds], %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios],
+      %w[submit-release.yml tag-metadata]
     ]
-    assert_equal expected.sort, users_of('store-production').sort
-    jobs = all['submit-release.yml']['jobs']
-    assert_equal [STORE, STORE], %w[submit-ios submit-android].map { |name| environment(jobs[name]) }
+    assert_equal (approved + UNAPPROVED.keys).sort, users_of('store-production').sort
 
     # Nowhere else may a caller's input choose the environment.
-    assert_equal [%w[submit-release.yml approve], %w[submit-release.yml submit-android], %w[submit-release.yml submit-ios]],
-                 users_of('${{').sort
+    assert_equal [%w[submit-release.yml approve]], users_of('${{')
+  end
+
+  def test_the_store_keys_are_read_only_in_their_environment
+    all.each do |file, workflow|
+      refute_match STORE_KEY, workflow['env'].to_s, file
+      workflow['jobs'].each do |name, job|
+        next if job.key?('uses') || environment(job) == 'store-production'
+
+        refute_match STORE_KEY, job.to_s, "#{file}: #{name} needs the store-production environment"
+      end
+    end
+  end
+
+  def test_jobs_without_an_approval_publish_nothing_to_users
+    UNAPPROVED.each do |(file, name), lanes|
+      job = all.fetch(file)['jobs'].fetch(name)
+      refute_equal 'write', job.dig('permissions', 'id-token')
+      assert_equal lanes, job.to_s.scan(/exec fastlane (\w+)/).flatten
+    end
   end
 
   def test_the_analytics_cutoff_runs_only_inside_submit_release

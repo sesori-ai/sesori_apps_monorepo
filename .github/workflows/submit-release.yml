@@ -202,6 +202,7 @@ jobs:
     needs: [resolve, approve]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: store-production
     permissions:
       contents: read
     env:
@@ -271,9 +272,8 @@ jobs:
       meta_publish: ${{ steps.gate.outputs.publish }}
       meta_head:    ${{ steps.gate.outputs.head }}
     # `store-production` holds the store keys and only admits main; the reviewer
-    # approval is in `approve`. `store-beta` has no protection rules. Both must
-    # exist as repo environments (Settings → Environments).
-    environment: ${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}
+    # approval is in `approve`. A beta uses the same keys.
+    environment: store-production
     defaults:
       run:
         working-directory: client/app/ios
@@ -398,7 +398,7 @@ jobs:
     outputs:
       meta_publish: ${{ steps.gate.outputs.publish }}
       meta_head:    ${{ steps.gate.outputs.head }}
-    environment: ${{ inputs.track == 'production' && 'store-production' || 'store-beta' }}
+    environment: store-production
     defaults:
       run:
         working-directory: client/app/android

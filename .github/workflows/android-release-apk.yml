@@ -39,6 +39,7 @@ jobs:
     name: Attach Play-signed APK to v${{ inputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: store-production
     permissions:
       contents: write
     steps:
