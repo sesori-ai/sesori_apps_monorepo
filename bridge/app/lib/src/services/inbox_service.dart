@@ -165,8 +165,10 @@ final class const InboxApprovalAnswered({
 });
 
 /// An item a delivery tells the session [sessionId] about: an answered page or
-/// settled To-do, or with [questionRevision] that refine request on a To-do.
-typedef _ToldItem = ({String sessionId, String itemId, int? questionRevision});
+/// settled To-do, a page the user sent back when [pending], which may settle
+/// before that is told, or with [questionRevision] that refine request on a
+/// To-do.
+typedef _ToldItem = ({String sessionId, String itemId, bool pending, int? questionRevision});
 
 /// A page the user acted on, the work item about it on its owner's list, if
 /// any, and the members whose lists that changed.
@@ -387,7 +389,8 @@ class InboxService({
 
   /// Records that the decided action page [pageId] is being acted on, so
   /// Sesori hears of it once: false when it was claimed before.
-  Future<bool> claimDecision({required String pageId}) async => await _pages.markNotified(ids: [pageId]) == 1;
+  Future<bool> claimDecision({required String pageId}) async =>
+      await _pages.markNotified(ids: [pageId], pending: false) == 1;
 
   /// The calling orchestrator's waiting pages that mention [query], or all of
   /// them when it is null, oldest first.
@@ -582,9 +585,7 @@ class InboxService({
       action: () async {
         await _ownPendingPage(caller: caller, pageId: pageId);
         return (
-          // One the user sent back closes as when its work item is completed.
-          await _pages.settleHandedOver(id: pageId, result: reason) ??
-              await _pages.withdraw(id: pageId, reason: reason) ??
+          await _pages.withdraw(id: pageId, reason: reason) ??
               (throw const InboxRefusedException(reason: InboxRefusal.pageSettled)),
           await _work.completeInboxItem(inboxItemId: pageId, note: reason, editor: editor),
         );
@@ -1532,7 +1533,12 @@ class InboxService({
           final todo = unnotified.where((candidate) => candidate.id == todoId).firstOrNull;
           final question = todo?.question;
           if (todo == null || question is! TodoQuestionOpen) return null;
-          final key = (sessionId: orchestrator.sessionId, itemId: todoId, questionRevision: question.revision);
+          final key = (
+            sessionId: orchestrator.sessionId,
+            itemId: todoId,
+            pending: false,
+            questionRevision: question.revision,
+          );
           if (!_telling.add(key)) return null;
           told = (question: question, key: key);
           final agentId = todo.forAgentId;
@@ -1571,7 +1577,10 @@ class InboxService({
       }
       var pages = const <QuestionPage>[];
       var todos = const <Todo>[];
-      _ToldItem keyOf(String itemId) => (sessionId: orchestrator.sessionId, itemId: itemId, questionRevision: null);
+      _ToldItem keyOf({required String itemId, required bool pending}) =>
+          (sessionId: orchestrator.sessionId, itemId: itemId, pending: pending, questionRevision: null);
+      _ToldItem pageKey(QuestionPage page) => keyOf(itemId: page.page.id, pending: page.state is QuestionPagePending);
+      _ToldItem todoKey(Todo todo) => keyOf(itemId: todo.id, pending: false);
       final outcome = await _notices.deliver(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.derived,
@@ -1587,13 +1596,13 @@ class InboxService({
           // Whoever runs an action page's action tells Sesori how it went.
           pages = [
             for (final page in unnotifiedPages)
-              if (page.action == null && !_telling.contains(keyOf(page.page.id))) page,
+              if (page.action == null && !_telling.contains(pageKey(page))) page,
           ];
           todos = [
             for (final todo in unnotifiedTodos)
-              if (!_telling.contains(keyOf(todo.id))) todo,
+              if (!_telling.contains(todoKey(todo))) todo,
           ];
-          told = {for (final page in pages) keyOf(page.page.id), for (final todo in todos) keyOf(todo.id)};
+          told = {...pages.map(pageKey), ...todos.map(todoKey)};
           _telling.addAll(told);
           if (pages.isEmpty && todos.isEmpty) return null;
           return _answerNotices.answered(
@@ -1609,7 +1618,15 @@ class InboxService({
           );
         },
         onSent: () async {
-          await _pages.markNotified(ids: [for (final page in pages) page.page.id]);
+          for (final pending in [true, false]) {
+            await _pages.markNotified(
+              ids: [
+                for (final page in pages)
+                  if ((page.state is QuestionPagePending) == pending) page.page.id,
+              ],
+              pending: pending,
+            );
+          }
           await _todos.markNotified(ids: [for (final todo in todos) todo.id]);
         },
       );

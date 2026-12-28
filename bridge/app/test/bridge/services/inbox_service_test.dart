@@ -4030,6 +4030,32 @@ void main() {
       expect(noticeText(told), contains("- q1 “Question q1”: “yes”"));
     });
 
+    test("dismissing a page that came back after a partial answer answers it, without a notice", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      final waiter = await pageWaiter(id: id);
+      await sendBack(
+        id: id,
+        answers: [_answer(questionId: "q1")],
+      );
+      await pumpEventQueue();
+      await updatePage(caller: _orchestrator, id: id);
+      await pumpEventQueue();
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
+
+      final result = await InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      ).call(tool: "dismiss_question_page", caller: _orchestrator, arguments: {"page_id": id, "reason": "q2 is moot"});
+      expect(result.text, contains("The user sees it as answered, with what they sent."));
+      final closed = await page(id: id);
+      expect([closed.state, closed.result], [isA<QuestionPageAnswered>(), "q2 is moot"]);
+      expect(closed.sentParts.map((part) => part.question.id), ["q1"]);
+      expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemOpen>());
+      expect(await pages.unnotified(profileId: seo.profileId), isEmpty);
+    });
+
     test("a page that asks for one decision, or moved on while it was sent, is not sent back", () async {
       final decision = (await pages.add(
         profileId: seo.profileId,
@@ -4061,6 +4087,90 @@ void main() {
         unorderedEquals([const PageSubmitAccepted(), const PageSubmitWithSesori()]),
       );
       expect(await work.openInboxItems(), hasLength(1));
+    });
+
+    for (final (name, overtake, told) in [
+      (
+        "submitting",
+        (String id) => service.submitPage(
+          pageId: id,
+          revision: 0,
+          answers: [_answer(questionId: "q2")],
+          note: null,
+        ),
+        "- q2 “Question q2”: “yes”",
+      ),
+      ("rejecting", (String id) => service.rejectPage(pageId: id, note: "Not now"), "“Not now”"),
+    ]) {
+      for (final returnConfirmedFirst in [true, false]) {
+        final order = returnConfirmedFirst ? "before" : "after";
+        test("$name a page over its return, confirmed $order that, tells Sesori how it ended", () async {
+          final toldReturn = Completer<PluginSesoriPromptReach>();
+          final toldOutcome = Completer<PluginSesoriPromptReach>();
+          notices.reaches.addAll([toldReturn.future, toldOutcome.future]);
+          final id = await twoQuestions();
+          await sendBack(id: id, note: "Ask less");
+          await pumpEventQueue();
+          await overtake(id);
+          await pumpEventQueue();
+          expect(notices.sent, hasLength(2), reason: "it goes out while the return is unconfirmed");
+          expect(noticeText(notices.sent.last.notice), contains(told));
+
+          Future<List<String>> untold() async => [
+            for (final page in await pages.unnotified(profileId: seo.profileId)) page.page.id,
+          ];
+          final (first, last) = returnConfirmedFirst ? (toldReturn, toldOutcome) : (toldOutcome, toldReturn);
+          first.complete(PluginSesoriPromptReach.read);
+          await pumpEventQueue();
+          expect(await untold(), returnConfirmedFirst ? [id] : isEmpty);
+          last.complete(PluginSesoriPromptReach.read);
+          await pumpEventQueue();
+          expect(await untold(), isEmpty);
+        });
+      }
+    }
+
+    test("a submit over a return Sesori was told of meanwhile is still told", () async {
+      final toldReturn = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(toldReturn.future);
+      final id = await twoQuestions();
+      await sendBack(id: id, note: "Ask less");
+      await pumpEventQueue();
+      final busy = Completer<void>();
+      notices.turnEnds = busy.future;
+      await service.submitPage(
+        pageId: id,
+        revision: 0,
+        answers: [_answer(questionId: "q2")],
+        note: null,
+      );
+      toldReturn.complete(PluginSesoriPromptReach.read);
+      await pumpEventQueue();
+      busy.complete();
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
+      expect(noticeText(notices.sent.last.notice), contains("- q2 “Question q2”: “yes”"));
+      expect(await pages.unnotified(profileId: seo.profileId), isEmpty);
+    });
+
+    test("withdrawing what the user sent back to refine names their message", () async {
+      final group = InboxToolGroup(
+        canPersistSecrets: false,
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      );
+      final pageId = await twoQuestions();
+      await sendBack(id: pageId, note: "Ask\nless");
+      final todoId = await sign();
+      await service.askTodo(todoId: todoId, question: "Ask\nless");
+      for (final (tool, id) in [
+        ("dismiss_question_page", {"page_id": pageId}),
+        ("withdraw_todo", {"todo_id": todoId}),
+      ]) {
+        final result = await group.call(tool: tool, caller: _orchestrator, arguments: {...id, "reason": "Stale"});
+        expect(result.text, contains("The user had sent it back to refine: “Ask / less”."), reason: tool);
+      }
     });
 
     test("a page sent back whose notice was lost is told at the next start", () async {

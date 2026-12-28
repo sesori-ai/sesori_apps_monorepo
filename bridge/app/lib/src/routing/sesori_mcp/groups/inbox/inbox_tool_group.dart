@@ -167,6 +167,7 @@ class InboxToolGroup({
         return SesoriToolSuccess(
           text:
               "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as $shown."
+              "${_sentBackText(note: page.state is QuestionPageWithdrawn ? page.refineNote : null)}"
               "${withdrawnWaitersText(waiters: waiters, reader: SesoriAgentRole.orchestrator)}",
         );
       case InboxTool.fileTodo:
@@ -225,6 +226,7 @@ class InboxToolGroup({
         return SesoriToolSuccess(
           text:
               "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn."
+              "${_sentBackText(note: todo.question is TodoQuestionOpen ? todo.question?.text : null)}"
               "${withdrawnWaitersText(waiters: waiters, reader: SesoriAgentRole.orchestrator)}",
         );
       // Unlisted while the server takes no reports, but a client may still call it.
@@ -413,6 +415,11 @@ class InboxToolGroup({
       "${page.result == null ? "" : "; finished by Sesori"} ${_time(time: settledAt)}";
 
   static String _time({required DateTime time}) => time.toUtc().toIso8601String();
+
+  /// The [note] the user sent a withdrawn item back to refine with, which may
+  /// never have reached Sesori otherwise.
+  static String _sentBackText({required String? note}) =>
+      note == null || note.isEmpty ? "" : " The user had sent it back to refine: ${_text.userText(text: note)}.";
 
   static String _pageLine({required QuestionPage page}) {
     final questions = page.questions.length;

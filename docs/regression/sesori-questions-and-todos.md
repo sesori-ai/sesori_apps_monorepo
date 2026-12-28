@@ -278,7 +278,10 @@ provided" instead of the fields. The key field, on phone and desktop:
   result names the items still blocked on it.
 - The 2.0.1 app keeps listing such a page as waiting, though the badge no longer counts it, and can still submit or
   reject it, which overtakes the request and completes its work item. Sesori's `dismiss_question_page` closes the page
-  as completing the work item does.
+  as completing the work item does, also one that already came back to the user. Dismissing a page, or withdrawing a To-do, the user sent back to refine repeats their
+  message in the tool's result.
+- An older app's Submit or Reject still reaches Sesori when its notice about the return is on its way: only the state a
+  notice carried is recorded as told.
 
 #### Giving an item back
 

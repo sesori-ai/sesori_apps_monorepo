@@ -200,11 +200,13 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   /// The profiles whose orchestrator has a page to hear about.
   Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
 
-  /// Records that the orchestrator was told about the pages [ids],
-  /// and returns how many were not recorded told before.
-  Future<int> markNotified({required List<String> ids}) async {
+  /// Records that the orchestrator was told about the pages [ids], as sent
+  /// back when [pending], otherwise how they settled, and returns how many were
+  /// not recorded told before. One that settled since it was told as sent back
+  /// is left out, as its outcome is still to tell.
+  Future<int> markNotified({required List<String> ids, required bool pending}) async {
     if (ids.isEmpty) return 0;
-    return await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
+    return await _dao.markNotified(ids: ids, pending: pending, notifiedAt: _clock.now().millisecondsSinceEpoch);
   }
 
   /// Appends [sections] to page [id] while it is pending, unopened and still
@@ -340,15 +342,40 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return updated == null ? null : _fromRow(row: updated);
   });
 
-  /// Withdraws the pending page [id] for [reason], as Sesori asked. Sesori
-  /// needs no telling, so the page is stamped as told. Null when the page is
-  /// missing or already settled.
-  Future<QuestionPage?> withdraw({required String id, required String reason}) => _settle(
-    id: id,
-    status: SesoriQuestionPageStatus.withdrawn,
-    outcome: QuestionPageWithdrawal(reason: reason).toJson(),
-    toldSesori: true,
-  );
+  /// Withdraws the pending page [id], waiting for the user or handed over, for
+  /// [reason], as Sesori asked, and returns it. One the user answered in part
+  /// ends as answered instead (see [_close]). Null when the page is missing or
+  /// already settled.
+  Future<QuestionPage?> withdraw({required String id, required String reason}) => _dao.transaction(() async {
+    final row = await _dao.getPage(id: id);
+    if (row == null || row.status != SesoriQuestionPageStatus.pending) return null;
+    if (row.handedOverAt != null) return await settleHandedOver(id: id, result: reason);
+    return await _close(row: row, reason: reason);
+  });
+
+  /// Ends the pending page [row] for [reason]: with any answer sent, in this
+  /// round or an earlier one, as answered with [reason] as its result,
+  /// otherwise as withdrawn. It is stamped as told, except when it is handed
+  /// over with answers its orchestrator has not heard yet.
+  Future<QuestionPage?> _close({required SesoriQuestionPageDto row, required String reason}) {
+    final page = _fromRow(row: row);
+    if (page.sentParts.isEmpty) {
+      return _settle(
+        id: row.id,
+        status: SesoriQuestionPageStatus.withdrawn,
+        outcome: QuestionPageWithdrawal(reason: reason).toJson(),
+        toldSesori: true,
+        result: null,
+      );
+    }
+    return _settle(
+      id: row.id,
+      status: SesoriQuestionPageStatus.answered,
+      outcome: QuestionPageAnswers(answers: page.sentNow, note: page.refineNote).toJson(),
+      toldSesori: row.handedOverAt == null || row.notifiedAt != null,
+      result: reason,
+    );
+  }
 
   /// The user rejected the whole pending page [id]. Null when the page is
   /// missing or already settled.
@@ -357,6 +384,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     status: SesoriQuestionPageStatus.rejected,
     outcome: QuestionPageRejection(note: note).toJson(),
     toldSesori: false,
+    result: null,
   );
 
   Future<QuestionPage?> _settle({
@@ -364,6 +392,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     required SesoriQuestionPageStatus status,
     required Map<String, dynamic> outcome,
     required bool toldSesori,
+    required String? result,
   }) async {
     final now = _clock.now().millisecondsSinceEpoch;
     final row = await _dao.settlePending(
@@ -372,6 +401,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       outcomeJson: jsonEncode(outcome),
       settledAt: now,
       notifiedAt: toldSesori ? now : null,
+      result: result,
     );
     return row == null ? null : _fromRow(row: row);
   }
@@ -398,19 +428,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   Future<QuestionPage?> settleHandedOver({required String id, required String result}) => _dao.transaction(() async {
     final row = await _dao.getPage(id: id);
     if (row == null || row.handedOverAt == null) return null;
-    if (row.status == SesoriQuestionPageStatus.pending) {
-      final page = _fromRow(row: row);
-      if (page.sentParts.isEmpty) {
-        await withdraw(id: id, reason: result);
-      } else {
-        await _settle(
-          id: id,
-          status: SesoriQuestionPageStatus.answered,
-          outcome: QuestionPageAnswers(answers: page.sentNow, note: page.refineNote).toJson(),
-          toldSesori: row.notifiedAt != null,
-        );
-      }
-    }
+    if (row.status == SesoriQuestionPageStatus.pending) await _close(row: row, reason: result);
     await _dao.settleHandedOver(id: id, result: result, settledAt: _clock.now().millisecondsSinceEpoch);
     return await find(id: id);
   });

@@ -70,10 +70,15 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return [for (final row in await query.get()) ?row.read(sesoriQuestionPagesTable.profileId)];
   }
 
-  /// Stamps the pages [ids] as told to their orchestrator; a page told
+  /// Stamps the pages [ids] as told to their orchestrator, those that are
+  /// still pending, or with [pending] false those that settled; a page told
   /// before keeps its first stamp. Returns how many it stamped.
-  Future<int> markNotified({required List<String> ids, required int notifiedAt}) async {
-    final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.isIn(ids) & row.notifiedAt.isNull());
+  Future<int> markNotified({required List<String> ids, required bool pending, required int notifiedAt}) async {
+    final statement = update(sesoriQuestionPagesTable)
+      ..where((row) {
+        final isPending = row.status.equalsValue(SesoriQuestionPageStatus.pending);
+        return row.id.isIn(ids) & row.notifiedAt.isNull() & (pending ? isPending : isPending.not());
+      });
     return await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
   }
 
@@ -254,6 +259,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
     outcomeJson: outcomeJson,
     settledAt: settledAt,
     notifiedAt: null,
+    result: null,
     atRevision: (row) => row.revision.equals(revision),
   );
 
@@ -266,12 +272,14 @@ class SesoriQuestionPageDao({required AppDatabase database})
     required String outcomeJson,
     required int settledAt,
     required int? notifiedAt,
+    required String? result,
   }) => _settlePendingWhere(
     id: id,
     status: status,
     outcomeJson: outcomeJson,
     settledAt: settledAt,
     notifiedAt: notifiedAt,
+    result: result,
     atRevision: (row) => const Constant(true),
   );
 
@@ -281,6 +289,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
     required String outcomeJson,
     required int settledAt,
     required int? notifiedAt,
+    required String? result,
     required Expression<bool> Function($SesoriQuestionPagesTableTable row) atRevision,
   }) async {
     final statement = update(sesoriQuestionPagesTable)
@@ -293,7 +302,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         outcomeJson: Value(outcomeJson),
         settledAt: Value(settledAt),
         notifiedAt: Value(notifiedAt),
-        result: const Value(null),
+        result: Value(result),
       ),
     );
     return rows.firstOrNull;
