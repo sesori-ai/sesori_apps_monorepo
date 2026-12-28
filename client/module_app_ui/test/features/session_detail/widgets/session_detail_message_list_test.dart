@@ -6629,10 +6629,21 @@ void main() {
       final edits = <(String, MessageEditRefusal?)>[];
       final harness = await _pumpTurns(
         tester,
-        messages: mixedTurns,
+        messages: [
+          for (final message in mixedTurns)
+            // As the app sent it: its row goes by the prompt id.
+            message.info.id == "u5"
+                ? _message(
+                    messageId: "u5",
+                    role: "user",
+                    text: _multilineText(label: "Prompt 5", lines: 12),
+                    promptId: "prm_5",
+                  )
+                : message,
+        ],
         onEditMessage: ({required message, required refusal}) => edits.add((message.info.id, refusal)),
       );
-      await _scrollRowTo(tester, rowId: "u5", top: pinTop - 200);
+      await _scrollRowTo(tester, rowId: "session-detail-prompt-prm_5", top: pinTop - 200);
       final outline = UserMessageCard.outlineOf(prego: PregoDesignSystem.light, outlined: true);
       final outlined = paints
         ..something(
