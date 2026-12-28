@@ -77,8 +77,8 @@ covers the user's journey and the send.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated. `shared/sesori_shared` redactor tests prove each pattern, idempotence and no false hits on prose or short hex. Bridge tests (`issue_report_service_test.dart`, the migration test) prove the refusals, redaction before storage and the stored column. `client/module_core` service, repository, API and cubit tests prove the second redaction, the clamp to the server limits, the attachment ticks, the `submissionId` per origin, the failure mapping, a duplicate answered as sent, and the To-do settle (and its analytics event) only after a sent agent draft. `client/module_app_ui` tests prove the editor, the confirmation, the sent panel, the failures, and the To-do detail's Review and send / Discard with Done, Reject and Refine hidden. |
-| L2 Routine | Client end to end on a headless iOS simulator against a dev auth server: Settings → Report an issue → edit → the confirmation shows the exact payload → Send → one stored document. |
+| L1 Smoke | Automated. `shared/sesori_shared` redactor tests prove each pattern, idempotence and no false hits on prose or short hex. Bridge tests (`issue_report_service_test.dart`, the migration test) prove the refusals, redaction before storage and the stored column. `client/module_core` service, repository, API and cubit tests prove the second redaction, the clamp to the server limits, the attachment ticks, the `submissionId` per origin, the failure mapping, a duplicate answered as sent, and the To-do settle (and its analytics event) only after a sent agent draft. `client/module_app_ui` tests prove the editor, the confirmation, the sent panel, the failures, and the To-do detail's Review and send / Discard with Done, Reject and Refine hidden. `client/desktop` tests resolve the report service from the real desktop registrations, and prove that everything the desktop shell looks up has all its parts registered. |
+| L2 Routine | Client end to end on a headless iOS simulator against a dev auth server: Settings → Report an issue → edit → the confirmation shows the exact payload → Send → one stored document. In the desktop app, Settings → Report an issue and a report To-do's **Send report to Sesori** both open the editor with the app and OS versions filled in. |
 | L3 Release | Client end to end on a headless iOS simulator with a local bridge and auth server, mirror pointed at a scratch repo: an agent's `report_issue` with a home path, a project name, an email and a `ghp_` token shows all four redacted; "Send report to Sesori" settles the To-do done and the agent hears it was sent; "Don't send" with a note sends nothing and the agent hears it was discarded; a resend after a failed settle with an edited title answers `duplicate: true` with no second issue; two Settings reports with the same title make two issues; no issue holds the user id or email. |
 | L4 Extended | GitHub unreachable at send: the report is stored with no issue, and a server restart (or the 10-minute sweep) mirrors it once. The 11th send in an hour shows the rate-limit failure and keeps the draft. |
 | L5 Full | No additional coverage. |
@@ -114,6 +114,7 @@ The project-name redaction was not run live: a fresh bridge knows no projects. R
 - A resend creates a second document or issue.
 - A private issue holds the user id or email, or the report text appears in a log.
 - A failed send clears the draft.
+- Either way in shows an error page instead of the editor, on mobile or desktop.
 
 ## Known Limitations
 

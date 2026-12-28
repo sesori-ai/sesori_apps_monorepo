@@ -44,6 +44,8 @@ import 'package:sesori_desktop/core/platform/desktop_firebase_analytics.dart'
     as _i286;
 import 'package:sesori_desktop/core/platform/desktop_firebase_sdk.dart'
     as _i644;
+import 'package:sesori_desktop/core/platform/desktop_installed_app_build_source.dart'
+    as _i1050;
 import 'package:sesori_desktop/core/platform/desktop_lifecycle_observer.dart'
     as _i670;
 import 'package:sesori_desktop/core/platform/desktop_local_notification_client.dart'
@@ -162,6 +164,9 @@ extension GetItInjectableX on _i174.GetIt {
       () => registerModule.masterKeyStore(scope: gh<_i903.PersistenceScope>()),
     );
     gh.lazySingleton<_i948.FileClipboard>(() => _i683.DesktopFileClipboard());
+    gh.lazySingleton<_i948.InstalledAppBuildSource>(
+      () => _i1050.DesktopInstalledAppBuildSource(),
+    );
     gh.lazySingleton<_i948.ActiveBridgeLocality>(
       () => _i202.DesktopActiveBridgeLocality(
         statusTracker: gh<_i316.BridgeStatusTracker>(),

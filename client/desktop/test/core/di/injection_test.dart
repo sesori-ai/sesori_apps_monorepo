@@ -137,6 +137,16 @@ void main() {
     expect(getIt<FailureReporter>(), same(getIt<DesktopFailureReporter>()));
   });
 
+  // Settings and an agent's report To-do both open the editor with this service.
+  test("desktop bootstrap resolves what reporting an issue needs", () {
+    configureDesktopDependencies(
+      router: desktopRouter,
+      routerReady: Future<void>.value(),
+    );
+
+    expect(getIt<IssueReportService>(), isA<IssueReportService>());
+  });
+
   test("desktop bootstrap resolves the complete image dependency graph", () {
     configureDesktopDependencies(
       router: desktopRouter,
