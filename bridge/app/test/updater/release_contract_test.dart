@@ -207,14 +207,15 @@ void main() {
       final internalWorkflow = await _readRepoFile(relativePath: '.github/workflows/release-all-platforms.yml');
       final docs = await _readRepoFile(relativePath: 'bridge/RELEASING.md');
 
-      // npm publishing fires when a stable release goes LIVE (immediate
-      // publish or manual pre-release promotion), via trusted publishing.
-      expect(npmWorkflow, contains('release:'));
-      expect(npmWorkflow, contains('types: [released]'));
+      // Submit Release starts npm publishing on main once the release is live;
+      // no release event does, so nothing publishes without the approval.
+      expect(submitWorkflow, contains('gh workflow run bridge-npm-publish.yml'));
+      expect(npmWorkflow, contains('workflow_dispatch:'));
+      expect(npmWorkflow, isNot(contains('types: [released]')));
       expect(npmWorkflow, contains('needs: gate'));
       expect(npmWorkflow, contains('needs: [gate, publish-platform]'));
       expect(npmWorkflow, contains('id-token: write'));
-      // Both publish jobs run in the gated `store-production` environment.
+      // Both publish jobs run in the main-only `store-production` environment.
       expect(npmWorkflow, contains('environment: store-production'));
       expect(npmWorkflow, contains('registry-url: "https://registry.npmjs.org"'));
       expect(npmWorkflow, contains(r'gh release download "$RELEASE_TAG"'));

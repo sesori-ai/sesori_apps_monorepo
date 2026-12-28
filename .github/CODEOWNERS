@@ -1,0 +1,3 @@
+# Workflows reach the store, signing and npm credentials. The "Protect GitHub Actions files" ruleset
+# requires one of these owners to approve every change here (docs: bridge/RELEASING.md).
+/.github/ @AlexDochioiu @stanvladut

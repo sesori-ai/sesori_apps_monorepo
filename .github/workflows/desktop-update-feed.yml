@@ -98,6 +98,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # A rerun keeps its approval, so an old run must not put an older version back.
+      - uses: ./.github/actions/require-newest-release
+        if: inputs.channel == 'stable'
+        with:
+          version: ${{ inputs.version }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'

@@ -181,7 +181,7 @@ class DesktopReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("workflow_call:", producer)
         self.assertIn("ref: ${{ inputs.source_sha || github.sha }}", producer)
         self.assertIn("${{ inputs.build_number || github.run_number }}", producer)
-        self.assertIn("git merge-base --is-ancestor HEAD origin/main", producer)
+        self.assertIn("git merge-base --is-ancestor HEAD refs/remotes/origin/main", producer)
         self.assertIn("desktop-qualification-${{ github.workflow }}-", producer)
         self.assertIn("'/.ci-workflow/'", producer)
         self.assertIn("git rev-parse --git-path info/exclude", producer)

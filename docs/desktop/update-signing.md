@@ -21,7 +21,7 @@ python3 .github/scripts/sign_desktop_update.py public-key --key sesori-update-ke
 
 1. Create the GitHub environment `desktop-update-signing`, limited to the `main`
    branch, with no required reviewers. Production publication is already gated by
-   `store-production`.
+   the approval at the start of `submit-release.yml`.
 2. Store the PEM as its secret `DESKTOP_UPDATE_SIGNING_KEY`:
    `gh secret set DESKTOP_UPDATE_SIGNING_KEY -R sesori-ai/sesori_apps_monorepo --env desktop-update-signing < sesori-update-key.pem`
 3. Keep an offline backup of the PEM, then delete the working copy.

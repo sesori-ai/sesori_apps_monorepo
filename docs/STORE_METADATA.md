@@ -31,10 +31,8 @@ behave exactly as before (iOS: attach build + submit; Android: promote
 internal → production).
 
 > **Token:** because CI now tags the private repo on publish, `METADATA_REPO_TOKEN`
-> must have **Contents: Write** (it was previously read-only) and be a
-> **repository** secret — the `tag` job that pushes the tag declares no
-> environment, so an environment-scoped secret would be empty there. The
-> production *submission* is still approval-gated; only the token's storage moves.
+> must have **Contents: Write**. It is a secret of the `store-production`
+> environment, which only `main` can use.
 > See [One-time setup](#2-configure-this-repo).
 
 ## Two ways metadata reaches the stores
@@ -294,12 +292,10 @@ git add -A && git commit -m "Seed store listing metadata"
 - **Secret** `METADATA_REPO_TOKEN` — **write** access to the private repo
   (Contents: Write), because CI both clones the listing and pushes the
   `v<VERSION>` tag back on publish. Use a fine-grained PAT scoped to just that
-  repo. Add it as a **repository** secret (Settings → Secrets and variables →
-  Actions → *Repository secrets*), **not** an environment secret: the `tag` job
-  that pushes the tag declares no environment, so an environment-scoped token
-  would resolve to empty and the tag push would fail. The submit jobs keep their
-  `store-production` approval gate on the actual submission regardless of where
-  the token lives.
+  repo. Add it as a secret of the `store-production` environment, **not** a
+  repository secret: only `main` can use that environment. The submit jobs and
+  `tag-metadata` declare it. Submissions wait for the approval at the start of
+  **Submit Release**.
 
 That's it. On a `track: production` **Submit Release**, the listing publishes
 **automatically whenever the private repo's latest commit is untagged** — the run

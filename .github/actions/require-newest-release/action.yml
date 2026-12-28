@@ -1,0 +1,21 @@
+name: Require the newest release
+description: Stop when a newer version is already released, so rerunning an old Submit Release run can't put it back.
+inputs:
+  version:
+    description: Version being released, without the v prefix
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+        newest="$(printf '%s\n' "$latest" "v$VERSION" | sort -V | tail -1)"
+        if [[ "$newest" != "v$VERSION" ]]; then
+          echo "::error::$latest is already released; this run would put back v$VERSION."
+          exit 1
+        fi

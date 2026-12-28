@@ -202,7 +202,7 @@ def validate_upgrade(*, previous: Candidate, current: Candidate) -> None:
 
 def git_is_main_ancestor(*, source_sha: str) -> bool:
     result = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", source_sha, "origin/main"],
+        ["git", "merge-base", "--is-ancestor", source_sha, "refs/remotes/origin/main"],
         cwd=ROOT,
         check=False,
         stdout=subprocess.DEVNULL,
