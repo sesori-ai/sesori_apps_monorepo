@@ -44,13 +44,21 @@ class const _WhyBridgeInfoSheet() extends StatelessWidget {
         // Decorative illustration: a phone and desktop editor joined by an
         // "E2E Encrypted" badge, conveying that the bridge relays over an
         // end-to-end-encrypted channel. Exported from Figma at 1× = display
-        // size, with @2×/@3× density variants.
+        // size, with @2×/@3× density variants. It stops mid-screen on the
+        // right, so that edge fades out as the picture's own bottom does.
         Center(
           child: ExcludeSemantics(
-            child: Image.asset(
-              "assets/images/projects_onboarding/info_graphic/why-needed.png",
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Color(0xFF000000), Color(0x00000000)],
+                stops: [0.78, 1],
+              ).createShader(bounds),
+              child: Image.asset(
+                "assets/images/projects_onboarding/info_graphic/why-needed.png",
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+              ),
             ),
           ),
         ),
