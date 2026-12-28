@@ -125,7 +125,7 @@ class IssueReportService({
       case SuccessResponse(data: TodoSettleAccepted()):
         // Counted as the To-dos Done closes are.
         _reportTodoFinished();
-      case SuccessResponse(data: TodoSettleAlreadySettled() || TodoSettleUnknown()):
+      case SuccessResponse(data: TodoSettleAlreadySettled() || TodoSettleUnknown() || TodoSettleTryFailed()):
         break;
       case ErrorResponse(:final error):
         logw("Could not settle a sent issue report's To-do", error);

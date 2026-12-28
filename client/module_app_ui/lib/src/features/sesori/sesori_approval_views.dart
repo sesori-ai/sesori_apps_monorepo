@@ -88,7 +88,8 @@ class const _ApprovalCard({
                         SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllowSecret,
                         SesoriApprovalSecretSave() ||
                         SesoriApprovalReplyTokenCommand() ||
-                        SesoriApprovalUnknown() => null,
+                        SesoriApprovalUnknown() ||
+                        SesoriApprovalMcpServerSetup() => null,
                       },
                       onSent: null,
                     ),
@@ -102,7 +103,7 @@ class const _ApprovalCard({
                     _ApprovalActions(todo: todo, send: send, blocked: null, alwaysAllowLabel: null, onSent: null),
                   ],
                 ),
-                SesoriApprovalUnknown() => const _ApprovalUnsupported(),
+                SesoriApprovalUnknown() || SesoriApprovalMcpServerSetup() => const _ApprovalUnsupported(),
               },
             ],
           ),
@@ -420,7 +421,11 @@ class const _ApprovalDetail({
                     ],
                   ),
                   // The bridge describes an action this app does not know.
-                  SesoriApprovalUnknown() => QuestionPageMarkdown(data: todo.details, textStyle: null, linkStyle: null),
+                  SesoriApprovalUnknown() || SesoriApprovalMcpServerSetup() => QuestionPageMarkdown(
+                    data: todo.details,
+                    textStyle: null,
+                    linkStyle: null,
+                  ),
                 },
               ],
             ),
@@ -452,7 +457,10 @@ class const _ApprovalDetail({
                   blocked: blocked,
                   alwaysAllowLabel: switch (approval) {
                     SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllow,
-                    SesoriApprovalSecretSave() || SesoriApprovalReplyTokenCommand() || SesoriApprovalUnknown() => null,
+                    SesoriApprovalSecretSave() ||
+                    SesoriApprovalReplyTokenCommand() ||
+                    SesoriApprovalUnknown() ||
+                    SesoriApprovalMcpServerSetup() => null,
                   },
                   onSent: () => _closeRoute(route: route),
                 );

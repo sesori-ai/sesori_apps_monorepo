@@ -1,5 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "added_mcp_servers.dart";
 import "mcp.dart";
 import "pending_page.dart";
 
@@ -423,7 +424,8 @@ enum SesoriNotificationKind() {
 /// Something the bridge does only once the user approves it in the To-dos:
 /// Approve, Deny, or Always allow where the action offers it. The To-do's
 /// [SesoriInboxTodo.details] describe it for an app that does not know the
-/// action. Its outcome goes to the session that asked, never to Sesori.
+/// action. Its outcome goes to the session that asked, for
+/// [SesoriApprovalMcpServerSetup] to Sesori.
 @Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
 sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInboxTodoKind {
   /// An action this build does not know: the app can't answer it.
@@ -477,7 +479,73 @@ sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInb
     required String? sessionTitle,
   }) = SesoriApprovalSecretSave;
 
+  /// Add the MCP server [serverName] for the profile's agents, or change where
+  /// it is, as Sesori asked. Approve, which tries the server first, or Deny,
+  /// each with an optional note. All its tools then run without asking. What
+  /// it shows never changes: a new request replaces it.
+  const factory mcpServerSetup({
+    required String serverName,
+    required McpServerSetupConnection connection,
+
+    /// The added server it changes; null for a new one. When both this and
+    /// [connection] sign in with a key, the user has to enter it again.
+    required McpServerSetupReplaced? replaces,
+    required McpServerSetupAccess access,
+
+    /// Sesori's line on what the server is for; null when it has none.
+    required String? purpose,
+
+    /// Why Sesori asks, in its own words.
+    required String why,
+  }) = SesoriApprovalMcpServerSetup;
+
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxApprovalFromJson(json);
+}
+
+/// How a requested MCP server is reached and signed in to.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class McpServerSetupConnection with _$McpServerSetupConnection {
+  /// A way this build does not know: the app can't answer the request.
+  const factory unknown() = McpServerSetupConnectionUnknown;
+
+  const factory web({
+    /// The exact address.
+    required String address,
+
+    /// The app can't answer the request for [AddedMcpServerSignIn.unknown].
+    @JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) required AddedMcpServerSignIn signIn,
+  }) = McpServerSetupWeb;
+
+  factory fromJson(Map<String, dynamic> json) => _$McpServerSetupConnectionFromJson(json);
+}
+
+/// The added MCP server a request changes, as it was when Sesori asked.
+@Freezed(fromJson: true, toJson: true)
+sealed class McpServerSetupReplaced with _$McpServerSetupReplaced {
+  const factory({required String serverId, required McpServerSetupConnection connection}) = _McpServerSetupReplaced;
+
+  factory fromJson(Map<String, dynamic> json) => _$McpServerSetupReplacedFromJson(json);
+}
+
+/// Who may use a requested MCP server.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class McpServerSetupAccess with _$McpServerSetupAccess {
+  /// The app can't answer the request.
+  const factory unknown() = McpServerSetupAccessUnknown;
+
+  /// Sesori and every agent of the profile, also ones that join later.
+  const factory allAgents() = McpServerSetupAllAgents;
+  const factory chosenAgents({required List<McpServerSetupAgent> agents}) = McpServerSetupChosenAgents;
+
+  factory fromJson(Map<String, dynamic> json) => _$McpServerSetupAccessFromJson(json);
+}
+
+/// An agent, or Sesori itself, with its name when the request was filed.
+@Freezed(fromJson: true, toJson: true)
+sealed class McpServerSetupAgent with _$McpServerSetupAgent {
+  const factory({required String id, required String name}) = _McpServerSetupAgent;
+
+  factory fromJson(Map<String, dynamic> json) => _$McpServerSetupAgentFromJson(json);
 }
 
 /// How the user answers an approval To-do.
@@ -689,13 +757,23 @@ sealed class AskTodoRequest with _$AskTodoRequest {
 }
 
 /// `POST /todo/approval`: the user answered the open approval To-do
-/// [todoId]. Answered with a [TodoSettleResult]: accepted, or already
-/// settled.
-@Freezed(fromJson: true, toJson: true)
+/// [todoId]. Answered with a [TodoSettleResult]: accepted, already settled,
+/// or for an MCP server setup, whose try can take up to 50 seconds, try
+/// failed. Its [toString] never shows the key.
+@Freezed(copyWith: false, fromJson: true, toJson: true, toStringOverride: false)
 sealed class AnswerApprovalRequest with _$AnswerApprovalRequest {
   const factory({
     required String todoId,
     @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required SesoriApprovalDecision decision,
+
+    // COMPATIBILITY 2026-12-29 (v2.0.1): older apps omit the note and the key, which read as null. Both stay
+    // nullable: most answers have neither.
+    /// The user's note to Sesori, for an MCP server setup.
+    required String? note,
+
+    /// The key an MCP server setup signs in with, sent to the server as
+    /// `Authorization: Bearer <key>`.
+    required String? key,
   }) = _AnswerApprovalRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
@@ -717,6 +795,12 @@ sealed class TodoSettleResult with _$TodoSettleResult {
 
   /// Settled already, on this or another surface.
   const factory alreadySettled() = TodoSettleAlreadySettled;
+
+  /// The MCP server the user allowed did not work when tried. Nothing was
+  /// stored, and the To-do stays open.
+  const factory tryFailed({
+    @JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) required AddedMcpServerProblem problem,
+  }) = TodoSettleTryFailed;
 
   factory fromJson(Map<String, dynamic> json) => _$TodoSettleResultFromJson(json);
 }
