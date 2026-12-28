@@ -152,7 +152,7 @@ home's states and first run in
   Nothing matching reads "No matches". Up/Down move the highlight past the headings, Enter or a click closes the
   palette and runs the pick, Esc closes it, and signing out closes it. The entries are those that stood when it opened;
   the shell's commands also drive the shortcuts.
-- A tab pick shows that tab, revealing a hidden panel; an agent pick opens its page on Messages in the Agents tab, as
+- A tab pick shows that tab, revealing a hidden panel; an agent pick opens its page on Work in the Agents tab, as
   a talk in the chat does; a profile pick opens that profile. On a page too narrow for the panel only Inbox is
   listed, and it, like an agent's page, opens over the chat. From a page pushed over Sesori's home, a pick
   goes back to the home first and acts once the pushed pages have left, so what it opens over the chat stays. Sesori's home and the Agents tab share one roster load.

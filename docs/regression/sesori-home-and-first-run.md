@@ -224,8 +224,10 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 - Where a foldable iPhone reserves a strip beside the page for its clock, the tab bar stands in it as a column of
   icons under the clock, with the same badge and VoiceOver names, and the page reaches down to the edge. Folding,
   unfolding or turning the phone keeps the open tab, its scroll and its draft. Other phones and iPads keep the bottom bar.
-- Inbox badges the pending question pages and open To-dos together (99+ above 99); the badge floats over its icon
-  and never moves the labels. Screen readers hear "<tab>, <count> waiting". Counts load from `GET /inbox?profile=` when
+- Inbox badges its unread items (99+ above 99), or every pending question page and open To-do on a bridge that sends no
+  unread count; the badge floats over its icon
+  and never moves the labels. Screen readers hear "<tab>, <count> unread",
+  or "waiting" on such a bridge. Counts load from `GET /inbox?profile=` when
   the chat opens, on each profile switch and on every connect (count events are not replayed), and follow the
   `sesori.inbox.counts` events for the open profile. A count event that lands while a load is in flight wins. A failed
   load leaves the tabs without badges until the next event or connect.
