@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:http/http.dart" as http;
 import "package:mcp_dart/mcp_dart.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../models/added_mcp_call.dart";
 import "added_mcp_http_client.dart";
@@ -64,8 +65,8 @@ class AddedMcpClient._({
     },
   );
 
-  /// Calls [tool]. Sesori never repeats a call: after a failure,
-  /// [AddedMcpException.callMayHaveRun] says whether it may have run.
+  /// Calls [tool]. A call that may have run is never sent again: after a
+  /// failure, [AddedMcpException.callMayHaveRun] says whether it may have.
   Future<AddedMcpCallResult> callTool({required String tool, required Map<String, dynamic> arguments}) => _use(
     isCall: true,
     work: ({required client}) async => _resultOf(
@@ -84,26 +85,48 @@ class AddedMcpClient._({
   }
 
   Future<T> _use<T>({required bool isCall, required Future<T> Function({required McpClient client}) work}) async {
-    var sent = false;
-    AddedMcpHttpClient? httpClient;
-    Future<T> run() async {
+    _Connection? used;
+    var connected = false;
+    var ended = false;
+    Future<T> attempt() async {
       if (_closed.isCompleted) await _closed.future;
-      final connection = _connection ??= _connect();
-      httpClient = connection.httpClient;
+      final connection = used = _connection ??= _connect();
       await connection.ready;
-      sent = isCall;
+      // The caller already heard that nothing was sent.
+      if (ended) throw _exceptionOf(kind: AddedMcpProblemKind.closed);
+      connected = true;
       return await work(client: connection.client);
+    }
+
+    Future<T> run() async {
+      try {
+        return await attempt();
+      } on AddedMcpException catch (error) {
+        final isForgotten = switch (error.problem) {
+          AddedMcpHttpStatusProblem(:final status) => status == HttpStatus.notFound,
+          AddedMcpConnectionProblem() => false,
+        };
+        if (!isForgotten || !connected || ended) rethrow;
+        // The server forgot the session and refused this very request, so it
+        // is safe to send again. Other uses may still wait on the connection.
+        if (_isCurrent(connection: used)) _connection = null;
+        connected = false;
+        return await attempt();
+      }
     }
 
     try {
       return await Future.any([run(), _closed.future]).timeout(_limit);
     } on Object catch (error) {
-      final problem = httpClient?.takeCutOff()?.problem ?? _problemOf(error: error);
+      ended = true;
+      final problem = used?.httpClient.takeCutOff()?.problem ?? _problemOf(error: error);
       // Still connecting: the next use starts over instead of joining it.
-      if (error is TimeoutException && !sent) unawaited(_drop());
-      throw AddedMcpException(problem: problem, callMayHaveRun: sent && problem.callMayHaveRun);
+      if (error is TimeoutException && !connected && _isCurrent(connection: used)) unawaited(_drop());
+      throw AddedMcpException(problem: problem, callMayHaveRun: isCall && connected && problem.callMayHaveRun);
     }
   }
+
+  bool _isCurrent({required _Connection? connection}) => identical(_connection?.client, connection?.client);
 
   _Connection _connect() {
     final httpClient = AddedMcpHttpClient(
@@ -134,11 +157,21 @@ class AddedMcpClient._({
     if (connection == null) return;
     final (:client, :transport, :httpClient, ready: _) = connection;
     try {
-      // Without a session, as while still connecting, it sends nothing.
-      await transport.terminateSession().timeout(_goodbyeLimit);
+      if (transport.sessionId case final sessionId?) {
+        // Not transport.terminateSession(): that has mcp_dart send the calls
+        // still running again, in a new session.
+        final goodbye = http.Request("DELETE", _address)..headers["mcp-session-id"] = sessionId;
+        if (transport.protocolVersion case final version?) goodbye.headers["mcp-protocol-version"] = version;
+        await httpClient.send(goodbye).timeout(_goodbyeLimit);
+      }
+    } on Object {
+      // The server is gone, slow or keeps its session. The error can quote it.
+      Log.d("Ending the session of an added MCP server failed");
+    }
+    try {
       await client.close();
     } on Object {
-      // Nothing to report: the server is gone, slow or keeps its session.
+      Log.d("Closing the connection of an added MCP server failed");
     } finally {
       httpClient.close();
     }
@@ -163,8 +196,6 @@ class AddedMcpClient._({
   static AddedMcpProblem _problemOf({required Object error}) => switch (error) {
     AddedMcpException(:final problem) => problem,
     TimeoutException() => const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.timeout),
-    // The server forgot the session twice in a row.
-    StaleSessionError() => const AddedMcpHttpStatusProblem(status: HttpStatus.notFound),
     // Code 0 is an HTTP answer mcp_dart did not expect, which only a 400 still
     // reaches: the HTTP client refuses the others.
     McpError(code: 0) => const AddedMcpHttpStatusProblem(status: HttpStatus.badRequest),

@@ -18,8 +18,6 @@ class AddedMcpHttpClient({
   required final int _maxBytes,
   required final Duration _limit,
 }) extends http.BaseClient {
-  static const String _sessionHeader = "mcp-session-id";
-
   late final IOClient _inner = IOClient(
     HttpClient()
       ..autoUncompress = false
@@ -84,7 +82,9 @@ class AddedMcpHttpClient({
     final status = response.statusCode;
     if (status >= 300 && status < 400) {
       refuseKind(AddedMcpProblemKind.redirect);
-    } else if (status >= 400 && !_isExpected(request: request, status: status)) {
+    } else if (status >= 400 && status != HttpStatus.badRequest) {
+      // mcp_dart needs the 400 of a server that doesn't know its first request.
+      // It must not see a 404: it would send every running call again.
       refuse(AddedMcpHttpStatusProblem(status: status));
     } else if ((response.headers["content-encoding"] ?? "identity") != "identity") {
       refuseKind(AddedMcpProblemKind.compressed);
@@ -107,7 +107,8 @@ class AddedMcpHttpClient({
           yield chunk;
         }
       } on http.RequestAbortedException {
-        if (refusal case final refusal?) throw _cutOff = refusal;
+        // The limit, which the use has reported by itself.
+        if (refusal case final refusal?) throw refusal;
         rethrow;
       } finally {
         timer.cancel();
@@ -123,14 +124,6 @@ class AddedMcpHttpClient({
       reasonPhrase: response.reasonPhrase,
     );
   }
-
-  /// The error answers `mcp_dart` acts on: 400 to a server that doesn't know
-  /// its first request, 404 to a session the server forgot, and any answer to
-  /// ending the session.
-  static bool _isExpected({required http.Request request, required int status}) =>
-      status == HttpStatus.badRequest ||
-      (status == HttpStatus.notFound && request.headers.containsKey(_sessionHeader)) ||
-      request.method == "DELETE";
 
   static AddedMcpException _refusal({required AddedMcpProblemKind kind}) => AddedMcpException(
     problem: AddedMcpConnectionProblem(kind: kind),

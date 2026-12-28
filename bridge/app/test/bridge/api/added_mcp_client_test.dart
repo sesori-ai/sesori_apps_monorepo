@@ -96,6 +96,92 @@ void main() {
     expect(server.count(rpcMethod: "initialize"), 2);
   });
 
+  test("a forgotten session leaves a call that is running alone", () async {
+    final client = connect();
+    final called = Completer<void>();
+    final listed = Completer<void>();
+    server.onCall = ({required request, required id}) async {
+      called.complete();
+      await listed.future;
+      await server.answer(request: request, id: id, text: "once");
+    };
+    final running = call(client);
+    await called.future;
+    server.sessions.clear();
+    expect(await client.listTools(), hasLength(1));
+    listed.complete();
+    expect((await running).text, "once");
+    expect(server.count(rpcMethod: "tools/call"), 1);
+  });
+
+  test("a call whose answer broke off is not sent again", () async {
+    server.onCall = ({required request, required id}) async {
+      server.sessions.clear();
+      request.response
+        ..headers.set("content-type", "text/event-stream")
+        ..write("retry: 10\nid: 1\ndata: \n\n");
+      await request.response.close();
+    };
+    final failure = await failureOf(() => call(connect()));
+    expect(failure.problem, kind(AddedMcpProblemKind.unreachable));
+    expect(failure.callMayHaveRun, isTrue);
+    expect(server.requests.where((request) => request.method == "GET"), isNotEmpty);
+    expect(server.count(rpcMethod: "tools/call"), 1);
+  });
+
+  for (final (name, closes) in [("the limit", false), ("closing", true)]) {
+    test("$name while connecting sends no call afterwards", () async {
+      final initialized = Completer<void>();
+      final goodbye = Completer<void>();
+      server
+        ..holdsInitialized = initialized.future
+        ..holdsGoodbye = goodbye.future;
+      final client = connect(limit: Duration(milliseconds: closes ? 10000 : 600));
+      final running = failureOf(() => call(client));
+      while (server.count(rpcMethod: "notifications/initialized") == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final closing = closes ? client.close() : null;
+      expect((await running).callMayHaveRun, isFalse);
+
+      initialized.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      goodbye.complete();
+      await closing;
+      expect(server.count(rpcMethod: "tools/call"), 0);
+    });
+  }
+
+  test("a list that hangs leaves a call that is running alone", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    await call(client);
+    server.holdsList = Completer<void>().future;
+    final listed = failureOf(client.listTools);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    server.onCall = ({required request, required id}) async {
+      await listed;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await server.answer(request: request, id: id, text: "alone");
+    };
+    expect((await call(client)).text, "alone");
+    expect((await listed).problem, kind(AddedMcpProblemKind.timeout));
+    expect(server.count(rpcMethod: "initialize"), 1);
+  });
+
+  test("a call that ended at the limit doesn't hide the next failure", () async {
+    final client = connect(limit: const Duration(milliseconds: 600));
+    server.onCall = ({required request, required id}) async {
+      request.response
+        ..bufferOutput = false
+        ..headers.set("content-type", "text/event-stream")
+        ..write(": wait\n\n");
+    };
+    expect((await failureOf(() => call(client))).problem, kind(AddedMcpProblemKind.timeout));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    server.key = "another";
+    expect((await failureOf(() => call(client))).problem, status(401));
+  });
+
   for (final code in [301, 302, 303, 307, 308]) {
     test("a $code to another host is refused, and that host gets nothing", () async {
       final other = await StubMcpServer.start();
@@ -108,7 +194,7 @@ void main() {
       };
       final failure = await failureOf(() => call(connect()));
       expect(failure.problem, kind(AddedMcpProblemKind.redirect));
-      expect(failure.callMayHaveRun, isFalse);
+      expect(failure.callMayHaveRun, isTrue);
       expect(other.requests, isEmpty);
     });
   }

@@ -30,6 +30,11 @@ class StubMcpServer._({required final HttpServer _server}) {
   /// Never answers `initialize`.
   bool hangsOnInitialize = false;
 
+  /// `notifications/initialized`, `tools/list` and the goodbye wait for these.
+  Future<void>? holdsInitialized;
+  Future<void>? holdsList;
+  Future<void>? holdsGoodbye;
+
   /// Requests with another `x-key` than this get 401 when set.
   String? key;
   late StubMcpAnswer onCall = ({required request, required id}) => answer(request: request, id: id, text: "hello");
@@ -77,6 +82,7 @@ class StubMcpServer._({required final HttpServer _server}) {
     if (key != null && request.headers.value("x-key") != key) return await refuse(request: request, status: 401);
     final session = request.headers.value("mcp-session-id");
     if (request.method == "DELETE") {
+      await holdsGoodbye;
       sessions.remove(session);
       await request.response.close();
       return;
@@ -104,6 +110,7 @@ class StubMcpServer._({required final HttpServer _server}) {
       case _ when !sessions.contains(session):
         await refuse(request: request, status: 404);
       case "tools/list":
+        await holdsList;
         await json(
           request: request,
           body: {
@@ -124,6 +131,7 @@ class StubMcpServer._({required final HttpServer _server}) {
       case "tools/call":
         await onCall(request: request, id: id);
       default:
+        await holdsInitialized;
         request.response.statusCode = 202;
         await request.response.close();
     }

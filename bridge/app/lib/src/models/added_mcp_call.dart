@@ -30,8 +30,9 @@ enum AddedMcpProblemKind({required final bool callMayHaveRun}) {
   /// The whole use, connecting included, took longer than its limit.
   timeout(callMayHaveRun: true),
 
-  /// The server sent the bridge on to another address.
-  redirect(callMayHaveRun: false),
+  /// The server sent the bridge on to another address, as it also may after
+  /// carrying a request out.
+  redirect(callMayHaveRun: true),
 
   /// A request for another address than the added one. Never sent.
   otherAddress(callMayHaveRun: false),

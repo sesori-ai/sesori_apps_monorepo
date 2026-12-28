@@ -165,7 +165,8 @@ The pictures still show the older line.
 - **Results:** text only, with a size limit of our own. A use ends after 50 seconds, connecting included, below Codex's 60,
   and says so.
   After a timeout the agent is told that the call may still have gone through, so it doesn't just repeat it. The
-  same goes for a program that stops during a call: the call is never repeated by Sesori.
+  same goes for a program that stops during a call: Sesori never repeats a call that may have run. It sends a call
+  again only when the server refused it because it forgot the session.
 - **Removing** a server deletes its secrets and ends open approvals.
 
 **Complexity budget.** New: one table group, one service for servers, one client, one runner for programs, one kind of
