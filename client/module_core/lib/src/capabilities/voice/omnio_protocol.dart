@@ -148,7 +148,7 @@ sealed class OmnioServerMessage with _$OmnioServerMessage {
     } on FormatException {
       rethrow;
     } on Object catch (error) {
-      throw FormatException("Malformed Omnio message: $error");
+      throw FormatException("Malformed Omnio message: ${error.toString()}");
     }
   }
 }

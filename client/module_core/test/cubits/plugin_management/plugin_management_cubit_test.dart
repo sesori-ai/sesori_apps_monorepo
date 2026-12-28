@@ -123,6 +123,7 @@ void main() {
         harnessActions: {},
         authentication: PluginAuthenticationPresentationState.idle(),
         installs: {},
+        authenticationTarget: null,
       ),
     );
   });

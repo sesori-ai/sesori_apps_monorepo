@@ -80,6 +80,8 @@ void main() {
       isRefreshing: false,
       cannotContinueMessage: null,
       namesCommandInvocations: false,
+      account: null,
+      computerAccountEmail: null,
     );
 
     final detailStates = StreamController<SessionDetailState>();

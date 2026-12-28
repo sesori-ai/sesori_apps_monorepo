@@ -135,6 +135,7 @@ class const _Composer({required final String note}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final radius = BorderRadius.circular(prego.isDesktopScale ? PregoRadius.x2l : PregoRadius.full);
     return SelectionContainer.disabled(
       child: Semantics(

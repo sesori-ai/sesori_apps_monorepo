@@ -2484,7 +2484,7 @@ $ApiErrorCopyWith<$Res> get error {
 
 
 class PluginManagementReady implements PluginManagementState {
-  const PluginManagementReady({required this.response, required this.refresh, required this.globalAction, required  Map<String, PluginManagementActionState> harnessActions, required this.authentication, this.authenticationTarget, required  Map<String, PluginInstallState> installs}): _harnessActions = harnessActions,_installs = installs;
+  const PluginManagementReady({required this.response, required this.refresh, required this.globalAction, required  Map<String, PluginManagementActionState> harnessActions, required this.authentication, required this.authenticationTarget, required  Map<String, PluginInstallState> installs}): _harnessActions = harnessActions,_installs = installs;
   
 
  final  PluginManagementResponse response;

@@ -125,6 +125,8 @@ SessionDetailLoaded _loadedState({required List<MessageWithParts> messages}) {
     isRefreshing: false,
     cannotContinueMessage: null,
     namesCommandInvocations: false,
+    account: null,
+    computerAccountEmail: null,
   );
 }
 

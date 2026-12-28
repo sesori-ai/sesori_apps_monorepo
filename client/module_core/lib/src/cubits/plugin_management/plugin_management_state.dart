@@ -197,7 +197,7 @@ sealed class PluginManagementState with _$PluginManagementState {
     /// The login the last sign-in this cubit started signs in, which names
     /// the one [authentication] shows. Null when none started here, such as
     /// for a sign-in still open from before the settings were reopened.
-    PluginAuthenticationTarget? authenticationTarget,
+    required PluginAuthenticationTarget? authenticationTarget,
 
     /// In-progress installs and retained terminal failures, keyed by plugin id.
     required Map<String, PluginInstallState> installs,

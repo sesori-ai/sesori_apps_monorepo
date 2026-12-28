@@ -116,6 +116,7 @@ MockPluginManagementService stubbedPluginManagementService() {
 /// and whose moves fail, unless the test hands in its own. It holds [read]
 /// once that lands, a microtask on; nothing without one. [models] is every
 /// harness's catalog.
+// ignore: no_slop_linter/prefer_required_named_parameters, tests name only what they check
 SesoriAiWrites testAiWrites({
   SesoriAiRead? read,
   List<ProviderInfo> models = const [],
@@ -704,6 +705,7 @@ const Session testConstSession = Session(
   accountId: null,
 );
 
+// ignore: no_slop_linter/prefer_required_named_parameters, tests name only what they check
 Session testSession({
   String? id = _noString,
   String? title = _noString,

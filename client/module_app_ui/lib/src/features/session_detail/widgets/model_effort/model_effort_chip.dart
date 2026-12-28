@@ -115,6 +115,7 @@ class const ModelEffortChip({
 
   /// Sizes the switcher to the incoming face only, so the pill eases straight
   /// to its new width.
+  // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's AnimatedSwitcherLayoutBuilder
   static Widget _layOutFaces(Widget? current, List<Widget> previous) => Stack(
     alignment: AlignmentDirectional.centerStart,
     children: [

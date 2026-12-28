@@ -118,6 +118,7 @@ class const HandoffMarkerRow({super.key, required final TranscriptHandoffMarker 
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // ignore: no_slop_linter/avoid_string_literals_in_widgets, a separator, not a text
                             Text(" · ", style: style),
                             TextButton(
                               key: const ValueKey("handoff-marker.open"),

@@ -93,7 +93,7 @@ class SesoriSettingsCubit({
       final sessionId? => _sseEventTracker.currentSessionActivity.activityOf(sessionId: sessionId) is! SesoriAgentIdle,
       null => false,
     };
-    return Rx.merge<Object>([_sseEventTracker.sessionActivity, stream])
+    return Rx.merge<void>([_sseEventTracker.sessionActivity, stream])
         .map((_) => busy())
         .distinct()
         .shareValueSeeded(busy());

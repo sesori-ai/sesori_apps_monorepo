@@ -141,6 +141,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
   this : super(allowedButtonsFilter: _isSecondary);
 
+  // ignore: no_slop_linter/avoid_mutable_class_fields, a recognizer outlives a rebuild and gets its callback anew, as Flutter's own do
   VoidCallback? onSecondaryClick;
 
   /// Where the last click landed, in global coordinates.

@@ -375,7 +375,7 @@ class OmnioVoiceCubit({
       case OmnioMessageRejected(:final reason, :final messageType):
         logw("Omnio voice: Omnio rejected a $messageType message ($reason)");
       case OmnioUserTextRejected(:final reason) || OmnioEventRejected(:final reason):
-        logw("Omnio voice: Omnio rejected ${message.runtimeType} ($reason)");
+        logw("Omnio voice: Omnio rejected ${message.runtimeType.toString()} ($reason)");
       case OmnioStateRejected(:final reason, :final name):
         logw("Omnio voice: Omnio rejected state $name ($reason)");
         if (name == _summaryStateName) _summaryRejected = true;
@@ -456,7 +456,7 @@ class OmnioVoiceCubit({
       interruptions: _interruptions,
     );
     logi(
-      "Omnio voice session ended: endReason=${endReason.runtimeType}, "
+      "Omnio voice session ended: endReason=${endReason.runtimeType.toString()}, "
       "primerFetchMs=${metrics.primerFetch?.inMilliseconds}, "
       "interactionCreatedMs=${metrics.interactionCreated?.inMilliseconds}, "
       "readyMs=${metrics.ready?.inMilliseconds}, "
@@ -506,13 +506,14 @@ class OmnioVoiceCubit({
 
 /// The error itself for the log, unless its text can carry a response body:
 /// local failures such as a denied microphone keep their code and message.
+// ignore: no_slop_linter/prefer_specific_type, hands back the thrown error, which can be any object
 Object? _loggable(Object error) => error is NonSuccessCodeError ? null : error;
 
 /// A failure as its type and HTTP status only: the error's own text can carry
 /// a provider's response body.
 String _describe(Object error) => switch (error) {
   NonSuccessCodeError(:final errorCode) => "HTTP $errorCode",
-  _ => "${error.runtimeType}",
+  _ => error.runtimeType.toString(),
 };
 
 /// [text] cut to at most [maxBytes] in UTF-8, on a character boundary.

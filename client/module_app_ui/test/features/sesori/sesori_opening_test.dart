@@ -1523,6 +1523,8 @@ SessionDetailLoaded _state({
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );
 
 /// Sesori's ring at its opening size, centred above the lines.

@@ -28,7 +28,7 @@ class OmnioSession({
     try {
       _connection.send(message: jsonEncode(message.toJson()));
     } on Object catch (error, stackTrace) {
-      logw("Omnio voice: sending ${message.runtimeType} failed", error, stackTrace);
+      logw("Omnio voice: sending ${message.runtimeType.toString()} failed", error, stackTrace);
     }
   }
 

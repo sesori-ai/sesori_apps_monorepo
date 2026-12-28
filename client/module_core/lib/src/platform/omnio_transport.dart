@@ -127,7 +127,7 @@ class const OmnioConnectException({required final OmnioConnectFailure failure, r
   @override
   String toString() {
     final fault = switch (failure.fault) {
-      OmnioConnectStepFault(:final step) => "${step.name} failed (${cause.runtimeType})",
+      OmnioConnectStepFault(:final step) => "${step.name} failed (${cause.runtimeType.toString()})",
       OmnioOfferRefused(:final statusCode) => "offer refused with HTTP $statusCode",
     };
     return "OmnioConnectException($fault, ICE gathering ${failure.iceGathering.name}, "

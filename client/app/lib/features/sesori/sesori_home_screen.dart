@@ -424,6 +424,7 @@ class const _ConnectSetupHome({
       children: [
         _HomeHeader(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
         Expanded(
+          // ignore: no_slop_linter/avoid_flutter_spinners, pull to refresh draws its own spinner under the finger
           child: RefreshIndicator(
             onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
             child: CustomScrollView(

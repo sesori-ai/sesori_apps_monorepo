@@ -21,9 +21,9 @@ class NotificationPreferencesRepository({
   final Map<String, Future<NotificationPreferences>> _activeFetches = {};
   final Map<String, int> _cacheGenerations = {};
   final Map<String, int> _fetchSequences = {};
-  // Keyed by user and by the setting being written: a category, or the
-  // inbox threshold. Writes to one setting run in order.
-  final Map<(String, Object), Future<void>> _updateTails = {};
+  // Keyed by user and by the setting being written: a category, or null for
+  // the inbox threshold. Writes to one setting run in order.
+  final Map<(String, NotificationCategory?), Future<void>> _updateTails = {};
 
   Future<bool> isEnabled({required String userId, required NotificationCategory category}) async {
     // The auth server already filtered an inbox push by the device's threshold.
@@ -47,7 +47,7 @@ class NotificationPreferencesRepository({
     final request = _patchRequest(category: category, enabled: enabled);
     return await _inOrder(
       userId: userId,
-      setting: category,
+      category: category,
       update: (cacheGeneration) async {
         final record = await _update(userId: userId, request: request, cacheGeneration: cacheGeneration);
         final confirmed = _preferenceFrom(notifications: record.notifications, category: category);
@@ -69,7 +69,7 @@ class NotificationPreferencesRepository({
     }
     return await _inOrder(
       userId: userId,
-      setting: #inboxThreshold,
+      category: null,
       update: (cacheGeneration) async {
         final record = await _update(
           userId: userId,
@@ -86,14 +86,14 @@ class NotificationPreferencesRepository({
     );
   }
 
-  /// Runs [update] after every earlier write to the same [setting] for
+  /// Runs [update] after every earlier write to the same setting for
   /// [userId] has finished, so the last choice is the one the server keeps.
   Future<T> _inOrder<T>({
     required String userId,
-    required Object setting,
+    required NotificationCategory? category,
     required Future<T> Function(int cacheGeneration) update,
   }) async {
-    final updateKey = (userId, setting);
+    final updateKey = (userId, category);
     final precedingUpdate = _updateTails[updateKey];
     final turn = Completer<void>();
     final turnFuture = turn.future;

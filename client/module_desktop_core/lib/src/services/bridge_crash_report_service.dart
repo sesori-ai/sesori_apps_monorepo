@@ -33,7 +33,7 @@ class BridgeCrashReportService({
         uniqueIdentifier: "bridge_crash:${record.at.toIso8601String()}",
         fatal: false,
         reason: "Bridge ${record.bridgeVersion} crashed at ${record.at.toIso8601String()}",
-        information: const <Object>[],
+        information: const [],
       );
     } on Object catch (error, stackTrace) {
       logw("Failed to report a bridge crash", error, stackTrace);

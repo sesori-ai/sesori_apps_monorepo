@@ -39,6 +39,7 @@ class _StaggerPreviewState() extends State<StaggerPreview> {
             PregoStagger(
               beat: .label,
               child: Text(
+                // ignore: no_slop_linter/avoid_string_literals_in_widgets, sample text of the internal catalog
                 "WELCOME TO SESORI",
                 style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary, letterSpacing: 1.8),
               ),
@@ -63,6 +64,7 @@ class _StaggerPreviewState() extends State<StaggerPreview> {
             PregoStagger(
               beat: .body,
               child: Text(
+                // ignore: no_slop_linter/avoid_string_literals_in_widgets, sample text of the internal catalog
                 "The body enters after the headline.",
                 style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
               ),

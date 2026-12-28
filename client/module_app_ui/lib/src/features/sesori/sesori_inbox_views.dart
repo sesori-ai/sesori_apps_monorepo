@@ -1102,7 +1102,7 @@ String _todoTitle({required SesoriInboxTodo todo, required AppLocalizations loc}
 
 /// Closes [route], unless it already went: the user dismissed it, or another
 /// To-do replaced it, while an outcome was on its way.
-void _closeRoute({required ModalRoute<Object?>? route}) {
+void _closeRoute({required ModalRoute<void>? route}) {
   if (route != null && route.isActive) route.navigator?.removeRoute(route);
 }
 

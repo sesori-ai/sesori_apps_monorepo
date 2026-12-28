@@ -134,6 +134,7 @@ class const DesktopRestartRow({
     loc.settingsDesktopRestartUpdated(_versionLabel(loc: loc, update: update)),
   ];
 
+  // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's AnimatedSwitcherLayoutBuilder
   static Widget _startAlignedLayout(Widget? currentChild, List<Widget> previousChildren) => Stack(
     alignment: AlignmentDirectional.centerStart,
     children: [...previousChildren, ?currentChild],

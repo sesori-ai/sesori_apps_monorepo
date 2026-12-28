@@ -113,5 +113,6 @@ const ButtonStyle _clickableStyle = ButtonStyle(
   foregroundBuilder: _unselectableLabel,
 );
 
+// ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's ButtonLayerBuilder
 Widget _unselectableLabel(BuildContext context, Set<WidgetState> states, Widget? child) =>
     SelectionContainer.disabled(child: child ?? const SizedBox.shrink());

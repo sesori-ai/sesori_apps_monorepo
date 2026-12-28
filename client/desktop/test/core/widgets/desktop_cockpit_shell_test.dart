@@ -1333,7 +1333,7 @@ void main() {
       shortcut: null,
       run: () => events.add(label),
     );
-    final owner = Object();
+    final owner = _PageState();
     pageCommands.provide(
       by: owner,
       commands: () => [
@@ -1397,7 +1397,7 @@ void main() {
   testWidgets("on Sesori's home, a page command runs without going there again", (tester) async {
     final events = <String>[];
     pageCommands.provide(
-      by: Object(),
+      by: _PageState(),
       commands: () => [
         DesktopCommand(
           section: DesktopCommandSection.agents,
@@ -1433,7 +1433,7 @@ void main() {
         tester,
       ) async {
         final events = <String>[];
-        final owner = Object();
+        final owner = _PageState();
         pageCommands.provide(
           by: owner,
           commands: () => [
@@ -1531,6 +1531,12 @@ BridgeSummary _computer({required String id, required String name, required Brid
       kind: null,
       identityKey: null,
     );
+
+/// A page that provides palette commands; only its identity counts.
+class _PageState() extends State<StatefulWidget> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
 
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
 

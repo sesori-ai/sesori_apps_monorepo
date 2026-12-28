@@ -19,6 +19,6 @@ final class const BridgeKeyLookupException({required final String message, requi
   @override
   String toString() => switch (innerError) {
     null => "BridgeKeyLookupException: $message",
-    final cause => "BridgeKeyLookupException: $message (cause: ${cause.runtimeType})",
+    final cause => "BridgeKeyLookupException: $message (cause: ${cause.runtimeType.toString()})",
   };
 }

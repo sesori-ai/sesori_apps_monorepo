@@ -279,6 +279,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// out of view, as one in a message the selection keeps alive off screen.
   /// The platform's toolbar measures both ends and throws then, so this one
   /// anchors at the end still in view, as the handles do.
+  // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's SelectableRegionContextMenuBuilder
   Widget _contextMenu(BuildContext context, SelectableRegionState region) {
     final buttonItems = [
       if (_rightClicked case PregoPressMenuAction(:final label, :final onPressed))
@@ -413,7 +414,7 @@ class _FieldVerticalCaretMoveAction() extends Action<DirectionalCaretMovementInt
 /// navigator, as the desktop side panel's, a page's area joins the window
 /// page's, and a covered page's text, still laid out under the shown one,
 /// would take a drag there.
-class const PregoRouteSelectionArea({super.key, required final ModalRoute<Object?> route, required final Widget child})
+class const PregoRouteSelectionArea({super.key, required final ModalRoute<void> route, required final Widget child})
     extends StatefulWidget {
   @override
   State<PregoRouteSelectionArea> createState() => _PregoRouteSelectionAreaState();
@@ -444,7 +445,7 @@ class _PregoRouteSelectionAreaState() extends State<PregoRouteSelectionArea> {
 }
 
 /// What a nested area marks its box with, for [_GesturesOnlyOnNestedAreas].
-const _nestedAreaMark = Object();
+const _nestedAreaMark = #nestedReadableSelectionArea;
 
 /// While areas are nested in the outer one, lets a press reach the outer
 /// area's selection gestures only where it lands on one of them, where each
@@ -465,7 +466,7 @@ const _nestedAreaMark = Object();
 class const _GesturesOnlyOnNestedAreas({
   /// The nested areas, live: none means the area stands alone and every
   /// press reaches its gestures.
-  required final Set<Object> nested,
+  required final Set<_ReadableSelectionContainerDelegate> nested,
   required final GlobalKey content,
   required final VoidCallback? onBlankClick,
   required super.child,
@@ -482,11 +483,11 @@ class const _GesturesOnlyOnNestedAreas({
 }
 
 class _RenderGesturesOnlyOnNestedAreas({
-  required Set<Object> nested,
+  required Set<_ReadableSelectionContainerDelegate> nested,
   required GlobalKey content,
   required VoidCallback? onBlankClick,
 }) extends RenderProxyBox {
-  Set<Object> nested = nested;
+  Set<_ReadableSelectionContainerDelegate> nested = nested;
   GlobalKey content = content;
   VoidCallback? onBlankClick = onBlankClick;
 

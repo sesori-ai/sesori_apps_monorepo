@@ -24,7 +24,7 @@ class DesktopTrailingPanelCover() {
   final _coverage = ValueNotifier<DesktopPanelCoverage>(_uncovered);
 
   /// Who set [coverage] last, so another page's leaving keeps it.
-  Object? _coveredBy;
+  State<StatefulWidget>? _coveredBy;
 
   static const DesktopPanelCoverage _uncovered = (width: 0, shown: 0);
 
@@ -32,13 +32,13 @@ class DesktopTrailingPanelCover() {
   ValueListenable<DesktopPanelCoverage> get coverage => _coverage;
 
   /// Sets the coverage for [by], the page whose panel covers the edge.
-  void cover({required Object by, required double width, required double shown}) {
+  void cover({required State<StatefulWidget> by, required double width, required double shown}) {
     _coveredBy = by;
     _coverage.value = (width: width, shown: shown);
   }
 
   /// Clears the cover when [by] set it last.
-  void release({required Object by}) {
+  void release({required State<StatefulWidget> by}) {
     if (_coveredBy != by) return;
     _coveredBy = null;
     _coverage.value = _uncovered;

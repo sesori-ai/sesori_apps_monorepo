@@ -97,6 +97,8 @@ const _chat = SessionDetailLoaded(
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );
 
 Widget _app({

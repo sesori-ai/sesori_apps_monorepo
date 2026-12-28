@@ -75,6 +75,8 @@ const _loaded = SessionDetailState.loaded(
   isRefreshing: false,
   cannotContinueMessage: null,
   namesCommandInvocations: false,
+  account: null,
+  computerAccountEmail: null,
 );
 
 void main() {

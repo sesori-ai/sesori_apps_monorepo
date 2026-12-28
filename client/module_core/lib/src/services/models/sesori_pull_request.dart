@@ -92,6 +92,7 @@ bool sesoriPullRequestsMisgrouped({required List<SesoriPullRequestSection> secti
 SesoriPullRequestGroup _groupOf(SesoriPullRequest pullRequest) =>
     SesoriPullRequestGroup.of(status: pullRequest.watch.status);
 
+// ignore: no_slop_linter/prefer_required_named_parameters, a Comparator's signature
 int _listOrder(SesoriPullRequest a, SesoriPullRequest b) {
   // Groups first, so merged-by-date and by-repository orders never mix.
   final byGroup = SesoriPullRequestGroup.of(

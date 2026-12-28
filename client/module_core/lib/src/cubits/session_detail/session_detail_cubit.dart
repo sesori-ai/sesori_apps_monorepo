@@ -4087,7 +4087,7 @@ class SessionDetailCubit(
     // The bridge answers a prompt id it took with success, whatever the
     // payload, so only an unchanged retry may reuse it.
     final attempt = switch (edit.unconfirmed) {
-      final unconfirmed? when !_samePayload(unconfirmed, payload) => edit.withAttempt(
+      final unconfirmed? when !_samePayload(a: unconfirmed, b: payload) => edit.withAttempt(
         promptId: generatePromptId(),
         unconfirmed: null,
       ),
@@ -4175,7 +4175,7 @@ class SessionDetailCubit(
     }
   }
 
-  static bool _samePayload(_EditPayload a, _EditPayload b) =>
+  static bool _samePayload({required _EditPayload a, required _EditPayload b}) =>
       a.text == b.text && const ListEquality<ComposerAttachment>().equals(a.attachments, b.attachments);
 
   /// Gives the composer back what it held before the edit.
@@ -5111,6 +5111,9 @@ class SessionDetailCubit(
       backgroundCommands: _backgroundCommands,
       isUpdatingApproval: _approvalUpdateInFlight,
       launchHandoff: loading.pendingLaunchHandoff,
+      // [emit] fills in both.
+      account: null,
+      computerAccountEmail: null,
     );
   }
 
