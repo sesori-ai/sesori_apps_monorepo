@@ -215,15 +215,11 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     }
   }
 
-  /// What the user answered on [page], indented under its link: one line
-  /// per question, then their note; null when there is nothing to show.
-  String? _pageAnswers({required QuestionPage page}) => switch (page.state) {
-    QuestionPageAnswered(:final answers) => [
-      for (final line in _answerText.answerLines(page: page.page, answers: answers.answers, note: answers.note))
-        "  $line",
-    ].join("\n"),
-    QuestionPageRejected(note: final note?) => "  Their note: ${_answerText.userText(text: note)}",
-    QuestionPageRejected() || QuestionPagePending() || QuestionPageWithdrawn() => null,
+  /// What the user sent on [page], indented under its link; null when there
+  /// is nothing to show.
+  String? _pageAnswers({required QuestionPage page}) => switch (_answerText.sentLines(page: page)) {
+    [] => null,
+    final lines => [for (final line in lines) "  $line"].join("\n"),
   };
 
   /// What the user did with [page], the page an item is about.
@@ -231,7 +227,12 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     final outcome = switch (page.state) {
       QuestionPageAnswered() => "The user answered it. ${PageAnswerTextBuilder.answerFormat}",
       QuestionPageRejected() => "The user rejected the whole page; act on none of its questions.",
-      QuestionPagePending() => "It waits for the user.",
+      QuestionPagePending() when page.handedOverAt == null => "It waits for the user.",
+      QuestionPagePending() when page.sentNow.isEmpty =>
+        "The user sent the whole page back to refine. ${PageAnswerTextBuilder.returnedSteps}",
+      QuestionPagePending() =>
+        "The user answered part of it and expects the rest back. ${PageAnswerTextBuilder.returnedSteps} "
+            "${PageAnswerTextBuilder.answerFormat}",
       QuestionPageWithdrawn() => "It was withdrawn.",
     };
     return [

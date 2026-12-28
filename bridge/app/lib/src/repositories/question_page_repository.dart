@@ -13,7 +13,9 @@ import "package:sesori_shared/sesori_shared.dart"
         PageTextAnswer,
         PendingPage,
         SesoriInboxPriority,
+        SesoriInboxSentPart,
         SesoriOpeningPage,
+        jsonDecodeListMap,
         jsonDecodeMap;
 
 import "../api/database/daos/sesori_question_page_dao.dart";
@@ -69,6 +71,8 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       snoozedUntil: null,
       handedOverAt: null,
       result: null,
+      sentParts: null,
+      refineNote: null,
       opening: opening,
     );
     await _dao.insertPage(row: row);
@@ -135,36 +139,32 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   /// Whether [page]'s title, question titles, chosen option labels, text
   /// answers, notes or withdraw reason contain [needle], which is lower case.
   static bool _mentions({required QuestionPage page, required String needle}) {
-    final questions = [
-      for (final section in page.page.sections) ...section.questions,
-    ];
     final outcome = switch (page.state) {
-      QuestionPageAnswered(:final answers) => [
-        for (final answer in answers.answers) ...[
-          ?answer.note,
-          for (final question in questions.where((question) => question.id == answer.questionId))
-            ...switch ((question.kind, answer.value)) {
-              (PageSingleChoice(:final options), PageChoiceAnswer(:final optionId)) => [
-                for (final option in options)
-                  if (option.id == optionId) option.label,
-              ],
-              (PageMultipleChoice(:final options), PageChoicesAnswer(:final optionIds)) => [
-                for (final option in options)
-                  if (optionIds.contains(option.id)) option.label,
-              ],
-              (_, PageTextAnswer(:final text)) => [text],
-              _ => const <String>[],
-            },
-        ],
-        ?answers.note,
-      ],
+      QuestionPageAnswered(:final answers) => [?answers.note],
       QuestionPageRejected(:final note) => [?note],
       QuestionPageWithdrawn(:final reason) => [reason],
       QuestionPagePending() => const <String>[],
     };
     return [
       page.page.title,
-      for (final question in questions) question.title,
+      for (final question in page.questions) question.title,
+      for (final SesoriInboxSentPart(:question, :answer) in page.allSentParts) ...[
+        question.title,
+        ?answer.note,
+        ...switch ((question.kind, answer.value)) {
+          (PageSingleChoice(:final options), PageChoiceAnswer(:final optionId)) => [
+            for (final option in options)
+              if (option.id == optionId) option.label,
+          ],
+          (PageMultipleChoice(:final options), PageChoicesAnswer(:final optionIds)) => [
+            for (final option in options)
+              if (optionIds.contains(option.id)) option.label,
+          ],
+          (_, PageTextAnswer(:final text)) => [text],
+          _ => const <String>[],
+        },
+      ],
+      ?page.refineNote,
       ...outcome,
     ].any((text) => text.toLowerCase().contains(needle));
   }
@@ -191,16 +191,16 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return [for (final row in await _dao.wakeSnoozed(now: _clock.now().millisecondsSinceEpoch)) _fromRow(row: row)];
   }
 
-  /// [profileId]'s settled pages its orchestrator has not been told about,
-  /// in the order they settled.
+  /// [profileId]'s pages the user acted on that its orchestrator has not been
+  /// told about, in the order they settled.
   Future<List<QuestionPage>> unnotified({required String profileId}) async {
     return [for (final row in await _dao.listUnnotified(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// The profiles whose orchestrator has a settled page to hear about.
+  /// The profiles whose orchestrator has a page to hear about.
   Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
 
-  /// Records that the orchestrator was told about the settled pages [ids],
+  /// Records that the orchestrator was told about the pages [ids],
   /// and returns how many were not recorded told before.
   Future<int> markNotified({required List<String> ids}) async {
     if (ids.isEmpty) return 0;
@@ -246,8 +246,9 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
 
   /// Replaces the title, intro and sections of the page [id] while it is
   /// pending, even once opened, or handed over; marks it updated and moves it
-  /// to the next revision. A handed-over one waits for the user again. Returns
-  /// the page with the sections it replaced, read in the same transaction, or
+  /// to the next revision, with [whatChanged] as the line on it for the user. A
+  /// handed-over one waits for the user again and keeps what they answered in
+  /// [QuestionPage.sentParts]. Returns the page with the sections it replaced, read in the same transaction, or
   /// null when it is missing or neither. With [onlyHandedOver] it refuses a
   /// page that already waits for the user.
   Future<QuestionPageReplacement?> replace({
@@ -255,6 +256,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     required String title,
     required String? intro,
     required List<PageSection> sections,
+    required String? whatChanged,
     required bool onlyHandedOver,
   }) {
     return _dao.transaction(() async {
@@ -262,7 +264,12 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       if (row == null) return null;
       final givenBack = row.handedOverAt != null;
       if (!givenBack && (onlyHandedOver || row.status != SesoriQuestionPageStatus.pending)) return null;
-      if (givenBack) await _dao.reopenHandedOver(id: id);
+      if (givenBack) {
+        await _dao.reopenHandedOver(
+          id: id,
+          sentParts: _encodeSentParts(parts: _fromRow(row: row).allSentParts),
+        );
+      }
       final current = row.pageJson;
       final replaced = await _dao.replacePage(
         id: id,
@@ -275,6 +282,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
           intro: intro,
           sections: sections,
         ),
+        result: whatChanged,
         updatedAt: _clock.now().millisecondsSinceEpoch,
       );
       if (!replaced) return null;
@@ -308,6 +316,29 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     );
     return row == null ? null : _fromRow(row: row);
   }
+
+  /// Stores [answers] and [note], which the user sent on the page [id] while
+  /// it waited for them with its content at [revision], and returns it still
+  /// pending. Null when the page is missing, settled, handed over or changed
+  /// since.
+  Future<QuestionPage?> storeSent({
+    required String id,
+    required int revision,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) => _dao.transaction(() async {
+    final row = await _dao.getPage(id: id);
+    if (row == null) return null;
+    final updated = await _dao.storeSentAt(
+      id: id,
+      revision: revision,
+      sentParts: _encodeSentParts(
+        parts: _fromRow(row: row).sentPartsWith(answers: answers),
+      ),
+      refineNote: note,
+    );
+    return updated == null ? null : _fromRow(row: updated);
+  });
 
   /// Withdraws the pending page [id] for [reason], as Sesori asked. Sesori
   /// needs no telling, so the page is stamped as told. Null when the page is
@@ -345,10 +376,13 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// Marks the settled page [id] as handed to its owner, who has to settle
-  /// it with [settleHandedOver].
-  Future<void> handOver({required String id}) =>
-      _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
+  /// Marks the page [id], which the user acted on, as handed to its owner,
+  /// who has to settle it with [settleHandedOver], and returns it. Null when
+  /// there is no such page.
+  Future<QuestionPage?> handOver({required String id}) async {
+    final row = await _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
+    return row == null ? null : _fromRow(row: row);
+  }
 
   /// Every page its owner has not settled yet, in [profileId] or, when it is
   /// null, in every profile.
@@ -357,10 +391,32 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   ];
 
   /// The owner of the page [id] settled it with [result], what was done about
-  /// the user's answer, which makes it the newest settled one. Does nothing
-  /// when it is not handed over.
-  Future<void> settleHandedOver({required String id, required String result}) =>
-      _dao.settleHandedOver(id: id, result: result, settledAt: _clock.now().millisecondsSinceEpoch);
+  /// the user's answer, which makes it the newest settled one, and returns it.
+  /// One they answered in part, in this round or an earlier one, ends as
+  /// answered with that; one only sent back to refine as withdrawn. Null, and
+  /// nothing changes, when it is not handed over.
+  Future<QuestionPage?> settleHandedOver({required String id, required String result}) => _dao.transaction(() async {
+    final row = await _dao.getPage(id: id);
+    if (row == null || row.handedOverAt == null) return null;
+    if (row.status == SesoriQuestionPageStatus.pending) {
+      final page = _fromRow(row: row);
+      if (page.sentParts.isEmpty) {
+        await withdraw(id: id, reason: result);
+      } else {
+        await _settle(
+          id: id,
+          status: SesoriQuestionPageStatus.answered,
+          outcome: QuestionPageAnswers(answers: page.sentNow, note: page.refineNote).toJson(),
+          toldSesori: row.notifiedAt != null,
+        );
+      }
+    }
+    await _dao.settleHandedOver(id: id, result: result, settledAt: _clock.now().millisecondsSinceEpoch);
+    return await find(id: id);
+  });
+
+  static String? _encodeSentParts({required List<SesoriInboxSentPart> parts}) =>
+      parts.isEmpty ? null : jsonEncode([for (final part in parts) part.toJson()]);
 
   static QuestionPage _fromRow({required SesoriQuestionPageDto row}) {
     return QuestionPage(
@@ -400,6 +456,11 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
         null => null,
       },
       result: row.result,
+      sentParts: switch (row.sentParts) {
+        final sentParts? => [for (final part in jsonDecodeListMap(sentParts)) SesoriInboxSentPart.fromJson(part)],
+        null => const [],
+      },
+      refineNote: row.refineNote,
       opening: row.opening,
     );
   }

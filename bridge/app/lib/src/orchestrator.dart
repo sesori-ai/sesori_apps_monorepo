@@ -273,6 +273,7 @@ import "routing/reply_to_permission_handler.dart";
 import "routing/reply_to_question_handler.dart";
 import "routing/request_router.dart";
 import "routing/retry_queued_prompt_handler.dart";
+import "routing/return_inbox_page_handler.dart";
 import "routing/rewind_session_handler.dart";
 import "routing/routed_request.dart";
 import "routing/routed_request_dispatcher.dart";
@@ -1747,6 +1748,7 @@ class Orchestrator({
         SetInboxItemReadHandler(inbox: inboxService),
         SnoozeInboxItemHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
+        ReturnInboxPageHandler(inbox: inboxService),
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
         AskTodoHandler(inbox: inboxService),

@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart"
         McpSessionScope,
         SesoriInboxAgentTag,
         SesoriInboxPage,
+        SesoriInboxPageReplyMode,
         SesoriInboxPageState,
         SesoriInboxTodo,
         SesoriInboxTodoMcpSignIn,
@@ -34,6 +35,10 @@ extension QuestionPageMapper on QuestionPage {
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     handedOverAt: handedOverAt?.millisecondsSinceEpoch,
     result: result,
+    sentParts: sentParts,
+    refineNote: refineNote,
+    // The bridge acts on one decision, so its own pages take no parts.
+    replyMode: action == null ? SesoriInboxPageReplyMode.parts : SesoriInboxPageReplyMode.decision,
     opening: opening,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),

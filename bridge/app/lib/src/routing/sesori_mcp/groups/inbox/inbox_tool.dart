@@ -58,8 +58,8 @@ enum InboxTool({
     wireName: "list_question_pages",
     readOnly: true,
     description:
-        "List the question pages in your profile. By default the ones waiting for the user, oldest first, with "
-        "whether the user has opened each. With status settled or all, also the pages the user answered or "
+        "List the question pages in your profile. By default the open ones, oldest first, with whether the user has "
+        "opened each, and what they sent on one they sent back to refine or answered in part. With status settled or all, also the pages the user answered or "
         "rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen "
         "options, text answers and notes; the time of a finished page is when the work after it ended, not when the "
         "user answered. Before asking the user something, search their earlier answers with "
@@ -107,11 +107,11 @@ enum InboxTool({
     description:
         "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it "
         "when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft "
-        "answer to it, and give a question whose meaning changed a new id. It also changes a page the user answered "
-        "or rejected, until its work item is completed: that gives the page back to the user, marked updated, and "
-        "completes the work item. That is refused until Sesori, and the agent it is for, were told what the user did. "
-        "Then list only what is still to ask, under new ids, since the answers they gave "
-        "are gone from it. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
+        "answer to it, and give a question whose meaning changed a new id. It also changes a page the user answered, "
+        "also in part, sent back to refine or rejected, until its work item is completed: that gives the page back to "
+        "the user, marked updated, and completes the work item. That is refused until Sesori, and the agent it is "
+        "for, were told what the user did. Then list only what is still to ask: the answers they gave stay on the "
+        "page as sent, and an answered question is refused under its old id. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
         "limits and writing as file_question_page. Find ids with list_question_pages. An agent changes only a page "
         "filed for it, and only to give it back like this; $_wordingRule",
     inputSchema: {
@@ -121,6 +121,13 @@ enum InboxTool({
         "title": {"type": "string"},
         "intro": pageIntroSchema,
         "sections": {"type": "array", "items": questionPageSectionSchema},
+        "what_changed": {
+          "type": "string",
+          "maxLength": InboxService.maxWhatChangedLength,
+          "description":
+              "One short line for the user on what is different, shown on the page. Always give it when the page goes "
+              "back to them.",
+        },
       },
       "required": ["page_id", "title", "sections"],
       "additionalProperties": false,

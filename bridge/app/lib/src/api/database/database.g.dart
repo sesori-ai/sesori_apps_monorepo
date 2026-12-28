@@ -10811,8 +10811,17 @@ mixin $SesoriQuestionPagesTableTableToColumns
   int? get handedOverAt;
 
   /// The line on what was done about the user's answer, which completing its
-  /// work item stores; null until then, and for one settled before v64.
+  /// work item stores; null until then, and for one settled before v64. On a
+  /// page that came back to the user, the line on what changed.
   String? get result;
+
+  /// Each question the user answered in a round that did not end the page,
+  /// with its answer and without images, as a JSON list; null for none.
+  String? get sentParts;
+
+  /// The message the user sent the page back with; null for none, and again
+  /// once the page came back.
+  String? get refineNote;
 
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
@@ -10874,6 +10883,12 @@ mixin $SesoriQuestionPagesTableTableToColumns
     }
     if (!nullToAbsent || result != null) {
       map['result'] = Variable<String>(result);
+    }
+    if (!nullToAbsent || sentParts != null) {
+      map['sent_parts'] = Variable<String>(sentParts);
+    }
+    if (!nullToAbsent || refineNote != null) {
+      map['refine_note'] = Variable<String>(refineNote);
     }
     if (!nullToAbsent || opening != null) {
       map['opening'] = Variable<String>(
@@ -11102,6 +11117,28 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sentPartsMeta = const VerificationMeta(
+    'sentParts',
+  );
+  @override
+  late final GeneratedColumn<String> sentParts = GeneratedColumn<String>(
+    'sent_parts',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _refineNoteMeta = const VerificationMeta(
+    'refineNote',
+  );
+  @override
+  late final GeneratedColumn<String> refineNote = GeneratedColumn<String>(
+    'refine_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String>
   opening =
@@ -11135,6 +11172,8 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     snoozedUntil,
     handedOverAt,
     result,
+    sentParts,
+    refineNote,
     opening,
   ];
   @override
@@ -11263,6 +11302,18 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         result.isAcceptableOrUnknown(data['result']!, _resultMeta),
       );
     }
+    if (data.containsKey('sent_parts')) {
+      context.handle(
+        _sentPartsMeta,
+        sentParts.isAcceptableOrUnknown(data['sent_parts']!, _sentPartsMeta),
+      );
+    }
+    if (data.containsKey('refine_note')) {
+      context.handle(
+        _refineNoteMeta,
+        refineNote.isAcceptableOrUnknown(data['refine_note']!, _refineNoteMeta),
+      );
+    }
     return context;
   }
 
@@ -11353,6 +11404,14 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
       result: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}result'],
+      ),
+      sentParts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sent_parts'],
+      ),
+      refineNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}refine_note'],
       ),
       opening: $SesoriQuestionPagesTableTable.$converteropeningn.fromSql(
         attachedDatabase.typeMapping.read(
@@ -11471,9 +11530,20 @@ class SesoriQuestionPageDto extends DataClass
   final int? handedOverAt;
 
   /// The line on what was done about the user's answer, which completing its
-  /// work item stores; null until then, and for one settled before v64.
+  /// work item stores; null until then, and for one settled before v64. On a
+  /// page that came back to the user, the line on what changed.
   @override
   final String? result;
+
+  /// Each question the user answered in a round that did not end the page,
+  /// with its answer and without images, as a JSON list; null for none.
+  @override
+  final String? sentParts;
+
+  /// The message the user sent the page back with; null for none, and again
+  /// once the page came back.
+  @override
+  final String? refineNote;
 
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
@@ -11499,6 +11569,8 @@ class SesoriQuestionPageDto extends DataClass
     this.snoozedUntil,
     this.handedOverAt,
     this.result,
+    this.sentParts,
+    this.refineNote,
     this.opening,
   });
   SesoriQuestionPagesTableCompanion toCompanion(bool nullToAbsent) {
@@ -11546,6 +11618,12 @@ class SesoriQuestionPageDto extends DataClass
       result: result == null && nullToAbsent
           ? const Value.absent()
           : Value(result),
+      sentParts: sentParts == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sentParts),
+      refineNote: refineNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refineNote),
       opening: opening == null && nullToAbsent
           ? const Value.absent()
           : Value(opening),
@@ -11581,6 +11659,8 @@ class SesoriQuestionPageDto extends DataClass
       snoozedUntil: serializer.fromJson<int?>(json['snoozedUntil']),
       handedOverAt: serializer.fromJson<int?>(json['handedOverAt']),
       result: serializer.fromJson<String?>(json['result']),
+      sentParts: serializer.fromJson<String?>(json['sentParts']),
+      refineNote: serializer.fromJson<String?>(json['refineNote']),
       opening: $SesoriQuestionPagesTableTable.$converteropeningn.fromJson(
         serializer.fromJson<String?>(json['opening']),
       ),
@@ -11613,6 +11693,8 @@ class SesoriQuestionPageDto extends DataClass
       'snoozedUntil': serializer.toJson<int?>(snoozedUntil),
       'handedOverAt': serializer.toJson<int?>(handedOverAt),
       'result': serializer.toJson<String?>(result),
+      'sentParts': serializer.toJson<String?>(sentParts),
+      'refineNote': serializer.toJson<String?>(refineNote),
       'opening': serializer.toJson<String?>(
         $SesoriQuestionPagesTableTable.$converteropeningn.toJson(opening),
       ),
@@ -11639,6 +11721,8 @@ class SesoriQuestionPageDto extends DataClass
     Value<int?> snoozedUntil = const Value.absent(),
     Value<int?> handedOverAt = const Value.absent(),
     Value<String?> result = const Value.absent(),
+    Value<String?> sentParts = const Value.absent(),
+    Value<String?> refineNote = const Value.absent(),
     Value<SesoriOpeningPage?> opening = const Value.absent(),
   }) => SesoriQuestionPageDto(
     id: id ?? this.id,
@@ -11660,6 +11744,8 @@ class SesoriQuestionPageDto extends DataClass
     snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
     handedOverAt: handedOverAt.present ? handedOverAt.value : this.handedOverAt,
     result: result.present ? result.value : this.result,
+    sentParts: sentParts.present ? sentParts.value : this.sentParts,
+    refineNote: refineNote.present ? refineNote.value : this.refineNote,
     opening: opening.present ? opening.value : this.opening,
   );
   SesoriQuestionPageDto copyWithCompanion(
@@ -11699,6 +11785,10 @@ class SesoriQuestionPageDto extends DataClass
           ? data.handedOverAt.value
           : this.handedOverAt,
       result: data.result.present ? data.result.value : this.result,
+      sentParts: data.sentParts.present ? data.sentParts.value : this.sentParts,
+      refineNote: data.refineNote.present
+          ? data.refineNote.value
+          : this.refineNote,
       opening: data.opening.present ? data.opening.value : this.opening,
     );
   }
@@ -11725,13 +11815,15 @@ class SesoriQuestionPageDto extends DataClass
           ..write('snoozedUntil: $snoozedUntil, ')
           ..write('handedOverAt: $handedOverAt, ')
           ..write('result: $result, ')
+          ..write('sentParts: $sentParts, ')
+          ..write('refineNote: $refineNote, ')
           ..write('opening: $opening')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     profileId,
     pageJson,
@@ -11751,8 +11843,10 @@ class SesoriQuestionPageDto extends DataClass
     snoozedUntil,
     handedOverAt,
     result,
+    sentParts,
+    refineNote,
     opening,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11776,6 +11870,8 @@ class SesoriQuestionPageDto extends DataClass
           other.snoozedUntil == this.snoozedUntil &&
           other.handedOverAt == this.handedOverAt &&
           other.result == this.result &&
+          other.sentParts == this.sentParts &&
+          other.refineNote == this.refineNote &&
           other.opening == this.opening);
 }
 
@@ -11800,6 +11896,8 @@ class SesoriQuestionPagesTableCompanion
   final Value<int?> snoozedUntil;
   final Value<int?> handedOverAt;
   final Value<String?> result;
+  final Value<String?> sentParts;
+  final Value<String?> refineNote;
   final Value<SesoriOpeningPage?> opening;
   const SesoriQuestionPagesTableCompanion({
     this.id = const Value.absent(),
@@ -11821,6 +11919,8 @@ class SesoriQuestionPagesTableCompanion
     this.snoozedUntil = const Value.absent(),
     this.handedOverAt = const Value.absent(),
     this.result = const Value.absent(),
+    this.sentParts = const Value.absent(),
+    this.refineNote = const Value.absent(),
     this.opening = const Value.absent(),
   });
   SesoriQuestionPagesTableCompanion.insert({
@@ -11843,6 +11943,8 @@ class SesoriQuestionPagesTableCompanion
     this.snoozedUntil = const Value.absent(),
     this.handedOverAt = const Value.absent(),
     this.result = const Value.absent(),
+    this.sentParts = const Value.absent(),
+    this.refineNote = const Value.absent(),
     this.opening = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
@@ -11870,6 +11972,8 @@ class SesoriQuestionPagesTableCompanion
     Expression<int>? snoozedUntil,
     Expression<int>? handedOverAt,
     Expression<String>? result,
+    Expression<String>? sentParts,
+    Expression<String>? refineNote,
     Expression<String>? opening,
   }) {
     return RawValuesInsertable({
@@ -11892,6 +11996,8 @@ class SesoriQuestionPagesTableCompanion
       if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
       if (handedOverAt != null) 'handed_over_at': handedOverAt,
       if (result != null) 'result': result,
+      if (sentParts != null) 'sent_parts': sentParts,
+      if (refineNote != null) 'refine_note': refineNote,
       if (opening != null) 'opening': opening,
     });
   }
@@ -11916,6 +12022,8 @@ class SesoriQuestionPagesTableCompanion
     Value<int?>? snoozedUntil,
     Value<int?>? handedOverAt,
     Value<String?>? result,
+    Value<String?>? sentParts,
+    Value<String?>? refineNote,
     Value<SesoriOpeningPage?>? opening,
   }) {
     return SesoriQuestionPagesTableCompanion(
@@ -11938,6 +12046,8 @@ class SesoriQuestionPagesTableCompanion
       snoozedUntil: snoozedUntil ?? this.snoozedUntil,
       handedOverAt: handedOverAt ?? this.handedOverAt,
       result: result ?? this.result,
+      sentParts: sentParts ?? this.sentParts,
+      refineNote: refineNote ?? this.refineNote,
       opening: opening ?? this.opening,
     );
   }
@@ -12008,6 +12118,12 @@ class SesoriQuestionPagesTableCompanion
     if (result.present) {
       map['result'] = Variable<String>(result.value);
     }
+    if (sentParts.present) {
+      map['sent_parts'] = Variable<String>(sentParts.value);
+    }
+    if (refineNote.present) {
+      map['refine_note'] = Variable<String>(refineNote.value);
+    }
     if (opening.present) {
       map['opening'] = Variable<String>(
         $SesoriQuestionPagesTableTable.$converteropeningn.toSql(opening.value),
@@ -12038,6 +12154,8 @@ class SesoriQuestionPagesTableCompanion
           ..write('snoozedUntil: $snoozedUntil, ')
           ..write('handedOverAt: $handedOverAt, ')
           ..write('result: $result, ')
+          ..write('sentParts: $sentParts, ')
+          ..write('refineNote: $refineNote, ')
           ..write('opening: $opening')
           ..write(')'))
         .toString();
@@ -27141,6 +27259,8 @@ typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
       Value<int?> snoozedUntil,
       Value<int?> handedOverAt,
       Value<String?> result,
+      Value<String?> sentParts,
+      Value<String?> refineNote,
       Value<SesoriOpeningPage?> opening,
     });
 typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
@@ -27164,6 +27284,8 @@ typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
       Value<int?> snoozedUntil,
       Value<int?> handedOverAt,
       Value<String?> result,
+      Value<String?> sentParts,
+      Value<String?> refineNote,
       Value<SesoriOpeningPage?> opening,
     });
 
@@ -27322,6 +27444,16 @@ class $$SesoriQuestionPagesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get sentParts => $composableBuilder(
+    column: $table.sentParts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get refineNote => $composableBuilder(
+    column: $table.refineNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<SesoriOpeningPage?, SesoriOpeningPage, String>
   get opening => $composableBuilder(
     column: $table.opening,
@@ -27469,6 +27601,16 @@ class $$SesoriQuestionPagesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sentParts => $composableBuilder(
+    column: $table.sentParts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get refineNote => $composableBuilder(
+    column: $table.refineNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get opening => $composableBuilder(
     column: $table.opening,
     builder: (column) => ColumnOrderings(column),
@@ -27595,6 +27737,14 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
   GeneratedColumn<String> get result =>
       $composableBuilder(column: $table.result, builder: (column) => column);
 
+  GeneratedColumn<String> get sentParts =>
+      $composableBuilder(column: $table.sentParts, builder: (column) => column);
+
+  GeneratedColumn<String> get refineNote => $composableBuilder(
+    column: $table.refineNote,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<SesoriOpeningPage?, String> get opening =>
       $composableBuilder(column: $table.opening, builder: (column) => column);
 
@@ -27705,6 +27855,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> snoozedUntil = const Value.absent(),
                 Value<int?> handedOverAt = const Value.absent(),
                 Value<String?> result = const Value.absent(),
+                Value<String?> sentParts = const Value.absent(),
+                Value<String?> refineNote = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion(
                 id: id,
@@ -27726,6 +27878,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 snoozedUntil: snoozedUntil,
                 handedOverAt: handedOverAt,
                 result: result,
+                sentParts: sentParts,
+                refineNote: refineNote,
                 opening: opening,
               ),
           createCompanionCallback:
@@ -27749,6 +27903,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> snoozedUntil = const Value.absent(),
                 Value<int?> handedOverAt = const Value.absent(),
                 Value<String?> result = const Value.absent(),
+                Value<String?> sentParts = const Value.absent(),
+                Value<String?> refineNote = const Value.absent(),
                 Value<SesoriOpeningPage?> opening = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion.insert(
                 id: id,
@@ -27770,6 +27926,8 @@ class $$SesoriQuestionPagesTableTableTableManager
                 snoozedUntil: snoozedUntil,
                 handedOverAt: handedOverAt,
                 result: result,
+                sentParts: sentParts,
+                refineNote: refineNote,
                 opening: opening,
               ),
           withReferenceMapper: (p0) => p0

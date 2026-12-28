@@ -96,7 +96,9 @@ class InboxToolGroup({
         ? "The user just acted on this, and you have not been told yet. $read The notice with it comes by itself: "
               "change the item after that."
         : "The user just acted on this, and “${error.name}” has not been told yet. $read “${error.name}” is told by "
-              "itself, after its running turn, or once it is resumed if it is paused: change the item after that.";
+              "itself, after its running turn, or once it is resumed if it is paused: change the item after that. Or, "
+              "for example when that agent can't be reached, Sesori completes its work item about this instead, which "
+              "closes it.";
   }
 
   Future<SesoriToolResult> _call({
@@ -150,6 +152,7 @@ class InboxToolGroup({
             caller: caller,
             pageId: args.pageId,
             draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections, secrets: true),
+            whatChanged: optionalToolText(value: args.whatChanged),
           ),
           verb: "Updated",
         );
@@ -383,18 +386,20 @@ class InboxToolGroup({
   List<String> _settledLines({required QuestionPage page}) {
     final item = "- ${page.page.id}: ${_text.plainText(text: page.page.title)}";
     return switch (page.state) {
-      QuestionPageAnswered(:final answers, :final settledAt) => [
+      QuestionPageAnswered(:final settledAt) => [
         "$item, answered${_settledTime(page: page, settledAt: settledAt)}:",
-        for (final line in _text.answerLines(page: page.page, answers: answers.answers, note: answers.note)) "  $line",
+        for (final line in _text.sentLines(page: page)) "  $line",
       ],
       QuestionPageRejected(:final note, :final settledAt) => [
         "$item, rejected by the user${_settledTime(page: page, settledAt: settledAt)}, ${switch (note) {
           final note? => "note: ${_text.userText(text: note)}",
           null => "without a note",
         }}",
+        for (final line in _text.earlierLines(page: page)) "  $line",
       ],
       QuestionPageWithdrawn(:final reason, :final settledAt) => [
         "$item, withdrawn by you ${_time(time: settledAt)}: ${_text.plainText(text: reason)}",
+        for (final line in _text.sentLines(page: page)) "  $line",
       ],
       // Settled pages only.
       QuestionPagePending() => ["$item, waiting"],
@@ -409,12 +414,19 @@ class InboxToolGroup({
   static String _time({required DateTime time}) => time.toUtc().toIso8601String();
 
   static String _pageLine({required QuestionPage page}) {
-    final questions = page.page.sections.fold(0, (count, section) => count + section.questions.length);
+    final questions = page.questions.length;
     final opened = page.openedAt == null
         ? "not opened yet"
         : "opened (add_to_question_page is refused; update_question_page still works)";
     final updated = page.updatedAt == null ? "" : ", changed since filing";
-    return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened$updated";
+    final item = "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions";
+    if (page.handedOverAt == null) return "$item, $opened$updated";
+    // Off the user's list until its owner settles the work item about it.
+    final sent = page.sentNow.isEmpty ? "sent back to refine" : "answered in part";
+    return [
+      "$item, $sent by the user: not waiting for them until update_question_page changes it$updated",
+      for (final line in _text.sentLines(page: page)) "  $line",
+    ].join("\n");
   }
 
   static String _todoLine({required Todo todo}) {
@@ -456,13 +468,18 @@ class InboxToolGroup({
       InboxRefusal.pageChanged =>
         "That page changed while your questions were added, so none were. Check it with list_question_pages and "
             "add them again.",
+      InboxRefusal.questionAnswered =>
+        "The user already answered a question of one of those ids on this page. Nothing changed. Leave out what they "
+            "answered, which stays on the page as sent, and give a follow-up question a new id. get_work_item or "
+            "list_question_pages shows their answers.",
+      InboxRefusal.whatChangedTooLong => "what_changed is longer than ${InboxService.maxWhatChangedLength} characters.",
       InboxRefusal.noQuestions =>
         "A question page needs at least one question. Give its questions in sections with the page; "
             "add_to_question_page only adds to a page that already asks something.",
       InboxRefusal.titleTooLong => "title is longer than ${InboxService.maxTodoTitleLength} characters.",
       InboxRefusal.detailsTooLong => "details is longer than ${InboxService.maxTodoDetailsLength} characters.",
       InboxRefusal.reasonTooLong => "reason is longer than ${InboxService.maxWithdrawReasonLength} characters.",
-      // Only the user's reject route refuses a note; no tool takes one.
+      // Only the user's reject and return routes refuse a note; no tool takes one.
       InboxRefusal.noteTooLong => "note is longer than ${InboxService.maxRejectNoteLength} characters.",
       InboxRefusal.unknownTodo => "Your profile has no To-do of that id. Find ids with list_todos.",
       InboxRefusal.todoSettled =>

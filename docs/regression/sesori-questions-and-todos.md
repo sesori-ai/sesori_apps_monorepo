@@ -112,6 +112,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   and out, so nothing jumps.
 - A To-do sent back to refine is there too, as "Refining", read-only, and in no waiting list or count. Closed by its
   owner without another round, it reads "Withdrawn by Sesori" with what Sesori did.
+- A page sent back to refine, or answered in part, is in `handedOverPages` while still `pending`, and in no waiting list
+  or count. The app has no action for sending one back yet.
 - A settled item with a `result` shows its first line in its row in place of the answer or note, and the whole line in
   a "What Sesori did" box when opened: under a page's title, under a To-do's outcome. A To-do open while Sesori settles
   it grows the box in place.
@@ -257,15 +259,39 @@ provided" instead of the fields. The key field, on phone and desktop:
 - In a profile without a Sesori, an answer with no agent to go to stays handed over, and the bridge adds its work item
   at the next start once there is one. A restart never adds a second item.
 
+#### Sending a page back
+
+- `POST /inbox/page/return` (`pageId`, `revision`, `answers`, `note`) sends a waiting page back without ending it: to
+  refine with no answers, or with some of them. The page stays `pending` and becomes With Sesori like any answer: work
+  item ("The user asked to refine “Launch”" or "The user answered part of “Launch”"), Sesori's `pagesAnswered` notice
+  and the tagged agent's message, all surviving a restart. It ends a snooze. Nothing blocked on the page unblocks yet.
+- What was sent is in the page's `sentParts` (question and answer, no images) and `refineNote`. A secret goes to the
+  secret store as on Submit, and only its id is in there.
+- Refusals change nothing: `changed` for another revision, `withSesori` for a page that is back with its owner already
+  (also the second of two taps), `alreadySettled`, `invalid`, and `decisionOnly` for a page the bridge acts on, whose
+  `replyMode` is `decision`; every other Inbox page has `parts`. A note over the reject note's limit is a 400, an
+  unknown page a 404.
+- `get_work_item`, `list_question_pages` (under the waiting pages, as "sent back to refine" or "answered in part") and
+  the notices show the answers, the message, what is still open and how to go on.
+- Completing the work item closes the page. With any answer sent, in this round or before, it ends as answered, and what
+  was blocked on it unblocks. After Refine alone it ends as withdrawn with the owner's line as the reason, and the
+  result names the items still blocked on it.
+- The 2.0.1 app keeps listing such a page as waiting, though the badge no longer counts it, and can still submit or
+  reject it. That, and Sesori's `dismiss_question_page`, overtakes the request and completes its work item.
+
 #### Giving an item back
 
 - `update_question_page` or `update_todo` on an item With Sesori, after Submit, Reject, Done or Refine, gives it back:
   it waits again, marked Updated and unread, without the old answers or outcome, and its work item is completed in the
   same transaction. A page gets a new revision, so answers to the round before are refused as changed.
+- A page keeps everything the user answered in `sentParts`, over any number of rounds and also after a full Submit. A
+  question they answered can't come back under its id: `update_question_page` is refused and asks for a new id.
+  `what_changed` (one line, up to 500 characters) is the page's `result` until the user acts again.
 - It is refused, changing nothing, until the outcome was told: Sesori read its notice, and the agent the answer was sent
   to read its message (an agent that left, moved or retired no longer counts). So an update written before the user
   acted never deletes what they sent. The refusal says who has not been told, where to read the answer, and to change
-  the item after that. A paused agent is told only once it is resumed, so giving back waits until then.
+  the item after that. A paused agent is told only once it is resumed, so giving back waits until then. When that agent
+  can't be reached, Sesori can complete its work item instead, which closes the page or To-do; the refusal says so.
 - That sends the user's phone one notification, under the same priority setting as a new item. An update to an item that
   already waits sends none.
 - Sesori may do this for every item of its profile. An agent may only for one filed for it, and only while it is With

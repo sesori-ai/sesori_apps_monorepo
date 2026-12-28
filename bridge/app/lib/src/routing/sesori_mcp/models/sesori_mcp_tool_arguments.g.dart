@@ -775,7 +775,13 @@ _UpdateQuestionPageArguments _$UpdateQuestionPageArgumentsFromJson(Map json) =>
     $checkedCreate('_UpdateQuestionPageArguments', json, ($checkedConvert) {
       $checkKeys(
         json,
-        allowedKeys: const ['page_id', 'title', 'intro', 'sections'],
+        allowedKeys: const [
+          'page_id',
+          'title',
+          'intro',
+          'sections',
+          'what_changed',
+        ],
       );
       final val = _UpdateQuestionPageArguments(
         pageId: $checkedConvert('page_id', (v) => v as String),
@@ -791,9 +797,10 @@ _UpdateQuestionPageArguments _$UpdateQuestionPageArgumentsFromJson(Map json) =>
               )
               .toList(),
         ),
+        whatChanged: $checkedConvert('what_changed', (v) => v as String?),
       );
       return val;
-    }, fieldKeyMap: const {'pageId': 'page_id'});
+    }, fieldKeyMap: const {'pageId': 'page_id', 'whatChanged': 'what_changed'});
 
 _DismissQuestionPageArguments _$DismissQuestionPageArgumentsFromJson(
   Map json,

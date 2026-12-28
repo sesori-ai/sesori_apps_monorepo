@@ -61,6 +61,9 @@ SesoriInboxPage _entry({
   snoozedUntil: null,
   handedOverAt: null,
   result: null,
+  sentParts: null,
+  refineNote: null,
+  replyMode: null,
   opening: null,
 );
 
@@ -188,6 +191,9 @@ void main() {
         snoozedUntil: null,
         handedOverAt: null,
         result: null,
+        sentParts: null,
+        refineNote: null,
+        replyMode: null,
         opening: null,
       ),
     ];

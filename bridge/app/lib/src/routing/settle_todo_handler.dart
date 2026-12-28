@@ -46,6 +46,8 @@ class SettleTodoHandler({required final InboxService _inbox})
         InboxRefusal.pageOpened ||
         InboxRefusal.pageSettled ||
         InboxRefusal.pageChanged ||
+        InboxRefusal.questionAnswered ||
+        InboxRefusal.whatChangedTooLong ||
         InboxRefusal.noQuestions ||
         InboxRefusal.titleTooLong ||
         InboxRefusal.detailsTooLong ||

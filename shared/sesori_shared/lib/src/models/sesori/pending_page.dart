@@ -213,6 +213,14 @@ sealed class PageSubmitResult with _$PageSubmitResult {
   /// it as unknown.
   const factory secretTooLong({required int maxBytes}) = PageSubmitSecretTooLong;
 
+  /// The page already went back to Sesori, from another device or an earlier
+  /// tap, so nothing was sent. Only `POST /inbox/page/return` answers this.
+  const factory withSesori() = PageSubmitWithSesori;
+
+  /// The page takes one decision, so it can't be refined or answered in
+  /// parts. Only `POST /inbox/page/return` answers this.
+  const factory decisionOnly() = PageSubmitDecisionOnly;
+
   factory fromJson(Map<String, dynamic> json) => _$PageSubmitResultFromJson(json);
 }
 

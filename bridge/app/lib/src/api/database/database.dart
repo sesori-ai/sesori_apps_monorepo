@@ -88,7 +88,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 64;
+  int get schemaVersion => 65;
 
   /// Never bind what a user wrote in a migration: if the database closes midway,
   /// the error still quotes the values, and it ends up in logs.
@@ -652,6 +652,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.result);
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.handedOverAt);
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.result);
+      },
+      from64To65: (m, schema) async {
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.sentParts);
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.refineNote);
       },
     ),
     beforeOpen: (details) async {

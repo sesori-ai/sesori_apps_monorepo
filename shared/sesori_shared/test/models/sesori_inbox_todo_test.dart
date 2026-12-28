@@ -80,11 +80,21 @@ void main() {
       opening: null,
       handedOverAt: null,
       result: null,
+      sentParts: null,
+      refineNote: null,
+      replyMode: null,
     );
     final pageJson = page.toJson()
       ..remove("handedOverAt")
-      ..remove("result");
+      ..remove("result")
+      ..remove("sentParts")
+      ..remove("refineNote")
+      ..remove("replyMode");
     expect(SesoriInboxPage.fromJson(pageJson), page);
+    expect(
+      SesoriInboxPage.fromJson({...pageJson, "replyMode": "a newer mode"}).replyMode,
+      SesoriInboxPageReplyMode.unknown,
+    );
     final json = todo.toJson()
       ..remove("handedOverAt")
       ..remove("result");

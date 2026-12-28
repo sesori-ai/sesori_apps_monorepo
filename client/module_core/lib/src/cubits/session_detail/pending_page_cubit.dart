@@ -126,7 +126,8 @@ class PendingPageCubit({
               feedback: PageFeedbackInvalid(questionIds: questionIds),
             ),
           );
-        case PageSubmitUnknown():
+        // A submit is never answered with the last two.
+        case PageSubmitUnknown() || PageSubmitWithSesori() || PageSubmitDecisionOnly():
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         case PageSubmitSecretNotKept():
           emit(_editing(from: current, feedback: const PageFeedbackSecretNotKept()));
@@ -162,10 +163,15 @@ class PendingPageCubit({
           _settleHere(from: current, action: PageAction.reject);
         case PageSubmitAlreadySettled():
           await _settledElsewhere(from: current);
-        // A reject names no questions, so neither is an answer the reject
+        // A reject names no questions, so none is an answer the reject
         // route gives: the app is older than the bridge, as with an unknown
         // reply. The page stays editable with its draft.
-        case PageSubmitInvalid() || PageSubmitUnknown() || PageSubmitSecretNotKept() || PageSubmitSecretTooLong():
+        case PageSubmitInvalid() ||
+            PageSubmitUnknown() ||
+            PageSubmitSecretNotKept() ||
+            PageSubmitSecretTooLong() ||
+            PageSubmitWithSesori() ||
+            PageSubmitDecisionOnly():
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         // The page changed under the user: show the new one, keeping their answers.
         case PageSubmitChanged():

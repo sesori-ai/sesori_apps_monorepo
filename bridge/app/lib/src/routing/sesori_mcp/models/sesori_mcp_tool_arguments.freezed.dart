@@ -1918,7 +1918,7 @@ String toString() {
 /// @nodoc
 mixin _$UpdateQuestionPageArguments {
 
-@JsonKey(name: "page_id") String get pageId; String get title; String? get intro; List<PageSectionArgument> get sections;
+@JsonKey(name: "page_id") String get pageId; String get title; String? get intro; List<PageSectionArgument> get sections;@JsonKey(name: "what_changed") String? get whatChanged;
 
 
 
@@ -1927,7 +1927,7 @@ mixin _$UpdateQuestionPageArguments {
 @override
 String toString() {
   final _this = this as UpdateQuestionPageArguments;
-  return 'UpdateQuestionPageArguments(pageId: ${_this.pageId}, title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections})';
+  return 'UpdateQuestionPageArguments(pageId: ${_this.pageId}, title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections}, whatChanged: ${_this.whatChanged})';
 }
 
 
@@ -1941,7 +1941,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _UpdateQuestionPageArguments implements UpdateQuestionPageArguments {
-  const _UpdateQuestionPageArguments({@JsonKey(name: "page_id") required this.pageId, required this.title, required this.intro, required  List<PageSectionArgument> sections}): _sections = sections;
+  const _UpdateQuestionPageArguments({@JsonKey(name: "page_id") required this.pageId, required this.title, required this.intro, required  List<PageSectionArgument> sections, @JsonKey(name: "what_changed") required this.whatChanged}): _sections = sections;
   factory _UpdateQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$UpdateQuestionPageArgumentsFromJson(json);
 
 @override@JsonKey(name: "page_id") final  String pageId;
@@ -1954,6 +1954,7 @@ class _UpdateQuestionPageArguments implements UpdateQuestionPageArguments {
   return EqualUnmodifiableListView(_sections);
 }
 
+@override@JsonKey(name: "what_changed") final  String? whatChanged;
 
 
 
@@ -1962,7 +1963,7 @@ class _UpdateQuestionPageArguments implements UpdateQuestionPageArguments {
 
 @override
 String toString() {
-    return 'UpdateQuestionPageArguments(pageId: $pageId, title: $title, intro: $intro, sections: $sections)';
+    return 'UpdateQuestionPageArguments(pageId: $pageId, title: $title, intro: $intro, sections: $sections, whatChanged: $whatChanged)';
 }
 
 
