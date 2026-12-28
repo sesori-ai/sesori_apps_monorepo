@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/foundation/relay_client.dart";
 import "package:sesori_bridge/src/models/bridge_config.dart";
 import "package:sesori_bridge/src/orchestrator.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
+import "package:sesori_bridge/src/routing/routed_request_dispatcher.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
 import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
@@ -285,6 +286,76 @@ void main() {
     );
     final rows = await harness.chatHistory.database.chatHistoryDao.getParts(sessionId: _sessionId, messageIds: null);
     expect(rows.map((row) => row.partId), equals(["p_after"]));
+  });
+
+  test("a chat loaded while the reply is written has its text so far", () async {
+    final harness = await _LiveAttachmentHarness.create();
+    addTearDown(harness.close);
+    final texts = <String>[];
+    final wire = harness.composition.session.localWireEvents.listen((event) {
+      if (event case SesoriMessagePartUpdated(part: MessagePartText(:final text))) texts.add("= $text");
+      if (event case SesoriMessagePartDelta(:final delta)) texts.add("+ $delta");
+    });
+    addTearDown(wire.cancel);
+    Future<String> loadedText() async {
+      final result = harness.composition.routedRequestDispatcher.dispatch(
+        request: makeRequest(
+          "POST",
+          "/session/messages",
+          body: jsonEncode(
+            const SessionMessagesRequest(sessionId: _sessionId, limit: null, before: null, storedOnly: true).toJson(),
+          ),
+        ),
+      );
+      final response = await (result as RoutedRequestAccepted).pendingRequest.completion;
+      final page = MessageWithPartsResponse.fromJson(jsonDecodeMap(response.body ?? fail("missing body")));
+      return (page.messages.single.parts.single as MessagePartText).text;
+    }
+
+    BridgeSseMessagePartDelta delta(String text) => BridgeSseMessagePartDelta(
+      sessionID: _backendSessionId,
+      messageID: "m1",
+      partID: "p1",
+      field: "text",
+      delta: text,
+    );
+    harness.plugin
+      ..emitEvent(
+        const BridgeSseMessageUpdated(
+          info: PluginMessage.assistant(
+            id: "m1",
+            sessionID: _backendSessionId,
+            agent: null,
+            modelID: null,
+            providerID: null,
+            variant: null,
+            sender: PluginMessageSender.agent,
+            time: null,
+          ),
+        ),
+      )
+      ..emitEvent(
+        BridgeSseMessagePartUpdated(
+          part: _pluginPart(id: "p1", text: ""),
+        ),
+      )
+      ..emitEvent(delta("Hello "))
+      ..emitEvent(delta("wor"));
+    await _waitFor(() async => texts.length == 3, reason: "the deltas to be delivered");
+
+    expect(await loadedText(), "Hello wor");
+
+    harness.plugin
+      ..emitEvent(delta("ld"))
+      ..emitEvent(
+        BridgeSseMessagePartUpdated(
+          part: _pluginPart(id: "p1", text: "Hello world"),
+        ),
+      );
+    await _waitFor(() async => texts.length == 6, reason: "the rest of the reply to be delivered");
+    expect(texts, ["= ", "+ Hello ", "+ wor", "= Hello wor", "+ ld", "= Hello world"]);
+    await _waitFor(() async => await loadedText() == "Hello world", reason: "the finished reply to be stored");
+    expect(texts, hasLength(6), reason: "a finished reply is not sent again");
   });
 
   test("the text of a turn the shutdown interrupts is stored", () async {

@@ -444,6 +444,12 @@ reconnect or restart.
   before or after its stream block-stop event. Clients request the latest page
   and page older messages on demand; a client predating pagination gets the full
   transcript.
+- A chat opened or refreshed while a reply is being written shows the text and
+  reasoning streamed so far, on every harness, and the rest continues it. The
+  store holds only finished parts, so the bridge keeps the running text in
+  memory until the part is finished or the turn ends, puts it into the newest
+  page, and sends the same text as a part update. That update corrects a client
+  that replays the deltas it received while loading onto that page.
 - Client history uses a reversed list. Nearing its oldest edge prefetches the
   next page, one request at a time, so paging back through history rarely stops
   dead at the edge. The check also runs after layout without any scroll: a
@@ -800,6 +806,8 @@ rules where supported.
 - A refresh during a streaming answer drops the text streamed before it, so the
   next delta renders alone, or shows a shorter fetched part over longer live
   text.
+- A chat opened mid-reply lacks the words written before it was opened, or
+  shows some of them twice.
 - A message or part that arrived while a refresh was fetching disappears when
   the refresh lands, or the session's agent/model label lags behind an assistant
   message already on screen.

@@ -1910,6 +1910,37 @@ void main() {
           await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).isRefreshing);
         }
 
+        test("${kind.name}: deltas held while loading are not doubled onto a page that has them", () async {
+          final loadService = MockSessionDetailLoadService();
+          final load = Completer<SessionDetailLoadResult>();
+          when(
+            () => loadService.load(
+              session: any(named: "session"),
+              projectId: any(named: "projectId"),
+            ),
+          ).thenAnswer((_) => load.future);
+          final cubit = createCubit(loadService: loadService);
+
+          // The bridge follows the page it serves with the same text as a part
+          // update, queued behind the deltas that text already has.
+          sessionEvents
+            ..add(kind.delta(delta: "before-"))
+            ..add(SesoriMessagePartUpdated(part: kind.part(content: "before-")))
+            ..add(kind.delta(delta: "after"));
+          await Future<void>.delayed(Duration.zero);
+          load.complete(
+            SessionDetailLoadResult.loaded(
+              snapshot: _snapshot(
+                messages: [
+                  _assistantMessage(parts: [kind.part(content: "before-")]),
+                ],
+              ),
+            ),
+          );
+
+          await _awaitStreamingText(cubit, partId: _streamedPartId, text: "before-after");
+        });
+
         test("${kind.name}: a snapshot covering the streamed text retires the buffer", () async {
           final (:cubit, :refresh) = await startStreaming(delta: "before-");
           await completeRefresh(
