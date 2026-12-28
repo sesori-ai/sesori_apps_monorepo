@@ -2,20 +2,25 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/models/page_draft.dart";
+import "../../services/models/question_page_lookup.dart";
 
 /// Why a page shows read-only.
 sealed class const PageReadOnlyReason();
 
-/// The page was answered before it was opened, here or on another surface.
-final class const PageAnsweredBefore() extends PageReadOnlyReason;
+/// The page was answered before it was opened, here or on another surface,
+/// with its [followUp], if any.
+final class const PageAnsweredBefore({required final QuestionPageFollowUp? followUp}) extends PageReadOnlyReason;
 
 /// Another surface answered the page while it was open here.
 final class const PageAnsweredElsewhere() extends PageReadOnlyReason;
 
 /// The user rejected the page, before it was opened or on another surface
-/// while it was open here, with the [note] they left, if any. An agent's page
-/// carries no note.
-final class const PageRejected({required final String? note}) extends PageReadOnlyReason;
+/// while it was open here, with the [note] they left and its [followUp], if
+/// any. An agent's page carries neither.
+final class const PageRejected({
+  required final String? note,
+  required final QuestionPageFollowUp? followUp,
+}) extends PageReadOnlyReason;
 
 /// Sesori took the page back, for [reason], before the user answered it.
 final class const PageWithdrawn({required final String reason}) extends PageReadOnlyReason;

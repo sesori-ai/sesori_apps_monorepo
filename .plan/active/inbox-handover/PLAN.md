@@ -1,6 +1,7 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Step 1 is the pull request that adds this file; steps 2 to 6 are open.
+Slug: `inbox-handover`. Status: approved 28 Dec 2026. Step 1 is merged (#3730), step 2 is the pull request that
+updates this line; steps 3 to 6 are open.
 
 ## Goal
 

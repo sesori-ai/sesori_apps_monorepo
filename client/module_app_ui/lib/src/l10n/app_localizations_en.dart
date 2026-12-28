@@ -4589,6 +4589,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageAnswered => 'Answered';
 
   @override
+  String questionPageAnswersSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You sent $count answers',
+      one: 'You sent 1 answer',
+      zero: 'You sent no answers',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get questionPageAnsweredElsewhere => 'Answered on another device';
 
   @override
@@ -5688,6 +5700,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
+
+  @override
+  String sesoriInboxWithSesoriHeading(int count) {
+    return 'With Sesori · $count';
+  }
+
+  @override
+  String get sesoriInboxWithSesori => 'With Sesori';
+
+  @override
+  String get sesoriInboxWithSesoriWorking => 'Sesori is working on it';
+
+  @override
+  String get sesoriInboxResultHeading => 'What Sesori did';
 
   @override
   String sesoriInboxSnoozedHeading(int count) {

@@ -11,5 +11,7 @@ SesoriInbox completeInbox({required List<SesoriInboxPage> pages, required List<S
     olderPages: null,
     olderTodos: null,
     unread: null,
+    handedOverPages: null,
+    handedOverTodos: null,
   );
 }

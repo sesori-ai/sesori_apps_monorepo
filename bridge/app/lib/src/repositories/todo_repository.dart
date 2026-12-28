@@ -352,8 +352,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<void> handOver({required String id}) =>
       _dao.setHandedOver(id: id, handedOverAt: _clock.now().millisecondsSinceEpoch);
 
-  /// Every To-do its owner has not settled yet, in every profile.
-  Future<List<Todo>> handedOver() async => [for (final row in await _dao.listHandedOver()) _fromRow(row: row)];
+  /// Every To-do its owner has not settled yet, in [profileId] or, when it is
+  /// null, in every profile.
+  Future<List<Todo>> handedOver({required String? profileId}) async => [
+    for (final row in await _dao.listHandedOver(profileId: profileId)) _fromRow(row: row),
+  ];
 
   /// The owner of the To-do [id] settled it with [result], what was done about
   /// the user's answer. Does nothing when it is not handed over.

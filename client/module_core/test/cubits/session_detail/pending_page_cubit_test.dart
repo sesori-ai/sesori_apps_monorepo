@@ -532,7 +532,7 @@ void main() {
       ),
     );
     final state = await until<PageReadOnly>(create());
-    expect(state.reason, const PageAnsweredBefore());
+    expect(state.reason, isA<PageAnsweredBefore>().having((r) => r.followUp, "followUp", isNull));
     expect(state.draft.answers["why"]?.value, const PageTextAnswer(text: "Faster"));
     expect(state.draft.note, "Thanks");
     expect(drafts.get(requestId: page.id), isNull);
@@ -574,7 +574,7 @@ void main() {
     ),
     (
       SesoriSseEvent.questionRejected(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
-      const PageRejected(note: null),
+      const PageRejected(note: null, followUp: null),
     ),
   ]) {
     test("settling elsewhere while open turns read-only as ${reason.runtimeType} and keeps the local picks", () async {
@@ -693,7 +693,7 @@ void main() {
     });
 
     test("a rejected page opens read-only with the user's note", () async {
-      source.response = const QuestionPageLookup.rejected(page: page, note: "Not now");
+      source.response = const QuestionPageLookup.rejected(page: page, note: "Not now", followUp: null);
       final state = await until<PageReadOnly>(createNoted());
       expect(state.reason, isA<PageRejected>().having((r) => r.note, "note", "Not now"));
     });
@@ -727,7 +727,7 @@ void main() {
         expect((cubit.state as PageReadOnly).reason, isA<PageClosedElsewhere>());
 
         source.lookupFailure = null;
-        source.response = const QuestionPageLookup.answered(page: page, answers: [], note: null);
+        source.response = const QuestionPageLookup.answered(page: page, answers: [], note: null, followUp: null);
         connection.emitDataMayBeStale();
         final state = await awaitState(
           cubit: cubit,

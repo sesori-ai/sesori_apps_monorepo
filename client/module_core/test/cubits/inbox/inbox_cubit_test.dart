@@ -306,6 +306,9 @@ void main() {
         expandedSections: const {},
         todoOutcomes: const {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: const [],
+        handedOverTodos: const [],
       ),
     );
   });
@@ -326,6 +329,9 @@ void main() {
       expandedSections: const {},
       todoOutcomes: const {},
       tracksRead: false,
+      handsOver: false,
+      handedOverPages: const [],
+      handedOverTodos: const [],
     );
 
     expect(
@@ -388,6 +394,9 @@ void main() {
         expandedSections: {},
         todoOutcomes: {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: [],
+        handedOverTodos: [],
       ),
     ]);
   });
@@ -1191,6 +1200,8 @@ void main() {
         olderPages: "pages-1",
         olderTodos: "todos-1",
         unread: null,
+        handedOverPages: null,
+        handedOverTodos: null,
       );
     });
 
@@ -1293,6 +1304,8 @@ void main() {
         olderPages: "pages-1b",
         olderTodos: "todos-1",
         unread: null,
+        handedOverPages: null,
+        handedOverTodos: null,
       );
       countChanges.add(
         const InboxCounts(
@@ -1335,6 +1348,8 @@ void main() {
         olderPages: "pages-new",
         olderTodos: "todos-1",
         unread: null,
+        handedOverPages: null,
+        handedOverTodos: null,
       );
       countChanges.add(
         const InboxCounts(
@@ -1369,6 +1384,118 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
       expect([for (final todo in (cubit.state as InboxLoaded).settledTodos) todo.id], ["c", "b", "a"]);
+    });
+
+    group("With Sesori", () {
+      final sent = _answered.copyWith(handedOverAt: 5);
+      final done = _settled.copyWith(handedOverAt: 6);
+
+      SesoriInbox inbox({
+        required List<SesoriInboxPage> pages,
+        required List<SesoriInboxPage>? handedOverPages,
+        required List<SesoriInboxTodo>? handedOverTodos,
+        String? olderPages,
+      }) => SesoriInbox(
+        pages: pages,
+        todos: [_high, _settled],
+        settledPageCount: 2,
+        settledTodoCount: 1,
+        olderPages: olderPages,
+        olderTodos: null,
+        unread: null,
+        handedOverPages: handedOverPages,
+        handedOverTodos: handedOverTodos,
+      );
+
+      Future<InboxLoaded> reload(InboxCubit cubit) async {
+        countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0, unread: null));
+        await pumpEventQueue();
+        return cubit.state as InboxLoaded;
+      }
+
+      test("holds what was handed over, newest first, apart from the closed lists", () async {
+        inboxes["main"] = inbox(pages: [sent, older], handedOverPages: [sent], handedOverTodos: [done]);
+        final cubit = createCubit();
+        await pumpEventQueue();
+
+        final loaded = cubit.state as InboxLoaded;
+        expect([for (final item in loaded.withSesoriItems) item.id], ["settled", "answered"]);
+        expect(loaded.closedPages, [older]);
+        expect(loaded.closedTodos, isEmpty);
+        expect(loaded.isWithSesori(id: "answered"), isTrue);
+        expect(loaded.settledPageById(id: "answered"), sent);
+
+        // Its owner settles it: it moves to the closed ones, with what they did.
+        final closed = _answered.copyWith(result: "Booked");
+        inboxes["main"] = inbox(pages: [closed, older], handedOverPages: [], handedOverTodos: [done]);
+        final after = await reload(cubit);
+        expect([for (final item in after.withSesoriItems) item.id], ["settled"]);
+        expect(after.closedPages, [closed, older]);
+      });
+
+      test("stays empty with a bridge that doesn't say, so every settled item is closed", () async {
+        inboxes["main"] = inbox(pages: [_answered, older], handedOverPages: null, handedOverTodos: null);
+        when(
+          () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+        ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+        final cubit = createCubit();
+        await pumpEventQueue();
+        final reload = Completer<ApiResponse<SesoriInbox>>();
+        when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => reload.future);
+        await cubit.markDone(todoId: "high", note: "");
+
+        final loaded = cubit.state as InboxLoaded;
+        expect(loaded.withSesoriItems, isEmpty);
+        expect(loaded.closedPages, [_answered, older]);
+        expect([for (final todo in loaded.closedTodos) todo.id], ["high", "settled"]);
+      });
+
+      test("takes a To-do the user is done with at once, without passing Closed", () async {
+        inboxes["main"] = inbox(pages: [], handedOverPages: [], handedOverTodos: []);
+        when(
+          () => inboxRepository.settleTodo(
+            todoId: "high",
+            outcome: const SesoriTodoOutcome.done(note: "Paid"),
+          ),
+        ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+        final cubit = createCubit();
+        await pumpEventQueue();
+        final reload = Completer<ApiResponse<SesoriInbox>>();
+        when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => reload.future);
+        await cubit.markDone(todoId: "high", note: "Paid");
+
+        final loaded = cubit.state as InboxLoaded;
+        expect([for (final item in loaded.withSesoriItems) item.id], ["high"]);
+        expect(loaded.closedTodos, [_settled]);
+        expect(loaded.settledTodoCount - loaded.handedOverTodos.length, 1, reason: "Closed keeps its count");
+      });
+
+      test("an old item closing under a list shown further back starts that list over, so it is not lost", () async {
+        final newer = _page(
+          id: "newer",
+          priority: SesoriInboxPriority.normal,
+          createdAt: 0,
+          state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 30),
+        );
+        when(() => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1")).thenAnswer(
+          (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [sent, older], older: null)),
+        );
+        inboxes["main"] = inbox(
+          pages: [newer],
+          handedOverPages: [sent],
+          handedOverTodos: [],
+          olderPages: "pages-1",
+        );
+        final cubit = createCubit();
+        await pumpEventQueue();
+        await cubit.showOlder(section: InboxPagedSection.answeredPages);
+        expect((cubit.state as InboxLoaded).closedPages, [newer, older]);
+
+        inboxes["main"] = inbox(pages: [newer], handedOverPages: [], handedOverTodos: [], olderPages: "pages-1");
+        final after = await reload(cubit);
+        expect(after.closedPages, [newer]);
+        expect(after.olderPages, const InboxOlder.available(cursor: "pages-1"));
+      });
     });
 
     test("a slice landing after another profile opened is dropped", () async {

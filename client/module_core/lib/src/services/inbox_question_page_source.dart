@@ -92,6 +92,7 @@ class InboxQuestionPageSource({
         page: page,
         answers: answers,
         note: note,
+        followUp: _followUp(entry: entry),
       ),
     SesoriInboxPage(state: SesoriInboxPageWithdrawn(:final reason), :final page) => QuestionPageLookupWithdrawn(
       page: page,
@@ -100,9 +101,17 @@ class InboxQuestionPageSource({
     SesoriInboxPage(state: SesoriInboxPageRejected(:final note), :final page) => QuestionPageLookupRejected(
       page: page,
       note: note,
+      followUp: _followUp(entry: entry),
     ),
     SesoriInboxPage(state: SesoriInboxPageUnknown()) => const QuestionPageLookupUnknown(),
   };
+
+  static QuestionPageFollowUp? _followUp({required SesoriInboxPage entry}) =>
+      switch ((entry.handedOverAt, entry.result)) {
+        (_?, _) => const QuestionPageFollowUp.withSesori(),
+        (null, final result?) => QuestionPageFollowUp.actedOn(result: result),
+        (null, null) => null,
+      };
 
   @override
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async {

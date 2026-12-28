@@ -95,15 +95,15 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
 
   /// Page [pageId] in [profileId]'s inbox, or null when it has none, and
   /// whether the bridge keeps read state. A settled page older than the
-  /// inbox's newest slice is found in the older slices, as "Show older" lists
-  /// them.
+  /// inbox's newest slice and no longer handed over is found in the older
+  /// slices, as "Show older" lists them.
   Future<ApiResponse<InboxPageFound?>> findPage({required String profileId, required String pageId}) async {
     List<SesoriInboxPage> pages;
     String? older;
     final bool tracksRead;
     switch (await loadInbox(profileId: profileId)) {
       case SuccessResponse(:final data):
-        pages = data.pages;
+        pages = [...data.pages, ...?data.handedOverPages];
         older = data.olderPages;
         tracksRead = data.unread != null;
       case ErrorResponse(:final error):

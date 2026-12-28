@@ -3009,6 +3009,30 @@ void main() {
       );
     });
 
+    test("the inbox lists all its profile's handed-over items, however old, and settles them as before", () async {
+      final first = await answeredPage(forAgentId: null);
+      final second = await answeredPage(forAgentId: null);
+      final done = await todo(title: "Sign", forAgentId: seo.id);
+      await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
+
+      final inbox = await service.inbox(profileId: seo.profileId, settledLimit: 1);
+      expect(inbox.pages, hasLength(1));
+      expect(inbox.handedOverPages?.map((page) => page.page.id), unorderedEquals([first, second]));
+      expect(inbox.handedOverTodos?.map((todo) => todo.id), [done]);
+      expect((inbox.settledPageCount, inbox.settledTodoCount), (2, 1));
+
+      final other = await service.inbox(profileId: otherAgent.profileId, settledLimit: 1);
+      expect([...?other.handedOverPages, ...?other.handedOverTodos], isEmpty);
+
+      await pages.settleHandedOver(id: first, result: "Booked for Friday");
+      final after = await service.inbox(profileId: seo.profileId, settledLimit: 5);
+      expect(after.handedOverPages?.map((page) => page.page.id), [second]);
+      expect(
+        [for (final page in after.pages) (page.page.id, page.result)],
+        unorderedEquals([(first, "Booked for Friday"), (second, null)]),
+      );
+    });
+
     test("what the bridge carries out itself, or was taken back, is on nobody's list", () async {
       final action = await pages.add(
         profileId: seo.profileId,
@@ -3044,7 +3068,7 @@ void main() {
 
       expect(await owned(), isEmpty);
       expect(await todos.openMcpSignIns(serverKey: "notion"), isEmpty);
-      expect([...await pages.handedOver(), ...await todos.handedOver()], isEmpty);
+      expect([...await pages.handedOver(profileId: null), ...await todos.handedOver(profileId: null)], isEmpty);
 
       // The user closing a sign-in is an answer like any other.
       final refused = await todo(

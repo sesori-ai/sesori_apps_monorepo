@@ -71,6 +71,9 @@ InboxState _inbox({required List<SesoriInboxPage> waiting}) => InboxState.loaded
   expandedSections: const {},
   todoOutcomes: const {},
   tracksRead: true,
+  handsOver: false,
+  handedOverPages: const [],
+  handedOverTodos: const [],
 );
 
 void main() {

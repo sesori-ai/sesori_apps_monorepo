@@ -260,7 +260,9 @@ class InboxCubit({
               for (final todo in loaded.settledTodos)
                 if (todo.id != todoId) todo,
             ];
+            final wasOpen = loaded.openTodos.any((todo) => todo.id == todoId);
             return loaded.copyWith(
+              settledTodoCount: loaded.settledTodoCount + (wasOpen ? 1 : 0),
               openTodos: [
                 for (final todo in loaded.openTodos)
                   if (todo.id != todoId) todo,
@@ -268,6 +270,18 @@ class InboxCubit({
               settledTodos: switch (loaded.todoById(id: todoId)) {
                 final todo? => [todo.copyWith(state: settledState(settledAt: settledAt)), ...settledOthers],
                 null => loaded.settledTodos,
+              },
+              // Straight to With Sesori, where the reload shows it too.
+              handedOverTodos: switch (loaded.todoById(id: todoId)) {
+                final todo? when loaded.handsOver && _isHandedOver(kind: todo.kind) => [
+                  todo.copyWith(
+                    state: settledState(settledAt: settledAt),
+                    handedOverAt: settledAt,
+                  ),
+                  for (final other in loaded.handedOverTodos)
+                    if (other.id != todoId) other,
+                ],
+                _ => loaded.handedOverTodos,
               },
               todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
             );
@@ -665,6 +679,8 @@ InboxLoaded _loaded({
     final InboxLoaded loaded => loaded,
     InboxLoading() || InboxLoadFailed() => null,
   };
+  final handedOverPages = inbox.handedOverPages ?? const <SesoriInboxPage>[];
+  final handedOverTodos = inbox.handedOverTodos ?? const <SesoriInboxTodo>[];
   final (answeredPages, olderPages) = _settledAfterReload(
     fresh: [
       for (final page in inbox.pages)
@@ -673,6 +689,8 @@ InboxLoaded _loaded({
     freshOlder: inbox.olderPages,
     shown: shown?.answeredPages,
     shownOlder: shown?.olderPages,
+    shownHandedOver: {for (final page in shown?.handedOverPages ?? const <SesoriInboxPage>[]) page.page.id},
+    handedOver: {for (final page in handedOverPages) page.page.id},
     idOf: (page) => page.page.id,
     settledAtOf: (page) => _pageSettledAt(state: page.state),
   );
@@ -684,6 +702,8 @@ InboxLoaded _loaded({
     freshOlder: inbox.olderTodos,
     shown: shown?.settledTodos,
     shownOlder: shown?.olderTodos,
+    shownHandedOver: {for (final todo in shown?.handedOverTodos ?? const <SesoriInboxTodo>[]) todo.id},
+    handedOver: {for (final todo in handedOverTodos) todo.id},
     idOf: (todo) => todo.id,
     settledAtOf: (todo) => _settledAt(state: todo.state),
   );
@@ -704,21 +724,28 @@ InboxLoaded _loaded({
         if (openTodoIds.contains(key)) key: value,
     },
     tracksRead: inbox.unread != null,
+    handsOver: inbox.handedOverPages != null && inbox.handedOverTodos != null,
+    handedOverPages: handedOverPages,
+    handedOverTodos: handedOverTodos,
   );
 }
 
 /// The [fresh] settled items a reload brought, with the older ones the list
-/// had [shown] kept below them, and where the list continues. Settled items
+/// had [shown] kept below them, and where the list continues. Closed items
 /// never change, so what was shown stays true; a reload only adds newly
 /// settled items on top. A list that reached further back than [fresh] keeps
 /// its own [shownOlder], which marks where its oldest item ends. A [fresh]
 /// slice that shares no item with [shown] and continues elsewhere leaves a
-/// gap between them, so the list starts over from [fresh].
+/// gap between them, so the list starts over from [fresh]. So it does when an
+/// item closed, leaving [shownHandedOver] for good, too old for [fresh] to
+/// say how.
 (List<T>, InboxOlder) _settledAfterReload<T>({
   required List<T> fresh,
   required String? freshOlder,
   required List<T>? shown,
   required InboxOlder? shownOlder,
+  required Set<String> shownHandedOver,
+  required Set<String> handedOver,
   required String Function(T item) idOf,
   required int? Function(T item) settledAtOf,
 }) {
@@ -728,7 +755,9 @@ InboxLoaded _loaded({
   // A slice still loading from the same cursor follows on from either list.
   final sameCursor = _cursorOf(older: shownOlder) == freshOlder;
   final shownIds = {for (final item in shown) idOf(item)};
-  if (!sameCursor && !fresh.any((item) => shownIds.contains(idOf(item)))) {
+  final freshIds = {for (final item in fresh) idOf(item)};
+  final closedUnseen = shownHandedOver.difference(handedOver).difference(freshIds).isNotEmpty;
+  if (!sameCursor && (closedUnseen || freshIds.intersection(shownIds).isEmpty)) {
     return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
   }
   final merged = _newestFirst(items: [...fresh, ...shown], idOf: idOf, settledAtOf: settledAtOf);
@@ -791,6 +820,13 @@ int? _settledAt({required SesoriInboxTodoState state}) => switch (state) {
   SesoriInboxTodoCantDo(:final settledAt) ||
   SesoriInboxTodoWithdrawn(:final settledAt) => settledAt,
   SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+};
+
+/// Whether the bridge hands a To-do of [kind] to its owner once the user is
+/// done with it; it carries out the others itself.
+bool _isHandedOver({required SesoriInboxTodoKind kind}) => switch (kind) {
+  SesoriInboxTodoOrdinary() || SesoriInboxTodoMcpSignIn() => true,
+  SesoriInboxIssueReport() || SesoriInboxTodoNotification() || SesoriInboxApproval() => false,
 };
 
 Map<String, T> _without<T>({required Map<String, T> map, required String id}) => {

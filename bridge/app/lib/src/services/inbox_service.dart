@@ -823,7 +823,7 @@ class InboxService({
   }
 
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
-  /// recently settled ones of each kind.
+  /// recently settled ones of each kind, and all it handed over.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
     final (pending, answered, open, settled, pageCount, todoCount, members, unreadPages, unreadTodos) = await (
       _pages.pending(profileId: profileId, query: null),
@@ -836,12 +836,16 @@ class InboxService({
       _pages.countUnread(profileId: profileId),
       _todos.countUnread(profileId: profileId),
     ).wait;
+    final (handedOverPages, handedOverTodos) = await (
+      _pages.handedOver(profileId: profileId),
+      _todos.handedOver(profileId: profileId),
+    ).wait;
+    SesoriInboxPage inboxPage({required QuestionPage page}) => page.toInboxPage(
+      forAgent: _agentTag(members: members, agentId: page.forAgentId),
+    );
     return SesoriInbox(
       pages: [
-        for (final page in [...pending, ...answered.items])
-          page.toInboxPage(
-            forAgent: _agentTag(members: members, agentId: page.forAgentId),
-          ),
+        for (final page in [...pending, ...answered.items]) inboxPage(page: page),
       ],
       todos: [
         for (final todo in [...open, ...settled.items]) _inboxTodo(todo: todo, members: members),
@@ -851,6 +855,8 @@ class InboxService({
       olderPages: answered.older?.encode(),
       olderTodos: settled.older?.encode(),
       unread: unreadPages + unreadTodos,
+      handedOverPages: [for (final page in handedOverPages) inboxPage(page: page)],
+      handedOverTodos: [for (final todo in handedOverTodos) _inboxTodo(todo: todo, members: members)],
     );
   }
 
@@ -1372,10 +1378,10 @@ class InboxService({
       }
       await _agents.transaction(
         action: () async {
-          for (final page in await _pages.handedOver()) {
+          for (final page in await _pages.handedOver(profileId: null)) {
             await _addPageItem(page: page);
           }
-          for (final todo in await _todos.handedOver()) {
+          for (final todo in await _todos.handedOver(profileId: null)) {
             await _addTodoItem(todo: todo);
           }
         },

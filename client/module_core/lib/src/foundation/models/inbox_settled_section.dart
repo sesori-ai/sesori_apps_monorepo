@@ -5,6 +5,10 @@ enum InboxSettledSection({
   /// from the enum name so renaming a case cannot orphan a stored preference.
   required final String storageValue,
 }) {
+  /// The Inbox's With Sesori list, of what the user answered or closed and
+  /// Sesori or an agent still acts on.
+  withSesori(storageValue: "with_sesori"),
+
   /// The Inbox's Answered list, of settled pages.
   answeredPages(storageValue: "answered_pages"),
 
@@ -16,8 +20,8 @@ enum InboxSettledSection({
 }
 
 /// A settled list that continues past what is loaded: Show older loads the
-/// next slice below it. Snoozed has none, as every snoozed item comes with the
-/// waiting ones.
+/// next slice below it. With Sesori and Snoozed have none, as every load brings
+/// them whole.
 enum InboxPagedSection({required final InboxSettledSection section}) {
   answeredPages(section: InboxSettledSection.answeredPages),
   closedTodos(section: InboxSettledSection.closedTodos),

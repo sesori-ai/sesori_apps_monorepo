@@ -656,7 +656,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
 
   /// Opens the To-dos [todoIds] the user settled, from a card in the chat.
   void _openSettledTodos({required List<String> todoIds}) => openSettledInboxTodos(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     todoIds: todoIds,
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),

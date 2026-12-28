@@ -89,9 +89,14 @@ class AgentQuestionPageSource({
           page: page,
           answers: answers,
           note: note,
+          followUp: null,
         ),
         // The harness's reject carries no note.
-        PageLookupDismissed(:final page) => QuestionPageLookupRejected(page: page, note: null),
+        PageLookupDismissed(:final page) => QuestionPageLookupRejected(
+          page: page,
+          note: null,
+          followUp: null,
+        ),
         PageLookupMissing() => const QuestionPageLookupMissing(),
         PageLookupUnknown() => const QuestionPageLookupUnknown(),
       };

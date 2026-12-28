@@ -48,6 +48,14 @@ sealed class SesoriInbox with _$SesoriInbox {
     // COMPATIBILITY 2026-12-16 (v2.0.0): bridges before read state omit it, which reads as null; apps then
     // show no read state. Remove the nullability once no supported bridge predates read state.
     required int? unread,
+
+    /// Every settled page and To-do still handed over to its owner, however
+    /// old. Each also counts as settled, and is in [pages] or [todos] while
+    /// recent enough.
+    // COMPATIBILITY 2026-12-28 (v2.0.2): bridges before handovers omit both, which read as null; apps then
+    // list every settled item as closed. Remove the nullability once no supported bridge predates handovers.
+    required List<SesoriInboxPage>? handedOverPages,
+    required List<SesoriInboxTodo>? handedOverTodos,
   }) = _SesoriInbox;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);

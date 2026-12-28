@@ -137,6 +137,9 @@ const _withSettledMx = InboxState.loaded(
   ],
   todoOutcomes: {},
   tracksRead: false,
+  handsOver: false,
+  handedOverPages: [],
+  handedOverTodos: [],
 );
 
 const _pullRequest = SesoriPullRequest(
@@ -1259,6 +1262,9 @@ void main() {
         settledTodos: [],
         todoOutcomes: {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: [],
+        handedOverTodos: [],
       ),
     );
     await tester.pumpWidget(app);
@@ -1449,6 +1455,9 @@ void main() {
         settledTodos: [],
         todoOutcomes: {},
         tracksRead: false,
+        handsOver: false,
+        handedOverPages: [],
+        handedOverTodos: [],
       ),
     );
     await tester.pumpWidget(app);

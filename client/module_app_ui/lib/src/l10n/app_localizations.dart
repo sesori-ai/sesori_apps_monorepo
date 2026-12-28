@@ -7810,6 +7810,12 @@ abstract class AppLocalizations {
   /// **'Answered'**
   String get questionPageAnswered;
 
+  /// On an answered question page Sesori still acts on, after "With Sesori": how many answers the user sent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{You sent no answers} =1{You sent 1 answer} other{You sent {count} answers}}'**
+  String questionPageAnswersSent(int count);
+
   /// No description provided for @questionPageAnsweredElsewhere.
   ///
   /// In en, this message translates to:
@@ -9573,6 +9579,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
+
+  /// Heading over the Questions and To-dos the user answered or closed and Sesori still acts on, which folds them: how many there are.
+  ///
+  /// In en, this message translates to:
+  /// **'With Sesori · {count}'**
+  String sesoriInboxWithSesoriHeading(int count);
+
+  /// On an opened Question or To-do the user answered or closed: Sesori still acts on it.
+  ///
+  /// In en, this message translates to:
+  /// **'With Sesori'**
+  String get sesoriInboxWithSesori;
+
+  /// Beside how the user answered or closed an item Sesori still acts on, when they left no note.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is working on it'**
+  String get sesoriInboxWithSesoriWorking;
+
+  /// Heading over the line Sesori left on what it did about the user's answer or closed To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sesori did'**
+  String get sesoriInboxResultHeading;
 
   /// Heading over the waiting Questions and To-dos the user snoozed, which folds them: how many there are.
   ///

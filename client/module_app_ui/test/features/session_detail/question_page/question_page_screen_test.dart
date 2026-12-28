@@ -739,9 +739,11 @@ void main() {
   );
 
   for (final (reason, label) in [
-    (const PageAnsweredBefore(), "Answered"),
+    (const PageAnsweredBefore(followUp: null), "Answered"),
+    (const PageAnsweredBefore(followUp: QuestionPageFollowUp.withSesori()), "With Sesori · You sent 2 answers"),
+    (const PageAnsweredBefore(followUp: QuestionPageFollowUp.actedOn(result: "Rolled out")), "Answered"),
     (const PageAnsweredElsewhere(), "Answered on another device"),
-    (const PageRejected(note: null), "Rejected"),
+    (const PageRejected(note: null, followUp: null), "Rejected"),
   ]) {
     testWidgets("read-only $reason fills in the answers and disables the controls", (tester) async {
       final draft = PageDraft(
@@ -786,6 +788,26 @@ void main() {
       );
     });
   }
+
+  testWidgets("a page Sesori acted on says what it did, above what the user sent", (tester) async {
+    const heading = "What Sesori did";
+    for (final (followUp, shown) in [
+      (const QuestionPageFollowUp.actedOn(result: "Rolled out to **everyone**"), findsOneWidget),
+      (const QuestionPageFollowUp.withSesori(), findsNothing),
+    ]) {
+      for (final reason in [
+        PageAnsweredBefore(followUp: followUp),
+        PageRejected(note: null, followUp: followUp),
+      ]) {
+        await pumpScreen(
+          tester,
+          state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: reason),
+        );
+        expect(find.text(heading), shown);
+        expect(find.textContaining("Rolled out to everyone", findRichText: true), shown);
+      }
+    }
+  });
 
   testWidgets("a note the bridge refused without a pick is kept and asks for one", (tester) async {
     PageEditing editing({required PageFeedback feedback}) => PageEditing(
@@ -875,7 +897,11 @@ void main() {
     // The cubit looks the page up before it would show the failure.
     await emit(
       tester,
-      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageRejected(note: null)),
+      PageReadOnly(
+        page: _questionsPage,
+        draft: PageDraft.empty,
+        reason: const PageRejected(note: null, followUp: null),
+      ),
     );
 
     expect(find.text("Rejected"), findsOneWidget);
@@ -1199,7 +1225,12 @@ void main() {
   });
 
   for (final (reason, label, full) in [
-    (const PageRejected(note: "Not now"), "Rejected · Not now", "Not now"),
+    (const PageRejected(note: "Not now", followUp: null), "Rejected · Not now", "Not now"),
+    (
+      const PageRejected(note: "Not now", followUp: QuestionPageFollowUp.withSesori()),
+      "With Sesori · Rejected · Not now",
+      "Not now",
+    ),
     (const PageWithdrawn(reason: "Answered in chat"), "Withdrawn by Sesori · Answered in chat", "Answered in chat"),
   ]) {
     testWidgets("a page settled as ${reason.runtimeType} says so, and a tap shows the note or reason in full", (

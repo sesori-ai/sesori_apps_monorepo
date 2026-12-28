@@ -155,6 +155,8 @@ void main() {
           olderPages: "cursor-1",
           olderTodos: null,
           unread: null,
+          handedOverPages: null,
+          handedOverTodos: null,
         ),
       ),
     );
@@ -170,6 +172,40 @@ void main() {
       ApiResponse<InboxPageFound?>.success((page: rejected, tracksRead: false)),
     );
     expect(await repository.findPage(profileId: "main", pageId: "gone"), ApiResponse<InboxPageFound?>.success(null));
+  });
+
+  test("finds a page still handed over without the older slices", () async {
+    final sent = _page(
+      id: "old",
+      state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 3),
+    ).copyWith(handedOverAt: 3);
+    when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriInbox(
+          pages: [],
+          todos: [],
+          settledPageCount: 1,
+          settledTodoCount: 0,
+          olderPages: "cursor-1",
+          olderTodos: null,
+          unread: null,
+          handedOverPages: [sent],
+          handedOverTodos: [],
+        ),
+      ),
+    );
+
+    expect(
+      await repository.findPage(profileId: "main", pageId: "old"),
+      ApiResponse<InboxPageFound?>.success((page: sent, tracksRead: false)),
+    );
+    verifyNever(
+      () => api.getSettledPages(
+        profileId: any(named: "profileId"),
+        before: any(named: "before"),
+        limit: any(named: "limit"),
+      ),
+    );
   });
 
   test("turns the bridge's count events into counts and ignores other events", () async {

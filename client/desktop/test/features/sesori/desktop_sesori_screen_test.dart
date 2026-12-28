@@ -2117,6 +2117,9 @@ const _withDns = InboxState.loaded(
   settledTodos: [_doneMx],
   todoOutcomes: {},
   tracksRead: false,
+  handsOver: false,
+  handedOverPages: [],
+  handedOverTodos: [],
 );
 
 SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
@@ -2155,6 +2158,9 @@ final _withQuestions = InboxState.loaded(
   settledTodos: const [],
   todoOutcomes: const {},
   tracksRead: false,
+  handsOver: false,
+  handedOverPages: const [],
+  handedOverTodos: const [],
 );
 
 const _pullRequest = SesoriPullRequest(

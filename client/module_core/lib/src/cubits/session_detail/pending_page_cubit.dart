@@ -332,7 +332,7 @@ class PendingPageCubit({
             PageEditing(:final feedback) => feedback,
           },
         );
-      case QuestionPageLookupAnswered(:final page, :final answers, :final note):
+      case QuestionPageLookupAnswered(:final page, :final answers, :final note, :final followUp):
         _drafts.remove(requestId: _source.pageId);
         if (editing != null) {
           return PageReadOnly(
@@ -344,13 +344,13 @@ class PendingPageCubit({
         return PageReadOnly(
           page: page,
           draft: PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
-          reason: const PageAnsweredBefore(),
+          reason: PageAnsweredBefore(followUp: followUp),
         );
-      case QuestionPageLookupRejected(:final page, :final note):
+      case QuestionPageLookupRejected(:final page, :final note, :final followUp):
         return _closed(
           page: page,
           editing: editing,
-          reason: PageRejected(note: note),
+          reason: PageRejected(note: note, followUp: followUp),
         );
       case QuestionPageLookupWithdrawn(:final page, :final reason):
         return _closed(
@@ -376,10 +376,10 @@ class PendingPageCubit({
           draft: current.draft,
           reason: const PageAnsweredElsewhere(),
         ),
-        QuestionPageLookupRejected(:final page, :final note) => PageReadOnly(
+        QuestionPageLookupRejected(:final page, :final note, :final followUp) => PageReadOnly(
           page: page,
           draft: current.draft,
-          reason: PageRejected(note: note),
+          reason: PageRejected(note: note, followUp: followUp),
         ),
         QuestionPageLookupWithdrawn(:final page, :final reason) => PageReadOnly(
           page: page,
@@ -412,7 +412,7 @@ class PendingPageCubit({
             )) {
       final reason = switch (settlement) {
         PageSettledElsewhere.answered => const PageAnsweredElsewhere(),
-        PageSettledElsewhere.dismissed => const PageRejected(note: null),
+        PageSettledElsewhere.dismissed => const PageRejected(note: null, followUp: null),
       };
       emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), reason: reason));
     }
