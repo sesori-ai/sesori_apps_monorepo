@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../l10n/app_localizations.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../file_preview/file_reference_code_syntax.dart";
 import "../session_detail_markdown_link_handler.dart";
@@ -42,6 +43,23 @@ class const UserMessageCard({
     final text = message.parts.whereType<MessagePartText>().map((part) => part.text).join("\n");
     return text.isEmpty ? null : text;
   }
+
+  /// The menu's own actions for a user message, on its row and on its pin.
+  static List<PregoMenuItem> actionsOf({required AppLocalizations loc, required VoidCallback? onEdit}) => [
+    if (onEdit != null)
+      PregoMenuItem(
+        leadingIcon: TablerRegular.pencil,
+        title: loc.sessionDetailEditAndResend,
+        subtitle: null,
+        isSelected: false,
+        shortcutLabel: null,
+        onTap: onEdit,
+      ),
+  ];
+
+  /// The outline a waiting or edited message's surface has while [outlined].
+  static Color outlineOf({required PregoDesignSystem prego, required bool outlined}) =>
+      prego.colors.borderBrand.withValues(alpha: outlined ? 0.55 : 0);
 
   /// The message's attachments, as its bubble shows them.
   static Widget attachmentsOf({required MessageWithParts message}) => AttachmentCollectionWidget(
@@ -88,17 +106,7 @@ class _UserMessageCardState() extends State<UserMessageCard> {
   @override
   Widget build(BuildContext context) {
     final message = widget.message;
-    final actions = [
-      if (widget.onEdit case final onEdit?)
-        PregoMenuItem(
-          leadingIcon: TablerRegular.pencil,
-          title: context.loc.sessionDetailEditAndResend,
-          subtitle: null,
-          isSelected: false,
-          shortcutLabel: null,
-          onTap: onEdit,
-        ),
-    ];
+    final actions = UserMessageCard.actionsOf(loc: context.loc, onEdit: widget.onEdit);
     final outlined = _outlined || widget.editing;
     // The edit's outline comes and goes in the transcript's motion, only in
     // the build that changes it, so nothing else about the bubble animates.
@@ -190,7 +198,7 @@ class const UserMessageBubble({
             foregroundDecoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
               border: Border.all(
-                color: prego.colors.borderBrand.withValues(alpha: outlined ? 0.55 : 0),
+                color: UserMessageCard.outlineOf(prego: prego, outlined: outlined),
               ),
             ),
             child: UserMessageBubbleContent(

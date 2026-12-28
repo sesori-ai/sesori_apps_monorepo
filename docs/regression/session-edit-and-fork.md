@@ -60,12 +60,12 @@ came from here (see Forked sessions).
   extend it into the messages around it. Tapping elsewhere clears that
   selection.
 - A long-press or right-click on the pinned prompt opens that prompt's menu,
-  never the menu of the message under the pin. It has only Copy, which copies
-  the whole prompt, not the pin's cut copy; a tap on the pin still jumps to
-  the prompt.
+  never the menu of the message under the pin. It has Edit and resend under
+  the same rules as the prompt's own menu, and Copy, which copies the whole
+  prompt, not the pin's cut copy; a tap on the pin still jumps to the prompt.
 - A prompt with only attachments, or a command with no arguments, has a menu
   only when it offers Edit and resend; otherwise there is nothing to copy or
-  select. The pinned prompt's menu has no Edit.
+  select.
 - A long-press no longer selects a word. A held primary mouse button on a
   message still drag-selects, and a secondary click wins over the selection
   area's own right-click toolbar.
@@ -85,7 +85,7 @@ came from here (see Forked sessions).
   still shows Edit; tapping it opens a popup explaining why it cannot be edited, with OK.
 - Edit sets aside what the composer held (text, attachments, staged command),
   brings the prompt's text and attachments back into the composer and focuses
-  it. The prompt's bubble takes an outline, and a banner over the composer
+  it. The prompt's bubble and its pin take an outline, and a banner over the composer
   says Resend replaces this message and everything after it, with Cancel.
   Attachments the computer can no longer provide are counted in the banner.
   The banner grows in and folds out with the composer's motion; under reduced

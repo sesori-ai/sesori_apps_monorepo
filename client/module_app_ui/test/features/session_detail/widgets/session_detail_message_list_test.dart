@@ -200,6 +200,10 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
     setState(() => _streamingText = {..._streamingText, partId: text});
   }
 
+  String? _editingMessageId;
+
+  void setEditingMessage(String? messageId) => setState(() => _editingMessageId = messageId);
+
   void setBusy(bool isBusy) {
     setState(() => _isBusy = isBusy);
   }
@@ -338,7 +342,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           onEditMessage: widget.onEditMessage,
           forkedFrom: widget.forkedFrom,
           onOpenForkOrigin: widget.onOpenForkOrigin ?? ({required sessionId, required sessionTitle}) {},
-          editingMessageId: null,
+          editingMessageId: _editingMessageId,
           bridgeQueuedPrompts: _bridgeQueuedPrompts,
           bridgePromptAttachments: _bridgePromptAttachments,
           onRetryBridgeQueuedPrompt: retriedBridgePromptIds.add,
@@ -599,6 +603,7 @@ Future<_SessionDetailMessageListHarnessState> _pumpTurns(
   WidgetTester tester, {
   required List<MessageWithParts> messages,
   PromptTurnShapes promptTurnShapes = const PromptTurnShapes(),
+  void Function({required MessageWithParts message, required MessageEditRefusal? refusal})? onEditMessage,
 }) async {
   await tester.pumpWidget(
     _SessionDetailMessageListHarness(
@@ -606,6 +611,7 @@ Future<_SessionDetailMessageListHarnessState> _pumpTurns(
       initialStreamingText: const {},
       topInset: _topInset,
       promptTurnShapes: promptTurnShapes,
+      onEditMessage: onEditMessage,
     ),
   );
   await tester.pumpAndSettle();
@@ -6617,6 +6623,69 @@ void main() {
 
       expect(find.text("Copy"), findsOne);
       expectRect(cutOut(tester), ownBubble(tester, "session-detail-prompt-prm_7"));
+    });
+
+    testWidgets("the pin's menu edits its prompt, and the pin is outlined while the composer does", (tester) async {
+      final edits = <(String, MessageEditRefusal?)>[];
+      final harness = await _pumpTurns(
+        tester,
+        messages: [
+          for (final message in mixedTurns)
+            // As the app sent it: its row goes by the prompt id.
+            message.info.id == "u5"
+                ? _message(
+                    messageId: "u5",
+                    role: "user",
+                    text: _multilineText(label: "Prompt 5", lines: 12),
+                    promptId: "prm_5",
+                  )
+                : message,
+        ],
+        onEditMessage: ({required message, required refusal}) => edits.add((message.info.id, refusal)),
+      );
+      await _scrollRowTo(tester, rowId: "session-detail-prompt-prm_5", top: pinTop - 200);
+      final outline = UserMessageCard.outlineOf(prego: PregoDesignSystem.light, outlined: true);
+      final outlined = paints
+        ..something(
+          (method, arguments) => arguments.any((it) => it is Paint && it.color.toARGB32() == outline.toARGB32()),
+        );
+      expect(overlay, isNot(outlined));
+
+      await tester.longPressAt(pinnedBubble(tester, "u5").center);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Edit and resend"));
+      await tester.pumpAndSettle();
+      expect(edits, [("u5", null)]);
+
+      harness.setEditingMessage("u5");
+      await tester.pumpAndSettle();
+      expect(overlay, outlined);
+      await tester.longPressAt(pinnedBubble(tester, "u5").center);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsOne);
+      expect(find.text("Edit and resend"), findsNothing, reason: "the composer already edits it");
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      harness.setEditingMessage(null);
+      await tester.pumpAndSettle();
+      expect(overlay, isNot(outlined));
+    });
+
+    testWidgets("the pin of the running turn offers no edit", (tester) async {
+      final harness = await _pumpTurns(
+        tester,
+        messages: mixedTurns,
+        onEditMessage: ({required message, required refusal}) {},
+      );
+      harness.setBusy(true);
+      await tester.pump(const Duration(seconds: 1));
+      expect(pinOf(tester, "u7"), isNotNull);
+
+      await tester.longPressAt(pinnedBubble(tester, "u7").center);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Copy"), findsOne);
+      expect(find.text("Edit and resend"), findsNothing);
     });
 
     testWidgets("a screen reader can long-press the pin for its menu, and still tap it to jump", (tester) async {
