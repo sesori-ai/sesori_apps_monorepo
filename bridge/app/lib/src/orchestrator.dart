@@ -1322,6 +1322,7 @@ class Orchestrator({
       homeAccess: homeAccess,
       outsideSessions: outsideSessionService,
       gitBudget: SesoriSetupService.knownFolderGitBudget,
+      briefWait: SesoriSetupService.openingBriefWait,
       knownFolders: KnownProjectFolderRepository(
         homeAccess: homeAccess,
         filesystem: const FilesystemApi(),

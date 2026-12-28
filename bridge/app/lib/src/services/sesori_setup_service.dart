@@ -71,6 +71,7 @@ class SesoriSetupService({
   required final OutsideSessionService _outsideSessions,
   required final KnownProjectFolderRepository _knownFolders,
   required final Duration _gitBudget,
+  required final Duration _briefWait,
 }) {
   /// The most project folders the first run names when the home folder is
   /// gated.
@@ -78,6 +79,11 @@ class SesoriSetupService({
 
   /// All git checks of the known folders together; must stay well under the client's 180 s setup timeout.
   static const knownFolderGitBudget = Duration(seconds: 20);
+
+  /// How long setup's answer waits for the harness to read the brief. A
+  /// harness that fails holds the brief until it works again, so setup answers
+  /// then: the chat shows the error and takes messages.
+  static const openingBriefWait = Duration(seconds: 30);
 
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
@@ -543,7 +549,7 @@ class SesoriSetupService({
         );
       },
     );
-    await _notices.deliver(
+    final brief = _notices.deliver(
       sessionId: session.id,
       build: () => SessionNotice(
         summary: summary,
@@ -554,6 +560,7 @@ class SesoriSetupService({
       timing: SessionNoticeTiming.afterTurn,
       onSent: null,
     );
+    await Future.any([brief, Future<void>.delayed(_briefWait)]);
   }
 
   /// Every harness that serves Sesori's tools, and whether each can start a

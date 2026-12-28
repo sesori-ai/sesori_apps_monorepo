@@ -146,6 +146,7 @@ void main() {
       outsideSessions: outsideSessions,
       // Short, so a test runs past it in real time.
       gitBudget: const Duration(milliseconds: 300),
+      briefWait: const Duration(milliseconds: 300),
       knownFolders: knownFolders = _KnownFolders(),
     );
   });
@@ -274,6 +275,16 @@ void main() {
         ]);
       },
     );
+
+    test("answers although the harness never reads the brief", () async {
+      notices.holdsForever = true;
+
+      await service.setUp(profileName: "Main", pluginId: "fake", accountId: null).timeout(const Duration(seconds: 10));
+      await pumpEventQueue();
+
+      expect((await service.state()).profiles.single.orchestrator, isNotNull);
+      expect(legacyTasks.calls.last.call, "resumePending");
+    });
 
     test("adopts only at setup, not when a lost orchestrator is recreated", () async {
       expect(legacyTasks.calls, isEmpty);
@@ -1184,6 +1195,8 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
 }
 
 class _Notices() implements SessionNoticeService {
+  /// Keeps every notice waiting, as a harness that fails does.
+  bool holdsForever = false;
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
 
   @override
@@ -1193,6 +1206,7 @@ class _Notices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
+    if (holdsForever) await Completer<void>().future;
     // A check-in past the cap builds nothing.
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
