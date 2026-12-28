@@ -1036,7 +1036,39 @@ void main() {
     states.add(busy);
     await tester.pumpAndSettle();
     expect(done, findsOneWidget);
+
+    // Hide is the user's choice: finishing more work does not undo it.
+    await tester.tap(find.text("Hide"));
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+    states.add(finished);
+    await tester.pumpAndSettle();
+    states.add(busy);
+    await tester.pumpAndSettle();
+    states.add(finished);
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
   });
+
+  for (final enabled in [true, false]) {
+    testWidgets("finished work ${enabled ? "stays folded beside an active" : "shows beside a switched-off"} duty", (
+      tester,
+    ) async {
+      final duty = _duty(id: "checks", cadence: _daily.cadence, label: null, enabled: enabled);
+      await openAgent(
+        tester,
+        state: (_page as AgentDetailLoaded).copyWith(
+          openItems: const [],
+          blockedItems: const [],
+          wakeUps: const [],
+          recurring: [duty],
+          pullRequests: const [],
+        ),
+      );
+      expect(find.text("Duty checks"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-agent-done-done")), enabled ? findsNothing : findsOneWidget);
+    });
+  }
 
   testWidgets("an agent's one-off duty sits under Duties with an alarm and reads its time once", (tester) async {
     final at = DateTime(2027, 1, 2, 9);

@@ -90,8 +90,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   or one the agent schedules shows up then. A current bridge turns agents' wake-ups into duties and gives agents
   none, so the section shows only for an older bridge. Then "Duties": the duties the agent owns, recurring and
   one-off, then its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. With
-  no open or blocked work, wake-up, duty or open pull request, Done starts unfolded, and unfolds when that comes true
-  while the page is open; it never folds on its own. A duty row shows its cadence, then "off" when disabled or
+  no open or blocked work, wake-up, switched-on duty or open pull request, Done starts unfolded, and unfolds when that
+  comes true while the page is open; it never folds on its own, and once the user picked Show or Hide it stays that
+  way while the page is open. A duty row shows its cadence, then "off" when disabled or
   "next <when>" for an enabled recurring scheduled duty. A one-off
   has an alarm icon instead of the repeat one, reads just its date and time, and leaves once it fires. A script
   duty reads "Checks every N min". A duty whose cadence or schedule this app doesn't know has a calendar icon and

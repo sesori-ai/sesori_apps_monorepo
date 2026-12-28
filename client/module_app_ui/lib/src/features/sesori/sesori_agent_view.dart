@@ -466,8 +466,13 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             doneItems: doneItems,
             isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
             // With nothing going on, what the agent finished is what the page is about.
+            // A switched-off duty is listed, but not going on.
             startsUnfolded:
-                open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
+                open.isEmpty &&
+                blocked.isEmpty &&
+                wakeUps.isEmpty &&
+                recurring.every((duty) => !duty.enabled) &&
+                openPullRequests.isEmpty,
           ),
         // Last, since the worktrees load after the page shows: nothing above
         // them moves when they arrive.

@@ -75,7 +75,8 @@ class const SesoriActiveWorkSections({
 
 /// A work list's Done section, folded until the user unfolds it or it
 /// [startsUnfolded]. It also unfolds when [startsUnfolded] turns true on an
-/// open page, but never folds on its own.
+/// open page, but never folds on its own, and the user's own choice wins while
+/// the page is open.
 class const SesoriDoneWorkSection({
   super.key,
   required final List<SesoriWorkItem> doneItems,
@@ -87,12 +88,14 @@ class const SesoriDoneWorkSection({
 }
 
 class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
-  late bool _showsDone = widget.startsUnfolded;
+  /// Whether the user picked Show or Hide on this page; `null` until they do.
+  bool? _userShowsDone;
+  late bool _hasUnfolded = widget.startsUnfolded;
 
   @override
   void didUpdateWidget(SesoriDoneWorkSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.startsUnfolded && !oldWidget.startsUnfolded) _showsDone = true;
+    if (widget.startsUnfolded) _hasUnfolded = true;
   }
 
   @override
@@ -100,6 +103,7 @@ class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
     final loc = context.loc;
     final prego = context.prego;
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final showsDone = _userShowsDone ?? _hasUnfolded;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -107,15 +111,15 @@ class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
           heading: loc.sesoriWorkDone(widget.doneItems.length),
           isFirst: widget.isFirst,
           action: (
-            label: _showsDone ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
-            onTap: () => setState(() => _showsDone = !_showsDone),
+            label: showsDone ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
+            onTap: () => setState(() => _userShowsDone = !showsDone),
           ),
           accent: null,
         ),
         PregoAnimatedSize(
           duration: const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
-          child: _showsDone
+          child: showsDone
               ? PregoGroupedRows(
                   children: [
                     for (final item in widget.doneItems)
