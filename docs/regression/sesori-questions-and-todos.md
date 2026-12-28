@@ -262,6 +262,10 @@ provided" instead of the fields. The key field, on phone and desktop:
 - `update_question_page` or `update_todo` on an item With Sesori, after Submit, Reject, Done or Refine, gives it back:
   it waits again, marked Updated and unread, without the old answers or outcome, and its work item is completed in the
   same transaction. A page gets a new revision, so answers to the round before are refused as changed.
+- It is refused, changing nothing, until the outcome was told: Sesori read its notice, and the agent the answer was sent
+  to read its message (an agent that left, moved or retired no longer counts). So an update written before the user
+  acted never deletes what they sent. The refusal says who has not been told, where to read the answer, and to change
+  the item after that. A paused agent is told only once it is resumed, so giving back waits until then.
 - That sends the user's phone one notification, under the same priority setting as a new item. An update to an item that
   already waits sends none.
 - Sesori may do this for every item of its profile. An agent may only for one filed for it, and only while it is With

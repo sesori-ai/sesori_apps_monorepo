@@ -381,8 +381,26 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// The owner of the To-do [id] settled it with [result], what was done about
   /// the user's answer, which makes it the newest settled one; one only sent
   /// back to refine is withdrawn. Does nothing when it is not handed over.
-  Future<void> settleHandedOver({required String id, required String result}) =>
-      _dao.settleHandedOver(id: id, result: result, settledAt: _clock.now().millisecondsSinceEpoch);
+  Future<void> settleHandedOver({required String id, required String result}) => _dao.transaction(() async {
+    final row = await _dao.getTodo(id: id);
+    if (row == null) return;
+    final now = _clock.now().millisecondsSinceEpoch;
+    final (status, withdrawReason, notifiedAt) = switch (row.status) {
+      // Its owner withdrew it, so nobody is told.
+      SesoriTodoStatus.open => (SesoriTodoStatus.withdrawn, result, now),
+      SesoriTodoStatus.done ||
+      SesoriTodoStatus.cantDo ||
+      SesoriTodoStatus.withdrawn => (row.status, row.withdrawReason, row.notifiedAt),
+    };
+    await _dao.settleHandedOver(
+      id: id,
+      status: status,
+      withdrawReason: withdrawReason,
+      notifiedAt: notifiedAt,
+      result: result,
+      settledAt: now,
+    );
+  });
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(

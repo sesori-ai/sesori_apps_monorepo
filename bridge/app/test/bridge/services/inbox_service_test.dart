@@ -2288,6 +2288,10 @@ void main() {
           "the user sent it back to refine: “Where / is the console?” (refine with update_todo, question_revision 2)",
         ),
       );
+      // Not before the agent it was sent to had it.
+      final early = await update({"title": "Early", "question_revision": 2});
+      expect(early.text, allOf(contains("“SEO” has not been told yet"), contains("get_work_item")));
+      await messages.markSent(messages: relayed);
       // While a question is open, an update must name it: one naming none, or
       // the replaced first question, changes nothing.
       for (final named in [
@@ -2348,6 +2352,9 @@ void main() {
       expect(
         (await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent)).last.text,
         contains("question_revision 3"),
+      );
+      await messages.markSent(
+        messages: await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent),
       );
 
       // A reply Sesori wrote for the answered question leaves the new one open.
@@ -3259,6 +3266,9 @@ void main() {
     const seoCaller = SesoriToolCaller(sessionId: "seo");
     const asked = "Which\naccount?";
 
+    // Past its opening notice, so messages reach the agent.
+    setUp(() => agents.markOpeningNoticeSent(agentId: seo.id, sessionId: "seo"));
+
     Future<String> sign({
       String? forAgentId,
       SesoriInboxPriority priority = SesoriInboxPriority.high,
@@ -3278,6 +3288,7 @@ void main() {
     Future<String> refined({String? forAgentId}) async {
       final id = await sign(forAgentId: forAgentId);
       expect(await service.askTodo(todoId: id, question: asked), const TodoSettleResult.accepted());
+      await pumpEventQueue();
       return id;
     }
 
@@ -3321,6 +3332,7 @@ void main() {
         answers: [_answer(questionId: "q1")],
         note: "Hurry",
       );
+      await pumpEventQueue();
       return id;
     }
 
@@ -3431,14 +3443,15 @@ void main() {
       final id = await sign(forAgentId: seo.id);
       for (final TodoOutcome outcome in const [TodoOutcomeDone(note: "Signed"), TodoOutcomeCantDo(note: "No pen")]) {
         await service.settleTodo(todoId: id, outcome: outcome);
+        await pumpEventQueue();
         final itemId = await workItemOf(inboxItemId: id);
         await update(caller: _orchestrator, id: id);
         final back = await todo(id: id);
         expect([back.state, back.handedOverAt, back.result], [isA<TodoOpen>(), null, null]);
         // Sesori changed it, so the agent hears its item is gone.
         expect((await itemOf(sessionId: "seo", itemId: itemId)).isCompleted, isTrue);
-        final changes = await WorkListRepository(dao: SesoriToolRecordDao(database: db)).changesOf(sessionId: "seo");
-        expect(changes.map((change) => change.text), contains(contains("gave it back")));
+        await pumpEventQueue();
+        expect(notices.sent.lastWhere((sent) => sent.sessionId == "seo").notice.guidance, contains(itemId));
       }
       await service.settleTodo(todoId: id, outcome: const TodoOutcomeDone(note: null));
       expect(await workItemOf(inboxItemId: id), isNotEmpty);
@@ -3468,8 +3481,96 @@ void main() {
         const PageSubmitChanged(),
       );
       await service.rejectPage(pageId: id, note: "Not now");
+      await pumpEventQueue();
       await updatePage(caller: _orchestrator, id: id);
       expect((await pages.find(id: id))?.state, isA<QuestionPagePending>());
+    });
+
+    for (final kind in ["page", "done To-do", "refined To-do"]) {
+      for (final caller in [_orchestrator, seoCaller]) {
+        for (final sesoriFirst in [true, false]) {
+          final (first, second) = sesoriFirst ? ("Sesori", "its agent") : ("its agent", "Sesori");
+          test("a $kind goes back by ${caller.sessionId} only once $first, then $second, was told", () async {
+            final id = kind == "page"
+                ? await filePage(
+                    questions: [_question(id: "q1", isRequired: true)],
+                    forAgentId: seo.id,
+                  )
+                : await sign(forAgentId: seo.id);
+            await pumpEventQueue();
+            notices.sent.clear();
+
+            Future<void> act() => switch (kind) {
+              "page" => service.submitPage(
+                pageId: id,
+                revision: 0,
+                answers: [_answer(questionId: "q1")],
+                note: "Hurry",
+              ),
+              "done To-do" => service.settleTodo(
+                todoId: id,
+                outcome: const TodoOutcomeDone(note: "Hurry"),
+              ),
+              _ => service.askTodo(todoId: id, question: "Hurry"),
+            };
+            Future<Object> change() => kind == "page"
+                ? updatePage(caller: caller, id: id)
+                : update(caller: caller, id: id, questionRevision: kind == "refined To-do" ? 1 : null);
+            Future<Object?> stored() => kind == "page"
+                ? SesoriQuestionPageDao(database: db).getPage(id: id)
+                : SesoriTodoDao(database: db).getTodo(id: id);
+            Future<void> refusedFor(String name) async {
+              final before = await stored();
+              await expectLater(
+                change(),
+                throwsA(isA<InboxOutcomeNotToldException>().having((refusal) => refusal.name, "name", name)),
+              );
+              expect(await stored(), before);
+              expect(await work.openInboxItems(), contains(id));
+            }
+
+            // The agent is told first, then Sesori, each once its turn ends.
+            final turnEnds = Completer<void>();
+            final toAgent = Completer<PluginSesoriPromptReach>();
+            final toSesori = Completer<PluginSesoriPromptReach>();
+            notices
+              ..turnEnds = turnEnds.future
+              ..reaches.addAll([toAgent.future, toSesori.future]);
+            await act();
+            await pumpEventQueue();
+            await refusedFor(caller == seoCaller ? "SEO" : "Sesori");
+
+            notices.turnEnds = null;
+            turnEnds.complete();
+            await pumpEventQueue();
+            expect([for (final sent in notices.sent) sent.sessionId], ["seo", "orchestrator-a"]);
+            expect(notices.sent.last.notice.guidance, contains("Hurry"));
+            (sesoriFirst ? toSesori : toAgent).complete(PluginSesoriPromptReach.read);
+            await pumpEventQueue();
+            await refusedFor(sesoriFirst ? "SEO" : "Sesori");
+
+            (sesoriFirst ? toAgent : toSesori).complete(PluginSesoriPromptReach.read);
+            await pumpEventQueue();
+            await change();
+            expect(await work.openInboxItems(), isEmpty);
+
+            // What the user does next is told anew.
+            notices.sent.clear();
+            await (kind == "page" ? service.rejectPage(pageId: id, note: "Hurry") : act());
+            await pumpEventQueue();
+            expect(notices.sent.map((sent) => sent.sessionId), containsAll(["seo", "orchestrator-a"]));
+          });
+        }
+      }
+    }
+
+    test("an agent that left before it was told holds nothing back", () async {
+      // It heard that the page was filed for it, never the answer.
+      notices.reaches.addAll([Future.value(PluginSesoriPromptReach.read), Completer<PluginSesoriPromptReach>().future]);
+      final id = await answered(forAgentId: seo.id);
+      await expectLater(updatePage(caller: _orchestrator, id: id), throwsA(isA<InboxOutcomeNotToldException>()));
+      await agents.retire(agentId: seo.id);
+      expect(await updatePage(caller: _orchestrator, id: id), isA<InboxPageWritten>());
     });
 
     test("an agent changes only what is filed for it and With Sesori", () async {
@@ -3544,6 +3645,7 @@ void main() {
       final done = await refined(forAgentId: seo.id);
       final refining = await workItemOf(inboxItemId: done);
       await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
+      await pumpEventQueue();
       expect((await itemOf(sessionId: "seo", itemId: refining)).isCompleted, isTrue);
       expect(await workItemOf(inboxItemId: done), isNot(refining));
       // Doing it overtook the question, so a change need not name it, and leaves none open.

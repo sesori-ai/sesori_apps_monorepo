@@ -117,6 +117,14 @@ class const InboxRefusedException({required final InboxRefusal reason}) implemen
   String toString() => "InboxRefusedException: ${reason.name}";
 }
 
+/// The user's outcome on a page or To-do has not reached [name] yet, so
+/// giving the item back now would delete what the user sent unseen.
+class const InboxOutcomeNotToldException({required final String name, required final bool isCaller})
+    implements Exception {
+  @override
+  String toString() => "InboxOutcomeNotToldException";
+}
+
 /// What filing or extending a question page did.
 sealed class const InboxPageWriteResult();
 
@@ -475,6 +483,17 @@ class InboxService({
     try {
       (replacement, toTell) = await _agents.transaction(
         action: () async {
+          final current = await _pages.find(id: pageId);
+          if (current != null && current.handedOverAt != null) {
+            final untold = await _pages.unnotified(profileId: current.profileId);
+            await _requireTold(
+              editor: editor,
+              id: pageId,
+              profileId: current.profileId,
+              forAgentId: current.forAgentId,
+              sesoriTold: untold.every((page) => page.page.id != pageId),
+            );
+          }
           final replacement = await _pages.replace(
             id: pageId,
             title: draft.title,
@@ -813,6 +832,20 @@ class InboxService({
     }
     final (result, toTell) = await _agents.transaction(
       action: () async {
+        final current = await _todos.find(id: todoId);
+        if (current != null && current.handedOverAt != null) {
+          final untold = [
+            ...await _todos.unnotified(profileId: current.profileId),
+            ...await _todos.unnotifiedQuestions(profileId: current.profileId),
+          ];
+          await _requireTold(
+            editor: editor,
+            id: todoId,
+            profileId: current.profileId,
+            forAgentId: current.forAgentId,
+            sesoriTold: untold.every((todo) => todo.id != todoId),
+          );
+        }
         final result = await _todos.update(
           id: todoId,
           title: title,
@@ -1601,8 +1634,9 @@ class InboxService({
   }) async {
     if ((forAgentId, text) case (final agentId?, final text?)) {
       try {
-        if (await _messages.relayToAgent(profileId: profileId, agentId: agentId, text: text)) {
-          await _relays.markRelayed(id: id);
+        final messageId = await _messages.relayToAgent(profileId: profileId, agentId: agentId, text: text);
+        if (messageId != null) {
+          await _relays.markRelayed(id: id, messageId: messageId);
           Log.i("Sent the answer on $id to agent $agentId");
         } else {
           Log.i("Agent $agentId left; Sesori relays $id");
@@ -1624,7 +1658,7 @@ class InboxService({
   }) async {
     if (forAgentId == null) return;
     try {
-      if (await _messages.relayToAgent(profileId: profileId, agentId: forAgentId, text: text)) {
+      if (await _messages.relayToAgent(profileId: profileId, agentId: forAgentId, text: text) != null) {
         Log.i("Told agent $forAgentId that $id was filed for it");
       }
     } on Object catch (error, stackTrace) {
@@ -1730,6 +1764,31 @@ class InboxService({
         profileId == editor.profileId && forAgentId == editor.id && handedOver ? null : InboxRefusal.notHandedToAgent,
     };
     if (refusal != null) throw InboxRefusedException(reason: refusal);
+  }
+
+  /// Refuses giving the handed-over item [id] back until the user's outcome
+  /// was told, so none is deleted unseen: to Sesori ([sesoriTold]), and to the
+  /// agent [forAgentId] when it was sent to that agent, unless the agent left
+  /// since. Runs in the transaction that gives the item back.
+  Future<void> _requireTold({
+    required SesoriAgent editor,
+    required String id,
+    required String profileId,
+    required String? forAgentId,
+    required bool sesoriTold,
+  }) async {
+    final messageId = await _relays.messageIdOf(id: id);
+    final members = await _agents.membersOfProfile(profileId: profileId);
+    final agent = members.where((member) => member.id == forAgentId).firstOrNull;
+    final untold = [
+      if (!sesoriTold)
+        InboxOutcomeNotToldException(name: "Sesori", isCaller: editor.role == SesoriAgentRole.orchestrator),
+      if ((agent, messageId) case (final agent?, final messageId?) when await _messages.isWaiting(messageId: messageId))
+        InboxOutcomeNotToldException(name: agent.name, isCaller: agent.id == editor.id),
+    ];
+    // What the caller itself has not heard comes first.
+    final refusal = untold.where((refusal) => refusal.isCaller).firstOrNull ?? untold.firstOrNull;
+    if (refusal != null) throw refusal;
   }
 
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {

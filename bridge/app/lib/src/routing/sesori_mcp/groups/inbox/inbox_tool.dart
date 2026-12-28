@@ -109,7 +109,8 @@ enum InboxTool({
         "when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft "
         "answer to it, and give a question whose meaning changed a new id. It also changes a page the user answered "
         "or rejected, until its work item is completed: that gives the page back to the user, marked updated, and "
-        "completes the work item. Then list only what is still to ask, under new ids, since the answers they gave "
+        "completes the work item. That is refused until Sesori, and the agent it is for, were told what the user did. "
+        "Then list only what is still to ask, under new ids, since the answers they gave "
         "are gone from it. Refused otherwise once the page is answered, rejected or withdrawn. Same sections, "
         "limits and writing as file_question_page. Find ids with list_question_pages. An agent changes only a page "
         "filed for it, and only to give it back like this; $_wordingRule",
@@ -205,7 +206,8 @@ enum InboxTool({
         "open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is "
         "refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier "
         "version is kept. Changing a To-do the user sent back, did or rejected, until its work item is completed, "
-        "gives it back to the user and completes the work item. Refused otherwise once the To-do is done, rejected "
+        "gives it back to the user and completes the work item. That is refused until Sesori, and the agent it is for, "
+        "were told what the user did. Refused otherwise once the To-do is done, rejected "
         "or withdrawn. Find ids with list_todos. An agent changes only a To-do filed for it, and only to give it "
         "back like this; $_wordingRule",
     inputSchema: {

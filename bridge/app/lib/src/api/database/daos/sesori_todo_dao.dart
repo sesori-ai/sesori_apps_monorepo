@@ -386,28 +386,26 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     await statement.write(SesoriTodosTableCompanion(handedOverAt: Value(handedOverAt)));
   }
 
-  /// Stores [result] on the To-do [id] while it is handed over, which ends
-  /// that, and moves it to the newest of the settled ones, at [settledAt]. One
-  /// the user only sent back to refine is withdrawn for [result].
-  Future<void> settleHandedOver({required String id, required String result, required int settledAt}) =>
-      transaction(() async {
-        await (update(sesoriTodosTable)..where(
-              (row) => row.id.equals(id) & row.handedOverAt.isNotNull() & row.status.equalsValue(SesoriTodoStatus.open),
-            ))
-            .write(
-              SesoriTodosTableCompanion(
-                status: const Value(SesoriTodoStatus.withdrawn),
-                withdrawReason: Value(result),
-                settledAt: Value(settledAt),
-                notifiedAt: Value(settledAt),
-              ),
-            );
-        await (update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull())).write(
-          SesoriTodosTableCompanion(
-            handedOverAt: const Value(null),
-            result: Value(result),
-            settledAt: Value(settledAt),
-          ),
-        );
-      });
+  /// Settles the To-do [id] with these values while it is handed over, which
+  /// ends that.
+  Future<void> settleHandedOver({
+    required String id,
+    required SesoriTodoStatus status,
+    required String? withdrawReason,
+    required int? notifiedAt,
+    required String result,
+    required int settledAt,
+  }) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
+    await statement.write(
+      SesoriTodosTableCompanion(
+        status: Value(status),
+        withdrawReason: Value(withdrawReason),
+        notifiedAt: Value(notifiedAt),
+        handedOverAt: const Value(null),
+        result: Value(result),
+        settledAt: Value(settledAt),
+      ),
+    );
+  }
 }

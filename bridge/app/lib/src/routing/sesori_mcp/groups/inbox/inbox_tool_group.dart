@@ -83,7 +83,20 @@ class InboxToolGroup({
       return await _call(tool: tool, caller: caller, arguments: arguments);
     } on InboxRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
+    } on InboxOutcomeNotToldException catch (error) {
+      return SesoriToolFailure(text: _notTold(error: error));
     }
+  }
+
+  static String _notTold({required InboxOutcomeNotToldException error}) {
+    const read =
+        "Nothing changed. Read what they sent with get_work_item, or list_question_pages with status all if you are "
+        "Sesori.";
+    return error.isCaller
+        ? "The user just acted on this, and you have not been told yet. $read The notice with it comes by itself: "
+              "change the item after that."
+        : "The user just acted on this, and “${error.name}” has not been told yet. $read “${error.name}” is told by "
+              "itself, after its running turn, or once it is resumed if it is paused: change the item after that.";
   }
 
   Future<SesoriToolResult> _call({
