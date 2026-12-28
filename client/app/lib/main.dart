@@ -465,6 +465,7 @@ class const _SesoriAppShell() extends StatelessWidget {
               create: (_) => SseToastCubit(
                 connectionService: getIt<ConnectionService>(),
                 routeSource: getIt<RouteSource>(),
+                chatService: getIt<SesoriChatService>(),
               ),
               child: SseToastListener(
                 navigatorKey: appRootNavigatorKey,

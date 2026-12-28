@@ -390,7 +390,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - Backend `tui.toast.show` SSE events render through the backend-neutral toast
   surface, presented with the design-system popup alert on the root navigator's
   overlay. Session-attributed events appear only while that session's detail
-  route is on top; unattributed events remain app-wide. Every accepted toast
+  route is on top, or while the home shows it as Sesori's chat; unattributed events remain app-wide. Every accepted toast
   is a new effect (equal repeated guidance included), toasts with no renderable
   text are dropped, and unknown variants degrade to info.
 - Listings order by display name case-insensitively with the identifier as tie-breaker,

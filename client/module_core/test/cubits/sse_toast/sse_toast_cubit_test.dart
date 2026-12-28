@@ -6,32 +6,39 @@ import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_e
 import "package:sesori_dart_core/src/cubits/sse_toast/sse_toast_cubit.dart";
 import "package:sesori_dart_core/src/cubits/sse_toast/sse_toast_state.dart";
 import "package:sesori_dart_core/src/routing/app_routes.dart";
+import "package:sesori_dart_core/src/services/sesori_chat_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
+import "../agents/sesori_agents_fixtures.dart";
 
 void main() {
   group("SseToastCubit", () {
     late MockConnectionService connectionService;
     late MockRouteSource routeSource;
+    late SesoriChatService chatService;
     late StreamController<SseEvent> events;
 
     setUp(() {
       connectionService = MockConnectionService();
       routeSource = MockRouteSource(initialRoute: AppRouteDef.sesori, currentLocation: "/sesori");
+      when(() => routeSource.isRouteCovered).thenReturn(false);
+      chatService = SesoriChatService(profileService: MockSesoriProfileService(), routeSource: routeSource);
       events = StreamController<SseEvent>.broadcast();
       when(() => connectionService.events).thenAnswer((_) => events.stream);
     });
 
     tearDown(() async {
       await events.close();
+      await chatService.dispose();
       await routeSource.dispose();
     });
 
     SseToastCubit buildCubit() => SseToastCubit(
       connectionService: connectionService,
       routeSource: routeSource,
+      chatService: chatService,
     );
 
     blocTest<SseToastCubit, SseToastState>(
@@ -128,6 +135,36 @@ void main() {
         events.add(SseEvent(data: toast));
         await Future<void>.delayed(Duration.zero);
         routeSource.currentLocation = "/sessions/project-1/session-1";
+        events.add(SseEvent(data: toast));
+      },
+      expect: () => const [
+        SseToastState.show(
+          sequence: 1,
+          title: "Pi",
+          message: "Extension finished",
+          variant: SseToastVariant.success,
+        ),
+      ],
+    );
+
+    blocTest<SseToastCubit, SseToastState>(
+      "shows a toast of Sesori's chat only while the home shows that chat",
+      build: buildCubit,
+      act: (cubit) async {
+        const toast = SesoriSseEvent.tuiToastShow(
+          sessionID: "session-1",
+          title: "Pi",
+          message: "Extension finished",
+          variant: "success",
+        );
+        final home = SesoriChatHome();
+        chatService.setInFront(home: home, sessionId: null);
+        events.add(SseEvent(data: toast));
+        await Future<void>.delayed(Duration.zero);
+        chatService.setInFront(home: home, sessionId: "session-2");
+        events.add(SseEvent(data: toast));
+        await Future<void>.delayed(Duration.zero);
+        chatService.setInFront(home: home, sessionId: "session-1");
         events.add(SseEvent(data: toast));
       },
       expect: () => const [
