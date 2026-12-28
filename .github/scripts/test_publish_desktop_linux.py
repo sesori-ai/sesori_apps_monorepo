@@ -295,7 +295,7 @@ class LinuxWorkflowTest(unittest.TestCase):
     def test_production_builds_and_publishes_stable_linux_after_the_approved_release(self):
         workflow = (WORKFLOWS / "submit-release.yml").read_text()
         build = workflow.split("  build-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
-        for expected in ("inputs.track == 'production' && inputs.platforms != 'bridge-only'", "needs: resolve",
+        for expected in ("inputs.track == 'production' && inputs.platforms != 'bridge-only'", "needs: [resolve, approve]",
                          "uses: ./.github/workflows/desktop-qualification.yml", "mode: linux-packaging",
                          "channel: stable", "source_sha: ${{ needs.resolve.outputs.commit_sha }}",
                          "build_number: ${{ needs.resolve.outputs.build_number }}", "secrets: inherit"):
