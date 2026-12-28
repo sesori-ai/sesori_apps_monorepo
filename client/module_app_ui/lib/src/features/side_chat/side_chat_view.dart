@@ -272,7 +272,7 @@ class _SideChatViewState() extends State<SideChatView> {
                     onSendWhileWaiting: _sayWaitForAnswer,
                   )
                 : Padding(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
                       PregoSpacing.xl,
                       PregoSpacing.md,
                       PregoSpacing.xl,
@@ -397,7 +397,12 @@ class _SideChatViewState() extends State<SideChatView> {
             physics: const ScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.xs, PregoSpacing.xl, PregoSpacing.xl),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  PregoSpacing.xl,
+                  PregoSpacing.xs,
+                  PregoSpacing.xl,
+                  PregoSpacing.xl,
+                ),
                 sliver: SliverToBoxAdapter(
                   child: PregoSelectionOnlyInNestedAreas(
                     child: Column(
@@ -559,7 +564,7 @@ class const _Footnote() extends StatelessWidget {
   Widget build(BuildContext context) {
     final prego = context.prego;
     return Padding(
-      padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
       child: Text(
         context.loc.sideChatFootnote,
         style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
@@ -610,7 +615,7 @@ class _SideChatTurnState() extends State<_SideChatTurn> with SingleTickerProvide
       child: SlideTransition(
         position: Tween(begin: const Offset(0, 0.12), end: Offset.zero).animate(_curved),
         child: Padding(
-          padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+          padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -692,7 +697,7 @@ class const _Unanswered({
           spacing: PregoSpacing.sm,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsetsDirectional.only(top: 2),
               child: Icon(TablerRegular.alert_circle, size: PregoIconSize.md, color: prego.colors.fgWarningPrimary),
             ),
             Expanded(
@@ -728,7 +733,7 @@ class const _Answer({super.key, required final SideChatExchange exchange}) exten
         PregoReadableSelectionArea(child: TextPartWidget(text: exchange.answer)),
         if (notice != null)
           Padding(
-            padding: const EdgeInsets.only(top: PregoSpacing.xs),
+            padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
             child: Text(notice, style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary)),
           ),
         // The answer's actions. Sending an answer to the main session will
@@ -844,7 +849,7 @@ class const _SideChatInput({
     final prego = context.prego;
     final loc = context.loc;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.xl, PregoSpacing.md),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.xl, PregoSpacing.md),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: prego.colors.bgSurface1,

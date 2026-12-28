@@ -145,7 +145,12 @@ class const SesoriFirstRunView({
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: maxWidth),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              PregoSpacing.xl,
+              PregoSpacing.x5l,
+              PregoSpacing.xl,
+              PregoSpacing.x3l,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               // It reads in order, as the opening does: the ring, the greeting,
@@ -213,7 +218,7 @@ class const SesoriFirstRunView({
                         child: failed == null
                             ? const SizedBox(width: double.infinity)
                             : Padding(
-                                padding: const EdgeInsets.only(top: PregoSpacing.lg),
+                                padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
                                 child: Text(
                                   loc.sesoriFirstRunFailed(failed),
                                   key: const Key("sesori-first-run-failed"),
@@ -370,7 +375,7 @@ class const _StatusLine({required final Color dot, required final String text}) 
       children: [
         Padding(
           // Centred on the first line.
-          padding: EdgeInsets.only(top: ((style.fontSize ?? 14) * (style.height ?? 1.4) - 7) / 2),
+          padding: EdgeInsetsDirectional.only(top: ((style.fontSize ?? 14) * (style.height ?? 1.4) - 7) / 2),
           child: DecoratedBox(
             decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
             child: const SizedBox.square(dimension: 7),
@@ -899,7 +904,7 @@ class const _OtherTools({
             title: loc.sesoriFirstRunOtherTitle,
             alignment: PregoSheetTitleAlignment.start,
             builder: (sheetContext) => Padding(
-              padding: const EdgeInsets.only(bottom: PregoSpacing.xl),
+              padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
               child: _OtherToolsBody(
                 harnesses: harnesses,
                 computer: computer,
@@ -923,7 +928,12 @@ class const _OtherTools({
         contentBuilder: (menuContext, close) {
           final prego = menuContext.prego;
           return Padding(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.md),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              PregoSpacing.xl,
+              PregoSpacing.xl,
+              PregoSpacing.lg,
+              PregoSpacing.md,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1129,7 +1139,7 @@ class const SesoriHarnessPicker({
           child: failedHarness == null
               ? const SizedBox(width: double.infinity)
               : Padding(
-                  padding: const EdgeInsets.only(top: PregoSpacing.md),
+                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                   child: Text(
                     loc.sesoriFirstRunFailed(failedHarness.name),
                     style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),

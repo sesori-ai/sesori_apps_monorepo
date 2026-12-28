@@ -79,7 +79,7 @@ class const _SesoriWorkPage() extends StatelessWidget {
         final SesoriWorkLoaded loaded => [
           SesoriSliverFadeIn(
             sliver: SliverPadding(
-              padding: EdgeInsets.fromLTRB(
+              padding: EdgeInsetsDirectional.fromSTEB(
                 PregoSpacing.xl,
                 PregoSpacing.lg,
                 PregoSpacing.xl,

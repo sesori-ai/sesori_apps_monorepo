@@ -263,7 +263,7 @@ class _AgentPageState() extends State<_AgentPage> {
         ],
         final AgentDetailLoaded page => [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+            padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -285,7 +285,7 @@ class _AgentPageState() extends State<_AgentPage> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+            padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(
               child: GlassSegmentedControl(
                 segments: [
@@ -301,7 +301,7 @@ class _AgentPageState() extends State<_AgentPage> {
           SesoriSliverFadeIn(
             key: ValueKey(_tab),
             sliver: SliverPadding(
-              padding: EdgeInsets.fromLTRB(
+              padding: EdgeInsetsDirectional.fromSTEB(
                 PregoSpacing.xl,
                 PregoSpacing.lg,
                 PregoSpacing.xl,

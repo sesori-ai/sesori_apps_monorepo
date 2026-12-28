@@ -67,7 +67,12 @@ class _DesktopFileAccessSetupViewState() extends State<DesktopFileAccessSetupVie
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: SesoriFirstRunView.maxWidth),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.x5l, PregoSpacing.xl, PregoSpacing.x3l),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              PregoSpacing.xl,
+              PregoSpacing.x5l,
+              PregoSpacing.xl,
+              PregoSpacing.x3l,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

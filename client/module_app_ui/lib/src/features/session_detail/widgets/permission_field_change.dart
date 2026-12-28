@@ -62,7 +62,7 @@ class const _FieldChangeRow({required final String label, required final String 
     final prego = context.prego;
     final valueStyle = prego.textTheme.code.copyWith(color: prego.colors.textPrimary);
     return Container(
-      padding: EdgeInsets.only(bottom: prego.spacing.sm),
+      padding: EdgeInsetsDirectional.only(bottom: prego.spacing.sm),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: prego.colors.borderSecondary)),
       ),

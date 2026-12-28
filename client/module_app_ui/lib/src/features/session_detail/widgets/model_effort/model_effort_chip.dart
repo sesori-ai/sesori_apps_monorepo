@@ -45,7 +45,7 @@ class const ModelEffortChip({
       child: DecoratedBox(
         decoration: pregoComposerSurfaceDecoration(prego: prego, style: surfaceStyle, borderRadius: borderRadius),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(13, 1, 13, 1),
+          padding: const EdgeInsetsDirectional.fromSTEB(13, 1, 13, 1),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -101,7 +101,7 @@ class const _SideChat({required final ScrollController scrollController}) extend
             padding: const EdgeInsets.all(16),
             itemCount: 16,
             itemBuilder: (context, index) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsetsDirectional.only(bottom: 12),
               child: Text(
                 index.isEven
                     ? "Question ${index ~/ 2 + 1}: what does this step change?"
@@ -114,7 +114,7 @@ class const _SideChat({required final ScrollController scrollController}) extend
           ),
         ),
         const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
           child: material.TextField(
             decoration: material.InputDecoration(hintText: "Ask a side question", isDense: true),
           ),

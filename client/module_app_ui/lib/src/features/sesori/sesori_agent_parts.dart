@@ -181,7 +181,7 @@ class const SesoriDutySubtitle({super.key, required final String text, required 
         Text(text),
         if (duty.projects.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: PregoSpacing.xs),
+            padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
             child: Wrap(
               spacing: PregoSpacing.xs,
               runSpacing: PregoSpacing.xs,

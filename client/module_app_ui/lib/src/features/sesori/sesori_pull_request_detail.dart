@@ -187,7 +187,7 @@ class const _SesoriPullRequestDetail({
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.lg),
+          padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.lg),
           // A status change grows or folds the reasons rather than snapping.
           // Its words can be selected and copied.
           child: PregoReadableSelectionArea(
@@ -204,7 +204,7 @@ class const _SesoriPullRequestDetail({
                     spacing: PregoSpacing.sm,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsetsDirectional.only(top: 2),
                         child: Icon(look.glyph, size: 20, color: look.color),
                       ),
                       Expanded(
@@ -230,7 +230,7 @@ class const _SesoriPullRequestDetail({
                       spacing: PregoSpacing.md,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(top: 1),
+                          padding: const EdgeInsetsDirectional.only(top: 1),
                           child: Icon(reason.icon, size: 18, color: colors.textSecondary),
                         ),
                         Expanded(

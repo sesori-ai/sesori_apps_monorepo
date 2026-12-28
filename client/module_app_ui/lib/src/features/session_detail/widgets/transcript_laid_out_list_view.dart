@@ -99,7 +99,7 @@ class const _BottomInsetPadding({
   Widget build(BuildContext context) => _RowsStillPadding(
     detached: detached,
     onCarriedToNewestEnd: onCarriedToNewestEnd,
-    padding: EdgeInsets.only(bottom: TranscriptBottomInset.of(context)),
+    padding: EdgeInsetsDirectional.only(bottom: TranscriptBottomInset.of(context)),
     sliver: sliver,
   );
 }

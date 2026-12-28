@@ -123,7 +123,7 @@ class const McpSignInView({
       ),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
       child: PregoAnimatedSize(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,

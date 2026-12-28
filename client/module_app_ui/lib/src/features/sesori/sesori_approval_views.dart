@@ -8,7 +8,7 @@ class const _ApprovalsHeading({required final int count}) extends StatelessWidge
     final prego = context.prego;
     final style = prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary);
     return Padding(
-      padding: const EdgeInsets.only(bottom: PregoSpacing.md),
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.md),
       child: Row(
         key: const Key("sesori-approvals-heading"),
         children: [
@@ -304,7 +304,7 @@ class const _ApprovalDetail({
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final from = _approvalFrom(todo: todo, approval: approval);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -509,7 +509,7 @@ class const _InfoLine({required final String text}) extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1),
+          padding: const EdgeInsetsDirectional.only(top: 1),
           child: Icon(TablerRegular.info_circle, size: PregoIconSize.sm, color: prego.colors.fgTertiary),
         ),
         const SizedBox(width: PregoSpacing.sm),

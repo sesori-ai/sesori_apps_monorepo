@@ -325,7 +325,7 @@ class const SesoriHomeView({
                               position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
                               // A page leaving for the chat keeps the inset the banner gave it, so it stays put.
                               child: Padding(
-                                padding: EdgeInsets.only(top: bannerAbove ? 0 : statusBarInset),
+                                padding: EdgeInsetsDirectional.only(top: bannerAbove ? 0 : statusBarInset),
                                 child: child,
                               ),
                             ),

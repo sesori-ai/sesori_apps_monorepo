@@ -34,7 +34,7 @@ class const EditMessageBanner({
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsetsDirectional.only(top: 2),
                   child: Icon(TablerRegular.pencil, size: 16, color: prego.colors.fgBrandPrimary),
                 ),
                 const SizedBox(width: PregoSpacing.md),

@@ -248,7 +248,7 @@ class const _EditorFields({
           alignment: Alignment.topCenter,
           child: switch (state.send) {
             IssueReportFailed(:final failure) => Padding(
-              padding: const EdgeInsets.only(top: PregoSpacing.md),
+              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
               child: Text(
                 switch (failure) {
                   IssueReportSendFailure.rateLimited => loc.issueReportFailedRateLimited,

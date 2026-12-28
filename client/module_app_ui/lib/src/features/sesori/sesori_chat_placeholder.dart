@@ -113,7 +113,7 @@ class const _Rows() extends StatelessWidget {
       child: FractionallySizedBox(widthFactor: width, child: const PregoSkeletonBar(height: 36)),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.x2l),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.x2l),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

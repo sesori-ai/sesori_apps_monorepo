@@ -123,7 +123,7 @@ class const AgentMessageSheetBody({
     final reply = this.reply;
     final metaStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary);
     return Padding(
-      padding: EdgeInsets.only(bottom: prego.spacing.xl),
+      padding: EdgeInsetsDirectional.only(bottom: prego.spacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: prego.spacing.md,

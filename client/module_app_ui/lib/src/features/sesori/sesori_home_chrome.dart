@@ -58,7 +58,12 @@ class const SesoriHomeHeader({
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.lg, PregoSpacing.sm),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          PregoSpacing.xl,
+          PregoSpacing.sm,
+          PregoSpacing.lg,
+          PregoSpacing.sm,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -72,7 +72,7 @@ MarkdownStyleSheet buildSessionMarkdownStyleSheet({
     fontWeight: prego.textTheme.textSm.bold.fontWeight,
   );
   // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
-  final headingPadding = prego.isDesktopScale ? const EdgeInsets.only(top: PregoSpacing.lg) : null;
+  final headingPadding = prego.isDesktopScale ? EdgeInsets.zero.copyWith(top: PregoSpacing.lg) : null;
   return _withTablesAndRules(
     prego: prego,
     sheet: MarkdownStyleSheet(

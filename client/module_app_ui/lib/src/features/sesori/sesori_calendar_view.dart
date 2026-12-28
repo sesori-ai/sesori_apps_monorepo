@@ -78,7 +78,7 @@ class const _CalendarPage() extends StatelessWidget {
           SesoriSliverFadeIn(
             key: ValueKey(state.owner),
             sliver: SliverPadding(
-              padding: EdgeInsets.fromLTRB(
+              padding: EdgeInsetsDirectional.fromSTEB(
                 PregoSpacing.xl,
                 0,
                 PregoSpacing.xl,
@@ -108,7 +108,7 @@ class const _OwnerChips({required final CalendarLoaded loaded, required final Ca
     );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
       child: Row(
         spacing: PregoSpacing.md,
         children: [
