@@ -1524,8 +1524,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return FollowDetachScrollable(
       tracker: _follow,
       // Held at the latest edge, the list offers the jump only once a selection
-      // keeps something new out of view.
-      detachedOverlayBuilder: _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
+      // keeps something new out of view. An edit leaves little of the chat on a
+      // phone, where the jump would cover the message being edited.
+      detachedOverlayBuilder:
+          widget.editingMessageId != null || _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
           ? null
           : (ctx) => Builder(
               builder: (context) {
