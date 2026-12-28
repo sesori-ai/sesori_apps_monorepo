@@ -11,8 +11,8 @@ import "prego_press_menu_action.dart";
 /// stylus, with a light haptic and the item held sharp in [spotlight]; a
 /// secondary click opens it from a mouse or trackpad, at the pointer under a
 /// [PregoInteractionMode.pointer] scope. The menu is a flat [PregoAnchorMenu],
-/// which owns how each mode draws it. A [PregoPressMenuAction] under the press
-/// comes first in it.
+/// which owns how each mode draws it. The [PregoPressMenuActions] under the
+/// press come first in it.
 ///
 /// Both gestures win over anything inside the item that answers the same
 /// press, such as a [SelectionArea]'s word selection, at any depth. The
@@ -73,16 +73,18 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
   /// Opens the menu for a press at [pressedAt], null when assistive technology
   /// opens it for the whole item.
   void _open({required VoidCallback openMenu, required Offset? pressedAt, required bool byLongPress}) {
-    final pressed = pressedAt == null ? null : PregoPressMenuAction.at(context: context, globalPosition: pressedAt);
+    final pressed = pressedAt == null
+        ? const <PregoPressMenuAction>[]
+        : PregoPressMenuActions.at(context: context, globalPosition: pressedAt);
     _entries = [
-      if (pressed != null)
+      for (final action in pressed)
         PregoMenuItem(
-          leadingIcon: pressed.icon,
-          title: pressed.label,
+          leadingIcon: action.icon,
+          title: action.label,
           subtitle: null,
           isSelected: false,
           shortcutLabel: null,
-          onTap: pressed.onPressed,
+          onTap: action.onPressed,
         ),
       ...widget.entriesBuilder(byLongPress: byLongPress),
     ];

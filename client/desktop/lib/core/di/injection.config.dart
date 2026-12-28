@@ -36,6 +36,8 @@ import 'package:sesori_desktop/core/platform/desktop_file_clipboard.dart'
     as _i683;
 import 'package:sesori_desktop/core/platform/desktop_file_image_saver.dart'
     as _i524;
+import 'package:sesori_desktop/core/platform/desktop_file_revealer.dart'
+    as _i479;
 import 'package:sesori_desktop/core/platform/desktop_file_save_client.dart'
     as _i880;
 import 'package:sesori_desktop/core/platform/desktop_firebase_analytics.dart'
@@ -207,6 +209,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i824.DesktopPersistenceDirectory(
         directories: gh<_i316.DesktopApplicationSupportDirectory>(),
+      ),
+    );
+    gh.lazySingleton<_i479.DesktopFileRevealer>(
+      () => _i479.DesktopFileRevealer(
+        connectionService: gh<_i948.ConnectionService>(),
+        locality: gh<_i948.ActiveBridgeLocality>(),
       ),
     );
     gh.lazySingleton<_i948.VoiceCapture>(

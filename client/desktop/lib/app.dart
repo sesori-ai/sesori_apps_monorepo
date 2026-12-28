@@ -11,6 +11,7 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "core/di/injection.dart";
+import "core/platform/desktop_file_revealer.dart";
 import "core/routing/desktop_router.dart";
 import "core/widgets/desktop_escape_dismissal.dart";
 import "core/widgets/desktop_text_size_scope.dart";
@@ -206,13 +207,17 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
             child: MaterialUiCompatibilityBridge(
               // ignore: deprecated_member_use
               child: CupertinoUiCompatibilityBridge(
-                child: ImageActionsScope(
-                  imageSaver: getIt.get<ImageSaver>,
-                  imageClipboard: getIt.get<ImageClipboard>,
-                  imageSharer: getIt.get<ImageSharer>,
-                  // Linux has no share sheet.
-                  canShareImages: defaultTargetPlatform != TargetPlatform.linux,
-                  child: child ?? const SizedBox.shrink(),
+                child: FileRevealScope(
+                  canReveal: () => getIt<DesktopFileRevealer>().canReveal,
+                  reveal: ({required path}) => getIt<DesktopFileRevealer>().reveal(path: path),
+                  child: ImageActionsScope(
+                    imageSaver: getIt.get<ImageSaver>,
+                    imageClipboard: getIt.get<ImageClipboard>,
+                    imageSharer: getIt.get<ImageSharer>,
+                    // Linux has no share sheet.
+                    canShareImages: defaultTargetPlatform != TargetPlatform.linux,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),
