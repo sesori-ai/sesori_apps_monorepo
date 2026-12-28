@@ -193,6 +193,11 @@ class _FakeSystemProcessApi() implements SystemProcessApi {
   }
 
   @override
+  Future<SignalResult> sendInterruptSignal({required int pid}) {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<SignalResult> sendGracefulSignal({required int pid}) {
     throw UnimplementedError();
   }

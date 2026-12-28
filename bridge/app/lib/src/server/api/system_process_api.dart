@@ -29,6 +29,12 @@ class SystemProcessApi({
       ? _sendWindowsSignal(pid: pid, requestedSignal: .graceful, force: false, includeTree: true)
       : _sendSignal(pid: pid, requestedSignal: .graceful, deliveredSignal: .sigterm);
 
+  /// Like Ctrl-C in a terminal. Windows has no such signal for another process,
+  /// so it gets the graceful one.
+  Future<SignalResult> sendInterruptSignal({required int pid}) => _isWindows
+      ? sendGracefulSignal(pid: pid)
+      : _sendSignal(pid: pid, requestedSignal: .graceful, deliveredSignal: .sigint);
+
   Future<SignalResult> sendForceSignal({required int pid}) => _isWindows
       ? _sendWindowsSignal(pid: pid, requestedSignal: .force, force: true, includeTree: true)
       : _sendSignal(pid: pid, requestedSignal: .force, deliveredSignal: .sigkill);

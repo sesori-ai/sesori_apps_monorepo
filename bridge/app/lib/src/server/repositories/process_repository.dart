@@ -61,6 +61,10 @@ class ProcessRepository({
     return _api.sendGracefulSignal(pid: pid);
   }
 
+  Future<SignalResult> sendInterruptSignal({required int pid}) {
+    return _api.sendInterruptSignal(pid: pid);
+  }
+
   Future<SignalResult> sendForceSignal({required int pid}) {
     return _api.sendForceSignal(pid: pid);
   }

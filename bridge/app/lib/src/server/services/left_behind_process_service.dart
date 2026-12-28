@@ -181,8 +181,18 @@ class LeftBehindProcessService({
     Log.w("Ending pid ${record.pid} (${record.program}): the bridge that started it is gone");
     final commands = await _descendantsOf(record: record, process: process);
     final running = [
-      ...await _stop(processes: [process], gracefulWait: gracefulWait),
-      ...await _stop(processes: commands, gracefulWait: _commandExitWait),
+      // Claude Code saves the reply it is writing on an interrupt, but drops it
+      // on a graceful signal.
+      ...await _stop(
+        processes: [process],
+        askToEnd: _processRepository.sendInterruptSignal,
+        gracefulWait: gracefulWait,
+      ),
+      ...await _stop(
+        processes: commands,
+        askToEnd: _processRepository.sendGracefulSignal,
+        gracefulWait: _commandExitWait,
+      ),
     ];
     if (running.isEmpty) return true;
     Log.e("Pids ${running.map((member) => member.pid).join(", ")}, left by an earlier bridge, did not end");
@@ -194,10 +204,11 @@ class LeftBehindProcessService({
   /// reused pid is never hit.
   Future<List<ProcessIdentity>> _stop({
     required List<ProcessIdentity> processes,
+    required Future<SignalResult> Function({required int pid}) askToEnd,
     required Duration gracefulWait,
   }) async {
     for (final process in processes) {
-      if (await _isRunning(process: process)) await _processRepository.sendGracefulSignal(pid: process.pid);
+      if (await _isRunning(process: process)) await askToEnd(pid: process.pid);
     }
     final running = await _awaitExit(processes: processes, wait: gracefulWait);
     for (final process in running) {

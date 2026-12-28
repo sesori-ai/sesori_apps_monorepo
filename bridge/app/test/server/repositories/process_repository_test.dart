@@ -133,6 +133,11 @@ class _FakeSystemProcessApi() implements SystemProcessApi {
   }
 
   @override
+  Future<SignalResult> sendInterruptSignal({required int pid}) {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<SignalResult> sendGracefulSignal({required int pid}) async {
     signalRequests.add("graceful:$pid");
     return gracefulResult ?? fail("no graceful signal result configured");

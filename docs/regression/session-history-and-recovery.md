@@ -660,7 +660,17 @@ reconnect or restart.
   messages and their parts from the plugins until the shutdown's interrupts end;
   nothing else those turns end with, error rows included, reaches the stopping
   bridge. A chat opened mid-reply keeps the text too, above the stopped row.
-  After `kill -9` the text streamed since the last stored part can be missing.
+- After `kill -9` or a crash of the bridge, the unfinished reply shows as far as
+  the harness itself saved it, once and above the cut-off line. A harness that is
+  still running when the bridge starts again gets an interrupt (Ctrl-C), not
+  SIGTERM: Claude Code saves its unfinished reply only on an interrupt, and
+  saves the whole reply when it finishes before the next start. Codex saves a
+  reply only if it finishes within the 10 s it gets to end. Pi saves the text by
+  itself. Oh My Pi does too, but leaves it out of the history it hands over, and
+  Grok saves nothing, so for these two that text stays missing. When the
+  harness dies with the bridge (power loss), the unfinished message is missing.
+  Failure signal: after `kill -9` and a quick restart, a Claude Code reply cut
+  off mid-text shows an empty row instead of its text.
 - A prompt the bridge captured no reply for before it stopped shows once after
   a re-import, also when the harness finished its turn on its own (Hermes runs
   turns on its shared gateway). It takes the first replayed user message after
