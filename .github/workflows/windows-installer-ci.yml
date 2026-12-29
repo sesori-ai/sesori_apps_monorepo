@@ -2,7 +2,7 @@ name: Windows Installer CI
 
 on:
   push:
-    branches: [main, ci/windows-installer]
+    branches: [main]
     paths: &paths
       - 'install.ps1'
       - 'install.sh'

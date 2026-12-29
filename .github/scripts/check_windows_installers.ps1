@@ -120,4 +120,5 @@ try {
     Assert-Starts (Get-PrintedCommand $output)
 } finally {
     Set-PathWritable $true
+    [Environment]::SetEnvironmentVariable('PATH', $userPath, 'User')
 }
