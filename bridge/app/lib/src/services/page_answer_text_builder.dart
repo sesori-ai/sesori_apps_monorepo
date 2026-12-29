@@ -77,9 +77,10 @@ class const PageAnswerTextBuilder() {
 
   /// What the user did with [page], as the chat tells them: the answer itself
   /// for a page with one question, else how many questions they answered. Text
-  /// written under a question's options counts as its answer. A secret
-  /// question's answer and note are never repeated; it says the page's title,
-  /// as does a page with no answer to repeat.
+  /// written under a question's options counts as its answer; beside a pick it
+  /// is only mentioned. A secret question's answer and note are never repeated
+  /// nor mentioned; it says the page's title, as does a page with nothing to
+  /// repeat. A page with every question skipped says so.
   String answeredSummary({required PendingPage page, required List<PageAnswer> answers}) {
     final questions = [for (final section in page.sections) ...section.questions];
     final answered = [
@@ -87,12 +88,16 @@ class const PageAnswerTextBuilder() {
         if (answer.value != null || _written(answer: answer) != null) answer,
     ];
     final title = markdownQuoted(text: page.title);
-    if (questions.length > 1 && answered.isNotEmpty) {
+    if (answered.isEmpty) return "You skipped $title.";
+    if (questions.length > 1) {
       return "You answered ${answered.length == 1 ? "1 question" : "${answered.length} questions"} on $title.";
     }
     if ((questions, answered) case ([final question], [final answer]) when question.kind is! PageSecretInput) {
       final labels = [for (final option in _chosen(question: question, value: answer.value)) option.label];
-      if (labels.isNotEmpty) return "You picked ${_summaryList(items: labels)}.";
+      if (labels.isNotEmpty) {
+        final hasNote = (answer.note ?? "").trim().isNotEmpty;
+        return "You picked ${_summaryList(items: labels)}${hasNote ? " and added a note" : ""}.";
+      }
       if (_written(answer: answer) case final text?) return "You wrote ${_summaryList(items: [text])}.";
     }
     return "You answered $title.";
@@ -164,13 +169,16 @@ class const PageAnswerTextBuilder() {
   /// An agent's own text on one line, quoted.
   String plainText({required String text}) => "“${text.replaceAll(RegExp(r"\s+"), " ").trim()}”";
 
+  static final _markdownSyntax = RegExp(r"[\\`*_\[\]<>~|#!&@]|:(?=//)|(?<=www)\.", caseSensitive: false);
+
   /// [text] quoted on one line with Markdown syntax escaped, for a summary,
-  /// which renders as Markdown.
+  /// which renders as Markdown. A web or email address stays plain text: as a
+  /// link it would take the closing quote along, or lead elsewhere once cut.
   String markdownQuoted({required String text}) {
     final inline = text
         .replaceAll(RegExp(r"\s+"), " ")
         .trim()
-        .replaceAllMapped(RegExp(r"[\\`*_\[\]<>~|#!]"), (match) => "\\${match[0]}");
+        .replaceAllMapped(_markdownSyntax, (match) => "\\${match[0]}");
     return "“$inline”";
   }
 

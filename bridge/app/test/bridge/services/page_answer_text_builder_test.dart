@@ -288,7 +288,7 @@ void main() {
             ),
           ],
         ),
-        "You picked “Postgres”.",
+        "You picked “Postgres” and added a note.",
       );
       expect(
         summary(
@@ -352,7 +352,6 @@ void main() {
           "You answered “Setup”.",
         );
       }
-      expect(summary(questions: [_database], answers: const []), "You answered “Setup”.");
       expect(
         summary(
           questions: [
@@ -368,6 +367,53 @@ void main() {
         ),
         "You answered “Setup”.",
       );
+    });
+
+    test("says a page was skipped when no question was answered", () {
+      const skipped = PageAnswer(questionId: "db", value: null, note: null);
+      expect(summary(questions: [_database], answers: const []), "You skipped “Setup”.");
+      expect(summary(questions: [_database], answers: const [skipped]), "You skipped “Setup”.");
+      expect(summary(questions: [_database, _name], answers: const [skipped]), "You skipped “Setup”.");
+    });
+
+    test("mentions a note beside several picks, and ignores a blank one", () {
+      String picked({required String note}) => summary(
+        questions: [
+          channels(labels: ["Email", "Phone"]),
+        ],
+        answers: [
+          PageAnswer(
+            questionId: "channels",
+            value: const PageAnswerValue.choices(optionIds: ["o0", "o1"]),
+            note: note,
+          ),
+        ],
+      );
+      expect(picked(note: "Email first"), "You picked “Email” and “Phone” and added a note.");
+      expect(picked(note: " \n"), "You picked “Email” and “Phone”.");
+    });
+
+    // chat_message_style_test.dart renders these same lines.
+    test("escapes addresses, so the chat shows them as plain text", () {
+      String wrote({required String text}) => summary(
+        questions: [_name],
+        answers: [
+          PageAnswer(
+            questionId: "name",
+            value: PageAnswerValue.text(text: text),
+            note: null,
+          ),
+        ],
+      );
+      expect(wrote(text: "use https://example.com/my_page*"), r"You wrote “use https\://example.com/my\_page\*”.");
+      expect(
+        wrote(text: "see HTTPS://example.com/a_(b)?a=1&b=2 please"),
+        r"You wrote “see HTTPS\://example.com/a\_(b)?a=1\&b=2 please”.",
+      );
+      expect(wrote(text: "WWW.example.com or me@example.com"), r"You wrote “WWW\.example.com or me\@example.com”.");
+      final cut = "https://example.com/${"a" * 140}";
+      expect(wrote(text: "${cut}bcd"), "You wrote “${cut.replaceFirst(":", r"\:")}…”.");
+      expect(wrote(text: "Note: 5 www things."), "You wrote “Note: 5 www things.”.");
     });
 
     test("cuts a very long answer and says how many more picks there are", () {

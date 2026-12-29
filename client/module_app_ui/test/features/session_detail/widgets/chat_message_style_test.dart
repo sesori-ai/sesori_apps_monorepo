@@ -130,6 +130,37 @@ void main() {
       expect(buildChatMessageMarkdownStyleSheet(prego: prego).code?.backgroundColor, prego.colors.alphaBlack10);
     }
   });
+
+  // The bridge writes these lines (page_answer_text_builder_test.dart).
+  for (final (line, shown) in [
+    (r"You wrote “use https\://example.com/my\_page\*”.", "You wrote “use https://example.com/my_page*”."),
+    (
+      r"You wrote “see HTTPS\://example.com/a\_(b)?a=1\&b=2 please”.",
+      "You wrote “see HTTPS://example.com/a_(b)?a=1&b=2 please”.",
+    ),
+    (r"You wrote “WWW\.example.com or me\@example.com”.", "You wrote “WWW.example.com or me@example.com”."),
+    (
+      "You wrote “https\\://example.com/${"a" * 140}…”.",
+      "You wrote “https://example.com/${"a" * 140}…”.",
+    ),
+    (
+      r"You closed “Which \*plan\* \#2 \& why: A or B?” without answering.",
+      "You closed “Which *plan* #2 & why: A or B?” without answering.",
+    ),
+  ]) {
+    testWidgets("the chat shows $shown as plain text", (tester) async {
+      await tester.pumpWidget(
+        _app(
+          brightness: Brightness.light,
+          child: TextPartWidget(text: line),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(shown, findRichText: true), findsOneWidget);
+      expect(find.byType(ChatLink), findsNothing);
+    });
+  }
 }
 
 Widget _app({required Brightness brightness, required Widget child}) => MaterialApp(

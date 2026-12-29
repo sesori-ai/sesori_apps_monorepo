@@ -465,9 +465,11 @@ for a sub-agent's page.
   read-only from their transcript line.
 - An accepted Submit adds one Sesori Automation line to the session that shows the page. A page with one question
   repeats the answer: "You picked “Label”.", with every pick of a multiple choice, or "You wrote “text”." for typed
-  text, also under a question with options. A page with several says "You answered 3 questions on “Title”.". About
+  text, also under a question with options. A pick with a note reads "You picked “Label” and added a note.", without
+  the note's text. A web or email address in the line shows as typed and is no link. A page with several says "You answered 3 questions on “Title”.". About
   four lines of an answer show, then "…" or "and 2 more". A secret question's answer and note never show; it reads
-  "You answered “Title”.", as does a page with nothing to repeat. A dismissal adds "You closed “Title”
+  "You answered “Title”.", as does a page with nothing to repeat. A page submitted with every question skipped reads
+  "You skipped “Title”.". A dismissal adds "You closed “Title”
   without answering." Either line shows a chevron, gives press feedback and has
   button semantics, with no extra screen-reader hint. On Android its text can't
   be selected while it is tappable. Tapping the line slides the same page up
