@@ -478,4 +478,22 @@ void main() {
     expect(find.text("Server details"), findsNothing);
     expect(find.text("Fixture server"), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets("the status is read once while its texts fade", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(scale: 1));
+    await tester.pumpAndSettle();
+    for (final refresh in const <McpInventoryRefresh>[McpInventoryRefreshing(), McpInventoryRefreshIdle()]) {
+      states.add(_ready(entries: [_server], refresh: refresh));
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 14));
+    }
+    expect(find.text("Inspect servers and connectors."), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text("Inspect servers and connectors.").last),
+      matchesSemantics(label: "Inspect servers and connectors.", isLiveRegion: true),
+    );
+    expect(find.bySemanticsLabel(RegExp("Refreshing")), findsNothing);
+    semantics.dispose();
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }
