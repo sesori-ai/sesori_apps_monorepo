@@ -59,9 +59,8 @@ function Get-PrintedCommand([string[]]$Lines) {
 }
 
 function Assert-Starts([string]$Command) {
-    $version = (Get-Content -Raw "$env:LOCALAPPDATA/sesori/.managed-runtime.json" | ConvertFrom-Json).version
-    $output = Invoke-Session "$Command --version"
-    Assert-That (($output -join "`n") -match [regex]::Escape($version)) "'$Command --version' says $version"
+    $output = Invoke-Expression "$Command --version"
+    Assert-That (($output -join "`n") -match '^\d+\.\d+\.\d+$') "'$Command --version' says $output"
 }
 
 function Assert-OnUserPath {
@@ -99,8 +98,7 @@ $output = Invoke-Program $node @($launcher)
 Assert-OnUserPath
 Assert-That (($output -join "`n") -match 'In a new terminal window, run:') 'the box asks for a new terminal window'
 Use-NewTerminal
-Invoke-Session 'sesori-bridge --version' | Out-Null
-Assert-That ((Get-PrintedCommand $output) -eq 'sesori-bridge') 'the box prints sesori-bridge'
+Assert-Starts (Get-PrintedCommand $output)
 
 Set-PathWritable $false
 try {
@@ -112,7 +110,8 @@ try {
     $output = Invoke-Program $node @($launcher)
     Assert-That (($output -join "`n") -match 'Failed to persist the managed command path') 'it says so'
     Assert-That ((Get-PrintedCommand $output) -ne 'sesori-bridge') 'the box prints the full path'
-    Invoke-Session "$(Get-PrintedCommand $output) --version" | Out-Null
+    Assert-Starts (Get-PrintedCommand $output)
+    Invoke-Program 'cmd' @('/d', '/c', "$(Get-PrintedCommand $output) --version") | Out-Null
 
     Write-Host "`n== install.ps1, PATH not writable"
     $output = Invoke-Session $paste

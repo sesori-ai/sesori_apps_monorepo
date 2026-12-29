@@ -5,12 +5,16 @@ on:
     branches: [main, ci/windows-installer]
     paths: &paths
       - 'install.ps1'
+      - 'install.sh'
       - 'bridge/app/npm/**'
-      - 'bridge/app/test/tool/**'
+      - 'bridge/app/test/tool/installers_test.dart'
+      - 'bridge/app/test/tool/npm_wrapper_test.dart'
       - '.github/scripts/check_windows_installers.ps1'
       - '.github/workflows/windows-installer-ci.yml'
   pull_request:
     paths: *paths
+  # Run it on main before a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ concurrency:
 jobs:
   windows-installers:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash

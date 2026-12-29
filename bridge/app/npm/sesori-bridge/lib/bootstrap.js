@@ -99,7 +99,8 @@ function powershellQuote(value) {
 function nextCommand(binaryPath) {
   var managedCommand;
   if (process.platform === "win32") {
-    managedCommand = "& " + powershellQuote(binaryPath);
+    // A plain path runs in cmd.exe too; "&" and quotes only in PowerShell.
+    managedCommand = /^[A-Za-z0-9_.:\\~-]+$/.test(binaryPath) ? binaryPath : "& " + powershellQuote(binaryPath);
   } else {
     managedCommand = shellQuote(binaryPath);
   }

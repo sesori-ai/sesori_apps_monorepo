@@ -2,23 +2,24 @@
 $ErrorActionPreference = 'Stop'
 
 # Sesori Bridge CLI - Windows Installer
+# ASCII only: Windows PowerShell 5.1 can't read UTF-8 characters from this file.
 # Usage: irm https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/main/install.ps1 | iex
 
-# ── Presentation layer ────────────────────────────────────────────────────────
+# -- Presentation layer --------------------------------------------------------
 # Shared visual spec, kept byte-for-byte equivalent with install.sh and the npm
 # bootstrap. Color and Unicode are opt-out: we degrade to plain ASCII whenever
 # the environment can't be trusted to render them.
 $Script:TotalSteps = 4
 $ESC = [char]27
 
-# ┌─ PALETTE ────────────────────────────────────────────────────────────────────
-# │ Edit these ANSI codes in ONE place to retheme the installer. Init-Style copies
-# │ them into the $C_* variables only when color is enabled (otherwise the $C_*
-# │ variables stay empty for plain output).
-# │ 256-color codes: brand blue #1472FF ≈ 39 (bright) / 25 (deep).
-# └──────────────────────────────────────────────────────────────────────────────
+# +- PALETTE --------------------------------------------------------------------
+# | Edit these ANSI codes in ONE place to retheme the installer. Init-Style copies
+# | them into the $C_* variables only when color is enabled (otherwise the $C_*
+# | variables stay empty for plain output).
+# | 256-color codes: brand blue #1472FF ~ 39 (bright) / 25 (deep).
+# +------------------------------------------------------------------------------
 $PALETTE_RESET     = "$ESC[0m"
-$PALETTE_BANNER    = "$ESC[0;2m"        # SESORI wordmark — faded grey
+$PALETTE_BANNER    = "$ESC[0;2m"        # SESORI wordmark - faded grey
 $PALETTE_BRAND     = "$ESC[38;5;39m"    # accents: step counter, command, progress
 $PALETTE_BRAND_DIM = "$ESC[38;5;25m"
 $PALETTE_GREEN     = "$ESC[38;5;42m"    # success
@@ -132,12 +133,12 @@ function Init-Style {
 
     if (Test-ShouldUseUnicode) {
         $Script:UseUnicode = $true
-        $Script:G_CHECK = [char]0x2713      # ✓
-        $Script:G_WARN = [char]0x26A0       # ⚠
-        $Script:G_CROSS = [char]0x2717      # ✗
-        $Script:G_ARROW = [char]0x279C      # ➜
-        $Script:G_BAR_FULL = [char]0x25A0   # ■
-        $Script:G_BAR_EMPTY = [char]0xFF65  # ･
+        $Script:G_CHECK = [char]0x2713
+        $Script:G_WARN = [char]0x26A0
+        $Script:G_CROSS = [char]0x2717
+        $Script:G_ARROW = [char]0x279C
+        $Script:G_BAR_FULL = [char]0x25A0
+        $Script:G_BAR_EMPTY = [char]0xFF65
     } else {
         $Script:G_CHECK = '[OK]'
         $Script:G_WARN = '!'
@@ -171,13 +172,18 @@ function Write-Banner {
     Write-Line ''
     if ($Script:UseUnicode) {
         $lines = @(
-            ' ███████╗███████╗███████╗ ██████╗ ██████╗ ██╗',
-            ' ██╔════╝██╔════╝██╔════╝██╔═══██╗██╔══██╗██║',
-            ' ███████╗█████╗  ███████╗██║   ██║██████╔╝██║',
-            ' ╚════██║██╔══╝  ╚════██║██║   ██║██╔══██╗██║',
-            ' ███████║███████╗███████║╚██████╔╝██║  ██║██║',
-            ' ╚══════╝╚══════╝╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═╝'
+            ' #######7#######7#######7 ######7 ######7 ##7',
+            ' ##r====J##r====J##r====J##r===##7##r==##7##H',
+            ' #######7#####7  #######7##H   ##H######rJ##H',
+            ' L====##H##r==J  L====##H##H   ##H##r==##7##H',
+            ' #######H#######7#######HL######rJ##H  ##H##H',
+            ' L======JL======JL======J L=====J L=J  L=JL=J'
         )
+        # Written in ASCII above, then swapped for the block characters.
+        $blocks = @{ '#' = 0x2588; '7' = 0x2557; 'L' = 0x255A; 'J' = 0x255D; 'r' = 0x2554; 'H' = 0x2551; '=' = 0x2550 }
+        foreach ($block in $blocks.Keys) {
+            $lines = $lines | ForEach-Object { $_.Replace($block, [string][char]$blocks[$block]) }
+        }
     } else {
         $lines = @(
             '  ____  _____ ____   ___  ____  ___ ',
@@ -190,8 +196,9 @@ function Write-Banner {
     foreach ($line in $lines) {
         Write-Line "$b$line$r"
     }
+    $dash = if ($Script:UseUnicode) { [char]0x2014 } else { '-' }
     Write-Line ''
-    Write-Line ('  ' + (Use-Paint $Script:C_DIM 'Installing the Sesori Bridge — a team of AI agents on your computer'))
+    Write-Line ('  ' + (Use-Paint $Script:C_DIM "Installing the Sesori Bridge $dash a team of AI agents on your computer"))
     Write-Line ''
 }
 
@@ -302,7 +309,7 @@ $InstallRoot = Join-Path $env:LOCALAPPDATA 'sesori'
 $BinDir      = Join-Path $InstallRoot 'bin'
 $ManagedManifest = Join-Path $InstallRoot '.managed-runtime.json'
 
-# ── Architecture detection ────────────────────────────────────────────────────
+# -- Architecture detection ----------------------------------------------------
 $arch = $null
 
 function Resolve-OsArchitecture {
@@ -524,7 +531,7 @@ if (-not $Release) {
 $AssetUrl = $Release.AssetUrl
 $ChecksumsUrl = $Release.ChecksumsUrl
 
-# ── Temp files ────────────────────────────────────────────────────────────────
+# -- Temp files ----------------------------------------------------------------
 $TempDir       = Join-Path ([System.IO.Path]::GetTempPath()) "sesori-install-$([System.Guid]::NewGuid().ToString('N'))"
 $TempZip       = Join-Path $TempDir $ArchiveName
 $TempChecksums = Join-Path $TempDir 'checksums.txt'
@@ -535,19 +542,19 @@ Write-Line ('  ' + (Use-Paint $Script:C_DIM 'Version ') + ' ' + (Use-Paint $Scri
 Write-Line ''
 
 try {
-    # ── Create temp directory ─────────────────────────────────────────────────
+    # -- Create temp directory -------------------------------------------------
     New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
-    # ── Download archive ──────────────────────────────────────────────────────
+    # -- Download archive ------------------------------------------------------
     # Invoke-WebRequest renders its own native progress bar in the console host.
     Write-Step 1 'Downloading release'
     Invoke-WebRequest -Uri $AssetUrl -OutFile $TempZip -UseBasicParsing
 
-    # ── Download checksums ────────────────────────────────────────────────────
+    # -- Download checksums ----------------------------------------------------
     Invoke-WebRequest -Uri $ChecksumsUrl -OutFile $TempChecksums -UseBasicParsing
     Write-Ok "Downloaded $ArchiveName"
 
-    # ── Verify SHA256 ─────────────────────────────────────────────────────────
+    # -- Verify SHA256 ---------------------------------------------------------
     Write-Step 2 'Verifying checksum'
 
     $actualHash = (Get-FileHash -Path $TempZip -Algorithm SHA256).Hash.ToLower()
@@ -579,14 +586,14 @@ try {
 
     Write-Ok 'Checksum verified'
 
-    # ── Create install directories ────────────────────────────────────────────
+    # -- Create install directories --------------------------------------------
     New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
 
-    # ── Extract archive ───────────────────────────────────────────────────────
+    # -- Extract archive -------------------------------------------------------
     Write-Step 3 'Installing managed runtime'
     Expand-Archive -Path $TempZip -DestinationPath $InstallRoot -Force
 
-    # ── Verify binary ─────────────────────────────────────────────────────────
+    # -- Verify binary ---------------------------------------------------------
     $BinaryPath = Join-Path $BinDir $BinaryName
     if (-not (Test-Path $BinaryPath)) {
         Write-Err "Expected binary not found at '$BinaryPath' after extraction. Check archive structure."
@@ -605,24 +612,31 @@ try {
     )
     Write-Ok "Installed to $InstallRoot"
 
-    # ── Check for conflicts in existing PATH ──────────────────────────────────
+    # -- Check for conflicts in existing PATH ----------------------------------
     $existingOnPath = Get-Command 'sesori-bridge' -ErrorAction SilentlyContinue
     if ($existingOnPath -and ($existingOnPath.Source -ne $BinaryPath)) {
         Write-Warn "Another sesori-bridge was found at '$($existingOnPath.Source)'."
         Write-Hint "It may shadow the newly installed version."
     }
 
-    # ── Update user PATH ──────────────────────────────────────────────────────
+    # -- Update user PATH ------------------------------------------------------
     Write-Step 4 'Linking command'
     $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
     $pathEntries = $currentPath -split ';' | Where-Object { $_ -ne '' }
 
     $alreadyInPath = $pathEntries | Where-Object { $_.TrimEnd('\') -ieq $BinDir.TrimEnd('\') }
 
+    $pathSaved = $true
     if (-not $alreadyInPath) {
         $newPath = ($BinDir + ';' + ($pathEntries -join ';'))
-        [Environment]::SetEnvironmentVariable('PATH', $newPath, 'User')
-        Write-Ok "Added $BinDir to your PATH"
+        try {
+            [Environment]::SetEnvironmentVariable('PATH', $newPath, 'User')
+            Write-Ok "Added $BinDir to your PATH"
+        } catch {
+            $pathSaved = $false
+            Write-Warn "Could not add $BinDir to your PATH: the user PATH can't be written."
+            Write-Hint 'You may need to add it to your PATH manually.'
+        }
     } else {
         Write-Ok "$BinDir is already in your PATH"
     }
@@ -642,7 +656,7 @@ try {
     }
     $onPath = ($sesoriAvailable -and ($sesoriAvailable.Source -ieq $BinaryPath))
 
-    # ── Completion: quiet success line + boxed "Next steps" call-to-action ─────
+    # -- Completion: quiet success line + boxed "Next steps" call-to-action -----
     Write-Line ''
     Write-Line ((Use-Paint $Script:C_GREEN $Script:G_CHECK) + " Sesori Bridge v$resolvedVersionLabel installed")
     Write-Line ((Use-Paint $Script:C_DIM 'Location') + ' ' + (Use-Paint $Script:C_DIM $InstallRoot))
@@ -653,16 +667,18 @@ try {
     Write-PanelRow 'Next steps' $Script:C_BOLD $Script:C_BRAND
     Write-PanelRow '' '' $Script:C_BRAND
     Write-PanelRow 'Start the bridge' '' $Script:C_BRAND
-    if (-not $onPath) {
+    if ($pathSaved -and -not $onPath) {
         Write-PanelEmphasisRow 'In a ' 'new terminal' ' window, run:' $Script:C_BRAND
         Write-PanelRow '' '' $Script:C_BRAND
     }
-    Write-PanelRow 'sesori-bridge' ($Script:C_BRAND + $Script:C_BOLD) $Script:C_BRAND
+    # Without the PATH entry only this window knows the short command.
+    $command = if ($pathSaved) { 'sesori-bridge' } else { '& "$env:LOCALAPPDATA\sesori\bin\sesori-bridge.exe"' }
+    Write-PanelRow $command ($Script:C_BRAND + $Script:C_BOLD) $Script:C_BRAND
     Write-PanelBottom $Script:C_BRAND
     Write-Line ''
 
 } finally {
-    # ── Cleanup temp files ────────────────────────────────────────────────────
+    # -- Cleanup temp files ----------------------------------------------------
     if (Test-Path $TempDir) {
         Remove-Item -Recurse -Force -Path $TempDir -ErrorAction SilentlyContinue
     }
