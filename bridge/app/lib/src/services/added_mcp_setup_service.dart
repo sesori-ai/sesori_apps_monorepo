@@ -309,6 +309,7 @@ class AddedMcpSetupService({
             return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverChanged);
           }
           await _servers.change(
+            attemptId: todo.id,
             id: serverId,
             name: null,
             address: address,

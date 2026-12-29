@@ -219,6 +219,7 @@ void main() {
     );
 
     await service.change(
+      attemptId: null,
       id: server.id,
       name: server.name,
       address: "${server.address}",

@@ -36,7 +36,8 @@ class AddedMcpServerService({
     caseSensitive: false,
   );
 
-  /// What stops each add that has not ended yet, by attempt.
+  /// What stops each add, and each try of a change, that has not ended yet, by
+  /// attempt.
   final Map<String, Completer<Never>> _adds = {};
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
@@ -124,8 +125,8 @@ class AddedMcpServerService({
     return added;
   }
 
-  /// Stops the add [attemptId], so nothing of it stays stored. Does nothing
-  /// when it has ended.
+  /// Stops the add or change [attemptId], so nothing of it stays stored. Does
+  /// nothing when it has ended.
   void cancelAdd({required String attemptId}) => _adds
       .remove(attemptId)
       ?.completeError(
@@ -138,8 +139,10 @@ class AddedMcpServerService({
   /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
   /// present one, and [claimRequest] is as for [add]. A key is
   /// never sent to a changed address, so a new one is needed then. A new
-  /// address or sign-in is tried first and stored only when that worked.
+  /// address or sign-in is tried first and stored only when that worked;
+  /// [cancelAdd] with a non-null [attemptId] stops that try as for [add].
   Future<AddedMcpServer> change({
+    required String? attemptId,
     required String id,
     required String? name,
     required String address,
@@ -165,7 +168,17 @@ class AddedMcpServerService({
         (null, AddedMcpNoSignIn()) => const <String, String>{},
         (null, AddedMcpKeySignIn()) => throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.keyNeeded),
       };
-      toolCount = (await _connections.tryServer(address: uri, signInHeaders: headers)).length;
+      final cancelled = Completer<Never>()..future.ignore();
+      if (attemptId != null) _adds[attemptId] = cancelled;
+      try {
+        final tools = await Future.any([
+          _connections.tryServer(address: uri, signInHeaders: headers),
+          cancelled.future,
+        ]);
+        toolCount = tools.length;
+      } finally {
+        _adds.remove(attemptId);
+      }
     }
     final changed = await _servers.change(
       id: id,
