@@ -1085,7 +1085,7 @@ void main() {
       expect(find.text("Read your recent chats?"), findsOneWidget);
       expect(source.submits, 0);
       expect(find.text("That didn't reach Sesori. Tap your answer again."), findsNothing);
-      expect(find.text("This page was updated. Your answers are kept; check them."), findsOneWidget);
+      expect(find.text("Sesori updated this question. Tap your answer."), findsOneWidget);
     });
 
     testWidgets("an answer to a page already back with Sesori says that nothing was sent", (tester) async {

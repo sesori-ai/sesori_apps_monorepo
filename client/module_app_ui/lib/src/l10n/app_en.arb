@@ -3923,6 +3923,8 @@
   "@sesoriOpeningCardOtherIdeas": {"description": "Unfolds the other answers to Sesori's one-tap question in its chat's opening."},
   "sesoriOpeningCardSendFailed": "That didn't reach Sesori. Tap your answer again.",
   "@sesoriOpeningCardSendFailed": {"description": "Under Sesori's one-tap question when the user's answer could not be sent."},
+  "sesoriOpeningCardChanged": "Sesori updated this question. Tap your answer.",
+  "@sesoriOpeningCardChanged": {"description": "Under Sesori's one-tap question when Sesori changed it while it showed."},
   "sesoriOpeningCardLoadFailed": "Couldn't open this question. Tap an answer to try again.",
   "@sesoriOpeningCardLoadFailed": {"description": "Under Sesori's one-tap question when it could not be opened on the computer."},
   "sesoriFirstRunOtherOptions": "Other options",

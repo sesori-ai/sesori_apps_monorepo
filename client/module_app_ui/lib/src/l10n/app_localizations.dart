@@ -10330,6 +10330,12 @@ abstract class AppLocalizations {
   /// **'That didn\'t reach Sesori. Tap your answer again.'**
   String get sesoriOpeningCardSendFailed;
 
+  /// Under Sesori's one-tap question when Sesori changed it while it showed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated this question. Tap your answer.'**
+  String get sesoriOpeningCardChanged;
+
   /// Under Sesori's one-tap question when it could not be opened on the computer.
   ///
   /// In en, this message translates to:

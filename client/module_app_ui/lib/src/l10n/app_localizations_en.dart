@@ -6132,6 +6132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriOpeningCardSendFailed => 'That didn\'t reach Sesori. Tap your answer again.';
 
   @override
+  String get sesoriOpeningCardChanged => 'Sesori updated this question. Tap your answer.';
+
+  @override
   String get sesoriOpeningCardLoadFailed => 'Couldn\'t open this question. Tap an answer to try again.';
 
   @override

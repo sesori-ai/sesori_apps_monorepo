@@ -213,8 +213,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   button and the rest behind "Other ideas" (unfolding in place; at once under reduced motion). A tap answers and
   ends the opening; the wait shows on the tapped answer; a failed send or open says so on the card ("That didn't reach
   Sesori. Tap your answer again." / "Couldn't open this question. Tap an answer to try again.") and the next tap
-  retries. When Sesori changes the question while the card shows, the card shows the new one and "This page was updated.
-  Your answers are kept; check them." The card stays within the chat's height and scrolls. Any other page, an `unknown` marker, or a marked page
+  retries. When Sesori changes the question while the card shows, the card shows the new one and "Sesori updated
+  this question. Tap your answer." The card stays within the chat's height and scrolls. Any other page, an `unknown`
+  marker, or a marked page
   that isn't one single-choice question stays in the Inbox; the last two are reported once per page.
 
 ### Chat shell
