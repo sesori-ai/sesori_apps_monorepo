@@ -1,0 +1,75 @@
+name: Windows Installer CI
+
+on:
+  push:
+    branches: [main, ci/windows-installer]
+    paths: &paths
+      - 'install.ps1'
+      - 'bridge/app/npm/**'
+      - 'bridge/app/test/tool/**'
+      - '.github/scripts/check_windows_installers.ps1'
+      - '.github/workflows/windows-installer-ci.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-installers:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs the newest public release, so a network error gets another try.
+      - name: Install with Windows PowerShell 5.1
+        run: &install |
+          for attempt in 1 2 3; do
+            "$PS" -NoProfile -ExecutionPolicy Bypass -File .github/scripts/check_windows_installers.ps1 && exit 0
+            echo "::warning::Attempt $attempt failed"
+            sleep 20
+          done
+          exit 1
+        env:
+          PS: powershell
+
+      - name: Install with PowerShell 7
+        if: ${{ !cancelled() }}
+        run: *install
+        env:
+          PS: pwsh
+
+      - name: Resolve pinned Dart version
+        if: ${{ !cancelled() }}
+        id: toolchain
+        uses: ./.github/actions/resolve-flutter-dart-version
+
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        if: ${{ !cancelled() }}
+        with:
+          sdk: ${{ steps.toolchain.outputs.version }}
+          cache: false
+
+      - name: Get dependencies (workspace)
+        if: ${{ !cancelled() }}
+        run: dart pub get
+        working-directory: bridge
+
+      - name: Prefetch sqlite3 native library
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/prefetch-sqlite3-native
+        with:
+          workspace: bridge
+
+      - name: Run the install.ps1 tests
+        if: ${{ !cancelled() }}
+        run: dart test test/tool/installers_test.dart --name 'install\.ps1'
+        working-directory: bridge/app
