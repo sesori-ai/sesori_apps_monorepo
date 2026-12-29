@@ -18,6 +18,7 @@ import "package:test/test.dart";
 import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/stored_as_plain_notices.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -253,7 +254,7 @@ class _SideQuestionPlugin() extends FakeBridgePlugin implements SideQuestionPlug
   }
 }
 
-class _Notices() implements SessionNoticeService {
+class _Notices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
   Completer<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> next = Completer();
 

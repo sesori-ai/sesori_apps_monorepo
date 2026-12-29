@@ -1,73 +1,159 @@
 import "dart:convert";
+import "dart:math";
 
 import "package:clock/clock.dart";
+import "package:drift/native.dart" show SqliteException;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show SessionNoticePage, SessionNoticeSideChatMerge;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/database/daos/sesori_tool_record_dao.dart";
 import "../api/database/database.dart";
 import "models/kept_notice.dart";
+import "models/session_notice.dart";
 
 /// The notices still to be sent, per session, in the bridge's own database,
-/// which only the user can read. A session's go with the session.
+/// which only the user can read. A session's go with the session, and move
+/// with its agent.
 ///
-/// No error here is passed on or logged as it is: a database error quotes the
-/// values it was given, and so what a notice holds.
+/// Each waits until [give] takes it for its send. From then on nobody knows
+/// whether its agent read it, until [confirm] or [giveBack].
 class KeptNoticeRepository({
   required final SesoriToolRecordDao _dao,
   required final Clock _clock,
   required final FailureReporter _failureReporter,
 }) {
-  static const String _groupId = "kept_notices";
+  static const String _waitingGroupId = "kept_notices";
+  static const String _givenGroupId = "kept_notices_given";
 
   int _lastOrder = 0;
 
-  /// Stores [notice] behind every other one of [sessionId]. False when that
-  /// failed.
-  Future<bool> add({required String sessionId, required KeptNoticeKind kind, required KeptNotice notice}) async {
-    final now = _clock.now();
-    // Later than every other one, also after the clock was set back.
-    _lastOrder = now.microsecondsSinceEpoch > _lastOrder ? now.microsecondsSinceEpoch : _lastOrder + 1;
-    final key = "${"$_lastOrder".padLeft(20, "0")}:${kind.name}";
-    try {
-      await _dao.upsertSessionRecord(
-        row: SesoriToolSessionRecordDto(
-          groupId: _groupId,
-          sessionId: sessionId,
-          recordKey: key,
-          valueJson: jsonEncode(notice.toJson()),
-          updatedAt: now.millisecondsSinceEpoch,
+  /// All a log says of [error]: its text could hold what a notice carried.
+  static String describe({required Object error}) =>
+      error is SqliteException ? "SqliteException ${error.extendedResultCode}" : "${error.runtimeType}";
+
+  /// Stores [notice] behind every other one. [afterTurn] says whether it
+  /// starts a turn of its own instead of joining a running one.
+  Future<void> add({
+    required String sessionId,
+    required bool afterTurn,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
+    required String? secretId,
+  }) async {
+    final stored = [
+      for (final groupId in [_waitingGroupId, _givenGroupId])
+        for (final row in await _dao.listSessionRecords(groupId: groupId)) int.parse(row.recordKey.split(":").first),
+    ];
+    // One started meanwhile may not be stored yet.
+    _lastOrder = stored.fold(_lastOrder, max) + 1;
+    final reference = notice.reference;
+    await _dao.upsertSessionRecord(
+      row: SesoriToolSessionRecordDto(
+        groupId: _waitingGroupId,
+        sessionId: sessionId,
+        recordKey: "${"$_lastOrder".padLeft(20, "0")}:${kind.name}",
+        valueJson: jsonEncode(
+          KeptNotice(
+            afterTurn: afterTurn,
+            summary: notice.summary,
+            guidance: notice.guidance,
+            detail: notice.detail,
+            pageRequestId: reference is SessionNoticePage ? reference.requestId : null,
+            mergedExchangeCount: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
+            secretId: secretId,
+          ).toJson(),
         ),
-      );
-      return true;
-    } on Object catch (error) {
-      Log.w("Could not store a ${kind.name} notice for session $sessionId: ${error.runtimeType}");
-      return false;
-    }
+        updatedAt: _clock.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
-  /// The sessions with a notice to send.
+  /// The sessions with a waiting notice.
   Future<Set<String>> sessionIds() async => {
-    for (final row in await _dao.listSessionRecords(groupId: _groupId)) row.sessionId,
+    for (final row in await _dao.listSessionRecords(groupId: _waitingGroupId)) row.sessionId,
   };
 
-  /// The notices of [sessionId], oldest first. One that can't be read never
-  /// will be: it is reported and deleted, and the others go on.
-  Future<List<({String key, KeptNotice notice})>> ofSession({required String sessionId}) async {
-    final kept = <({String key, KeptNotice notice})>[];
-    for (final row in await _dao.listRecordsOfSession(groupId: _groupId, sessionId: sessionId)) {
-      if (await _read(row: row) case final notice?) kept.add((key: row.recordKey, notice: notice));
+  /// Whether each waiting notice of [sessionId] goes out after the turn,
+  /// oldest first.
+  Future<List<bool>> waitingAfterTurn({required String sessionId}) async => [
+    for (final (key: _, :notice) in await _ofSession(groupId: _waitingGroupId, sessionId: sessionId)) notice.afterTurn,
+  ];
+
+  /// Takes the oldest waiting notice of [sessionId] with that [afterTurn] for
+  /// its send. Null when there is none.
+  Future<({String key, SessionNotice notice})?> give({required String sessionId, required bool afterTurn}) async {
+    for (final (:key, :notice) in await _ofSession(groupId: _waitingGroupId, sessionId: sessionId)) {
+      if (notice.afterTurn != afterTurn) continue;
+      final given = await _dao.regroupSessionRecord(
+        groupId: _waitingGroupId,
+        sessionId: sessionId,
+        recordKey: key,
+        to: _givenGroupId,
+      );
+      if (given != null) return (key: key, notice: _toNotice(kept: notice));
     }
-    return kept;
+    return null;
   }
 
+  /// Lets the notice [key], which its harness surely has nothing of, wait
+  /// again. Returns the session it is for now; null when it was removed.
+  Future<String?> giveBack({required String key}) async => (await _dao.regroupSessionRecord(
+    groupId: _givenGroupId,
+    sessionId: null,
+    recordKey: key,
+    to: _waitingGroupId,
+  ))?.sessionId;
+
+  /// Deletes the notice [key], which its agent read.
+  Future<void> confirm({required String key}) => _dao.deleteSessionRecordByKey(groupId: _givenGroupId, recordKey: key);
+
+  /// Deletes every given notice, and returns their keys, which name their
+  /// kinds, and sessions.
+  Future<List<({String key, String sessionId})>> removeGiven() async => [
+    for (final row in await _dao.listSessionRecords(groupId: _givenGroupId))
+      if (await _dao.deleteSessionRecord(groupId: row.groupId, sessionId: row.sessionId, recordKey: row.recordKey))
+        (key: row.recordKey, sessionId: row.sessionId),
+  ];
+
+  // Both in a transaction, so none slips from one group into the other
+  // between the two.
+  Future<void> removeOfSession({required String sessionId}) => _dao.transaction(() async {
+    for (final groupId in [_waitingGroupId, _givenGroupId]) {
+      await _dao.deleteSessionRecords(groupId: groupId, sessionId: sessionId);
+    }
+  });
+
+  Future<void> removeOfSecret({required String secretId}) => _dao.transaction(() async {
+    for (final groupId in [_waitingGroupId, _givenGroupId]) {
+      for (final row in await _dao.listSessionRecords(groupId: groupId)) {
+        if ((await _read(row: row))?.secretId == secretId) await _remove(row: row);
+      }
+    }
+  });
+
+  Future<List<({String key, KeptNotice notice})>> _ofSession({
+    required String groupId,
+    required String sessionId,
+  }) async => [
+    for (final row in await _dao.listRecordsOfSession(groupId: groupId, sessionId: sessionId))
+      if (await _read(row: row) case final notice?) (key: row.recordKey, notice: notice),
+  ];
+
+  /// One that can't be read never will be: it is reported and deleted, and the
+  /// others go on.
   Future<KeptNotice?> _read({required SesoriToolSessionRecordDto row}) async {
     try {
       return KeptNotice.fromJson(jsonDecodeMap(row.valueJson));
     } on Object catch (error, stackTrace) {
       final kind = row.recordKey.split(":").last;
-      Log.w("Skipped a $kind notice for session ${row.sessionId} that can't be read: ${error.runtimeType}");
-      await remove(sessionId: row.sessionId, key: row.recordKey);
+      Log.w(
+        "Skipped a $kind notice for session ${row.sessionId} that can't be read: ${describe(error: error)}",
+        null,
+        stackTrace,
+      );
+      await _remove(row: row);
       await _failureReporter.recordFailure(
         error: StateError("A kept notice can't be read"),
         stackTrace: stackTrace,
@@ -80,17 +166,17 @@ class KeptNoticeRepository({
     }
   }
 
-  Future<void> remove({required String sessionId, required String key}) =>
-      _dao.deleteSessionRecord(groupId: _groupId, sessionId: sessionId, recordKey: key);
+  Future<void> _remove({required SesoriToolSessionRecordDto row}) =>
+      _dao.deleteSessionRecord(groupId: row.groupId, sessionId: row.sessionId, recordKey: row.recordKey);
 
-  Future<void> removeOfSession({required String sessionId}) =>
-      _dao.deleteSessionRecords(groupId: _groupId, sessionId: sessionId);
-
-  Future<void> removeOfSecret({required String secretId}) async {
-    for (final sessionId in await sessionIds()) {
-      for (final (:key, :notice) in await ofSession(sessionId: sessionId)) {
-        if (notice.secretId == secretId) await remove(sessionId: sessionId, key: key);
-      }
-    }
-  }
+  static SessionNotice _toNotice({required KeptNotice kept}) => SessionNotice(
+    summary: kept.summary,
+    guidance: kept.guidance,
+    reference: switch ((kept.pageRequestId, kept.mergedExchangeCount)) {
+      (final requestId?, _) => SessionNoticePage(requestId: requestId),
+      (_, final exchangeCount?) => SessionNoticeSideChatMerge(exchangeCount: exchangeCount),
+      (null, null) => null,
+    },
+    detail: kept.detail,
+  );
 }

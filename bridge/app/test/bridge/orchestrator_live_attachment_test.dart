@@ -5,6 +5,7 @@ import "dart:typed_data";
 
 import "package:http/http.dart" as http;
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/agent_pages_table.dart";
@@ -603,7 +604,7 @@ void main() {
     });
 
     group("a page the user answers", () {
-      Future<void> answerPage({required String id}) async {
+      Future<void> askPage({required String id}) async {
         await AgentPagesDao(database: harness.database).insertPage(
           row: AgentPageDto(
             id: id,
@@ -639,6 +640,9 @@ void main() {
             settledAt: null,
           ),
         );
+      }
+
+      Future<RelayResponse> submitPage({required String id}) async {
         final result = harness.composition.routedRequestDispatcher.dispatch(
           request: makeRequest(
             "POST",
@@ -660,7 +664,12 @@ void main() {
           ),
         );
         if (result is! RoutedRequestAccepted) fail("the page could not be answered");
-        final response = await result.pendingRequest.completion;
+        return await result.pendingRequest.completion;
+      }
+
+      Future<void> answerPage({required String id}) async {
+        await askPage(id: id);
+        final response = await submitPage(id: id);
         expect(
           PageSubmitResult.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))),
           const PageSubmitAccepted(),
@@ -672,11 +681,41 @@ void main() {
         for (final parts in harness.plugin.sentPromptParts) RegExp("answer (p[0-9])").firstMatch("$parts")?[1],
       ];
 
+      /// The stored notices, those on their way included.
+      Future<List<String>> stored() async => [
+        for (final group in ["kept_notices", "kept_notices_given"])
+          for (final row in await SesoriToolRecordDao(
+            database: harness.database,
+          ).listSessionRecords(groupId: group))
+            row.recordKey,
+      ];
+
       /// Long enough for a notice to go out, and for a second one to show up.
       Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 500));
 
       test("is told right away while the harness runs", () async {
         await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), ["p1"]);
+      });
+
+      test("stays open when its answer can't be stored, and is told once it can", () async {
+        await askPage(id: "p1");
+        await harness.database.customStatement(
+          "CREATE TRIGGER refuse BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
+        );
+        expect((await submitPage(id: "p1")).status, greaterThanOrEqualTo(500));
+        final page = await AgentPagesDao(database: harness.database).getPage(id: "p1");
+        expect(page?.status, AgentPageStatus.pending);
+        await settle();
+        expect(toldAnswers(), isEmpty);
+
+        await harness.database.customStatement("DROP TRIGGER refuse");
+        final response = await submitPage(id: "p1");
+        expect(
+          PageSubmitResult.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))),
+          const PageSubmitAccepted(),
+        );
         await settle();
         expect(toldAnswers(), ["p1"]);
       });
@@ -739,11 +778,37 @@ void main() {
 
           if (reported) harness.plugin.emitEvent(idle);
           await harness.plugin.closeEvents();
-          await waitUntilStopped();
+          await _waitFor(() async => (await stored()).isEmpty, reason: "the restarted harness to take the answer");
           await settle();
           expect(toldAnswers(), ["p1"]);
         });
       }
+
+      test("is told again at the next sign-in when the harness failed before its agent read it", () async {
+        harness.plugin.sesoriReachAfterAcceptance = PluginSesoriPromptReach.failed;
+        await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), ["p1"], reason: "a harness that stays broken is not tried in a loop");
+        expect(await stored(), hasLength(1));
+
+        await refuseTwice();
+        harness.plugin.sesoriReachAfterAcceptance = null;
+        await signIn();
+        expect(toldAnswers(), ["p1", "p1"]);
+        expect(await stored(), isEmpty);
+      });
+
+      test("is not told again when nobody knows whether the harness has it", () async {
+        harness.plugin.sendPromptErrorAfterTaking = const PluginOperationException(operation: "send", statusCode: 504);
+        await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), ["p1"]);
+
+        harness.plugin.sendPromptErrorAfterTaking = null;
+        await refuseTwice();
+        await signIn();
+        expect(toldAnswers(), ["p1"]);
+      });
 
       test("is told once the harness is turned on again", () async {
         await harness.lifecycleService.command(

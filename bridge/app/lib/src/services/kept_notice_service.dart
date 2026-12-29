@@ -1,8 +1,5 @@
 import "dart:async";
-import "dart:math";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show SessionNoticePage, SessionNoticeSideChatMerge;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../repositories/kept_notice_repository.dart";
@@ -16,19 +13,19 @@ import "session_notice_service.dart";
 /// once that harness is ready, after a bridge restart too
 /// (`SesoriDeliveryListener`).
 ///
-/// A bridge that dies right after a send sends that notice again.
+/// None goes out twice. One its harness may have, but never confirmed before
+/// the bridge ended or the send failed, is not sent again.
 class KeptNoticeService({
   required final SessionNoticeService _notices,
   required final KeptNoticeRepository _kept,
 }) {
-  /// The deliveries under way, per session and timing. A delivery is bound to
-  /// no notice: right before its send it takes the oldest one nobody has, so
-  /// a refused notice still goes before the ones after it.
-  final Map<_Line, Set<_Delivery>> _deliveries = {};
+  /// The deliveries under way that hold no notice, per session and timing. A
+  /// delivery is bound to none: right before its send it takes the oldest
+  /// one waiting, so a refused notice still goes before the ones after it.
+  final Map<_Line, int> _open = {};
 
-  /// The notices sent on this start, so one whose delete failed is not sent
-  /// again and again.
-  final Set<String> _sent = {};
+  /// Done before the first send, so what it finds is from an earlier bridge.
+  late final Future<void> _leftoversRemoved = _removeLeftovers();
 
   /// Stores [notice] and starts sending it into [sessionId]. Completes once it
   /// is stored. [secretId] names the secret it can tell something about:
@@ -40,29 +37,45 @@ class KeptNoticeService({
     required SessionNotice notice,
     required String? secretId,
   }) async {
-    final reference = notice.reference;
-    final kept = KeptNotice(
-      afterTurn: timing == SessionNoticeTiming.afterTurn,
-      summary: notice.summary,
-      guidance: notice.guidance,
-      detail: notice.detail,
-      pageRequestId: reference is SessionNoticePage ? reference.requestId : null,
-      mergedExchangeCount: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
-      secretId: secretId,
-    );
-    if (await _kept.add(sessionId: sessionId, kind: kind, notice: kept)) return await _resume(sessionId: sessionId);
-    // Not stored, it still goes out when its harness can take it now.
-    unawaited(_notices.deliver(sessionId: sessionId, timing: timing, build: () => notice, onSent: null));
+    try {
+      await store(sessionId: sessionId, timing: timing, kind: kind, notice: notice, secretId: secretId);
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "store a ${kind.name} notice for session $sessionId", error: error, stackTrace: stackTrace);
+      // Not stored, it still goes out when its harness can take it now.
+      unawaited(_notices.deliver(sessionId: sessionId, timing: timing, build: () => notice, onSent: null));
+      return;
+    }
+    await resume(sessionId: sessionId);
   }
 
-  /// Sends what is stored and not under way. Never throws.
+  /// The first half of [deliver], for a caller that stores [notice] together
+  /// with what it tells about, and then calls [resume]. Throws when it could
+  /// not be stored.
+  Future<void> store({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
+    required String? secretId,
+  }) => _kept.add(
+    sessionId: sessionId,
+    afterTurn: timing == SessionNoticeTiming.afterTurn,
+    kind: kind,
+    notice: notice,
+    secretId: secretId,
+  );
+
+  /// Sends what is stored and not under way, and tries again what a harness
+  /// failed on. Never throws.
   Future<void> resumePending() async {
+    _notices.retryFailed();
     try {
+      await _leftoversRemoved;
       for (final sessionId in await _kept.sessionIds()) {
-        await _resume(sessionId: sessionId);
+        await resume(sessionId: sessionId);
       }
-    } on Object catch (error) {
-      Log.w("Could not read the kept notices: ${error.runtimeType}");
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "read the kept notices", error: error, stackTrace: stackTrace);
     }
   }
 
@@ -74,72 +87,61 @@ class KeptNoticeService({
   Future<void> removeOfSecret({required String secretId}) async {
     try {
       await _kept.removeOfSecret(secretId: secretId);
-    } on Object catch (error) {
-      Log.w("Could not delete the kept notices of secret $secretId: ${error.runtimeType}");
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "delete the kept notices of secret $secretId", error: error, stackTrace: stackTrace);
     }
   }
 
-  Future<void> _resume({required String sessionId}) async {
+  /// Starts a delivery for each notice of [sessionId] that waits without one,
+  /// in the order they came. Never throws.
+  Future<void> resume({required String sessionId}) async {
     try {
-      final kept = await _kept.ofSession(sessionId: sessionId);
-      for (final timing in SessionNoticeTiming.values) {
-        final line = (sessionId: sessionId, timing: timing);
-        final missing = _ofLine(kept: kept, line: line).length - (_deliveries[line]?.length ?? 0);
-        for (var index = 0; index < max(0, missing); index++) {
+      final waiting = await _kept.waitingAfterTurn(sessionId: sessionId);
+      final open = {..._open};
+      for (final afterTurn in waiting) {
+        final line = (
+          sessionId: sessionId,
+          timing: afterTurn ? SessionNoticeTiming.afterTurn : SessionNoticeTiming.derived,
+        );
+        final left = open[line] ?? 0;
+        if (left == 0) {
           unawaited(_send(line: line));
+        } else {
+          open[line] = left - 1;
         }
       }
-    } on Object catch (error) {
-      Log.w("Could not read the kept notices of session $sessionId: ${error.runtimeType}");
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "read the kept notices of session $sessionId", error: error, stackTrace: stackTrace);
     }
   }
-
-  Iterable<({String key, KeptNotice notice})> _ofLine({
-    required List<({String key, KeptNotice notice})> kept,
-    required _Line line,
-  }) => kept.where(
-    (entry) => !_sent.contains(entry.key) && entry.notice.afterTurn == (line.timing == SessionNoticeTiming.afterTurn),
-  );
-
-  static SessionNotice _toNotice({required KeptNotice kept}) => SessionNotice(
-    summary: kept.summary,
-    guidance: kept.guidance,
-    reference: switch ((kept.pageRequestId, kept.mergedExchangeCount)) {
-      (final requestId?, _) => SessionNoticePage(requestId: requestId),
-      (_, final exchangeCount?) => SessionNoticeSideChatMerge(exchangeCount: exchangeCount),
-      (null, null) => null,
-    },
-    detail: kept.detail,
-  );
 
   Future<void> _send({required _Line line}) async {
     final (:sessionId, :timing) = line;
     final delivery = _Delivery();
-    final deliveries = _deliveries.putIfAbsent(line, () => {})..add(delivery);
-    final outcome = await _notices.deliver(
+    _changeOpen(line: line, by: 1);
+    final outcome = await _notices.deliverStored(
       sessionId: sessionId,
       timing: timing,
       build: () async {
-        delivery.key = null;
-        final waiting = _ofLine(
-          kept: await _kept.ofSession(sessionId: sessionId),
-          line: line,
-        );
-        final next = waiting.where((entry) => deliveries.every((other) => other.key != entry.key)).firstOrNull;
-        delivery.key = next?.key;
-        return next == null ? null : _toNotice(kept: next.notice);
+        // Its harness may have the last one: it must not go out again.
+        if (delivery.key != null) return null;
+        await _leftoversRemoved;
+        final given = await _kept.give(sessionId: sessionId, afterTurn: timing == SessionNoticeTiming.afterTurn);
+        if (given == null) return null;
+        delivery.key = given.key;
+        _changeOpen(line: line, by: -1);
+        return given.notice;
       },
       onSent: () async {
-        if (delivery.key case final key?) await _kept.remove(sessionId: sessionId, key: key);
+        if (delivery.key case final key?) await _kept.confirm(key: key);
       },
+      onNotTaken: () => _giveBack(line: line, delivery: delivery),
     );
-    if (outcome == SessionNoticeOutcome.sent) _sent.addAll([?delivery.key]);
-    deliveries.remove(delivery);
-    if (deliveries.isEmpty) _deliveries.remove(line);
+    if (delivery.key == null) _changeOpen(line: line, by: -1);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
       case SessionNoticeOutcome.sent:
-        await _resume(sessionId: sessionId);
+        await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:
         await _forget(sessionId: sessionId);
@@ -148,18 +150,59 @@ class KeptNoticeService({
     }
   }
 
+  /// Lets [delivery]'s notice wait again. Its agent may have moved to another
+  /// session meanwhile, whose own delivery then sends it.
+  Future<void> _giveBack({required _Line line, required _Delivery delivery}) async {
+    final key = delivery.key;
+    if (key == null) return;
+    try {
+      final sessionId = await _kept.giveBack(key: key);
+      delivery.key = null;
+      _changeOpen(line: line, by: 1);
+      if (sessionId != null && sessionId != line.sessionId) unawaited(resume(sessionId: sessionId));
+    } on Object catch (error, stackTrace) {
+      _logFailure(
+        what: "keep a refused notice for session ${line.sessionId}",
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  void _changeOpen({required _Line line, required int by}) {
+    final open = (_open[line] ?? 0) + by;
+    if (open == 0) {
+      _open.remove(line);
+    } else {
+      _open[line] = open;
+    }
+  }
+
+  Future<void> _removeLeftovers() async {
+    try {
+      for (final (:key, :sessionId) in await _kept.removeGiven()) {
+        Log.w("Notice $key for session $sessionId was on its way when the bridge ended, and is not sent again");
+      }
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "delete the notices an earlier bridge sent", error: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<void> _forget({required String sessionId}) async {
     try {
       await _kept.removeOfSession(sessionId: sessionId);
-    } on Object catch (error) {
-      Log.w("Could not delete the kept notices of session $sessionId: ${error.runtimeType}");
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "delete the kept notices of session $sessionId", error: error, stackTrace: stackTrace);
     }
   }
+
+  static void _logFailure({required String what, required Object error, required StackTrace stackTrace}) =>
+      Log.w("Could not $what: ${KeptNoticeRepository.describe(error: error)}", null, stackTrace);
 }
 
 typedef _Line = ({String sessionId, SessionNoticeTiming timing});
 
 class _Delivery() {
-  /// The notice it sends, once it took one.
+  /// The notice its harness has, or may have.
   String? key;
 }

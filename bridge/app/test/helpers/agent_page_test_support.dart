@@ -31,11 +31,12 @@ import "kept_notice_test_support.dart";
 import "opening_notice_gate.dart";
 import "secret_test_support.dart";
 import "single_plugin_repository_test_support.dart";
+import "stored_as_plain_notices.dart";
 import "test_drive_roots_api.dart";
 
 /// Records the notices instead of prompting sessions. The build runs as it
 /// would right before the send, and one with nothing records nothing.
-class RecordingSessionNotices() implements SessionNoticeService {
+class RecordingSessionNotices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
 
   /// When set, a delivery waits for it after building its notice, as a real

@@ -1561,6 +1561,9 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 }
 
 final class _Sessions() implements SessionRepository {
+  @override
+  bool mayHavePrompt({required String sessionId, required String promptId}) => false;
+
   SessionQuietness quietness = SessionQuietness.quiet;
   bool archived = false;
   bool deleted = false;

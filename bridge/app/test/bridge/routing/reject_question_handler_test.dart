@@ -72,6 +72,7 @@ void main() {
       expect(response, equals(const SuccessEmptyResponse()));
       expect(plugin.lastRejectQuestionId, isNull);
       expect(await pages.pendingPages(sessionId: "ses-1"), isEmpty);
+      await pumpEventQueue();
       final [delivered] = notices.delivered;
       expect(delivered.sessionId, "ses-1");
       expect(delivered.notice.summary, "You closed “Release plan” without answering.");
@@ -90,6 +91,7 @@ void main() {
       final response = await handler.routeForTest(request);
 
       expect(response.status, 404);
+      await pumpEventQueue();
       expect(notices.delivered, hasLength(1));
       expect(plugin.lastRejectQuestionId, isNull);
     });

@@ -41,6 +41,7 @@ import "../../helpers/log_capture.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/stored_as_plain_notices.dart";
 import "../../helpers/test_database.dart";
 
 const _key = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
@@ -472,7 +473,9 @@ void main() {
       );
     }
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    // While the refused notices still go back to waiting.
     await service.remove(secretId: "sec-p");
+    await pumpEventQueue();
 
     final rows = await SesoriToolRecordDao(database: database).listSessionRecords(groupId: "kept_notices");
     expect([for (final row in rows) jsonDecodeMap(row.valueJson)["secretId"]], ["sec-q", null]);
@@ -1380,7 +1383,7 @@ final class _GatedStorage({required super.available, required final Future<void>
   }
 }
 
-class _FakeNotices() implements SessionNoticeService {
+class _FakeNotices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice})> sent = [];
 
   /// Whether the harness takes nothing.

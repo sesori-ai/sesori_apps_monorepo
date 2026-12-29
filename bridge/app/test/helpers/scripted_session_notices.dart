@@ -58,6 +58,26 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
+  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: null);
+
+  @override
+  Future<SessionNoticeOutcome> deliverStored({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNotice?> Function() build,
+    required Future<void> Function() onSent,
+    required Future<void> Function() onNotTaken,
+  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken);
+
+  @override
+  void retryFailed() {}
+
+  Future<SessionNoticeOutcome> _deliverOnce({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
+    required Future<void> Function()? onNotTaken,
   }) async {
     if (turnEnds case final ends?) {
       waiting++;
@@ -69,10 +89,17 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         agents: agents,
         sessionId: sessionId,
         isOpeningNotice: false,
-        deliver: () => _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent),
+        deliver: () =>
+            _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken),
       );
     }
-    return await _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+    return await _onLane(
+      sessionId: sessionId,
+      timing: timing,
+      build: build,
+      onSent: onSent,
+      onNotTaken: onNotTaken,
+    );
   }
 
   Future<SessionNoticeOutcome> _onLane({
@@ -80,6 +107,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
+    required Future<void> Function()? onNotTaken,
   }) async {
     final previous = _lane;
     final done = Completer<void>();
@@ -93,6 +121,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         timing: timing,
         build: build,
         onSent: reach == null ? onSent : null,
+        onNotTaken: onNotTaken,
       );
       if (reach == null || outcome != SessionNoticeOutcome.sent) {
         outcomes.add(outcome);
@@ -108,8 +137,15 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         await onSent?.call();
         outcomes.add(SessionNoticeOutcome.sent);
         return SessionNoticeOutcome.sent;
-      case PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
-        return await _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+      case final reach:
+        if (reach != PluginSesoriPromptReach.uncertain) await onNotTaken?.call();
+        return await _onLane(
+          sessionId: sessionId,
+          timing: timing,
+          build: build,
+          onSent: onSent,
+          onNotTaken: onNotTaken,
+        );
     }
   }
 
@@ -118,18 +154,21 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
+    required Future<void> Function()? onNotTaken,
   }) async {
     if (mode == ScriptedNoticeMode.skip) return SessionNoticeOutcome.skippedInactive;
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
     if (dropNext > 0) {
       dropNext--;
+      await onNotTaken?.call();
       return SessionNoticeOutcome.dropped;
     }
     switch (mode) {
       case ScriptedNoticeMode.skip:
         return SessionNoticeOutcome.skippedInactive;
       case ScriptedNoticeMode.drop:
+        await onNotTaken?.call();
         return SessionNoticeOutcome.dropped;
       case ScriptedNoticeMode.crashAfterSend:
         sent.add((sessionId: sessionId, notice: notice, timing: timing));

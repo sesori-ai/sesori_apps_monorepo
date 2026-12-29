@@ -90,7 +90,7 @@ class SessionNoticeService({
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
-  }) => deliverDraft(
+  }) => _deliver(
     sessionId: sessionId,
     timing: timing,
     build: () async => switch (await build()) {
@@ -98,8 +98,39 @@ class SessionNoticeService({
       null => const SessionNoticeNothing(),
     },
     onSent: onSent,
+    onNotTaken: null,
     isOpeningNotice: false,
   );
+
+  /// [deliver] for a stored notice that must never go out twice.
+  /// [onNotTaken] runs, on the lane when it can, each time the harness surely
+  /// has nothing of the notice [build] made last. Without it nobody knows, so
+  /// a [build] run again then must not make that notice again.
+  Future<SessionNoticeOutcome> deliverStored({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNotice?> Function() build,
+    required Future<void> Function() onSent,
+    required Future<void> Function() onNotTaken,
+  }) => _deliver(
+    sessionId: sessionId,
+    timing: timing,
+    build: () async => switch (await build()) {
+      final notice? => SessionNoticeSend(notice: notice),
+      null => const SessionNoticeNothing(),
+    },
+    onSent: onSent,
+    onNotTaken: onNotTaken,
+    isOpeningNotice: false,
+  );
+
+  /// Tries every notice again whose harness failed before its agent read it,
+  /// as once a harness is ready.
+  void retryFailed() {
+    for (final place in _lines.values.expand((line) => line).toList()) {
+      if (place.retry case final retry? when !retry.isCompleted) retry.complete();
+    }
+  }
 
   /// [deliver] for a [build] that may also put the send off: a
   /// [SessionNoticeWait] runs [build] again at the session's next idle, or
@@ -114,6 +145,22 @@ class SessionNoticeService({
     required SessionNoticeTiming timing,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
+    required bool isOpeningNotice,
+  }) => _deliver(
+    sessionId: sessionId,
+    timing: timing,
+    build: build,
+    onSent: onSent,
+    onNotTaken: null,
+    isOpeningNotice: isOpeningNotice,
+  );
+
+  Future<SessionNoticeOutcome> _deliver({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNoticeDraft> Function() build,
+    required Future<void> Function()? onSent,
+    required Future<void> Function()? onNotTaken,
     required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
@@ -200,6 +247,7 @@ class SessionNoticeService({
               timing: timing,
               build: build,
               onSent: onSent,
+              onNotTaken: onNotTaken,
               isOpeningNotice: isOpeningNotice,
               place: place,
               stopped: stopped,
@@ -236,6 +284,7 @@ class SessionNoticeService({
                 );
                 return SessionNoticeOutcome.sent;
               case PluginSesoriPromptReach.dropped:
+                await onNotTaken?.call();
                 if (!isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
                 Log.i(
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
@@ -246,6 +295,7 @@ class SessionNoticeService({
               // harness that stays broken would fail it again at every idle,
               // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
+                if (reach == PluginSesoriPromptReach.failed) await onNotTaken?.call();
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
                   "well or a later notice",
@@ -332,6 +382,7 @@ class SessionNoticeService({
     required SessionNoticeTiming timing,
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
+    required Future<void> Function()? onNotTaken,
     required bool isOpeningNotice,
     required _Place place,
     required Completer<bool> stopped,
@@ -400,6 +451,7 @@ class SessionNoticeService({
     // nothing goes into the stopping turn.
     if (stopped.isCompleted) {
       Log.i("A Stop of session $sessionId came before a notice's send; it tries again at the idle");
+      await onNotTaken?.call();
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }
@@ -431,10 +483,12 @@ class SessionNoticeService({
       // turn, and kept nothing: it waits here for the idle, unrecorded, and
       // later notices wait behind it.
       Log.i("Session $sessionId's harness deferred a notice until its turn ends");
+      await onNotTaken?.call();
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     } on Object catch (error) {
       final cause = error is SessionPromptRefusedException ? error.cause : null;
+      if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) await onNotTaken?.call();
       if (error is PluginOperationException &&
           error.statusCode == 503 &&
           _plugins.isStopping(pluginId: session.pluginId)) {
@@ -464,7 +518,7 @@ class SessionNoticeService({
     final Future<PluginSesoriPromptReach>? reachesAgent;
     if (accepted == null) {
       Log.i("A Stop of session $sessionId overtook a notice's send; its answer says whether to send it again");
-      reachesAgent = _reachOfOvertaken(sessionId: sessionId, send: send);
+      reachesAgent = _reachOfOvertaken(sessionId: sessionId, promptId: promptId, send: send);
     } else {
       reachesAgent = accepted.reachesAgent;
     }
@@ -486,6 +540,7 @@ class SessionNoticeService({
   /// take goes out again.
   Future<PluginSesoriPromptReach> _reachOfOvertaken({
     required String sessionId,
+    required String promptId,
     required Future<PromptAcceptance> send,
   }) async {
     try {
@@ -497,7 +552,9 @@ class SessionNoticeService({
         null,
         stackTrace,
       );
-      return PluginSesoriPromptReach.dropped;
+      return _sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)
+          ? PluginSesoriPromptReach.uncertain
+          : PluginSesoriPromptReach.dropped;
     }
   }
 

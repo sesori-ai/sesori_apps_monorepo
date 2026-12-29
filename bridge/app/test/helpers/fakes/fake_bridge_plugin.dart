@@ -89,7 +89,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     return true;
   }
 
-  final _controller = StreamController<BridgeSseEvent>.broadcast();
+  StreamController<BridgeSseEvent> _controller = StreamController<BridgeSseEvent>.broadcast();
 
   List<PluginProject> projectsResult = [];
   List<PluginSession> sessionsResult = [];
@@ -174,6 +174,9 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   Object? sendCommandError;
   Object? sendPromptError;
 
+  /// Thrown once the prompt was taken, as when its answer never comes.
+  Object? sendPromptErrorAfterTaking;
+
   /// The parts of every prompt sent, in order.
   final List<List<PluginPromptPart>> sentPromptParts = [];
   int getProjectsCallCount = 0;
@@ -183,7 +186,11 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   String get id => "fake";
 
   @override
-  Stream<BridgeSseEvent> get events => _controller.stream;
+  Stream<BridgeSseEvent> get events {
+    // A harness started again after a crash has a stream of its own.
+    if (_controller.isClosed) _controller = StreamController<BridgeSseEvent>.broadcast();
+    return _controller.stream;
+  }
 
   void emitEvent(BridgeSseEvent event) => _controller.add(event);
 
@@ -324,6 +331,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   }) async {
     if (sendPromptError case final error?) throw error;
     sentPromptParts.add(parts);
+    if (sendPromptErrorAfterTaking case final error?) throw error;
     lastSendPromptSessionId = sessionId;
     lastSendPromptAccountId = accountId;
     lastSendPromptParts = parts;

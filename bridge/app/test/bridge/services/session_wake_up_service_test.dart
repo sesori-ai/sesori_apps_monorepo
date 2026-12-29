@@ -29,6 +29,7 @@ import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/stored_as_plain_notices.dart";
 import "../../helpers/test_database.dart";
 
 const _caller = SesoriToolCaller(sessionId: "s1");
@@ -699,7 +700,7 @@ void main() {
 
 /// Records the notices it sends. While [gate] is open, deliveries wait for
 /// the turn to end; [outcomeBeforeBuild] ends a delivery before its build.
-class _Notices() implements SessionNoticeService {
+class _Notices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   final List<SessionNoticeOutcome> outcomes = [];
   Completer<void>? gate;

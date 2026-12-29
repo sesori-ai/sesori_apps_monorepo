@@ -25,6 +25,7 @@ import "package:test/test.dart";
 
 import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/secret_test_support.dart";
+import "../../helpers/stored_as_plain_notices.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
@@ -450,7 +451,7 @@ class _NoCommands() implements SecretCommandRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeNotices() implements SessionNoticeService {
+class _FakeNotices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice})> sent = [];
 
   @override

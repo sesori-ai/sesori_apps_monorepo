@@ -77,16 +77,27 @@ class AgentPageRepository({required final AgentPagesDao _dao}) {
   /// Settles the pending page [id] with [outcome] and returns it. Null when
   /// the page is missing or already settled, so of concurrent settles only
   /// the first wins and announces the outcome.
-  Future<PendingPage?> settle({required String id, required AgentPageOutcome outcome}) async {
-    final row = await _dao.settlePending(
-      id: id,
-      status: switch (outcome) {
-        AgentPageAnswered() => AgentPageStatus.answered,
-        AgentPageDismissed() => AgentPageStatus.dismissed,
-      },
-      outcomeJson: jsonEncode(outcome.toJson()),
-      settledAt: clock.now().millisecondsSinceEpoch,
-    );
+  ///
+  /// [store] keeps what must follow from it in the same transaction: when it
+  /// throws, the page stays pending.
+  Future<PendingPage?> settle({
+    required String id,
+    required AgentPageOutcome outcome,
+    required Future<void> Function({required PendingPage page}) store,
+  }) async {
+    final row = await _dao.transaction(() async {
+      final settled = await _dao.settlePending(
+        id: id,
+        status: switch (outcome) {
+          AgentPageAnswered() => AgentPageStatus.answered,
+          AgentPageDismissed() => AgentPageStatus.dismissed,
+        },
+        outcomeJson: jsonEncode(outcome.toJson()),
+        settledAt: clock.now().millisecondsSinceEpoch,
+      );
+      if (settled != null) await store(page: settled.pageJson);
+      return settled;
+    });
     if (row == null) return null;
     _emit(AgentPageSettled(page: row.pageJson, outcome: outcome));
     return row.pageJson;

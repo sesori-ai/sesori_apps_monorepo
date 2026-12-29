@@ -193,6 +193,7 @@ void main() {
       await pages.settle(
         id: page.id,
         outcome: const AgentPageAnswered(answers: [_palette], note: "Thanks"),
+        store: ({required page}) async {},
       );
 
       expect(
@@ -203,7 +204,7 @@ void main() {
 
     test("opens a dismissed page", () async {
       final page = await addPage();
-      await pages.settle(id: page.id, outcome: const AgentPageDismissed());
+      await pages.settle(id: page.id, outcome: const AgentPageDismissed(), store: ({required page}) async {});
 
       expect(await look(sessionId: "ses-1", requestId: page.id), PageLookupResponse.dismissed(page: page));
     });
@@ -228,6 +229,7 @@ void main() {
       await pages.settle(
         id: answered.id,
         outcome: const AgentPageAnswered(answers: [_palette], note: null),
+        store: ({required page}) async {},
       );
       await db.sessionDao.setArchived(sessionId: "ses-1", archivedAt: 7, updatedAt: 7, projectionUpdatedAt: 7);
 
@@ -275,7 +277,7 @@ void main() {
 
     test("a dismissed page is already settled", () async {
       final page = await addPage();
-      await pages.settle(id: page.id, outcome: const AgentPageDismissed());
+      await pages.settle(id: page.id, outcome: const AgentPageDismissed(), store: ({required page}) async {});
 
       expect(await send(submission(requestId: page.id)), const PageSubmitResult.alreadySettled());
     });

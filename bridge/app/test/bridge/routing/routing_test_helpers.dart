@@ -364,6 +364,9 @@ class FakeSessionRepository({
   final AppDatabase? _persistenceDatabase,
 }) implements SessionRepository {
   @override
+  bool mayHavePrompt({required String sessionId, required String promptId}) => false;
+
+  @override
   Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async => const [];
 
   @override

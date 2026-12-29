@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -22,11 +23,13 @@ void main() {
   late _Reports reports;
   late KeptNoticeService service;
 
+  Clock clock = const Clock();
+
   KeptNoticeService start() => KeptNoticeService(
     notices: notices = ScriptedSessionNotices(),
     kept: KeptNoticeRepository(
       dao: SesoriToolRecordDao(database: db),
-      clock: const Clock(),
+      clock: clock,
       failureReporter: reports,
     ),
   );
@@ -71,8 +74,31 @@ void main() {
 
   List<String> told() => [for (final sent in notices.sent) sent.notice.summary];
 
-  Future<int> stored() async =>
-      (await SesoriToolRecordDao(database: db).listSessionRecords(groupId: "kept_notices")).length;
+  Future<int> stored() async {
+    final dao = SesoriToolRecordDao(database: db);
+    final waiting = await dao.listSessionRecords(groupId: "kept_notices");
+    return waiting.length + (await dao.listSessionRecords(groupId: "kept_notices_given")).length;
+  }
+
+  /// Moves the agent of ses-a to ses-b, as `SesoriAgentDao.moveSession` does.
+  Future<void> moveAgent() async {
+    await db.customStatement("UPDATE sesori_tool_session_records SET session_id = 'ses-b' WHERE session_id = 'ses-a'");
+    await service.resumePending();
+    await pumpEventQueue();
+  }
+
+  /// Runs [action] and returns what it logs.
+  Future<String> logOf({required Future<void> Function() action}) async {
+    final log = StringBuffer();
+    final sink = Log.sink;
+    Log.sink = log.writeln;
+    try {
+      await action();
+    } finally {
+      Log.sink = sink;
+    }
+    return log.toString();
+  }
 
   test("a notice goes out once, whole, and is then deleted", () async {
     await tell(
@@ -153,6 +179,97 @@ void main() {
 
     expect(told(), ["first", "second"]);
     expect(await stored(), 0);
+  });
+
+  test("notices of both timings go out in the order they came", () async {
+    notices.mode = ScriptedNoticeMode.drop;
+    await tell(text: "first", timing: SessionNoticeTiming.afterTurn);
+    await tell(text: "second");
+    await tell(text: "third", timing: SessionNoticeTiming.afterTurn);
+    await pumpEventQueue();
+
+    notices.mode = ScriptedNoticeMode.send;
+    await service.resumePending();
+    await pumpEventQueue();
+
+    expect(told(), ["first", "second", "third"]);
+  });
+
+  test("a clock set back or standing still changes no order and loses nothing", () async {
+    notices.mode = ScriptedNoticeMode.drop;
+    clock = Clock.fixed(DateTime(2026, 1, 2));
+    service = start();
+    notices.mode = ScriptedNoticeMode.drop;
+    await tell(text: "first");
+    // Each on a bridge of its own, which remembers nothing of the one before.
+    for (final (text, time) in [("second", DateTime(2026)), ("third", DateTime(2026))]) {
+      clock = Clock.fixed(time);
+      service = start();
+      notices.mode = ScriptedNoticeMode.drop;
+      await tell(text: text);
+      await pumpEventQueue();
+    }
+
+    notices.mode = ScriptedNoticeMode.send;
+    await service.resumePending();
+    await pumpEventQueue();
+
+    expect(told(), ["first", "second", "third"]);
+  });
+
+  test("an agent that moves before its harness confirmed a notice hears it once", () async {
+    final reach = Completer<PluginSesoriPromptReach>();
+    notices.reaches.add(reach.future);
+    await tell(text: "answer");
+    await pumpEventQueue();
+    await moveAgent();
+    reach.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+
+    expect(notices.sent.map((sent) => sent.sessionId), ["ses-a"]);
+    expect(await stored(), 0);
+  });
+
+  test("an agent that moves hears a notice its old harness never read in its new session", () async {
+    final reach = Completer<PluginSesoriPromptReach>();
+    notices.reaches.add(reach.future);
+    await tell(text: "answer");
+    await pumpEventQueue();
+    await moveAgent();
+    reach.complete(PluginSesoriPromptReach.failed);
+    await pumpEventQueue();
+
+    expect(notices.sent.map((sent) => sent.sessionId), ["ses-a", "ses-b"]);
+    expect(await stored(), 0);
+  });
+
+  test("a notice on its way when the bridge ends is not sent again, and only its ids are logged", () async {
+    notices.reaches.add(Completer<PluginSesoriPromptReach>().future);
+    await tell(text: "answer");
+    await pumpEventQueue();
+    expect(told(), ["answer"]);
+
+    service = start();
+    final log = await logOf(
+      action: () async {
+        await service.resumePending();
+        await pumpEventQueue();
+      },
+    );
+
+    expect(told(), isEmpty);
+    expect(await stored(), 0);
+    expect(log, allOf(contains("ses-a"), contains(":page"), isNot(contains("answer"))));
+  });
+
+  test("a failed store logs SQLite's code and where it failed, not the notice", () async {
+    await db.customStatement(
+      "CREATE TRIGGER refuse BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    final log = await logOf(action: () => tell(text: "answer"));
+
+    expect(log, allOf(contains("SqliteException 1811"), contains("kept_notice_repository.dart")));
+    expect(log, isNot(contains("answer")));
   });
 
   test("a deleted chat takes its notices, an archived one's go unsent", () async {
