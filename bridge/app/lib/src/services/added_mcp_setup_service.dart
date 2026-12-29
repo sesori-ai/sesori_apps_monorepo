@@ -114,9 +114,9 @@ class AddedMcpSetupService({
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: valid.name,
-        connection: _web(address: valid.address, needsKey: needsKey),
+        connection: webConnection(address: valid.address, needsKey: needsKey),
         replaces: null,
-        access: _shown(access: access, members: members),
+        access: access.toSetupAccess(members: members),
         purpose: _purpose(text: purpose),
         why: _why(text: why),
       ),
@@ -142,13 +142,12 @@ class AddedMcpSetupService({
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: server.name,
-        connection: _web(address: newAddress, needsKey: needsKey),
+        connection: webConnection(address: newAddress, needsKey: needsKey),
         replaces: McpServerSetupReplaced(
           serverId: server.id,
-          connection: _web(address: server.address, needsKey: server.signIn is AddedMcpKeySignIn),
+          connection: server.toSetupConnection(),
         ),
-        access: _shown(
-          access: server.access,
+        access: server.access.toSetupAccess(
           members: await _agents.membersOfProfile(profileId: orchestrator.profileId),
         ),
         purpose: server.purpose,
@@ -269,8 +268,13 @@ class AddedMcpSetupService({
       McpServerSetupWeb(:final address, :final signIn) => (address: address, signIn: signIn),
       McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
     };
-    if (key.isEmpty && signIn == AddedMcpServerSignIn.key) {
-      return const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded);
+    switch (signIn) {
+      case AddedMcpServerSignIn.key when key.isEmpty:
+        return const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded);
+      case AddedMcpServerSignIn.key || AddedMcpServerSignIn.none:
+        break;
+      case AddedMcpServerSignIn.unknown:
+        throw StateError("The setup request ${todo.id} has an unknown sign-in");
     }
     final newSignIn = key.isEmpty ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key);
     Todo? allowed;
@@ -292,7 +296,7 @@ class AddedMcpSetupService({
             name: setup.serverName,
             address: address,
             signIn: newSignIn,
-            access: _stored(access: setup.access),
+            access: setup.access.toStored(),
             purpose: setup.purpose,
             claimRequest: claim,
           );
@@ -301,7 +305,7 @@ class AddedMcpSetupService({
             profileId: todo.profileId,
           )).where((server) => server.id == serverId).firstOrNull;
           if (server == null) return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverRemoved);
-          if (connection != _web(address: server.address, needsKey: server.signIn is AddedMcpKeySignIn)) {
+          if (connection != server.toSetupConnection()) {
             return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverChanged);
           }
           await _servers.change(
@@ -366,37 +370,6 @@ class AddedMcpSetupService({
     }
     return const TodoSettleAlreadySettled();
   }
-
-  static McpServerSetupConnection _web({required Uri address, required bool needsKey}) => McpServerSetupConnection.web(
-    address: "$address",
-    signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
-  );
-
-  static McpServerSetupAccess _shown({required AddedMcpAccess access, required List<SesoriAgent> members}) =>
-      switch (access) {
-        AddedMcpAllAgents() => const McpServerSetupAccess.allAgents(),
-        AddedMcpChosenAgents(:final agentIds) => McpServerSetupAccess.chosenAgents(
-          agents: [
-            for (final member in members)
-              if (agentIds.contains(member.id))
-                McpServerSetupAgent(
-                  id: member.id,
-                  name: switch (member.role) {
-                    SesoriAgentRole.orchestrator => "Sesori",
-                    SesoriAgentRole.agent => member.name,
-                  },
-                ),
-          ],
-        ),
-      };
-
-  static AddedMcpAccess _stored({required McpServerSetupAccess access}) => switch (access) {
-    McpServerSetupAllAgents() => const AddedMcpAllAgents(),
-    McpServerSetupChosenAgents(:final agents) => AddedMcpChosenAgents(
-      agentIds: {for (final agent in agents) agent.id},
-    ),
-    McpServerSetupAccessUnknown() => throw StateError("A setup request has an unknown access"),
-  };
 
   static String _purpose({required String text}) => _isShortLine(text: text.trim(), maxLength: maxPurposeLength)
       ? text.trim()

@@ -2588,7 +2588,7 @@ String toString() {
 /// @nodoc
 mixin _$RequestAddedServerArguments {
 
- String get name; String get address;@JsonKey(name: "sign_in") String get signIn;@JsonKey(name: "all_agents") bool? get allAgents;@JsonKey(name: "agent_ids") List<String>? get agentIds; String? get purpose; String get why;@JsonKey(name: "change_address") bool? get changeAddress;
+ String get name; String get address;@JsonKey(name: "sign_in") AddedServerSignInArgument get signIn;@JsonKey(name: "all_agents") bool? get allAgents;@JsonKey(name: "agent_ids") List<String>? get agentIds; String? get purpose; String get why;@JsonKey(name: "change_address") bool? get changeAddress;
 
 
 
@@ -2616,7 +2616,7 @@ class _RequestAddedServerArguments implements RequestAddedServerArguments {
 
 @override final  String name;
 @override final  String address;
-@override@JsonKey(name: "sign_in") final  String signIn;
+@override@JsonKey(name: "sign_in") final  AddedServerSignInArgument signIn;
 @override@JsonKey(name: "all_agents") final  bool? allAgents;
  final  List<String>? _agentIds;
 @override@JsonKey(name: "agent_ids") List<String>? get agentIds {

@@ -223,7 +223,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         setup.replaces == null
             ? "the user allowed it, so the service $name is added. ${switch (setup.access) {
                 McpServerSetupChosenAgents(:final agents) => "It is for ${agents.map((agent) => agent.name).join(", ")}; the agents among them were told.",
-                McpServerSetupAllAgents() || McpServerSetupAccessUnknown() => "You and all your agents may use it. They read it in their brief, so tell only one whose open work needs it.",
+                McpServerSetupAllAgents() => "You and all your agents may use it. They read it in their brief, so tell only one whose open work needs it.",
+                McpServerSetupAccessUnknown() => throw StateError("The setup request ${todo.id} has an unknown access"),
               }}"
             : "the user allowed it, so the service $name uses the new address now.",
         note ?? "",
