@@ -2692,6 +2692,50 @@ void main() {
     );
   });
 
+  test("only message rows and turn ends that arrived before a stop outlive their running generation", () async {
+    final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+    final runtime = _runtime(factory: factory);
+    addTearDown(runtime.dispose);
+    await runtime.start(pluginId: "one");
+    final events = <SourcedPluginRuntimeEvent>[];
+    final subscription = runtime.backendEvents.listen(events.add);
+    addTearDown(subscription.cancel);
+    const row = BridgeSseMessageRemoved(sessionID: "s1", messageID: "m1");
+    const turnStart = BridgeSseSessionStatus(sessionID: "s1", status: PluginSessionStatus.busy());
+    const turnEnd = BridgeSseSessionIdle(sessionID: "s1");
+
+    factory.api.eventsController
+      ..add(turnStart)
+      ..add(row)
+      ..add(turnEnd)
+      ..addError(
+        const PluginAuthenticationRequiredException(
+          operation: "test",
+          actionHint: "Authenticate locally.",
+          recovery: PluginAuthenticationRecovery.externalConfiguration,
+        ),
+      )
+      ..add(row);
+    await _waitUntil(() => runtime.snapshot.single.state is PluginRuntimeBlocked);
+
+    bool isCurrent(SourcedPluginRuntimeEvent event) => runtime.isCurrentEvent(
+      pluginId: event.pluginId,
+      generation: event.generation,
+      allowDuringStop: event.allowDuringStop,
+    );
+    expect(events.map((event) => event.event).take(3), [turnStart, row, turnEnd]);
+    expect(events.map(isCurrent), [false, true, true, if (events.length > 3) false]);
+
+    await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+    runtime.applyAccess(
+      entries: const [
+        PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: true),
+      ],
+    );
+    expect(await runtime.start(pluginId: "one"), isA<PluginRuntimeCommandApplied>());
+    expect(events.map(isCurrent), everyElement(isFalse));
+  });
+
   group("a refused sign-in", () {
     const refusal = PluginAuthenticationRequiredException(
       operation: "test",

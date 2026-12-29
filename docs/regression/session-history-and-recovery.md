@@ -666,6 +666,12 @@ reconnect or restart.
   messages and their parts from the plugins until the shutdown's interrupts end;
   nothing else those turns end with, error rows included, reaches the stopping
   bridge. A chat opened mid-reply keeps the text too, above the stopped row.
+- A harness that stops, whether a refused sign-in, a forced turn-off or a crash stops
+  it, still hands over what reached the bridge before the stop: messages, error rows,
+  their parts and the end of a turn, in order. So the last message and its error row
+  stay in the chat, also when another message runs before anyone opens it, and a turn
+  that had ended counts as ended. Nothing else that waited gets through, so no status
+  shows the stopped harness as busy.
 - After `kill -9` or a crash of the bridge, the unfinished reply shows as far as
   the harness itself saved it, once and above the cut-off line. A harness that is
   still running when the bridge starts again gets an interrupt (Ctrl-C), not
@@ -891,6 +897,9 @@ rules where supported.
   once.
 - After a stop by signal mid-reply, the text streamed before the stop is missing
   or shows twice.
+- After a refused sign-in stops a harness, the refused message or its error row is
+  missing once another message ran, or shows twice when the chat is opened first; or
+  a turn that had just ended in another of its chats is announced as cut off.
 - After a restart, Sesori or an active agent with open work, a cut-off turn or a
   cut-off sub-agent gets no restart notice; one session gets it twice in a run;
   a paused or retired agent, Sesori or an agent with none of these, or an

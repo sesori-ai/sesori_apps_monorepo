@@ -1296,7 +1296,7 @@ class PluginRuntime({
     return slot != null && slot.generation == generation && _isRoutable(slot);
   }
 
-  /// Runtime-authorized stop events stay valid while their generation exists.
+  /// Runtime-authorized events stay valid through a stop, while their generation exists.
   /// A successor generation fences any older event still queued for delivery.
   bool _isCurrentEventGeneration({required String pluginId, required int generation}) {
     final slot = _slots[pluginId];
@@ -2247,6 +2247,8 @@ class PluginRuntime({
               allowDuringStop:
                   // The same sign-in failure can stop the generation at once.
                   event is BridgeSseSessionSignInFailed ||
+                  // What the harness said before a stop still counts.
+                  (_isRoutable(slot) && _isRowOrTurnEnd(event)) ||
                   (slot.allowPendingInputResolutionsDuringStop && _isPendingInputResolution(event)),
               terminalHandoffConsumed: null,
             ));
@@ -2609,6 +2611,18 @@ class PluginRuntime({
     return event is BridgeSsePermissionReplied ||
         event is BridgeSseQuestionReplied ||
         event is BridgeSseQuestionRejected;
+  }
+
+  /// Whether [event] writes a message row or ends a turn. Neither starts
+  /// anything nor shows a session as busy.
+  bool _isRowOrTurnEnd(BridgeSseEvent event) {
+    return event is BridgeSseMessageUpdated ||
+        event is BridgeSseMessageRemoved ||
+        event is BridgeSseMessagePartUpdated ||
+        event is BridgeSseMessagePartRemoved ||
+        event is BridgeSseSessionError ||
+        event is BridgeSseSessionIdle ||
+        (event is BridgeSseSessionStatus && event.status is PluginSessionStatusIdle);
   }
 
   Future<void> _cancelGenerationSubscriptions(_PluginRuntimeSlot slot) async {

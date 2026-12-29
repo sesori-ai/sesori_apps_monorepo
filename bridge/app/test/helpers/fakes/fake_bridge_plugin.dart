@@ -184,6 +184,8 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   void emitEvent(BridgeSseEvent event) => _controller.add(event);
 
+  void emitError(Object error) => _controller.addError(error);
+
   Future<void> closeEvents() => _controller.close();
 
   @override
