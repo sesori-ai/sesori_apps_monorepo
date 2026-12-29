@@ -10,6 +10,7 @@ import "../../services/models/mcp_authentication_client_state.dart";
 class McpAuthenticationCubit({required final McpAuthenticationService _service})
     extends Cubit<McpAuthenticationClientState> {
   this : super(_service.currentState) {
+    _service.sheetOpened();
     _subscription = _service.states.listen((state) {
       if (!isClosed) emit(state);
     });
@@ -23,6 +24,7 @@ class McpAuthenticationCubit({required final McpAuthenticationService _service})
 
   @override
   Future<void> close() async {
+    if (!isClosed) _service.sheetClosed();
     await _subscription.cancel();
     await super.close();
   }

@@ -4,6 +4,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:integration_test/integration_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_mobile/core/platform/app_lifecycle_observer.dart";
 import "package:sesori_mobile/core/platform/flutter_plugin_authentication_browser.dart";
 import "package:sesori_mobile/core/platform/flutter_web_auth_client.dart";
 
@@ -67,6 +68,7 @@ void main() {
     final browserService = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: AppLifecycleObserver(),
     );
     final owner = PluginAuthenticationBrowserOwner(
       bridgeId: "fixture",

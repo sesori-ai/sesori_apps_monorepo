@@ -164,6 +164,15 @@ class const _Progress({super.key, required final McpSignInState state, required 
       McpSignInFailed() ||
       McpSignInSessionRefused() => null,
     };
+    final computerAway = switch (state) {
+      McpSignInFinishing(:final computerAway) => computerAway,
+      McpSignInPreparing() ||
+      McpSignInApproving() ||
+      McpSignInConnected() ||
+      McpSignInStopped() ||
+      McpSignInFailed() ||
+      McpSignInSessionRefused() => false,
+    };
     final step = switch (state) {
       McpSignInApproving() => 2,
       McpSignInFinishing() => 3,
@@ -204,13 +213,19 @@ class const _Progress({super.key, required final McpSignInState state, required 
                   McpSignInBrowser.opening => loc.mcpSignInBrowserOpening,
                   McpSignInBrowser.blocked => loc.mcpSignInBrowserBlocked,
                   McpSignInBrowser.failed => loc.mcpSignInBrowserFailed,
+                  McpSignInBrowser.lost => loc.mcpSignInBrowserLost,
                   McpSignInBrowser.closed || McpSignInBrowser.open || null => loc.mcpSignInStepApproveDetail(
                     names.harness,
                     names.agent,
                   ),
                 },
               ),
-              _Step(number: 3, current: step, label: loc.mcpSignInStepFinish, detail: null),
+              _Step(
+                number: 3,
+                current: step,
+                label: loc.mcpSignInStepFinish,
+                detail: computerAway ? loc.mcpSignInProblemOffline : null,
+              ),
             ],
           ),
         ),
@@ -227,8 +242,8 @@ class const _Progress({super.key, required final McpSignInState state, required 
           const SizedBox(height: PregoSpacing.md),
         ],
         // The computer finishes on its own once the provider answered; the
-        // sheet's close button leaves it to.
-        if (state is! McpSignInFinishing)
+        // sheet's close button leaves it to. One that is away may never do.
+        if (state is! McpSignInFinishing || computerAway)
           PregoButtonsSolid(
             key: const Key("mcp-sign-in-cancel"),
             label: loc.mcpSignInCancel,

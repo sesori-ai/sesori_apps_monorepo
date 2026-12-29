@@ -267,8 +267,9 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
               McpAuthenticationCallbackChallenge() => switch (cubit.state.browser) {
                 McpAuthenticationBrowserBlocked() => loc.mcpAuthBrowserBusy,
                 McpAuthenticationBrowserFailed() => loc.mcpAuthBrowserFailed,
+                McpAuthenticationBrowserReturnLost() => loc.mcpAuthFailed,
                 McpAuthenticationBrowserOpening() => loc.mcpAuthBrowserOpening,
-                McpAuthenticationBrowserWaiting() => loc.mcpAuthBrowserWaiting,
+                McpAuthenticationBrowserWaiting() || McpAuthenticationBrowserReturned() => loc.mcpAuthBrowserWaiting,
                 McpAuthenticationBrowserIdle() => loc.mcpAuthChallengeReady,
               },
               McpAuthenticationSettling() => loc.mcpAuthSettling,
@@ -323,7 +324,7 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
                 onPressed: cubit.openBrowser,
                 blockedReason: !challenge
                     ? loc.mcpOpenBrowserNoChallenge
-                    : pending
+                    : pending || state.browser is McpAuthenticationBrowserReturned
                     ? loc.mcpRequestInProgress
                     : null,
               ),

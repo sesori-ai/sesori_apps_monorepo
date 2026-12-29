@@ -492,15 +492,16 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i513.HostFileRepository>(
       () => _i513.HostFileRepository(client: gh<_i685.HostFileClient>()),
     );
-    gh.lazySingleton<_i695.LegacyNativeStorageMigrationRepository>(
-      () => _i695.LegacyNativeStorageMigrationRepository(
-        api: gh<_i691.LegacyNativeStorageMigrationApi>(),
-      ),
-    );
     gh.lazySingleton<_i674.PluginAuthenticationBrowserService>(
       () => _i674.PluginAuthenticationBrowserService(
         loopbackServer: gh<_i456.PluginAuthenticationLoopbackServer>(),
         browser: gh<_i732.PluginAuthenticationBrowser>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+      ),
+    );
+    gh.lazySingleton<_i695.LegacyNativeStorageMigrationRepository>(
+      () => _i695.LegacyNativeStorageMigrationRepository(
+        api: gh<_i691.LegacyNativeStorageMigrationApi>(),
       ),
     );
     gh.lazySingleton<_i986.RoomKeyRecordStorage>(

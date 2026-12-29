@@ -45,6 +45,13 @@ sealed class const McpAuthenticationBrowserState();
 final class const McpAuthenticationBrowserIdle() extends McpAuthenticationBrowserState;
 final class const McpAuthenticationBrowserOpening() extends McpAuthenticationBrowserState;
 final class const McpAuthenticationBrowserWaiting() extends McpAuthenticationBrowserState;
+
+/// The page returned; its address is on its way to the computer, or waits for it while it is [computerAway].
+final class const McpAuthenticationBrowserReturned({required final bool computerAway})
+    extends McpAuthenticationBrowserState;
+
+/// The page returned, but its address got lost on the way to the computer. It is never sent twice.
+final class const McpAuthenticationBrowserReturnLost() extends McpAuthenticationBrowserState;
 final class const McpAuthenticationBrowserBlocked() extends McpAuthenticationBrowserState;
 final class const McpAuthenticationBrowserFailed({required final PluginAuthenticationBrowserFlowFailed failure})
     extends McpAuthenticationBrowserState;

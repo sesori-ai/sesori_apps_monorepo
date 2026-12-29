@@ -7,8 +7,8 @@ final class const McpSignInPreparing() extends McpSignInState;
 /// The provider's sign-in page waits for the user to approve access.
 final class const McpSignInApproving({required final McpSignInBrowser browser}) extends McpSignInState;
 
-/// The provider answered; the computer finishes the sign-in.
-final class const McpSignInFinishing() extends McpSignInState;
+/// The provider answered; the computer finishes the sign-in, once it is back when it is [computerAway].
+final class const McpSignInFinishing({required final bool computerAway}) extends McpSignInState;
 
 /// The server is signed in.
 final class const McpSignInConnected() extends McpSignInState;
@@ -32,6 +32,9 @@ enum McpSignInBrowser() {
   /// Another sign-in page holds the browser.
   blocked,
   failed,
+
+  /// Open, but it can no longer return to the app.
+  lost,
 }
 
 enum McpSignInStopReason() {

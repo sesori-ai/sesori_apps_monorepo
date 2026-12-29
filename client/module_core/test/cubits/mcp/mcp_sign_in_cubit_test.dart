@@ -98,6 +98,14 @@ void main() {
     expect(cubit.state, isA<McpSignInPreparing>());
   });
 
+  test("tells while its sheet is open", () async {
+    final cubit = await build();
+    verify(() => authentication.sheetOpened()).called(1);
+    verifyNever(() => authentication.sheetClosed());
+    await cubit.close();
+    verify(() => authentication.sheetClosed()).called(1);
+  });
+
   test("opens the sign-in page by itself once, at the first challenge", () async {
     final cubit = await build();
     states.add(_observed(_challenge()));
@@ -117,6 +125,67 @@ void main() {
     states.add(_observed(McpAuthenticationCompleted(attempt: _attempt())));
     await _pump();
     expect(cubit.state, isA<McpSignInConnected>());
+  });
+
+  for (final (name, handedOver) in [
+    ("before the computer took the address", _challenge()),
+    ("while the computer finishes", McpAuthenticationSettling(attempt: _attempt())),
+  ]) {
+    test("a drop $name says so, and a lost address ends in Try again", () async {
+      final cubit = await build();
+      states.add(_observed(handedOver, browser: const McpAuthenticationBrowserReturned(computerAway: true)));
+      await _pump();
+      expect(cubit.state, isA<McpSignInFinishing>().having((s) => s.computerAway, "computerAway", isTrue));
+      states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserReturnLost()));
+      states.add(_observed(McpAuthenticationCancelled(attempt: _attempt())));
+      await _pump();
+      expect(
+        cubit.state,
+        isA<McpSignInFailed>().having((s) => s.problem, "problem", McpSignInProblem.failedOnComputer),
+      );
+    });
+  }
+
+  test("names a page that can no longer return apart from one that didn't open", () async {
+    final cubit = await build();
+    for (final (error, browser) in [
+      (const PluginAuthenticationListenerLostException(innerError: "in use"), McpSignInBrowser.lost),
+      (StateError("no browser"), McpSignInBrowser.failed),
+    ]) {
+      states.add(
+        _observed(
+          _challenge(),
+          browser: McpAuthenticationBrowserFailed(
+            failure: PluginAuthenticationBrowserFlowFailed(
+              innerError: error,
+              stackTrace: StackTrace.empty,
+              retryableWithActiveListener: false,
+            ),
+          ),
+        ),
+      );
+      await _pump();
+      expect(cubit.state, isA<McpSignInApproving>().having((state) => state.browser, "browser", browser));
+    }
+  });
+
+  test("a page that returned finishes on the computer, also while the connection is away", () async {
+    final cubit = await build();
+    states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserReturned(computerAway: true)));
+    await _pump();
+    expect(cubit.state, isA<McpSignInFinishing>().having((state) => state.computerAway, "computerAway", isTrue));
+  });
+
+  test("a computer that forgot the sign-in it waited for ends it with Try again", () async {
+    final cubit = await build();
+    states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserWaiting()));
+    await _pump();
+    states.add(_observed(const McpAuthenticationIdle()));
+    await _pump();
+    expect(
+      cubit.state,
+      isA<McpSignInFailed>().having((state) => state.problem, "problem", McpSignInProblem.failedOnComputer),
+    );
   });
 
   test("ignores an attempt on this server that ended before", () async {

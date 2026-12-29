@@ -9388,6 +9388,12 @@ abstract class AppLocalizations {
   /// **'The sign-in page didn\'t open. Open it again.'**
   String get mcpSignInBrowserFailed;
 
+  /// Under the second step when the open sign-in page can no longer return to the app; the button below opens it again.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in page lost its connection to Sesori. Close it, then open it again below.'**
+  String get mcpSignInBrowserLost;
+
   /// Third step of the sign-in sheet: the computer completes the sign-in.
   ///
   /// In en, this message translates to:
