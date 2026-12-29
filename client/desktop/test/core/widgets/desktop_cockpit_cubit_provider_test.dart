@@ -14,8 +14,6 @@ import "package:sesori_shared/sesori_shared.dart";
 
 class _MockProjectInventoryService() extends Mock implements ProjectInventoryService;
 
-class _MockGoneComputerDispatcher() extends Mock implements GoneComputerDispatcher;
-
 class _MockDesktopInstanceRepository() extends Mock implements DesktopInstanceRepository;
 
 void main() {
@@ -45,9 +43,6 @@ void main() {
     getIt.registerSingleton<ConnectionService>(connection);
     getIt.registerSingleton<ActiveBridgeLocality>(const FakeActiveBridgeLocality());
     getIt.registerSingleton<SelectedComputerService>(FakeSelectedComputerService());
-    final goneComputers = _MockGoneComputerDispatcher();
-    when(() => goneComputers.left).thenAnswer((_) => const Stream.empty());
-    getIt.registerSingleton<GoneComputerDispatcher>(goneComputers);
     getIt.registerFactory<SessionLaunchService>(
       () => inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
     );
@@ -74,7 +69,6 @@ void main() {
       await getIt.unregister<ConnectionService>();
       await getIt.unregister<ActiveBridgeLocality>();
       await getIt.unregister<SelectedComputerService>();
-      await getIt.unregister<GoneComputerDispatcher>();
       await getIt.unregister<SessionLaunchService>();
       await getIt.unregister<ProjectInventoryService>();
       await events.close();

@@ -32,12 +32,14 @@ void main() {
 
   SelectedComputerService build({required String? stored, required String? local}) {
     when(connection.readTargetBridgeId).thenAnswer((_) async => stored);
-    return SelectedComputerService(
+    final service = SelectedComputerService(
       connectionService: connection,
       activeBridgeLocality: _Locality(localBridgeId: local),
       registeredBridgesService: registeredBridges,
       productAnalyticsService: analytics,
     );
+    addTearDown(service.dispose);
+    return service;
   }
 
   ProductAnalyticsEvent reportedEvent() =>
@@ -281,6 +283,7 @@ void main() {
           testBridgeSummary(id: "online"),
         ],
       );
+      when(() => connection.currentStatus).thenReturn(offline);
       await build(stored: "gone", local: null).leaveGone();
 
       verify(() => connection.retarget(bridgeId: "online")).called(1);
@@ -292,7 +295,39 @@ void main() {
       );
     });
 
+    test("is named once by the lists before the one that lacks it", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
+      final service = build(stored: "gone", local: null);
+      final left = <String?>[];
+      service.leftGone.listen(left.add);
+      registeredBridges.emitBridges(
+        bridges: [testBridgeSummary(id: "gone", name: "Studio Mac")],
+      );
+      await pumpEventQueue();
+      await service.leaveGone();
+      await pumpEventQueue();
+      expect(left, isEmpty, reason: "still listed");
+
+      registeredBridges.emitBridges(bridges: const []);
+      await service.leaveGone();
+      await pumpEventQueue();
+      expect(left, ["Studio Mac"]);
+    });
+
+    test("is left without a name when no list named it", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
+      final service = build(stored: "gone", local: null);
+      final left = <String?>[];
+      service.leftGone.listen(left.add);
+
+      await service.leaveGone();
+      await pumpEventQueue();
+
+      expect(left, [null]);
+    });
+
     test("is forgotten when the account has no other computer", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
       await build(stored: "gone", local: null).leaveGone();
 
       verify(() => connection.retarget(bridgeId: null)).called(1);

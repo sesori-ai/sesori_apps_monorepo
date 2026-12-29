@@ -14,9 +14,9 @@ import "registered_bridges_service.dart";
 
 /// Chooses which computer the app works on. The target lives in
 /// [ConnectionService], and the registered list only names computers, never
-/// chooses one. The one thing held here is whether the user has picked another
-/// computer than this one in the current sign-in, which keeps
-/// [followLocalComputer] from undoing it.
+/// chooses one. Held here are whether the user has picked another computer than
+/// this one in the current sign-in, which keeps [followLocalComputer] from
+/// undoing it, and the names for [leftGone].
 @lazySingleton
 class SelectedComputerService({
   required final ConnectionService _connectionService,
@@ -25,6 +25,23 @@ class SelectedComputerService({
   required final ProductAnalyticsService _productAnalyticsService,
 }) {
   bool _pickedAnotherComputer = false;
+
+  /// Every computer named since the app started: the list that lacks a gone
+  /// one can no longer name it.
+  final Map<String, String> _names = {};
+  final StreamController<String?> _leftGone = StreamController<String?>.broadcast();
+  late final StreamSubscription<List<BridgeSummary>> _bridgesSubscription;
+
+  this {
+    _bridgesSubscription = _registeredBridgesService.bridges.listen((bridges) {
+      for (final bridge in bridges) {
+        _names[bridge.id] = bridge.name;
+      }
+    });
+  }
+
+  /// The name of each computer [leaveGone] left, once; null when no list named it.
+  Stream<String?> get leftGone => _leftGone.stream;
 
   /// The computer the app works on: the live connection's target, else the
   /// stored one, else `null` when none is known yet.
@@ -108,9 +125,12 @@ class SelectedComputerService({
 
   /// Leaves the [goneTargetId] for the computer the app moves to
   /// after a removal, or for none when the account has no other. The user made
-  /// no switch, so none is reported.
+  /// no switch, so none is reported; [leftGone] says which computer it was.
   Future<void> leaveGone() async {
+    final gone = goneTargetId;
+    if (gone == null) return;
     forgetPick();
+    _leftGone.add(_names[gone]);
     await _connectionService.retarget(bridgeId: _nextOf(computers: _registeredBridgesService.bridges.value)?.id);
   }
 
@@ -128,4 +148,10 @@ class SelectedComputerService({
   static BridgeSummary? _nextOf({required Iterable<BridgeSummary> computers}) =>
       computers.where((bridge) => bridge.status == BridgeRegistrationStatus.active).firstOrNull ??
       computers.firstOrNull;
+
+  @disposeMethod
+  Future<void> dispose() async {
+    await _bridgesSubscription.cancel();
+    await _leftGone.close();
+  }
 }

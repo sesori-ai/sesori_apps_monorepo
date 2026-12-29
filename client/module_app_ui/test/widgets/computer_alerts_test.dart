@@ -9,15 +9,15 @@ import "package:sesori_dart_core/testing.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _FakeGoneComputerDispatcher() extends Fake implements GoneComputerDispatcher {
+class _LeavingSelectedComputerService() extends FakeSelectedComputerService {
   final StreamController<String?> names = StreamController<String?>.broadcast();
 
   @override
-  Stream<String?> get left => names.stream;
+  Stream<String?> get leftGone => names.stream;
 }
 
 void main() {
-  late _FakeGoneComputerDispatcher goneComputer;
+  late _LeavingSelectedComputerService selectedComputer;
   late MockRegisteredBridgesService registeredBridges;
   late List<(String, ComputerSwitchSource)> switches;
 
@@ -27,8 +27,8 @@ void main() {
   Future<void> pumpAlerts(WidgetTester tester) async {
     registeredBridges = MockRegisteredBridgesService();
     switches = [];
-    goneComputer = _FakeGoneComputerDispatcher();
-    addTearDown(goneComputer.names.close);
+    selectedComputer = _LeavingSelectedComputerService();
+    addTearDown(selectedComputer.names.close);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -38,7 +38,7 @@ void main() {
           create: (_) => ComputerAlertCubit(
             registeredBridgesService: registeredBridges,
             activeBridgeLocality: const FakeActiveBridgeLocality(),
-            goneComputerDispatcher: goneComputer,
+            selectedComputerService: selectedComputer,
           ),
           child: ComputerAlerts(
             navigatorKey: null,
@@ -97,7 +97,7 @@ void main() {
     testWidgets("says that $name was removed, without a Switch", (tester) async {
       await pumpAlerts(tester);
 
-      goneComputer.names.add(name);
+      selectedComputer.names.add(name);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

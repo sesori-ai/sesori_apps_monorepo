@@ -897,6 +897,12 @@ class FakeSelectedComputerService() implements SelectedComputerService {
 
   @override
   Future<void> leaveGone() async {}
+
+  @override
+  Stream<String?> get leftGone => const Stream.empty();
+
+  @override
+  Future<void> dispose() async {}
 }
 
 /// [ActiveBridgeLocality] of a surface that supervises no bridge.

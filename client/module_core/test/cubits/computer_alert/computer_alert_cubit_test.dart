@@ -1,17 +1,16 @@
 import "dart:async";
 
-import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
 
-class _FakeGoneComputerDispatcher() extends Fake implements GoneComputerDispatcher {
+class _LeavingSelectedComputerService() extends FakeSelectedComputerService {
   final StreamController<String?> names = StreamController<String?>.broadcast();
 
   @override
-  Stream<String?> get left => names.stream;
+  Stream<String?> get leftGone => names.stream;
 }
 
 class const _Locality({@override required final String? localBridgeId}) implements ActiveBridgeLocality {
@@ -24,12 +23,12 @@ class const _Locality({@override required final String? localBridgeId}) implemen
 
 void main() {
   late MockRegisteredBridgesService registeredBridges;
-  late _FakeGoneComputerDispatcher goneComputer;
+  late _LeavingSelectedComputerService selectedComputer;
 
   setUp(() {
     registeredBridges = MockRegisteredBridgesService();
-    goneComputer = _FakeGoneComputerDispatcher();
-    addTearDown(goneComputer.names.close);
+    selectedComputer = _LeavingSelectedComputerService();
+    addTearDown(selectedComputer.names.close);
   });
 
   Future<List<LinkedComputerAlert?>> alertsAfter({
@@ -39,10 +38,17 @@ void main() {
     final cubit = ComputerAlertCubit(
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: _Locality(localBridgeId: localBridgeId),
-      goneComputerDispatcher: goneComputer,
+      selectedComputerService: selectedComputer,
     );
     final alerts = <LinkedComputerAlert?>[];
-    final subscription = cubit.stream.listen((alert) => alerts.add(alert as LinkedComputerAlert?));
+    final subscription = cubit.stream.listen((alert) {
+      switch (alert) {
+        case final LinkedComputerAlert? linked:
+          alerts.add(linked);
+        case RemovedComputerAlert():
+          fail("no computer was left");
+      }
+    });
     for (final bridges in lists) {
       registeredBridges.emitBridges(bridges: bridges);
       await Future<void>.delayed(Duration.zero);
@@ -146,10 +152,10 @@ void main() {
     final cubit = ComputerAlertCubit(
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: const _Locality(localBridgeId: null),
-      goneComputerDispatcher: goneComputer,
+      selectedComputerService: selectedComputer,
     );
     addTearDown(cubit.close);
-    goneComputer.names.add("Studio Mac");
+    selectedComputer.names.add("Studio Mac");
     await pumpEventQueue();
     registeredBridges.emitBridges(bridges: const []);
     await pumpEventQueue();

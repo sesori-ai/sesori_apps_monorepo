@@ -534,7 +534,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         create: (_) => ComputerAlertCubit(
                           registeredBridgesService: getIt<RegisteredBridgesService>(),
                           activeBridgeLocality: getIt<ActiveBridgeLocality>(),
-                          goneComputerDispatcher: getIt<GoneComputerDispatcher>(),
+                          selectedComputerService: getIt<SelectedComputerService>(),
                         ),
                         child: ComputerAlerts(
                           navigatorKey: appRootNavigatorKey,

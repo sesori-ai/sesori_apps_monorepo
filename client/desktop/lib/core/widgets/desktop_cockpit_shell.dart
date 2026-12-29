@@ -53,7 +53,7 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
           create: (_) => ComputerAlertCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
-            goneComputerDispatcher: getIt<GoneComputerDispatcher>(),
+            selectedComputerService: getIt<SelectedComputerService>(),
           ),
         ),
       ],

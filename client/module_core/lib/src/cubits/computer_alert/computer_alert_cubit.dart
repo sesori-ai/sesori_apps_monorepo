@@ -4,8 +4,8 @@ import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/platform/active_bridge_locality.dart";
-import "../../routing/gone_computer_dispatcher.dart";
 import "../../services/registered_bridges_service.dart";
+import "../../services/selected_computer_service.dart";
 import "computer_alert.dart";
 
 /// Announces a computer newly linked to the account while the app is open, and
@@ -22,7 +22,7 @@ import "computer_alert.dart";
 class ComputerAlertCubit({
   required final RegisteredBridgesService _registeredBridgesService,
   required final ActiveBridgeLocality _activeBridgeLocality,
-  required GoneComputerDispatcher goneComputerDispatcher,
+  required SelectedComputerService selectedComputerService,
 }) extends Cubit<ComputerAlert?> {
   late final StreamSubscription<List<BridgeSummary>> _bridgesSubscription;
   late final StreamSubscription<String?> _leftSubscription;
@@ -32,7 +32,7 @@ class ComputerAlertCubit({
     _knownIds = _idsOf(bridges: _registeredBridgesService.bridges.value);
     // skip(1): the replayed current list is already known.
     _bridgesSubscription = _registeredBridgesService.bridges.skip(1).listen(_onBridges);
-    _leftSubscription = goneComputerDispatcher.left.listen((name) => emit(RemovedComputerAlert(name: name)));
+    _leftSubscription = selectedComputerService.leftGone.listen((name) => emit(RemovedComputerAlert(name: name)));
   }
 
   void _onBridges(List<BridgeSummary> bridges) {

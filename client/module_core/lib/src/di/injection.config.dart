@@ -1153,6 +1153,7 @@ extension GetItInjectableX on _i174.GetIt {
         registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i433.ComputerSwitchDispatcher>(
       () => _i433.ComputerSwitchDispatcher(

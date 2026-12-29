@@ -22,7 +22,6 @@ void main() {
   late _MockSelectedComputerService selectedComputer;
   late List<String> calls;
   late MockRegisteredBridgesService registeredBridges;
-  late List<String?> left;
 
   setUp(() {
     load = BehaviorSubject.seeded(const RegisteredBridgesPending());
@@ -38,8 +37,6 @@ void main() {
       routeDispatcher: _RecordingRouteDispatcher(calls: calls),
     )..start();
     addTearDown(dispatcher.dispose);
-    left = [];
-    dispatcher.left.listen(left.add);
   });
 
   test("a loaded list without the target returns home, then leaves it", () async {
@@ -51,36 +48,8 @@ void main() {
     expect(calls, ["dismiss", "/shell-home", "leave"]);
   });
 
-  test("names the computer it left by the list before the fresh one, once", () async {
-    when(() => selectedComputer.goneTargetId).thenReturn(null);
-    registeredBridges.emitBridges(
-      bridges: [testBridgeSummary(id: "gone", name: "Studio Mac")],
-    );
-    load.add(const RegisteredBridgesLoaded());
-    await pumpEventQueue();
-    expect(left, isEmpty);
-
-    when(() => selectedComputer.goneTargetId).thenReturn("gone");
-    registeredBridges.emitBridges(bridges: const []);
-    load.add(const RegisteredBridgesLoaded());
-    await pumpEventQueue();
-    when(() => selectedComputer.goneTargetId).thenReturn(null);
-    load.add(const RegisteredBridgesLoaded());
-    await pumpEventQueue();
-
-    expect(left, ["Studio Mac"]);
-  });
-
-  test("leaves a computer no list named without a name", () async {
-    when(() => selectedComputer.goneTargetId).thenReturn("gone");
-    load.add(const RegisteredBridgesLoaded());
-    await pumpEventQueue();
-
-    expect(left, [null]);
-  });
-
   // As after a removal in this app, which changes the list without a load.
-  test("a list that only loses the computer announces nothing", () async {
+  test("a list that only loses the computer leaves nothing", () async {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
     registeredBridges.emitBridges(
       bridges: [testBridgeSummary(id: "gone", name: "Studio Mac")],
@@ -88,7 +57,6 @@ void main() {
     registeredBridges.emitBridges(bridges: const []);
     await pumpEventQueue();
 
-    expect(left, isEmpty);
     expect(calls, isEmpty);
   });
 
