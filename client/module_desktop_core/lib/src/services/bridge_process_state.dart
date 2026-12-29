@@ -23,6 +23,9 @@ final class const BridgeProcessStopping({required final int pid}) extends Bridge
 
 /// Another standalone or supervised bridge currently owns this machine.
 ///
+/// The service checks again by itself and keeps this state until its own bridge
+/// is up; it never ends the other bridge.
+///
 /// Render this as state even during hidden startup; presentation layers decide
 /// when to surface a window and must never turn silent autostart into a modal.
 final class const BridgeProcessContention() extends BridgeProcessState;

@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 import "dart:io";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -42,6 +43,7 @@ void main() {
         authSession: authSession,
         executablePathResolver: executablePathResolver,
         crashBackoffDelays: const <Duration>[Duration(hours: 1)],
+        contentionBackoffDelays: BridgeProcessService.defaultContentionBackoffDelays,
         stableRuntime: const Duration(minutes: 5),
         now: () => now,
         reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {
@@ -65,6 +67,7 @@ void main() {
         authSession: authSession,
         executablePathResolver: executablePathResolver,
         crashBackoffDelays: crashBackoffDelays,
+        contentionBackoffDelays: BridgeProcessService.defaultContentionBackoffDelays,
         stableRuntime: stableRuntime,
         now: () => now,
         reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {
@@ -552,6 +555,353 @@ void main() {
       expect(service.state, isA<BridgeProcessRunning>());
     });
 
+    group("while another bridge is running", () {
+      const Duration helperAnswerTime = Duration(seconds: 1);
+      late bool otherBridgeRuns;
+      late ControlStartupState startupWithoutOtherBridge;
+      late List<Duration> spawnTimes;
+      late List<BridgeProcessState> shownStates;
+      late _RefusalRetries retries;
+
+      /// Runs [body] on a fake clock against a helper that finds out about the
+      /// other bridge a second after its spawn, like the real one.
+      void runScenario({required void Function(FakeAsync async) body}) => fakeAsync((async) {
+        otherBridgeRuns = true;
+        startupWithoutOtherBridge = ControlStartupState.ready;
+        spawnTimes = <Duration>[];
+        shownStates = <BridgeProcessState>[];
+        authSession.state = _authenticatedState;
+        repository.onSpawnBeforeReturn = () {
+          spawnTimes.add(async.elapsed);
+          final int spawn = repository.spawnCalls;
+          Timer(helperAnswerTime, () {
+            if (!repository.isRunning || spawn != repository.spawnCalls) return;
+            statusTracker.markHelperConnected();
+            if (otherBridgeRuns) {
+              statusTracker.markHelperDisconnected();
+              repository.emitExit(exitCode: BridgeSupervisedExitCode.bridgeContention.code, expected: false);
+            } else {
+              statusTracker.applyStatus(
+                status: ControlStatus(
+                  startup: startupWithoutOtherBridge,
+                  relay: ControlRelayConnectionState.connecting,
+                  unhealthyPlugins: const [],
+                ),
+              );
+            }
+          });
+        };
+        service = BridgeProcessService.forTesting(
+          repository: repository,
+          logTracker: logTracker,
+          statusTracker: statusTracker,
+          controlChannelServer: controlServer,
+          authSession: authSession,
+          executablePathResolver: executablePathResolver,
+          crashBackoffDelays: const <Duration>[Duration(seconds: 1)],
+          contentionBackoffDelays: BridgeProcessService.defaultContentionBackoffDelays,
+          stableRuntime: const Duration(minutes: 5),
+          now: () => now,
+          reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {
+            warnings.add(message);
+          },
+        );
+        retries = _RefusalRetries(processService: service);
+        unawaited(service.start());
+        async.elapse(helperAnswerTime);
+        expect(service.state, isA<BridgeProcessContention>());
+        final StreamSubscription<BridgeProcessState> subscription = service.states.skip(1).listen(shownStates.add);
+        body(async);
+        unawaited(subscription.cancel());
+        unawaited(retries.dispose());
+        unawaited(service.dispose());
+        async.flushMicrotasks();
+      });
+
+      test("a slow old bridge that is gone at the first check makes room by itself", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5));
+            expect(repository.spawnCalls, 2);
+            expect(shownStates, isEmpty, reason: "nothing changes on screen before the bridge is up");
+
+            async.elapse(const Duration(hours: 1));
+
+            expect(shownStates, [isA<BridgeProcessRunning>()]);
+            expect(repository.spawnCalls, 2);
+          },
+        );
+      });
+
+      test("without internet, contention ends once the other bridge is known to be gone", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            startupWithoutOtherBridge = ControlStartupState.waitingForServer;
+            async.elapse(const Duration(seconds: 6));
+
+            expect(shownStates, [isA<BridgeProcessRunning>()]);
+          },
+        );
+      });
+
+      test("a helper still waiting for a token knows nothing about the other bridge yet", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            startupWithoutOtherBridge = ControlStartupState.waitingForAuthentication;
+            async.elapse(const Duration(minutes: 10));
+
+            expect(shownStates, isEmpty);
+            expect(repository.spawnCalls, 2);
+          },
+        );
+      });
+
+      test("a left-over bridge that ends after several checks makes room", () {
+        runScenario(
+          body: (async) {
+            async.elapse(const Duration(minutes: 1));
+            expect(repository.spawnCalls, 4);
+            expect(shownStates, everyElement(isA<BridgeProcessContention>()));
+            shownStates.clear();
+            otherBridgeRuns = false;
+
+            async.elapse(const Duration(hours: 1));
+
+            expect(shownStates, [isA<BridgeProcessRunning>()]);
+            expect(repository.spawnCalls, 5);
+          },
+        );
+      });
+
+      test("a bridge that never ends is checked ever more slowly, without end", () {
+        runScenario(
+          body: (async) {
+            async.elapse(const Duration(minutes: 10));
+
+            final List<int> waits = [
+              for (int i = 1; i < spawnTimes.length; i++)
+                (spawnTimes[i] - spawnTimes[i - 1] - helperAnswerTime).inSeconds,
+            ];
+            expect(waits.take(7), [5, 10, 20, 40, 90, 90, 90]);
+            expect(shownStates, everyElement(isA<BridgeProcessContention>()));
+            expect(repository.stopCalls, 0);
+
+            async.elapse(const Duration(days: 1));
+            expect(service.state, isA<BridgeProcessContention>());
+            expect(repository.spawnCalls, greaterThan(900));
+          },
+        );
+      });
+
+      test("the checks start soon again after the bridge ran in between", () {
+        runScenario(
+          body: (async) {
+            async.elapse(const Duration(minutes: 5));
+            otherBridgeRuns = false;
+            async.elapse(const Duration(minutes: 2));
+            expect(service.state, isA<BridgeProcessRunning>());
+
+            final int spawnsBefore = repository.spawnCalls;
+            repository.emitExit(exitCode: BridgeSupervisedExitCode.bridgeContention.code, expected: false);
+            async.elapse(const Duration(seconds: 5));
+
+            expect(repository.spawnCalls, spawnsBefore + 1);
+          },
+        );
+      });
+
+      test("a crash during a check is shown as one", () {
+        runScenario(
+          body: (async) {
+            async.elapse(const Duration(seconds: 5));
+            repository.emitExit(exitCode: 1, expected: false);
+            async.flushMicrotasks();
+
+            expect(shownStates, [isA<BridgeProcessCrashRetryScheduled>()]);
+          },
+        );
+      });
+
+      for (final (:name, :wait) in [
+        (name: "between two checks", wait: const Duration(seconds: 3)),
+        (name: "during a check", wait: const Duration(seconds: 5, milliseconds: 500)),
+      ]) {
+        test("Off $name ends the checks", () {
+          runScenario(
+            body: (async) {
+              async.elapse(wait);
+              final int spawnsBefore = repository.spawnCalls;
+              unawaited(service.stop());
+              async.elapse(const Duration(hours: 1));
+
+              expect(service.state, isA<BridgeProcessStopped>());
+              expect(repository.spawnCalls, spawnsBefore);
+              expect(repository.isRunning, isFalse);
+            },
+          );
+        });
+
+        test("logout $name ends the checks", () {
+          runScenario(
+            body: (async) {
+              async.elapse(wait);
+              final int spawnsBefore = repository.spawnCalls;
+              unawaited(service.requestStopForLogout().completion);
+              async.elapse(const Duration(hours: 1));
+
+              expect(service.state, isA<BridgeProcessStopped>());
+              expect(repository.spawnCalls, spawnsBefore);
+              expect(repository.isRunning, isFalse);
+            },
+          );
+        });
+
+        test("Take over $name starts exactly one bridge", () {
+          runScenario(
+            body: (async) {
+              async.elapse(wait);
+              final int spawnsBefore = repository.spawnCalls;
+              // What DesktopBridgeTakeoverOrchestrator does; its helper ends the other bridge.
+              unawaited(service.stop().then((_) => service.start()));
+              otherBridgeRuns = false;
+              async.elapse(const Duration(hours: 1));
+
+              expect(service.state, isA<BridgeProcessRunning>());
+              expect(repository.spawnCalls, spawnsBefore + 1);
+            },
+          );
+        });
+      }
+
+      test("a check retries a refused connection only once it found no other bridge", () {
+        runScenario(
+          body: (async) {
+            expect(retries.count, 1, reason: "the first start");
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            expect(repository.spawnCalls, 2);
+            expect(retries.count, 1, reason: "the check still runs");
+
+            async.elapse(const Duration(hours: 1));
+
+            expect(retries.count, 2);
+          },
+        );
+      });
+
+      test("On during a check retries a refused connection once", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            expect(repository.isRunning, isTrue);
+            expect(retries.count, 1);
+
+            unawaited(service.start());
+            async.flushMicrotasks();
+            expect(retries.count, 2);
+
+            async.elapse(const Duration(hours: 1));
+            expect(retries.count, 2);
+            expect(repository.spawnCalls, 2);
+          },
+        );
+      });
+
+      test("a failed Off during a check retries nothing until On", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            repository.stopError = StateError("process remained alive");
+            unawaited(expectLater(service.stop(), throwsStateError));
+            async.elapse(const Duration(minutes: 1));
+            expect(service.state, isA<BridgeProcessRunning>());
+            expect(retries.count, 1);
+
+            repository.stopError = null;
+            unawaited(service.start());
+            async.flushMicrotasks();
+            expect(retries.count, 2);
+          },
+        );
+      });
+
+      test("dispose ends the checks", () {
+        runScenario(
+          body: (async) {
+            unawaited(service.dispose());
+            async.elapse(const Duration(hours: 1));
+
+            expect(repository.spawnCalls, 1);
+          },
+        );
+      });
+    });
+
+    group("a refused connection", () {
+      late _RefusalRetries retries;
+
+      setUp(() async {
+        await rebuildService(
+          crashBackoffDelays: const <Duration>[Duration.zero],
+          stableRuntime: const Duration(minutes: 5),
+        );
+        retries = _RefusalRetries(processService: service);
+        authSession.state = _authenticatedState;
+        await service.start();
+        statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: "user-1");
+        await pumpEventQueue();
+        expect(retries.count, 1, reason: "the first start");
+      });
+
+      tearDown(() => retries.dispose());
+
+      test("is not retried by a failed Off, nor by On after it", () async {
+        repository.stopError = StateError("process remained alive");
+        await expectLater(service.stop(), throwsStateError);
+        await pumpEventQueue();
+        expect(service.state, isA<BridgeProcessRunning>());
+        expect(retries.count, 1);
+
+        repository.stopError = null;
+        await service.start();
+        await pumpEventQueue();
+        expect(retries.count, 1);
+        expect(repository.spawnCalls, 1);
+      });
+
+      test("is not retried by a failed stop for sign-out", () async {
+        repository.stopError = StateError("process remained alive");
+        await expectLater(service.requestStopForLogout().completion, throwsStateError);
+        await pumpEventQueue();
+
+        expect(service.state, isA<BridgeProcessRunning>());
+        expect(retries.count, 1);
+      });
+
+      test("is retried once by the start after a crash", () async {
+        repository.emitExit(exitCode: 1, expected: false);
+        await service.states.firstWhere((state) => state is BridgeProcessRunning && repository.spawnCalls == 2);
+        await pumpEventQueue();
+
+        expect(retries.count, 2);
+      });
+
+      test("is retried once by Off then On, also when the bridge keeps its id", () async {
+        await service.stop();
+        await service.start();
+        statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: "user-1");
+        await pumpEventQueue();
+
+        expect(repository.spawnCalls, 2);
+        expect(retries.count, 2);
+      });
+    });
+
     test("clean exit never respawns", () async {
       authSession.state = _authenticatedState;
       await service.start();
@@ -740,6 +1090,7 @@ void main() {
       authSession: authSession,
       executablePathResolver: _FakeBridgeExecutablePathResolver(path: "/repo/bridge"),
       crashBackoffDelays: const <Duration>[Duration(hours: 1)],
+      contentionBackoffDelays: BridgeProcessService.defaultContentionBackoffDelays,
       stableRuntime: const Duration(minutes: 5),
       now: DateTime.now,
       reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {},
@@ -813,6 +1164,25 @@ class _ProcessStreamsFixture({required int pid}) {
     );
   }
 }
+
+/// Counts the retries the real orchestrator asks for.
+class _RefusalRetries({required BridgeProcessService processService}) {
+  final _MockRelayConnectionService _relay = _MockRelayConnectionService();
+  late final DesktopRefusedConnectionOrchestrator _orchestrator;
+  int count = 0;
+
+  this {
+    when(_relay.recoverFromRefusal).thenAnswer((_) async => count++);
+    _orchestrator = DesktopRefusedConnectionOrchestrator(
+      processService: processService,
+      relayConnectionService: _relay,
+    )..start();
+  }
+
+  Future<void> dispose() => _orchestrator.dispose();
+}
+
+class _MockRelayConnectionService() extends Mock implements DesktopRelayConnectionService;
 
 class _MockIOSink() extends Mock implements IOSink;
 

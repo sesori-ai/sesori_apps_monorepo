@@ -64,6 +64,7 @@ export "src/orchestration/desktop_bridge_takeover_orchestrator.dart";
 export "src/orchestration/desktop_computer_target_orchestrator.dart";
 export "src/orchestration/desktop_exit_orchestrator.dart";
 export "src/orchestration/desktop_logout_orchestrator.dart";
+export "src/orchestration/desktop_refused_connection_orchestrator.dart";
 export "src/orchestration/desktop_startup_orchestrator.dart";
 export "src/orchestration/desktop_update_startup_hooks.dart";
 export "src/repositories/bridge_crash_record_repository.dart";

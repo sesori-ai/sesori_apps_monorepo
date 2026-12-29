@@ -64,6 +64,8 @@ import 'package:sesori_desktop_core/src/orchestration/desktop_exit_orchestrator.
     as _i240;
 import 'package:sesori_desktop_core/src/orchestration/desktop_logout_orchestrator.dart'
     as _i165;
+import 'package:sesori_desktop_core/src/orchestration/desktop_refused_connection_orchestrator.dart'
+    as _i758;
 import 'package:sesori_desktop_core/src/orchestration/desktop_startup_orchestrator.dart'
     as _i455;
 import 'package:sesori_desktop_core/src/repositories/bridge_crash_record_repository.dart'
@@ -190,6 +192,13 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i314.DesktopRelayConnectionService>(
+      () => _i314.DesktopRelayConnectionService(
+        authSession: gh<_i948.AuthSession>(),
+        connectionService: gh<_i948.ConnectionService>(),
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+      ),
+    );
     gh.lazySingleton<_i510.BridgeCrashRecordRepository>(
       () => _i510.BridgeCrashRecordRepository(
         api: gh<_i468.BridgeCrashRecordApi>(),
@@ -225,12 +234,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i210.DesktopInstanceRepository(
         api: gh<_i828.DesktopInstanceApi>(),
         storage: gh<_i155.DesktopInstanceStorage>(),
-      ),
-    );
-    gh.lazySingleton<_i314.DesktopRelayConnectionService>(
-      () => _i314.DesktopRelayConnectionService(
-        authSession: gh<_i948.AuthSession>(),
-        connectionService: gh<_i948.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i945.DesktopComputerTargetOrchestrator>(
@@ -358,6 +361,13 @@ extension GetItInjectableX on _i174.GetIt {
         server: gh<_i464.ControlChannelServer>(),
         updateService: gh<_i407.DesktopUpdateService>(),
         repository: gh<_i171.ControlCommandRepository>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i758.DesktopRefusedConnectionOrchestrator>(
+      () => _i758.DesktopRefusedConnectionOrchestrator(
+        processService: gh<_i765.BridgeProcessService>(),
+        relayConnectionService: gh<_i314.DesktopRelayConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
     );

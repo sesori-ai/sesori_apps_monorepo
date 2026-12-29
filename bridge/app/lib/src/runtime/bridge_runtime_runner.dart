@@ -1190,8 +1190,8 @@ class const BridgeRuntimeRunner._() {
       // holds the startup mutex) and this bridge did not replace it. Standalone
       // keeps today's loud abort (exit 1). Supervised exits with the dedicated
       // contention sentinel so the GUI shows "another bridge is running — take
-      // over?" instead of misreading the abort as a crash and backoff-
-      // respawning a helper that would just re-prompt forever.
+      // over?" and checks again later, instead of misreading the abort as a
+      // crash and giving up after its crash budget.
       if (terminalFailureReporter != null) {
         terminalFailureReporter.reportFailure(error: error, stackTrace: stackTrace);
         return 1;
