@@ -203,13 +203,13 @@ void main() {
         ),
         refuses(AddedMcpRefusal.unknownAgent),
       );
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
     });
 
     test("refuses a key that is too long for the store", () async {
       storage.maxValueBytes = 5;
       await expectLater(add(signIn: _keySignIn), refuses(AddedMcpRefusal.keyTooLong));
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
     });
 
     test("without a secret store takes only a server without a key", () async {
@@ -363,7 +363,7 @@ void main() {
       expect(keys(), ["sk-two"]);
       stub.requests.clear();
       await call(server: server);
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
       expect(other.requests.map((request) => request.headers.value("x-key")).toSet(), {"sk-two"});
     });
 
@@ -393,7 +393,7 @@ void main() {
       );
       expect(changed.name, "posts");
       expect((changed.access as AddedMcpChosenAgents).agentIds, isEmpty);
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
       expect(keys(), ["sk-one"]);
     });
   });

@@ -56,6 +56,10 @@ class StubMcpServer._({required final HttpServer _server}) {
 
   Uri get address => Uri.parse("http://127.0.0.1:${_server.port}/mcp");
 
+  /// What was asked for, in order. The client's listening GET isn't in here:
+  /// it can arrive at any time after `initialize`.
+  List<String> get rpcMethods => [for (final request in requests) ?request.rpcMethod];
+
   int count({required String rpcMethod}) => requests.where((request) => request.rpcMethod == rpcMethod).length;
 
   Future<void> stop() async {
