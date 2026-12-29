@@ -771,6 +771,15 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i572.BridgeRestartTracker(gh<_i369.ConnectionService>()),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i679.VoiceTranscriptionService>(
+      () => _i679.VoiceTranscriptionService(
+        repository: gh<_i107.VoiceRepository>(),
+        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
+        capture: gh<_i359.VoiceCapture>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
@@ -808,13 +817,6 @@ extension GetItInjectableX on _i174.GetIt {
         preferenceService: gh<_i555.ProductAnalyticsPreferenceService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i679.VoiceTranscriptionService>(
-      () => _i679.VoiceTranscriptionService(
-        repository: gh<_i107.VoiceRepository>(),
-        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
-        capture: gh<_i359.VoiceCapture>(),
-      ),
     );
     gh.lazySingleton<_i959.ConnectionNotificationObservationService>(
       () => _i959.ConnectionNotificationObservationService(

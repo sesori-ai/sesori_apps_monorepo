@@ -75,7 +75,9 @@ neither shows the row nor fires the automatic prompt.
   notice; a failed start, a failed or unauthenticated transcription, and a
   network failure show their error, and a network failure discards the saved
   recording so the next hold starts fresh. Too many recordings in a minute say
-  to wait. Closing the sheet discards any
+  to wait. When the app leaves the screen, a recording a screen reader started
+  finishes and its words go into the draft; one under a finger is discarded,
+  because the system took the touch. Closing the sheet discards any
   recording or transcription still running.
 - **Send feedback** is always available, including with nothing filled in. It
   posts the ticked issues to `POST /feedback` on the auth server as their wire

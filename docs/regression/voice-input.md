@@ -28,7 +28,10 @@ the server. Desktop always uses the server.
 - One interaction at a time: a concurrent start is ignored, and a release during recorder startup discards the
   incomplete recording.
 - One recording at a time in the whole app. Starting one in another chat or field first finishes the running one, whose
-  words land in its own box, unsent.
+  words land in its own box, unsent. The next one starts once the microphone is free, also when the first one's sheet or
+  chat is closing.
+- When the phone app leaves the screen, a recording finishes the same way, also one a screen reader started; one that is
+  still starting is dropped. A covered or minimized desktop window keeps recording.
 - Starting, recording, transcribing, and cancelling are mutually exclusive composer interactions; input from a stale
   interaction cannot reset or append text into a newer one.
 - While recording the composer shows live amplitude, holds a stable layout, keeps the screen awake, and offers

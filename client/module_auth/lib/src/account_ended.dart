@@ -1,4 +1,5 @@
-import "package:sesori_auth/sesori_auth.dart";
+import "interfaces/auth_session.dart";
+import "models/auth_state.dart";
 
 extension AccountEnded on AuthSession {
   /// Fires when what the user wrote or said must go, because it belongs to

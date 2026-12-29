@@ -3,6 +3,7 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 import "package:test/test.dart";
 
 class MockVoiceRepository() extends Mock implements VoiceRepository;
@@ -18,6 +19,7 @@ void main() {
   late MockVoiceModeRepository voiceModeRepository;
   late MockVoiceCapture capture;
   late MockVoiceCaptureSession captureSession;
+  late FakeLifecycleSource lifecycle;
   late VoiceTranscriptionService service;
   late VoiceTranscriptionSession session;
 
@@ -52,10 +54,13 @@ void main() {
         mimeType: any(named: "mimeType"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.success(transcript: "hello"));
+    lifecycle = FakeLifecycleSource();
+    addTearDown(lifecycle.dispose);
     service = VoiceTranscriptionService(
       repository: repository,
       voiceModeRepository: voiceModeRepository,
       capture: capture,
+      lifecycleSource: lifecycle,
     );
     session = service.createSession(allowLive: false);
   });
@@ -124,6 +129,20 @@ void main() {
       expect(cubit.state, const VoiceInputState.idle());
       verify(otherCapture.start).called(1);
       verifyNever(captureSession.stop);
+    });
+
+    test("the app leaving the screen finishes it, and its words stay", () async {
+      await cubit.startRecording();
+      lifecycle
+        ..emitState(LifecycleState.inactive)
+        ..emitState(LifecycleState.hidden);
+      await pumpEventQueue();
+      expect(cubit.state, const VoiceInputState.recording());
+
+      lifecycle.emitState(LifecycleState.paused);
+      await pumpEventQueue();
+      verify(captureSession.stop).called(1);
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
     });
 
     test("a first one that can't stop does not keep the second from starting", () async {

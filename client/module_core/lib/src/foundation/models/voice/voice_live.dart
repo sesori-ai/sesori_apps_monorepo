@@ -46,6 +46,6 @@ final class const VoiceLiveEnded({
 /// recording to retry.
 final class const VoiceLiveFailed({required final VoiceTranscriptionError error}) extends VoiceLiveEvent;
 
-/// Another dictation is about to take the microphone, so this one, live or
-/// not, has to finish now.
+/// Another dictation is about to take the microphone, or the app left the
+/// screen, so this one, live or not, has to finish now.
 final class const VoiceTakenOver() extends VoiceLiveEvent;
