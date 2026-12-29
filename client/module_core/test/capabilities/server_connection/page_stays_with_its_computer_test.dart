@@ -297,6 +297,29 @@ void main() {
     });
   }
 
+  test("a page left open comes back with its answers and can be sent", () async {
+    final page = await openPage();
+    await switchToB();
+    expect(page.state, isA<PageMissing>());
+
+    await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
+    await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
+    await pumpEventQueue();
+    expect(
+      page.state,
+      isA<PageEditing>().having(
+        (state) => state.draft.answers["why"]?.value,
+        "answer",
+        const PageTextAnswer(text: "fixture note"),
+      ),
+    );
+
+    await page.submit();
+    await pumpEventQueue();
+    expect(a.writes, hasLength(1));
+    expect(b.writes, isEmpty);
+  });
+
   test("answers written on one computer wait there while another has no such page", () async {
     final page = await openPage();
     page.setNote(note: "fixture page note");

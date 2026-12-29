@@ -396,12 +396,14 @@ class PendingPageCubit({
 
   /// The page may have changed or settled, also during a reconnect, so an open
   /// or loading page asks again, as does one Sesori still has, and one closed
-  /// elsewhere without a known outcome.
+  /// elsewhere without a known outcome. So does a missing one: the app can be
+  /// back on the computer that has it.
   Future<void> _lookAgain() async {
     switch (state) {
       case PageLoading() ||
           PageEditing() ||
           PageLoadFailed() ||
+          PageMissing() ||
           PageReadOnly(
             reason: PageClosedElsewhere() ||
                 PageWithSesori() ||
@@ -410,7 +412,7 @@ class PendingPageCubit({
                 PageRejected(followUp: QuestionPageWithSesori()),
           ):
         await _lookup();
-      case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageMissing() || PageUnsupported():
+      case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageUnsupported():
         break;
     }
   }
