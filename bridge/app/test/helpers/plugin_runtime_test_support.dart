@@ -128,8 +128,9 @@ class _ApiPlugin({@override required final BridgePluginApi api}) implements Brid
   @override
   Future<Set<String>> interruptActiveWork({required Duration budget}) async => const {};
 
+  /// Takes a moment, as a real process does; nothing can be sent meanwhile.
   @override
-  Future<void> shutdown({required Duration? budget}) async {}
+  Future<void> shutdown({required Duration? budget}) => Future<void>.delayed(const Duration(milliseconds: 100));
 }
 
 class TestPluginRuntime({

@@ -5,12 +5,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show Log, PluginOperationException, PluginSideExchange;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/side_question_ask_result.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/side_chat_repository.dart";
 import "archived_session_validator.dart";
+import "kept_notice_service.dart";
 import "session_notice_service.dart";
 
 /// Merges a side chat into its session: the session's harness summarizes the
@@ -20,15 +22,15 @@ import "session_notice_service.dart";
 /// [merge] answers once the request is valid; the summary and the delivery
 /// run on afterwards, so they finish when the app closes. The summarizing
 /// question is not stored as an exchange. When the harness refuses or fails,
-/// the chat's own exchanges go in place of a summary. Nothing survives a
-/// bridge restart, as with every notice.
+/// the chat's own exchanges go in place of a summary. A bridge restart loses
+/// a summary still being written; the notice itself is kept until it is sent.
 ///
 /// Logs never carry question, answer or summary text.
 class SideChatMergeService({
   required final ArchivedSessionValidator _archivedSessionValidator,
   required final SessionRepository _sessionRepository,
   required final SideChatRepository _sideChatRepository,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
 }) {
   /// What the harness is asked, with the side chat as its history.
   static const summaryInstruction =
@@ -90,25 +92,26 @@ class SideChatMergeService({
     final subject = "side chat $sideChatId (exchanges: ${exchanges.length}) into session $sessionId ($pluginId)";
     try {
       final merged = await _summarize(sessionId: sessionId, exchanges: exchanges);
-      final outcome = await _notices.deliver(
+      await _notices.deliver(
         sessionId: sessionId,
-        build: () => SessionNotice(
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.sideChatMerge,
+        notice: SessionNotice(
           summary: merged.text,
           guidance: guidance,
           reference: SessionNoticeSideChatMerge(exchangeCount: exchanges.length),
           detail: null,
         ),
-        timing: SessionNoticeTiming.derived,
-        onSent: null,
+        secretId: null,
       );
       switch (merged) {
         case _Summarized():
-          Log.i("Merged $subject as a summary: ${outcome.name}");
+          Log.i("Merged $subject as a summary");
         case _RefusedRaw(:final reason):
-          Log.i("Merged $subject as raw exchanges after a ${reason.name} refusal: ${outcome.name}");
+          Log.i("Merged $subject as raw exchanges after a ${reason.name} refusal");
         case _FailedRaw(:final error, :final stackTrace):
           Log.w(
-            "Merged $subject as raw exchanges after a ${error.runtimeType} from the summary: ${outcome.name}",
+            "Merged $subject as raw exchanges after a ${error.runtimeType} from the summary",
             error,
             stackTrace,
           );

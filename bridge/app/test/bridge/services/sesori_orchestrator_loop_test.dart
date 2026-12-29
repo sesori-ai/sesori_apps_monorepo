@@ -23,6 +23,7 @@ import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/repositories/trackers/sesori_message_hold_tracker.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -361,6 +362,7 @@ void main() {
         work: _NoWorkChanges(),
         inbox: _NoAnswers(),
         legacyTasks: _NoAdoptedDuties(),
+        keptNotices: _NoKeptNotices(),
       )..start();
       addTearDown(listener.dispose);
     }
@@ -542,6 +544,12 @@ final class _Events() implements SessionEventDispatcher {
 /// turn first, so notices wait for it to end.
 final class _Plugins() implements PluginLifecycleService {
   @override
+  Stream<String> get stoppedPluginIds => const Stream.empty();
+
+  @override
+  bool isStopping({required String pluginId}) => false;
+
+  @override
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) => switch (pluginId) {
     _steering => PluginBusyPromptHandling.steer,
     _stopping => PluginBusyPromptHandling.stopTurn,
@@ -593,6 +601,14 @@ final class _NoWorkChanges() implements WorkListService {
 }
 
 final class _NoAnswers() implements InboxService {
+  @override
+  Future<void> resumePending() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoKeptNotices() implements KeptNoticeService {
   @override
   Future<void> resumePending() async {}
 

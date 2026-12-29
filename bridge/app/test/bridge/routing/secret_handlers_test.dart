@@ -23,6 +23,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show SesoriToolCaller, SesoriToolFailure, SesoriToolResult, SesoriToolSuccess;
 import "package:test/test.dart";
 
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
@@ -69,7 +70,7 @@ void main() {
       inbox: inbox,
       agents: agents,
       sessions: _FakeSessions(),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: database),
     );
     agents.bySession
       ..["ses-sesori"] = _agent(sessionId: "ses-sesori", role: SesoriAgentRole.orchestrator, name: "Sesori")
@@ -307,7 +308,7 @@ void main() {
         inbox: inbox,
         agents: agents,
         sessions: _FakeSessions(),
-        notices: notices,
+        notices: testKeptNotices(notices: notices, database: database),
       );
       addTearDown(locked.dispose);
       Future<SesoriToolResult> list(String sessionId) => SecretToolGroup(runs: locked).call(

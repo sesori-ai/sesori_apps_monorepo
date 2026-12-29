@@ -32,11 +32,13 @@ import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
+import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/session_abort_result.dart";
+import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
@@ -72,6 +74,7 @@ import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/harness_handoff_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/outside_session_service.dart";
@@ -118,6 +121,7 @@ import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fake_waiting_prompts.dart";
 import "../../helpers/issue_report_test_support.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/secret_test_support.dart";
@@ -147,6 +151,7 @@ void main() {
   late WorkListService work;
   late AddedMcpServerRepository addedServers;
   late SesoriAgentService service;
+  late KeptNoticeService keptNotices;
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
   late _RecordingImports imports;
@@ -411,6 +416,7 @@ void main() {
       ),
       projects: projects,
       notices: notices,
+      keptNotices: keptNotices = testKeptNotices(notices: notices, database: db),
       messages: messages,
       work: work,
       addedTools: AddedToolService(
@@ -1622,7 +1628,7 @@ void main() {
           inbox: inbox,
           agents: agents,
           sessions: sessionRepository,
-          notices: notices,
+          notices: testKeptNotices(notices: notices, database: db),
         );
         addTearDown(runs.dispose);
       });
@@ -2999,6 +3005,61 @@ void main() {
     // nothing left to send.
     expect(await agents.pendingOpeningNotice(agentId: source.id), isNull);
     turnEnds.complete();
+  });
+
+  group("a notice kept for an agent", () {
+    late SesoriAgent seo;
+
+    /// The harness of its session takes nothing.
+    setUp(() async {
+      seo = await createAgent(name: "SEO");
+      notices.droppedSessionIds.add(seo.sessionId);
+      await keptNotices.deliver(
+        sessionId: seo.sessionId,
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.secretRun,
+        notice: const SessionNotice(summary: "It ran", guidance: "Output", reference: null, detail: null),
+        secretId: null,
+      );
+      await pumpEventQueue();
+    });
+
+    Future<int> stored() async {
+      final rows = await SesoriToolRecordDao(database: db).listSessionRecords(groupId: "kept_notices");
+      return rows.length;
+    }
+
+    List<String> toldIn({required String sessionId}) => [
+      for (final delivered in notices.delivered)
+        if (delivered.sessionId == sessionId && delivered.notice.summary == "It ran") delivered.sessionId,
+    ];
+
+    test("follows it to another harness", () async {
+      expect(await stored(), 1);
+      await service.changeHarnessForUser(
+        agentId: seo.id,
+        pluginId: "other",
+        accountId: null,
+        model: null,
+        variant: null,
+      );
+      await pumpEventQueue();
+      final moved = await agents.agentById(agentId: seo.id) ?? fail("the agent left the roster");
+
+      expect(moved.sessionId, isNot(seo.sessionId));
+      expect(toldIn(sessionId: moved.sessionId), hasLength(1));
+      expect(toldIn(sessionId: seo.sessionId), isEmpty);
+      expect(await stored(), 0);
+    });
+
+    test("goes when it is retired", () async {
+      await service.retireAgent(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: seo.id,
+      );
+
+      expect(await stored(), 0);
+    });
   });
 
   test("a retirement that rolls back leaves the agent following the computer's switch", () async {

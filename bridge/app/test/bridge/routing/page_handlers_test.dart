@@ -174,8 +174,12 @@ void main() {
     String? note,
   }) => SubmitPageRequest(requestId: requestId, sessionId: sessionId, answers: answers, note: note);
 
-  Future<PageSubmitResult> send(SubmitPageRequest body) =>
-      submit.handle(request: makeRequest("POST", "/page/submit"), body: body);
+  Future<PageSubmitResult> send(SubmitPageRequest body) async {
+    final result = await submit.handle(request: makeRequest("POST", "/page/submit"), body: body);
+    // The stored notice goes out on its own.
+    await pumpEventQueue();
+    return result;
+  }
 
   group("LookupPageHandler", () {
     test("opens a pending page", () async {

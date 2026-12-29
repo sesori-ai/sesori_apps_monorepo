@@ -127,6 +127,7 @@ import "repositories/harness_handoff_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/home_folder_access_repository.dart";
 import "repositories/inbox_relay_repository.dart";
+import "repositories/kept_notice_repository.dart";
 import "repositories/known_project_folder_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
@@ -359,6 +360,7 @@ import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/issue_report_service.dart";
+import "services/kept_notice_service.dart";
 import "services/learning_service.dart";
 import "services/legacy_task_adoption_service.dart";
 import "services/low_disk_space_service.dart";
@@ -1137,6 +1139,10 @@ class Orchestrator({
       mutations: sessionMutationDispatcher,
       aborts: sessionAbortService,
     );
+    final keptNoticeService = KeptNoticeService(
+      notices: sessionNoticeService,
+      kept: KeptNoticeRepository(dao: sesoriToolRecordDao, clock: clock, failureReporter: _failureReporter),
+    );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,
       agents: _sesoriAgents,
@@ -1148,7 +1154,7 @@ class Orchestrator({
       archivedSessionValidator: archivedSessionValidator,
       sessionRepository: sessionRepository,
       sideChatRepository: sideChatRepository,
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
     final secretService = SecretService(
@@ -1169,7 +1175,7 @@ class Orchestrator({
       pageDrafts: pageDraftService,
       validator: const PageSubmissionValidator(),
       archive: archivedSessionValidator,
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       secrets: secretService,
     );
@@ -1272,6 +1278,7 @@ class Orchestrator({
       agents: _sesoriAgents,
       calculator: scheduledTaskOccurrenceCalculator,
       notices: sessionNoticeService,
+      keptNotices: keptNoticeService,
       descriptions: const SessionWakeUpDescriptionBuilder(),
       autoApproval: permissionAutoApprovalService,
       approvals: agentApprovalRepository,
@@ -1292,7 +1299,7 @@ class Orchestrator({
       history: chatHistoryService,
       approvals: agentApprovalRepository,
       descriptions: const ScheduledTaskChangeDescriptionBuilder(),
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
       wakeUps: sessionWakeUpService,
       toolGroupApprovals: toolGroupApprovalService,
     );
@@ -1397,7 +1404,7 @@ class Orchestrator({
       inbox: inboxService,
       agents: _sesoriAgents,
       sessions: sessionRepository,
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
@@ -1458,7 +1465,7 @@ class Orchestrator({
       sessions: sessionRepository,
       states: dutyStateRepository,
       commands: scheduledCommandService,
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
       autoApproval: permissionAutoApprovalService,
       network: networkReachability,
       secrets: secretService,
@@ -1545,6 +1552,7 @@ class Orchestrator({
       projectIdentity: projectCatalogIdentityCalculator,
       projects: projectMutationService,
       notices: sessionNoticeService,
+      keptNotices: keptNoticeService,
       messages: sesoriMessageService,
       work: workListService,
       addedTools: addedToolService,
@@ -1643,7 +1651,7 @@ class Orchestrator({
     final normalizedPluginEvents = sessionEventDispatcher.events;
     final agentQuestionGuardListener = AgentQuestionGuardListener(
       source: normalizedPluginEvents,
-      guard: SesoriGuardService(agents: _sesoriAgents, questions: questionRepository, notices: sessionNoticeService),
+      guard: SesoriGuardService(agents: _sesoriAgents, questions: questionRepository, notices: keptNoticeService),
     );
     final router = RequestRouter(
       handlers: [
@@ -1914,6 +1922,7 @@ class Orchestrator({
         work: workListService,
         inbox: inboxService,
         legacyTasks: legacyTaskAdoptionService,
+        keptNotices: keptNoticeService,
       ),
       sesoriAgentService: sesoriAgentService,
       workListService: workListService,

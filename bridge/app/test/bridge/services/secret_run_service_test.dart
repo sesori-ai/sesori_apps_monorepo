@@ -6,11 +6,13 @@ import "dart:typed_data";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/shell_command_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
+import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -34,7 +36,9 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show SesoriToolCaller, SesoriToolFailure, SesoriToolResult, SesoriToolSuccess;
 import "package:test/test.dart";
 
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/log_capture.dart";
+import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -62,7 +66,7 @@ void main() {
     inbox: inbox,
     agents: agents,
     sessions: sessions,
-    notices: notices,
+    notices: testKeptNotices(notices: notices, database: database),
   );
 
   Future<void> save({
@@ -308,7 +312,7 @@ void main() {
       inbox: inbox,
       agents: _FakeAgents(),
       sessions: _FakeSessions(),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: database),
     );
     addTearDown(gated.dispose);
     return gated;
@@ -417,6 +421,61 @@ void main() {
     await restart();
     expect(await listed(), isNot(contains("sec-p")));
     expect(storage.values, isEmpty);
+  });
+
+  Future<void> addReceiverSession() async {
+    await insertTestSession(
+      db: database,
+      sessionId: "ses-a",
+      backendSessionId: "backend-a",
+      pluginId: "claude",
+      projectId: "/p",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+  }
+
+  test(
+    "a result is stored without the secret's value, also when the secret is removed while the command runs",
+    () async {
+      await addReceiverSession();
+      notices.refuses = true;
+      commands.meanwhile = () => service.remove(secretId: "sec-1");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      await pumpEventQueue();
+
+      expect([for (final secret in (await service.list()).secrets) secret.id], isNot(contains("sec-1")));
+      final rows = await SesoriToolRecordDao(database: database).listSessionRecords(groupId: "kept_notices");
+      expect(rows.single.valueJson, allOf(contains("exited 0"), contains("token="), isNot(contains(_key))));
+    },
+  );
+
+  test("a removed secret takes the results still waiting for a chat, and only its own", () async {
+    await addReceiverSession();
+    final kept = testKeptNotices(
+      notices: ScriptedSessionNotices()..mode = ScriptedNoticeMode.drop,
+      database: database,
+    );
+    for (final secretId in ["sec-p", "sec-q", null]) {
+      await kept.deliver(
+        sessionId: "ses-a",
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.secretRun,
+        notice: SessionNotice(summary: "Result of $secretId", guidance: "Output", reference: null, detail: null),
+        secretId: secretId,
+      );
+    }
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.remove(secretId: "sec-p");
+
+    final rows = await SesoriToolRecordDao(database: database).listSessionRecords(groupId: "kept_notices");
+    expect([for (final row in rows) jsonDecodeMap(row.valueJson)["secretId"]], ["sec-q", null]);
   });
 
   test("a removed secret whose row outlived its value is forgotten at the next start", () async {
@@ -876,7 +935,7 @@ void main() {
         inbox: inbox,
         agents: agents,
         sessions: sessions,
-        notices: notices,
+        notices: testKeptNotices(notices: notices, database: database),
       );
       tools = SecretToolGroup(runs: service);
       return folder;
@@ -1065,7 +1124,7 @@ void main() {
         inbox: inbox,
         agents: roster,
         sessions: sessions,
-        notices: notices,
+        notices: testKeptNotices(notices: notices, database: database),
       );
       commands.result = const SecretCommandExited(
         exitCode: 0,
@@ -1283,6 +1342,9 @@ class _FakeCommands() implements SecretCommandRepository {
   /// Returned by every run when set.
   SecretCommandResult? result;
 
+  /// What happens while a run goes, when set.
+  Future<void> Function()? meanwhile;
+
   @override
   Future<SecretCommandResult> run({
     required String command,
@@ -1294,6 +1356,7 @@ class _FakeCommands() implements SecretCommandRepository {
   }) async {
     environments.add(environment);
     folders.add(workingDirectory);
+    await meanwhile?.call();
     if (failure case final failure?) throw failure;
     if (result case final result?) return result;
     // The command echoes the secret, as a careless one would.
@@ -1320,6 +1383,9 @@ final class _GatedStorage({required super.available, required final Future<void>
 class _FakeNotices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice})> sent = [];
 
+  /// Whether the harness takes nothing.
+  bool refuses = false;
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -1328,6 +1394,7 @@ class _FakeNotices() implements SessionNoticeService {
     required Future<void> Function()? onSent,
   }) async {
     final notice = await build();
+    if (refuses) return SessionNoticeOutcome.dropped;
     if (notice != null) sent.add((sessionId: sessionId, notice: notice));
     return SessionNoticeOutcome.sent;
   }

@@ -9,6 +9,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSseSessionError,
         Log,
         PluginBusyPromptHandling,
+        PluginOperationException,
         PluginPromptDeferredException,
         PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
@@ -119,6 +120,7 @@ class SessionNoticeService({
     // the bridge.
     StreamSubscription<NormalizedSourcedBridgeEvent>? subscription;
     StreamSubscription<LocalSessionMutation>? removals;
+    StreamSubscription<String>? stops;
     // Created before the first check, so an idle or an answer that lands
     // between a check and the wait is not missed.
     var idle = Completer<void>();
@@ -136,7 +138,8 @@ class SessionNoticeService({
       },
     );
     try {
-      if (await _promptableSession(sessionId: sessionId) == null) {
+      final session = await _promptableSession(sessionId: sessionId);
+      if (session == null) {
         Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
         return SessionNoticeOutcome.skippedInactive;
       }
@@ -172,6 +175,11 @@ class SessionNoticeService({
         if (!cleanIdle.isCompleted) cleanIdle.complete();
         if (!answered.isCompleted) answered.complete();
       });
+      // The turn it waits for is over with its harness, whose end may never
+      // be reported.
+      stops = _plugins.stoppedPluginIds.listen((pluginId) {
+        if (pluginId == session.pluginId && !idle.isCompleted) idle.complete();
+      });
       while (true) {
         // A user's Stop never waits behind this attempt's send, which a
         // harness may hold while it steers. Watched from before the lane is
@@ -179,7 +187,7 @@ class SessionNoticeService({
         // the stopping turn. A send already on its way may still be taken: its
         // answer, awaited off the lane, decides whether the notice goes out again.
         final stopped = Completer<bool>();
-        final stops = _aborts.abortStartedSessions.listen((stoppedId) {
+        final aborts = _aborts.abortStartedSessions.listen((stoppedId) {
           if (stoppedId == sessionId && !stopped.isCompleted) stopped.complete(false);
         });
         final _Attempt attempt;
@@ -199,7 +207,7 @@ class SessionNoticeService({
           );
         } finally {
           // A broadcast subscription stops at once; nothing to wait for.
-          unawaited(stops.cancel());
+          unawaited(aborts.cancel());
         }
         switch (attempt) {
           case _Sent():
@@ -269,6 +277,7 @@ class SessionNoticeService({
       _leaveLine(sessionId: sessionId, place: place);
       await subscription?.cancel();
       await removals?.cancel();
+      await stops?.cancel();
     }
   }
 
@@ -426,6 +435,13 @@ class SessionNoticeService({
       return const _Waiting(atMost: null);
     } on Object catch (error) {
       final cause = error is SessionPromptRefusedException ? error.cause : null;
+      if (error is PluginOperationException &&
+          error.statusCode == 503 &&
+          _plugins.isStopping(pluginId: session.pluginId)) {
+        Log.i("Session $sessionId's harness is stopping; a notice tries again once it stopped");
+        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+        return const _Waiting(atMost: null);
+      }
       _reaches.add(
         SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: cause is LeftBehindHarnessException),
       );

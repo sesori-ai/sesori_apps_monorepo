@@ -173,6 +173,9 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   Completer<void>? sendCommandCompleter;
   Object? sendCommandError;
   Object? sendPromptError;
+
+  /// The parts of every prompt sent, in order.
+  final List<List<PluginPromptPart>> sentPromptParts = [];
   int getProjectsCallCount = 0;
   int deleteWorkspaceCallCount = 0;
 
@@ -320,6 +323,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     required ({String providerID, String modelID})? model,
   }) async {
     if (sendPromptError case final error?) throw error;
+    sentPromptParts.add(parts);
     lastSendPromptSessionId = sessionId;
     lastSendPromptAccountId = accountId;
     lastSendPromptParts = parts;

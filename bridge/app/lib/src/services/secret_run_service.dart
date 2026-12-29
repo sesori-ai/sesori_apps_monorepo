@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
@@ -18,6 +19,7 @@ import "../repositories/secret_command_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "inbox_service.dart";
+import "kept_notice_service.dart";
 import "secret_label.dart";
 import "secret_output_masker.dart";
 import "secret_run_text_builder.dart";
@@ -103,7 +105,7 @@ class SecretRunService({
   required final InboxService _inbox,
   required final SesoriAgentRepository _agents,
   required final SessionRepository _sessions,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
 }) {
   static const int timeoutMinutes = 2;
   static const Duration timeout = Duration(minutes: timeoutMinutes);
@@ -165,6 +167,7 @@ class SecretRunService({
                     ? "the bridge restarted before the user answered. Call run_with_secret again if you still need it."
                     : "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
               ),
+              secretId: null,
             );
           }
         }
@@ -182,6 +185,7 @@ class SecretRunService({
                     "the bridge restarted before the user answered. Call save_secret_from_command again if you still "
                     "need it.",
               ),
+              secretId: null,
             );
           }
         }
@@ -318,6 +322,7 @@ class SecretRunService({
         _notify(
           sessionId: run.sessionId,
           notice: _builder.saveDenied(secretTitle: run.secretTitle, command: run.command),
+          secretId: null,
         );
       // The app offers no Always allow for a save; one sent anyway approves only this run.
       case SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow:
@@ -334,6 +339,7 @@ class SecretRunService({
         _notify(
           sessionId: run.sessionId,
           notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
+          secretId: null,
         );
         return;
       case SesoriApprovalDecision.alwaysAllow:
@@ -455,6 +461,7 @@ class SecretRunService({
       throw const SecretRunRefusedException(reason: SecretRunRefusal.persistentSecret);
     }
     await _secrets.delete(id: secretId);
+    await _notices.removeOfSecret(secretId: secretId);
     Log.i("Session ${caller.sessionId} forgot secret $secretId");
     return await _withdrawWaiting(
       runIds: _waitingRunIds(secretId: secretId),
@@ -601,6 +608,7 @@ class SecretRunService({
   Future<void> remove({required String secretId}) async {
     if (_secrets.find(id: secretId) == null) return;
     await _secrets.delete(id: secretId);
+    await _notices.removeOfSecret(secretId: secretId);
     Log.i("The user removed secret $secretId");
     await _withdrawWaiting(
       runIds: _waitingRunIds(secretId: secretId),
@@ -715,6 +723,7 @@ class SecretRunService({
             command: run.command,
             reason: sessionReason,
           ),
+          secretId: null,
         );
       }
     }
@@ -752,6 +761,7 @@ class SecretRunService({
           command: run.command,
           error: "the bridge hit an unexpected error",
         ),
+        secretId: run.secretId,
       );
     } finally {
       _running.remove(run);
@@ -768,6 +778,7 @@ class SecretRunService({
           command: run.command,
           reason: "the secret is gone. Ask the user for it again if you still need it.",
         ),
+        secretId: null,
       );
       return;
     }
@@ -801,6 +812,7 @@ class SecretRunService({
           error: _masker.mask(text: error, value: secret.value),
         ),
       },
+      secretId: run.secretId,
     );
   }
 
@@ -824,6 +836,7 @@ class SecretRunService({
           command: run.command,
           reason: "the bridge hit an unexpected error.",
         ),
+        secretId: null,
       );
     } finally {
       _running.remove(run);
@@ -847,6 +860,7 @@ class SecretRunService({
     void refuse({required String reason}) => _notify(
       sessionId: run.sessionId,
       notice: _builder.notSaved(secretTitle: run.secretTitle, command: run.command, reason: reason),
+      secretId: null,
     );
     final String value;
     switch (result) {
@@ -915,6 +929,7 @@ class SecretRunService({
         bytes: bytes,
         retention: run.retention,
       ),
+      secretId: secret.id,
     );
   }
 
@@ -936,13 +951,16 @@ class SecretRunService({
       ? _masker.maskCut(text: output.text, value: value)
       : _masker.mask(text: output.text, value: value);
 
-  void _notify({required String sessionId, required SessionNotice notice}) {
+  /// [secretId] names the secret whose removal also takes [notice] while it
+  /// still waits.
+  void _notify({required String sessionId, required SessionNotice notice, required String? secretId}) {
     unawaited(
       _notices.deliver(
         sessionId: sessionId,
         timing: SessionNoticeTiming.derived,
-        build: () => notice,
-        onSent: null,
+        kind: KeptNoticeKind.secretRun,
+        notice: notice,
+        secretId: secretId,
       ),
     );
   }

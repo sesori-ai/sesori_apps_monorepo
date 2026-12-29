@@ -4,8 +4,10 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:http/http.dart" as http;
+import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/database/tables/agent_pages_table.dart";
 import "package:sesori_bridge/src/foundation/relay_client.dart";
 import "package:sesori_bridge/src/models/bridge_config.dart";
 import "package:sesori_bridge/src/orchestrator.dart";
@@ -598,6 +600,168 @@ void main() {
       await waitUntilStopped();
       expect(await storedRows(), ["m1", "m1-error"]);
       expect(await storedParts(), ["m1-text"]);
+    });
+
+    group("a page the user answers", () {
+      Future<void> answerPage({required String id}) async {
+        await AgentPagesDao(database: harness.database).insertPage(
+          row: AgentPageDto(
+            id: id,
+            sessionId: _sessionId,
+            rootSessionId: _sessionId,
+            pageJson: PendingPage(
+              id: id,
+              sessionId: _sessionId,
+              displaySessionId: null,
+              title: "Page $id",
+              intro: null,
+              sections: const [
+                PageSection(
+                  heading: null,
+                  body: null,
+                  images: [],
+                  questions: [
+                    PageQuestion(
+                      id: "q",
+                      title: "Which one?",
+                      body: null,
+                      images: [],
+                      kind: PageQuestionKind.text(),
+                      isRequired: true,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            status: AgentPageStatus.pending,
+            outcomeJson: null,
+            createdAt: 1,
+            settledAt: null,
+          ),
+        );
+        final result = harness.composition.routedRequestDispatcher.dispatch(
+          request: makeRequest(
+            "POST",
+            "/page/submit",
+            body: jsonEncode(
+              SubmitPageRequest(
+                requestId: id,
+                sessionId: _sessionId,
+                answers: [
+                  PageAnswer(
+                    questionId: "q",
+                    value: PageAnswerValue.text(text: "answer $id"),
+                    note: null,
+                  ),
+                ],
+                note: null,
+              ).toJson(),
+            ),
+          ),
+        );
+        if (result is! RoutedRequestAccepted) fail("the page could not be answered");
+        final response = await result.pendingRequest.completion;
+        expect(
+          PageSubmitResult.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))),
+          const PageSubmitAccepted(),
+        );
+      }
+
+      /// The answer each prompt carried, in order.
+      List<String?> toldAnswers() => [
+        for (final parts in harness.plugin.sentPromptParts) RegExp("answer (p[0-9])").firstMatch("$parts")?[1],
+      ];
+
+      /// Long enough for a notice to go out, and for a second one to show up.
+      Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 500));
+
+      test("is told right away while the harness runs", () async {
+        await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), ["p1"]);
+      });
+
+      Future<void> signIn() async {
+        await pluginRuntime.inspectSetup(pluginIds: const {_pluginId}, markUnselectedNotInspected: false);
+        await settle();
+      }
+
+      test("is told in order once the harness is signed in again", () async {
+        await refuseTwice();
+        await answerPage(id: "p1");
+        await answerPage(id: "p2");
+        await settle();
+        expect(toldAnswers(), isEmpty);
+
+        await signIn();
+        expect(toldAnswers(), ["p1", "p2"]);
+      });
+
+      const idle = BridgeSseSessionIdle(sessionID: _backendSessionId);
+
+      /// Answers page p1 in a turn that takes no notice before its end.
+      Future<void> answerDuringTurn() async {
+        emitTurn(id: "m1");
+        await _waitFor(() async => (await storedRows()).contains("m1-error"), reason: "the turn");
+        harness.plugin.sendPromptError = const PluginPromptDeferredException(operation: "send");
+        await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), isEmpty, reason: "the turn still runs");
+        harness.plugin.sendPromptError = null;
+      }
+
+      for (final (moment, before, after) in [
+        ("just before the harness stops", true, false),
+        ("while the harness stops", false, true),
+        ("unreported when the harness stops", false, false),
+      ]) {
+        test("is told once when the turn it waits for ends $moment", () async {
+          refuse();
+          await _waitFor(() async => pluginRuntime.snapshot.single.signInCheckDue, reason: "the first refusal");
+          await pluginRuntime.recheckSignIn(pluginId: _pluginId);
+          await answerDuringTurn();
+
+          if (before) harness.plugin.emitEvent(idle);
+          refuse();
+          if (after) harness.plugin.emitEvent(idle);
+          await waitUntilStopped();
+          await settle();
+          expect(toldAnswers(), isEmpty);
+
+          await signIn();
+          expect(toldAnswers(), ["p1"]);
+        });
+      }
+
+      for (final reported in [true, false]) {
+        test("is told once when the harness crashes in the turn, its end ${reported ? "" : "not "}reported", () async {
+          await answerDuringTurn();
+
+          if (reported) harness.plugin.emitEvent(idle);
+          await harness.plugin.closeEvents();
+          await waitUntilStopped();
+          await settle();
+          expect(toldAnswers(), ["p1"]);
+        });
+      }
+
+      test("is told once the harness is turned on again", () async {
+        await harness.lifecycleService.command(
+          pluginId: _pluginId,
+          request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force),
+        );
+        await waitUntilStopped();
+        await answerPage(id: "p1");
+        await settle();
+        expect(toldAnswers(), isEmpty);
+
+        await harness.lifecycleService.command(
+          pluginId: _pluginId,
+          request: const PluginLifecycleCommandRequest.enable(),
+        );
+        await settle();
+        expect(toldAnswers(), ["p1"]);
+      });
     });
   }, timeout: const Timeout(Duration(seconds: 45)));
 }

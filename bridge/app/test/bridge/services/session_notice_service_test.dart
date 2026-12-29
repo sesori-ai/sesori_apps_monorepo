@@ -1751,6 +1751,14 @@ final class _Events() implements SessionEventDispatcher {
 }
 
 final class _Plugins() implements PluginLifecycleService {
+  final StreamController<String> stops = StreamController.broadcast(sync: true);
+
+  @override
+  Stream<String> get stoppedPluginIds => stops.stream;
+
+  @override
+  bool isStopping({required String pluginId}) => false;
+
   PluginBusyPromptHandling handling = PluginBusyPromptHandling.steer;
 
   @override

@@ -14,6 +14,9 @@ enum ScriptedNoticeMode() {
   /// The send fails, so its onSent never runs.
   drop,
 
+  /// The session is archived, so nothing is built.
+  skip,
+
   /// The send succeeds, then the bridge stops before onSent.
   crashAfterSend,
 }
@@ -24,6 +27,9 @@ class ScriptedSessionNotices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   final List<SessionNoticeOutcome> outcomes = [];
   ScriptedNoticeMode mode = ScriptedNoticeMode.send;
+
+  /// How many of the next notices the harness refuses, whatever the [mode].
+  int dropNext = 0;
 
   /// The end of the turn each notice waits for, if any; it is built and sent
   /// once this completes, like a busy recipient on a harness that hears
@@ -113,9 +119,16 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
+    if (mode == ScriptedNoticeMode.skip) return SessionNoticeOutcome.skippedInactive;
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    if (dropNext > 0) {
+      dropNext--;
+      return SessionNoticeOutcome.dropped;
+    }
     switch (mode) {
+      case ScriptedNoticeMode.skip:
+        return SessionNoticeOutcome.skippedInactive;
       case ScriptedNoticeMode.drop:
         return SessionNoticeOutcome.dropped;
       case ScriptedNoticeMode.crashAfterSend:

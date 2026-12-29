@@ -27,6 +27,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi;
 
+import "kept_notice_test_support.dart";
 import "opening_notice_gate.dart";
 import "secret_test_support.dart";
 import "single_plugin_repository_test_support.dart";
@@ -210,7 +211,7 @@ Future<({AgentPageService service, AgentPageRepository pages, SecretService secr
       pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot, secrets: secrets),
       validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: database),
       secrets: secrets,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     ),

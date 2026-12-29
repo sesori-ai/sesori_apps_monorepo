@@ -12,6 +12,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
@@ -49,7 +50,7 @@ void main() {
         archivedSessionValidator: ArchivedSessionValidator(sessionRepository: sessionRepository),
         sessionRepository: sessionRepository,
         sideChatRepository: sideChats,
-        notices: notices,
+        notices: testKeptNotices(notices: notices, database: db),
       ),
     );
   });

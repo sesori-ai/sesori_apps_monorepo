@@ -27,6 +27,7 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 import "../../helpers/arming_test_support.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -54,6 +55,7 @@ void main() {
     agents: agents,
     calculator: const ScheduledTaskOccurrenceCalculator(),
     notices: notices,
+    keptNotices: testKeptNotices(notices: notices, database: db),
     descriptions: const SessionWakeUpDescriptionBuilder(),
     autoApproval: autoApproval,
     approvals: approvals,

@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 
 import "../repositories/duty_state_repository.dart";
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/scheduled_command_result.dart";
 import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
@@ -15,6 +16,7 @@ import "../repositories/network_reachability_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "duty_service.dart";
+import "kept_notice_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "secret_output_masker.dart";
@@ -42,7 +44,7 @@ class DutyScriptService({
   required final SessionRepository _sessions,
   required final DutyStateRepository _states,
   required final ScheduledCommandService _commands,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
   required final PermissionAutoApprovalService _autoApproval,
   required final NetworkReachabilityRepository _network,
   required final SecretService _secrets,
@@ -374,13 +376,14 @@ class DutyScriptService({
   /// duty with the secret.
   Future<void> _tellDenied({required DueScript due}) async {
     final duty = due.duty;
-    final outcome = await _notices.deliver(
+    await _notices.deliver(
       sessionId: due.owner.sessionId,
       timing: SessionNoticeTiming.afterTurn,
-      build: () async => _deniedNotice(duty: duty),
-      onSent: null,
+      kind: KeptNoticeKind.dutyScript,
+      notice: _deniedNotice(duty: duty),
+      secretId: null,
     );
-    Log.i("Told ${due.owner.id} that the user denied duty ${duty.id} its secret: ${outcome.name}");
+    Log.i("Telling ${due.owner.id} that the user denied duty ${duty.id} its secret");
   }
 
   static SessionNotice _deniedNotice({required SesoriDuty duty}) {
@@ -402,13 +405,14 @@ class DutyScriptService({
       final orchestrator = await _agents.orchestratorOf(profileId: duty.profileId);
       // The profile's recovery logs a missing orchestrator.
       if (orchestrator == null) return;
-      final outcome = await _notices.deliver(
+      await _notices.deliver(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.afterTurn,
-        build: () async => _failingNotice(duty: duty, lastLines: lastLines),
-        onSent: null,
+        kind: KeptNoticeKind.dutyScript,
+        notice: _failingNotice(duty: duty, lastLines: lastLines),
+        secretId: duty.secretId,
       );
-      Log.i("Told Sesori of profile ${duty.profileId} that the script of duty ${duty.id} fails: ${outcome.name}");
+      Log.i("Telling Sesori of profile ${duty.profileId} that the script of duty ${duty.id} fails");
     } on Object catch (error, stackTrace) {
       Log.w("Could not tell Sesori that the script of duty ${duty.id} fails", error, stackTrace);
     }

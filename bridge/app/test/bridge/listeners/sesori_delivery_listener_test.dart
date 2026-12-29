@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_bridge/src/listeners/sesori_delivery_listener.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -9,7 +10,7 @@ import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:test/test.dart";
 
 void main() {
-  const everyStore = ["opening notices", "messages", "work", "inbox", "adopted duties"];
+  const everyStore = ["opening notices", "messages", "work", "inbox", "adopted duties", "kept notices"];
 
   test("resumes every store at startup, then only when a harness becomes ready", () async {
     final ready = StreamController<List<String>>();
@@ -22,6 +23,7 @@ void main() {
       work: _Work(calls: calls),
       inbox: _Inbox(calls: calls),
       legacyTasks: _LegacyTasks(calls: calls),
+      keptNotices: _KeptNotices(calls: calls),
     )..start();
 
     Future<List<String>> callsAfter(List<String> pluginIds) async {
@@ -79,6 +81,14 @@ class _Inbox({required final List<String> calls}) implements InboxService {
 class _LegacyTasks({required final List<String> calls}) implements LegacyTaskAdoptionService {
   @override
   Future<void> resumePending() async => calls.add("adopted duties");
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _KeptNotices({required final List<String> calls}) implements KeptNoticeService {
+  @override
+  Future<void> resumePending() async => calls.add("kept notices");
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

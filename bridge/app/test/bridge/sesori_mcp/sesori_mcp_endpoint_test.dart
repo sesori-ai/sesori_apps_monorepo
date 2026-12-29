@@ -89,6 +89,7 @@ import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/issue_report_test_support.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -179,6 +180,7 @@ void main() {
       agents: RetiredSessionAgents(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       notices: notices,
+      keptNotices: testKeptNotices(notices: notices, database: db),
       descriptions: const SessionWakeUpDescriptionBuilder(),
       autoApproval: autoApproval,
       approvals: approvals,
@@ -204,7 +206,7 @@ void main() {
       history: history.service,
       approvals: approvals,
       descriptions: const ScheduledTaskChangeDescriptionBuilder(),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: db),
       wakeUps: wakeUpService,
       toolGroupApprovals: toolGroupApprovals = ToolGroupApprovalService(
         approvals: approvals,
@@ -388,13 +390,17 @@ void main() {
   }
 
   /// The user's answer to agent approval [requestId].
-  Future<AgentApprovalOutcome> answer({required String requestId, required PermissionReply reply}) async =>
-      switch (await agent.settle(requestId: requestId, reply: reply)) {
-        AgentApprovalAnswered(:final outcome) => outcome,
-        WakeUpCommandAnswered() => fail("$requestId is a wake-up command approval"),
-        ToolGroupChangeAnswered() => fail("$requestId is a tool group approval"),
-        NotAgentApproval() => fail("$requestId is not an agent approval"),
-      };
+  Future<AgentApprovalOutcome> answer({required String requestId, required PermissionReply reply}) async {
+    final settled = await agent.settle(requestId: requestId, reply: reply);
+    // The stored notice goes out on its own.
+    await pumpEventQueue();
+    return switch (settled) {
+      AgentApprovalAnswered(:final outcome) => outcome,
+      WakeUpCommandAnswered() => fail("$requestId is a wake-up command approval"),
+      ToolGroupChangeAnswered() => fail("$requestId is a tool group approval"),
+      NotAgentApproval() => fail("$requestId is not an agent approval"),
+    };
+  }
 
   Future<http.Response> post({required String bearer, required Map<String, Object?> message}) {
     return http.post(

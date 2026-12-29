@@ -1,0 +1,41 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+part "kept_notice.freezed.dart";
+part "kept_notice.g.dart";
+
+/// What a kept notice is about: all a log or an error report says of it.
+enum KeptNoticeKind() {
+  page,
+  secretRun,
+  questionGuidance,
+  taskApproval,
+  wakeUpCommand,
+  sideChatMerge,
+  agentChange,
+  dutyScript,
+}
+
+/// A `SessionNotice` as `KeptNoticeRepository` stores it until it is sent. It
+/// can hold what a command with a secret printed, so it has no toString.
+@Freezed(fromJson: true, toJson: true, copyWith: false, toStringOverride: false)
+sealed class KeptNotice with _$KeptNotice {
+  const factory({
+    /// Whether it starts a turn of its own instead of joining a running one.
+    required bool afterTurn,
+    required String summary,
+    required String guidance,
+    required SesoriNotice? detail,
+
+    /// The page a `SessionNoticePage` names.
+    required String? pageRequestId,
+
+    /// How many exchanges a `SessionNoticeSideChatMerge` brought.
+    required int? mergedExchangeCount,
+
+    /// The secret whose removal also takes this notice.
+    required String? secretId,
+  }) = _KeptNotice;
+
+  factory fromJson(Map<String, dynamic> json) => _$KeptNoticeFromJson(json);
+}

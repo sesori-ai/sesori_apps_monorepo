@@ -47,6 +47,13 @@ class SesoriToolRecordDao({required AppDatabase database})
     return await statement.go() > 0;
   }
 
+  /// Deletes every [groupId] record of [sessionId].
+  Future<void> deleteSessionRecords({required String groupId, required String sessionId}) async {
+    final statement = delete(sesoriToolSessionRecordsTable)
+      ..where((row) => row.groupId.equals(groupId) & row.sessionId.equals(sessionId));
+    await statement.go();
+  }
+
   Future<List<SesoriToolSessionRecordDto>> listRecordsOfSession({required String groupId, required String sessionId}) {
     return (select(sesoriToolSessionRecordsTable)
           ..where((row) => row.groupId.equals(groupId) & row.sessionId.equals(sessionId))

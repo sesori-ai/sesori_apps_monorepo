@@ -467,6 +467,17 @@ own, because there a session given one breaks the profile's own servers
   one carries. An agent's opening notice holds the others back the same way, for the same minute.
   Known limit: with two notices about the same list unconfirmed, a third change waiting and then a Stop or failure that
   drops both, the third change goes out with the first notice, before the second.
+- A notice kept nowhere else reaches its session even when the harness can't take it: signed out, turned off, stopping or
+  crashed. These are the answer to a `send_page` page or its dismissal, how a secret run or save ended, the reminder to
+  ask through Sesori, the user's answer to a scheduled-task or wake-up command approval, a merged side chat, a merge or a
+  profile move of agents, a duty that lost its secret, and a duty script the user denied its secret or that keeps failing.
+  The bridge stores each before the user's answer is confirmed (`kept_notices` rows of `sesori_tool_session_records` in
+  its owner-only `sesori.db`), sends them per conversation and timing in the order they came, once the harness is ready,
+  after a bridge restart too, and deletes each once sent. They follow an agent to another harness and go with a deleted
+  session or a retired agent; an archived session's go unsent at the next try. Removing a secret takes the results of its
+  runs that still wait. A stored result holds the masked text only, also when the secret is removed while its command
+  runs. One that can't be read is deleted and reported by its kind and error type, never its text.
+- A harness that stops wakes every notice that waits for a turn there, as the end of that turn may never be reported.
 - `message_agent` with `work_item` checks the text with its closing line first, then adds the item to the agent's list
   (the `add_work_item` limits and refusal texts; the agent gets no separate work-change notice), then stores the message
   ending "Added to your work list: “<name>” (id: …)". A refused text or item stores neither. The result adds "Added
@@ -1225,6 +1236,12 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 ## Known Limitations
 
+- A bridge that dies between sending a kept notice and deleting it sends that notice again after the restart. The notice
+  that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
+- A harness that is signed in but fails to start counts as ready, so a kept notice it refused waits for the next kept
+  notice of that session, a harness becoming ready or a bridge restart, like the other stored notices.
+- A kept notice whose turn ends because its agent is moving to another harness can still start a turn in the old
+  session before the new one exists.
 - Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode, eligible Hermes and DeepSeek (adapter 0.3.0 and newer) inject the server, as
   recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
 - Hermes 1.0.7 and older lose the profile's own MCP servers in a session given Sesori's
