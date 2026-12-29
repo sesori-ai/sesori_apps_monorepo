@@ -453,33 +453,37 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
   });
 
-  testWidgets("an agent's ⋯ menu opens its session", (tester) async {
-    final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn(_page);
-    final opened = <(String, String, String?, bool)>[];
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(
-          aiWrites: testAiWrites(),
-          loadModels: _noModels,
-          createCubit: () => cubit,
-          name: "SEO",
-          openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
-              opened.add((projectId, sessionId, sessionTitle, readOnly)),
-          openExternalLink: _noLink,
+  for (final (name, agent, activity) in [
+    ("idle", _seo.copyWith(pause: null, retiredAt: null), const SesoriAgentActivity.idle()),
+    ("working", _seo.copyWith(pause: null, retiredAt: null), const SesoriAgentActivity.working(backgroundTasks: 0)),
+    ("paused", _seo.copyWith(pause: _billing.pause, retiredAt: null), const SesoriAgentActivity.idle()),
+    ("retired", _seo.copyWith(pause: null, retiredAt: 7), const SesoriAgentActivity.idle()),
+  ]) {
+    testWidgets("Open chat on the page of an agent that is $name opens its session", (tester) async {
+      final cubit = _MockAgentDetailCubit();
+      when(() => cubit.state).thenReturn((_page as AgentDetailLoaded).copyWith(agent: agent, activity: activity));
+      final opened = <(String, String, String?, bool)>[];
+      await tester.pumpWidget(
+        _app(
+          child: SesoriAgentView(
+            aiWrites: testAiWrites(),
+            loadModels: _noModels,
+            createCubit: () => cubit,
+            name: "SEO",
+            openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+                opened.add((projectId, sessionId, sessionTitle, readOnly)),
+            openExternalLink: _noLink,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pump(const Duration(seconds: 1));
 
-    await tester.tap(find.bySemanticsLabel("More actions"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("sesori-agent-open-session")));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text("Open chat"));
+      await tester.pump(const Duration(seconds: 1));
 
-    final AgentDetailLoaded(:agent) = _page as AgentDetailLoaded;
-    expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
-  });
+      expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
+    });
+  }
 
   Future<_MockAgentDetailCubit> openAgent(
     WidgetTester tester, {
@@ -976,6 +980,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
   });
+
+  testWidgets("finished work shows at once when nothing else is going on, and unfolds when that comes true", (
+    tester,
+  ) async {
+    final busy = (_page as AgentDetailLoaded).copyWith(blockedItems: const [], wakeUps: const [], recurring: const []);
+    final finished = busy.copyWith(
+      openItems: const [],
+      pullRequests: const [
+        SesoriPullRequest(
+          watch: SessionPullRequestWatch(
+            repository: "octo/site",
+            number: 7,
+            title: "Faster pages",
+            url: "https://github.com/octo/site/pull/7",
+            autoMerge: false,
+            status: PullRequestWatchStatus.merged(mergedAt: 5),
+          ),
+          owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+          sessionId: "s-seo",
+          otherSessionIds: [],
+        ),
+      ],
+    );
+    final done = find.byKey(const Key("sesori-agent-done-done"));
+
+    await openAgent(tester, state: finished);
+    expect(done, findsOneWidget);
+    expect(find.text("Hide"), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>.broadcast();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: busy);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+
+    states.add(finished);
+    await tester.pumpAndSettle();
+    expect(done, findsOneWidget);
+
+    states.add(busy);
+    await tester.pumpAndSettle();
+    expect(done, findsOneWidget);
+
+    // Hide is the user's choice: finishing more work does not undo it.
+    await tester.tap(find.text("Hide"));
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+    states.add(finished);
+    await tester.pumpAndSettle();
+    states.add(busy);
+    await tester.pumpAndSettle();
+    states.add(finished);
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+  });
+
+  for (final enabled in [true, false]) {
+    testWidgets("finished work ${enabled ? "stays folded beside an active" : "shows beside a switched-off"} duty", (
+      tester,
+    ) async {
+      final duty = _duty(id: "checks", cadence: _daily.cadence, label: null, enabled: enabled);
+      await openAgent(
+        tester,
+        state: (_page as AgentDetailLoaded).copyWith(
+          openItems: const [],
+          blockedItems: const [],
+          wakeUps: const [],
+          recurring: [duty],
+          pullRequests: const [],
+        ),
+      );
+      expect(find.text("Duty checks"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-agent-done-done")), enabled ? findsNothing : findsOneWidget);
+    });
+  }
 
   testWidgets("an agent's one-off duty sits under Duties with an alarm and reads its time once", (tester) async {
     final at = DateTime(2027, 1, 2, 9);

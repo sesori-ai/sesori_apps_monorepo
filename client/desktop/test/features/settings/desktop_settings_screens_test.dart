@@ -958,13 +958,10 @@ void main() {
       await tester.tap(find.textContaining("SEO"));
       await tester.pumpAndSettle();
 
-      final menu = find.byKey(const Key("sesori-agent-menu"));
       final close = tester.getRect(find.byKey(const Key("desktop-settings-close")));
-      expect(close.overlaps(tester.getRect(menu)), isFalse);
-      await tester.tapAt(tester.getCenter(menu));
-      await tester.pumpAndSettle();
+      expect(close.overlaps(tester.getRect(find.bySemanticsLabel("Pause"))), isFalse);
       expect(find.byKey(const Key("desktop-settings-modal")), findsOneWidget);
-      await tester.tap(find.byKey(const Key("sesori-agent-open-session")));
+      await tester.tap(find.byKey(const Key("sesori-agent-open-chat")));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key("desktop-settings-modal")), findsNothing);

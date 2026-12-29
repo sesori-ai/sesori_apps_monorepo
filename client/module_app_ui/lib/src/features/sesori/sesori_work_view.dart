@@ -130,7 +130,8 @@ class _WorkListState() extends State<_WorkList> with RegroupHold<_WorkList> {
             child: Text(loc.sesoriWorkListEmpty, textAlign: TextAlign.center, style: secondary),
           ),
         SesoriActiveWorkSections(open: open, blocked: blocked),
-        if (doneItems.isNotEmpty) SesoriDoneWorkSection(doneItems: doneItems, isFirst: open.isEmpty && blocked.isEmpty),
+        if (doneItems.isNotEmpty)
+          SesoriDoneWorkSection(doneItems: doneItems, isFirst: open.isEmpty && blocked.isEmpty, startsUnfolded: false),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.lg),
           child: Text(loc.sesoriWorkListFooter, style: secondary),

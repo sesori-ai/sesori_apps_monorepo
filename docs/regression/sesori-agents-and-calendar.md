@@ -49,7 +49,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
   resume an agent the user paused. A failed tap says so; an older bridge answers "Update your bridge to pause and
   resume agents." A retired agent has none of these.
-- The page's ⋯ menu has Open session, which opens the agent's own session (its chat), retired agents included. It is
+- **Open chat**, beside the AI chip, opens the agent's own session (its chat), retired and paused agents included. It is
   the page's only way into that session.
 
 ### Agents list
@@ -89,8 +89,11 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   "Could not cancel the wake-up…". The list refreshes when the agent's or Sesori's turn ends, so a wake-up that fires
   or one the agent schedules shows up then. A current bridge turns agents' wake-ups into duties and gives agents
   none, so the section shows only for an older bridge. Then "Duties": the duties the agent owns, recurring and
-  one-off, then its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A duty
-  row shows its cadence, then "off" when disabled or "next <when>" for an enabled recurring scheduled duty. A one-off
+  one-off, then its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. With
+  no open or blocked work, wake-up, switched-on duty or open pull request, Done starts unfolded, and unfolds when that
+  comes true while the page is open; it never folds on its own, and once the user picked Show or Hide it stays that
+  way while the page is open. A duty row shows its cadence, then "off" when disabled or
+  "next <when>" for an enabled recurring scheduled duty. A one-off
   has an alarm icon instead of the repeat one, reads just its date and time, and leaves once it fires. A script
   duty reads "Checks every N min". A duty whose cadence or schedule this app doesn't know has a calendar icon and
   no "next". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
