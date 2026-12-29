@@ -34,8 +34,9 @@ class RefusedTurnService({
   /// Ends [guidance] for an agent. Sesori itself has nobody to ask.
   static const String agentGuidance = "$guidance Don't ask Sesori first.";
 
-  /// The plugin of each session with a running turn.
-  final Map<String, String> _running = {};
+  /// The plugin of each session with a running turn, and the harness start
+  /// that runs it.
+  final Map<String, ({String pluginId, int? generation})> _running = {};
   final Map<String, _RefusedTurn> _refused = {};
 
   /// The sessions a notice continued since their last turn that ended without
@@ -48,21 +49,23 @@ class RefusedTurnService({
 
   /// Notes that a turn of [sessionId] runs. A new turn, by a message or a
   /// retry, goes on from a refused one by itself.
-  void noteTurnRuns({required String sessionId, required String pluginId}) {
+  void noteTurnRuns({required String sessionId, required String pluginId, required int? generation}) {
     if (_stopped[sessionId] == false) return;
     _stopped.remove(sessionId);
     if (_refused[sessionId]?.ended ?? false) _refused.remove(sessionId);
-    _running[sessionId] = pluginId;
+    _running[sessionId] = (pluginId: pluginId, generation: generation);
   }
 
   void noteTurnEnded({required String sessionId}) {
     _running.remove(sessionId);
     if (_stopped.containsKey(sessionId)) _stopped[sessionId] = true;
-    final refused = _refused[sessionId];
-    if (refused == null) {
-      _continued.remove(sessionId);
+    final turn = _refused[sessionId];
+    if (turn != null && turn.isRefused) {
+      turn.ended = true;
     } else {
-      refused.ended = true;
+      // A turn thought cut off ended after all.
+      _refused.remove(sessionId);
+      _continued.remove(sessionId);
     }
   }
 
@@ -78,6 +81,7 @@ class RefusedTurnService({
     if (_stopped.containsKey(sessionId) || _agents.roleOfSession(sessionId: sessionId) == null) return;
     _refused[sessionId] = _RefusedTurn(
       pluginId: pluginId,
+      isRefused: true,
       ended: !_running.containsKey(sessionId),
       toldSesori: false,
     );
@@ -102,19 +106,20 @@ class RefusedTurnService({
   ];
 
   /// Notes that a check confirmed the refusal. That stops the harness
-  /// [pluginId], and with it every turn still running; none of them reports
-  /// its end.
-  void noteSignedOut({required String pluginId}) {
+  /// [pluginId], and with it every turn still running on its start
+  /// [generation]; none of them reports its end. A turn of an earlier start
+  /// was cut off by something else.
+  void noteSignedOut({required String pluginId, required int? generation}) {
     final cutOff = [
-      for (final MapEntry(key: sessionId, value: runsOn) in _running.entries)
-        if (runsOn == pluginId) sessionId,
+      for (final MapEntry(key: sessionId, value: run) in _running.entries)
+        if (run.pluginId == pluginId && run.generation == generation) sessionId,
     ];
+    _running.removeWhere((_, run) => run.pluginId == pluginId);
     for (final sessionId in cutOff) {
-      _running.remove(sessionId);
       if (_agents.roleOfSession(sessionId: sessionId) == null) continue;
       _refused.putIfAbsent(
         sessionId,
-        () => _RefusedTurn(pluginId: pluginId, ended: true, toldSesori: true),
+        () => _RefusedTurn(pluginId: pluginId, isRefused: false, ended: true, toldSesori: true),
       );
     }
     for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: pluginId)) {
@@ -165,6 +170,9 @@ class RefusedTurnService({
 
 class _RefusedTurn({
   required final String pluginId,
+
+  /// Whether its own sign-in was refused, not only its harness stopped.
+  required final bool isRefused,
 
   /// Whether the turn is over, so that a running one is a new turn.
   required var bool ended,

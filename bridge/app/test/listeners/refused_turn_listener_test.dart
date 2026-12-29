@@ -104,6 +104,7 @@ void main() {
     await rig.plugin(state: _Login.signedOut);
     await rig.plugin(state: _Login.signedOut);
     expect(rig.unreachable.told, ["seo"]);
+    expect(rig.unreachable.continues, [isTrue]);
     expect(rig.notices.sent, isEmpty);
 
     await rig.plugin(state: _Login.fine);
@@ -126,6 +127,39 @@ void main() {
     expect(rig.unreachable.told, ["seo"]);
   });
 
+  test("a refusal still on its way when a check confirms it is told to Sesori too", () async {
+    await rig.status(sessionId: "seo", status: const SessionStatus.busy(since: null));
+    final waiting = Completer<void>();
+    rig.events.settles = waiting.future;
+    await rig.plugin(state: _Login.signedOut);
+    await rig.refused(sessionId: "seo");
+    waiting.complete();
+    await rig.plugin(state: _Login.fine);
+
+    expect(rig.unreachable.told, ["seo"]);
+    expect([for (final sent in rig.notices.sent) sent.sessionId], ["seo"]);
+  });
+
+  test("a turn whose end arrives only after a check confirmed the refusal had ended", () async {
+    await rig.status(sessionId: "sesori", status: const SessionStatus.busy(since: null));
+    await rig.refusedTurn(sessionId: "seo");
+    await rig.plugin(state: _Login.signedOut);
+    await rig.status(sessionId: "sesori", status: const SessionStatus.idle());
+    await rig.plugin(state: _Login.fine);
+
+    expect([for (final sent in rig.notices.sent) sent.sessionId], ["seo"]);
+  });
+
+  test("a turn an earlier stop of the harness cut off isn't blamed on the refusal", () async {
+    await rig.status(sessionId: "sesori", status: const SessionStatus.busy(since: null));
+    rig.generation = 2;
+    await rig.refusedTurn(sessionId: "seo");
+    await rig.plugin(state: _Login.signedOut);
+    await rig.plugin(state: _Login.fine);
+
+    expect([for (final sent in rig.notices.sent) sent.sessionId], ["seo"]);
+  });
+
   test("a healthy turn beside a refused one gets no notice", () async {
     await rig.status(sessionId: "sesori", status: const SessionStatus.busy(since: null));
     await rig.refusedTurn(sessionId: "seo");
@@ -141,10 +175,13 @@ void main() {
     await rig.plugin(state: _Login.signedOut);
     await rig.plugin(state: _Login.fine);
     expect(rig.notices.sent, hasLength(1));
+    // So Sesori is told that it won't go on by itself.
+    expect(rig.unreachable.continues, [isFalse]);
 
     // A turn that ends well begins anew.
     await rig.turn(sessionId: "seo");
     await rig.refusedTurn(sessionId: "seo");
+    await rig.plugin(state: _Login.checking);
     await rig.plugin(state: _Login.fine);
     expect(rig.notices.sent, hasLength(2));
   });
@@ -174,6 +211,21 @@ void main() {
     await rig.plugin(state: _Login.fine);
 
     expect(rig.notices.sent, isEmpty);
+  });
+
+  test("a refusal that arrives after the Stop continues nothing, and the next turn's does", () async {
+    await rig.status(sessionId: "seo", status: const SessionStatus.busy(since: null));
+    await rig.stop(sessionId: "seo", ends: false);
+    await rig.refused(sessionId: "seo");
+    await rig.status(sessionId: "seo", status: const SessionStatus.idle());
+    await rig.plugin(state: _Login.signedOut);
+    await rig.plugin(state: _Login.fine);
+    expect(rig.notices.sent, isEmpty);
+
+    await rig.refusedTurn(sessionId: "seo");
+    await rig.plugin(state: _Login.signedOut);
+    await rig.plugin(state: _Login.fine);
+    expect(rig.notices.sent, hasLength(1));
   });
 
   test("a paused or retired agent gets nothing", () async {
@@ -217,16 +269,17 @@ enum _Login() {
 }
 
 class _Rig({required final SesoriAgentRepository _agents}) {
-  final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
+  final _Events events = _Events();
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
   final _Plugins _plugins = _Plugins();
   final _Notices notices = _Notices();
   final _Unreachable unreachable = _Unreachable();
+  int generation = 1;
   late final RefusedTurnListener _listener = RefusedTurnListener(
-    events: _events.stream,
+    events: events,
     stoppedSessionIds: _stops.stream,
     plugins: _plugins,
-    service: RefusedTurnService(agents: _agents, notices: notices, unreachable: unreachable),
+    service: RefusedTurnService(agents: _agents, notices: notices, unreachable: unreachable, events: events),
   );
 
   this {
@@ -234,14 +287,14 @@ class _Rig({required final SesoriAgentRepository _agents}) {
   }
 
   Future<void> plugin({required _Login state}) async {
-    _plugins.publish(login: state);
+    _plugins.publish(login: state, generation: generation);
     await pumpEventQueue();
   }
 
   Future<void> _event({required NormalizedBridgeEvent event}) async {
-    _events.add((
+    events.controller.add((
       pluginId: "claude",
-      generation: 1,
+      generation: generation,
       event: event,
       allowDuringStop: false,
       terminalHandoffConsumed: null,
@@ -253,9 +306,9 @@ class _Rig({required final SesoriAgentRepository _agents}) {
     event: NormalizedStatusEvent(sessionId: sessionId, status: status),
   );
 
-  Future<void> stop({required String sessionId}) async {
+  Future<void> stop({required String sessionId, bool ends = true}) async {
     _stops.add(sessionId);
-    await status(sessionId: sessionId, status: const SessionStatus.idle());
+    if (ends) await status(sessionId: sessionId, status: const SessionStatus.idle());
   }
 
   Future<void> turn({required String sessionId}) async {
@@ -265,21 +318,39 @@ class _Rig({required final SesoriAgentRepository _agents}) {
 
   Future<void> refusedTurn({required String sessionId}) async {
     await status(sessionId: sessionId, status: const SessionStatus.busy(since: null));
-    await _event(
-      event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: true)),
-    );
+    await refused(sessionId: sessionId);
     await status(sessionId: sessionId, status: const SessionStatus.idle());
   }
 
+  Future<void> refused({required String sessionId}) => _event(
+    event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: true)),
+  );
+
   Future<void> dispose() => _listener.dispose();
+}
+
+class _Events() implements SessionEventDispatcher {
+  final StreamController<NormalizedSourcedBridgeEvent> controller = StreamController.broadcast(sync: true);
+  Future<void> settles = Future.value();
+
+  @override
+  Stream<NormalizedSourcedBridgeEvent> get events => controller.stream;
+
+  @override
+  Future<void> settled({required String pluginId}) => settles;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Plugins() implements PluginLifecycleRepository {
   final StreamController<List<PluginRuntimeSnapshot>> _snapshots = StreamController.broadcast();
   _Login _login = _Login.fine;
+  int _generation = 1;
 
-  void publish({required _Login login}) {
+  void publish({required _Login login, required int generation}) {
     _login = login;
+    _generation = generation;
     _snapshots.add(snapshot);
   }
 
@@ -297,7 +368,7 @@ class _Plugins() implements PluginLifecycleRepository {
         setupSource: signedOut ? PluginSetupSource.authenticationFailure : PluginSetupSource.inspection,
         accessGate: PluginRuntimeAccessGate.enabled,
         startAllowed: !signedOut,
-        generation: 1,
+        generation: _generation,
         state: signedOut ? const PluginRuntimeBlocked() : const PluginRuntimeActive(),
         workState: PluginWorkState.unknown,
         leaseCount: 0,
@@ -314,11 +385,17 @@ class _Plugins() implements PluginLifecycleRepository {
 
 class _Unreachable() implements UnreachableAgentService {
   final List<String> told = [];
+  final List<bool> continues = [];
 
   @override
-  Future<void> tellSignInFailed({required String sessionId, required bool continuesByItself}) async {
-    expect(continuesByItself, isTrue);
+  Future<void> tellSignInFailed({
+    required String sessionId,
+    required bool turnEnded,
+    required bool continuesByItself,
+  }) async {
+    expect(turnEnded, isTrue);
     told.add(sessionId);
+    continues.add(continuesByItself);
   }
 
   @override

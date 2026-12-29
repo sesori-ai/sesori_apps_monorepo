@@ -517,7 +517,8 @@ own, because there a session given one breaks the profile's own servers
   sign-in or API key was refused", asking it to tell the user. On Claude Code's own login it comes only once a check
   confirms the refusal, and says that the agent is told to continue by itself, see
   [session history and recovery](session-history-and-recovery.md#a-refused-turn-goes-on). For Codex, Muse Code and an
-  added account it comes right away and asks Sesori to message the agent once that is fixed: nothing continues it. Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
+  added account it comes right away and asks Sesori to message the agent once that is fixed: nothing continues it.
+  Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
   A paused or retired agent's failure tells nothing, checked right before the send; the first one after its resume does.
   Only Claude Code (`authentication_failed`, added accounts included), Codex (`unauthorized` or HTTP 401, not while it
   retries) and Muse Code (`auth_required`) say so explicitly; other harnesses' failed turns tell nothing. Known limits:
@@ -1286,7 +1287,7 @@ task to its start and compare it with the app's view of the session. Use fixture
 - No kept notice goes out twice. Right before its send it moves to the group `kept_notices_given`, and back only when the
   harness surely has none of it: the send was refused, a Stop dropped it, or the harness failed before its agent read it.
   That last one goes out again when a harness becomes ready, in the agent's new session if it moved meanwhile. One whose
-  send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge ended, is not
+  send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge was killed or crashed, is not
   sent again; the next start deletes the latter and logs its ids and kind.
 - The notice that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
 - A harness that is signed in but fails to start counts as ready. A kept notice it surely never got, such as one refused

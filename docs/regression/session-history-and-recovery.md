@@ -731,8 +731,8 @@ reconnect or restart.
   continuing", below the "Not logged in" line; its message is not sent again, as the harness has it in its history.
   - The notice tells it to check what is already done, and what may have changed something outside the computer,
     before it continues. An agent's ends with "Don't ask Sesori first."; Sesori's own doesn't.
-  - No notice goes to a session that got a new message or a Retry since, that the user stopped, whose turn had ended
-    before the refusal, or that is paused, retired or archived.
+  - No notice goes to a session that got a new message or a Retry since, that the user stopped (also when the refusal
+    arrives after the Stop), whose turn had ended before the harness stopped, or that is paused, retired or archived.
   - Refused again before a turn ends well, the session gets no second notice; the sign-in card shows instead.
   - It is kept in memory: after a bridge restart in between, only the restart notice continues a cut-off turn, and a
     refused turn without open work waits for a message. Ordinary sessions keep the error line and get no notice.

@@ -550,6 +550,32 @@ void main() {
       expect(wire.whereType<SesoriSessionStatus>(), isEmpty);
     });
 
+    test("a restart continues the turns the stop cut off, not the refused one", () async {
+      await _insertRootSession(
+        database: harness.database,
+        sessionId: "ses_neighbour",
+        backendSessionId: "backend-neighbour",
+      );
+      final interruptions = SessionInterruptionDao(database: harness.database);
+      Future<bool> isRunning({required String sessionId}) async =>
+          await interruptions.readRunning(sessionId: sessionId) != null;
+      for (final backendId in ["backend-neighbour", _backendSessionId]) {
+        harness.plugin.emitEvent(
+          BridgeSseSessionStatus(sessionID: backendId, status: const PluginSessionStatus.busy()),
+        );
+      }
+      for (final sessionId in ["ses_neighbour", _sessionId]) {
+        await _waitFor(() => isRunning(sessionId: sessionId), reason: "the turn of $sessionId to run");
+      }
+      harness.plugin
+        ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId, failsHarness: true))
+        ..emitError(stoppingRefusal);
+      await waitUntilStopped();
+
+      expect(await isRunning(sessionId: _sessionId), isFalse);
+      expect(await isRunning(sessionId: "ses_neighbour"), isTrue);
+    });
+
     test("still ends another chat's turn whose end was waiting", () async {
       await _insertRootSession(
         database: harness.database,

@@ -64,8 +64,8 @@ class UnreachableAgentService({
   /// Tells Sesori that the turn of [sessionId] failed because its harness is
   /// not signed in, unless it was told already or the agent is paused or
   /// retired. [turnEnded] says whether that turn is known to be over, as when
-  /// a check confirmed the failure later. [continuesByItself] says whether it gets a notice to go on once
-  /// the harness is signed in. Never throws.
+  /// a check confirmed the failure later. [continuesByItself] says whether it
+  /// gets a notice to go on once the harness is signed in. Never throws.
   Future<void> tellSignInFailed({
     required String sessionId,
     required bool turnEnded,

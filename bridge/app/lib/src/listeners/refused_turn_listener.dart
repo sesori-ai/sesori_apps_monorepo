@@ -27,7 +27,7 @@ class RefusedTurnListener({
   void start() {
     _events.events
         .listen(
-          (sourced) => _observe(pluginId: sourced.pluginId, event: sourced.event),
+          (sourced) => _observe(pluginId: sourced.pluginId, generation: sourced.generation, event: sourced.event),
           // Source errors are surfaced by the dispatcher's own consumers.
           onError: (Object _) {},
         )
@@ -64,7 +64,7 @@ class RefusedTurnListener({
     await _events.settled(pluginId: pluginId);
     switch (signIn) {
       case _SignIn.refused:
-        _service.noteSignedOut(pluginId: pluginId);
+        _service.noteSignedOut(pluginId: pluginId, generation: plugin.generation);
       case _SignIn.works:
         _service.noteSignedIn(pluginId: pluginId);
       case _SignIn.unsettled:
@@ -72,14 +72,14 @@ class RefusedTurnListener({
     }
   }
 
-  void _observe({required String pluginId, required NormalizedBridgeEvent event}) {
+  void _observe({required String pluginId, required int? generation, required NormalizedBridgeEvent event}) {
     switch (event) {
       case NormalizedTerminalHandoff(:final payload):
-        _observe(pluginId: pluginId, event: payload);
+        _observe(pluginId: pluginId, generation: generation, event: payload);
       case NormalizedStatusEvent(:final sessionId, :final status):
         switch (status) {
           case SessionStatusBusy() || SessionStatusRetry():
-            _service.noteTurnRuns(sessionId: sessionId, pluginId: pluginId);
+            _service.noteTurnRuns(sessionId: sessionId, pluginId: pluginId, generation: generation);
           case SessionStatusIdle():
             _service.noteTurnEnded(sessionId: sessionId);
         }
