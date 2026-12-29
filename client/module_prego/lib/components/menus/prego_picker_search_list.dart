@@ -184,8 +184,6 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
       ([], null) => const SizedBox.shrink(),
       ([], final String text) => _Note(text: text),
       (final List<PregoPickerSearchRow> rows, _) => MoreBelowFade(
-        // The surface of the popover, and of the desktop's command palette.
-        color: pointer ? prego.colors.bgSurface3 : prego.colors.bgSecondary,
         child: ListView.builder(
           controller: _scrollController,
           // Still lazy: the popover's height cap bounds the list.

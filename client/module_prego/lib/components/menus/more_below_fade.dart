@@ -2,12 +2,12 @@ import "package:material_ui/material_ui.dart";
 
 import "../../motion/prego_desktop_scroll_behavior.dart";
 
-/// Fades the bottom edge of a scrolling [child] into [color], the opaque
-/// surface under it, while more follows below; at the end nothing is covered.
+/// Fades the bottom edge of a scrolling [child] into the opaque [Material] it
+/// lies on while more follows below; at the end nothing is covered.
 /// Put it directly around the scroll view, so it leaves with it. The fade is
 /// decorative: taps and scrolls pass through, and a desktop scrollbar's track
 /// stays clear.
-class const MoreBelowFade({super.key, required final Color color, required final Widget child}) extends StatefulWidget {
+class const MoreBelowFade({super.key, required final Widget child}) extends StatefulWidget {
   static const double height = 56;
 
   @override
@@ -29,6 +29,8 @@ class _MoreBelowFadeState() extends State<MoreBelowFade> {
 
   @override
   Widget build(BuildContext context) {
+    // The popover or palette around it paints this colour, so the two match.
+    final color = Material.of(context).color ?? Colors.transparent;
     final track = PregoDesktopScrollBehavior.trackInsetOf(context: context);
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) => _onMetrics(metrics: notification.metrics, depth: notification.depth),
@@ -52,7 +54,7 @@ class _MoreBelowFadeState() extends State<MoreBelowFade> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [widget.color.withValues(alpha: 0), widget.color],
+                        colors: [color.withValues(alpha: 0), color],
                       ),
                     ),
                   ),

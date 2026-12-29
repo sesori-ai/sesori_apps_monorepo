@@ -159,7 +159,6 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
     // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route CueModalTransition pushed
     void close() => Navigator.of(context).pop();
 
-    final surface = pointer ? prego.colors.bgSurface3 : prego.colors.bgSecondary;
     final panel = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -180,7 +179,7 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
         ],
       ),
       child: Material(
-        color: surface,
+        color: pointer ? prego.colors.bgSurface3 : prego.colors.bgSecondary,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
@@ -196,7 +195,6 @@ class _AnchoredFlatPanelState() extends State<AnchoredFlatPanel> {
         child: widget.contentScrolls
             ? widget.childBuilder(context, close)
             : MoreBelowFade(
-                color: surface,
                 child: PregoSingleChildScrollView(
                   controller: null,
                   reverse: widget.reverseScroll,

@@ -9,6 +9,8 @@ void main() {
 
   setUp(() => picked = []);
 
+  const surface = Color(0xFF123456);
+
   Future<void> pumpList({
     required WidgetTester tester,
     required PregoInteractionMode mode,
@@ -24,6 +26,7 @@ void main() {
         child: MaterialApp(
           theme: buildPregoThemeData(brightness: Brightness.light),
           home: Scaffold(
+            backgroundColor: surface,
             body: PregoPickerSearchList(
               searchHint: "Search",
               onQueryChanged: (_) {},
@@ -104,6 +107,17 @@ void main() {
       names: [for (var i = 0; i < 40; i++) "option $i"],
     );
     final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+    // It ends in the colour of whatever surface the list lies on.
+    final gradient = find.descendant(
+      of: fade,
+      matching: find.byWidgetPredicate(
+        (widget) => switch (widget) {
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(:final colors))) => colors.last == surface,
+          _ => false,
+        },
+      ),
+    );
+    expect(gradient, findsOneWidget);
 
     for (var i = 1; i < 40; i++) {
       await press(tester: tester, key: LogicalKeyboardKey.arrowDown);
