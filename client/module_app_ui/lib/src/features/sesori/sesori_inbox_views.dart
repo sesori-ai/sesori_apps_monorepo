@@ -13,6 +13,9 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
+import "../../widgets/voice_field_input.dart";
+import "../../widgets/voice_fields.dart";
+import "../../widgets/voice_text_field.dart";
 import "../issue_report/issue_report_editor_view.dart";
 import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
@@ -1242,6 +1245,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _note;
   late final AppLifecycleListener _lifecycle;
+  VoiceFields? _voiceFields;
+
+  VoiceFieldId get _voiceField => (surface: widget.todo.id, kind: VoiceFieldKind.note, id: widget.todo.id);
 
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
@@ -1258,6 +1264,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _voiceFields = VoiceFieldsScope.maybeOf(context)?..open(surface: widget.todo.id, receiver: _addWords);
     // Depends on the ticker mode, so a To-do left open in a hidden tab is read
     // once the tab shows again.
     _isShown = TickerMode.valuesOf(context).enabled;
@@ -1281,6 +1288,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 
   @override
   void dispose() {
+    _voiceFields?.close(surface: widget.todo.id, receiver: _addWords);
     _lifecycle.dispose();
     _note.dispose();
     super.dispose();
@@ -1293,6 +1301,37 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     final unsent = inbox.todoNote(todoId: widget.todo.id) ?? "";
     if (_note.text != unsent) _note.text = unsent;
   }
+
+  static bool _takesNote({required InboxCubit inbox, required String todoId}) => switch (inbox.state) {
+    final InboxLoaded loaded => loaded.todoById(id: todoId)?.state is SesoriInboxTodoOpen,
+    InboxLoading() || InboxLoadFailed() => true,
+  };
+
+  /// Puts [words] spoken for the note in at its cursor.
+  bool _addWords({required VoiceFieldId field, required String words}) {
+    final inbox = context.read<InboxCubit>();
+    if (!_takesNote(inbox: inbox, todoId: widget.todo.id)) return false;
+    _note.value = insertSpokenWords(value: _note.value, words: words, maxLength: null);
+    // Text set from here never reaches the field's own onChanged.
+    inbox.setTodoNote(todoId: widget.todo.id, note: _note.text);
+    return true;
+  }
+
+  /// Takes words that arrive once the To-do's screen has closed: they go to the
+  /// end of its unsent note, for when it opens again.
+  static VoiceWordsReceiver _keepWords({required InboxCubit inbox, required String todoId}) =>
+      ({required field, required words}) {
+        if (!_takesNote(inbox: inbox, todoId: todoId)) return false;
+        inbox.setTodoNote(
+          todoId: todoId,
+          note: insertSpokenWords(
+            value: TextEditingValue(text: inbox.todoNote(todoId: todoId) ?? ""),
+            words: words,
+            maxLength: null,
+          ).text,
+        );
+        return true;
+      };
 
   @override
   Widget build(BuildContext context) => BlocListener<InboxCubit, InboxState>(
@@ -1539,6 +1578,12 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   key: const Key("sesori-todo-note"),
                   controller: _note,
                   onChanged: (note) => context.read<InboxCubit>().setTodoNote(todoId: todo.id, note: note),
+                  overlay: voiceInputFieldOverlay(
+                    context: context,
+                    field: _voiceField,
+                    enabled: sending == null,
+                    whenClosed: _keepWords(inbox: context.read<InboxCubit>(), todoId: todo.id),
+                  ),
                   label: loc.sesoriTodoNoteLabel,
                   hintText: loc.sesoriTodoNoteHint,
                   enabled: sending == null,
@@ -1662,8 +1707,12 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (connected) _closeRoute(route: route);
   }
 
-  /// The note to send, or null when it is too long: the field says why.
-  String? _checkedNote() => (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
+  /// The note to send, or null while the user still speaks it or when it is
+  /// too long, which each say so.
+  String? _checkedNote() {
+    if (_voiceFields?.holdsBack(context: context, surface: widget.todo.id) ?? false) return null;
+    return (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
+  }
 
   /// Closes this To-do, then opens its sender's chat over what it showed in.
   void _openChat({required BuildContext context, required SesoriInboxAgentTag? agent}) {
