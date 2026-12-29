@@ -189,7 +189,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   sheet says how many answers stay unsent, and that typed secrets are not kept. The answers stay as a draft on the device
   and are there when the page returns; a secret is in neither the draft nor the request.
 - An unsent Refine message or Reject note is still there after the sheet or the page closes and opens again, until it is
-  sent, the page settles or the app quits.
+  sent, the page settles while it is open, the page opens as settled or the app quits. A list that loads never drops it,
+  so an unopened page answered elsewhere and given back still shows it.
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any
   other submit as "skipped by the user": to be asked again only when they can't go on without it. Once the page is
@@ -255,8 +256,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   Refine; see `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
   clears the note, and shows the request and "With Sesori · Refining" without its actions; a failed Refine keeps the note.
-- An unsent note is still there after the detail closes and opens again, until it is sent, the To-do closes or the app
-  quits.
+- An unsent note is still there after the detail closes and opens again, until it is sent, the To-do closes while its
+  detail is open, the detail opens on a closed To-do or the app quits. A list that loads never drops it.
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed
   first stays open on how it closed with "This To-do is already closed.", for Done, Reject and Refine alike.
 - An open detail follows the list: it turns read-only when the To-do settles, says "This To-do is no longer in this

@@ -1808,13 +1808,14 @@ void main() {
     addTearDown(states.close);
     whenListen(cubit, states.stream, initialState: loaded());
     await pumpDetail(tester, todo: _dns);
+    verify(() => cubit.dropClosedTodoNote(todoId: "dns")).called(1);
     await tester.enterText(note, "Added it");
     states.add(loaded(open: [_dns.copyWith(updatedAt: 7)]));
     await tester.pumpAndSettle();
     expect(find.text("Added it"), findsOneWidget);
 
     // Done on another device, then given back by Sesori.
-    notes.remove("dns");
+    when(() => cubit.dropClosedTodoNote(todoId: "dns")).thenAnswer((_) => notes.remove("dns"));
     states.add(
       loaded(
         open: const [],

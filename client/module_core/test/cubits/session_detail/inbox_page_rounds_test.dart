@@ -287,6 +287,7 @@ void main() {
       Future<void> send({
         required Future<void> Function(PendingPageCubit cubit) action,
         required void Function(PendingPageCubit cubit) thenWrite,
+        required PageSubmitResult result,
       }) async {
         final answer = Completer<ApiResponse<PageSubmitResult>>();
         when(
@@ -303,21 +304,30 @@ void main() {
         final sending = action(first);
         await first.close();
         thenWrite(await opened());
-        answer.complete(ApiResponse.success(const PageSubmitResult.accepted()));
+        answer.complete(ApiResponse.success(result));
         await sending;
       }
 
       await send(
         action: (cubit) => cubit.refine(note: "Shorter"),
         thenWrite: (cubit) => cubit.setRefineNote(note: "And in English"),
+        result: const PageSubmitResult.accepted(),
       );
       expect(drafts.refineNote(requestId: "page"), "And in English");
 
       await send(
         action: (cubit) => cubit.sendAnswers(),
         thenWrite: (cubit) => cubit.setText(questionId: "why", text: "Snow"),
+        result: const PageSubmitResult.accepted(),
       );
       expect(drafts.get(requestId: "page")?.answers["why"]?.value, const PageTextAnswer(text: "Snow"));
+
+      await send(
+        action: (cubit) => cubit.refine(note: "Shorter"),
+        thenWrite: (cubit) => cubit.setRefineNote(note: "In French"),
+        result: const PageSubmitResult.alreadySettled(),
+      );
+      expect(drafts.refineNote(requestId: "page"), "In French");
     });
 
     test("a send that finds the page settled drops what was unsent, also after the page closed", () async {

@@ -99,7 +99,6 @@ class const DesktopSesoriScreen({
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
           noteDrafts: getIt<TodoNoteDraftRepository>(),
-          pageDrafts: getIt<PageDraftRepository>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
           failureReporter: getIt<FailureReporter>(),
         ),

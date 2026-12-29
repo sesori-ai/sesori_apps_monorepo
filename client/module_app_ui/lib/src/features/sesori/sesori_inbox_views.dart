@@ -1250,7 +1250,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void initState() {
     super.initState();
-    _note = TextEditingController(text: context.read<InboxCubit>().todoNote(todoId: widget.todo.id));
+    final inbox = context.read<InboxCubit>()..dropClosedTodoNote(todoId: widget.todo.id);
+    _note = TextEditingController(text: inbox.todoNote(todoId: widget.todo.id));
     _lifecycle = AppLifecycleListener(onResume: _markRead);
   }
 
@@ -1288,6 +1289,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   /// The field shows the unsent note, which goes once it is sent or the To-do
   /// closes. Typing never needs it: the unsent note follows the field.
   void _syncNote({required InboxCubit inbox}) {
+    inbox.dropClosedTodoNote(todoId: widget.todo.id);
     final unsent = inbox.todoNote(todoId: widget.todo.id) ?? "";
     if (_note.text != unsent) _note.text = unsent;
   }

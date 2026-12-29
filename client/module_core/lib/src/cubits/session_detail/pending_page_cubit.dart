@@ -199,21 +199,38 @@ class PendingPageCubit({
     if (current is! PageEditing) return;
     emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: action));
     final pageId = _source.pageId;
-    final (sentDraft, sentRefineNote) = (_drafts.get(requestId: pageId), _drafts.refineNote(requestId: pageId));
+    final sentDraft = _drafts.get(requestId: pageId);
+    final sentRefineNote = _drafts.refineNote(requestId: pageId);
+    final sentRejectNote = _drafts.rejectNote(requestId: pageId);
+    // Only what is still as it was: the page can have come back, with the user
+    // writing on it, before the answer arrives.
+    void dropDraft() {
+      if (identical(_drafts.get(requestId: pageId), sentDraft)) _drafts.removeDraft(requestId: pageId);
+    }
+
+    void dropRefineNote() {
+      if (_drafts.refineNote(requestId: pageId) == sentRefineNote) _drafts.removeRefineNote(requestId: pageId);
+    }
+
+    void dropAll() {
+      dropDraft();
+      dropRefineNote();
+      if (_drafts.rejectNote(requestId: pageId) == sentRejectNote) _drafts.removeRejectNote(requestId: pageId);
+    }
+
     try {
       final result = await request(current);
       // What was sent is no draft anymore, even if the page was closed since.
-      // A page sent back returns, so what did not go with it stays for that,
-      // also what the user wrote on the reopened page before the answer came.
-      if (result is PageSubmitAlreadySettled) _drafts.remove(requestId: pageId);
+      // A page sent back returns, so what did not go with it stays for that.
+      if (result is PageSubmitAlreadySettled) dropAll();
       if (result is PageSubmitAccepted) {
         switch (action) {
           case PageAction.refine:
-            if (_drafts.refineNote(requestId: pageId) == sentRefineNote) _drafts.removeRefineNote(requestId: pageId);
+            dropRefineNote();
           case PageAction.sendAnswers:
-            if (identical(_drafts.get(requestId: pageId), sentDraft)) _drafts.removeDraft(requestId: pageId);
+            dropDraft();
           case PageAction.submit || PageAction.reject:
-            _drafts.remove(requestId: pageId);
+            dropAll();
         }
       }
       if (isClosed) return;

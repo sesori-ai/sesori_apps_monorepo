@@ -45,6 +45,8 @@ class PageDraftRepository() {
 
   void saveRejectNote({required String requestId, required String note}) => _rejectNotes[requestId] = note;
 
+  void removeRejectNote({required String requestId}) => _rejectNotes.remove(requestId);
+
   /// Moves on to version [page] of the page [requestId], whose draft keeps
   /// only what still fits it, and returns the questions to mark: those new or
   /// changed since the version shown here before it. None when this is the
