@@ -79,6 +79,13 @@ class KeptNoticeService({
     }
   }
 
+  /// Whether a notice for [sessionId] waits or is on its way, so that one is
+  /// what its agent goes on with.
+  Future<bool> hasAny({required String sessionId}) async {
+    await _leftoversRemoved;
+    return await _kept.hasAny(sessionId: sessionId);
+  }
+
   /// Forgets what waits for [sessionId], whose agent is retired.
   Future<void> removeOfSession({required String sessionId}) => _kept.removeOfSession(sessionId: sessionId);
 

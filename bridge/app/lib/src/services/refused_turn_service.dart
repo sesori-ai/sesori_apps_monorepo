@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "kept_notice_service.dart";
 import "session_event_dispatcher.dart";
 import "session_notice_service.dart";
 import "unreachable_agent_service.dart";
@@ -13,7 +14,7 @@ import "unreachable_agent_service.dart";
 /// once their harness is signed in: the refused turn itself, and a turn of the
 /// same harness that ended because the refusal stopped it. Each gets one
 /// notice rather than its message again, which the harness already has in its
-/// history. Sesori is told about a refused agent only once a check confirms
+/// history, and none when an answer already waits for it. Sesori is told about a refused agent only once a check confirms
 /// the refusal.
 ///
 /// Kept in memory only: after a bridge restart the restart notice alone
@@ -21,6 +22,7 @@ import "unreachable_agent_service.dart";
 class RefusedTurnService({
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
+  required final KeptNoticeService _keptNotices,
   required final UnreachableAgentService _unreachable,
   required final SessionEventDispatcher _events,
 }) {
@@ -142,6 +144,10 @@ class RefusedTurnService({
         sessionId: sessionId,
         timing: SessionNoticeTiming.afterTurn,
         build: () async {
+          // An answer given meanwhile starts the turn itself. Asked before the
+          // events settle: one no longer kept by now was sent, and its turn
+          // is among them.
+          if (await _keptNotices.hasAny(sessionId: sessionId)) return null;
           // A message or duty that came first may have started a turn that
           // is still on its way here.
           await _events.settled(pluginId: turn.pluginId);

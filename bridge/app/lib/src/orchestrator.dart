@@ -1942,6 +1942,7 @@ class Orchestrator({
         service: RefusedTurnService(
           agents: _sesoriAgents,
           notices: sessionNoticeService,
+          keptNotices: keptNoticeService,
           unreachable: unreachableAgentService,
           events: sessionEventDispatcher,
         ),

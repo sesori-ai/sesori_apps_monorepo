@@ -1,13 +1,18 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/refused_turn_listener.dart";
+import "package:sesori_bridge/src/repositories/kept_notice_repository.dart";
+import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/refused_turn_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -16,13 +21,17 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show SessionStatus;
 import "package:test/test.dart";
 
+import "../helpers/scripted_session_notices.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/test_database.dart";
+import "../helpers/test_helpers.dart";
 
 void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
   late String profileId;
+  late ScriptedSessionNotices answers;
+  late KeptNoticeService keptNotices;
   late _Rig rig;
 
   Future<SesoriAgent> addMember({required String sessionId, required SesoriAgentRole role}) async {
@@ -71,7 +80,16 @@ void main() {
     )).id;
     await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
     await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
-    rig = _Rig(agents: agents);
+    answers = ScriptedSessionNotices();
+    keptNotices = KeptNoticeService(
+      notices: answers,
+      kept: KeptNoticeRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: const Clock(),
+        failureReporter: FakeFailureReporter(),
+      ),
+    );
+    rig = _Rig(agents: agents, keptNotices: keptNotices);
     addTearDown(rig.dispose);
   });
 
@@ -202,6 +220,46 @@ void main() {
     expect(rig.notices.sent, isEmpty);
   });
 
+  Future<void> answerPage({required String sessionId}) => keptNotices.deliver(
+    sessionId: sessionId,
+    timing: SessionNoticeTiming.derived,
+    kind: KeptNoticeKind.page,
+    notice: const SessionNotice(summary: "answer", guidance: "answer", reference: null, detail: null),
+    secretId: null,
+  );
+
+  test("an answer given while signed out goes on with the turn alone", () async {
+    await rig.refusedTurn(sessionId: "seo");
+    await rig.refusedTurn(sessionId: "sesori");
+    await rig.plugin(state: _Login.signedOut);
+    answers.mode = ScriptedNoticeMode.drop;
+    await answerPage(sessionId: "seo");
+    await pumpEventQueue();
+    expect(answers.sent, isEmpty);
+
+    // The stored answer goes out only after the check found the login fine.
+    await rig.plugin(state: _Login.fine);
+    answers.mode = ScriptedNoticeMode.send;
+    await keptNotices.resumePending();
+    await pumpEventQueue();
+
+    expect([for (final sent in answers.sent) sent.sessionId], ["seo"]);
+    expect(await keptNotices.hasAny(sessionId: "seo"), isFalse);
+    // The other agent has no answer waiting, so it is continued.
+    expect([for (final sent in rig.notices.sent) sent.sessionId], ["sesori"]);
+  });
+
+  test("an answer already on its way goes on with the turn alone", () async {
+    await rig.refusedTurn(sessionId: "seo");
+    answers.mode = ScriptedNoticeMode.crashAfterSend;
+    await answerPage(sessionId: "seo");
+    await pumpEventQueue();
+    await rig.plugin(state: _Login.fine);
+
+    expect(answers.sent, hasLength(1));
+    expect(rig.notices.sent, isEmpty);
+  });
+
   test("a turn the user stopped stays stopped", () async {
     await rig.status(sessionId: "sesori", status: const SessionStatus.busy(since: null));
     await rig.stop(sessionId: "sesori");
@@ -246,7 +304,7 @@ void main() {
     await rig.plugin(state: _Login.signedOut);
     await rig.dispose();
 
-    final next = _Rig(agents: agents);
+    final next = _Rig(agents: agents, keptNotices: keptNotices);
     addTearDown(next.dispose);
     await next.plugin(state: _Login.signedOut);
     await next.plugin(state: _Login.fine);
@@ -268,7 +326,7 @@ enum _Login() {
   signedOut,
 }
 
-class _Rig({required final SesoriAgentRepository _agents}) {
+class _Rig({required final SesoriAgentRepository _agents, required final KeptNoticeService _keptNotices}) {
   final _Events events = _Events();
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
   final _Plugins _plugins = _Plugins();
@@ -279,7 +337,13 @@ class _Rig({required final SesoriAgentRepository _agents}) {
     events: events,
     stoppedSessionIds: _stops.stream,
     plugins: _plugins,
-    service: RefusedTurnService(agents: _agents, notices: notices, unreachable: unreachable, events: events),
+    service: RefusedTurnService(
+      agents: _agents,
+      notices: notices,
+      keptNotices: _keptNotices,
+      unreachable: unreachable,
+      events: events,
+    ),
   );
 
   this {
