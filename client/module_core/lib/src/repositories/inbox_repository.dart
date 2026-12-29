@@ -146,6 +146,17 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: RejectInboxPageRequest(pageId: pageId, note: note),
   );
 
+  /// Sends page [pageId], as of [revision], back to Sesori without ending it:
+  /// to refine with a [note] and no [answers], or with some of its answers.
+  Future<ApiResponse<PageSubmitResult>> returnPage({
+    required String pageId,
+    required int revision,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) => _api.returnPage(
+    request: ReturnInboxPageRequest(pageId: pageId, revision: revision, answers: answers, note: note),
+  );
+
   Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>
       _api.settleTodo(
         request: SettleTodoRequest(todoId: todoId, outcome: outcome),

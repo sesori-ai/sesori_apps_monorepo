@@ -4738,6 +4738,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageChanged => 'This page was updated. Your answers are kept; check them.';
 
   @override
+  String get questionPageSubmitSkipRest => 'Submit and skip the rest';
+
+  @override
+  String questionPageSendAnswers(int count, int total) {
+    return 'Send $count of $total answers';
+  }
+
+  @override
+  String get questionPageNothingAnswered => 'Answer a question first, or use Refine to write to Sesori.';
+
+  @override
+  String get questionPageRefineTitle => 'Refine this page';
+
+  @override
+  String get questionPageRefineLabel => 'What should Sesori know or change?';
+
+  @override
+  String questionPageRefineHelper(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sesori changes the page and gives it back. Your $count answers stay as they are and aren\'t sent yet.',
+      one: 'Sesori changes the page and gives it back. Your answer stays as it is and isn\'t sent yet.',
+      zero: 'Sesori changes the page and gives it back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get questionPageRefineSecrets => 'Secrets you typed aren\'t kept. Enter them again when the page is back.';
+
+  @override
+  String get questionPageRefineNeedsNote => 'Write what Sesori should know or change';
+
+  @override
+  String get questionPageRefineFailed => 'Couldn\'t send your message. Try again.';
+
+  @override
+  String get questionPageRefineFailedChanged =>
+      'Couldn\'t send your message, and the page was updated. Check it first.';
+
+  @override
+  String get questionPageAlreadyWithSesori => 'Sesori is already working on this page. Nothing was sent.';
+
+  @override
+  String get questionPageDecisionOnly => 'This page only takes a decision. Pick one and submit.';
+
+  @override
   String get questionPageChangedMarked => 'This page was updated. Check the questions marked Updated.';
 
   @override

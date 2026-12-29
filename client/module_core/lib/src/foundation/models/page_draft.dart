@@ -25,6 +25,12 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
         question,
   ];
 
+  /// How many questions of [page] this app can answer.
+  static int answerableIn({required PendingPage page}) => page.sections
+      .expand((section) => section.questions)
+      .where((question) => isAnswerable(kind: question.kind))
+      .length;
+
   /// Whether this app can answer a question of [kind].
   static bool isAnswerable({required PageQuestionKind kind}) => switch (kind) {
     PageQuestionKindUnknown() || PageSecretInput(form: PageSecretForm.unknown) => false,

@@ -90,6 +90,24 @@ void main() {
     () => repository.findPage(profileId: "main", pageId: "page"),
   ).thenAnswer((_) async => ApiResponse.success((page: entry, tracksRead: tracksRead)));
 
+  void returnAnswers(ApiResponse<PageSubmitResult> result) => when(
+    () => repository.returnPage(
+      pageId: any(named: "pageId"),
+      revision: any(named: "revision"),
+      answers: any(named: "answers"),
+      note: any(named: "note"),
+    ),
+  ).thenAnswer((_) async => result);
+
+  void sentNothing() => verifyNever(
+    () => repository.returnPage(
+      pageId: any(named: "pageId"),
+      revision: any(named: "revision"),
+      answers: any(named: "answers"),
+      note: any(named: "note"),
+    ),
+  );
+
   /// Sesori or another surface changed something in the inbox.
   void inboxChanged({String profileId = "main"}) =>
       counts.add(InboxCounts(profileId: profileId, questions: 1, todos: 0, unread: 1));
@@ -140,6 +158,129 @@ void main() {
     return cubit;
   }
 
+  group("sending the page back", () {
+    test("refine sends only the message and keeps the answers for the page's return", () async {
+      inboxHas(_entry(questions: [whenIsIt, why], revision: 3));
+      returnAnswers(ApiResponse.success(const PageSubmitResult.accepted()));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a");
+      final sending = cubit.refine(note: "Shorter, please");
+      expect(cubit.state, isA<PageSubmitting>().having((s) => s.action, "action", PageAction.refine));
+      // A second tap while it sends does nothing.
+      await cubit.refine(note: "Shorter, please");
+      await sending;
+
+      verify(
+        () => repository.returnPage(pageId: "page", revision: 3, answers: [], note: "Shorter, please"),
+      ).called(1);
+      expect(cubit.state, isA<PageSettledHere>());
+      expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
+    });
+
+    test("sending part sends the answers given, with the note, and drops them here", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      returnAnswers(ApiResponse.success(const PageSubmitResult.accepted()));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setNote(note: "More tomorrow");
+      await cubit.sendAnswers();
+
+      verify(
+        () => repository.returnPage(pageId: "page", revision: 0, answers: [_pickA], note: "More tomorrow"),
+      ).called(1);
+      expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.sendAnswers));
+      expect(drafts.get(requestId: "page"), isNull);
+    });
+
+    test("with nothing answered it sends nothing and names the first question", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      final cubit = await opened()
+        ..setNote(note: "Only a note");
+      await cubit.sendAnswers();
+      sentNothing();
+      final feedback = (cubit.state as PageEditing).feedback;
+      expect(
+        feedback,
+        isA<PageFeedbackNothingAnswered>().having((f) => f.firstQuestionId, "first", "when"),
+      );
+    });
+
+    test("a failed send keeps every answer, typed secrets included", () async {
+      inboxHas(
+        _entry(
+          questions: [
+            whenIsIt,
+            _open(
+              id: "key",
+              kind: const PageSecretInput(
+                form: PageSecretForm.key,
+                retention: PageSecretRetention.ephemeral,
+                name: null,
+                note: null,
+              ),
+            ),
+          ],
+        ),
+      );
+      returnAnswers(ApiResponse.error(ApiError.generic()));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setSecretKey(questionId: "key", key: "sk-fixture");
+      await cubit.sendAnswers();
+      final state = cubit.state as PageEditing;
+      expect(state.feedback, isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.sendAnswers));
+      expect(state.draft.answers.keys, ["when", "key"]);
+      // The secret never reaches what is kept while the page is closed.
+      expect(drafts.get(requestId: "page")?.answers.keys, ["when"]);
+    });
+
+    test("a page only taking a decision, or already back with Sesori, says so and keeps the answers", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      returnAnswers(ApiResponse.success(const PageSubmitResult.decisionOnly()));
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a");
+      await cubit.sendAnswers();
+      expect((cubit.state as PageEditing).feedback, isA<PageFeedbackDecisionOnly>());
+
+      returnAnswers(ApiResponse.success(const PageSubmitResult.withSesori()));
+      await cubit.sendAnswers();
+      final state = cubit.state as PageEditing;
+      expect(state.feedback, isA<PageFeedbackWithSesori>());
+      expect(state.draft.answers, {"when": _pickA});
+
+      // Once the inbox shows it there, the page reads as with Sesori.
+      inboxHas(_entry(questions: [whenIsIt], handedOverAt: 5, refineNote: "From the phone"));
+      await cubit.refine(note: "From here");
+      final refused = isA<PageWithSesori>().having((r) => r.sendRefused, "sendRefused", isTrue);
+      expect((cubit.state as PageReadOnly).reason, refused);
+      // It still says so after the next look at the page.
+      inboxChanged();
+      await pumpEventQueue();
+      expect((cubit.state as PageReadOnly).reason, refused);
+    });
+
+    test("closing the page while answers are on their way leaves none of them behind", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      final answer = Completer<ApiResponse<PageSubmitResult>>();
+      when(
+        () => repository.returnPage(
+          pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
+          answers: any(named: "answers"),
+          note: any(named: "note"),
+        ),
+      ).thenAnswer((_) => answer.future);
+      final cubit = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setNote(note: "More tomorrow");
+      final sending = cubit.sendAnswers();
+      await cubit.close();
+      answer.complete(ApiResponse.success(const PageSubmitResult.accepted()));
+      await sending;
+      expect(drafts.get(requestId: "page"), isNull);
+    });
+  });
+
   group("a page back from Sesori", () {
     test("says what changed, marks the new questions and drops only the picks that no longer fit", () async {
       inboxHas(
@@ -152,12 +293,14 @@ void main() {
           ],
         ),
       );
+      returnAnswers(ApiResponse.success(const PageSubmitResult.accepted()));
       final first = await opened()
         ..setChoice(questionId: "when", optionId: "a")
         ..setChoice(questionId: "where", optionId: "b")
         ..setQuestionNote(questionId: "where", note: "Near the hall")
         ..setText(questionId: "why", text: "Typed")
         ..setText(questionId: "gone", text: "Dropped with its question");
+      await first.refine(note: "Rework it");
       await first.close();
 
       inboxHas(
@@ -238,6 +381,21 @@ void main() {
       );
       await pumpEventQueue();
       expect((cubit.state as PageEditing).page.sections.first.questions, [whenIsIt, where]);
+    });
+
+    test("can say again that it changed, once an edit cleared that", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      final cubit = await opened();
+      inboxHas(_entry(questions: [whenIsIt, where], revision: 1));
+      inboxChanged();
+      await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);
+      cubit.setChoice(questionId: "when", optionId: "a");
+      expect((cubit.state as PageEditing).feedback, isA<PageFeedbackNone>());
+
+      cubit.showPageChanged();
+      final state = cubit.state as PageEditing;
+      expect(state.feedback, isA<PageFeedbackChanged>());
+      expect(state.draft.answers, {"when": _pickA});
     });
 
     test("a change that arrives while the page still loads is not lost", () async {
