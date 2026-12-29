@@ -513,8 +513,33 @@ own, because there a session given one breaks the profile's own servers
   retries) and Muse Code (`auth_required`) say so explicitly; other harnesses' failed turns tell nothing. Known limits:
   when the refused sign-in also stops the harness Sesori itself runs on, the notice is dropped; on Muse Code, a second
   failure right after exactly one good turn is not told.
-- The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
-  duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
+- When an agent's allowance is used up, or its last turn failed another way, its orchestrator gets one notice: which
+  agent, on which login, until when ("20:20" today, "Sat 02:00" on another day, the date too from a week on) and what
+  goes on by itself. One more says "<agent> works again" after a turn that ended well.
+  - A failure is judged one minute after its last error or the turn's end: an agent that works again by then, or whose
+    harness still retries, is not told about. Neither is a turn the user stopped, a missing sign-in (above), a paused or
+    retired agent, or an outage that is over before Sesori could hear of it.
+  - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
+    no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
+  - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
+    no longer show it, and no "works again" follows for the old login.
+  - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told
+    reset or on another login, or a used-up allowance after a plain failure, is a new outage. A notice that was dropped
+    or not sent before a restart goes out with the startup pass (below) or after the next failed turn. A restart
+    within that minute loses a plain failure. A turn that ends while Sesori's harness holds the notice is told after it.
+  - Agents of one harness and login, out until the same time and known when the notice goes out, share it. Agents that
+    work again share theirs too.
+  - Only Claude Code, Pi and Codex say that an allowance is used up, Codex without the reset time; a failed turn on any
+    other harness is told as failed. Logs name no account, message or error text.
+  - `list_agents` shows each agent's login and its outage. `message_agent` to an agent out of usage still sends the
+    message at once and says that it waits in the conversation, and whether another message is needed after the reset.
+    Both go by the reset time once it passed.
+  - When Sesori itself is out of usage, the user's phone gets one push, "Sesori: out of usage until 20:20", per outage,
+    with no To-do. An agent's outage never goes to the phone. A push that failed to send is tried after the next failed
+    turn.
+- The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions, adopted
+  duties and untold outages of agents. It runs again each time a harness becomes ready after the start: signed in,
+  installed, updated or turned on.
   So what a harness that could not start refused goes out by itself, once, also when the harness changes state several
   times. An idle stop and a restart leave a harness ready and trigger nothing. A sign-in done outside Sesori counts
   only once the harness's setup is checked again (Check setup, a restart from Sesori, or the next bridge start).

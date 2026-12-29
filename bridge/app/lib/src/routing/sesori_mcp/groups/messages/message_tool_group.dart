@@ -9,6 +9,7 @@ import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
+import "../../../../services/agent_outage_service.dart";
 import "../../../../services/sesori_message_service.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
@@ -17,7 +18,10 @@ import "message_tool.dart";
 import "undelivered_messages_formatter.dart";
 
 /// Messages between a profile's orchestrator and its agents.
-class MessageToolGroup({required final SesoriMessageService _messages}) implements SesoriToolGroup {
+class MessageToolGroup({
+  required final SesoriMessageService _messages,
+  required final AgentOutageService _outages,
+}) implements SesoriToolGroup {
   // Keyed by Freezed's generated class, so a renamed model fails to compile.
   static final SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: {"_$MessageWorkItemArgument": "work_item."},
@@ -195,11 +199,12 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           },
           messageId: sent.messageId,
         );
-        return switch (sent.undelivered) {
-          final undelivered? =>
-            "$result ${_undelivered.format(undelivered: undelivered, recipientName: sent.agent.name)}",
-          null => result,
-        };
+        return [
+          result,
+          ?await _outages.messageWaits(agent: sent.agent),
+          if (sent.undelivered case final undelivered?)
+            _undelivered.format(undelivered: undelivered, recipientName: sent.agent.name),
+        ].join(" ");
       case MessageTool.messageSesori:
         final args = _arguments.parse(json: arguments, fromJson: MessageSesoriArguments.fromJson);
         final undelivered = await _messages.messageSesori(
