@@ -4,6 +4,7 @@ import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/menus/anchored_flat_panel.dart";
 import "package:theme_prego/components/menus/anchored_spotlight_backdrop.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 Widget _harness(
@@ -179,9 +180,12 @@ void main() {
       expect(last.hitTestable(), findsOneWidget);
       expect(first.hitTestable(), findsNothing);
       expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(last).dy));
+      final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+      expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
       await tester.drag(find.byType(PregoSingleChildScrollView), const Offset(0, 300));
       await tester.pumpAndSettle();
       expect(first.hitTestable(), findsOneWidget);
+      expect(tester.widget<AnimatedOpacity>(fade).opacity, 1);
     });
 
     test("flat-only behavior rejects the glass path", () {

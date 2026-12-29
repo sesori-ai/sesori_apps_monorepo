@@ -1,6 +1,7 @@
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -8,8 +9,21 @@ void main() {
 
   setUp(() => picked = []);
 
-  Future<void> pumpList({required WidgetTester tester, required PregoInteractionMode mode}) async {
-    tester.view.physicalSize = const Size(390, 600);
+  const surface = Color(0xFF123456);
+
+  Future<void> pumpList({
+    required WidgetTester tester,
+    required PregoInteractionMode mode,
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only two short rows
+    List<String> names = const ["first", "second"],
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only the usual window
+    Size size = const Size(390, 600),
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only the usual text size
+    double textScale = 1,
+  }) async {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -18,11 +32,12 @@ void main() {
         child: MaterialApp(
           theme: buildPregoThemeData(brightness: Brightness.light),
           home: Scaffold(
+            backgroundColor: surface,
             body: PregoPickerSearchList(
               searchHint: "Search",
               onQueryChanged: (_) {},
               rows: [
-                for (final name in ["first", "second"])
+                for (final name in names)
                   PregoPickerSearchOption(isSelected: false, onPick: () => picked.add(name), child: Text(name)),
               ],
               emptyText: null,
@@ -89,6 +104,65 @@ void main() {
     expect(highlighted(tester: tester, label: "first"), isTrue);
     await press(tester: tester, key: LogicalKeyboardKey.enter);
     expect(picked, ["second", "first"]);
+  });
+
+  testWidgets("under a pointer the option Down reaches stands clear of the fade, down to the last one", (tester) async {
+    await pumpList(
+      tester: tester,
+      mode: PregoInteractionMode.pointer,
+      names: [for (var i = 0; i < 40; i++) "option $i"],
+    );
+    final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+    // It ends in the colour of whatever surface the list lies on.
+    final gradient = find.descendant(
+      of: fade,
+      matching: find.byWidgetPredicate(
+        (widget) => switch (widget) {
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(:final colors))) => colors.last == surface,
+          _ => false,
+        },
+      ),
+    );
+    expect(gradient, findsOneWidget);
+
+    for (var i = 1; i < 40; i++) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowDown);
+      expect(highlighted(tester: tester, label: "option $i"), isTrue);
+      if (tester.widget<AnimatedOpacity>(fade).opacity == 0) continue;
+      expect(tester.getRect(find.text("option $i")).bottom, lessThanOrEqualTo(tester.getRect(fade).top));
+    }
+    expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
+    expect(find.text("option 39").hitTestable(), findsOneWidget);
+
+    await press(tester: tester, key: LogicalKeyboardKey.arrowUp);
+    expect(find.text("option 38").hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a list too short for a large row beside the fade keeps the highlight in view", (
+    tester,
+  ) async {
+    await pumpList(
+      tester: tester,
+      mode: PregoInteractionMode.pointer,
+      names: [for (var i = 0; i < 10; i++) "option $i"],
+      size: const Size(390, 200),
+      textScale: 3,
+    );
+    final list = tester.getRect(find.byType(ListView));
+    void expectShown({required int option}) {
+      final row = tester.getRect(find.text("option $option"));
+      expect(row.top, greaterThanOrEqualTo(list.top), reason: "option $option");
+      expect(row.bottom, lessThanOrEqualTo(list.bottom), reason: "option $option");
+    }
+
+    for (var i = 1; i < 10; i++) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowDown);
+      expectShown(option: i);
+    }
+    for (var i = 8; i >= 0; i--) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowUp);
+      expectShown(option: i);
+    }
   });
 
   testWidgets("rows added for the same query keep the option the user moved to; a new query starts from the top", (

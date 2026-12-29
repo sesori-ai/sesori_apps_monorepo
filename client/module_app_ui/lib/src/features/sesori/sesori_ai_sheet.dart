@@ -373,14 +373,19 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
                               ),
                               null ||
                               SesoriAiCatalogLoading() => const Center(child: PregoActivityIndicator(color: null)),
-                              SesoriAiCatalogLoaded(:final sections) => ModelPicker(
-                                key: ValueKey(pluginId),
-                                sections: sections,
-                                showsEveryModel: _everyModel,
-                                selected: state.selectedModel,
-                                onModelSelected: _pickModel,
-                                onClose: _closeFromModels,
-                                account: null,
+                              // The phone's sheet paints its colour under a see-through Material;
+                              // the list's fade takes its colour from the nearest one.
+                              SesoriAiCatalogLoaded(:final sections) => Material(
+                                color: context.prego.colors.bgSecondary,
+                                child: ModelPicker(
+                                  key: ValueKey(pluginId),
+                                  sections: sections,
+                                  showsEveryModel: _everyModel,
+                                  selected: state.selectedModel,
+                                  onModelSelected: _pickModel,
+                                  onClose: _closeFromModels,
+                                  account: null,
+                                ),
                               ),
                             },
                           ),

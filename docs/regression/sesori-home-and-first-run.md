@@ -93,7 +93,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   installed" with Install (OpenCode reads "Free models · Not installed"), or the bridge's reason (Installing, Needs an
   update, Can't run on this computer, Failed to start, Restarting, Turned off, or Not set up for an unknown or missing
   reason) with Set up. Every Set up, Sign in and Install closes the sheet or menu and opens the first setup (below) on
-  that tool, as the OpenCode card and a signed-out tool's card do. The best pick's Set up opens the choice between
+  that tool, as the OpenCode card and a signed-out tool's card do. A menu longer than its room fades out softly at its
+  bottom edge while more tools follow, and shows the last one whole at the end. The best pick's Set up opens the choice between
   Claude Code and Codex.
 - Under the choices, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
   histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your

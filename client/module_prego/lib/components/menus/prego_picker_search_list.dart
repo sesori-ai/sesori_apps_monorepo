@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -5,6 +7,7 @@ import "../../icons/tabler_icons.g.dart";
 import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
 import "../loaders/prego_activity_indicator.dart";
+import "more_below_fade.dart";
 import "prego_anchor_menu.dart";
 import "prego_popover.dart";
 
@@ -137,12 +140,12 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _highlightedKey.currentContext;
       if (row == null) return;
-      Scrollable.ensureVisible(
-        row,
-        alignmentPolicy: step > 0
-            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      );
+      final box = row.findRenderObject();
+      if (box is! RenderBox) return;
+      // With the fade's height below it, so the highlighted option never sits under the fade.
+      // A list too short for both shows the option from its top.
+      final height = math.min(box.size.height + MoreBelowFade.height, _scrollController.position.viewportDimension);
+      box.showOnScreen(rect: Rect.fromLTWH(0, 0, box.size.width, height));
     });
   }
 
@@ -184,16 +187,18 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
       ),
       ([], null) => const SizedBox.shrink(),
       ([], final String text) => _Note(text: text),
-      (final List<PregoPickerSearchRow> rows, _) => ListView.builder(
-        controller: _scrollController,
-        // Still lazy: the popover's height cap bounds the list.
-        shrinkWrap: true,
-        padding: pointer ? const EdgeInsets.all(4) : const EdgeInsets.symmetric(vertical: 6),
-        itemCount: rows.length,
-        itemBuilder: (context, index) => switch (rows[index]) {
-          PregoPickerSearchHeading(:final text) => _Heading(text: text, pointer: pointer),
-          final PregoPickerSearchOption option => optionRow(option: option, entry: index),
-        },
+      (final List<PregoPickerSearchRow> rows, _) => MoreBelowFade(
+        child: ListView.builder(
+          controller: _scrollController,
+          // Still lazy: the popover's height cap bounds the list.
+          shrinkWrap: true,
+          padding: pointer ? const EdgeInsets.all(4) : const EdgeInsets.symmetric(vertical: 6),
+          itemCount: rows.length,
+          itemBuilder: (context, index) => switch (rows[index]) {
+            PregoPickerSearchHeading(:final text) => _Heading(text: text, pointer: pointer),
+            final PregoPickerSearchOption option => optionRow(option: option, entry: index),
+          },
+        ),
       ),
     };
 
