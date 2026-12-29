@@ -83,6 +83,7 @@ class const _MobileSettingsView() extends StatelessWidget {
       sesoriSettings: SesoriSettingsSection(
         onOpenCheckIns: () => unawaited(context.pushRoute<void>(const AppRoute.settingsCheckIns())),
         onOpenSkills: () => unawaited(context.pushRoute<void>(const AppRoute.settingsSkills())),
+        onOpenMcpServers: () => unawaited(context.pushRoute<void>(const AppRoute.settingsMcpServers())),
         aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
         loadModels: getIt<SesoriAgentsService>().loadModels,
       ),

@@ -62,6 +62,9 @@ final class const _GeneralOwnPage() implements _GeneralPage;
 /// The issue report editor, over the General tab's own page.
 final class const _GeneralReportIssue() implements _GeneralPage;
 
+/// The MCP servers page, over the General tab's own page.
+final class const _GeneralMcpServersPage() implements _GeneralPage;
+
 /// Check-ins or Skills, over the General tab's own page.
 final class const _GeneralListPage({required final _GeneralList list}) implements _GeneralPage;
 
@@ -531,8 +534,8 @@ class const _SettingsTabRow({
   }
 }
 
-/// The General tab: its settings page, with the issue report editor, Check-ins
-/// or Skills pushed over it from their rows, and an agent's page over Check-ins
+/// The General tab: its settings page, with the issue report editor, MCP
+/// servers, Check-ins or Skills pushed over it from their rows, and an agent's page over Check-ins
 /// or Skills from its row there.
 class const _DesktopGeneralSettingsTab({
   required final VoidCallback onClose,
@@ -540,6 +543,7 @@ class const _DesktopGeneralSettingsTab({
   required final void Function({required _GeneralPage page}) onShowPage,
 }) extends StatelessWidget {
   static const _reportIssueKey = ValueKey("report-issue");
+  static const _mcpServersKey = ValueKey("mcp-servers");
   static const _agentKey = ValueKey("agent");
 
   void _back() => onShowPage(page: const _GeneralOwnPage());
@@ -554,7 +558,13 @@ class const _DesktopGeneralSettingsTab({
         _back();
       case _GeneralReportIssue() when key == _reportIssueKey:
         _back();
-      case _GeneralOwnPage() || _GeneralReportIssue() || _GeneralListPage() || _GeneralAgentPage():
+      case _GeneralMcpServersPage() when key == _mcpServersKey:
+        _back();
+      case _GeneralOwnPage() ||
+          _GeneralReportIssue() ||
+          _GeneralMcpServersPage() ||
+          _GeneralListPage() ||
+          _GeneralAgentPage():
         break;
     }
   }
@@ -662,6 +672,7 @@ class const _DesktopGeneralSettingsTab({
               onReportIssue: () => onShowPage(page: const _GeneralReportIssue()),
               onOpenCheckIns: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.checkIns)),
               onOpenSkills: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.skills)),
+              onOpenMcpServers: () => onShowPage(page: const _GeneralMcpServersPage()),
               aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),
               loadModels: getIt<SesoriAgentsService>().loadModels,
             ),
@@ -680,6 +691,23 @@ class const _DesktopGeneralSettingsTab({
                 child: IssueReportEditorView(
                   chrome: SettingsPageInWindowSubpage(title: context.loc.issueReportPageTitle, onBack: _back),
                   onDone: _back,
+                ),
+              ),
+            ),
+          ],
+          _GeneralMcpServersPage() => [
+            MaterialPage<void>(
+              key: _mcpServersKey,
+              child: BlocProvider(
+                create: (_) => AddedMcpServersCubit(
+                  repository: getIt<AddedMcpServersRepository>(),
+                  profileService: getIt<SesoriProfileService>(),
+                  connectionService: getIt<ConnectionService>(),
+                ),
+                child: McpServersSettingsView(
+                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsMcpServersTitle, onBack: _back),
+                  createAddCubit: ({required profileId}) =>
+                      AddMcpServerCubit(repository: getIt<AddedMcpServersRepository>(), profileId: profileId),
                 ),
               ),
             ),

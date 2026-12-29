@@ -18,6 +18,7 @@ class const DesktopGeneralSettingsScreen({
   required final VoidCallback onReportIssue,
   required final VoidCallback onOpenCheckIns,
   required final VoidCallback onOpenSkills,
+  required final VoidCallback onOpenMcpServers,
 
   /// The AI state and write queue of agent `agentId`, shared with its page.
   required final SesoriAiWrites Function({required String agentId}) aiWritesOf,
@@ -59,6 +60,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                 child: SesoriSettingsSection(
                   onOpenCheckIns: widget.onOpenCheckIns,
                   onOpenSkills: widget.onOpenSkills,
+                  onOpenMcpServers: widget.onOpenMcpServers,
                   aiWritesOf: widget.aiWritesOf,
                   loadModels: widget.loadModels,
                 ),

@@ -6546,6 +6546,187 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSkillsTitle => 'Skills';
 
   @override
+  String get settingsMcpServersTitle => 'MCP servers';
+
+  @override
+  String get settingsMcpServersOlderBridge => 'Update Sesori on your computer to use this';
+
+  @override
+  String get settingsMcpServersIntro =>
+      'Tools your agents can use in other services. Add a server once and sign in once, for all your agents.';
+
+  @override
+  String get settingsMcpServersAdd => 'Add server';
+
+  @override
+  String get settingsMcpServersSection => 'Added in Sesori';
+
+  @override
+  String get settingsMcpServersFooter =>
+      'Servers you set up in Claude Code, Codex or OpenCode itself stay there, and only that tool uses them.';
+
+  @override
+  String get settingsMcpServersLoadFailed => 'Couldn\'t load the MCP servers';
+
+  @override
+  String get settingsMcpServersAllAgents => 'All agents';
+
+  @override
+  String settingsMcpServersToolCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsMcpServersKeyRefused =>
+      'The server refused your key. To use a new one, remove the server and add it again.';
+
+  @override
+  String get settingsMcpServersSignInAsked =>
+      'The server no longer answers without a key. Remove it and add it again with one.';
+
+  @override
+  String get settingsMcpServersSignInAgain => 'Sign in again';
+
+  @override
+  String get settingsMcpServersStatusUnknown => 'Update the app to see its state';
+
+  @override
+  String settingsMcpServersActions(String server) {
+    return 'Actions for $server';
+  }
+
+  @override
+  String get settingsMcpServersRemove => 'Remove server';
+
+  @override
+  String settingsMcpServersRemoveTitle(String server) {
+    return 'Remove “$server”?';
+  }
+
+  @override
+  String get settingsMcpServersRemoveMessageKey =>
+      'Agents can\'t use it anymore, and your computer deletes its key. To add it again, you\'ll need the key.';
+
+  @override
+  String get settingsMcpServersRemoveMessage => 'Agents can\'t use it anymore.';
+
+  @override
+  String get settingsMcpServersRemoveFailed => 'Couldn\'t reach your computer. Try again.';
+
+  @override
+  String get settingsMcpServersAddTitle => 'Add an MCP server';
+
+  @override
+  String get settingsMcpServersAddress => 'Web address';
+
+  @override
+  String get settingsMcpServersName => 'Name';
+
+  @override
+  String get settingsMcpServersSignIn => 'Sign in';
+
+  @override
+  String get settingsMcpServersSignInKey => 'With a key';
+
+  @override
+  String get settingsMcpServersSignInNone => 'No sign-in';
+
+  @override
+  String get settingsMcpServersKey => 'Key';
+
+  @override
+  String get settingsMcpServersAccess => 'Who can use it';
+
+  @override
+  String get settingsMcpServersPrivacyKey =>
+      'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.';
+
+  @override
+  String get settingsMcpServersPrivacyNone => 'Agents send this server what they need for their work.';
+
+  @override
+  String get settingsMcpServersTrying => 'Trying the server. This can take up to a minute.';
+
+  @override
+  String get settingsMcpServersCancel => 'Cancel';
+
+  @override
+  String get settingsMcpServersNameMissing => 'Enter a name with at most 60 characters.';
+
+  @override
+  String get settingsMcpServersNameTaken => 'You already have a server with this name. Choose another.';
+
+  @override
+  String get settingsMcpServersAddressInvalid =>
+      'Enter the full address, starting with https://. An address with http:// only works for a server on your computer.';
+
+  @override
+  String get settingsMcpServersKeyMissing => 'Enter the key.';
+
+  @override
+  String get settingsMcpServersKeyInvalid => 'This key has characters that can\'t be sent. Copy it again.';
+
+  @override
+  String get settingsMcpServersKeyTooLong => 'This key is too long to save on your computer.';
+
+  @override
+  String get settingsMcpServersNoSecretStore =>
+      'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.';
+
+  @override
+  String settingsMcpServersKeyNotAccepted(String server) {
+    return '$server didn\'t accept this key. Nothing was added. Check it and try again.';
+  }
+
+  @override
+  String settingsMcpServersKeyNeeded(String server) {
+    return '$server asks for a key. Choose “With a key” and enter it.';
+  }
+
+  @override
+  String settingsMcpServersAccessRefused(String server) {
+    return '$server refused access. Nothing was added. It may need a key.';
+  }
+
+  @override
+  String get settingsMcpServersUnreachable => 'Your computer couldn\'t reach this address. Check it and try again.';
+
+  @override
+  String get settingsMcpServersTimedOut => 'This server took too long to answer. Nothing was added. Try again.';
+
+  @override
+  String get settingsMcpServersRedirect => 'This address leads to another one. Enter the final address.';
+
+  @override
+  String get settingsMcpServersNotAServer => 'This address didn\'t answer like an MCP server. Check it and try again.';
+
+  @override
+  String get settingsMcpServersServerError => 'This server reported an error. Nothing was added. Try again later.';
+
+  @override
+  String get settingsMcpServersTooLarge => 'This server sends more than Sesori can take, so it can\'t be added.';
+
+  @override
+  String get settingsMcpServersCompressed =>
+      'This server only sends compressed answers, which Sesori can\'t read. It can\'t be added.';
+
+  @override
+  String get settingsMcpServersStopped => 'Sesori stopped before the server was added. Try again.';
+
+  @override
+  String get settingsMcpServersNotAdded => 'The server wasn\'t added. Try again.';
+
+  @override
+  String get settingsMcpServersUnconfirmed =>
+      'The connection to your computer was lost. The server may have been added. Check the list before you try again.';
+
+  @override
   String get settingsSecretsTitle => 'Secrets';
 
   @override

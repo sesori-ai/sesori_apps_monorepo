@@ -24,6 +24,9 @@ sealed class SesoriSettingsState with _$SesoriSettingsState {
     required SesoriSettingsAi ai,
     required SesoriCheckIns checkIns,
     required SesoriSettingsAgents agents,
+
+    /// Whether the computer's Sesori has Settings › MCP servers.
+    required bool supportsAddedMcpServers,
   }) = SesoriSettingsOpen;
 }
 

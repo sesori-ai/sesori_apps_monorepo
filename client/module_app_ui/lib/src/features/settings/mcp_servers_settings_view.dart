@@ -1,0 +1,196 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "widgets/add_mcp_server_sheet.dart";
+import "widgets/sesori_settings_rows.dart";
+import "widgets/settings_remove_confirmation.dart";
+import "widgets/settings_section.dart";
+import "widgets/settings_window_page.dart";
+
+/// Vertical inset between the nav bar and the list.
+const double _contentTopPadding = 10.0;
+
+/// Settings › MCP servers: the servers the user added for the open profile's
+/// agents, and the sheet that adds one. Needs an [AddedMcpServersCubit] above
+/// it.
+class const McpServersSettingsView({
+  super.key,
+  required final SettingsPageChrome chrome,
+
+  /// Adds one server to profile `profileId`; the sheet closes it.
+  required final AddMcpServerCubit Function({required String profileId}) createAddCubit,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final cubit = context.read<AddedMcpServersCubit>();
+    final note = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final state = context.watch<AddedMcpServersCubit>().state;
+    return SettingsChromePage(
+      chrome: chrome,
+      onRefresh: cubit.refresh,
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            PregoSpacing.xl,
+            _contentTopPadding,
+            PregoSpacing.xl,
+            PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: switch (state) {
+              AddedMcpServersNoProfile() => const SesoriSettingsNoProfile(),
+              AddedMcpServersLoading() || AddedMcpServersFailed() || AddedMcpServersReady() => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: PregoSpacing.x2l,
+                children: [
+                  Text(loc.settingsMcpServersIntro, style: note),
+                  ...switch (state) {
+                    AddedMcpServersNoProfile() => const <Widget>[],
+                    AddedMcpServersLoading() => [
+                      PregoGroupedRows(children: [SesoriSettingsLoadingRow(title: loc.settingsMcpServersTitle)]),
+                    ],
+                    AddedMcpServersFailed() => [
+                      PregoGroupedRows(
+                        children: [
+                          SesoriSettingsFailedRow(title: loc.settingsMcpServersLoadFailed, onRetry: cubit.refresh),
+                        ],
+                      ),
+                    ],
+                    AddedMcpServersReady(:final profileId, :final servers, :final removing) => [
+                      PregoButtonsSolid(
+                        key: const Key("mcp-servers-add"),
+                        label: loc.settingsMcpServersAdd,
+                        leadingIcon: TablerRegular.plus,
+                        hierarchy: PregoButtonsSolidHierarchy.secondary,
+                        size: PregoButtonsSolidSize.lg,
+                        fullWidth: true,
+                        onPressed: () => unawaited(
+                          showPregoModal<void>(
+                            context: context,
+                            title: loc.settingsMcpServersAddTitle,
+                            builder: (_) => BlocProvider(
+                              create: (_) => createAddCubit(profileId: profileId),
+                              child: const AddMcpServerSheet(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (servers.isNotEmpty)
+                        SettingsSection(
+                          title: loc.settingsMcpServersSection,
+                          child: PregoGroupedRows(
+                            children: [
+                              for (final server in servers)
+                                _ServerRow(
+                                  key: ValueKey("mcp-server-${server.id}"),
+                                  server: server,
+                                  isRemoving: removing.contains(server.id),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  },
+                  Text(loc.settingsMcpServersFooter, style: note),
+                ],
+              ),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class const _ServerRow({super.key, required final AddedMcpServerSummary server, required final bool isRemoving})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final toolCount = server.toolCount;
+    final (text, color) = switch (server.status) {
+      AddedMcpServerStatus.ready => (
+        [
+          if (server.allAgents) loc.settingsMcpServersAllAgents,
+          if (toolCount != null) loc.settingsMcpServersToolCount(toolCount),
+        ].join(" · "),
+        prego.colors.textTertiary,
+      ),
+      AddedMcpServerStatus.signInNeeded => (
+        switch (server.signIn) {
+          AddedMcpServerSignIn.key => loc.settingsMcpServersKeyRefused,
+          AddedMcpServerSignIn.none => loc.settingsMcpServersSignInAsked,
+          AddedMcpServerSignIn.unknown => loc.settingsMcpServersSignInAgain,
+        },
+        prego.colors.textWarningPrimary,
+      ),
+      AddedMcpServerStatus.unknown => (loc.settingsMcpServersStatusUnknown, prego.colors.textTertiary),
+    };
+    return PregoGroupedRow(
+      iconDot: null,
+      icon: TablerRegular.plug,
+      title: Text(server.name, maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: text.isEmpty ? null : Text(text, style: prego.textTheme.textSm.regular.copyWith(color: color)),
+      trailing: PregoAnchorMenu(
+        flat: true,
+        placement: PregoMenuPlacement.belowRightAligned,
+        menuWidth: 220,
+        entriesBuilder: () => [
+          PregoMenuItem(
+            key: ValueKey("mcp-server-remove-${server.id}"),
+            title: loc.settingsMcpServersRemove,
+            subtitle: null,
+            leadingIcon: TablerRegular.trash,
+            isSelected: false,
+            shortcutLabel: null,
+            isDestructive: true,
+            onTap: () => unawaited(_remove(context: context)),
+          ),
+        ],
+        triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
+          key: ValueKey("mcp-server-actions-${server.id}"),
+          leadingIcon: TablerRegular.dots,
+          semanticLabel: loc.settingsMcpServersActions(server.name),
+          showsTooltip: true,
+          hierarchy: PregoButtonsSolidHierarchy.tertiary,
+          size: PregoButtonsSolidSize.sm,
+          isLoading: isRemoving,
+          onPressed: isRemoving ? null : openMenu,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _remove({required BuildContext context}) async {
+    final loc = context.loc;
+    final cubit = context.read<AddedMcpServersCubit>();
+    // Read now: the list may drop this row's context while the sheet is open.
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final confirmed = await showPregoModal<bool>(
+      context: context,
+      title: loc.settingsMcpServersRemoveTitle(server.name),
+      builder: (_) => SettingsRemoveConfirmation(
+        message: switch (server.signIn) {
+          AddedMcpServerSignIn.key => loc.settingsMcpServersRemoveMessageKey,
+          AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersRemoveMessage,
+        },
+      ),
+    );
+    if (!(confirmed ?? false) || await cubit.remove(serverId: server.id)) return;
+    alerts.show(
+      title: loc.settingsMcpServersRemoveFailed,
+      content: const PregoPopupAlertContent(),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
+}

@@ -12,12 +12,13 @@ import "../../sesori/sesori_ai_sheet.dart";
 import "settings_section.dart";
 
 /// The open Sesori profile's settings on the Settings landing page: the AI
-/// Sesori runs on, and the Check-ins and Skills pages. Shows nothing while no
+/// Sesori runs on, and the Check-ins, Skills and MCP servers pages. Shows nothing while no
 /// profile is open.
 class const SesoriSettingsSection({
   super.key,
   required final VoidCallback onOpenCheckIns,
   required final VoidCallback onOpenSkills,
+  required final VoidCallback onOpenMcpServers,
 
   /// The AI state and write queue of agent `agentId`, the one its agent page
   /// shares.
@@ -35,7 +36,13 @@ class const SesoriSettingsSection({
     switch (context.watch<SesoriSettingsCubit>().state) {
       case SesoriSettingsClosed():
         return const SizedBox.shrink();
-      case SesoriSettingsOpen(:final profileName, :final pluginId, :final ai, :final checkIns):
+      case SesoriSettingsOpen(
+        :final profileName,
+        :final pluginId,
+        :final ai,
+        :final checkIns,
+        :final supportsAddedMcpServers,
+      ):
         final checkInsValue = switch (checkIns) {
           SesoriCheckInsLoaded(:final settings) => checkInsSummary(loc: loc, settings: settings),
           SesoriCheckInsLoading() || SesoriCheckInsLoadFailed() => null,
@@ -88,6 +95,17 @@ class const SesoriSettingsSection({
                   title: Text(loc.settingsSkillsTitle),
                   trailing: const Icon(TablerRegular.chevron_right),
                   onTap: onOpenSkills,
+                ),
+                PregoGroupedRow(
+                  iconDot: null,
+                  key: const Key("sesori-settings-mcp-servers"),
+                  icon: TablerRegular.plug,
+                  title: Text(loc.settingsMcpServersTitle),
+                  subtitle: supportsAddedMcpServers ? null : Text(loc.settingsMcpServersOlderBridge),
+                  trailing: supportsAddedMcpServers ? const Icon(TablerRegular.chevron_right) : null,
+                  onTap: supportsAddedMcpServers
+                      ? onOpenMcpServers
+                      : () => _refuse(context: context, title: loc.settingsMcpServersOlderBridge),
                 ),
               ],
             ),

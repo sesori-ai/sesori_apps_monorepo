@@ -1,8 +1,6 @@
 import "dart:async";
 
-import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
-import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -20,7 +18,11 @@ class const SesoriSettingsLoadingRow({super.key, required final String title}) e
 }
 
 /// A Sesori settings group that failed to load, with a Retry button.
-class const SesoriSettingsFailedRow({super.key, required final String title}) extends StatelessWidget {
+class const SesoriSettingsFailedRow({
+  super.key,
+  required final String title,
+  required final Future<void> Function() onRetry,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PregoGroupedRow(
     iconDot: null,
@@ -30,7 +32,7 @@ class const SesoriSettingsFailedRow({super.key, required final String title}) ex
       label: context.loc.settingsSesoriRetry,
       hierarchy: PregoButtonsSolidHierarchy.secondary,
       size: PregoButtonsSolidSize.sm,
-      onPressed: () => unawaited(context.read<SesoriSettingsCubit>().refresh()),
+      onPressed: () => unawaited(onRetry()),
     ),
   );
 }
