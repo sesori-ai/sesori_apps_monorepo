@@ -11020,6 +11020,18 @@ abstract class AppLocalizations {
   /// **'All agents'**
   String get settingsMcpServersAllAgents;
 
+  /// Who can use an added MCP server: only chosen agents.
+  ///
+  /// In en, this message translates to:
+  /// **'Some agents'**
+  String get settingsMcpServersSomeAgents;
+
+  /// Who can use an added MCP server: nobody, because the chosen agents are all gone.
+  ///
+  /// In en, this message translates to:
+  /// **'No agents'**
+  String get settingsMcpServersNoAgents;
+
   /// How many tools an added MCP server offers, after who can use it.
   ///
   /// In en, this message translates to:

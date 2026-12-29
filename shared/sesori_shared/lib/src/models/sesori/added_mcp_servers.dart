@@ -21,9 +21,7 @@ sealed class AddedMcpServerSummary with _$AddedMcpServerSummary {
     @JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) required AddedMcpServerSignIn signIn,
     @JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) required AddedMcpServerStatus status,
 
-    /// Whether every agent of the profile may use it, also ones that join
-    /// later.
-    required bool allAgents,
+    @JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) required AddedMcpServerUsers users,
 
     /// How many tools it offered when the bridge last asked; null when that is
     /// not known.
@@ -31,6 +29,21 @@ sealed class AddedMcpServerSummary with _$AddedMcpServerSummary {
   }) = _AddedMcpServerSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$AddedMcpServerSummaryFromJson(json);
+}
+
+/// Which of the profile's agents may use an added MCP server.
+enum AddedMcpServerUsers() {
+  /// Every agent of the profile, also ones that join later.
+  all,
+
+  /// Chosen ones, of which at least one is left. Sesori counts as one.
+  some,
+
+  /// Chosen ones, which have all been retired or moved since.
+  none,
+
+  /// A choice this app does not know yet.
+  unknown,
 }
 
 /// How the bridge signs in to an added MCP server.

@@ -6572,6 +6572,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMcpServersAllAgents => 'All agents';
 
   @override
+  String get settingsMcpServersSomeAgents => 'Some agents';
+
+  @override
+  String get settingsMcpServersNoAgents => 'No agents';
+
+  @override
   String settingsMcpServersToolCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

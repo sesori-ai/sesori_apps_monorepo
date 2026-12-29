@@ -36,7 +36,11 @@ _AddedMcpServerSummary _$AddedMcpServerSummaryFromJson(Map json) =>
         json['status'],
         unknownValue: AddedMcpServerStatus.unknown,
       ),
-      allAgents: json['allAgents'] as bool,
+      users: $enumDecode(
+        _$AddedMcpServerUsersEnumMap,
+        json['users'],
+        unknownValue: AddedMcpServerUsers.unknown,
+      ),
       toolCount: (json['toolCount'] as num?)?.toInt(),
     );
 
@@ -47,7 +51,7 @@ Map<String, dynamic> _$AddedMcpServerSummaryToJson(
   'name': instance.name,
   'signIn': _$AddedMcpServerSignInEnumMap[instance.signIn]!,
   'status': _$AddedMcpServerStatusEnumMap[instance.status]!,
-  'allAgents': instance.allAgents,
+  'users': _$AddedMcpServerUsersEnumMap[instance.users]!,
   'toolCount': ?instance.toolCount,
 };
 
@@ -61,6 +65,13 @@ const _$AddedMcpServerStatusEnumMap = {
   AddedMcpServerStatus.ready: 'ready',
   AddedMcpServerStatus.signInNeeded: 'signInNeeded',
   AddedMcpServerStatus.unknown: 'unknown',
+};
+
+const _$AddedMcpServerUsersEnumMap = {
+  AddedMcpServerUsers.all: 'all',
+  AddedMcpServerUsers.some: 'some',
+  AddedMcpServerUsers.none: 'none',
+  AddedMcpServerUsers.unknown: 'unknown',
 };
 
 _AddAddedMcpServerRequest _$AddAddedMcpServerRequestFromJson(Map json) =>
