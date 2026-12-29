@@ -253,14 +253,8 @@ class InboxCubit({
   }) async {
     final current = state;
     if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
-    emit(
-      current.copyWith(
-        todoOutcomes: {
-          ...current.todoOutcomes,
-          todoId: InboxSending(choice: kind),
-        },
-      ),
-    );
+    final sending = InboxSending(choice: kind);
+    emit(current.copyWith(todoOutcomes: {...current.todoOutcomes, todoId: sending}));
     final unsent = _noteDrafts.get(todoId: todoId);
     final response = await send();
     // Also before the disposal check: a closed To-do's note is no draft anymore,
@@ -278,6 +272,8 @@ class InboxCubit({
         final settledAt = DateTime.now().millisecondsSinceEpoch;
         _update(
           change: (loaded) {
+            // A reload saw it closed since, and it may be open again: the next one tells.
+            if (!identical(loaded.todoOutcomes[todoId], sending)) return loaded;
             // A reload that landed first may already hold it as settled; it shows once.
             final settledOthers = [
               for (final todo in loaded.settledTodos)

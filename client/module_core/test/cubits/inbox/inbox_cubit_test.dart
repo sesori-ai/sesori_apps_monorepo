@@ -931,6 +931,41 @@ void main() {
       expect(cubit.todoNote(todoId: "high"), isNull);
     });
 
+    test("a late answer to Done leaves a To-do that came back open, with the note written since", () async {
+      final answer = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer((_) => answer.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final open = inboxes["main"] ?? fail("No inbox on this computer");
+      // As the open detail does.
+      final detail = cubit.stream.listen((_) => cubit.dropClosedTodoNote(todoId: "high"));
+      addTearDown(detail.cancel);
+
+      cubit.setTodoNote(todoId: "high", note: "first");
+      final sending = cubit.markDone(todoId: "high", note: "first");
+      inboxes["main"] = completeInbox(
+        pages: const [],
+        todos: [
+          _high.copyWith(state: const SesoriInboxTodoState.done(note: "first", settledAt: 9)),
+          _whenever,
+        ],
+      );
+      await cubit.refresh();
+      inboxes["main"] = open;
+      await cubit.refresh();
+      cubit.setTodoNote(todoId: "high", note: "second");
+      answer.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+      await sending;
+      await pumpEventQueue();
+      expect((cubit.state as InboxLoaded).todoById(id: "high")?.state, isA<SesoriInboxTodoOpen>());
+      expect(cubit.todoNote(todoId: "high"), "second");
+    });
+
     test("an answer that the To-do was closed already drops the note it had, not one written since", () async {
       late Completer<ApiResponse<TodoSettleResult>> answer;
       when(
