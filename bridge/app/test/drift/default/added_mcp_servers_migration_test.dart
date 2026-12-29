@@ -35,4 +35,26 @@ void main() {
       expect(await database.customSelect("SELECT * FROM $table").get(), isEmpty);
     }
   });
+
+  test("v66 to v67 keeps the servers, without a purpose", () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final schema = await verifier.schemaAt(66);
+    schema.rawDatabase
+      ..execute(
+        "INSERT INTO sesori_profiles (id, name, orchestrator_plugin_id, created_at) "
+        "VALUES ('profile-1', 'Default', 'codex', 100)",
+      )
+      ..execute(
+        "INSERT INTO added_mcp_servers "
+        "(id, profile_id, name, kind, address, sign_in_kind, all_agents, state, created_at) "
+        "VALUES ('mcp-1', 'profile-1', 'Posts', 'web', 'https://a.example', 'none', 1, 'ready', 300)",
+      );
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 67, options: const ValidationOptions(validateDropped: true));
+
+    final server = await database.customSelect("SELECT name, purpose FROM added_mcp_servers").getSingle();
+    expect(server.data, {"name": "Posts", "purpose": null});
+  });
 }

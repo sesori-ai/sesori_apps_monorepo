@@ -106,6 +106,7 @@ class AddedMcpServerRepository._({
         allAgents: _isForAll(access: access),
         state: AddedMcpServerState.ready,
         toolCount: toolCount,
+        purpose: null,
         createdAt: _clock.now().millisecondsSinceEpoch,
       );
       await _dao.insertServer(row: row);
@@ -152,6 +153,7 @@ class AddedMcpServerRepository._({
         allAgents: _isForAll(access: access),
         state: addressChanged || stored != null ? AddedMcpServerState.ready : current.state,
         toolCount: toolCount ?? current.toolCount,
+        purpose: current.purpose,
         createdAt: current.createdAt,
       );
       await _dao.updateServer(row: row);
@@ -159,6 +161,32 @@ class AddedMcpServerRepository._({
     },
     access: access,
   );
+
+  /// Sets which agents may use [server] and what it is for. Throws
+  /// [AddedMcpRefusedException].
+  Future<AddedMcpServer> setUse({
+    required AddedMcpServer server,
+    required AddedMcpAccess access,
+    required String? purpose,
+  }) => _dao.transaction(() async {
+    await checkStorable(
+      id: server.id,
+      profileId: server.profileId,
+      name: server.name,
+      signIn: null,
+      access: access,
+    );
+    await _dao.updateUse(
+      id: server.id,
+      allAgents: _isForAll(access: access),
+      purpose: purpose,
+    );
+    await _dao.replaceChosenAgents(
+      serverId: server.id,
+      agentIds: _chosenAgentIds(access: access),
+    );
+    return await serverById(id: server.id) ?? (throw _refused(refusal: AddedMcpRefusal.unknownServer));
+  });
 
   /// Removes the server [id] and its key.
   Future<void> remove({required String id}) async {
@@ -243,10 +271,7 @@ class AddedMcpServerRepository._({
         final row = await write(id: id, stored: stored);
         await _dao.replaceChosenAgents(
           serverId: id,
-          agentIds: switch (access) {
-            AddedMcpAllAgents() => const {},
-            AddedMcpChosenAgents(:final agentIds) => agentIds,
-          },
+          agentIds: _chosenAgentIds(access: access),
         );
         return (row: row, replacedKeyId: before == row.keyId ? null : before);
       });
@@ -306,6 +331,7 @@ class AddedMcpServerRepository._({
         : AddedMcpChosenAgents(agentIds: (await _dao.chosenAgentIds(serverId: row.id)).toSet()),
     state: row.state,
     toolCount: row.toolCount,
+    purpose: row.purpose,
     toolSettings: {for (final setting in await _dao.toolSettings(serverId: row.id)) setting.tool: setting.setting},
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   );
@@ -329,6 +355,11 @@ class AddedMcpServerRepository._({
   static bool _isForAll({required AddedMcpAccess access}) => switch (access) {
     AddedMcpAllAgents() => true,
     AddedMcpChosenAgents() => false,
+  };
+
+  static Set<String> _chosenAgentIds({required AddedMcpAccess access}) => switch (access) {
+    AddedMcpAllAgents() => const {},
+    AddedMcpChosenAgents(:final agentIds) => agentIds,
   };
 
   static AddedMcpRefusedException _refused({required AddedMcpRefusal refusal}) =>

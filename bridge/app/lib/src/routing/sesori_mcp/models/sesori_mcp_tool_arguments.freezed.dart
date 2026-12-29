@@ -2586,6 +2586,74 @@ String toString() {
 
 
 /// @nodoc
+mixin _$UpdateAddedServerArguments {
+
+ String get server;@JsonKey(name: "all_agents") bool? get allAgents;@JsonKey(name: "give_to") List<String>? get giveTo;@JsonKey(name: "take_from") List<String>? get takeFrom; String? get purpose;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UpdateAddedServerArguments;
+  return 'UpdateAddedServerArguments(server: ${_this.server}, allAgents: ${_this.allAgents}, giveTo: ${_this.giveTo}, takeFrom: ${_this.takeFrom}, purpose: ${_this.purpose})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UpdateAddedServerArguments implements UpdateAddedServerArguments {
+  const _UpdateAddedServerArguments({required this.server, @JsonKey(name: "all_agents") required this.allAgents, @JsonKey(name: "give_to") required  List<String>? giveTo, @JsonKey(name: "take_from") required  List<String>? takeFrom, required this.purpose}): _giveTo = giveTo,_takeFrom = takeFrom;
+  factory _UpdateAddedServerArguments.fromJson(Map<String, dynamic> json) => _$UpdateAddedServerArgumentsFromJson(json);
+
+@override final  String server;
+@override@JsonKey(name: "all_agents") final  bool? allAgents;
+ final  List<String>? _giveTo;
+@override@JsonKey(name: "give_to") List<String>? get giveTo {
+  final value = _giveTo;
+  if (value == null) return null;
+  if (_giveTo is EqualUnmodifiableListView) return _giveTo;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+ final  List<String>? _takeFrom;
+@override@JsonKey(name: "take_from") List<String>? get takeFrom {
+  final value = _takeFrom;
+  if (value == null) return null;
+  if (_takeFrom is EqualUnmodifiableListView) return _takeFrom;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+@override final  String? purpose;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UpdateAddedServerArguments(server: $server, allAgents: $allAgents, giveTo: $giveTo, takeFrom: $takeFrom, purpose: $purpose)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$WithdrawSecretRunArguments {
 
 @JsonKey(name: "run_id") String get runId;
