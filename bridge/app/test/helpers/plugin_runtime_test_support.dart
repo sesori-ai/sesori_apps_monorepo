@@ -472,6 +472,7 @@ class TestPluginRuntime({
       leaseCount: 0,
       transition: _transitions[plugin.id] ?? PluginRuntimeTransition.none,
       generationResidency: PluginGenerationResidency.normal,
+      signInCheckDue: false,
     );
   }
 }

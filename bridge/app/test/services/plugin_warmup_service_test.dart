@@ -23,6 +23,23 @@ void main() {
     expect(pluginRuntime.startedPluginIds, ["opencode"]);
   });
 
+  test("checks a signed-out harness again before starting it", () async {
+    final pluginRuntime = _FakePluginRuntime()..setup = const PluginSetupAuthenticationRequired(actionHint: null);
+    final service = PluginWarmupService(
+      sessionRepository: _FakeSessionRepository(
+        lookup: ({required sessionId}) async => _storedSession(id: sessionId),
+      ),
+      pluginLifecycleRepository: PluginLifecycleRepository(runtime: pluginRuntime),
+    );
+
+    await service.warmForSession(sessionId: "session-one");
+    expect(pluginRuntime.recheckedPluginIds, ["opencode"]);
+
+    pluginRuntime.setup = const PluginSetupReady();
+    await service.warmForSession(sessionId: "session-one");
+    expect(pluginRuntime.recheckedPluginIds, ["opencode"]);
+  });
+
   test("starts nothing for a session the bridge does not store", () async {
     final pluginRuntime = _FakePluginRuntime();
     final service = PluginWarmupService(
@@ -53,11 +70,19 @@ class _FakeSessionRepository({
 
 class _FakePluginRuntime() implements PluginRuntime {
   final List<String> startedPluginIds = [];
+  final List<String> recheckedPluginIds = [];
+  PluginSetupStatus setup = const PluginSetupReady();
+
+  @override
+  List<PluginRuntimeSnapshot> get snapshot => [_snapshot(setup: setup)];
+
+  @override
+  Future<void> recheckSignIn({required String pluginId}) async => recheckedPluginIds.add(pluginId);
 
   @override
   Future<PluginRuntimeCommandResult> start({required String pluginId}) async {
     startedPluginIds.add(pluginId);
-    return const PluginRuntimeCommandCurrent(snapshot: _activeSnapshot);
+    return PluginRuntimeCommandCurrent(snapshot: _snapshot(setup: setup));
   }
 
   @override
@@ -79,17 +104,18 @@ StoredSession _storedSession({required String id}) => StoredSession(
   baseCommit: null,
 );
 
-const _activeSnapshot = PluginRuntimeSnapshot(
+PluginRuntimeSnapshot _snapshot({required PluginSetupStatus setup}) => PluginRuntimeSnapshot(
   pluginId: "opencode",
   projectOwnership: PluginProjectOwnership.native,
-  setup: PluginSetupReady(),
+  setup: setup,
   setupSource: PluginSetupSource.inspection,
   accessGate: PluginRuntimeAccessGate.enabled,
   startAllowed: true,
   generation: 1,
-  state: PluginRuntimeActive(),
+  state: const PluginRuntimeActive(),
   workState: PluginWorkState.idle,
   leaseCount: 0,
   transition: PluginRuntimeTransition.none,
   generationResidency: PluginGenerationResidency.normal,
+  signInCheckDue: false,
 );

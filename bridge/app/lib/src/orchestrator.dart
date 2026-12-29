@@ -89,6 +89,7 @@ import "listeners/session_mutation_listener.dart";
 import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
+import "listeners/sign_in_recheck_listener.dart";
 import "listeners/tool_approval_filing_listener.dart";
 import "listeners/tool_approval_settlement_listener.dart";
 import "listeners/unreachable_agent_listener.dart";
@@ -1962,6 +1963,7 @@ class Orchestrator({
       failureReporter: _failureReporter,
       sessionRepository: sessionRepository,
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
+      signInRecheckListener: SignInRecheckListener(pluginLifecycleRepository: _pluginLifecycleRepository),
       voiceSummaryService: voiceSummaryService,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
@@ -2158,6 +2160,7 @@ class OrchestratorSession._({
   required final FailureReporter _failureReporter,
   required final SessionRepository _sessionRepository,
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
+  required final SignInRecheckListener _signInRecheckListener,
   required final VoiceSummaryService _voiceSummaryService,
   required final SessionUnseenService _sessionUnseenService,
   required final SessionViewTracker _sessionViewTracker,
@@ -2387,6 +2390,7 @@ class OrchestratorSession._({
     _sessionOptionsCreationRefreshListener.start();
     _sessionOptionsChangedRefreshListener.start();
     _viewedSessionPluginWarmupListener.start();
+    _signInRecheckListener.start();
     _chatHistoryActivityListener.start();
     _sessionContinuationListener.start();
     _scheduledTaskTimer.start();
@@ -2823,6 +2827,7 @@ class OrchestratorSession._({
     await attempt(_maintenanceListener.dispose);
     await Future.wait([
       attempt(_viewedSessionPluginWarmupListener.dispose),
+      attempt(_signInRecheckListener.dispose),
       attempt(_skillBundleListener.dispose),
     ]);
     Log.v("[shutdown] maintenance + view listeners disposed (+${teardownSw.elapsedMilliseconds}ms)");

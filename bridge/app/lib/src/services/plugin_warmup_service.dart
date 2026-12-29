@@ -1,4 +1,4 @@
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSetupAuthenticationRequired;
 
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../repositories/session_repository.dart";
@@ -13,6 +13,13 @@ class PluginWarmupService({
     if (session == null) return;
 
     final pluginId = session.pluginId;
+    // Opening a chat of a signed-out harness looks whether it is signed in by
+    // now. A refused turn's own check is left to its delay.
+    if (_pluginLifecycleRepository.snapshot
+        .where((plugin) => plugin.pluginId == pluginId)
+        .any((plugin) => plugin.setup is PluginSetupAuthenticationRequired)) {
+      await _pluginLifecycleRepository.recheckSignIn(pluginId: pluginId);
+    }
     final result = await _pluginLifecycleRepository.start(pluginId: pluginId);
     switch (result) {
       case PluginRuntimeCommandApplied() || PluginRuntimeCommandCurrent():
