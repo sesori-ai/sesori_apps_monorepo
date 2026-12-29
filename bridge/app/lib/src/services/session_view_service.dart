@@ -160,11 +160,6 @@ class const SessionViewService({
           null ||
           SessionContinuationNone() ||
           SessionContinuationCancelled() => const SessionAutoContinuationStatus.idle(),
-          // Without a reset time ever, the harness has no continuation to speak of.
-          SessionContinuationResetUnknown()
-              when _sessions.quotaReportingAvailability(pluginId: session.pluginId) ==
-                  AutoContinuationAvailability.unavailable =>
-            const SessionAutoContinuationStatus.idle(),
           SessionContinuationResetKnown(:final resetAt, :final heldUntil) => SessionAutoContinuationStatus.resetKnown(
             resetAt: resetAt.millisecondsSinceEpoch,
             continueAt: (heldUntil ?? resetAt.add(_resetBuffer)).millisecondsSinceEpoch,

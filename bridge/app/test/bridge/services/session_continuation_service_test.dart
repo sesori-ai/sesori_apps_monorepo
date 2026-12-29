@@ -398,23 +398,27 @@ void main() {
     expect(prompts.sent, isEmpty);
   });
 
-  test("a used-up quota on a harness that never gives a reset shows no continuation", () async {
-    await service.observeQuota(
-      sessionId: "session",
-      pluginId: "fake",
-      generation: 1,
-      errorMessageId: "error",
-      observedAt: DateTime.utc(2026, 12, 29, 18),
-      resetAt: null,
-    );
-    Future<SessionAutoContinuationStatus?> status() async =>
-        (await SetSessionAutoContinuationHandler(service: service).handle(
-          request: makeRequest("PATCH", "/session/auto-continuation"),
-          body: const SetSessionAutoContinuationRequest(sessionId: "session", enabled: false),
-        )).autoContinuation?.status;
-    expect(await status(), const SessionAutoContinuationStatus.resetUnknown());
+  test("a used-up quota on a harness that cannot continue shows no continuation", () async {
+    Future<SessionAutoContinuationStatus?> observe() async {
+      await service.observeQuota(
+        sessionId: "session",
+        pluginId: "fake",
+        generation: 1,
+        errorMessageId: "error",
+        observedAt: DateTime.utc(2026, 12, 29, 18),
+        resetAt: DateTime.utc(2026, 12, 29, 20),
+      );
+      final session = await SetSessionAutoContinuationHandler(service: service).handle(
+        request: makeRequest("PATCH", "/session/auto-continuation"),
+        body: const SetSessionAutoContinuationRequest(sessionId: "session", enabled: false),
+      );
+      return session.autoContinuation?.status;
+    }
+
     sessions.availability = AutoContinuationAvailability.unavailable;
-    expect(await status(), const SessionAutoContinuationStatus.idle());
+    expect(await observe(), const SessionAutoContinuationStatus.idle());
+    sessions.availability = AutoContinuationAvailability.conditional;
+    expect(await observe(), isA<SessionAutoContinuationResetKnown>());
   });
 
   test("toggle route returns durable state and explicitly rejects unavailable enabling", () async {
