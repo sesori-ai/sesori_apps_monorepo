@@ -161,13 +161,17 @@ credentials; a completed helper must not hide failed load, replay or teardown.
     card and stops the harness at once, and only the user's own check or sign-in clears it.
 - A harness its first check finds signed out, as at a bridge start, still reads as being checked until a
   second check about 3 seconds later. The bridge start doesn't wait for it; a message does. Only a second
-  "signed out" shows the card.
+  "signed out" shows the card. A message that waited for the second check runs once when the login is fine.
+  When it isn't, the bridge refuses the message and keeps nothing of it, so it stays in the app as a send
+  that failed, with Retry. A message the last bridge left unsent, and what Sesori and its agents have
+  waiting, stays with the bridge as before.
 - A harness found signed out is checked again after about 3 seconds and once more after 30, then left
   alone. Opening one of its chats checks it again. When it is signed in by then, the card goes without a
-  tap and what Sesori and its agents have waiting is sent. A message the user sent while the harness was
-  being checked stays listed as not sent, with Retry, and never moves into the message box. A follow-up check
-  that times out or can't tell leaves the card as it is. A gateway or cloud provider that refused its
-  credentials isn't checked by itself.
+  tap and what Sesori and its agents have waiting is sent. A message of the user's
+  that wasn't sent waits for Retry. A follow-up check that times out or can't tell leaves the card as it is.
+  A gateway or cloud provider that refused its credentials isn't checked by itself.
+  Known limit: a message queued behind a turn whose sign-in is refused can show both in the message box and
+  as a row with Retry, when the stopping harness hands it back to the bridge.
 - While a harness is being checked, harness settings list it under the enabled ones with "Checking…",
   its chats show "Checking <harness>…" in place of the message box, without a settings button, and
   Sesori's setup and the first screen say "Checking…" instead of offering an install. All move on by

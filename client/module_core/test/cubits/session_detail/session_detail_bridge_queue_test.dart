@@ -188,9 +188,6 @@ void main() {
       reloadGate = null;
       feedbackPromptService = FakeFeedbackPromptService();
       mockSessionRepository = MockSessionRepository();
-      when(
-        () => mockSessionRepository.getQueuedPrompts(sessionId: any(named: "sessionId")),
-      ).thenAnswer((_) async => ApiResponse.success(const QueuedPromptResponse(data: [])));
       mockConnectionService = MockConnectionService();
       sessionEvents = StreamController<SesoriSessionEvent>.broadcast();
       globalEvents = StreamController<SseEvent>.broadcast();
@@ -3654,12 +3651,6 @@ void main() {
         runtime: PluginRuntimeState.stopping,
         actionHint: "Check the gateway's credentials and configuration, then refresh setup.",
       );
-      final stopped = managementFixture(
-        pluginId: "plugin-1",
-        setup: PluginSetupState.unavailable,
-        runtime: PluginRuntimeState.blocked,
-        actionHint: "Check the gateway's credentials and configuration, then refresh setup.",
-      );
       late BehaviorSubject<PluginManagementLoadResult> snapshots;
 
       setUp(() {
@@ -3684,194 +3675,7 @@ void main() {
       Future<void> block(SessionDetailCubit cubit) async {
         snapshots.add(gatewayRejected);
         await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
-        snapshots.add(stopped);
-        await pumpEventQueue();
       }
-
-      void bridgeLists(List<QueuedSessionPrompt> prompts) {
-        reloadSnapshotQueue = prompts;
-        when(
-          () => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId),
-        ).thenAnswer((_) async => ApiResponse.success(QueuedPromptResponse(data: prompts)));
-      }
-
-      for (final order in const [
-        ["listed", "block", "answered"],
-        ["listed", "answered", "block"],
-        ["block", "listed", "answered"],
-        ["block", "answered", "listed"],
-        ["answered", "listed", "block"],
-        ["answered", "block", "listed"],
-      ]) {
-        test("leaves a message the bridge keeps as not sent out of the composer: ${order.join(", ")}", () async {
-          final answer = Completer<ApiResponse<void>>();
-          var promptId = "";
-          when(
-            () => mockSessionRepository.sendMessage(
-              sessionId: _sessionId,
-              promptId: any(named: "promptId"),
-              text: any(named: "text"),
-              attachments: any(named: "attachments"),
-              agent: any(named: "agent"),
-              model: any(named: "model"),
-              variant: any(named: "variant"),
-              fastMode: any(named: "fastMode"),
-              command: any(named: "command"),
-              commandSource: any(named: "commandSource"),
-            ),
-          ).thenAnswer((invocation) {
-            promptId = invocation.namedArguments[#promptId] as String;
-            return answer.future;
-          });
-          final cubit = await createLoadedCubit(managementSnapshots: snapshots);
-          unawaited(
-            cubit.sendMessage(
-              text: "steer it",
-              command: null,
-              inputMode: ComposerInputMode.typed,
-              attachments: const [],
-            ),
-          );
-          await _awaitCondition(() => promptId.isNotEmpty);
-          cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
-          final kept = _queuedPrompt.copyWith(id: promptId, dispatchState: QueuedPromptDispatchState.notSent);
-          bridgeLists([kept]);
-
-          for (final step in order) {
-            switch (step) {
-              case "listed":
-                sessionEvents.add(
-                  SesoriSseEvent.sessionQueuedPrompts(sessionID: _sessionId, prompts: [kept]) as SesoriSessionEvent,
-                );
-              case "block":
-                await block(cubit);
-              case "answered":
-                answer.complete(ApiResponse.success(null));
-            }
-            await pumpEventQueue();
-          }
-
-          void expectKept() {
-            expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"));
-            final state = cubit.state as SessionDetailLoaded;
-            expect(state.composerRestorations, 0);
-            expect(state.bridgeQueuedPrompts, [kept]);
-            expect(state.awaitingBridgeSubmissions, isEmpty);
-          }
-
-          expectKept();
-          // Signed in again.
-          snapshots.add(ready);
-          await _awaitCondition(() => (cubit.state as SessionDetailLoaded).interaction.canInteract);
-          await pumpEventQueue();
-          expectKept();
-        });
-      }
-
-      test("leaves a queued message with the bridge when the stopping harness hands it back", () async {
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [_queuedPrompt]);
-        snapshots.add(gatewayRejected);
-        await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
-        await pumpEventQueue();
-        expect(cubit.composerDraft.text, isEmpty, reason: "the harness still stops, so the bridge may yet keep it");
-
-        final kept = _queuedPrompt.copyWith(dispatchState: QueuedPromptDispatchState.notSent);
-        bridgeLists([kept]);
-        sessionEvents.add(
-          SesoriSseEvent.sessionQueuedPrompts(sessionID: _sessionId, prompts: [kept]) as SesoriSessionEvent,
-        );
-        snapshots.add(stopped);
-        await pumpEventQueue();
-
-        expect(cubit.composerDraft.text, isEmpty);
-        expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, [kept]);
-      });
-
-      for (final keepsIt in [true, false]) {
-        test(
-          "shows an accepted message through a lost connection, then asks what became of it (kept: $keepsIt)",
-          () async {
-            final lookup = Completer<ApiResponse<QueuedPromptResponse>>();
-            when(
-              () => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId),
-            ).thenAnswer((_) => lookup.future);
-            final cubit = await createLoadedCubit(managementSnapshots: snapshots);
-            await cubit.sendMessage(
-              text: "steer it",
-              command: null,
-              inputMode: ComposerInputMode.typed,
-              attachments: const [],
-            );
-            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
-            final promptId = (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.single.submission.promptId;
-            void expectOnlyInChat() {
-              expect(cubit.composerDraft.text, isEmpty);
-              final state = cubit.state as SessionDetailLoaded;
-              expect(
-                [
-                  for (final prompt in state.bridgeQueuedPrompts) prompt.id,
-                  for (final awaiting in state.awaitingBridgeSubmissions) awaiting.submission.promptId,
-                ],
-                [promptId],
-              );
-            }
-
-            await block(cubit);
-            expectOnlyInChat();
-            const config = ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: null);
-            connectionStatus.add(const ConnectionStatus.connectionLost(config: config));
-            snapshots.add(const PluginManagementLoadResult.loading());
-            lookup.complete(ApiResponse.error(ApiError.generic()));
-            await pumpEventQueue();
-            expectOnlyInChat();
-
-            final kept = _queuedPrompt.copyWith(id: promptId, dispatchState: QueuedPromptDispatchState.notSent);
-            bridgeLists([if (keepsIt) kept]);
-            connectionStatus.add(connectedStatus);
-            await pumpEventQueue();
-            expectOnlyInChat();
-            snapshots.add(stopped);
-            await pumpEventQueue();
-
-            if (keepsIt) {
-              expectOnlyInChat();
-              return;
-            }
-            expect(cubit.composerDraft, ComposerDraft.typed(text: "steer it"));
-            expect((cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions, isEmpty);
-          },
-        );
-      }
-
-      test("returns a queued message only once the bridge's list can be read", () async {
-        when(
-          () => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId),
-        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [_queuedPrompt]);
-
-        await block(cubit);
-        expect(cubit.composerDraft.text, isEmpty);
-        expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, [_queuedPrompt]);
-
-        bridgeLists(const []);
-        snapshots.add(stopped);
-        await pumpEventQueue();
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "steer it"));
-        expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, isEmpty);
-      });
-
-      test("returns a message the harness lost when it is back before it was seen stopped", () async {
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [_queuedPrompt]);
-        snapshots.add(gatewayRejected);
-        await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
-
-        snapshots.add(ready);
-        await pumpEventQueue();
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "steer it"));
-        expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, isEmpty);
-      });
 
       test("puts an accepted send the harness never showed back into the composer", () async {
         final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
@@ -3935,7 +3739,6 @@ void main() {
         accepted.complete(ApiResponse.success(null));
         await sending;
 
-        await pumpEventQueue();
         expect(cubit.composerDraft, ComposerDraft.typed(text: "Fix the build\n\nhalf typed"));
         final state = cubit.state as SessionDetailLoaded;
         expect(state.awaitingBridgeSubmissions, isEmpty);
@@ -3995,7 +3798,6 @@ void main() {
         secondAccepted.complete(ApiResponse.success(null));
         await sending;
 
-        await pumpEventQueue();
         expect(cubit.composerDraft, ComposerDraft.typed(text: "first\n\nsecond\n\nhalf typed"));
         expect(cubit.restoredAttachments, [held, first, second]);
         expect((cubit.state as SessionDetailLoaded).composerRestorations, 2);
@@ -4757,12 +4559,11 @@ void main() {
             managementFixture(
               pluginId: "plugin-1",
               setup: PluginSetupState.unavailable,
-              runtime: PluginRuntimeState.blocked,
+              runtime: PluginRuntimeState.stopping,
               actionHint: "Check the gateway's credentials and configuration, then refresh setup.",
             ),
           );
           await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
-          await pumpEventQueue();
           expect(cubit.composerDraft, ComposerDraft.typed(text: draft), reason: "a harness block");
           expect((cubit.state as SessionDetailLoaded).composerRestorations, 2);
         });
@@ -4786,12 +4587,11 @@ void main() {
               managementFixture(
                 pluginId: "plugin-1",
                 setup: PluginSetupState.unavailable,
-                runtime: PluginRuntimeState.blocked,
+                runtime: PluginRuntimeState.stopping,
                 actionHint: "Check the gateway's credentials and configuration, then refresh setup.",
               ),
             );
             await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
-            await pumpEventQueue();
           }
 
           for (final succeeds in [true, false]) {

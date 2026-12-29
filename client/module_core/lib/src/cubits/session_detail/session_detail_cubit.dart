@@ -272,10 +272,6 @@ class SessionDetailCubit(
   /// no later launch event shows or parks it again.
   final Set<String> _returnedPromptIds = {};
 
-  /// Whether [_returnUndeliveredToComposer] waits for a blocked harness to have
-  /// stopped.
-  bool _undeliveredCheckDue = false;
-
   /// Delivered user messages already accounted for. A message becomes
   /// renderable through its envelope and then each of its parts, so without
   /// this every update would settle another prompt.
@@ -665,7 +661,11 @@ class SessionDetailCubit(
       final current && (SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed()) =>
         current,
     });
-    if (adopted) _checkUndeliveredAfterBlock();
+    // Accepted by a harness a block already shut down: it is dropped with the
+    // rest, so it returns to the composer as they did.
+    if (state case final SessionDetailLoaded latest when adopted && _isHarnessBlock(interaction: latest.interaction)) {
+      emit(_returnUndeliveredToComposer(current: latest));
+    }
     if (released) _tryDrainQueue();
   }
 
@@ -792,7 +792,6 @@ class SessionDetailCubit(
       // An account renamed, removed or listed late changes only its label,
       // which the emit funnel reads again.
       if (state case final SessionDetailLoaded current) emit(current);
-      if (_undeliveredCheckDue) _checkUndeliveredAfterBlock();
       return;
     }
     _interaction = next;
@@ -801,11 +800,9 @@ class SessionDetailCubit(
     switch (current) {
       case SessionDetailLoaded(:final interaction):
         if (!next.canInteract) {
-          emit(_endTurnInHarnessBlock(current: current.copyWith(interaction: next)));
-          _checkUndeliveredAfterBlock();
+          final ended = _endTurnInHarnessBlock(current: current.copyWith(interaction: next));
+          emit(_isHarnessBlock(interaction: next) ? _returnUndeliveredToComposer(current: ended) : ended);
         } else if (!interaction.canInteract) {
-          // Before the refresh takes the rows of what is gone.
-          _checkUndeliveredAfterBlock();
           _silentRefresh(trigger: _SessionRefreshTrigger.harnessAvailable);
         } else {
           emit(current.copyWith(interaction: next));
@@ -854,58 +851,21 @@ class SessionDetailCubit(
     return false;
   }
 
-  /// Has a harness block return what the bridge no longer holds. While the
-  /// harness still stops, it may yet hand a message back to the bridge, so this
-  /// waits until it stopped.
-  void _checkUndeliveredAfterBlock() {
-    final session = _sessionMetadata;
-    if (isClosed || session == null) return;
-    _undeliveredCheckDue = _undeliveredCheckDue || _isHarnessBlock(interaction: _interaction);
-    if (!_undeliveredCheckDue) return;
-    if (_pluginManagementService.snapshots.valueOrNull?.isStopping(pluginId: session.pluginId) ?? false) return;
-    _undeliveredCheckDue = false;
-    unawaited(_returnUndeliveredToComposer());
-  }
-
   /// A harness shut down by a block drops the sends it accepted and had not
   /// shown yet, so Check setup's refresh would find them gone. They go back
   /// into the composer ahead of its draft instead, as a stop returns queued
   /// messages, for a resend once it returns. A send the transcript shows
-  /// stays there as a sent message, and one the bridge keeps for the user to
-  /// send again stays its row: only the bridge's own list says which those are.
-  Future<void> _returnUndeliveredToComposer() async {
-    final acceptedAtBlock = {
-      ..._bridgeListedPromptIds,
-      for (final (:submission, since: _) in _promptQueue.awaitingBridge) submission.promptId,
-    };
-    final unsentAtBlock = _unsentQueuedPrompts();
-    final response = await _sessionRepository.getQueuedPrompts(sessionId: _sessionId);
-    final current = state;
-    if (isClosed || current is! SessionDetailLoaded) return;
-    final Set<String> keptByBridge;
-    switch (response) {
-      case SuccessResponse(:final data):
-        keptByBridge = {
-          for (final prompt in data.data) prompt.id,
-          for (final prompt in current.bridgeQueuedPrompts)
-            if (prompt.dispatchState.waitsForUser) prompt.id,
-        };
-      case ErrorResponse(:final error):
-        // The rows stay until the next harness status asks again.
-        logw("Could not read which prompts the bridge keeps for blocked session $_sessionId", error);
-        _undeliveredCheckDue = true;
-        return;
-    }
+  /// stays there as a sent message.
+  SessionDetailLoaded _returnUndeliveredToComposer({required SessionDetailLoaded current}) {
     // The launch's follow-ups not yet sending would only reach the blocked
     // harness, so they come back too, as at a stop. One still sending is
     // followed as the screen's own: the composer gets it once accepted.
     final (:withdrawn, sendingPromptIds: _) = _sessionLaunchService.withdrawFollowUps(sessionId: _sessionId);
     final accepted = {
-      ...acceptedAtBlock,
       for (final prompt in current.bridgeQueuedPrompts) prompt.id,
       for (final (:submission, since: _) in _promptQueue.awaitingBridge) submission.promptId,
       for (final submission in withdrawn) submission.promptId,
-    }.difference(keptByBridge);
+    };
     final delivered = {
       for (final message in current.messages)
         if (message.info case MessageUser(:final promptId?) when message.hasRenderableUserContent) promptId,
@@ -913,7 +873,6 @@ class SessionDetailCubit(
     final undelivered = _draftCalculator.uniqueReturned(
       prompts: [
         for (final prompt in [
-          ...unsentAtBlock,
           ..._unsentQueuedPrompts(),
           for (final submission in withdrawn) _unsentSubmission(submission: submission),
         ])
@@ -929,7 +888,7 @@ class SessionDetailCubit(
       for (final prompt in current.bridgeQueuedPrompts)
         if (!_returnedPromptIds.contains(prompt.id)) prompt,
     ];
-    if (undelivered.isEmpty && bridgePrompts.length == current.bridgeQueuedPrompts.length) return;
+    if (undelivered.isEmpty && bridgePrompts.length == current.bridgeQueuedPrompts.length) return current;
     // The launch forgets a follow-up among them too, so its row leaves now and
     // a send outcome arriving later leaves no copy to show or retry.
     for (final prompt in undelivered) {
@@ -942,17 +901,15 @@ class SessionDetailCubit(
     final restored = undelivered.any((prompt) => prompt.draft != null || prompt.attachments.isNotEmpty);
     if (restored) _restoreToComposer(unsent: undelivered, stagedCommand: current.stagedCommand);
     final queue = _queueView(bridgePrompts: bridgePrompts);
-    emit(
-      current.copyWith(
-        launchFollowUps: _unsentLaunchFollowUps,
-        bridgeQueuedPrompts: bridgePrompts,
-        bridgePromptAttachments: queue.bridgePromptAttachments,
-        queuedMessages: queue.queuedMessages,
-        awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
-        localSend: queue.localSend,
-        stagedCommand: restored ? null : current.stagedCommand,
-        composerRestorations: _composerRestorations,
-      ),
+    return current.copyWith(
+      launchFollowUps: _unsentLaunchFollowUps,
+      bridgeQueuedPrompts: bridgePrompts,
+      bridgePromptAttachments: queue.bridgePromptAttachments,
+      queuedMessages: queue.queuedMessages,
+      awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
+      localSend: queue.localSend,
+      stagedCommand: restored ? null : current.stagedCommand,
+      composerRestorations: _composerRestorations,
     );
   }
 
@@ -3583,9 +3540,14 @@ class SessionDetailCubit(
       _ownSendSendingAtStop = null;
     }
 
-    _emitQueueUpdate(_latestLoadedState());
-    // One accepted by a harness a block already shut down is gone with the rest.
-    if (sendSucceeded) _checkUndeliveredAfterBlock();
+    switch (_latestLoadedState()) {
+      // Accepted by a harness a block already shut down: it is dropped with
+      // the rest, so it returns to the composer as they did.
+      case final latest? when sendSucceeded && !isClosed && _isHarnessBlock(interaction: latest.interaction):
+        emit(_returnUndeliveredToComposer(current: latest));
+      case final latest:
+        _emitQueueUpdate(latest);
+    }
 
     if ((sendSettledElsewhere || failedAfterStop) && _isConnected) {
       // The bridge already owns that prompt, or the composer does; the staged

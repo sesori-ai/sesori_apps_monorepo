@@ -2769,10 +2769,16 @@ void main() {
           answers: List.filled(2, const PluginSetupAuthenticationRequired(actionHint: null), growable: true),
         );
         addTearDown(runtime.dispose);
-        final message = runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
-        final refused = expectLater(message, throwsA(isA<Exception>()));
+        Matcher refusedAsSignedOut() =>
+            throwsA(allOf(isA<PluginOperationException>(), isNot(isA<PluginUnavailableAfterCheckException>())));
+        Future<void> message() => runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
+        final refused = expectLater(message(), refusedAsSignedOut());
 
-        await runtime.recheckSignIn(pluginId: "one");
+        final recheck = runtime.recheckSignIn(pluginId: "one");
+        // Sent while the second check runs.
+        final refusedDuringCheck = expectLater(message(), refusedAsSignedOut());
+        await recheck;
+        await refusedDuringCheck;
 
         await refused;
         expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());

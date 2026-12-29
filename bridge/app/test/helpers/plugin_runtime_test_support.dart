@@ -46,6 +46,86 @@ PluginRuntime createRegisteredTestPluginRuntime({
   );
 }
 
+/// A runtime whose only harness, [api], is enabled and not checked yet. Each
+/// check of its setup takes the next of [checks].
+PluginRuntime createUncheckedTestPluginRuntime({
+  required BridgePluginApi api,
+  required List<PluginSetupStatus> checks,
+}) =>
+    PluginRuntime(
+      registrations: [
+        PluginRuntimeRegistration(
+          descriptor: _CheckedDescriptor(id: api.id, checks: checks),
+          config: const PluginConfig(values: {}),
+          stateDirectory: ".",
+          store: const _UnusedHostJsonStore(),
+        ),
+      ],
+      generationFactory: _ApiGenerationFactory(api: api),
+      setupProcesses: const _UnusedHostProcessService(),
+      environment: const {},
+      clock: const ServerClock(),
+      shutdownBudget: const Duration(seconds: 1),
+    )..applyAccess(
+      entries: [PluginRuntimeAccess(pluginId: api.id, gate: PluginRuntimeAccessGate.enabled, startAllowed: false)],
+    );
+
+class const _CheckedDescriptor({
+  required super.id,
+  required final List<PluginSetupStatus> _checks,
+}) extends _TestDescriptor {
+  this : super(mcpCapabilities: const {}, setupGate: null);
+
+  @override
+  bool get setupChecksLogin => true;
+
+  @override
+  Future<PluginSetupStatus> inspectSetup({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async => _checks.removeAt(0);
+}
+
+class const _ApiGenerationFactory({required final BridgePluginApi _api}) implements PluginGenerationFactory {
+  @override
+  Future<void> enforceBridgeOwnership() async {}
+
+  @override
+  Stream<PluginGenerationStartEvent> start({
+    required PluginRuntimeRegistration registration,
+    required StartAbortSignal startAborted,
+    required PluginGenerationResidencyController residency,
+  }) => Stream.value(PluginGenerationStarted(plugin: _ApiPlugin(api: _api)));
+}
+
+class const _ApiPlugin({@override required final BridgePluginApi api}) implements BridgePlugin {
+  @override
+  Future<void> onStarted() async {}
+
+  @override
+  PluginStatus get currentStatus => const PluginReady();
+
+  @override
+  Stream<PluginStatus> get status => Stream.value(currentStatus);
+
+  @override
+  PluginWorkState get currentWorkState => PluginWorkState.idle;
+
+  @override
+  Stream<PluginWorkState> get workState => Stream.value(currentWorkState);
+
+  @override
+  PluginDiagnostics describe() => PluginDiagnostics(pluginId: api.id, endpoint: null, details: const {});
+
+  @override
+  Future<Set<String>> interruptActiveWork({required Duration budget}) async => const {};
+
+  @override
+  Future<void> shutdown({required Duration? budget}) async {}
+}
+
 class TestPluginRuntime({
   required Map<String, BridgePluginApi> plugins,
   required Set<String>? eligiblePluginIds,

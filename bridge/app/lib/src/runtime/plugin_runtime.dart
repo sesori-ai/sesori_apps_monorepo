@@ -400,19 +400,20 @@ class PluginRuntime({
     return refusal != null && refusal.generation == slot.generation ? refusal : null;
   }
 
-  /// Waits while [slot] is checked for the first time, and returns whether it
-  /// had to; a newer check can replace the one waited for.
+  /// Waits while [slot] is checked for the first time, and returns whether the
+  /// first check took that long; a newer check can replace the one waited for.
+  /// The wait for a second look at a missing login doesn't count: a caller that
+  /// only waited for that is refused as if the harness was known signed out.
   Future<bool> _waitForFirstSetupCheck(_PluginRuntimeSlot slot) async {
     var waited = false;
     while (slot.setup is PluginSetupNotInspected) {
       final check = slot.setupCheck;
       if (check == null) {
         if (!_isSignInCheckDue(slot)) break;
-        waited = true;
         await _snapshotsSubject.firstWhere((_) => !_isSignInCheckDue(slot) || slot.setup is! PluginSetupNotInspected);
         break;
       }
-      waited = true;
+      waited = waited || !slot.firstCheckSignedOut;
       await check;
       if (identical(slot.setupCheck, check)) break;
     }

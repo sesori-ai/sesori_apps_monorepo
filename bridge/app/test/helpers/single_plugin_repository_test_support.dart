@@ -1,5 +1,6 @@
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/api/database/daos/catalog_hydrations_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
@@ -113,7 +114,7 @@ SessionRepository singlePluginSessionRepository({
   required ProjectsDao projectsDao,
   required SessionUnseenCalculator unseenCalculator,
   Set<String>? eligiblePluginIds,
-  TestPluginRuntime? runtime,
+  PluginRuntime? runtime,
 }) {
   return SessionRepository(
     runtime:
