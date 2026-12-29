@@ -27,6 +27,9 @@ python3 -c 'from drv import *; print(create("/private/tmp/my-test", "/private/tm
 ./down.sh /private/tmp/my-test ~/my-logs    # the second argument keeps the logs
 ```
 
+`up.sh` refuses a bridge file named `sesori-bridge`: a Sesori app or bridge you use on this Mac would take it for a
+second copy of itself. Copy the file under another name first.
+
 Never send requests to a bridge you didn't start. `up.sh` stops when a port is taken, and `drv.py` stops before sending
 anything when the process on the sandbox's debug port isn't the sandbox's own. In a script, use `set -e` and `drv.py`,
 not `curl` with a port, so a failed start ends the script.

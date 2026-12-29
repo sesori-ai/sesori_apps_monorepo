@@ -8,6 +8,12 @@ set -eu
 [ $# -eq 3 ] || { echo "usage: up.sh <new dir under /private/tmp> <bridge binary> <relay binary>" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 D=${1%/} BRIDGE=$(readlink -f "$2") RELAY=$(readlink -f "$3") PORT=${PORT:-9940}
+case $(basename "$BRIDGE" | tr '[:upper:]' '[:lower:]') in
+  sesori-bridge | sesori-bridge.exe)
+    echo "copy the bridge under another name first: your own Sesori takes a sesori-bridge for a second copy of itself" >&2
+    exit 1
+    ;;
+esac
 claude=$(readlink -f "${CLAUDE_BIN:-$(command -v claude)}")
 python=$(python3 -c 'import sys; print(sys.executable)')
 login=http://127.0.0.1:$PORT relay=127.0.0.1:$((PORT + 1)) model=http://127.0.0.1:$((PORT + 2))
