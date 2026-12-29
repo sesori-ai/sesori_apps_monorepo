@@ -34,13 +34,15 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   /// items whose answer the bridge stored for their agent; Sesori forwards the
   /// others. [workItems] holds the unfinished work item about each, by the id
   /// of the page or To-do; one the bridge carries out itself, or already
-  /// settled, has none.
+  /// settled, has none. [failedSetups] says why the last try of a setup
+  /// request failed, by its id.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,
     required Map<String, String> agentNames,
     required Set<String> relayed,
     required Map<String, ({SesoriAgent owner, WorkItem item})> workItems,
+    required Map<String, AddedMcpServerProblem> failedSetups,
   }) {
     final answeredPages = [
       for (final page in pages)
@@ -191,7 +193,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
               "${todoItem(todo: todo)}: Rejected, the user closed it without doing it; take it as cancelled. Their "
                   "note: ${_text.userText(text: note)}",
           },
-        for (final (:todo, :setup) in setups) "${setupItem(todo: todo)}: ${_setupOutcome(todo: todo, setup: setup)}",
+        for (final (:todo, :setup) in setups)
+          "${setupItem(todo: todo)}: ${_setupOutcome(todo: todo, setup: setup, failedTry: failedSetups[todo.id])}",
         for (final todo in sentReports) "${reportItem(todo: todo)}: the user sent it to the Sesori team.",
         for (final (:todo, :note) in discardedReports)
           switch (note.trim()) {
@@ -216,7 +219,11 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     );
   }
 
-  String _setupOutcome({required Todo todo, required SesoriApprovalMcpServerSetup setup}) {
+  String _setupOutcome({
+    required Todo todo,
+    required SesoriApprovalMcpServerSetup setup,
+    required AddedMcpServerProblem? failedTry,
+  }) {
     final name = _text.plainText(text: setup.serverName);
     final (outcome, note) = switch (todo.state) {
       TodoDone(:final note) => (
@@ -230,7 +237,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         note ?? "",
       ),
       TodoCantDo(:final note) => (
-        "the user declined it, so nothing was added or changed. Don't ask again by yourself.",
+        "the user declined it, so nothing was added or changed. ${_correction(failedTry: failedTry) ?? "Don't ask again by yourself."}",
         note,
       ),
       TodoOpen() || TodoWithdrawn() => throw StateError("The setup request ${todo.id} has no answer"),
@@ -240,6 +247,34 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       if (note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
     ].join(" ");
   }
+
+  /// How Sesori puts a declined request right, when its last try failed for
+  /// something only a new request can change.
+  String? _correction({required AddedMcpServerProblem? failedTry}) => switch (failedTry) {
+    AddedMcpServerProblem.keyNeeded =>
+      "It could not be added as asked: the server asks for a key. Unless their note says otherwise, ask again with "
+          "sign_in “key”.",
+    AddedMcpServerProblem.redirect =>
+      "It could not be added as asked: its address leads to a different one. Unless their note says otherwise, find "
+          "the final address and ask again with it.",
+    null ||
+    AddedMcpServerProblem.invalidName ||
+    AddedMcpServerProblem.nameTaken ||
+    AddedMcpServerProblem.invalidAddress ||
+    AddedMcpServerProblem.invalidKey ||
+    AddedMcpServerProblem.keyTooLong ||
+    AddedMcpServerProblem.noSecretStore ||
+    AddedMcpServerProblem.keyRefused ||
+    AddedMcpServerProblem.accessRefused ||
+    AddedMcpServerProblem.unreachable ||
+    AddedMcpServerProblem.timeout ||
+    AddedMcpServerProblem.notAnMcpServer ||
+    AddedMcpServerProblem.serverError ||
+    AddedMcpServerProblem.tooLarge ||
+    AddedMcpServerProblem.compressed ||
+    AddedMcpServerProblem.cancelled ||
+    AddedMcpServerProblem.unknown => null,
+  };
 
   /// The user sent the open [todo] back to refine, with [question] holding
   /// their optional note. [agentName] names the agent it is for, if any, which
