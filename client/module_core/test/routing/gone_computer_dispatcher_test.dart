@@ -42,7 +42,7 @@ void main() {
   test("a loaded list without the target returns home, then leaves it", () async {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
 
-    load.add(const RegisteredBridgesLoaded());
+    load.add(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     await pumpEventQueue();
 
     expect(calls, ["dismiss", "/shell-home", "leave"]);
@@ -72,12 +72,12 @@ void main() {
 
   test("every load is checked, and a target that is still there stays", () async {
     when(() => selectedComputer.goneTargetId).thenReturn(null);
-    load.add(const RegisteredBridgesLoaded());
+    load.add(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     await pumpEventQueue();
     expect(calls, isEmpty);
 
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
-    load.add(const RegisteredBridgesLoaded());
+    load.add(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     await pumpEventQueue();
     expect(calls, ["dismiss", "/shell-home", "leave"]);
   });

@@ -194,6 +194,7 @@ class RegisteredBridgesService({
   Future<List<BridgeSummary>> _fetchRegisteredBridges() async {
     final generation = _authGeneration;
     final mutationGeneration = _mutationGeneration;
+    final loaded = RegisteredBridgesLoaded(targetBridgeId: _connectionService.currentStatus.targetBridgeId);
     if (_load.value is RegisteredBridgesLoadFailed) _emitLoad(load: const RegisteredBridgesPending());
     try {
       final response = await _bridgeRepository.getRegisteredBridges();
@@ -212,7 +213,7 @@ class RegisteredBridgesService({
               if (generation != _authGeneration) return const [];
             }
             _emitBridges(bridges: const []);
-            _emitLoad(load: const RegisteredBridgesLoaded());
+            _emitLoad(load: loaded);
             return const [];
           }
           // Latch the positive answer so future transitions skip the network.
@@ -225,7 +226,7 @@ class RegisteredBridgesService({
           final sorted = _withPresence(bridges: _sortedByRecency(bridges: data));
           _bridgesCurrent = true;
           _emitBridges(bridges: sorted);
-          _emitLoad(load: const RegisteredBridgesLoaded());
+          _emitLoad(load: loaded);
           return sorted;
         case ErrorResponse(:final error):
           logw("Failed to fetch registered bridges: ${error.toString()}");

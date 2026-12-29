@@ -1,4 +1,5 @@
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -27,6 +28,9 @@ void main() {
     connection = MockConnectionService();
     registeredBridges = MockRegisteredBridgesService();
     analytics = stubbedProductAnalyticsService();
+    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
+    addTearDown(load.close);
+    when(() => registeredBridges.load).thenAnswer((_) => load.stream);
     when(() => connection.retarget(bridgeId: any(named: "bridgeId"))).thenAnswer((_) async {});
   });
 

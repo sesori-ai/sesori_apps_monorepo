@@ -90,7 +90,7 @@ void main() {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
     when(selectedComputer.leaveGone).thenAnswer((_) async {});
     final bridges = MockRegisteredBridgesService();
-    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded());
+    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     addTearDown(load.close);
     when(() => bridges.load).thenAnswer((_) => load.stream);
     final dispatcher = GoneComputerDispatcher(

@@ -9,6 +9,7 @@ import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../foundation/platform/active_bridge_locality.dart";
 import "../logging/logging.dart";
 import "../repositories/models/analytics_delivery_result.dart";
+import "models/registered_bridges_load.dart";
 import "product_analytics_service.dart";
 import "registered_bridges_service.dart";
 
@@ -114,12 +115,16 @@ class SelectedComputerService({
   /// The computer the app waits on although it is gone from the account's list,
   /// removed on another device, or null. Only a connection parked offline counts, and
   /// never this computer's own bridge, which registers again by itself. Ask
-  /// right after the list loaded: an older or failed one proves nothing.
+  /// right after the list loaded: a failed one proves nothing, and neither does
+  /// one requested before the app moved to this computer. Parking offline
+  /// requests a new one, which then decides.
   String? get goneTargetId {
     final status = _connectionService.currentStatus;
     if (status is! ConnectionBridgeOffline) return null;
     final target = status.targetBridgeId;
     if (target == null || target == _activeBridgeLocality.localBridgeId) return null;
+    final load = _registeredBridgesService.load.value;
+    if (load is! RegisteredBridgesLoaded || load.targetBridgeId != target) return null;
     return _registeredBridgesService.bridges.value.any((bridge) => bridge.id == target) ? null : target;
   }
 
