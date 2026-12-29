@@ -18,6 +18,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/added_mcp_test_support.dart";
+import "../../helpers/held_limit.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
@@ -26,6 +27,7 @@ import "../../helpers/stub_mcp_server.dart";
 import "../../helpers/test_database.dart";
 
 const _key = "sk-very-secret";
+const _useLimit = Duration(seconds: 10);
 
 void main() {
   late AppDatabase database;
@@ -62,24 +64,6 @@ void main() {
     );
   }
 
-  void startGroup({required Duration useLimit}) {
-    service = AddedMcpServerService(
-      servers: servers,
-      connections: AddedMcpConnectionRepository(
-        createClient: AddedMcpClient.new,
-        useLimit: useLimit,
-        idleLimit: const Duration(minutes: 1),
-      ),
-      agents: agents,
-      notices: ScriptedSessionNotices(),
-    );
-    addTearDown(service.dispose);
-    group = AddedToolGroup(
-      tools: AddedToolService(agents: agents, servers: service),
-      texts: const AddedToolTextBuilder(),
-    );
-  }
-
   setUp(() async {
     database = createTestDatabase();
     addTearDown(database.close);
@@ -102,7 +86,21 @@ void main() {
       database: database,
       storage: FakeOsSecretStorageApi(available: true),
     );
-    startGroup(useLimit: const Duration(seconds: 10));
+    service = AddedMcpServerService(
+      servers: servers,
+      connections: AddedMcpConnectionRepository(
+        createClient: AddedMcpClient.new,
+        useLimit: _useLimit,
+        idleLimit: const Duration(minutes: 1),
+      ),
+      agents: agents,
+      notices: ScriptedSessionNotices(),
+    );
+    addTearDown(service.dispose);
+    group = AddedToolGroup(
+      tools: AddedToolService(agents: agents, servers: service),
+      texts: const AddedToolTextBuilder(),
+    );
     ana = await addAgent(name: "ana", profileId: "work");
     ben = await addAgent(name: "ben", profileId: "work");
     await addAgent(name: "hana", profileId: "home");
@@ -381,11 +379,14 @@ void main() {
       "Tell the user; an agent tells Sesori with message_sesori instead.",
     );
 
-    startGroup(useLimit: const Duration(seconds: 2));
+    final limit = HeldLimit(length: _useLimit);
     stub
       ..key = null
-      ..onCall = ({required request, required id}) async {};
-    expect(await refusedCall(), allOf(startsWith("Posts didn't answer in time."), contains("don't just repeat it")));
+      ..onCall = ({required request, required id}) async => limit.expire();
+    expect(
+      await limit.run(refusedCall),
+      allOf(startsWith("Posts didn't answer in time."), contains("don't just repeat it")),
+    );
     for (final text in [mayHaveRun, signedOut, log.text]) {
       expect(text, isNot(anyOf(contains(_key), contains("127.0.0.1"), contains("private words"))));
     }

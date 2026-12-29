@@ -308,8 +308,9 @@ class AddedMcpClient._({
 /// sends, and a call's for not matching the tool's `outputSchema`.
 ///
 /// It also rejects all tools for one `inputSchema` it can't parse, such as an
-/// older draft's `exclusiveMinimum: true`. So each travels in the tool's
-/// `_meta`, which Sesori doesn't use, with a plain one in its place.
+/// older draft's `exclusiveMinimum: true`. So that one travels in the tool's
+/// `_meta`, which Sesori doesn't use, with a plain one in its place. The others
+/// stay: `mcp_dart` reads there which inputs a call repeats as headers.
 class _LenientTransport(super.url) extends StreamableHttpClientTransport {
   static const String _inputSchema = "sesoriInputSchema";
 
@@ -342,11 +343,21 @@ class _LenientTransport(super.url) extends StreamableHttpClientTransport {
   /// `icon` is the older protocol's single one, which `mcp_dart` parses too.
   static Map<String, dynamic> _usedFields({required Map<String, dynamic> item}) => {
     ...item,
-    if (item["inputSchema"] case final Map<String, dynamic> schema) ...{
+    if (item["inputSchema"] case final Map<String, dynamic> schema when !_canParse(inputSchema: schema)) ...{
       "inputSchema": const {"type": "object"},
       "_meta": {_inputSchema: schema},
     },
   }..removeWhere((key, _) => const {"icons", "icon", "outputSchema"}.contains(key));
+
+  static bool _canParse({required Map<String, dynamic> inputSchema}) {
+    try {
+      Tool.fromJson({"name": "", "inputSchema": inputSchema});
+      return true;
+    } on Object catch (error) {
+      Log.d("The inputs of an added MCP server's tool can't be checked: ${error.runtimeType}");
+      return false;
+    }
+  }
 }
 
 typedef _Connection = ({
