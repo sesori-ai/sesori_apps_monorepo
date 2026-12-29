@@ -73,6 +73,47 @@ void main() {
     expect(tester.element(find.text("visible:true")), same(element));
   });
 
+  testWidgets("returning home closes the pages over it in the pane and the popups above", (tester) async {
+    final shell = buildDesktopRoutes().single as ShellRoute;
+    final router = GoRouter(
+      initialLocation: AppRouteDef.sesori.path,
+      routes: [
+        ShellRoute(
+          navigatorKey: shell.navigatorKey,
+          builder: (context, state, child) => _paneBoundary(context: context, state: state, child: child),
+          routes: [GoRoute(path: AppRouteDef.sesori.path, builder: (_, _) => const Text("home"))],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, as the home opens an agent's page
+    Navigator.of(tester.element(find.text("home"))).push(
+      MaterialPageRoute<void>(builder: (_) => const Text("agent page")),
+    );
+    await tester.pumpAndSettle();
+    showDialog<void>(
+      context: tester.element(find.text("agent page")),
+      builder: (_) => const Dialog(child: Text("popup")),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("popup"), findsOneWidget);
+
+    final dispatcher = GoRouterRouteDispatcher(
+      router: router,
+      routerReady: Future<void>.value(),
+      home: const AppRoute.sesori(),
+      popupNavigatorKeys: [router.routerDelegate.navigatorKey],
+    );
+    dispatcher.returnHome();
+    await dispatcher.flushPendingForTesting();
+    await tester.pumpAndSettle();
+
+    expect(find.text("popup"), findsNothing);
+    expect(find.text("agent page"), findsNothing);
+    expect(find.text("home"), findsOneWidget);
+  });
+
   for (final reducedMotion in [false, true]) {
     testWidgets(
       reducedMotion ? "main-pane pages switch at once under reduced motion" : "main-pane pages cross-fade in 120 ms",

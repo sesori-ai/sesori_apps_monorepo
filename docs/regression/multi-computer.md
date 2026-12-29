@@ -17,7 +17,8 @@ area documents linked below own the detail.
   jump, as long as the account still has it. With nothing stored, the relay serves the account's default computer, the most recently connected one, and
   the app adopts the id the relay reports without reconnecting. Older apps that name no computer get that default
   ([bridge connectivity](bridge-connectivity.md)).
-- **Switch flow.** Every switch goes through one dispatcher: it replaces the route stack with Sesori's home, then
+- **Switch flow.** Every switch goes through one dispatcher: it closes everything open over Sesori's home, pages
+  and popups alike and without asking them, replaces the route stack with the home, then
   records the pick and retargets the connection, so no deeper screen ever has its computer change underneath it. The
   previous computer's socket is detached first, its late answers are dropped, and its bridge-scoped caches reset.
   Sesori's home then loads Sesori on the new computer and reopens the profile last open there, else its oldest
