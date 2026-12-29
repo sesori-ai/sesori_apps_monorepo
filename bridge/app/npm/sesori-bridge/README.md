@@ -16,7 +16,7 @@ The platform-specific native binary is pulled from the matching optional depende
 npx @sesori/bridge
 ```
 
-This installs the managed runtime and prints the next step. The bootstrap only installs — it never starts the bridge, and it forwards no arguments to it. On all platforms, open a new terminal so the new PATH entry is picked up (macOS/Linux: `~/.local/bin`; Windows: `%LOCALAPPDATA%\sesori\bin`), then start the bridge and check the version:
+This installs the managed runtime and prints the next step. The bootstrap only installs — it never starts the bridge, and it forwards no arguments to it. The new PATH entry (macOS/Linux: `~/.local/bin`; Windows: `%LOCALAPPDATA%\sesori\bin`) reaches new terminal windows only. On macOS and Linux, `~/.local/bin/sesori-bridge` works right away in the same window; on Windows, open a new terminal. In new terminal windows, `sesori-bridge` is enough:
 
 ```bash
 sesori-bridge            # start the bridge

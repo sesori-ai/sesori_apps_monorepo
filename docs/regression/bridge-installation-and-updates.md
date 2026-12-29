@@ -76,8 +76,9 @@ client's update steps shown wherever a feature needs a newer bridge.
   manifest, and verify artifacts before installing them. Both installer scripts use the
   canonical GitHub and GitHub API hosts and accept only exact `vX.Y.Z` stable tags when
   scanning releases; environment variables cannot redirect artifact downloads.
-- When the terminal that ran `install.sh` doesn't know `sesori-bridge` yet, the final box prints
-  `~/.local/bin/sesori-bridge`, which works in that window, and says that `sesori-bridge` is enough in new ones.
+- When the terminal that ran `install.sh`, or `npx @sesori/bridge` on macOS and Linux, doesn't know `sesori-bridge`
+  yet, the final box prints `~/.local/bin/sesori-bridge`, which works in that window, and says that `sesori-bridge` is
+  enough in new ones. On Windows, `npx @sesori/bridge` asks for a new terminal window.
 - An interactive standalone `run` on a sufficiently wide terminal identifies the bridge
   with the installer wordmark and current version. It uses the shared color and Unicode
   capability rules plus a compact ASCII fallback, while supervised starts, redirected

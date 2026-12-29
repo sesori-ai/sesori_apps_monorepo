@@ -150,24 +150,33 @@ function printInstallSummary(options) {
     ui.completion({
       version: options.version,
       location: options.installRoot,
-      onPath: true,
+      newTerminals: null,
       command: commands.pathCommand,
     });
-  } else if (!symlinkReady && process.platform !== "win32") {
+  } else if (process.platform === "win32") {
+    ui.completion({
+      version: options.version,
+      location: options.installRoot,
+      newTerminals: "required",
+      command: commands.pathCommand,
+    });
+  } else if (symlinkReady) {
+    // The PATH change only reaches new terminal windows, so print the path that
+    // works in this one.
+    ui.completion({
+      version: options.version,
+      location: options.installRoot,
+      newTerminals: "shorter",
+      command: "~/.local/bin/sesori-bridge",
+    });
+  } else {
     // The managed symlink is missing/blocked: instruct the user to run the
     // managed binary directly rather than the bare command.
     ui.completion({
       version: options.version,
       location: options.installRoot,
-      onPath: true,
+      newTerminals: null,
       command: commands.managed,
-    });
-  } else {
-    ui.completion({
-      version: options.version,
-      location: options.installRoot,
-      onPath: false,
-      command: commands.pathCommand,
     });
   }
 }

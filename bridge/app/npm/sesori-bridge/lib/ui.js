@@ -337,12 +337,15 @@ Ui.prototype.panelEmphasisRow = function(prefix, emphasis, suffix, border) {
   );
 };
 
-// Quiet success confirmation + boxed "Next steps" call-to-action. onPath controls
-// whether the "open a new terminal" instruction is shown.
+// Quiet success confirmation + boxed "Next steps" call-to-action. command is the
+// one to run. newTerminals says what new terminal windows have to do with it:
+// "required" when it works only there, "shorter" when it works here and the bare
+// sesori-bridge is enough there, null when there is nothing to say. The words
+// match install.sh.
 Ui.prototype.completion = function(options) {
   var version = options.version;
   var location = options.location;
-  var onPath = options.onPath;
+  var newTerminals = options.newTerminals;
   var command = options.command || "sesori-bridge";
 
   this._write("");
@@ -363,7 +366,7 @@ Ui.prototype.completion = function(options) {
   this.panelTop(border);
   this.panelRow("Next steps", this._c.bold, border);
   this.panelRow("", "", border);
-  if (!onPath) {
+  if (newTerminals === "required") {
     this.panelEmphasisRow("In a ", "new terminal", " window, run:", border);
     if (fitsInBox) {
       this.panelRow("", "", border);
@@ -371,6 +374,10 @@ Ui.prototype.completion = function(options) {
   }
   if (fitsInBox) {
     this.panelCommandRow(command, comment, border);
+  }
+  if (newTerminals === "shorter") {
+    this.panelRow("", "", border);
+    this.panelEmphasisRow("In new terminal windows, ", "sesori-bridge", " is enough.", border);
   }
   this.panelBottom(border);
 
