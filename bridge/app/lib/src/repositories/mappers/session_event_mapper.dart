@@ -274,8 +274,8 @@ class const SessionEventMapper() {
         },
         null => const BridgeSseSessionError(sessionID: null),
       },
-      BridgeSseSessionSignInFailed(:final sessionID) => switch (mapped(sessionID)) {
-        final sessionId? => BridgeSseSessionSignInFailed(sessionID: sessionId),
+      BridgeSseSessionSignInFailed(:final sessionID, :final failsHarness) => switch (mapped(sessionID)) {
+        final sessionId? => BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: failsHarness),
         null => null,
       },
       BridgeSseSessionCompacted(:final sessionID) => switch (mapped(sessionID)) {

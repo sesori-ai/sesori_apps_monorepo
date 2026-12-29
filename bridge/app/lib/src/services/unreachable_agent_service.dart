@@ -22,9 +22,9 @@ import "session_notice_service.dart";
 /// about still waits; the rest lives in memory, so a restart begins the wait
 /// anew.
 ///
-/// An agent whose turn failed for a missing sign-in is told about right away,
-/// and again only once a turn went without that failure or the bridge
-/// restarted.
+/// An agent whose turn failed for a missing sign-in is told about once, right
+/// away or when a check confirmed it (`RefusedTurnService`), and again only
+/// once a turn went without that failure or the bridge restarted.
 class UnreachableAgentService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
@@ -63,8 +63,9 @@ class UnreachableAgentService({
 
   /// Tells Sesori that the turn of [sessionId] failed because its harness is
   /// not signed in, unless it was told already or the agent is paused or
-  /// retired. Nothing starts a new turn by itself. Never throws.
-  Future<void> tellSignInFailed({required String sessionId}) async {
+  /// retired. [continuesByItself] says whether it gets a notice to go on once
+  /// the harness is signed in. Never throws.
+  Future<void> tellSignInFailed({required String sessionId, required bool continuesByItself}) async {
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return;
     final last = _signInFailures[sessionId];
     _signInFailures[sessionId] = (failed: true, ended: last?.ended ?? false);
@@ -83,8 +84,9 @@ class UnreachableAgentService({
             summary: "$name's sign-in or API key was refused",
             guidance:
                 "$name's (agent_id: $id) last turn failed because its sign-in or API key for "
-                "${_plugins.displayName(pluginId: pluginId)} was refused. Tell the user. Once that is fixed, message "
-                "$name to continue.",
+                "${_plugins.displayName(pluginId: pluginId)} was refused. Tell the user. "
+                "${continuesByItself ? "Once that is fixed, $name is told to continue by itself; message it only if it "
+                          "doesn't." : "Once that is fixed, message $name to continue."}",
             reference: null,
             detail: null,
           ),

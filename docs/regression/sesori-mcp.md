@@ -492,9 +492,11 @@ own, because there a session given one breaks the profile's own servers
   it ends well after a failure, or it moves. A restart does not tell it again while anything it was told about still
   waits; once all of that is done or deleted, the next outage is told; the 10 minutes are in memory and start over. A told notice that is dropped is
   tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
-- When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice right away, "<agent>'s
-  sign-in or API key was refused", asking it to tell the user and to message the agent once that is fixed. No turn starts
-  by itself. Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
+- When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice, "<agent>'s
+  sign-in or API key was refused", asking it to tell the user. On Claude Code's own login it comes only once a check
+  confirms the refusal, and says that the agent is told to continue by itself, see
+  [session history and recovery](session-history-and-recovery.md#a-refused-turn-goes-on). For Codex, Muse Code and an
+  added account it comes right away and asks Sesori to message the agent once that is fixed: nothing continues it. Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
   A paused or retired agent's failure tells nothing, checked right before the send; the first one after its resume does.
   Only Claude Code (`authentication_failed`, added accounts included), Codex (`unauthorized` or HTTP 401, not while it
   retries) and Muse Code (`auth_required`) say so explicitly; other harnesses' failed turns tell nothing. Known limits:

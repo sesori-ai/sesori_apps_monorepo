@@ -105,7 +105,7 @@ class MusePlugin._({
   @override
   Iterable<BridgeSseEvent> mapPromptFailure({required String sessionId, required Object error}) => [
     if (error is AcpRpcException && error.isAuthRequired) ...[
-      BridgeSseSessionSignInFailed(sessionID: sessionId),
+      BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: false),
       BridgeSseTuiToastShow(
         sessionID: sessionId,
         title: "Muse Code needs a login",

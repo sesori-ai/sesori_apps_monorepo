@@ -77,7 +77,13 @@ class const BridgeSseSessionError({required final String? sessionID}) extends Br
 /// A turn failed because the harness, or the account the session runs on, is
 /// not signed in. It comes beside the turn's own error, and only from plugins
 /// whose harness says so explicitly. Not a client-facing SSE payload.
-class const BridgeSseSessionSignInFailed({required final String sessionID}) extends BridgeSseEvent;
+class const BridgeSseSessionSignInFailed({
+  required final String sessionID,
+
+  /// Whether the harness's own login was refused, so the plugin also reports a
+  /// `PluginAuthenticationRequiredException` right after this event.
+  required final bool failsHarness,
+}) extends BridgeSseEvent;
 
 class const BridgeSseSessionCompacted({required final String sessionID}) extends BridgeSseEvent;
 

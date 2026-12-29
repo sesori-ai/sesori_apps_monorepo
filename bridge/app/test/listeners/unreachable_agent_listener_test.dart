@@ -650,7 +650,7 @@ class _Bridge({
       event: NormalizedStatusEvent(sessionId: sessionId, status: status),
     );
     void fail() => event(
-      event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId)),
+      event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: false)),
     );
     status(const SessionStatus.busy(since: null));
     status(const SessionStatus.busy(since: null));

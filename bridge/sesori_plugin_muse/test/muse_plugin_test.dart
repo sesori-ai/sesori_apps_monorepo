@@ -90,7 +90,9 @@ void main() {
     test("a logged-out turn comes with a login toast", () {
       final loggedOut = AcpRpcException(method: "<response>", code: AcpRpcException.authRequiredCode, message: "x");
       expect(plugin.mapPromptFailure(sessionId: "s1", error: loggedOut), [
-        isA<BridgeSseSessionSignInFailed>().having((event) => event.sessionID, "sessionID", "s1"),
+        isA<BridgeSseSessionSignInFailed>()
+            .having((e) => e.failsHarness, "failsHarness", isFalse)
+            .having((event) => event.sessionID, "sessionID", "s1"),
         isA<BridgeSseTuiToastShow>().having((toast) => toast.message, "message", contains("muse login")),
       ]);
       expect(plugin.mapPromptFailure(sessionId: "s1", error: StateError("lost")), isEmpty);
