@@ -48,7 +48,12 @@ void main() {
     db = createTestDatabase();
     addTearDown(db.close);
     final profiles = await loadTestSesoriProfiles(database: db);
-    agents = await loadTestSesoriAgents(database: db);
+    // Agents are listed by when they were created.
+    var created = _now;
+    agents = await withClock(
+      Clock(() => created = created.add(const Duration(seconds: 1))),
+      () => loadTestSesoriAgents(database: db),
+    );
     final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
     Future<void> addSession({required String id, required String pluginId}) => insertTestSession(
       db: db,
