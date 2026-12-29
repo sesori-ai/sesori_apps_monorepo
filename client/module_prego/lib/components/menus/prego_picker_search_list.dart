@@ -140,8 +140,9 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
       if (row == null) return;
       final box = row.findRenderObject();
       if (box is! RenderBox) return;
+      final fade = MoreBelowFade.heightIn(viewport: _scrollController.position.viewportDimension);
       // With the fade's height below it, so the highlighted option never sits under the fade.
-      box.showOnScreen(rect: Rect.fromLTWH(0, 0, box.size.width, box.size.height + MoreBelowFade.height));
+      box.showOnScreen(rect: Rect.fromLTWH(0, 0, box.size.width, box.size.height + fade));
     });
   }
 

@@ -8,6 +8,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 const _harnesses = [
@@ -68,6 +69,8 @@ Future<_Calls> _open(
   Size screen = const Size(390, 844),
   Future<AgentAccountSwitchOutcome> Function()? accountOutcome,
   Future<bool> Function({required AgentModel model})? modelOutcome,
+  PregoInteractionMode mode = PregoInteractionMode.touch,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view
     ..physicalSize = screen * 3
@@ -113,9 +116,10 @@ Future<_Calls> _open(
   );
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildPregoThemeData(brightness: Brightness.light),
+      theme: buildPregoThemeData(brightness: brightness),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => PregoInteractionScope(mode: mode, child: child ?? const SizedBox.shrink()),
       // The sheet opens from a page pushed over a base page, so a stray pop
       // of that page shows.
       home: Builder(
@@ -442,6 +446,27 @@ void main() {
 
     expect(calls.accounts, ["work-b", "work-a"]);
   });
+
+  for (final mode in PregoInteractionMode.values) {
+    testWidgets("a long model list fades into the sheet's own colour under $mode", (tester) async {
+      await _open(
+        tester,
+        mode: mode,
+        brightness: Brightness.dark,
+        loadModels: ({required pluginId}) async => [
+          for (var i = 0; i < 20; i++) _provider(id: "provider-$i", modelID: "model-$i", name: "Model $i"),
+        ],
+      );
+      final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+      expect(tester.widget<AnimatedOpacity>(fade).opacity, 1);
+      final gradient = find.descendant(of: fade, matching: find.byType(DecoratedBox));
+      final colors = switch (tester.widget<DecoratedBox>(gradient).decoration) {
+        BoxDecoration(gradient: LinearGradient(:final colors)) => colors,
+        _ => const <Color>[],
+      };
+      expect(colors.last, tester.element(fade).prego.colors.bgSecondary);
+    });
+  }
 
   testWidgets("every model is one tap away when the list shows one per family", (tester) async {
     ProviderModel gpt({required String id, required String name, required String released}) => ProviderModel(

@@ -204,7 +204,7 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   a search, and checks the selection, following changes while open. The command picker shows source tags, wraps long
   names and stays lazy for large catalogs. On desktop the search takes focus, Up and Down move one highlight skipping
   headings, Enter picks and Esc closes without a choice; while more rows follow, the list's last row fades out, as in
-  every long popover, and the highlighted row always stands clear of that fade; on the phone the keyboard stays down until the field is tapped.
+  every long popover, and the highlighted row always stands clear of that fade; a list too short for that, as with large text in a low window, has no fade; on the phone the keyboard stays down until the field is tapped.
 
 ### Fast mode
 

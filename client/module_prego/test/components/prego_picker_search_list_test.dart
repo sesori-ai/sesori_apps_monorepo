@@ -16,8 +16,14 @@ void main() {
     required PregoInteractionMode mode,
     // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only two short rows
     List<String> names = const ["first", "second"],
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only the usual window
+    Size size = const Size(390, 600),
+    // ignore: no_slop_linter/prefer_required_named_parameters, most cases need only the usual text size
+    double textScale = 1,
   }) async {
-    tester.view.physicalSize = const Size(390, 600);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -130,6 +136,35 @@ void main() {
 
     await press(tester: tester, key: LogicalKeyboardKey.arrowUp);
     expect(find.text("option 38").hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a list too short for a large row beside the fade has none, and keeps the highlight in view", (
+    tester,
+  ) async {
+    await pumpList(
+      tester: tester,
+      mode: PregoInteractionMode.pointer,
+      names: [for (var i = 0; i < 10; i++) "option $i"],
+      size: const Size(390, 200),
+      textScale: 3,
+    );
+    final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
+    final list = tester.getRect(find.byType(ListView));
+    void expectShown({required int option}) {
+      final row = tester.getRect(find.text("option $option"));
+      expect(row.top, greaterThanOrEqualTo(list.top), reason: "option $option");
+      expect(row.bottom, lessThanOrEqualTo(list.bottom), reason: "option $option");
+      expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
+    }
+
+    for (var i = 1; i < 10; i++) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowDown);
+      expectShown(option: i);
+    }
+    for (var i = 8; i >= 0; i--) {
+      await press(tester: tester, key: LogicalKeyboardKey.arrowUp);
+      expectShown(option: i);
+    }
   });
 
   testWidgets("rows added for the same query keep the option the user moved to; a new query starts from the top", (
