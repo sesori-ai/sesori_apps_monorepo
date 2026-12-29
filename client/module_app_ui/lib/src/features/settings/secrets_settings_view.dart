@@ -261,25 +261,28 @@ class const _SecretRow({
 
   Future<void> _edit({required BuildContext context}) {
     final cubit = context.read<SecretsCubit>();
+    final computer = cubit.computer;
     return showPregoModal<void>(
       context: context,
       title: context.loc.settingsSecretsEditTitle,
-      builder: (_) => _EditSecretSheet(secret: secret, cubit: cubit),
+      builder: (_) => _EditSecretSheet(secret: secret, cubit: cubit, computer: computer),
     );
   }
 
   Future<void> _setAlwaysAllowed({required BuildContext context, required bool alwaysAllowed}) {
     final cubit = context.read<SecretsCubit>();
+    final computer = cubit.computer;
     return _sendChange(
       alerts: PregoPopupAlertPresenter.of(context),
       loc: context.loc,
-      send: () => cubit.setAlwaysAllowed(secretId: secret.id, alwaysAllowed: alwaysAllowed),
+      send: () => cubit.setAlwaysAllowed(computer: computer, secretId: secret.id, alwaysAllowed: alwaysAllowed),
     );
   }
 
   Future<void> _confirmRemove({required BuildContext context}) async {
     final loc = context.loc;
     final cubit = context.read<SecretsCubit>();
+    final computer = cubit.computer;
     // Read now: the list may drop this row's context while the sheet is open.
     final alerts = PregoPopupAlertPresenter.of(context);
     final agent = secret.askedBy;
@@ -298,7 +301,7 @@ class const _SecretRow({
     await _sendChange(
       alerts: alerts,
       loc: loc,
-      send: () => cubit.remove(secretId: secret.id),
+      send: () => cubit.remove(computer: computer, secretId: secret.id),
     );
   }
 }
@@ -319,8 +322,11 @@ Future<void> _sendChange({
 
 /// Edits the name and note of [secret] and saves what changed. It closes once
 /// that is saved, so a failed save keeps what was typed.
-class const _EditSecretSheet({required final SesoriSecretSummary secret, required final SecretsCubit cubit})
-    extends StatefulWidget {
+class const _EditSecretSheet({
+  required final SesoriSecretSummary secret,
+  required final SecretsCubit cubit,
+  required final OnlyComputer computer,
+}) extends StatefulWidget {
   @override
   State<_EditSecretSheet> createState() => _EditSecretSheetState();
 }
@@ -364,7 +370,12 @@ class _EditSecretSheetState() extends State<_EditSecretSheet> {
       _saving = true;
       _error = null;
     });
-    final result = await widget.cubit.update(secretId: widget.secret.id, title: title, note: note);
+    final result = await widget.cubit.update(
+      computer: widget.computer,
+      secretId: widget.secret.id,
+      title: title,
+      note: note,
+    );
     if (!mounted) return;
     final error = switch (result) {
       SecretUpdateResult.saved => null,

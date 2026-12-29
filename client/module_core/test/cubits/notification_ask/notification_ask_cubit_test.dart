@@ -41,6 +41,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: any(named: "computer"),
       ),
     ).thenAnswer(
       (_) async => accepted
@@ -58,6 +59,7 @@ void main() {
       fastMode: false,
       command: null,
       commandSource: null,
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     await Future<void>.delayed(Duration.zero);
   }

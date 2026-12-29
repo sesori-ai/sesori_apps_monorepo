@@ -1,6 +1,7 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -9,6 +10,8 @@ import "package:test/test.dart";
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockRelayHttpApiClient client;
   late SessionAutoContinuationService service;
   setUp(() {
@@ -24,6 +27,7 @@ void main() {
         any(),
         fromJson: any(named: "fromJson"),
         body: any(named: "body"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => response);
   }
@@ -41,6 +45,7 @@ void main() {
         any(),
         fromJson: any(named: "fromJson"),
         body: any(named: "body"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final parse = invocation.namedArguments[#fromJson] as Session Function(Map<String, dynamic>);
@@ -52,6 +57,7 @@ void main() {
         "/session/auto-continuation",
         fromJson: any(named: "fromJson"),
         body: const SetSessionAutoContinuationRequest(sessionId: "session-1", enabled: true),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });

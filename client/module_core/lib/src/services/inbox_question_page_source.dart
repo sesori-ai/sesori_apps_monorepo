@@ -4,6 +4,8 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/page_draft.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
@@ -22,9 +24,15 @@ import "question_page_source.dart";
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
   required final ProductAnalyticsService _productAnalyticsService,
+  required final ConnectionService _connectionService,
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
 }) implements RejectableQuestionPageSource, RefinableQuestionPageSource {
+  OnlyComputer? _foundOn;
+
+  @override
+  OnlyComputer get computer => _foundOn ?? _connectionService.currentComputer;
+
   /// The revision of each version of the page a lookup returned, by its
   /// content. A submit sends the revision of the version it answers, which
   /// need not be the newest: a lookup may land while the user still sees an
@@ -90,13 +98,15 @@ class InboxQuestionPageSource({
     return _respond(entry: found?.page);
   }
 
-  Future<InboxPageFound?> _found() async => switch (await _repository.findPage(
-    profileId: profileId,
-    pageId: pageId,
-  )) {
-    SuccessResponse(:final data) => data,
-    ErrorResponse(:final error) => throw error,
-  };
+  Future<InboxPageFound?> _found() async {
+    final askedOn = _connectionService.currentComputer;
+    final found = switch (await _repository.findPage(profileId: profileId, pageId: pageId)) {
+      SuccessResponse(:final data) => data,
+      ErrorResponse(:final error) => throw error,
+    };
+    if (found != null) _foundOn = askedOn;
+    return found;
+  }
 
   QuestionPageLookup _respond({required SesoriInboxPage? entry}) {
     if (entry != null) _revisions[entry.page] = entry.revision;
@@ -195,6 +205,7 @@ class InboxQuestionPageSource({
       revision: revision,
       answers: draft.answersIn(page: page),
       note: draft.note,
+      computer: computer,
     )) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
@@ -221,7 +232,13 @@ class InboxQuestionPageSource({
   }) async {
     final revision = _revisions[page];
     if (revision == null) return const PageSubmitChanged();
-    return switch (await _repository.returnPage(pageId: pageId, revision: revision, answers: answers, note: note)) {
+    return switch (await _repository.returnPage(
+      pageId: pageId,
+      revision: revision,
+      answers: answers,
+      note: note,
+      computer: computer,
+    )) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
@@ -232,7 +249,7 @@ class InboxQuestionPageSource({
 
   @override
   Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
-    final result = switch (await _repository.rejectPage(pageId: pageId, note: note)) {
+    final result = switch (await _repository.rejectPage(pageId: pageId, note: note, computer: computer)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };

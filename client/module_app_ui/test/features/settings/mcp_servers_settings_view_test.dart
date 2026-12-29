@@ -12,7 +12,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockServersCubit() extends MockCubit<AddedMcpServersState> implements AddedMcpServersCubit;
+class _MockServersCubit() extends MockCubit<AddedMcpServersState> implements AddedMcpServersCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockAddCubit() extends MockCubit<AddMcpServerState> implements AddMcpServerCubit;
 
@@ -47,6 +51,8 @@ const _add = Key("add-mcp-server-add");
 const _cancel = Key("add-mcp-server-cancel");
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockServersCubit servers;
   late _MockAddCubit adding;
   late StreamController<AddMcpServerState> addStates;
@@ -188,7 +194,12 @@ void main() {
     });
 
     testWidgets("removes a server only after asking, and says when that failed", (tester) async {
-      when(() => servers.remove(serverId: "tickets")).thenAnswer((_) async => false);
+      when(
+        () => servers.remove(
+          serverId: "tickets",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => false);
       Future<void> askToRemove() async {
         await tester.tap(find.byKey(const ValueKey("mcp-server-actions-tickets")));
         await tester.pumpAndSettle();
@@ -202,13 +213,23 @@ void main() {
       expect(find.textContaining("deletes its key"), findsOneWidget);
       await tester.tap(find.byKey(const Key("settings-remove-cancel")));
       await tester.pumpAndSettle();
-      verifyNever(() => servers.remove(serverId: any(named: "serverId")));
+      verifyNever(
+        () => servers.remove(
+          serverId: any(named: "serverId"),
+          computer: any(named: "computer"),
+        ),
+      );
 
       await askToRemove();
       await tester.tap(find.byKey(const Key("settings-remove-confirm")));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      verify(() => servers.remove(serverId: "tickets")).called(1);
+      verify(
+        () => servers.remove(
+          serverId: "tickets",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
       expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 1));
     });

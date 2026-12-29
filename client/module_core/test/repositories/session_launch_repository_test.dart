@@ -29,6 +29,7 @@ void main() {
     launchId: launchId,
     projectId: "project-1",
     pluginId: "claude",
+    bridgeId: "bridge",
     startedAt: startedAt,
     projectName: "Sesori",
     submission: submission,
@@ -72,6 +73,7 @@ void main() {
       launchId: "launch-1",
       projectId: "project-1",
       pluginId: "claude",
+      bridgeId: "bridge",
       startedAt: startedAt,
       projectName: "Sesori",
       submission: NewSessionSubmissionSnapshot.text(

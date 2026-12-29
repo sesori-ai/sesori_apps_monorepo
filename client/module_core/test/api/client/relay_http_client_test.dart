@@ -3,6 +3,7 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -61,7 +62,11 @@ void main() {
         );
 
         // Act
-        final result = await client.get<String>("/session", fromJson: (json) => json["value"] as String);
+        final result = await client.get<String>(
+          "/session",
+          fromJson: (json) => json["value"] as String,
+          computer: const ConnectedComputer(),
+        );
 
         // Assert
         expect(result, isA<SuccessResponse<String>>());
@@ -99,6 +104,7 @@ void main() {
           "/session",
           fromJson: (json) => json["value"] as String,
           body: {"key": "value"},
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -130,6 +136,7 @@ void main() {
           body: {"key": "value"},
           sensitiveResponse: false,
           timeout: RelayHttpApiClient.defaultRequestTimeout,
+          computer: const ConnectedComputer(),
         );
         final malformed = await client.postDecodedInBackground<String>(
           path: "/session/messages/through",
@@ -137,6 +144,7 @@ void main() {
           body: {"key": "value"},
           sensitiveResponse: false,
           timeout: RelayHttpApiClient.defaultRequestTimeout,
+          computer: const ConnectedComputer(),
         );
 
         expect(decoded, isA<SuccessResponse<String>>().having((response) => response.data, "data", "ok"));
@@ -156,7 +164,11 @@ void main() {
         ).thenAnswer((_) async => const RelayResponse(id: "req", status: 200, headers: {}, body: '{"value":"ok"}'));
 
         final decodesBefore = _decodesOnThisIsolate;
-        final decoded = await client.getDecodedInBackground<String>(path: "/projects", fromJson: _countedValue);
+        final decoded = await client.getDecodedInBackground<String>(
+          path: "/projects",
+          fromJson: _countedValue,
+          computer: const ConnectedComputer(),
+        );
 
         expect(decoded, isA<SuccessResponse<String>>().having((response) => response.data, "data", "ok"));
         expect(_decodesOnThisIsolate, decodesBefore, reason: "the decode ran on another isolate");
@@ -197,6 +209,7 @@ void main() {
             rendition: SessionAttachmentRendition.original,
           ),
           timeout: timeout,
+          computer: const ConnectedComputer(),
         );
 
         expect(result, isA<SuccessResponse<SessionAttachmentResponse>>());
@@ -231,7 +244,11 @@ void main() {
             ),
           ).thenAnswer((_) async => RelayResponse(id: "req", status: 200, headers: const {}, body: body));
           final result = await runZoned(
-            () => client.get<int>("/session/messages", fromJson: (json) => json["value"] as int),
+            () => client.get<int>(
+              "/session/messages",
+              fromJson: (json) => json["value"] as int,
+              computer: const ConnectedComputer(),
+            ),
             zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logs.add(line)),
           );
           final error = (result as ErrorResponse<int>).error as JsonParsingError;
@@ -271,6 +288,7 @@ void main() {
               rendition: SessionAttachmentRendition.thumbnail,
             ),
             timeout: const Duration(minutes: 2),
+            computer: const ConnectedComputer(),
           ),
           zoneSpecification: ZoneSpecification(
             print: (_, _, _, line) => logs.add(line),
@@ -305,6 +323,7 @@ void main() {
             rendition: SessionAttachmentRendition.thumbnail,
           ),
           timeout: const Duration(minutes: 2),
+          computer: const ConnectedComputer(),
         );
 
         final error = (result as ErrorResponse<SessionAttachmentResponse>).error as NonSuccessCodeError;
@@ -333,6 +352,7 @@ void main() {
           "/session/1",
           fromJson: (json) => json["value"] as String,
           body: {"key": "value"},
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -369,6 +389,7 @@ void main() {
         final result = await client.delete<String>(
           "/session/1",
           fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -398,6 +419,7 @@ void main() {
         final result = await client.get<String>(
           "/session",
           fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -422,6 +444,7 @@ void main() {
           "/search",
           fromJson: (json) => json.toString(),
           queryParameters: {"q": "flutter", "limit": "10"},
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -453,6 +476,7 @@ void main() {
           "/session",
           fromJson: (json) => json.toString(),
           headers: {"x-project-id": "/home/user/project"},
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -483,6 +507,7 @@ void main() {
           fromJson: (json) => json.toString(),
           body: {"key": "value"},
           headers: {"x-project-id": "/home/user/project"},
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -511,6 +536,7 @@ void main() {
         final result = await client.get<String>(
           "/health",
           fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -528,6 +554,7 @@ void main() {
         final result = await client.get<String>(
           "/health",
           fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -545,6 +572,7 @@ void main() {
           "/session",
           fromJson: (json) => json.toString(),
           body: null,
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -562,6 +590,7 @@ void main() {
           "/session/1",
           fromJson: (json) => json.toString(),
           body: null,
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -578,6 +607,7 @@ void main() {
         final result = await client.delete<String>(
           "/session/1",
           fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
         );
 
         // Assert
@@ -611,7 +641,11 @@ void main() {
         );
 
         // Act
-        final result = await client.get<String>("/protected", fromJson: (json) => json.toString());
+        final result = await client.get<String>(
+          "/protected",
+          fromJson: (json) => json.toString(),
+          computer: const ConnectedComputer(),
+        );
 
         // Assert: 401 should be re-mapped to NotAuthenticatedError
         expect(result, isA<ErrorResponse<String>>());

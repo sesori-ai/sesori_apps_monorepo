@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "client/relay_http_client.dart";
 
 @lazySingleton
@@ -15,6 +16,7 @@ class PermissionApi({required final RelayHttpApiClient _client}) {
       "/permission/reply",
       fromJson: SuccessEmptyResponse.fromJson,
       body: ReplyToPermissionRequest(requestId: requestId, sessionId: sessionId, reply: reply),
+      computer: const ConnectedComputer(),
     );
   }
 }

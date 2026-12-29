@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "client/relay_http_client.dart";
 
 /// The MCP servers the user added in Sesori, without their keys.
@@ -14,18 +15,37 @@ class AddedMcpServersApi({required final RelayHttpApiClient _client}) {
     "/added-mcp-servers",
     fromJson: AddedMcpServerList.fromJson,
     queryParameters: {"profile": profileId},
+    computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<AddAddedMcpServerResult>> add({required AddAddedMcpServerRequest request}) => _client.post(
+  Future<ApiResponse<AddAddedMcpServerResult>> add({
+    required OnlyComputer computer,
+    required AddAddedMcpServerRequest request,
+  }) => _client.post(
     "/added-mcp-servers/add",
     fromJson: AddAddedMcpServerResult.fromJson,
     body: request,
     timeout: _addTimeout,
+    computer: computer,
   );
 
-  Future<ApiResponse<SuccessEmptyResponse>> cancelAdd({required CancelAddedMcpServerAddRequest request}) =>
-      _client.post("/added-mcp-servers/add/cancel", fromJson: SuccessEmptyResponse.fromJson, body: request);
+  Future<ApiResponse<SuccessEmptyResponse>> cancelAdd({
+    required OnlyComputer computer,
+    required CancelAddedMcpServerAddRequest request,
+  }) => _client.post(
+    "/added-mcp-servers/add/cancel",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: computer,
+  );
 
-  Future<ApiResponse<SuccessEmptyResponse>> remove({required RemoveAddedMcpServerRequest request}) =>
-      _client.post("/added-mcp-servers/remove", fromJson: SuccessEmptyResponse.fromJson, body: request);
+  Future<ApiResponse<SuccessEmptyResponse>> remove({
+    required OnlyComputer computer,
+    required RemoveAddedMcpServerRequest request,
+  }) => _client.post(
+    "/added-mcp-servers/remove",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: computer,
+  );
 }

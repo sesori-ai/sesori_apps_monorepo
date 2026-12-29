@@ -85,7 +85,13 @@ void main() {
         projectId: any(named: "projectId"),
       ),
     ).thenAnswer((_) async => snapshot);
-    when(() => restore.restore(sessionId: _sessionId, message: edited)).thenAnswer(
+    when(
+      () => restore.restore(
+        sessionId: _sessionId,
+        message: edited,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => RestoredComposer(
         draft: ComposerDraft.typed(text: "first prompt"),
         attachments: const [],
@@ -380,6 +386,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     );
   });

@@ -59,6 +59,8 @@ final _buildBox = _computer(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockComputersCubit computersCubit;
   late _MockComputerListCubit listCubit;
   late List<(String, ComputerSwitchSource)> switched;

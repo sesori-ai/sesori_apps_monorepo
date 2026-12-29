@@ -7,10 +7,15 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockPluginManagementService() extends Mock implements PluginManagementService;
+class _MockPluginManagementService() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
@@ -72,6 +77,7 @@ class FirstSetupDriver({
       () => service.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((
       call,
@@ -85,6 +91,7 @@ class FirstSetupDriver({
       () => service.startAuthentication(
         pluginId: any(named: "pluginId"),
         target: any(named: "target"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((call) async {
       final challenge = call.namedArguments[#pluginId] == claudeId ? pastedCodeChallenge : deviceCodeChallenge;
@@ -202,7 +209,7 @@ class FirstSetupDriver({
       profileService: _profiles,
       lifecycleSource: _lifecycle,
     );
-    management = PluginManagementCubit(service: service, urlLauncher: launcher);
+    management = PluginManagementCubit(service: service, urlLauncher: launcher, textDrafts: textDraftsForTest());
     addTearDown(management.close);
     addTearDown(setup.close);
   }

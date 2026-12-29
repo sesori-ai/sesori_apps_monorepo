@@ -6,6 +6,8 @@ import "package:test/test.dart";
 class _MockHostUpdateApi() extends Mock implements HostUpdateApi;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockHostUpdateApi api;
   late HostUpdateRepository repository;
 
@@ -27,37 +29,54 @@ void main() {
 
   test("a 404 means the bridge predates the routes", () async {
     when(api.getStatus).thenAnswer((_) async => refused(code: 404));
-    when(api.startCheck).thenAnswer((_) async => refused(code: 404));
+    when(() => api.startCheck(computer: any(named: "computer"))).thenAnswer((_) async => refused(code: 404));
 
     expect(await repository.load(), isA<HostUpdateLoadUnsupported>());
-    expect(await repository.startCheck(), isA<HostUpdateCheckUnsupported>());
+    expect(
+      await repository.startCheck(computer: const OnlyComputer(bridgeId: "bridge")),
+      isA<HostUpdateCheckUnsupported>(),
+    );
   });
 
   test("a bodiless 202 starts a check", () async {
-    when(api.startCheck).thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
+    when(() => api.startCheck(computer: any(named: "computer")))
+        .thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
 
-    expect(await repository.startCheck(), isA<HostUpdateCheckStarted>());
+    expect(
+      await repository.startCheck(computer: const OnlyComputer(bridgeId: "bridge")),
+      isA<HostUpdateCheckStarted>(),
+    );
   });
 
   test("any other error is a failure", () async {
     when(api.getStatus).thenAnswer((_) async => refused(code: 500));
-    when(api.startCheck).thenAnswer((_) async => refused(code: 503));
+    when(() => api.startCheck(computer: any(named: "computer"))).thenAnswer((_) async => refused(code: 503));
 
     expect(await repository.load(), isA<HostUpdateLoadFailure>());
-    expect(await repository.startCheck(), isA<HostUpdateCheckFailure>());
+    expect(
+      await repository.startCheck(computer: const OnlyComputer(bridgeId: "bridge")),
+      isA<HostUpdateCheckFailure>(),
+    );
   });
 
   test("a restart is accepted with a bodiless 202, unavailable on 404 or 409, and failed otherwise", () async {
-    when(api.requestRestart).thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
-    expect(await repository.requestRestart(), HostRestartResult.accepted);
+    when(() => api.requestRestart(computer: any(named: "computer")))
+        .thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
+    expect(
+      await repository.requestRestart(computer: const OnlyComputer(bridgeId: "bridge")),
+      HostRestartResult.accepted,
+    );
 
     for (final code in [404, 409]) {
-      when(api.requestRestart).thenAnswer((_) async => refused(code: code));
-      expect(await repository.requestRestart(), HostRestartResult.unavailable);
+      when(() => api.requestRestart(computer: any(named: "computer"))).thenAnswer((_) async => refused(code: code));
+      expect(
+        await repository.requestRestart(computer: const OnlyComputer(bridgeId: "bridge")),
+        HostRestartResult.unavailable,
+      );
     }
 
-    when(api.requestRestart).thenAnswer((_) async => refused(code: 500));
-    expect(await repository.requestRestart(), HostRestartResult.failed);
+    when(() => api.requestRestart(computer: any(named: "computer"))).thenAnswer((_) async => refused(code: 500));
+    expect(await repository.requestRestart(computer: const OnlyComputer(bridgeId: "bridge")), HostRestartResult.failed);
   });
 
   test("the running version comes from a fresh health read", () async {

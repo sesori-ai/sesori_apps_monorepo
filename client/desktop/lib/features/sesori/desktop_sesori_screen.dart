@@ -82,6 +82,7 @@ class const DesktopSesoriScreen({
         create: (_) => PluginManagementCubit(
           service: getIt<PluginManagementService>(),
           urlLauncher: getIt<UrlLauncher>(),
+          textDrafts: getIt<HarnessTextDraftRepository>(),
         ),
       ),
       BlocProvider(
@@ -149,6 +150,7 @@ class const DesktopSesoriScreen({
       ),
       panelContent: DesktopSesoriPanelContent(
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          computer: getIt<ConnectionService>().currentComputer,
           repository: getIt<FilePreviewRepository>(),
           reference: reference,
         ),

@@ -1,6 +1,7 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
 import "../foundation/models/composer/restored_composer.dart";
@@ -23,7 +24,11 @@ class MessageComposerRestoreService({
   /// [ComposerHostFileAttachment], so the bridge sends the file it already
   /// holds again. Each image is fetched again into a [ComposerImageAttachment].
   /// An attachment the bridge can no longer serve is left out and counted.
-  Future<RestoredComposer> restore({required String sessionId, required MessageWithParts message}) async {
+  Future<RestoredComposer> restore({
+    required OnlyComputer computer,
+    required String sessionId,
+    required MessageWithParts message,
+  }) async {
     final split = splitSavedFileNotes(
       text: message.parts.whereType<MessagePartText>().map((part) => part.text).join("\n"),
     );
@@ -33,7 +38,7 @@ class MessageComposerRestoreService({
     ];
     final (images, savedFiles) = await (
       Future.wait([for (final attachment in files) _restoreImage(sessionId: sessionId, attachment: attachment)]),
-      Future.wait([for (final note in split.notes) _restoreSavedFile(note: note)]),
+      Future.wait([for (final note in split.notes) _restoreSavedFile(note: note, computer: computer)]),
     ).wait;
     final attachments = <ComposerAttachment>[...images.nonNulls, ...savedFiles.nonNulls];
     return RestoredComposer(
@@ -65,8 +70,11 @@ class MessageComposerRestoreService({
 
   /// The saved file a note names, unless the bridge reports it gone. Its path
   /// is on the bridge's computer, so only the bridge can tell.
-  Future<ComposerHostFileAttachment?> _restoreSavedFile({required SavedFileNote note}) async {
-    final preview = await _filePreviews.load(path: note.path);
+  Future<ComposerHostFileAttachment?> _restoreSavedFile({
+    required OnlyComputer computer,
+    required SavedFileNote note,
+  }) async {
+    final preview = await _filePreviews.load(path: note.path, computer: computer);
     switch (preview) {
       case FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing):
         return null;

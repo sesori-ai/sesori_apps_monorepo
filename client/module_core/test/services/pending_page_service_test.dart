@@ -121,8 +121,20 @@ void main() {
     final draft = PageDraft.empty.withChoices(questionId: "extras", optionIds: ["x"]);
     expect(service.unansweredRequired(page: page, draft: draft), ["plan", "why"]);
 
-    expect(await service.submit(page: page, draft: draft), const PageSubmitInvalid(questionIds: ["plan", "why"]));
-    verifyNever(() => repository.submitPage(request: any(named: "request")));
+    expect(
+      await service.submit(
+        page: page,
+        draft: draft,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      const PageSubmitInvalid(questionIds: ["plan", "why"]),
+    );
+    verifyNever(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
     expectNothingReported();
   });
 
@@ -135,10 +147,21 @@ void main() {
   });
 
   test("an accepted submit sends answers in page order and reports one answered outcome", () async {
-    when(() => repository.submitPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
 
-    expect(await service.submit(page: page, draft: answeredDraft), const PageSubmitAccepted());
+    expect(
+      await service.submit(
+        page: page,
+        draft: answeredDraft,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      const PageSubmitAccepted(),
+    );
 
     verify(
       () => repository.submitPage(
@@ -159,6 +182,7 @@ void main() {
           ],
           note: "Thanks",
         ),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     final events = reported();
@@ -173,17 +197,39 @@ void main() {
     const PageSubmitResult.unknown(),
   ]) {
     test("a ${result.runtimeType} submit reports nothing", () async {
-      when(() => repository.submitPage(request: any(named: "request")))
-          .thenAnswer((_) async => ApiResponse.success(result));
-      expect(await service.submit(page: page, draft: answeredDraft), result);
+      when(
+        () => repository.submitPage(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(result));
+      expect(
+        await service.submit(
+          page: page,
+          draft: answeredDraft,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
+        result,
+      );
       expectNothingReported();
     });
   }
 
   test("a failed submit throws and reports nothing", () async {
-    when(() => repository.submitPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-    await expectLater(service.submit(page: page, draft: answeredDraft), throwsA(isA<ApiError>()));
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    await expectLater(
+      service.submit(
+        page: page,
+        draft: answeredDraft,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      throwsA(isA<ApiError>()),
+    );
     expectNothingReported();
   });
 

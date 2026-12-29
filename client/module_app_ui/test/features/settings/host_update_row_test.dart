@@ -10,7 +10,11 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockHostUpdateCubit() extends MockCubit<HostUpdateState> implements HostUpdateCubit;
+class _MockHostUpdateCubit() extends MockCubit<HostUpdateState> implements HostUpdateCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 
@@ -20,6 +24,8 @@ HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false}) =>
     HostUpdateState.shown(status: status, requesting: requesting);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockHostUpdateCubit cubit;
   late _MockComputerSwitcherCubit computers;
   late _MockBridgeKindCubit bridgeKind;
@@ -282,7 +288,7 @@ void main() {
     );
 
     testWidgets("offers the restart only once an update is installed", (tester) async {
-      when(() => cubit.restart()).thenAnswer((_) async => HostRestartResult.accepted);
+      when(() => cubit.restart(computer: any(named: "computer"))).thenAnswer((_) async => HostRestartResult.accepted);
       await pumpRow(tester, state: restartable);
 
       expect(find.text("Sesori Bridge 2.4.0 installed · Restart to update"), findsOneWidget);
@@ -292,7 +298,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key("host_restart_now")));
       await tester.pumpAndSettle();
-      verify(() => cubit.restart()).called(1);
+      verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
     });
 
     testWidgets("cancelling never restarts", (tester) async {
@@ -301,7 +307,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key("host_restart_cancel")));
       await tester.pumpAndSettle();
-      verifyNever(() => cubit.restart());
+      verifyNever(() => cubit.restart(computer: any(named: "computer")));
     });
 
     testWidgets("an install without such a unit keeps the manual restart steps", (tester) async {
@@ -317,7 +323,7 @@ void main() {
       (HostRestartResult.failed, "Couldn't restart the bridge. Try again."),
     ]) {
       testWidgets("a refused restart says why ($result)", (tester) async {
-        when(() => cubit.restart()).thenAnswer((_) async => result);
+        when(() => cubit.restart(computer: any(named: "computer"))).thenAnswer((_) async => result);
         await pumpRow(tester, state: restartable);
         await tapRow(tester);
 

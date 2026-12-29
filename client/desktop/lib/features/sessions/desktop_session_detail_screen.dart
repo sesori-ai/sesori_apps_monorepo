@@ -100,6 +100,7 @@ class const DesktopSessionDetailScreen({
                 sessionId: sessionId,
               ),
               createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+                computer: getIt<ConnectionService>().currentComputer,
                 repository: getIt<FilePreviewRepository>(),
                 reference: reference,
               ),

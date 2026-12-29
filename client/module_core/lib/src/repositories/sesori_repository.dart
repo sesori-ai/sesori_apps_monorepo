@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/sesori_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "models/skill_share_undo.dart";
 
@@ -24,14 +25,23 @@ class SesoriRepository({required final SesoriApi _api}) {
 
   /// Sets Sesori up with its first profile [profileName], whose orchestrator
   /// runs on the harness [pluginId], and answers with the new state.
-  Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) => _api.setUp(
+  Future<ApiResponse<SesoriState>> setUp({
+    required OnlyComputer computer,
+    required String profileName,
+    required String pluginId,
+  }) => _api.setUp(
     request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId, accountId: null),
+    computer: computer,
   );
 
   /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
   /// everyone: it goes back to the agents it was attached to before.
-  Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) async {
-    return switch (await _api.unshareSkill(profileId: profileId, skillId: skillId)) {
+  Future<SkillShareUndo> unshareSkill({
+    required OnlyComputer computer,
+    required String profileId,
+    required String skillId,
+  }) async {
+    return switch (await _api.unshareSkill(profileId: profileId, skillId: skillId, computer: computer)) {
       SuccessResponse() => SkillShareUndo.undone,
       ErrorResponse(error: NonSuccessCodeError(errorCode: 409)) => SkillShareUndo.alreadyUndone,
       ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => SkillShareUndo.skillGone,
@@ -45,8 +55,12 @@ class SesoriRepository({required final SesoriApi _api}) {
   /// Adds the empty profile [profileName] to a computer where Sesori is set
   /// up, with its own orchestrator on the harness [pluginId], and answers with
   /// it.
-  Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) =>
-      _api.addProfile(
-        request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId, accountId: null),
-      );
+  Future<ApiResponse<SesoriProfileSummary>> addProfile({
+    required OnlyComputer computer,
+    required String profileName,
+    required String pluginId,
+  }) => _api.addProfile(
+    request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId, accountId: null),
+    computer: computer,
+  );
 }

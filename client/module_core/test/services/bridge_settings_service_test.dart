@@ -3,6 +3,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/bridge_settings_result.dart";
@@ -13,6 +14,8 @@ import "package:test/test.dart";
 class _MockBridgeSettingsRepository() extends Mock implements BridgeSettingsRepository;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockBridgeSettingsRepository repository;
   late BehaviorSubject<ConnectionStatus> statuses;
   late _MockConnectionService connection;
@@ -22,6 +25,7 @@ void main() {
     statuses = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
     connection = _MockConnectionService();
     when(() => connection.status).thenAnswer((_) => statuses.stream);
+    when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     addTearDown(statuses.close);
   });
 
@@ -66,7 +70,7 @@ void main() {
   });
 
   test("a committed YOLO save updates the stream", () async {
-    when(() => repository.updateYolo(enabled: true)).thenAnswer(
+    when(() => repository.updateYolo(enabled: true, computer: any(named: "computer"))).thenAnswer(
       (_) async => const YoloSettingsMutationCommitted(response: YoloSettingsResponse(enabled: true)),
     );
     final service = buildService();
@@ -91,7 +95,7 @@ void main() {
         ),
       ),
     );
-    when(() => repository.updateYolo(enabled: true)).thenAnswer(
+    when(() => repository.updateYolo(enabled: true, computer: any(named: "computer"))).thenAnswer(
       (_) async => const YoloSettingsMutationCommitted(response: YoloSettingsResponse(enabled: true)),
     );
     final service = buildService();
@@ -103,7 +107,7 @@ void main() {
   });
 
   test("a failed YOLO save leaves the stream unchanged", () async {
-    when(() => repository.updateYolo(enabled: true)).thenAnswer(
+    when(() => repository.updateYolo(enabled: true, computer: any(named: "computer"))).thenAnswer(
       (_) async => YoloSettingsMutationFailure(error: ApiError.generic()),
     );
     final service = buildService();

@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/bridge_settings_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "models/bridge_settings_result.dart";
 
 @lazySingleton
@@ -15,8 +16,11 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
     };
   }
 
-  Future<YoloSettingsMutationResult> updateYolo({required bool enabled}) async {
-    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.yolo(enabled: enabled))) {
+  Future<YoloSettingsMutationResult> updateYolo({required OnlyComputer computer, required bool enabled}) async {
+    return switch (await _bridgeSettingsApi.update(
+      update: BridgeSettingUpdate.yolo(enabled: enabled),
+      computer: computer,
+    )) {
       BridgeSettingUpdateApiCommitted(update: YoloSettingUpdate(:final enabled)) => YoloSettingsMutationCommitted(
         response: YoloSettingsResponse(enabled: enabled),
       ),
@@ -29,8 +33,14 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
   }
 
   /// Turns Sesori's tools on or off as a whole.
-  Future<AgentToolsSettingsMutationResult> updateAgentTools({required bool enabled}) async {
-    final result = await _bridgeSettingsApi.update(update: BridgeSettingUpdate.agentTools(enabled: enabled));
+  Future<AgentToolsSettingsMutationResult> updateAgentTools({
+    required OnlyComputer computer,
+    required bool enabled,
+  }) async {
+    final result = await _bridgeSettingsApi.update(
+      update: BridgeSettingUpdate.agentTools(enabled: enabled),
+      computer: computer,
+    );
     return switch (result) {
       BridgeSettingUpdateApiCommitted(update: AgentToolsSettingUpdate(:final enabled)) =>
         AgentToolsSettingsMutationCommitted(enabled: enabled),
@@ -40,9 +50,14 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
 
   /// Turns the tool group [id] on or off. Its switch keeps its state while
   /// Sesori's tools are off as a whole.
-  Future<AgentToolsSettingsMutationResult> updateToolGroup({required String id, required bool enabled}) async {
+  Future<AgentToolsSettingsMutationResult> updateToolGroup({
+    required OnlyComputer computer,
+    required String id,
+    required bool enabled,
+  }) async {
     final result = await _bridgeSettingsApi.update(
       update: BridgeSettingUpdate.toolGroup(id: id, enabled: enabled),
+      computer: computer,
     );
     return switch (result) {
       BridgeSettingUpdateApiCommitted(update: ToolGroupSettingUpdate(id: final committedId, :final enabled))
@@ -56,9 +71,15 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
   /// stable releases only, from its next start. The app offers this only to
   /// bridges that report their track, which all take the update, so any
   /// refusal is a plain failure.
-  Future<ReleaseTrackSettingsMutationResult> updateReleaseTrack({required bool internalBuilds}) async {
+  Future<ReleaseTrackSettingsMutationResult> updateReleaseTrack({
+    required OnlyComputer computer,
+    required bool internalBuilds,
+  }) async {
     final track = internalBuilds ? BridgeReleaseTrack.internal : BridgeReleaseTrack.stable;
-    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.releaseTrack(track: track))) {
+    return switch (await _bridgeSettingsApi.update(
+      update: BridgeSettingUpdate.releaseTrack(track: track),
+      computer: computer,
+    )) {
       BridgeSettingUpdateApiCommitted(update: ReleaseTrackSettingUpdate(track: BridgeReleaseTrack.internal)) =>
         const ReleaseTrackSettingsMutationCommitted(internalBuilds: true),
       BridgeSettingUpdateApiCommitted(update: ReleaseTrackSettingUpdate(track: BridgeReleaseTrack.stable)) =>
@@ -72,8 +93,14 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
   /// Keeps the bridge's computer awake, or lets it sleep, right away. The app
   /// offers this only to bridges that report the setting, which all take the
   /// update, so any refusal is a plain failure.
-  Future<PreventSleepSettingsMutationResult> updatePreventSleep({required bool enabled}) async {
-    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.preventSleep(enabled: enabled))) {
+  Future<PreventSleepSettingsMutationResult> updatePreventSleep({
+    required OnlyComputer computer,
+    required bool enabled,
+  }) async {
+    return switch (await _bridgeSettingsApi.update(
+      update: BridgeSettingUpdate.preventSleep(enabled: enabled),
+      computer: computer,
+    )) {
       BridgeSettingUpdateApiCommitted(update: PreventSleepSettingUpdate(:final enabled)) =>
         PreventSleepSettingsMutationCommitted(enabled: enabled),
       BridgeSettingUpdateApiCommitted() => const PreventSleepSettingsMutationUncertain(),
@@ -85,8 +112,14 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
   /// Replaces the check-in settings of the whole computer. The app offers
   /// them only to bridges that report them, which all take the update, so
   /// any refusal is a plain failure.
-  Future<CheckInsSettingsMutationResult> updateCheckIns({required CheckInSettings settings}) async {
-    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.checkIns(settings: settings))) {
+  Future<CheckInsSettingsMutationResult> updateCheckIns({
+    required OnlyComputer computer,
+    required CheckInSettings settings,
+  }) async {
+    return switch (await _bridgeSettingsApi.update(
+      update: BridgeSettingUpdate.checkIns(settings: settings),
+      computer: computer,
+    )) {
       BridgeSettingUpdateApiCommitted(update: CheckInsSettingUpdate(:final settings)) =>
         CheckInsSettingsMutationCommitted(settings: settings),
       BridgeSettingUpdateApiCommitted() => const CheckInsSettingsMutationUncertain(),

@@ -5,6 +5,7 @@ import "dart:typed_data";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_attachment.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -13,6 +14,8 @@ import "package:test/test.dart";
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() => registerFallbackValue(Duration.zero));
 
   late MockRelayHttpApiClient client;
@@ -30,6 +33,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(error));
     }
@@ -50,6 +54,7 @@ void main() {
           body: any(named: "body"),
           queryParameters: any(named: "queryParameters"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final parser = invocation.namedArguments[#fromJson] as SessionOptionsResponse Function(Map<String, dynamic>);
@@ -72,6 +77,7 @@ void main() {
           // Discovery can outlast an ordinary request, so this must exceed the
           // bridge's own deadline rather than abandon a healthy slow catalog.
           timeout: const Duration(minutes: 2),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -84,6 +90,7 @@ void main() {
           body: any(named: "body"),
           queryParameters: any(named: "queryParameters"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(options));
 
@@ -100,6 +107,7 @@ void main() {
           body: const PluginProjectIdRequest(projectId: "project-1", pluginId: "plugin-1"),
           queryParameters: const {"refresh": "true"},
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -112,6 +120,7 @@ void main() {
           body: any(named: "body"),
           queryParameters: any(named: "queryParameters"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(options));
 
@@ -128,6 +137,7 @@ void main() {
           body: const PluginProjectIdRequest(projectId: "project-1", pluginId: "plugin-1"),
           queryParameters: const {"refresh": "false"},
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -159,6 +169,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(session));
 
@@ -174,6 +185,7 @@ void main() {
         command: "review",
         dedicatedWorktree: true,
         commandSource: CommandSource.skill,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -183,6 +195,7 @@ void main() {
           body: captureAny(named: "body"),
           // Creation can start a cold harness, so it outlasts an ordinary request.
           timeout: const Duration(seconds: 180),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as CreateSessionRequest;
@@ -223,6 +236,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         expect(priorEventLoopTurnRan, isTrue);
@@ -265,6 +279,7 @@ void main() {
         command: null,
         dedicatedWorktree: true,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -274,6 +289,7 @@ void main() {
           body: captureAny(named: "body"),
           // Creation can start a cold harness, so it outlasts an ordinary request.
           timeout: const Duration(seconds: 180),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       expect(verification.captured.single, jsonEncode(expected.toJson()));
@@ -305,6 +321,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(session));
       final attachment = ComposerImageAttachment(
@@ -343,6 +360,7 @@ void main() {
         command: null,
         dedicatedWorktree: false,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -352,6 +370,7 @@ void main() {
           body: captureAny(named: "body"),
           // Creation can start a cold harness, so it outlasts an ordinary request.
           timeout: const Duration(seconds: 180),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final body = verification.captured.single as String;
@@ -365,6 +384,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -379,6 +399,7 @@ void main() {
         fastMode: false,
         command: "review",
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -386,6 +407,7 @@ void main() {
           "/session/prompt_async",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SendPromptRequest;
@@ -398,6 +420,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -417,6 +440,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -424,6 +448,7 @@ void main() {
           "/session/prompt_async",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SendPromptRequest;
@@ -443,6 +468,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -463,6 +489,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -470,6 +497,7 @@ void main() {
           "/session/prompt_async",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SendPromptRequest;
@@ -484,6 +512,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -505,6 +534,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -512,6 +542,7 @@ void main() {
           "/session/prompt_async",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SendPromptRequest;
@@ -531,6 +562,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -547,6 +579,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -554,6 +587,7 @@ void main() {
           "/session/prompt_async",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SendPromptRequest;
@@ -574,6 +608,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.success(
@@ -617,6 +652,7 @@ void main() {
         command: null,
         dedicatedWorktree: false,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       final verification = verify(
@@ -625,6 +661,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final body = jsonDecode(verification.captured.single as String) as Map<String, dynamic>;
@@ -644,6 +681,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(const CommandListResponse(items: <CommandInfo>[])));
 
@@ -654,6 +692,7 @@ void main() {
           "/command",
           fromJson: any(named: "fromJson"),
           body: const PluginProjectIdRequest(projectId: "project-1", pluginId: "plugin-1"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -666,6 +705,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final parser =
@@ -693,6 +733,7 @@ void main() {
             rendition: SessionAttachmentRendition.thumbnail,
           ),
           timeout: const Duration(minutes: 2),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -703,6 +744,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.success(
@@ -728,6 +770,7 @@ void main() {
           "/session/messages",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       final request = verification.captured.single as SessionMessagesRequest;
@@ -741,6 +784,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionToolOutputResponse(output: "clean", error: null)));
 
@@ -752,6 +796,7 @@ void main() {
           "/session/tool-output",
           fromJson: any(named: "fromJson"),
           body: captureAny(named: "body"),
+          computer: any(named: "computer"),
         ),
       )..called(1);
       expect(

@@ -7,6 +7,7 @@ import "package:sesori_dart_core/logging.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/repositories/models/catalog_import_result.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
@@ -1165,7 +1166,10 @@ class _FakePluginRepository() implements PluginRepository {
   CatalogImportStatusesResult statuses = const CatalogImportStatusesResult.supported(statuses: []);
 
   @override
-  Future<CatalogImportMutationResult> startCatalogImport({required String pluginId}) async {
+  Future<CatalogImportMutationResult> startCatalogImport({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) async {
     startedPluginIds.add(pluginId);
     if (pendingFor.remove(pluginId) case final pending?) return await pending;
     return resultFor[pluginId] ?? const CatalogImportMutationResult.accepted();

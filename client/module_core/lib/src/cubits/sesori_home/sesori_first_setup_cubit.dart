@@ -106,6 +106,7 @@ class SesoriFirstSetupCubit({
     await _managementService.command(
       pluginId: current.pluginId,
       request: const PluginLifecycleCommandRequest.enable(),
+      computer: _managementService.computer,
     );
     await _profileService.refresh();
     if (isClosed) return;
@@ -256,6 +257,7 @@ class SesoriFirstSetupCubit({
     final result = await _managementService.command(
       pluginId: pluginId,
       request: const PluginLifecycleCommandRequest.install(),
+      computer: _managementService.computer,
     );
     final refusal = switch (result) {
       // A lost answer may still have started the install.

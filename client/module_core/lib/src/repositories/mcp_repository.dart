@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/mcp_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "models/mcp_action_response.dart";
 import "models/mcp_authentication_response.dart";
 import "models/mcp_read_result.dart";
@@ -10,11 +11,13 @@ import "models/plugin_management_result.dart";
 
 @lazySingleton
 class McpRepository({required final McpApi _api}) {
-  Future<McpActionResponse> executeAction({required McpEntryActionRequest request}) async =>
-      switch (await _api.executeAction(request: request)) {
-        SuccessResponse(:final data) => McpActionReceived(result: data),
-        ErrorResponse(:final error) => McpActionRequestFailed(cause: error),
-      };
+  Future<McpActionResponse> executeAction({
+    required OnlyComputer computer,
+    required McpEntryActionRequest request,
+  }) async => switch (await _api.executeAction(request: request, computer: computer)) {
+    SuccessResponse(:final data) => McpActionReceived(result: data),
+    ErrorResponse(:final error) => McpActionRequestFailed(cause: error),
+  };
 
   /// Setup destinations are short-lived response data, never saved in inventory.
   Uri? connectorSetupDestination({required McpExternalSetup result}) {
@@ -26,14 +29,26 @@ class McpRepository({required final McpApi _api}) {
 
   Future<McpAuthenticationResponse> getAuthentication() => _authenticationResponse(response: _api.getAuthentication());
 
-  Future<McpAuthenticationResponse> startAuthentication({required McpAuthenticationStartRequest request}) =>
-      _authenticationResponse(response: _api.startAuthentication(request: request));
+  Future<McpAuthenticationResponse> startAuthentication({
+    required OnlyComputer computer,
+    required McpAuthenticationStartRequest request,
+  }) => _authenticationResponse(
+    response: _api.startAuthentication(request: request, computer: computer),
+  );
 
-  Future<McpAuthenticationResponse> continueAuthentication({required McpAuthenticationContinueRequest request}) =>
-      _authenticationResponse(response: _api.continueAuthentication(request: request));
+  Future<McpAuthenticationResponse> continueAuthentication({
+    required OnlyComputer computer,
+    required McpAuthenticationContinueRequest request,
+  }) => _authenticationResponse(
+    response: _api.continueAuthentication(request: request, computer: computer),
+  );
 
-  Future<McpAuthenticationResponse> cancelAuthentication({required McpAuthenticationCancelRequest request}) =>
-      _authenticationResponse(response: _api.cancelAuthentication(request: request));
+  Future<McpAuthenticationResponse> cancelAuthentication({
+    required OnlyComputer computer,
+    required McpAuthenticationCancelRequest request,
+  }) => _authenticationResponse(
+    response: _api.cancelAuthentication(request: request, computer: computer),
+  );
 
   Future<McpAuthenticationResponse> _authenticationResponse({
     required Future<ApiResponse<McpAuthenticationResult>> response,

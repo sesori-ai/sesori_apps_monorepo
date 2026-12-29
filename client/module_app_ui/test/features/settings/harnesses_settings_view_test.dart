@@ -11,11 +11,17 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _Service() extends Mock implements PluginManagementService;
+class _Service() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
+
 class _Launcher() extends Mock implements UrlLauncher;
 
 const _ready = PluginManagementMetadata(
@@ -63,13 +69,17 @@ void main() {
   late StreamController<PluginAuthenticationTerminalUpdate> terminal;
   late BehaviorSubject<Map<String, PluginAuthenticationBrowserState>> browserStates;
   late PluginManagementCubit cubit;
+  late FakeAuthSession authSession;
   late _Launcher launcher;
   final opened = <String>[];
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
+    registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0));
     registerFallbackValue(const PluginAuthenticationTarget.computer());
     registerFallbackValue(Uri());
+    registerFallbackValue(const PluginManagementIdleTimeoutInput.noTimeout());
   });
   setUp(() {
     service = _Service();
@@ -88,13 +98,21 @@ void main() {
       () => service.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.uncertain());
-    cubit = PluginManagementCubit(service: service, urlLauncher: launcher = _Launcher());
+    cubit = PluginManagementCubit(
+      service: service,
+      urlLauncher: launcher = _Launcher(),
+      textDrafts: HarnessTextDraftRepository(
+        authSession: authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser())),
+      ),
+    );
     opened.clear();
   });
   tearDown(() async {
     await cubit.close();
+    await authSession.dispose();
     await snapshots.close();
     await installs.close();
     await authenticationChallenges.close();
@@ -342,6 +360,7 @@ void main() {
       () => service.command(
         pluginId: "ready",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     expect(opened, isEmpty);
@@ -349,7 +368,13 @@ void main() {
     expect(tester.getSize(install).shortestSide, greaterThanOrEqualTo(44));
     await tester.tap(install);
     await tester.pumpAndSettle();
-    verifyNever(() => service.command(pluginId: "missing", request: const PluginLifecycleCommandRequest.install()));
+    verifyNever(
+      () => service.command(
+        pluginId: "missing",
+        request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
+      ),
+    );
     expect(opened, ["missing"]);
     opened.clear();
     await tester.tap(find.text("missing"));
@@ -388,6 +413,7 @@ void main() {
         () => service.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       );
       if (detail) {
@@ -556,7 +582,13 @@ void main() {
           ? const PluginLifecycleCommandRequest.enable()
           : const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe);
       final result = Completer<PluginManagementMutationResult>();
-      when(() => service.command(pluginId: "ready", request: request)).thenAnswer((_) => result.future);
+      when(
+        () => service.command(
+          pluginId: "ready",
+          request: request,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) => result.future);
       await tester.pumpWidget(app(detailId: detail ? "ready" : null));
       await tester.pumpAndSettle();
       final flow = tester.element(find.byType(HarnessSettingsFlowView));
@@ -604,7 +636,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_management_enabled_progress_ready")), findsNothing);
       expect(tester.widget<PregoSwitch>(find.byKey(const Key("harness_management_enabled_ready"))).value, detail);
-      verify(() => service.command(pluginId: "ready", request: request)).called(1);
+      verify(
+        () => service.command(
+          pluginId: "ready",
+          request: request,
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
   }
 
@@ -618,12 +656,14 @@ void main() {
       () => service.command(
         pluginId: "ready",
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => first.future);
     when(
       () => service.command(
         pluginId: "peer",
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => second.future);
     await tester.pumpWidget(app());
@@ -640,12 +680,14 @@ void main() {
       () => service.command(
         pluginId: "ready",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     verify(
       () => service.command(
         pluginId: "peer",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     second.complete(const PluginManagementMutationResult.notFound());
@@ -681,8 +723,20 @@ void main() {
       final second = Completer<PluginManagementMutationResult>();
       const safe = PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe);
       const force = PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force);
-      when(() => service.command(pluginId: "ready", request: safe)).thenAnswer((_) => first.future);
-      when(() => service.command(pluginId: "peer", request: safe)).thenAnswer((_) => second.future);
+      when(
+        () => service.command(
+          pluginId: "ready",
+          request: safe,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) => first.future);
+      when(
+        () => service.command(
+          pluginId: "peer",
+          request: safe,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) => second.future);
       for (final plugin in [_ready, peer]) {
         final conflict = PluginLifecycleConflict(
           pluginId: plugin.setup.id,
@@ -756,7 +810,13 @@ void main() {
       expect(review, findsOneWidget);
       await tester.tap(find.descendant(of: review, matching: find.text("Review")));
       await tester.pumpAndSettle();
-      verifyNever(() => service.command(pluginId: "peer", request: force));
+      verifyNever(
+        () => service.command(
+          pluginId: "peer",
+          request: force,
+          computer: any(named: "computer"),
+        ),
+      );
       expect(find.byKey(const Key("harness_management_force_confirm")), findsOneWidget);
       if (stale) {
         snapshots.add(const PluginManagementLoadResult.loading());
@@ -764,16 +824,39 @@ void main() {
         publish(plugins: [_ready, peer]);
         await tester.pump();
       }
-      when(() => service.command(pluginId: "peer", request: force))
-          .thenAnswer((_) async => PluginManagementMutationResult.success(response: response));
+      when(
+        () => service.command(
+          pluginId: "peer",
+          request: force,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => PluginManagementMutationResult.success(response: response));
       await tester.tap(find.byKey(const Key("harness_management_force_confirm")));
       await tester.pumpAndSettle();
       if (stale) {
-        verifyNever(() => service.command(pluginId: "peer", request: force));
+        verifyNever(
+          () => service.command(
+            pluginId: "peer",
+            request: force,
+            computer: any(named: "computer"),
+          ),
+        );
       } else {
-        verify(() => service.command(pluginId: "peer", request: force)).called(1);
+        verify(
+          () => service.command(
+            pluginId: "peer",
+            request: force,
+            computer: any(named: "computer"),
+          ),
+        ).called(1);
       }
-      verifyNever(() => service.command(pluginId: "ready", request: force));
+      verifyNever(
+        () => service.command(
+          pluginId: "ready",
+          request: force,
+          computer: any(named: "computer"),
+        ),
+      );
     });
   }
 
@@ -790,6 +873,7 @@ void main() {
         () => service.command(
           pluginId: "ready",
           request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => const PluginManagementMutationResult.conflict(conflict: conflict));
       when(() => service.assessForce(conflict: conflict, action: PluginManagementForceAction.disable)).thenReturn(
@@ -811,6 +895,7 @@ void main() {
         () => service.command(
           pluginId: "ready",
           request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force),
+          computer: any(named: "computer"),
         ),
       );
     });
@@ -832,8 +917,13 @@ void main() {
     );
     browserStates.add({"ready": const PluginAuthenticationBrowserBlocked()});
     authenticationChallenges.add({"ready": challenge});
-    when(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
-        .thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+    when(
+      () => service.startAuthentication(
+        pluginId: "ready",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
     when(() => service.retryBrowserAuthentication(pluginId: "ready")).thenAnswer((_) async {});
     await tester.pumpWidget(app(detailId: "ready"));
     await tester.pumpAndSettle();
@@ -867,14 +957,23 @@ void main() {
       final challenges = BehaviorSubject<Map<String, PluginAuthenticationChallenge>>.seeded({"ready": challenge});
       addTearDown(challenges.close);
       when(() => service.authenticationChallenges).thenAnswer((_) => challenges.stream);
-      when(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
-          .thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      when(
+        () => service.startAuthentication(
+          pluginId: "ready",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       when(() => service.cancelAuthentication(pluginId: "ready")).thenAnswer(
         (_) async => const PluginAuthenticationCancelResult.failed(failure: PluginAuthenticationFailure.uncertain()),
       );
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
-        await cubit.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer());
+        await cubit.startAuthentication(
+          pluginId: "ready",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         if (uncertainCancel) await cubit.cancelAuthentication();
       });
       await tester.pumpWidget(app(detailId: "ready"));
@@ -887,8 +986,16 @@ void main() {
       when(() => service.planApplyAllIdleTimeout(input: input)).thenReturn(
         const PluginManagementCommandPlan.request(request: request),
       );
-      when(() => service.updateIdleTimeout(request: request)).thenAnswer((_) => pending.future);
-      final updating = cubit.applyIdleTimeoutToAll(input: input);
+      when(
+        () => service.updateIdleTimeout(
+          request: request,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) => pending.future);
+      final updating = cubit.applyIdleTimeoutToAll(
+        input: input,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
       expect((cubit.state as PluginManagementReady).globalAction, isA<PluginManagementActionInProgress>());
@@ -899,8 +1006,13 @@ void main() {
       pending.complete(const PluginManagementMutationResult.uncertain());
       await updating;
       await tester.pumpAndSettle();
-      verify(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
-          .called(1);
+      verify(
+        () => service.startAuthentication(
+          pluginId: "ready",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
   }
 
@@ -913,6 +1025,7 @@ void main() {
       () => service.command(
         pluginId: "ready",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => harnessResult.future);
     await tester.pumpWidget(app());
@@ -939,8 +1052,16 @@ void main() {
     when(() => service.planApplyAllIdleTimeout(input: input)).thenReturn(
       const PluginManagementCommandPlan.request(request: request),
     );
-    when(() => service.updateIdleTimeout(request: request)).thenAnswer((_) => timeoutResult.future);
-    final timeoutAction = cubit.applyIdleTimeoutToAll(input: input);
+    when(
+      () => service.updateIdleTimeout(
+        request: request,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => timeoutResult.future);
+    final timeoutAction = cubit.applyIdleTimeoutToAll(
+      input: input,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     expect(tester.widget<PregoGroupedRow>(timeoutRow).trailing, isA<PregoActivityIndicator>());
@@ -1054,8 +1175,13 @@ void main() {
     await tester.ensureVisible(retry);
     await tester.tap(retry);
     await tester.pumpAndSettle();
-    verify(() => service.command(pluginId: "unavailable", request: const PluginLifecycleCommandRequest.install()))
-        .called(1);
+    verify(
+      () => service.command(
+        pluginId: "unavailable",
+        request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(find.byType(PregoBottomSheet), findsNothing);
   });
 
@@ -1075,7 +1201,13 @@ void main() {
     final install = find.text("Install ${missing.setup.displayName}");
     expect(install, findsOneWidget);
     expect(find.text("Install this harness on your connected computer to use it in Sesori."), findsOneWidget);
-    verifyNever(() => service.command(pluginId: "missing", request: const PluginLifecycleCommandRequest.install()));
+    verifyNever(
+      () => service.command(
+        pluginId: "missing",
+        request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
+      ),
+    );
 
     publish(plugins: [missing.copyWith(actionHint: hint)]);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -1230,6 +1362,7 @@ void main() {
           () => service.startAuthentication(
             pluginId: any(named: "pluginId"),
             target: any(named: "target"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer(
           (_) async => PluginAuthenticationStartResult.failed(
@@ -1271,6 +1404,7 @@ void main() {
         () => service.startAuthentication(
           pluginId: any(named: "pluginId"),
           target: any(named: "target"),
+          computer: any(named: "computer"),
         ),
       );
     });
@@ -1290,6 +1424,7 @@ void main() {
         () => service.command(
           pluginId: Harness.codex.name,
           request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => restart.future);
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -1308,6 +1443,7 @@ void main() {
         () => service.startAuthentication(
           pluginId: any(named: "pluginId"),
           target: any(named: "target"),
+          computer: any(named: "computer"),
         ),
       );
       restart.complete(const PluginManagementMutationResult.uncertain());
@@ -1322,6 +1458,7 @@ void main() {
         () => service.command(
           pluginId: Harness.codex.name,
           request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => restart.future);
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -1343,6 +1480,7 @@ void main() {
         () => service.removeAccount(
           pluginId: any(named: "pluginId"),
           accountId: any(named: "accountId"),
+          computer: any(named: "computer"),
         ),
       );
       restart.complete(const PluginManagementMutationResult.uncertain());
@@ -1454,6 +1592,7 @@ void main() {
         () => service.startAuthentication(
           pluginId: any(named: "pluginId"),
           target: any(named: "target"),
+          computer: any(named: "computer"),
         ),
       );
 
@@ -1481,14 +1620,22 @@ void main() {
       );
       authenticationChallenges.add({Harness.codex.name: challenge});
       when(
-        () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+        () => service.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: target,
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       when(
         () => service.cancelAuthentication(pluginId: Harness.codex.name),
       ).thenAnswer((_) async => const PluginAuthenticationCancelResult.success());
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
-        await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+        await cubit.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: target,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
       });
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
@@ -1567,7 +1714,11 @@ void main() {
       await tester.tap(find.text("Log in"));
       await tester.pump();
       verify(
-        () => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()),
+        () => service.startAuthentication(
+          pluginId: "ready",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
       ).called(1);
       await tester.pumpAndSettle();
     });
@@ -1654,7 +1805,12 @@ void main() {
         plugins: [codex],
       );
       when(
-        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+        () => service.renameAccount(
+          pluginId: Harness.codex.name,
+          accountId: "work",
+          label: "Office",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => null);
 
       await tester.tap(find.byKey(const Key("harness_account_actions_work")));
@@ -1671,7 +1827,12 @@ void main() {
       await tester.tap(find.byKey(const Key("harness_account_rename_save")));
       await tester.pumpAndSettle();
       verify(
-        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+        () => service.renameAccount(
+          pluginId: Harness.codex.name,
+          accountId: "work",
+          label: "Office",
+          computer: any(named: "computer"),
+        ),
       ).called(1);
 
       await tester.tap(find.byKey(const Key("harness_account_actions_work")));
@@ -1828,6 +1989,7 @@ void main() {
           pluginId: any(named: "pluginId"),
           accountId: any(named: "accountId"),
           label: any(named: "label"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => null);
       await tester.pumpWidget(app(detailId: Harness.codex.name));
@@ -1850,13 +2012,130 @@ void main() {
           pluginId: any(named: "pluginId"),
           accountId: any(named: "accountId"),
           label: any(named: "label"),
+          computer: any(named: "computer"),
         ),
       );
       await rename("Office");
       verify(
-        () => service.renameAccount(pluginId: Harness.codex.name, accountId: "work", label: "Office"),
+        () => service.renameAccount(
+          pluginId: Harness.codex.name,
+          accountId: "work",
+          label: "Office",
+          computer: any(named: "computer"),
+        ),
       ).called(1);
     });
+
+    final nameField = find.byKey(const Key("harness_account_name_field"));
+    final minutesField = find.byKey(const Key("harness_management_timeout_input"));
+    for (final (:name, :detailId, :open, :field, :save, :typed) in [
+      (
+        name: "an account's new name",
+        detailId: Harness.codex.name,
+        open: const ["harness_account_actions_work", "harness_rename_work"],
+        field: nameField,
+        save: "harness_account_rename_save",
+        typed: "Office",
+      ),
+      (
+        name: "a new account's name",
+        detailId: Harness.codex.name,
+        open: ["harness_accounts_add_${Harness.codex.name}"],
+        field: nameField,
+        save: "harness_account_add_sign_in",
+        typed: "Side",
+      ),
+      (
+        name: "a harness's idle timeout",
+        detailId: Harness.codex.name,
+        open: ["harness_management_timeout_${Harness.codex.name}"],
+        field: minutesField,
+        save: "harness_management_timeout_save",
+        typed: "45",
+      ),
+      (
+        name: "the default idle timeout",
+        detailId: null,
+        open: const ["harness_management_default_timeout"],
+        field: minutesField,
+        save: "harness_management_timeout_save",
+        typed: "45",
+      ),
+    ]) {
+      testWidgets("$name stays with its computer until it is saved", (tester) async {
+        phone(tester: tester);
+        publish(plugins: [codex]);
+        stubStart();
+        when(
+          () => service.renameAccount(
+            pluginId: any(named: "pluginId"),
+            accountId: any(named: "accountId"),
+            label: any(named: "label"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async => ApiError.generic());
+        const request = PluginManagementCommandPlan.request(
+          request: PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 45),
+        );
+        when(() => service.planApplyAllIdleTimeout(input: any(named: "input"))).thenReturn(request);
+        when(
+          () => service.planSetIdleTimeoutOverride(
+            pluginId: any(named: "pluginId"),
+            input: any(named: "input"),
+          ),
+        ).thenReturn(request);
+        when(
+          () => service.updateIdleTimeout(
+            request: any(named: "request"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async => PluginManagementMutationResult.failure(error: ApiError.generic()));
+
+        // Each time as a new visit, for the computer the app works on then.
+        Future<void> openOn(String bridgeId) async {
+          when(() => service.computer).thenReturn(OnlyComputer(bridgeId: bridgeId));
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(app(detailId: detailId));
+          await tester.pumpAndSettle();
+          for (final key in open) {
+            await tester.ensureVisible(find.byKey(Key(key)));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(Key(key)));
+            await tester.pumpAndSettle();
+          }
+        }
+
+        Future<void> typeAndSave() async {
+          if (field == minutesField) {
+            await tester.tap(find.byKey(const Key("harness_management_timeout_custom")));
+            await tester.pumpAndSettle();
+          }
+          await tester.enterText(field, typed);
+          await tester.tap(find.byKey(Key(save)));
+          await tester.pumpAndSettle();
+        }
+
+        final typedInField = find.descendant(of: field, matching: find.text(typed));
+
+        await openOn("a");
+        await typeAndSave();
+        await openOn("b");
+        expect(typedInField, findsNothing);
+        await openOn("a");
+        expect(typedInField, findsOneWidget);
+
+        // Cancelled by the user.
+        Navigator.of(tester.element(field)).pop();
+        await tester.pumpAndSettle();
+        await openOn("a");
+        expect(typedInField, findsNothing);
+
+        await typeAndSave();
+        authSession.emit(const AuthState.unauthenticated());
+        await openOn("a");
+        expect(typedInField, findsNothing);
+      });
+    }
 
     testWidgets("a dismissed computer sign-in puts Finish sign-in on the computer's row", (tester) async {
       phone(tester: tester);
@@ -1875,11 +2154,19 @@ void main() {
       authenticationChallenges.add({Harness.codex.name: challenge});
       const target = PluginAuthenticationTarget.computer();
       when(
-        () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+        () => service.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: target,
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
-        await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+        await cubit.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: target,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
       });
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
@@ -1903,11 +2190,19 @@ void main() {
       authenticationChallenges.add({"ready": challenge});
       const target = PluginAuthenticationTarget.computer();
       when(
-        () => service.startAuthentication(pluginId: "ready", target: target),
+        () => service.startAuthentication(
+          pluginId: "ready",
+          target: target,
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
-        await cubit.startAuthentication(pluginId: "ready", target: target);
+        await cubit.startAuthentication(
+          pluginId: "ready",
+          target: target,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
       });
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
@@ -1920,6 +2215,7 @@ void main() {
         () => service.startAuthentication(
           pluginId: Harness.codex.name,
           target: any(named: "target"),
+          computer: any(named: "computer"),
         ),
       );
       await tester.pump(const Duration(seconds: 10));
@@ -1945,6 +2241,7 @@ void main() {
           () => service.startAuthentication(
             pluginId: Harness.codex.name,
             target: captureAny(named: "target"),
+            computer: any(named: "computer"),
           ),
         ).captured.single,
         isA<PluginAuthenticationTargetNewAccount>().having((t) => t.label, "label", "Side"),
@@ -1969,6 +2266,7 @@ void main() {
           () => service.startAuthentication(
             pluginId: Harness.codex.name,
             target: captureAny(named: "target"),
+            computer: any(named: "computer"),
           ),
         ).captured.single,
         isA<PluginAuthenticationTargetNewAccount>().having((t) => t.label, "label", isNull),
@@ -1992,6 +2290,7 @@ void main() {
           () => service.startAuthentication(
             pluginId: Harness.codex.name,
             target: captureAny(named: "target"),
+            computer: any(named: "computer"),
           ),
         ).captured.single,
         isA<PluginAuthenticationTargetExistingAccount>().having((t) => t.accountId, "id", "work"),
@@ -2047,6 +2346,7 @@ void main() {
           () => service.startAuthentication(
             pluginId: Harness.codex.name,
             target: captureAny(named: "target"),
+            computer: any(named: "computer"),
           ),
         ).captured.single,
         isA<PluginAuthenticationTargetComputer>(),
@@ -2075,6 +2375,7 @@ void main() {
         () => service.startAuthentication(
           pluginId: any(named: "pluginId"),
           target: any(named: "target"),
+          computer: any(named: "computer"),
         ),
       );
     });
@@ -2091,11 +2392,19 @@ void main() {
         authenticationChallenges.add({Harness.codex.name: challenge});
         const target = PluginAuthenticationTarget.computer();
         when(
-          () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+          () => service.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: target,
+            computer: any(named: "computer"),
+          ),
         ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
         await tester.runAsync(() async {
           await Future<void>.delayed(Duration.zero);
-          await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+          await cubit.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: target,
+            computer: const OnlyComputer(bridgeId: "bridge"),
+          );
         });
         await tester.pumpWidget(app(detailId: Harness.codex.name));
         await tester.pumpAndSettle();
@@ -2135,7 +2444,11 @@ void main() {
           () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
         ).thenAnswer((_) async => count);
         when(
-          () => service.removeAccount(pluginId: Harness.codex.name, accountId: "work"),
+          () => service.removeAccount(
+            pluginId: Harness.codex.name,
+            accountId: "work",
+            computer: any(named: "computer"),
+          ),
         ).thenAnswer((_) async => const HarnessAccountRemoveResult.removed());
         publish(plugins: [codex]);
         await tester.pumpWidget(app(detailId: Harness.codex.name));
@@ -2147,9 +2460,43 @@ void main() {
         await tester.tap(find.byKey(const Key("harness_account_remove_confirm")));
         await tester.pumpAndSettle();
 
-        verify(() => service.removeAccount(pluginId: Harness.codex.name, accountId: "work")).called(1);
+        verify(
+          () => service.removeAccount(
+            pluginId: Harness.codex.name,
+            accountId: "work",
+            computer: any(named: "computer"),
+          ),
+        ).called(1);
       });
     }
+
+    testWidgets("a removal confirmed once the harnesses are gone says it failed", (tester) async {
+      phone(tester: tester);
+      when(
+        () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
+      ).thenAnswer((_) async => 0);
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+      await openRemove(tester: tester);
+
+      snapshots.add(const PluginManagementLoadResult.unsupported());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_account_remove_confirm")));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text("Harness action failed"), findsOneWidget);
+      expect(find.text("Check your connection and try again."), findsOneWidget);
+      verifyNever(
+        () => service.removeAccount(
+          pluginId: any(named: "pluginId"),
+          accountId: any(named: "accountId"),
+          computer: any(named: "computer"),
+        ),
+      );
+      await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+      await tester.pumpAndSettle();
+    });
 
     testWidgets("Cancel keeps the account", (tester) async {
       phone(tester: tester);
@@ -2172,6 +2519,7 @@ void main() {
         () => service.removeAccount(
           pluginId: any(named: "pluginId"),
           accountId: any(named: "accountId"),
+          computer: any(named: "computer"),
         ),
       );
     });

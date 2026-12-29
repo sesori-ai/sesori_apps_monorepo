@@ -136,6 +136,7 @@ void main() {
   late int settledHere;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(_questionsPage);
     registerFallbackValue(PageDraft.empty);
     registerFallbackValue(QuestionPageReplies.whole);
@@ -2090,6 +2091,7 @@ void main() {
                       return FilePreviewCubit(
                         repository: previews,
                         reference: reference,
+                        computer: const OnlyComputer(bridgeId: "bridge"),
                       );
                     },
                     title: "Release plan",
@@ -2126,14 +2128,22 @@ void main() {
       ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
       await openInboxPage(tester);
       when(
-        () => previews.load(path: video),
+        () => previews.load(
+          path: video,
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge));
 
       await tester.tapOnText(find.textRange.ofSubstring("calm.mp4"));
       await tester.pumpAndSettle();
 
       expect(previewed, [reference]);
-      verify(() => previews.load(path: video)).called(1);
+      verify(
+        () => previews.load(
+          path: video,
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
       expect(find.byType(FilePreviewScreen), findsOneWidget);
       expect(find.text("calm.mp4"), findsOneWidget);
     });
@@ -2146,7 +2156,10 @@ void main() {
       );
       await openInboxPage(tester);
       when(
-        () => previews.load(path: "/Users/me/poster.png"),
+        () => previews.load(
+          path: "/Users/me/poster.png",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
 
       await tester.tapOnText(find.textRange.ofSubstring("calm.mp4"));

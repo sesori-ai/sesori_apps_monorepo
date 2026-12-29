@@ -19,7 +19,11 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../helpers/test_helpers.dart";
 
-class _MockPluginManagementService() extends Mock implements PluginManagementService;
+class _MockPluginManagementService() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
 
@@ -265,6 +269,7 @@ void main() {
   late _MockUrlLauncher urlLauncher;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
     registerFallbackValue(const PluginAuthenticationTarget.computer());
     registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 10));
@@ -296,15 +301,20 @@ void main() {
       () => service.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.success(response: _response));
     when(
-      () => service.updateIdleTimeout(request: any(named: "request")),
+      () => service.updateIdleTimeout(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.success(response: _response));
     when(
       () => service.startAuthentication(
         pluginId: any(named: "pluginId"),
         target: any(named: "target"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer(
       (_) async => PluginAuthenticationStartResult.challenge(
@@ -369,6 +379,7 @@ void main() {
     );
     GetIt.instance.registerSingleton<PluginManagementService>(service);
     GetIt.instance.registerSingleton<UrlLauncher>(urlLauncher);
+    GetIt.instance.registerSingleton<HarnessTextDraftRepository>(textDraftsForTest());
   });
 
   tearDown(() async {
@@ -443,7 +454,11 @@ void main() {
     _useTallSurface(tester);
     final startResult = Completer<PluginAuthenticationStartResult>();
     when(
-      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) => startResult.future);
     final secondAuthentication = _authenticationRequired.copyWith(
       setup: _authenticationRequired.setup.copyWith(id: "claude", displayName: "Claude"),
@@ -468,7 +483,11 @@ void main() {
     await _showDetail(tester, "claude");
     await _expectSignInStillOpen(tester: tester, row: const Key("harness_authentication_claude"));
     verifyNever(
-      () => service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+      () => service.startAuthentication(
+        pluginId: "claude",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     );
     await _showDetail(tester, "codex");
 
@@ -533,8 +552,13 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .called(1);
+    verify(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   testWidgets("device-code sheet copies only the presented one-time code", (tester) async {
@@ -605,7 +629,11 @@ void main() {
       expectedCallbackUri: Uri.parse("http://127.0.0.1/callback"),
     );
     when(
-      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
     await tester.pumpWidget(_app());
     snapshots.add(
@@ -656,7 +684,11 @@ void main() {
       authorizationUri: Uri.parse("https://auth.example/authorize"),
     );
     when(
-      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
     await tester.pumpWidget(_app());
     snapshots.add(
@@ -761,8 +793,13 @@ void main() {
   testWidgets("shows preparing sheet before authentication start completes", (tester) async {
     _useTallSurface(tester);
     final start = Completer<PluginAuthenticationStartResult>();
-    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .thenAnswer((_) => start.future);
+    when(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => start.future);
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -787,8 +824,13 @@ void main() {
     );
     expect(find.byKey(const Key("harness_authentication_retry")), findsNothing);
     expect(find.byKey(const Key("harness_authentication_close")), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .called(1);
+    verify(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   for (final (name, error, message) in [
@@ -805,11 +847,15 @@ void main() {
   ]) {
     testWidgets(name, (tester) async {
       _useTallSurface(tester);
-      when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-          .thenAnswer(
-            (_) async =>
-                PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.request(error: error)),
-          );
+      when(
+        () => service.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
+        (_) async => PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.request(error: error)),
+      );
       await tester.pumpWidget(_app());
       snapshots.add(
         PluginManagementLoadResult.supported(
@@ -835,10 +881,15 @@ void main() {
 
   testWidgets("an old bridge's login failure closes the login sheet and shows the update steps", (tester) async {
     _useTallSurface(tester);
-    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .thenAnswer(
-          (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.unsupported()),
-        );
+    when(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
+      (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.unsupported()),
+    );
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -959,8 +1010,13 @@ void main() {
       await tester.tap(find.byKey(const Key("harness_authentication_codex")));
       await tester.pumpAndSettle();
 
-      verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-          .called(2);
+      verify(
+        () => service.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).called(2);
       expect(find.text("ABCD-EFGH"), findsOneWidget);
     });
   }
@@ -1002,8 +1058,13 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_authentication_codex")));
     await tester.pumpAndSettle();
 
-    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .called(2);
+    verify(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).called(2);
     expect(find.text("ABCD-EFGH"), findsOneWidget);
   });
 
@@ -1011,20 +1072,25 @@ void main() {
     _useTallSurface(tester);
     final retryStart = Completer<PluginAuthenticationStartResult>();
     var starts = 0;
-    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .thenAnswer((_) {
-          if (starts++ == 0) {
-            return Future.value(
-              PluginAuthenticationStartResult.challenge(
-                challenge: PluginAuthenticationDeviceCodeChallenge(
-                  verificationUri: Uri.parse("https://auth.example/device"),
-                  userCode: "ABCD-EFGH",
-                ),
-              ),
-            );
-          }
-          return retryStart.future;
-        });
+    when(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) {
+      if (starts++ == 0) {
+        return Future.value(
+          PluginAuthenticationStartResult.challenge(
+            challenge: PluginAuthenticationDeviceCodeChallenge(
+              verificationUri: Uri.parse("https://auth.example/device"),
+              userCode: "ABCD-EFGH",
+            ),
+          ),
+        );
+      }
+      return retryStart.future;
+    });
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -1049,8 +1115,13 @@ void main() {
     await tester.pump();
 
     expect(find.text("Preparing sign-in…"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .called(2);
+    verify(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).called(2);
     retryStart.complete(const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.uncertain()));
     await tester.pumpAndSettle();
   });
@@ -1175,8 +1246,13 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_finish_sign_in_computer_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
-        .called(1);
+    verify(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   testWidgets("dismissing during cancellation preserves terminal settlement", (tester) async {
@@ -1264,6 +1340,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     );
   });
@@ -1297,6 +1374,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
       ),
     );
 
@@ -1305,6 +1383,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1341,6 +1420,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
       ),
     );
 
@@ -1435,6 +1515,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
       ),
     );
     await _openRow(tester, "harness_management_install_future-harness");
@@ -1442,6 +1523,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -1512,6 +1594,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.enable(),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -1648,6 +1731,7 @@ void main() {
       () => service.command(
         pluginId: "opencode",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.notFound());
     snapshots.add(
@@ -1694,6 +1778,7 @@ void main() {
       () => service.command(
         pluginId: "opencode",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1702,6 +1787,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -1713,6 +1799,7 @@ void main() {
       () => service.command(
         pluginId: "opencode",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => commandCompleter.future);
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
@@ -1738,6 +1825,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1781,6 +1869,7 @@ void main() {
     verify(
       () => service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 25),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1799,6 +1888,7 @@ void main() {
     verify(
       () => service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -1855,6 +1945,7 @@ void main() {
           pluginId: "future-harness",
           idleTimeoutMins: 20,
         ),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1868,6 +1959,7 @@ void main() {
           pluginId: "future-harness",
           idleTimeoutMins: 0,
         ),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1878,6 +1970,7 @@ void main() {
     verify(
       () => service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.clearOverride(pluginId: "future-harness"),
+        computer: any(named: "computer"),
       ),
     ).called(1);
 
@@ -1888,6 +1981,7 @@ void main() {
     verify(
       () => service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.clearOverride(pluginId: "future-harness"),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -1912,6 +2006,7 @@ void main() {
     verify(
       () => service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.clearOverride(pluginId: "future-harness"),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     verifyNever(
@@ -1950,7 +2045,12 @@ void main() {
     }
 
     verifyNever(() => service.planApplyAllIdleTimeout(input: any(named: "input")));
-    verifyNever(() => service.updateIdleTimeout(request: any(named: "request")));
+    verifyNever(
+      () => service.updateIdleTimeout(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
 
     await tester.tap(find.byKey(const Key("harness_management_timeout_cancel")));
     await tester.pumpAndSettle();
@@ -1962,6 +2062,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.conflict(conflict: _conflict));
     when(
@@ -1987,6 +2088,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.force),
+        computer: any(named: "computer"),
       ),
     );
     final confirm = find.byKey(const Key("harness_management_force_confirm"));
@@ -1998,6 +2100,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.force),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -2009,6 +2112,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final request = invocation.namedArguments[#request] as PluginLifecycleCommandRequest;
@@ -2066,6 +2170,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force),
+        computer: any(named: "computer"),
       ),
     );
 
@@ -2083,6 +2188,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force),
+        computer: any(named: "computer"),
       ),
     );
 
@@ -2096,6 +2202,7 @@ void main() {
       () => service.command(
         pluginId: "future-harness",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.force),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });

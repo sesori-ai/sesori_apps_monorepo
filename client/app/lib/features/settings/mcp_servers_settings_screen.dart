@@ -19,8 +19,11 @@ class const McpServersSettingsScreen({super.key}) extends StatelessWidget {
         title: context.loc.settingsMcpServersTitle,
         connectionBanner: ConnectionBanner.maybeFor(context),
       ),
-      createAddCubit: ({required profileId}) =>
-          AddMcpServerCubit(repository: getIt<AddedMcpServersRepository>(), profileId: profileId),
+      createAddCubit: ({required profileId}) => AddMcpServerCubit(
+        computer: getIt<ConnectionService>().currentComputer,
+        repository: getIt<AddedMcpServersRepository>(),
+        profileId: profileId,
+      ),
     ),
   );
 }

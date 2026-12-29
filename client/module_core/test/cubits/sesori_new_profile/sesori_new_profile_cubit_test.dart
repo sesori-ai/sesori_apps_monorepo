@@ -51,6 +51,8 @@ SesoriNewProfileState _picking({required SesoriFirstRunSetup setup}) =>
     SesoriNewProfileState.picking(eligibleHarnesses: const [_codex], setup: setup);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSesoriProfileService profileService;
   late BehaviorSubject<SesoriComputerState> computer;
   late StreamController<SesoriKeptProfileAdd> keptAdds;
@@ -162,7 +164,13 @@ void main() {
       repository = _MockSesoriRepository();
       sesori = const SesoriState(profiles: [_main], eligibleHarnesses: [_codex]);
       when(repository.loadState).thenAnswer((_) async => ApiResponse.success(sesori));
-      when(() => repository.addProfile(profileName: "Game idea", pluginId: "codex")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Game idea",
+          pluginId: "codex",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         // The bridge stores the profile, but the connection drops first.
         sesori = SesoriState(profiles: [_main, kept], eligibleHarnesses: const [_codex]);
         status.add(const ConnectionStatus.reconnecting(config: _config));
@@ -196,7 +204,13 @@ void main() {
       expect(cubit.state, const SesoriNewProfileState.added(eligibleHarnesses: [_codex], pluginId: "codex"));
       // The closing picker takes no other pick.
       await cubit.create(profileName: "Game idea", pluginId: "codex");
-      verify(() => repository.addProfile(profileName: "Game idea", pluginId: "codex")).called(1);
+      verify(
+        () => repository.addProfile(
+          profileName: "Game idea",
+          pluginId: "codex",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
 
     test("still closes when a disconnect in between reset the picker", () async {

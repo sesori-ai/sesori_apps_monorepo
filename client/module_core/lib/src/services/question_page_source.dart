@@ -1,5 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/page_draft.dart";
 import "models/question_page_lookup.dart";
 
@@ -9,6 +10,10 @@ import "models/question_page_lookup.dart";
 abstract interface class QuestionPageSource() {
   /// The page's id, which keys its draft.
   String get pageId;
+
+  /// The computer the page was found on, which its answers and images are for.
+  /// The connected one until a lookup found it.
+  OnlyComputer get computer;
 
   /// Whether a submit must answer every required question. When false, the
   /// user may send any subset of answers.

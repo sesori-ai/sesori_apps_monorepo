@@ -4,6 +4,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/page_draft.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
@@ -36,7 +37,11 @@ class PendingPageService({
 
   /// Refuses locally, without asking the bridge, while a required question is
   /// unanswered. Throws the [ApiError] when the request fails.
-  Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async {
+  Future<PageSubmitResult> submit({
+    required OnlyComputer computer,
+    required PendingPage page,
+    required PageDraft draft,
+  }) async {
     final unanswered = unansweredRequired(page: page, draft: draft);
     if (unanswered.isNotEmpty) return PageSubmitInvalid(questionIds: unanswered);
     final result = switch (await _repository.submitPage(
@@ -46,6 +51,7 @@ class PendingPageService({
         answers: draft.answersIn(page: page),
         note: draft.note,
       ),
+      computer: computer,
     )) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,

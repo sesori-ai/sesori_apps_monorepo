@@ -5,6 +5,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/api/mcp_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -47,6 +48,7 @@ void main() {
               offerTarget: McpConnectorOfferTarget(scope: McpHarnessScope(), offerKey: "fixture"),
             ),
           ),
+          computer: connection.currentComputer,
         ),
         zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logs.add(line)),
       );
@@ -85,6 +87,7 @@ void main() {
           action: McpServerAction.reconnect,
         ),
       ),
+      computer: connection.currentComputer,
     );
     expect(
       ((response as ErrorResponse<McpEntryActionResult>).error as NonSuccessCodeError).rawErrorString,
@@ -126,6 +129,7 @@ void main() {
                   action: McpServerAction.reconnect,
                 ),
               ),
+              computer: connection.currentComputer,
             )
             .then((result) => response = result),
       );

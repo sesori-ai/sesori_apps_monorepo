@@ -86,6 +86,8 @@ final _sesoriA = _sesori(profileIds: ["a1", "a2"]);
 final _sesoriB = _sesori(profileIds: ["b1", "b2"]);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockConnectionService connectionService;
   late BehaviorSubject<ConnectionStatus> status;
   late StreamController<SseEvent> events;
@@ -200,7 +202,11 @@ void main() {
       status.add(_connected(bridgeId: "computer-a"));
       await pumpEventQueue();
       when(
-        () => repository.addProfile(profileName: "Profile a4", pluginId: "claude-code"),
+        () => repository.addProfile(
+          profileName: "Profile a4",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(_profile(id: "a4")));
 
       final gate = Completer<void>();
@@ -546,7 +552,11 @@ void main() {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
       when(
-        () => repository.setUp(profileName: "Main", pluginId: "claude-code"),
+        () => repository.setUp(
+          profileName: "Main",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(_sesori(profileIds: ["main"])));
 
       final response = await service.setUp(profileName: "Main", pluginId: "claude-code");
@@ -562,7 +572,11 @@ void main() {
         await switchTo(bridgeId: "computer-a");
         final answer = Completer<ApiResponse<SesoriState>>();
         when(
-          () => repository.setUp(profileName: "Main", pluginId: "claude-code"),
+          () => repository.setUp(
+            profileName: "Main",
+            pluginId: "claude-code",
+            computer: any(named: "computer"),
+          ),
         ).thenAnswer((_) => answer.future);
         final setUp = service.setUp(profileName: "Main", pluginId: "claude-code");
 
@@ -593,7 +607,13 @@ void main() {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
       final refusal = ApiResponse<SesoriState>.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: null));
-      when(() => repository.setUp(profileName: "Main", pluginId: "claude-code")).thenAnswer((_) async => refusal);
+      when(
+        () => repository.setUp(
+          profileName: "Main",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => refusal);
 
       final response = await service.setUp(profileName: "Main", pluginId: "claude-code");
 
@@ -605,7 +625,13 @@ void main() {
       sesoriByBridge["computer-a"] = _sesori(profileIds: []);
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.setUp(profileName: "Main", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.setUp(
+          profileName: "Main",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["main"]);
         return ApiResponse.error(ApiError.generic());
       });
@@ -621,7 +647,11 @@ void main() {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
       when(
-        () => repository.addProfile(profileName: "Game idea", pluginId: "claude-code"),
+        () => repository.addProfile(
+          profileName: "Game idea",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(_profile(id: "a3")));
 
       final response = await service.addProfile(
@@ -637,7 +667,13 @@ void main() {
     test("replaces a listing of the new profile that a reload during the add brought", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Game idea", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Game idea",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         await service.refresh();
         return ApiResponse.success(_profile(id: "a3"));
@@ -656,7 +692,13 @@ void main() {
       final failure = ApiResponse<SesoriProfileSummary>.error(
         ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null),
       );
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         return failure;
       });
@@ -675,7 +717,13 @@ void main() {
       final failure = ApiResponse<SesoriProfileSummary>.error(
         ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null),
       );
-      when(() => repository.addProfile(profileName: "Game idea", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Game idea",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         return failure;
       });
@@ -695,7 +743,13 @@ void main() {
       final kept = <SesoriKeptProfileAdd>[];
       service.keptProfileAdds.listen(kept.add);
       final dropped = ApiResponse<SesoriProfileSummary>.error(ApiError.generic());
-      when(() => repository.addProfile(profileName: " Profile a3 ", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: " Profile a3 ",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         // The bridge stores the profile, but the connection drops before
         // its answer arrives.
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
@@ -723,7 +777,13 @@ void main() {
     /// Adds "Profile a3" on computer-a, where the bridge stores it but the
     /// connection drops before its answer.
     Future<void> dropAddOnA({required SesoriProfileService service}) async {
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         status.add(_reconnecting(bridgeId: "computer-a"));
         await pumpEventQueue();
@@ -747,7 +807,13 @@ void main() {
       status.add(_connected(bridgeId: "computer-a"));
       await pumpEventQueue();
       expect(service.selection.value?.profileId, "a3");
-      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+      verify(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
 
     test("adds nothing again when the retry's reload fails", () async {
@@ -763,13 +829,25 @@ void main() {
       );
 
       expect(retry, isA<ErrorResponse<SesoriProfileSummary>>());
-      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+      verify(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
 
     test("adds again once the retry's reload shows the bridge kept nothing", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         status.add(_reconnecting(bridgeId: "computer-a"));
         await pumpEventQueue();
         return ApiResponse.error(ApiError.generic());
@@ -786,7 +864,13 @@ void main() {
         attempt: _attempt(name: "Profile a3", pluginId: "claude-code"),
       );
 
-      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(2);
+      verify(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).called(2);
     });
 
     for (final (label, lookup) in [
@@ -798,7 +882,13 @@ void main() {
         await switchTo(bridgeId: "computer-a");
         final kept = <SesoriKeptProfileAdd>[];
         service.keptProfileAdds.listen(kept.add);
-        when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+        when(
+          () => repository.addProfile(
+            profileName: "Profile a3",
+            pluginId: "claude-code",
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async {
           status.add(_reconnecting(bridgeId: "computer-a"));
           await pumpEventQueue();
           return ApiResponse.error(ApiError.generic());
@@ -819,7 +909,13 @@ void main() {
         heldLoad.complete(lookup);
 
         expect(await retrying, isA<ErrorResponse<SesoriProfileSummary>>());
-        verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+        verify(
+          () => repository.addProfile(
+            profileName: "Profile a3",
+            pluginId: "claude-code",
+            computer: any(named: "computer"),
+          ),
+        ).called(1);
         // The add stays forgotten: a profile with that name showing up later
         // does not open in its name.
         when(() => repository.loadState()).thenAnswer(
@@ -850,7 +946,13 @@ void main() {
       heldLoad.complete(ApiResponse.success(_sesori(profileIds: ["a1", "a2"])));
 
       expect(await retrying, isA<ErrorResponse<SesoriProfileSummary>>());
-      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+      verify(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
 
     test("ignores a superseded load that lists the kept profile, and opens it on the current one", () async {
@@ -883,7 +985,13 @@ void main() {
     test("opens a profile added while the app switched computers once it is back there", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         await switchTo(bridgeId: "computer-b");
         return ApiResponse.success(_profile(id: "a3"));
@@ -901,7 +1009,13 @@ void main() {
     test("answers a retry with the kept profile even after it opened", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         status.add(_reconnecting(bridgeId: "computer-a"));
         await pumpEventQueue();
@@ -920,13 +1034,25 @@ void main() {
 
       expect(retry, ApiResponse.success(_profile(id: "a3")));
       expect(service.selection.value?.profileId, "a3");
-      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+      verify(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     });
 
     test("forgets a refused add, so a same-named profile made elsewhere later does not open", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer(
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: null)),
       );
       await service.addProfile(
@@ -943,7 +1069,13 @@ void main() {
     test("forgets a dropped add once the load after the reconnect does not list it", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         status.add(_reconnecting(bridgeId: "computer-a"));
         await pumpEventQueue();
         return ApiResponse.error(ApiError.generic());
@@ -964,7 +1096,13 @@ void main() {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
       final attempt = _attempt(name: "Profile a3", pluginId: "claude-code");
-      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+      when(
+        () => repository.addProfile(
+          profileName: "Profile a3",
+          pluginId: "claude-code",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async {
         sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1", "a2", "a3"]);
         status.add(_reconnecting(bridgeId: "computer-a"));
         await pumpEventQueue();

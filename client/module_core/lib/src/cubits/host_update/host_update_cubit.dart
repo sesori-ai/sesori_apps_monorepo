@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
 import "../../logging/logging.dart";
@@ -80,12 +81,15 @@ class HostUpdateCubit({
   /// Reads the bridge's status again, after a failed read.
   Future<void> reload() => _load();
 
+  /// The computer an action started now is for, taken before asking to confirm.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   /// Asks the bridge to check for an update and install it.
   Future<HostUpdateCheckOutcome> check() async {
     final target = _targets;
     _requesting = true;
     _emitState();
-    final result = await _repository.startCheck();
+    final result = await _repository.startCheck(computer: _connectionService.currentComputer);
     if (!isClosed && target == _targets) {
       _requesting = false;
       _emitState();
@@ -104,8 +108,8 @@ class HostUpdateCubit({
 
   /// Asks a systemd-run bridge to restart into its installed update. The
   /// connection drops as it exits and comes back on the new version.
-  Future<HostRestartResult> restart() => switch (_status) {
-    HostUpdateInstalled(:final version) => _hostRestartService.request(version: version),
+  Future<HostRestartResult> restart({required OnlyComputer computer}) => switch (_status) {
+    HostUpdateInstalled(:final version) => _hostRestartService.request(version: version, computer: computer),
     // The restart is offered only for an installed update.
     HostUpdateIdle() ||
     HostUpdateChecking() ||

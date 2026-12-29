@@ -30,6 +30,8 @@ const _issues = AddedMcpServerSummary(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockApi api;
   late BehaviorSubject<SesoriProfileSelection?> selection;
   late BehaviorSubject<ConnectionStatus> status;
@@ -149,13 +151,24 @@ void main() {
       const AddAddedMcpServerRequest(attemptId: "", profileId: "", name: "", address: "", key: null),
     );
     registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
-    when(() => api.add(request: any(named: "request"))).thenAnswer((_) => added.future);
-    when(() => api.cancelAdd(request: any(named: "request"))).thenAnswer(
+    when(
+      () => api.add(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => added.future);
+    when(
+      () => api.cancelAdd(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(const SuccessEmptyResponse()),
     );
     final adding = AddMcpServerCubit(
       repository: AddedMcpServersRepository(api: api),
       profileId: "main",
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     addTearDown(adding.close);
     unawaited(adding.add(name: "Posts", address: "https://mcp.example.com", key: "made-up"));
@@ -173,15 +186,30 @@ void main() {
   test("removing locks the row until the computer answered, and a list read before doesn't bring it back", () async {
     const request = RemoveAddedMcpServerRequest(serverId: "posts");
     final removed = Completer<ApiResponse<SuccessEmptyResponse>>();
-    when(() => api.remove(request: request)).thenAnswer((_) => removed.future);
+    when(
+      () => api.remove(
+        request: request,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => removed.future);
     final cubit = await create();
     final stale = Completer<ApiResponse<AddedMcpServerList>>();
     when(() => api.list(profileId: "main")).thenAnswer((_) => stale.future);
     final reading = cubit.refresh();
 
-    final removing = cubit.remove(serverId: "posts");
+    final removing = cubit.remove(
+      serverId: "posts",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(cubit.state, shows(const [_posts, _issues], removing: {"posts"}));
-    expect(await cubit.remove(serverId: "posts"), isFalse, reason: "once is enough");
+    expect(
+      await cubit.remove(
+        serverId: "posts",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isFalse,
+      reason: "once is enough",
+    );
 
     answer(profileId: "main", servers: const [_issues]);
     removed.complete(ApiResponse.success(const SuccessEmptyResponse()));
@@ -189,14 +217,29 @@ void main() {
     stale.complete(ApiResponse.success(const AddedMcpServerList(servers: [_posts, _issues])));
     await reading;
     expect(cubit.state, shows(const [_issues]));
-    verify(() => api.remove(request: request)).called(1);
+    verify(
+      () => api.remove(
+        request: request,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   test("a removal the computer didn't confirm shows what it holds", () async {
-    when(() => api.remove(request: const RemoveAddedMcpServerRequest(serverId: "posts")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => api.remove(
+        request: const RemoveAddedMcpServerRequest(serverId: "posts"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = await create();
-    expect(await cubit.remove(serverId: "posts"), isFalse);
+    expect(
+      await cubit.remove(
+        serverId: "posts",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isFalse,
+    );
     expect(cubit.state, shows(const [_posts, _issues]));
   });
 }

@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
@@ -85,9 +86,15 @@ class DesktopRestartOfferCubit({
     _restartRecord = _bridgeRestartTracker.restart.listen((_) => _emitState());
   }
 
+  /// The computer an action started now is for, taken before asking to confirm.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   /// Asks the bridge to restart Desktop into its update at [timing].
-  Future<DesktopRestartRequestOutcome> restart({required DesktopRestartTiming timing}) => _request(
-    send: () => _repository.requestRestart(timing: timing),
+  Future<DesktopRestartRequestOutcome> restart({
+    required OnlyComputer computer,
+    required DesktopRestartTiming timing,
+  }) => _request(
+    send: () => _repository.requestRestart(timing: timing, computer: computer),
     onAccepted: () {
       if (timing == DesktopRestartTiming.now) {
         switch (_offer) {
@@ -102,8 +109,10 @@ class DesktopRestartOfferCubit({
   );
 
   /// Withdraws a restart that waits for the computer to be idle.
-  Future<DesktopRestartRequestOutcome> cancelScheduled() =>
-      _request(send: _repository.cancelPendingRestart, onAccepted: () {});
+  Future<DesktopRestartRequestOutcome> cancelScheduled() => _request(
+    send: () => _repository.cancelPendingRestart(computer: _connectionService.currentComputer),
+    onAccepted: () {},
+  );
 
   Future<DesktopRestartRequestOutcome> _request({
     required Future<DesktopUpdateOfferResult> Function() send,

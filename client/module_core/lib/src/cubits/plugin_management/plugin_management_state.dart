@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../services/models/plugin_install_state.dart";
 import "../../services/plugin_management_service.dart";
@@ -57,6 +58,8 @@ sealed class PluginManagementActionState with _$PluginManagementActionState {
   }) = PluginManagementActionFailed;
 
   const factory forceConfirmationRequired({
+    /// The computer whose harness is asked about.
+    required OnlyComputer computer,
     required String pluginId,
     required PluginManagementForceAction action,
     required PluginLifecycleConflict conflict,

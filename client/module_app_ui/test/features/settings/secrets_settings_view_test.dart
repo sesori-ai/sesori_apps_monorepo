@@ -16,7 +16,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockSecretsCubit() extends MockCubit<SecretsState> implements SecretsCubit;
+class _MockSecretsCubit() extends MockCubit<SecretsState> implements SecretsCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 final _now = DateTime.now().millisecondsSinceEpoch;
 
@@ -47,6 +51,8 @@ final _login = SesoriSecretSummary(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSecretsCubit cubit;
 
   setUp(() => cubit = _MockSecretsCubit());
@@ -111,6 +117,7 @@ void main() {
           secretId: any(named: "secretId"),
           title: any(named: "title"),
           note: any(named: "note"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((call) async {
         sent.add((
@@ -194,7 +201,14 @@ void main() {
 
   testWidgets("a save confirmed while the closed sheet slides away leaves the page open", (tester) async {
     final saved = Completer<SecretUpdateResult>();
-    when(() => cubit.update(secretId: "s1", title: "Sentry: shop", note: null)).thenAnswer((_) => saved.future);
+    when(
+      () => cubit.update(
+        secretId: "s1",
+        title: "Sentry: shop",
+        note: null,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => saved.future);
     await pump(
       tester,
       state: SecretsReady(secrets: [_token], pending: const {}),
@@ -220,9 +234,19 @@ void main() {
   for (final (menuItem, button) in [("edit", "secret-edit-save"), ("remove", "settings-remove-confirm")]) {
     testWidgets("$menuItem still works after another secret above it was removed", (tester) async {
       when(
-        () => cubit.update(secretId: "s1", title: "Sentry: shop", note: null),
+        () => cubit.update(
+          secretId: "s1",
+          title: "Sentry: shop",
+          note: null,
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => SecretUpdateResult.saved);
-      when(() => cubit.remove(secretId: "s1")).thenAnswer((_) async => true);
+      when(
+        () => cubit.remove(
+          secretId: "s1",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => true);
       final states = StreamController<SecretsState>.broadcast();
       addTearDown(states.close);
       whenListen(cubit, states.stream, initialState: const SecretsLoading());
@@ -242,9 +266,21 @@ void main() {
       await tester.tap(find.byKey(Key(button)));
       await tester.pumpAndSettle();
       if (menuItem == "edit") {
-        verify(() => cubit.update(secretId: "s1", title: "Sentry: shop", note: null)).called(1);
+        verify(
+          () => cubit.update(
+            secretId: "s1",
+            title: "Sentry: shop",
+            note: null,
+            computer: any(named: "computer"),
+          ),
+        ).called(1);
       } else {
-        verify(() => cubit.remove(secretId: "s1")).called(1);
+        verify(
+          () => cubit.remove(
+            secretId: "s1",
+            computer: any(named: "computer"),
+          ),
+        ).called(1);
       }
     });
   }
@@ -313,6 +349,7 @@ void main() {
       () => cubit.setAlwaysAllowed(
         secretId: any(named: "secretId"),
         alwaysAllowed: any(named: "alwaysAllowed"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => true);
     await pump(
@@ -322,19 +359,43 @@ void main() {
 
     await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
     await tester.pumpAndSettle();
-    verify(() => cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true)).called(1);
+    verify(
+      () => cubit.setAlwaysAllowed(
+        secretId: "s2",
+        alwaysAllowed: true,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
 
     await choosePermission(tester, secretId: "s1", alwaysAllowed: false);
     await tester.pumpAndSettle();
-    verify(() => cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: false)).called(1);
+    verify(
+      () => cubit.setAlwaysAllowed(
+        secretId: "s1",
+        alwaysAllowed: false,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
 
     await choosePermission(tester, secretId: "s1", alwaysAllowed: true);
     await tester.pumpAndSettle();
-    verifyNever(() => cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: true));
+    verifyNever(
+      () => cubit.setAlwaysAllowed(
+        secretId: "s1",
+        alwaysAllowed: true,
+        computer: any(named: "computer"),
+      ),
+    );
   });
 
   testWidgets("a permission the computer never got stays as it was and says why", (tester) async {
-    when(() => cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true)).thenAnswer((_) async => false);
+    when(
+      () => cubit.setAlwaysAllowed(
+        secretId: "s2",
+        alwaysAllowed: true,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => false);
     await pump(
       tester,
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
@@ -399,7 +460,12 @@ void main() {
   });
 
   testWidgets("Remove asks first, and a cancel sends nothing", (tester) async {
-    when(() => cubit.remove(secretId: "s2")).thenAnswer((_) async => false);
+    when(
+      () => cubit.remove(
+        secretId: "s2",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => false);
     await pump(
       tester,
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
@@ -420,13 +486,23 @@ void main() {
     );
     await tester.tap(find.byKey(const Key("settings-remove-cancel")));
     await tester.pumpAndSettle();
-    verifyNever(() => cubit.remove(secretId: "s2"));
+    verifyNever(
+      () => cubit.remove(
+        secretId: "s2",
+        computer: any(named: "computer"),
+      ),
+    );
 
     await openRemove();
     await tester.tap(find.byKey(const Key("settings-remove-confirm")));
     await tester.pump();
     await tester.pump();
-    verify(() => cubit.remove(secretId: "s2")).called(1);
+    verify(
+      () => cubit.remove(
+        secretId: "s2",
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     // The computer could not be reached: the user is told, not left guessing.
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
@@ -533,17 +609,22 @@ final class _LostReplySecrets({required List<SesoriSecretSummary> secrets}) impl
   Future<SecretsLoadResult> list() async => SecretsLoaded(secrets: _secrets);
 
   @override
-  Future<bool> remove({required String secretId}) async => false;
+  Future<bool> remove({required OnlyComputer computer, required String secretId}) async => false;
 
   @override
   Future<SecretUpdateResult> update({
+    required OnlyComputer computer,
     required String secretId,
     required String? title,
     required String? note,
   }) async => SecretUpdateResult.failed;
 
   @override
-  Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {
+  Future<bool> setAlwaysAllowed({
+    required OnlyComputer computer,
+    required String secretId,
+    required bool alwaysAllowed,
+  }) async {
     _secrets = [
       for (final secret in _secrets) secret.id == secretId ? secret.copyWith(alwaysAllowed: alwaysAllowed) : secret,
     ];

@@ -201,6 +201,7 @@ class const HostUpdateRow({
     final loc = context.loc;
     final presenter = PregoPopupAlertPresenter.of(context);
     final cubit = context.read<HostUpdateCubit>();
+    final computer = cubit.computer;
     final computerName = context.read<ComputerSwitcherCubit>().state.currentName;
     final confirmed = await showPregoModal<bool>(
       context: context,
@@ -209,7 +210,7 @@ class const HostUpdateRow({
       builder: (_) => _RestartableSheetBody(version: version, computerName: computerName),
     );
     if (confirmed != true) return;
-    switch (await cubit.restart()) {
+    switch (await cubit.restart(computer: computer)) {
       case HostRestartResult.accepted:
         return;
       case HostRestartResult.unavailable:

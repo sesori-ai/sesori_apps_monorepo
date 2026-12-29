@@ -282,7 +282,12 @@ class const _SetupButton({required final McpConnectorOfferTarget target, require
       hierarchy: PregoButtonsSolidHierarchy.secondary,
       size: PregoButtonsSolidSize.sm,
       fullWidth: fullWidth,
-      onPressed: blocked ? null : () => actions.execute(action: McpConnectorSetupEntryAction(offerTarget: target)),
+      onPressed: blocked
+          ? null
+          : () => actions.execute(
+              computer: actions.computer,
+              action: McpConnectorSetupEntryAction(offerTarget: target),
+            ),
     );
   }
 }

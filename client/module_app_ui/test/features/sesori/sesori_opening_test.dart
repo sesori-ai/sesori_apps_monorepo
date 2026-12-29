@@ -41,6 +41,9 @@ class _LiveSource({required var PendingPage page}) implements QuestionPageSource
   String get pageId => page.id;
 
   @override
+  OnlyComputer get computer => const OnlyComputer(bridgeId: null);
+
+  @override
   bool get requiresAnswers => false;
 
   @override

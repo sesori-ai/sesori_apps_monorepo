@@ -165,6 +165,8 @@ void _noSender({required SesoriInboxAgentTag? agent}) {}
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockInboxCubit cubit;
 
   /// The unsent notes, by To-do id, which the note field follows.
@@ -1586,7 +1588,10 @@ void main() {
     ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
     final previews = _MockFilePreviewRepository();
     when(
-      () => previews.load(path: video),
+      () => previews.load(
+        path: video,
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge));
     final previewed = <FileReference>[];
     await pumpDetail(
@@ -1594,7 +1599,11 @@ void main() {
       todo: _dns,
       createFilePreviewCubit: ({required reference}) {
         previewed.add(reference);
-        return FilePreviewCubit(repository: previews, reference: reference);
+        return FilePreviewCubit(
+          repository: previews,
+          reference: reference,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
       },
     );
 
@@ -1602,7 +1611,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(previewed, [reference]);
-    verify(() => previews.load(path: video)).called(1);
+    verify(
+      () => previews.load(
+        path: video,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(find.byType(FilePreviewScreen), findsOneWidget);
   });
 
@@ -1614,13 +1628,20 @@ void main() {
     );
     final previews = _MockFilePreviewRepository();
     when(
-      () => previews.load(path: poster),
+      () => previews.load(
+        path: poster,
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => FilePreviewImageContent(bytes: onePixelPng, mime: "image/png"));
     final saver = RecordingImageSaver();
     await pumpDetail(
       tester,
       todo: _dns,
-      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(repository: previews, reference: reference),
+      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+        repository: previews,
+        reference: reference,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       imageSaver: saver,
     );
 

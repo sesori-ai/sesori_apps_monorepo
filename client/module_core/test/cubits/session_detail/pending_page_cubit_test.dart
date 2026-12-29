@@ -57,7 +57,10 @@ void main() {
   ];
 
   void submitAnswers(PageSubmitResult result) => when(
-    () => repository.submitPage(request: any(named: "request")),
+    () => repository.submitPage(
+      request: any(named: "request"),
+      computer: any(named: "computer"),
+    ),
   ).thenAnswer((_) async => ApiResponse.success(result));
 
   setUp(() {
@@ -276,6 +279,7 @@ void main() {
           named: "request",
           that: isA<SubmitPageRequest>().having((r) => r.requestId, "requestId", "page-2"),
         ),
+        computer: any(named: "computer"),
       ),
     ).called(1);
     expect(first.state, isA<PageEditing>().having((s) => s.draft.answers.keys, "answered", ["plan"]));
@@ -333,7 +337,12 @@ void main() {
     await cubit.submit();
     var state = cubit.state as PageEditing;
     expect((state.feedback as PageFeedbackInvalid).questionIds, ["why"]);
-    verifyNever(() => repository.submitPage(request: any(named: "request")));
+    verifyNever(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
 
     cubit.setText(questionId: "why", text: "Faster");
     state = cubit.state as PageEditing;
@@ -407,8 +416,12 @@ void main() {
   });
 
   test("a failed submit whose lookup finds the page changed says both", () async {
-    when(() => repository.submitPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
     answerAll(cubit);
@@ -426,8 +439,12 @@ void main() {
   });
 
   test("a failed submit keeps the draft editable with the failure", () async {
-    when(() => repository.submitPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
     answerAll(cubit);
@@ -438,8 +455,12 @@ void main() {
   });
 
   test("a failed submit looks again and catches the page settling meanwhile", () async {
-    when(() => repository.submitPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
     answerAll(cubit);
@@ -499,14 +520,17 @@ void main() {
       await action(cubit);
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
-      expect(drafts.get(requestId: page.id), isNull);
+      expect(drafts.get(requestId: page.id), isNotNull);
       expect(reportedEvents(), 0);
       return states;
     }
 
     test("on submit", () async {
       when(
-        () => repository.submitPage(request: any(named: "request")),
+        () => repository.submitPage(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(archived));
 
       expect(await act(action: (cubit) => cubit.submit()), [isA<PageSubmitting>(), isA<PageMissing>()]);
@@ -553,11 +577,11 @@ void main() {
     expect(state.draft.answers, isEmpty);
   });
 
-  test("a missing page has a state of its own and drops its draft", () async {
+  test("a missing page has a state of its own and keeps its draft", () async {
     drafts.save(requestId: page.id, draft: answeredDraft);
     lookupAnswers(const PageLookupResponse.missing());
     await until<PageMissing>(create());
-    expect(drafts.get(requestId: page.id), isNull);
+    expect(drafts.get(requestId: page.id), answeredDraft);
   });
 
   test("a lookup shape this app doesn't know is unsupported", () async {
@@ -634,7 +658,12 @@ void main() {
 
   test("its own settlement event during a submit leaves the outcome to the bridge's answer", () async {
     final answer = Completer<ApiResponse<PageSubmitResult>>();
-    when(() => repository.submitPage(request: any(named: "request"))).thenAnswer((_) => answer.future);
+    when(
+      () => repository.submitPage(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => answer.future);
     final cubit = create();
     await editing(cubit);
     answerAll(cubit);
@@ -872,7 +901,12 @@ void main() {
   test("images load once while open, and a failed read may load again", () async {
     final bytes = Uint8List.fromList([1, 2, 3]);
     var reads = 0;
-    when(() => previews.load(path: pageImage.path)).thenAnswer((_) async {
+    when(
+      () => previews.load(
+        path: pageImage.path,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {
       reads++;
       return reads == 1
           ? FilePreviewFailed(innerError: StateError("offline"), stackTrace: StackTrace.current)
@@ -948,6 +982,9 @@ class _FakeNotedSource() implements RejectableQuestionPageSource {
   PageSubmitResult outcome = const PageSubmitResult.accepted();
   ApiError? failure;
   ApiError? lookupFailure;
+
+  @override
+  OnlyComputer get computer => const OnlyComputer(bridgeId: "bridge");
 
   @override
   String get pageId => page.id;

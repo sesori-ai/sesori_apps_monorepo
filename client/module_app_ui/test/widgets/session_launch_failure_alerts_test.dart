@@ -53,6 +53,7 @@ void main() {
       launchId: launchId,
       projectId: "/work/$launchId",
       pluginId: "claude",
+      bridgeId: "bridge",
       startedAt: DateTime.now(),
       projectName: projectName,
       submission: NewSessionSubmissionSnapshot.text(

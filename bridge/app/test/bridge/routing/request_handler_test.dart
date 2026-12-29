@@ -29,6 +29,18 @@ class _ThrowingGetHandler(final Object _error) extends GetRequestHandler<Object>
   }) async => throw _error;
 }
 
+class _UnreadableBodyHandler({required super.fromJson}) extends BodyRequestHandler<Object, SuccessEmptyResponse> {
+  this
+    : super(
+        method: HttpMethod.post,
+        path: "/fixture",
+      );
+
+  @override
+  Future<SuccessEmptyResponse> handle({required RelayRequest request, required Object body}) async =>
+      const SuccessEmptyResponse();
+}
+
 void main() {
   group("HttpMethod", () {
     test("parses supported external methods case-insensitively", () {
@@ -195,4 +207,26 @@ void main() {
       expect(response.status, 500);
     });
   });
+
+  for (final (error, reads, logs) in <(String, Object Function(Map<String, dynamic> json), String)>[
+    ("another error by its type", (json) => throw FormatException("unexpected $json"), "FormatException"),
+    (
+      "a type error with both types",
+      (json) => List<int>.from([json["value"]]),
+      "type 'String' is not a subtype of type 'int'",
+    ),
+  ]) {
+    test("a body that can't be read is logged without what it holds, $error", () async {
+      final logged = StringBuffer();
+      Log.sink = logged.write;
+      addTearDown(() => Log.sink = null);
+
+      final response = await _UnreadableBodyHandler(fromJson: reads).routeForTest(
+        makeRequest("POST", "/fixture", body: '{"value":"fixture-value"}'),
+      );
+
+      expect(response.status, 400);
+      expect(logged.toString(), allOf(contains(logs), isNot(contains("fixture-value"))));
+    });
+  }
 }

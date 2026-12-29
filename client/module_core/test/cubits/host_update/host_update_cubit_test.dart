@@ -72,7 +72,8 @@ void main() {
     when(() => repository.loadRunningVersion())
         .thenAnswer((_) async => const HostRunningVersionLoaded(version: "1.0.0"));
     when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.idle()));
-    when(() => repository.startCheck()).thenAnswer((_) async => const HostUpdateCheckStarted());
+    when(() => repository.startCheck(computer: any(named: "computer")))
+        .thenAnswer((_) async => const HostUpdateCheckStarted());
     addTearDown(events.close);
     addTearDown(statuses.close);
     addTearDown(restartService.dispose);
@@ -173,7 +174,7 @@ void main() {
 
   test("a check is requesting until the POST answers, and never moves the status", () async {
     final answer = Completer<HostUpdateCheckResult>();
-    when(() => repository.startCheck()).thenAnswer((_) => answer.future);
+    when(() => repository.startCheck(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
     final cubit = create();
     await pumpEventQueue();
 
@@ -187,7 +188,7 @@ void main() {
 
   test("status events that arrive before the POST answers win", () async {
     final answer = Completer<HostUpdateCheckResult>();
-    when(() => repository.startCheck()).thenAnswer((_) => answer.future);
+    when(() => repository.startCheck(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
     final cubit = create();
     await pumpEventQueue();
 
@@ -202,7 +203,7 @@ void main() {
   });
 
   test("a failed POST reports failure and keeps the status", () async {
-    when(() => repository.startCheck()).thenAnswer(
+    when(() => repository.startCheck(computer: any(named: "computer"))).thenAnswer(
       (_) async => HostUpdateCheckFailure(error: ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
     );
     final cubit = create();
@@ -323,11 +324,12 @@ void main() {
 
     test("an accepted restart is under way until the bridge is back", () async {
       when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
-      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      when(() => repository.requestRestart(computer: any(named: "computer")))
+          .thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();
 
-      expect(await cubit.restart(), HostRestartResult.accepted);
+      expect(await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge")), HostRestartResult.accepted);
       expect(
         restartService.restart.value,
         const BridgeRestart(bridgeId: "bridge", app: RestartingApp.bridge, slow: false),
@@ -347,11 +349,12 @@ void main() {
     });
 
     test("a refused restart starts nothing", () async {
-      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.unavailable);
+      when(() => repository.requestRestart(computer: any(named: "computer")))
+          .thenAnswer((_) async => HostRestartResult.unavailable);
       final cubit = create();
       await pumpEventQueue();
 
-      await cubit.restart();
+      await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
 
       expect(restartService.restart.value, isNull);
     });
@@ -365,14 +368,15 @@ void main() {
 
       setUp(() {
         when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
-        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+        when(() => repository.requestRestart(computer: any(named: "computer")))
+            .thenAnswer((_) async => HostRestartResult.accepted);
       });
 
       test("a restart walks each stage and says when the bridge came back updated", () {
         fakeAsync((async) {
           final cubit = create();
           async.flushMicrotasks();
-          cubit.restart();
+          cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
           async.flushMicrotasks();
           expect(cubit.state, restarting(HostRestartStage.stopping));
 
@@ -407,7 +411,7 @@ void main() {
       test("a bridge that comes back on its old version never says it updated", () async {
         final cubit = create();
         await pumpEventQueue();
-        await cubit.restart();
+        await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
         statuses.add(offline);
         await pumpEventQueue();
 
@@ -423,7 +427,7 @@ void main() {
       test("a bridge that comes back still offering the update shows it again", () async {
         final cubit = create();
         await pumpEventQueue();
-        await cubit.restart();
+        await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
         statuses.add(offline);
         await pumpEventQueue();
 
@@ -437,7 +441,7 @@ void main() {
         fakeAsync((async) {
           final cubit = create();
           async.flushMicrotasks();
-          cubit.restart();
+          cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
           async.flushMicrotasks();
           statuses.add(offline);
           async.flushMicrotasks();
@@ -460,7 +464,7 @@ void main() {
         fakeAsync((async) {
           final cubit = create();
           async.flushMicrotasks();
-          cubit.restart();
+          cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
           async.flushMicrotasks();
 
           async.elapse(HostRestartService.stoppingTimeout - const Duration(seconds: 1));
@@ -473,11 +477,12 @@ void main() {
       });
 
       test("a refused restart shows no stage", () async {
-        when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.failed);
+        when(() => repository.requestRestart(computer: any(named: "computer")))
+            .thenAnswer((_) async => HostRestartResult.failed);
         final cubit = create();
         await pumpEventQueue();
 
-        await cubit.restart();
+        await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
 
         expect(cubit.state, _shown(installed));
       });
@@ -485,10 +490,11 @@ void main() {
 
     test("a switch to another computer ends it", () async {
       when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: installed));
-      when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+      when(() => repository.requestRestart(computer: any(named: "computer")))
+          .thenAnswer((_) async => HostRestartResult.accepted);
       final cubit = create();
       await pumpEventQueue();
-      await cubit.restart();
+      await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
 
       statuses.add(_reconnecting(bridgeId: "other"));
       await pumpEventQueue();

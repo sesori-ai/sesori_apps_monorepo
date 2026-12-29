@@ -116,6 +116,15 @@ area documents linked below own the detail.
   bridge. A bridge with a different id never displaces another; a reconnect with the same id replaces the previous
   connection, which closes with `4007`. When the default changes, unpinned apps receive `bridge_connected` for the
   new default and re-key. `bridge_connected` and `bridge_disconnected` name the bridge.
+- **Requests stay with their computer.** What the user starts on a screen is for the computer the screen was opened
+  for. That computer is taken when the action starts, before any confirmation, wait or sign-in retry, and the app sends
+  the request only while it works on it. Otherwise nothing is sent and the action's usual failure shows. This holds
+  for settings and harness actions, secrets, MCP servers, connectors, profiles, a new chat and its first message, and
+  answers to a question page. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
+- **Unsent words wait for their computer.** A chat's queued messages are sent once its own computer is connected
+  again, and a question page keeps its picks and texts. An added account's new name, a new account's name and an idle
+  timeout that could not be saved show again when the same editor opens on the same computer, until they are saved,
+  the user cancels the editor or signs out, or the app quits. A secret's value is never kept this way.
 - **Stable identity.** Registration sends a host key, a salted SHA-256 of the operating system's machine identifier
   that never leaves the machine raw. The auth server first matches the stored bridge id, then the account's entry
   with the same host key, and only otherwise adds a computer, so a reinstall that lost its stored id brings back the
@@ -149,12 +158,17 @@ is stored, local or remote, and where the switch starts. Switch while Sesori's h
 while the target is offline, and just after a computer joins. Remove the target from another device while the app is
 closed, on a deeper screen, and without a network. Restart a bridge with the same id, delete its id file,
 and stop the default bridge while an unpinned app is connected. On desktop, alternate between viewing this computer
-and another while a phone works on the local bridge.
+and another while a phone works on the local bridge. Switch while a confirmation, an editor or a question page is
+open, then confirm; switch away and back, or restart the bridge, before answering; and queue a message in a chat whose
+computer is not the connected one.
 
 ## Failure Signals
 
 - An app reaching a computer other than its target, a reconnect or relaunch landing elsewhere, or one app's traffic,
   broadcasts or live events reaching a bridge or app on another computer.
+- An action confirmed after a switch acting on the new computer or failing without a reason, or one refused although
+  the app is back on the same computer.
+- A queued message sent before its own computer is back, or typed text gone after a save that failed.
 - An app stuck on the offline view for a computer the account no longer has, or one that leaves a computer the
   account still has.
 - A switch leaving the previous computer's profile, chat, Questions, To-dos, PRs, activity or a pushed page on

@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
@@ -132,7 +133,11 @@ class SesoriProfileService({
     _settingUpBridgeId = bridgeId;
     final ApiResponse<SesoriState> response;
     try {
-      response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+      response = await _repository.setUp(
+        profileName: profileName,
+        pluginId: pluginId,
+        computer: OnlyComputer(bridgeId: bridgeId),
+      );
     } finally {
       _settingUpBridgeId = null;
     }
@@ -153,7 +158,7 @@ class SesoriProfileService({
   /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
   /// everyone.
   Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) =>
-      _repository.unshareSkill(profileId: profileId, skillId: skillId);
+      _repository.unshareSkill(profileId: profileId, skillId: skillId, computer: _connectionService.currentComputer);
 
   /// Adds the empty profile of [attempt] to the current computer, with its
   /// own orchestrator on the harness it names. The new profile opens on
@@ -216,7 +221,11 @@ class SesoriProfileService({
       },
     );
     _add = add;
-    final response = await _repository.addProfile(profileName: attempt.profileName, pluginId: pluginId);
+    final response = await _repository.addProfile(
+      profileName: attempt.profileName,
+      pluginId: pluginId,
+      computer: OnlyComputer(bridgeId: bridgeId),
+    );
     final current = _computer.value;
     final stillThere = current is SesoriComputerReady && current.bridgeId == bridgeId;
     switch (response) {

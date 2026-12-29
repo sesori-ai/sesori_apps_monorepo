@@ -11,7 +11,13 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _Inventory() extends Mock implements McpCubit;
-class _Actions() extends Mock implements McpActionCubit;
+
+class _Actions() extends Mock implements McpActionCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
+
 class _Authentication() extends Mock implements McpAuthenticationCubit;
 
 const _target = McpServerTarget(
@@ -51,6 +57,8 @@ McpAuthenticationClientState _auth({
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _Inventory inventory;
   late _Actions actions;
   late _Authentication authentication;
@@ -81,7 +89,12 @@ void main() {
     when(() => actions.isClosed).thenReturn(false);
     when(() => actions.state).thenAnswer((_) => actionStates.value);
     when(() => actions.stream).thenAnswer((_) => actionStates.stream);
-    when(() => actions.execute(action: forget)).thenAnswer((_) async {});
+    when(
+      () => actions.execute(
+        action: forget,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {});
     authStates = BehaviorSubject.seeded(
       _auth(
         native: const McpAuthenticationIdle(),
@@ -248,12 +261,22 @@ void main() {
     );
     await tester.tap(button("Cancel"));
     await tester.pumpAndSettle();
-    verifyNever(() => actions.execute(action: forget));
+    verifyNever(
+      () => actions.execute(
+        action: forget,
+        computer: any(named: "computer"),
+      ),
+    );
     await tester.tap(button("Forget credentials"));
     await tester.pumpAndSettle();
     await tester.tap(button("Forget credentials").last);
     await tester.pumpAndSettle();
-    verify(() => actions.execute(action: forget)).called(1);
+    verify(
+      () => actions.execute(
+        action: forget,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(tester.takeException(), isNull);
   });
 

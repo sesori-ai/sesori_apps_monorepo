@@ -12,6 +12,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../foundation/platform/active_bridge_locality.dart";
 import "../foundation/platform/plugin_authentication_browser.dart";
@@ -165,7 +166,11 @@ class PluginManagementService({
   /// status read keeps reporting the block the bridge last recorded. When the
   /// bridge cannot run one, a status read still shows whatever changed meanwhile.
   Future<void> checkSetup({required String pluginId}) async {
-    final result = await command(pluginId: pluginId, request: const PluginLifecycleCommandRequest.refresh());
+    final result = await command(
+      pluginId: pluginId,
+      request: const PluginLifecycleCommandRequest.refresh(),
+      computer: computer,
+    );
     switch (result) {
       // An uncertain outcome has already been reconciled with a status read.
       case PluginManagementMutationResultSuccess() || PluginManagementMutationResultUncertain():
@@ -182,7 +187,11 @@ class PluginManagementService({
     await refresh();
   }
 
+  /// The computer an action started now is for.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   Future<PluginManagementMutationResult> command({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginLifecycleCommandRequest request,
   }) async {
@@ -197,7 +206,7 @@ class PluginManagementService({
       _publishInstallStates(Map<String, PluginInstallState>.from(_installStates.value)..remove(pluginId));
     }
     final result = await _runMutation(
-      request: () => _pluginRepository.command(pluginId: pluginId, request: request),
+      request: () => _pluginRepository.command(pluginId: pluginId, request: request, computer: computer),
     );
     if (!isInstall) return result;
 
@@ -234,10 +243,11 @@ class PluginManagementService({
   }
 
   Future<PluginManagementMutationResult> updateIdleTimeout({
+    required OnlyComputer computer,
     required PluginIdleTimeoutUpdateRequest request,
   }) {
     return _runMutation(
-      request: () => _pluginRepository.updateIdleTimeout(request: request),
+      request: () => _pluginRepository.updateIdleTimeout(request: request, computer: computer),
     );
   }
 
@@ -248,6 +258,7 @@ class PluginManagementService({
       _authenticationTargets[pluginId] is PluginAuthenticationTargetComputer;
 
   Future<PluginAuthenticationStartResult> startAuthentication({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) async {
@@ -268,7 +279,7 @@ class PluginManagementService({
     _authenticationTargets[pluginId] = target;
     _authenticationRequestOwners[pluginId] = (token: requestOwner, fence: captured.fence);
     _authenticationFences[pluginId] = captured.fence;
-    final result = await _pluginRepository.startAuthentication(pluginId: pluginId, target: target);
+    final result = await _pluginRepository.startAuthentication(pluginId: pluginId, target: target, computer: computer);
     final requestOwnership = _authenticationRequestOwners[pluginId];
     final currentFence = _authenticationFences[pluginId];
     final ownsStartResult =
@@ -321,11 +332,18 @@ class PluginManagementService({
     }
   }
 
-  Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) =>
-      _pluginRepository.removeAccount(pluginId: pluginId, accountId: accountId);
+  Future<HarnessAccountRemoveResult> removeAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+  }) => _pluginRepository.removeAccount(pluginId: pluginId, accountId: accountId, computer: computer);
 
-  Future<ApiError?> renameAccount({required String pluginId, required String accountId, required String label}) =>
-      _pluginRepository.renameAccount(pluginId: pluginId, accountId: accountId, label: label);
+  Future<ApiError?> renameAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+    required String label,
+  }) => _pluginRepository.renameAccount(pluginId: pluginId, accountId: accountId, label: label, computer: computer);
 
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
       _pluginRepository.countAccountSessions(pluginId: pluginId, accountId: accountId);
@@ -599,7 +617,11 @@ class PluginManagementService({
     if (redirectUri == null) return const PluginAuthenticationContinuationResult.invalidInput();
 
     _authenticationRedirectClaims[pluginId] = fence;
-    final result = await _pluginRepository.submitAuthenticationRedirect(pluginId: pluginId, redirectUri: redirectUri);
+    final result = await _pluginRepository.submitAuthenticationRedirect(
+      pluginId: pluginId,
+      redirectUri: redirectUri,
+      computer: _connectionService.currentComputer,
+    );
     if (!_continuationFenceHolds(pluginId: pluginId, fence: fence)) {
       return const PluginAuthenticationContinuationResult.uncertain();
     }
@@ -637,7 +659,11 @@ class PluginManagementService({
     final normalizedCode = PluginAuthenticationCodeRequest.normalizeCode(code: code);
     if (normalizedCode == null) return const PluginAuthenticationContinuationResult.invalidInput();
 
-    final result = await _pluginRepository.submitAuthenticationCode(pluginId: pluginId, code: normalizedCode);
+    final result = await _pluginRepository.submitAuthenticationCode(
+      pluginId: pluginId,
+      code: normalizedCode,
+      computer: _connectionService.currentComputer,
+    );
     if (!_continuationFenceHolds(pluginId: pluginId, fence: fence)) {
       return const PluginAuthenticationContinuationResult.uncertain();
     }
@@ -686,7 +712,10 @@ class PluginManagementService({
     late final PluginAuthenticationCancelResult result;
     try {
       try {
-        result = await _pluginRepository.cancelAuthentication(pluginId: pluginId);
+        result = await _pluginRepository.cancelAuthentication(
+          pluginId: pluginId,
+          computer: _connectionService.currentComputer,
+        );
       } finally {
         if (identical(_authenticationRequestOwners[pluginId]?.token, requestOwner)) {
           _authenticationRequestOwners.remove(pluginId);

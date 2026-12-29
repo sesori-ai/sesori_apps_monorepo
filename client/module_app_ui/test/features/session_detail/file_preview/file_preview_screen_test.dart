@@ -202,6 +202,8 @@ RenderParagraph _paragraphStartingWith(WidgetTester tester, String text) => test
     .singleWhere((paragraph) => paragraph.text.toPlainText().startsWith(text));
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   group("FileReferenceCodeSyntax", () {
     List<md.Node> parse(String text) =>
         md.Document(inlineSyntaxes: sessionMarkdownInlineSyntaxes, encodeHtml: false).parseInline(text);
@@ -233,14 +235,22 @@ void main() {
       () => sessionCubit.openFileReference(raw: "lib/main.dart:2"),
     ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
     final repository = _MockFilePreviewRepository();
-    when(() => repository.load(path: "/repo/lib/main.dart")).thenAnswer(
+    when(
+      () => repository.load(
+        path: "/repo/lib/main.dart",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => const FilePreviewTextContent(content: "one\ntwo\nthree"),
     );
 
     await tester.pumpWidget(
       _app(
-        createFilePreviewCubit: ({required reference}) =>
-            FilePreviewCubit(repository: repository, reference: reference),
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: repository,
+          reference: reference,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         openExternalLink: _ignoreLink,
         child: BlocProvider<SessionDetailCubit>.value(
           value: sessionCubit,
@@ -268,15 +278,23 @@ void main() {
     final bytes = base64Decode(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
     );
-    when(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).thenAnswer(
+    when(
+      () => repository.load(
+        path: "/home/me/.sesori/scratch/my page.png",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => FilePreviewImageContent(bytes: bytes, mime: "image/png"),
     );
     const picture = "[cv.pdf](/home/me/cv.pdf)\n\n![Page 1](/home/me/.sesori/scratch/my%20page.png)";
 
     await tester.pumpWidget(
       _app(
-        createFilePreviewCubit: ({required reference}) =>
-            FilePreviewCubit(repository: repository, reference: reference),
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: repository,
+          reference: reference,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         openExternalLink: _ignoreLink,
         child: const Column(
           children: [
@@ -294,7 +312,12 @@ void main() {
       tester.widget<Image>(find.byType(Image).first).image,
       isA<ResizeImage>().having((i) => i.imageProvider, "source", MemoryImage(bytes)),
     );
-    verify(() => repository.load(path: "/home/me/.sesori/scratch/my page.png")).called(2);
+    verify(
+      () => repository.load(
+        path: "/home/me/.sesori/scratch/my page.png",
+        computer: any(named: "computer"),
+      ),
+    ).called(2);
   });
 
   for (final (label, text) in [
@@ -306,7 +329,12 @@ void main() {
     ) async {
       final repository = _MockFilePreviewRepository();
       final reads = <String>[];
-      when(() => repository.load(path: any(named: "path"))).thenAnswer((call) async {
+      when(
+        () => repository.load(
+          path: any(named: "path"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((call) async {
         reads.add(call.namedArguments[#path].toString());
         await Future<void>.delayed(const Duration(milliseconds: 150));
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing);
@@ -314,8 +342,11 @@ void main() {
       Future<double> pump({required String text, required bool isStreaming}) async {
         await tester.pumpWidget(
           _app(
-            createFilePreviewCubit: ({required reference}) =>
-                FilePreviewCubit(repository: repository, reference: reference),
+            createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+              repository: repository,
+              reference: reference,
+              computer: const OnlyComputer(bridgeId: "bridge"),
+            ),
             openExternalLink: _ignoreLink,
             child: Align(
               alignment: Alignment.topLeft,
@@ -360,19 +391,32 @@ void main() {
 
   testWidgets("a video linked as a picture isn't read until its icon is tapped", (tester) async {
     final repository = _MockFilePreviewRepository();
-    when(() => repository.load(path: "/repo/demo.mp4")).thenAnswer(
+    when(
+      () => repository.load(
+        path: "/repo/demo.mp4",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
     );
     await tester.pumpWidget(
       _app(
-        createFilePreviewCubit: ({required reference}) =>
-            FilePreviewCubit(repository: repository, reference: reference),
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: repository,
+          reference: reference,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         openExternalLink: _ignoreLink,
         child: const TextPartWidget(text: "![Demo](/repo/demo.mp4)"),
       ),
     );
     await tester.pump();
-    verifyNever(() => repository.load(path: any(named: "path")));
+    verifyNever(
+      () => repository.load(
+        path: any(named: "path"),
+        computer: any(named: "computer"),
+      ),
+    );
 
     await tester.tap(find.byIcon(TablerRegular.photo_off));
     await tester.pumpAndSettle();
@@ -412,14 +456,22 @@ void main() {
 
   testWidgets("a picture whose file is gone says why when tapped", (tester) async {
     final repository = _MockFilePreviewRepository();
-    when(() => repository.load(path: "/repo/gone.png")).thenAnswer(
+    when(
+      () => repository.load(
+        path: "/repo/gone.png",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
     );
 
     await tester.pumpWidget(
       _app(
-        createFilePreviewCubit: ({required reference}) =>
-            FilePreviewCubit(repository: repository, reference: reference),
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: repository,
+          reference: reference,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         openExternalLink: _ignoreLink,
         child: const TextPartWidget(text: "![Gone](/repo/gone.png)"),
       ),
@@ -481,11 +533,19 @@ void main() {
             const FileReferenceNeedsPreview(reference: FileReference(absolutePath: "/repo/shot.png", line: null)),
       );
       final repository = _MockFilePreviewRepository();
-      when(() => repository.load(path: "/repo/shot.png")).thenAnswer((_) async => content);
+      when(
+        () => repository.load(
+          path: "/repo/shot.png",
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => content);
       await tester.pumpWidget(
         _app(
-          createFilePreviewCubit: ({required reference}) =>
-              FilePreviewCubit(repository: repository, reference: reference),
+          createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+            repository: repository,
+            reference: reference,
+            computer: const OnlyComputer(bridgeId: "bridge"),
+          ),
           openExternalLink: _ignoreLink,
           child: BlocProvider<SessionDetailCubit>.value(
             value: sessionCubit,

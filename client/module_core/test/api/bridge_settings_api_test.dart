@@ -2,12 +2,15 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/bridge_settings_api.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 class _MockRelayHttpApiClient() extends Mock implements RelayHttpApiClient;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockRelayHttpApiClient client;
   late BridgeSettingsApi api;
 
@@ -21,6 +24,7 @@ void main() {
       () => client.get<BridgeSettingsResponse>(
         "/settings",
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as BridgeSettingsResponse Function(Map<String, dynamic>);
@@ -46,6 +50,7 @@ void main() {
       () => client.get<BridgeSettingsResponse>(
         "/settings",
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as BridgeSettingsResponse Function(Map<String, dynamic>);
@@ -70,6 +75,7 @@ void main() {
         "/settings",
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as BridgeSettingUpdate Function(Map<String, dynamic>);
@@ -77,7 +83,10 @@ void main() {
     });
     const update = BridgeSettingUpdate.yolo(enabled: true);
 
-    final result = await api.update(update: update);
+    final result = await api.update(
+      update: update,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     expect((result as BridgeSettingUpdateApiCommitted).update, update);
     final body = verify(
@@ -85,6 +94,7 @@ void main() {
         "/settings",
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).captured.single;
     expect(body, update.toJson());
@@ -96,6 +106,7 @@ void main() {
         "/settings",
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as BridgeSettingUpdate Function(Map<String, dynamic>);
@@ -105,7 +116,10 @@ void main() {
     });
     const update = BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: false);
 
-    final result = await api.update(update: update);
+    final result = await api.update(
+      update: update,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     expect((result as BridgeSettingUpdateApiCommitted).update, update);
     final body = verify(
@@ -113,6 +127,7 @@ void main() {
         "/settings",
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).captured.single;
     expect(body, update.toJson());
@@ -121,12 +136,18 @@ void main() {
   test("PATCH preserves the original error of a refused or unavailable update", () async {
     final refused = ApiError.nonSuccessCode(errorCode: 400, rawErrorString: "not-json");
     _stubFailure(client: client, error: refused);
-    final refusedResult = await api.update(update: const BridgeSettingUpdate.yolo(enabled: true));
+    final refusedResult = await api.update(
+      update: const BridgeSettingUpdate.yolo(enabled: true),
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect((refusedResult as BridgeSettingUpdateApiFailure).error, same(refused));
 
     final unavailable = ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null);
     _stubFailure(client: client, error: unavailable);
-    final unavailableResult = await api.update(update: const BridgeSettingUpdate.yolo(enabled: false));
+    final unavailableResult = await api.update(
+      update: const BridgeSettingUpdate.yolo(enabled: false),
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect((unavailableResult as BridgeSettingUpdateApiFailure).error, same(unavailable));
   });
 }
@@ -137,6 +158,7 @@ void _stubFailure({required _MockRelayHttpApiClient client, required ApiError er
       "/settings",
       body: any(named: "body"),
       fromJson: any(named: "fromJson"),
+      computer: any(named: "computer"),
     ),
   ).thenAnswer((_) async => ApiResponse.error(error));
 }

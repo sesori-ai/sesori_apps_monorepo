@@ -3,6 +3,7 @@ import "dart:typed_data";
 
 import "package:bloc/bloc.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/models/file_preview/file_preview_result.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../logging/logging.dart";
@@ -12,6 +13,7 @@ import "file_preview_state.dart";
 /// Loads one file's preview once, for as long as its preview screen is open.
 /// A video's files live as long as the cubit.
 class FilePreviewCubit({
+  required final OnlyComputer _computer,
   required final FilePreviewRepository _repository,
   required final FileReference reference,
 }) extends Cubit<FilePreviewState> {
@@ -22,7 +24,7 @@ class FilePreviewCubit({
   String? _videoPagePath;
 
   Future<void> _load() async {
-    final next = switch (await _repository.load(path: reference.absolutePath)) {
+    final next = switch (await _repository.load(path: reference.absolutePath, computer: _computer)) {
       FilePreviewTextContent(:final content) => FilePreviewShowsText(content: content),
       FilePreviewImageContent(:final bytes, :final mime) => FilePreviewShowsImage(bytes: bytes, mime: mime),
       FilePreviewPdfContent(:final bytes) => FilePreviewShowsPdf(bytes: bytes),

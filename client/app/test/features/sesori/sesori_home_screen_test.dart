@@ -55,7 +55,11 @@ import "../../helpers/test_helpers.dart"
 
 class _MockSesoriFirstSetupCubit() extends MockCubit<SesoriFirstSetupState> implements SesoriFirstSetupCubit;
 
-class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit;
+class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 

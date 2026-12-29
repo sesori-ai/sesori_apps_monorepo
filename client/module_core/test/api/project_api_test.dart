@@ -1,12 +1,15 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/project_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockRelayHttpApiClient client;
   late ProjectApi api;
 
@@ -26,6 +29,7 @@ void main() {
         () => client.getDecodedInBackground<Projects>(
           path: "/projects",
           fromJson: any(named: "fromJson"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(projects));
 
@@ -36,6 +40,7 @@ void main() {
         () => client.getDecodedInBackground<Projects>(
           path: "/projects",
           fromJson: any(named: "fromJson"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -46,6 +51,7 @@ void main() {
         () => client.getDecodedInBackground<Projects>(
           path: "/projects",
           fromJson: any(named: "fromJson"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(error));
 
@@ -56,6 +62,7 @@ void main() {
         () => client.getDecodedInBackground<Projects>(
           path: "/projects",
           fromJson: any(named: "fromJson"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });

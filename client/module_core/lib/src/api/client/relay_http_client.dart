@@ -9,6 +9,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/relay/relay_client.dart";
 import "../../capabilities/relay/relay_request_id_generator.dart";
 import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 
 @lazySingleton
@@ -22,10 +24,12 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   // ignore: no_slop_linter/prefer_required_named_parameters, optional HTTP parameters
   Future<ApiResponse<T>> get<T>(
     String path, {
+    required RequestComputer computer,
     required T Function(Map<String, dynamic> json) fromJson,
     Map<String, String>? queryParameters,
     Map<String, String>? headers,
   }) => _request(
+    computer: computer,
     method: HttpMethod.get,
     path: path,
     fromJson: fromJson,
@@ -41,9 +45,11 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   /// A GET whose response is large enough that decoding it on the UI isolate
   /// would stall frames, so it decodes on a short-lived isolate instead.
   Future<ApiResponse<T>> getDecodedInBackground<T>({
+    required RequestComputer computer,
     required String path,
     required T Function(Map<String, dynamic> json) fromJson,
   }) => _request(
+    computer: computer,
     method: HttpMethod.get,
     path: path,
     fromJson: fromJson,
@@ -59,6 +65,7 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   // ignore: no_slop_linter/prefer_required_named_parameters, optional HTTP parameters
   Future<ApiResponse<T>> post<T>(
     String path, {
+    required RequestComputer computer,
     required T Function(Map<String, dynamic> json) fromJson,
     // ignore: no_slop_linter/prefer_specific_type
     required Object? body,
@@ -66,6 +73,7 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
     Map<String, String>? headers,
     Duration timeout = defaultRequestTimeout,
   }) => _request(
+    computer: computer,
     method: HttpMethod.post,
     path: path,
     fromJson: fromJson,
@@ -80,11 +88,13 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
 
   Future<ApiResponse<T>> postWithTimeout<T>(
     String path, {
+    required RequestComputer computer,
     required T Function(Map<String, dynamic> json) fromJson,
     // ignore: no_slop_linter/prefer_specific_type
     required Object body,
     required Duration timeout,
   }) => _request(
+    computer: computer,
     method: HttpMethod.post,
     path: path,
     fromJson: fromJson,
@@ -102,6 +112,7 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   /// would stall frames, so it decodes on a short-lived isolate instead. A
   /// [sensitiveResponse] body is left out of error reports.
   Future<ApiResponse<T>> postDecodedInBackground<T>({
+    required RequestComputer computer,
     required String path,
     required T Function(Map<String, dynamic> json) fromJson,
     // ignore: no_slop_linter/prefer_specific_type, any JSON-serializable request body, as for post
@@ -109,6 +120,7 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
     required bool sensitiveResponse,
     required Duration timeout,
   }) => _request(
+    computer: computer,
     method: HttpMethod.post,
     path: path,
     fromJson: fromJson,
@@ -124,12 +136,14 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   // ignore: no_slop_linter/prefer_required_named_parameters, optional HTTP parameters
   Future<ApiResponse<T>> patch<T>(
     String path, {
+    required RequestComputer computer,
     required T Function(Map<String, dynamic> json) fromJson,
     // ignore: no_slop_linter/prefer_specific_type
     required Object? body,
     Map<String, String>? queryParameters,
     Map<String, String>? headers,
   }) => _request(
+    computer: computer,
     method: HttpMethod.patch,
     path: path,
     fromJson: fromJson,
@@ -145,12 +159,14 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   // ignore: no_slop_linter/prefer_required_named_parameters, optional HTTP parameters
   Future<ApiResponse<T>> delete<T>(
     String path, {
+    required RequestComputer computer,
     required T Function(Map<String, dynamic> json) fromJson,
     // ignore: no_slop_linter/prefer_specific_type
     Object? body,
     Map<String, String>? queryParameters,
     Map<String, String>? headers,
   }) => _request(
+    computer: computer,
     method: HttpMethod.delete,
     path: path,
     fromJson: fromJson,
@@ -164,6 +180,7 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
   );
 
   Future<ApiResponse<T>> _request<T>({
+    required RequestComputer computer,
     required HttpMethod method,
     required String path,
     required T Function(Map<String, dynamic> json) fromJson,
@@ -179,6 +196,15 @@ class RelayHttpApiClient(final ConnectionService _connectionService) {
     final relayClient = _connectionService.relayClient;
     if (relayClient == null || !relayClient.isConnected) {
       return _relayDisconnectedResponse();
+    }
+    // A relay client serves one computer for its whole life, so from here on
+    // the request can only reach this one, however the app moves meanwhile.
+    switch (computer) {
+      case OnlyComputer(:final bridgeId) when bridgeId != _connectionService.currentStatus.targetBridgeId:
+        logw("Request not sent, it was made for another computer: ${method.dioName} $path");
+        return ApiResponse.error(ApiError.dartHttpClient(const OtherComputerConnectedException()));
+      case OnlyComputer() || ConnectedComputer():
+        break;
     }
     return _mapAuthErrors(
       await _sendViaRelay(

@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/secrets_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 
 /// The bridge's kept secrets, or why they could not be read.
 sealed class const SecretsLoadResult();
@@ -36,17 +37,21 @@ class SecretsRepository({required final SecretsApi _api}) {
   };
 
   /// Whether the bridge deleted the secret, or already had.
-  Future<bool> remove({required String secretId}) async =>
-      await _api.remove(request: RemoveSecretRequest(secretId: secretId)) is SuccessResponse;
+  Future<bool> remove({required OnlyComputer computer, required String secretId}) async => await _api.remove(
+    request: RemoveSecretRequest(secretId: secretId),
+    computer: computer,
+  ) is SuccessResponse;
 
   /// Names the secret and sets its note: null keeps what it has, an empty
   /// note takes it away.
   Future<SecretUpdateResult> update({
+    required OnlyComputer computer,
     required String secretId,
     required String? title,
     required String? note,
   }) async => switch (await _api.update(
     request: UpdateSecretRequest(secretId: secretId, title: title, note: note),
+    computer: computer,
   )) {
     SuccessResponse() => SecretUpdateResult.saved,
     ErrorResponse(error: NonSuccessCodeError(errorCode: 400)) => SecretUpdateResult.refused,
@@ -54,8 +59,12 @@ class SecretsRepository({required final SecretsApi _api}) {
   };
 
   /// Whether the bridge took the change.
-  Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async =>
-      await _api.setAlwaysAllowed(
-        request: SetSecretAlwaysAllowedRequest(secretId: secretId, alwaysAllowed: alwaysAllowed),
-      ) is SuccessResponse;
+  Future<bool> setAlwaysAllowed({
+    required OnlyComputer computer,
+    required String secretId,
+    required bool alwaysAllowed,
+  }) async => await _api.setAlwaysAllowed(
+    request: SetSecretAlwaysAllowedRequest(secretId: secretId, alwaysAllowed: alwaysAllowed),
+    computer: computer,
+  ) is SuccessResponse;
 }

@@ -796,9 +796,11 @@ $PluginManagementActionErrorCopyWith<$Res> get error {
 
 
 class PluginManagementActionForceConfirmationRequired implements PluginManagementActionState {
-  const PluginManagementActionForceConfirmationRequired({required this.pluginId, required this.action, required this.conflict, required this.request});
+  const PluginManagementActionForceConfirmationRequired({required this.computer, required this.pluginId, required this.action, required this.conflict, required this.request});
   
 
+/// The computer whose harness is asked about.
+ final  OnlyComputer computer;
  final  String pluginId;
  final  PluginManagementForceAction action;
  final  PluginLifecycleConflict conflict;
@@ -814,18 +816,18 @@ $PluginManagementActionForceConfirmationRequiredCopyWith<PluginManagementActionF
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementActionForceConfirmationRequired&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.action, action) || other.action == action)&&(identical(other.conflict, conflict) || other.conflict == conflict)&&(identical(other.request, request) || other.request == request));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementActionForceConfirmationRequired&&(identical(other.computer, computer) || other.computer == computer)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.action, action) || other.action == action)&&(identical(other.conflict, conflict) || other.conflict == conflict)&&(identical(other.request, request) || other.request == request));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pluginId,action,conflict,request);
+    return Object.hash(runtimeType,computer,pluginId,action,conflict,request);
 }
 
 @override
 String toString() {
-    return 'PluginManagementActionState.forceConfirmationRequired(pluginId: $pluginId, action: $action, conflict: $conflict, request: $request)';
+    return 'PluginManagementActionState.forceConfirmationRequired(computer: $computer, pluginId: $pluginId, action: $action, conflict: $conflict, request: $request)';
 }
 
 
@@ -836,7 +838,7 @@ abstract mixin class $PluginManagementActionForceConfirmationRequiredCopyWith<$R
   factory $PluginManagementActionForceConfirmationRequiredCopyWith(PluginManagementActionForceConfirmationRequired value, $Res Function(PluginManagementActionForceConfirmationRequired) _then) = _$PluginManagementActionForceConfirmationRequiredCopyWithImpl;
 @useResult
 $Res call({
- String pluginId, PluginManagementForceAction action, PluginLifecycleConflict conflict, PluginLifecycleCommandRequest request
+ OnlyComputer computer, String pluginId, PluginManagementForceAction action, PluginLifecycleConflict conflict, PluginLifecycleCommandRequest request
 });
 
 
@@ -853,9 +855,10 @@ class _$PluginManagementActionForceConfirmationRequiredCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementActionState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? action = null,Object? conflict = null,Object? request = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? computer = null,Object? pluginId = null,Object? action = null,Object? conflict = null,Object? request = null,}) {
   return _then(PluginManagementActionForceConfirmationRequired(
-pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+computer: null == computer ? _self.computer : computer // ignore: cast_nullable_to_non_nullable
+as OnlyComputer,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
 as PluginManagementForceAction,conflict: null == conflict ? _self.conflict : conflict // ignore: cast_nullable_to_non_nullable
 as PluginLifecycleConflict,request: null == request ? _self.request : request // ignore: cast_nullable_to_non_nullable

@@ -57,6 +57,8 @@ const SesoriSessionEvent _busy = SesoriSessionStatus(sessionID: "orchestrator", 
 const SesoriSessionEvent _idle = SesoriSessionStatus(sessionID: "orchestrator", status: SessionStatus.idle());
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockSessionRepository sessions;
   late MockConnectionService connection;
   late StreamController<SesoriSessionEvent> events;
@@ -84,6 +86,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       sentPromptId = invocation.namedArguments[#promptId] as String;
@@ -163,6 +166,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse<void>.error(ApiError.generic()));
 
@@ -318,6 +322,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => held.future);
     final cancel = OmnioConnectCancel();
@@ -354,6 +359,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       prompts.add(invocation.namedArguments[#promptId] as String);

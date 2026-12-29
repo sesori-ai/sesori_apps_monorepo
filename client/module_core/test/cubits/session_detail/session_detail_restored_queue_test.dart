@@ -595,6 +595,7 @@ class _App({
         fastMode: any(named: "fastMode"),
         command: any(named: "command"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) {
       sent.add((

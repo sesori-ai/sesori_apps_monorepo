@@ -1,12 +1,15 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/plugin_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockRelayHttpApiClient client;
   late PluginApi api;
 
@@ -17,7 +20,11 @@ void main() {
 
   test("GET /plugin parses metadata and preserves bridge order", () async {
     when(
-      () => client.get<PluginListResponse>("/plugin", fromJson: any(named: "fromJson")),
+      () => client.get<PluginListResponse>(
+        "/plugin",
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as PluginListResponse Function(Map<String, dynamic>);
       return ApiResponse.success(
@@ -50,14 +57,22 @@ void main() {
     expect(data.plugins.first.actionHint, "Check the bridge console.");
     expect(data.plugins.last.isDefault, isTrue);
     verify(
-      () => client.get<PluginListResponse>("/plugin", fromJson: any(named: "fromJson")),
+      () => client.get<PluginListResponse>(
+        "/plugin",
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).called(1);
   });
 
   test("GET /plugin surfaces discovery errors", () async {
     final error = ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null);
     when(
-      () => client.get<PluginListResponse>("/plugin", fromJson: any(named: "fromJson")),
+      () => client.get<PluginListResponse>(
+        "/plugin",
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.error(error));
 
     expect(await api.listPlugins(), ApiResponse<PluginListResponse>.error(error));
@@ -65,7 +80,11 @@ void main() {
 
   test("GET /plugin/management parses the typed snapshot", () async {
     when(
-      () => client.get<PluginManagementResponse>("/plugin/management", fromJson: any(named: "fromJson")),
+      () => client.get<PluginManagementResponse>(
+        "/plugin/management",
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as PluginManagementResponse Function(Map<String, dynamic>);
       return ApiResponse.success(fromJson(_managementJson));
@@ -78,7 +97,11 @@ void main() {
     expect(data.snapshotToken, "snapshot-token");
     expect(data.plugins.single.setup.id, "opencode");
     verify(
-      () => client.get<PluginManagementResponse>("/plugin/management", fromJson: any(named: "fromJson")),
+      () => client.get<PluginManagementResponse>(
+        "/plugin/management",
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).called(1);
   });
 
@@ -88,6 +111,7 @@ void main() {
         any(),
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as PluginManagementResponse Function(Map<String, dynamic>);
@@ -97,6 +121,7 @@ void main() {
     final response = await api.command(
       pluginId: "codex",
       request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(response, isA<SuccessResponse<PluginManagementResponse>>());
@@ -105,6 +130,7 @@ void main() {
         captureAny(),
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).captured;
     expect(captured[0], "/plugin/codex/command");
@@ -117,6 +143,7 @@ void main() {
         any(),
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson = invocation.namedArguments[#fromJson] as PluginManagementResponse Function(Map<String, dynamic>);
@@ -125,6 +152,7 @@ void main() {
 
     final response = await api.updateIdleTimeout(
       request: const PluginIdleTimeoutUpdateRequest.setOverride(pluginId: "codex", idleTimeoutMins: 45),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(response, isA<SuccessResponse<PluginManagementResponse>>());
@@ -133,6 +161,7 @@ void main() {
         captureAny(),
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).captured;
     expect(captured[0], "/plugin/idle-timeout");
@@ -149,6 +178,7 @@ void main() {
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
         timeout: const Duration(minutes: 2, seconds: 30),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((invocation) async {
       final fromJson =
@@ -166,24 +196,37 @@ void main() {
         any(),
         body: any(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     when(
-      () => client.delete<SuccessEmptyResponse>(any(), fromJson: any(named: "fromJson")),
+      () => client.delete<SuccessEmptyResponse>(
+        any(),
+        fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
 
-    final started = await api.startAuthentication(pluginId: "codex/dev");
+    final started = await api.startAuthentication(
+      pluginId: "codex/dev",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     final redirected = await api.submitAuthenticationRedirect(
       pluginId: "codex/dev",
       request: const PluginAuthenticationRedirectRequest(
         redirectUrl: "http://127.0.0.1/callback?code=opaque",
       ),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     final coded = await api.submitAuthenticationCode(
       pluginId: "codex/dev",
       request: const PluginAuthenticationCodeRequest(code: "opaque#state"),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
-    final cancelled = await api.cancelAuthentication(pluginId: "codex/dev");
+    final cancelled = await api.cancelAuthentication(
+      pluginId: "codex/dev",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     expect(started, isA<SuccessResponse<PluginAuthenticationChallengeResponse>>());
     expect(redirected, isA<SuccessResponse<SuccessEmptyResponse>>());
@@ -195,6 +238,7 @@ void main() {
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
         timeout: const Duration(minutes: 2, seconds: 30),
+        computer: any(named: "computer"),
       ),
     ).captured;
     expect(start[0], "/plugin/codex%2Fdev/authentication");
@@ -204,6 +248,7 @@ void main() {
         captureAny(),
         body: captureAny(named: "body"),
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).captured;
     expect(continuations, [
@@ -216,6 +261,7 @@ void main() {
       () => client.delete<SuccessEmptyResponse>(
         "/plugin/codex%2Fdev/authentication",
         fromJson: any(named: "fromJson"),
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });

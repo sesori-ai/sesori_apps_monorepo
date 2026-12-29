@@ -4,6 +4,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -65,7 +66,10 @@ void main() {
       request: const PageLookupRequest(sessionId: "root", requestId: "sesori-page-1"),
     );
     expect((lookup as SuccessResponse<PageLookupResponse>).data, const PageLookupPending(page: page));
-    final submitted = await api.submitPage(request: submitRequest);
+    final submitted = await api.submitPage(
+      request: submitRequest,
+      computer: const OnlyComputer(bridgeId: null),
+    );
     expect((submitted as SuccessResponse<PageSubmitResult>).data, const PageSubmitAlreadySettled());
 
     expect(requests.map((r) => r.path), ["/page", "/page/submit"]);
@@ -91,7 +95,10 @@ void main() {
           ? await api.lookupPage(
               request: const PageLookupRequest(sessionId: "root", requestId: "sesori-page-1"),
             )
-          : await api.submitPage(request: submitRequest);
+          : await api.submitPage(
+              request: submitRequest,
+              computer: const OnlyComputer(bridgeId: null),
+            );
       final error = (response as ErrorResponse<Object>).error;
       expect(error.toString(), isNot(contains("private-fixture-answer")));
     });

@@ -131,6 +131,7 @@ class const McpServerControlsView({required final McpServerTarget target, super.
                       onPressed: blocked
                           ? null
                           : () => context.read<McpActionCubit>().execute(
+                              computer: context.read<McpActionCubit>().computer,
                               action: McpServerEntryAction(target: target, action: capability.action),
                             ),
                     ),
@@ -386,6 +387,7 @@ Future<void> _confirmForgetting({
 }) async {
   if (capability is! McpAuthenticationCapabilityAvailable) return;
   final actions = context.read<McpActionCubit>();
+  final computer = actions.computer;
   final accepted = await showPregoModal<bool>(
     context: context,
     title: context.loc.mcpForgetCredentials,
@@ -420,7 +422,10 @@ Future<void> _confirmForgetting({
     ),
   );
   if ((accepted ?? false) && !actions.isClosed) {
-    await actions.execute(action: McpForgetAuthenticationEntryAction(target: target));
+    await actions.execute(
+      computer: computer,
+      action: McpForgetAuthenticationEntryAction(target: target),
+    );
   }
 }
 

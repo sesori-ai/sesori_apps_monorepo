@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/added_mcp_servers_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 
 /// What became of adding an MCP server.
@@ -34,6 +35,7 @@ class AddedMcpServersRepository({required final AddedMcpServersApi _api}) {
   /// Has the bridge try the server and add it for every agent of [profileId].
   /// A null [key] is a server without a sign-in.
   Future<AddedMcpServerAddOutcome> add({
+    required OnlyComputer computer,
     required String attemptId,
     required String profileId,
     required String name,
@@ -48,6 +50,7 @@ class AddedMcpServersRepository({required final AddedMcpServersApi _api}) {
         address: address,
         key: key,
       ),
+      computer: computer,
     );
     switch (response) {
       case SuccessResponse(data: AddAddedMcpServerAdded()):
@@ -68,17 +71,24 @@ class AddedMcpServersRepository({required final AddedMcpServersApi _api}) {
 
   /// Stops the try [attemptId]. One the bridge can't be told of ends there on
   /// its own.
-  Future<void> cancelAdd({required String attemptId}) async {
-    if (await _api.cancelAdd(request: CancelAddedMcpServerAddRequest(attemptId: attemptId)) case ErrorResponse(
-      :final error,
-    )) {
+  Future<void> cancelAdd({required OnlyComputer computer, required String attemptId}) async {
+    if (await _api.cancelAdd(
+          request: CancelAddedMcpServerAddRequest(attemptId: attemptId),
+          computer: computer,
+        )
+        case ErrorResponse(
+          :final error,
+        )) {
       logw("Could not stop adding an MCP server", error);
     }
   }
 
   /// Whether the bridge removed the server, or already had.
-  Future<bool> remove({required String serverId}) async {
-    switch (await _api.remove(request: RemoveAddedMcpServerRequest(serverId: serverId))) {
+  Future<bool> remove({required OnlyComputer computer, required String serverId}) async {
+    switch (await _api.remove(
+      request: RemoveAddedMcpServerRequest(serverId: serverId),
+      computer: computer,
+    )) {
       case SuccessResponse():
         return true;
       case ErrorResponse(:final error):

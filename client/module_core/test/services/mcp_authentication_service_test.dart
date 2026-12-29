@@ -6,6 +6,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/mcp/mcp_authentication_cubit.dart";
 import "package:sesori_dart_core/src/foundation/platform/active_bridge_locality.dart";
@@ -20,7 +21,13 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 class _Repository() extends Mock implements McpRepository;
-class _Management() extends Mock implements PluginManagementService;
+
+class _Management() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
+
 class _Browser() extends Mock implements PluginAuthenticationBrowserService;
 class _Connection() extends Mock implements ConnectionService;
 
@@ -97,6 +104,7 @@ void main() {
   late Future<PluginAuthenticationBrowserFlowResult>? browserPending;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(_start);
     registerFallbackValue(_challenge);
     registerFallbackValue(const McpAuthenticationCancelRequest(attemptId: "attempt"));
@@ -145,10 +153,24 @@ void main() {
       reads.add(read);
       return read.future;
     });
-    when(() => repository.startAuthentication(request: any(named: "request"))).thenAnswer((_) => start.future);
-    when(() => repository.cancelAuthentication(request: any(named: "request"))).thenAnswer((_) => cancellation.future);
-    when(() => repository.continueAuthentication(request: any(named: "request")))
-        .thenAnswer((_) => continuation.future);
+    when(
+      () => repository.startAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => start.future);
+    when(
+      () => repository.cancelAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => cancellation.future);
+    when(
+      () => repository.continueAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => continuation.future);
     when(() => repository.browserChallenge(state: any(named: "state"))).thenAnswer((invocation) {
       final state = invocation.namedArguments[#state] as McpAuthenticationCallbackChallenge;
       return PluginAuthenticationBrowserChallenge(
@@ -216,7 +238,12 @@ void main() {
     await _pump();
     final cancelling = service.cancel();
     await _pump();
-    verify(() => repository.cancelAuthentication(request: any(named: "request"))).called(1);
+    verify(
+      () => repository.cancelAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     cancellation.complete(_native(state: const McpAuthenticationCancelled(attempt: _attempt)));
     await cancelling;
     start.complete(_native(state: const McpAuthenticationStarting(attempt: preparing)));
@@ -237,7 +264,12 @@ void main() {
     identity.complete();
     await _pump();
     try {
-      verify(() => repository.startAuthentication(request: any(named: "request"))).called(1);
+      verify(
+        () => repository.startAuthentication(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
     } finally {
       start.complete(_native(state: _challenge));
       await Future.wait([first, second]);
@@ -261,7 +293,12 @@ void main() {
     final cancelling = service.cancel();
     await _pump();
     try {
-      verifyNever(() => repository.cancelAuthentication(request: any(named: "request")));
+      verifyNever(
+        () => repository.cancelAuthentication(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
+      );
       verifyNever(() => browser.cancel(owner: any(named: "owner")));
     } finally {
       cancellation.complete(_native(state: const McpAuthenticationSettling(attempt: attempt)));
@@ -347,9 +384,12 @@ void main() {
     );
     final opening = service.openBrowser();
     await _pump();
-    final Object? request = verify(() => repository.continueAuthentication(request: captureAny(named: "request")))
-        .captured
-        .single;
+    final Object? request = verify(
+      () => repository.continueAuthentication(
+        request: captureAny(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).captured.single;
     expect(request, isA<McpAuthenticationContinueRequest>());
     if (request case McpAuthenticationContinueRequest(:final attemptId, :final callbackUrl)) {
       expect(attemptId, "attempt");
@@ -378,7 +418,12 @@ void main() {
       PluginAuthenticationBrowserCaptured(callbackUri: Uri.parse("http://127.0.0.1:43120/callback?code=old")),
     );
     await opening;
-    verifyNever(() => repository.continueAuthentication(request: any(named: "request")));
+    verifyNever(
+      () => repository.continueAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
     expect(owners, hasLength(1));
     verify(() => browser.cancel(owner: owners.single)).called(1);
   });
@@ -402,7 +447,12 @@ void main() {
     await first.openBrowser();
     await first.close();
     verifyNever(() => browser.cancel(owner: any(named: "owner")));
-    verifyNever(() => repository.cancelAuthentication(request: any(named: "request")));
+    verifyNever(
+      () => repository.cancelAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
     expect(second.state.browser, isA<McpAuthenticationBrowserWaiting>());
     await second.close();
   });
@@ -421,7 +471,12 @@ void main() {
     await _pump();
     cleanup.complete(null);
     await cancelling;
-    verifyNever(() => repository.cancelAuthentication(request: any(named: "request")));
+    verifyNever(
+      () => repository.cancelAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
   });
   test("missing bridge identity is an explicit limitation while the relay is connected", () async {
     statuses.add(const ConnectionLost(config: _config));
@@ -432,7 +487,12 @@ void main() {
     await _pump();
     expect(service.currentState.observation, isA<McpAuthenticationIdentityUnavailable>());
     await service.start(request: _start);
-    verifyNever(() => repository.startAuthentication(request: any(named: "request")));
+    verifyNever(
+      () => repository.startAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
     expect(reads, hasLength(1));
   });
   test("service disposal waits for owned cleanup already started by disconnect", () async {
@@ -451,6 +511,11 @@ void main() {
       cleanup.complete(null);
       await disposal;
     }
-    verifyNever(() => repository.cancelAuthentication(request: any(named: "request")));
+    verifyNever(
+      () => repository.cancelAuthentication(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
   });
 }

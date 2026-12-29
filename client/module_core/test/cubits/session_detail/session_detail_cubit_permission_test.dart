@@ -856,6 +856,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       );
       verifyNever(

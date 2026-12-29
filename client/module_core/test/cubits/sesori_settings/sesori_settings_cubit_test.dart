@@ -44,6 +44,8 @@ final _seo = agentSummary(id: "seo", pause: null);
 final _dev = agentSummary(id: "dev", pause: null);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockSesoriProfileService profileService;
   late _MockBridgeSettingsRepository settingsRepository;
   late BridgeSettingsService bridgeSettings;
@@ -727,7 +729,12 @@ void main() {
 
   test("shows an edit at once and saves only the last of quick edits", () {
     fakeAsync((async) {
-      when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer(
+      when(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
         (invocation) async => CheckInsSettingsMutationCommitted(
           settings: invocation.namedArguments[#settings] as CheckInSettings,
         ),
@@ -742,18 +749,38 @@ void main() {
         (cubit.state as SesoriSettingsOpen).checkIns,
         const SesoriCheckIns.loaded(settings: _hourly, problem: null),
       );
-      verifyNever(() => settingsRepository.updateCheckIns(settings: any(named: "settings")));
+      verifyNever(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      );
 
       async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
-      verify(() => settingsRepository.updateCheckIns(settings: _hourly)).called(1);
-      verifyNever(() => settingsRepository.updateCheckIns(settings: any(named: "settings")));
+      verify(
+        () => settingsRepository.updateCheckIns(
+          settings: _hourly,
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
+      verifyNever(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      );
     });
   });
 
   test("an older save's answer does not replace a newer edit", () {
     fakeAsync((async) {
       final saves = <Completer<CheckInsSettingsMutationResult>>[];
-      when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer((_) {
+      when(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) {
         saves.add(Completer());
         return saves.last.future;
       });
@@ -786,7 +813,12 @@ void main() {
 
   test("puts the saved settings back when a save fails", () {
     fakeAsync((async) {
-      when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer(
+      when(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
         (_) async => CheckInsSettingsMutationFailure(error: ApiError.generic()),
       );
       final cubit = createCubit();
@@ -819,13 +851,23 @@ void main() {
         (cubit.state as SesoriSettingsOpen).checkIns,
         const SesoriCheckIns.loaded(settings: empty, problem: SesoriCheckInsProblem.emptyWindow),
       );
-      verifyNever(() => settingsRepository.updateCheckIns(settings: any(named: "settings")));
+      verifyNever(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      );
     });
   });
 
   test("saves an edit still waiting when the page closes", () async {
     final saved = Completer<CheckInSettings>();
-    when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer((invocation) async {
+    when(
+      () => settingsRepository.updateCheckIns(
+        settings: any(named: "settings"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((invocation) async {
       final settings = invocation.namedArguments[#settings] as CheckInSettings;
       saved.complete(settings);
       return CheckInsSettingsMutationCommitted(settings: settings);
@@ -840,7 +882,12 @@ void main() {
   });
 
   test("a Settings page under the one edited shows the edit when it closes", () async {
-    when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer(
+    when(
+      () => settingsRepository.updateCheckIns(
+        settings: any(named: "settings"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (invocation) async => CheckInsSettingsMutationCommitted(
         settings: invocation.namedArguments[#settings] as CheckInSettings,
       ),

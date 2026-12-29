@@ -750,6 +750,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         sendCalls++;
@@ -859,6 +860,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => accepted.future);
 
@@ -952,6 +954,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) {
         sendCalls++;
@@ -1078,6 +1081,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         sendCalls++;

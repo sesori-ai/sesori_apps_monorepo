@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/plugin_api.dart";
 import "../capabilities/relay/relay_client.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "models/catalog_import_result.dart";
 import "models/plugin_discovery_snapshot.dart";
@@ -22,31 +23,40 @@ class PluginRepository({required final PluginApi _api}) {
   }
 
   Future<PluginManagementMutationResult> command({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginLifecycleCommandRequest request,
   }) {
     return _mapMutation(
-      future: _api.command(pluginId: pluginId, request: request),
+      future: _api.command(pluginId: pluginId, request: request, computer: computer),
     );
   }
 
-  Future<PluginManagementMutationResult> updateIdleTimeout({required PluginIdleTimeoutUpdateRequest request}) {
-    return _mapMutation(future: _api.updateIdleTimeout(request: request));
+  Future<PluginManagementMutationResult> updateIdleTimeout({
+    required OnlyComputer computer,
+    required PluginIdleTimeoutUpdateRequest request,
+  }) {
+    return _mapMutation(
+      future: _api.updateIdleTimeout(request: request, computer: computer),
+    );
   }
 
   Future<PluginAuthenticationStartResult> startAuthentication({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) async {
     final response = switch (target) {
-      PluginAuthenticationTargetComputer() => _api.startAuthentication(pluginId: pluginId),
+      PluginAuthenticationTargetComputer() => _api.startAuthentication(pluginId: pluginId, computer: computer),
       PluginAuthenticationTargetNewAccount(:final label) => _api.addAccount(
         pluginId: pluginId,
         request: AddHarnessAccountRequest(label: label),
+        computer: computer,
       ),
       PluginAuthenticationTargetExistingAccount(:final accountId) => _api.signInAccountAgain(
         pluginId: pluginId,
         accountId: accountId,
+        computer: computer,
       ),
     };
     return switch (await response) {
@@ -57,8 +67,12 @@ class PluginRepository({required final PluginApi _api}) {
     };
   }
 
-  Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) async {
-    return switch (await _api.removeAccount(pluginId: pluginId, accountId: accountId)) {
+  Future<HarnessAccountRemoveResult> removeAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+  }) async {
+    return switch (await _api.removeAccount(pluginId: pluginId, accountId: accountId, computer: computer)) {
       SuccessResponse() ||
       ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HarnessAccountRemoveResult.removed(),
       ErrorResponse(
@@ -72,11 +86,17 @@ class PluginRepository({required final PluginApi _api}) {
   }
 
   /// Names the account [label]; answers why it could not, or null once renamed.
-  Future<ApiError?> renameAccount({required String pluginId, required String accountId, required String label}) async {
+  Future<ApiError?> renameAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+    required String label,
+  }) async {
     return switch (await _api.renameAccount(
       pluginId: pluginId,
       accountId: accountId,
       request: RenameHarnessAccountRequest(label: label),
+      computer: computer,
     )) {
       SuccessResponse() => null,
       ErrorResponse(:final error) => error,
@@ -96,23 +116,27 @@ class PluginRepository({required final PluginApi _api}) {
   }
 
   Future<PluginAuthenticationContinuationResult> submitAuthenticationRedirect({
+    required OnlyComputer computer,
     required String pluginId,
     required Uri redirectUri,
   }) async {
     final response = await _api.submitAuthenticationRedirect(
       pluginId: pluginId,
       request: PluginAuthenticationRedirectRequest(redirectUrl: redirectUri.toString()),
+      computer: computer,
     );
     return _mapAuthenticationContinuation(response: response);
   }
 
   Future<PluginAuthenticationContinuationResult> submitAuthenticationCode({
+    required OnlyComputer computer,
     required String pluginId,
     required String code,
   }) async {
     final response = await _api.submitAuthenticationCode(
       pluginId: pluginId,
       request: PluginAuthenticationCodeRequest(code: code),
+      computer: computer,
     );
     return _mapAuthenticationContinuation(response: response);
   }
@@ -203,8 +227,11 @@ class PluginRepository({required final PluginApi _api}) {
     }
   }
 
-  Future<CatalogImportMutationResult> startCatalogImport({required String pluginId}) async {
-    return _mapCatalogImportMutation(await _api.startCatalogImport(pluginId: pluginId));
+  Future<CatalogImportMutationResult> startCatalogImport({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) async {
+    return _mapCatalogImportMutation(await _api.startCatalogImport(pluginId: pluginId, computer: computer));
   }
 
   Future<CatalogImportStatusesResult> getCatalogImportStatuses() async {
@@ -233,8 +260,11 @@ class PluginRepository({required final PluginApi _api}) {
     };
   }
 
-  Future<PluginAuthenticationCancelResult> cancelAuthentication({required String pluginId}) async {
-    return switch (await _api.cancelAuthentication(pluginId: pluginId)) {
+  Future<PluginAuthenticationCancelResult> cancelAuthentication({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) async {
+    return switch (await _api.cancelAuthentication(pluginId: pluginId, computer: computer)) {
       SuccessResponse() => const PluginAuthenticationCancelResult.success(),
       ErrorResponse(:final error) => PluginAuthenticationCancelResult.failed(
         failure: _mapAuthenticationFailure(error: error),

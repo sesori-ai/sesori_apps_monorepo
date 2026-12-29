@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../repositories/added_mcp_servers_repository.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/project_inventory_service.dart" show failedLoadRetryDelays;
@@ -42,12 +43,15 @@ class AddedMcpServersCubit({
 
   Future<void> refresh() => _read(inBackground: false);
 
+  /// The computer an action started now is for, taken before asking to confirm.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   /// Removes the server on the computer. False when that was not confirmed.
-  Future<bool> remove({required String serverId}) async {
+  Future<bool> remove({required OnlyComputer computer, required String serverId}) async {
     final before = state;
     if (before is! AddedMcpServersReady || before.removing.contains(serverId)) return false;
     _emitReady(before: before, servers: before.servers, removing: {...before.removing, serverId});
-    final removed = await _repository.remove(serverId: serverId);
+    final removed = await _repository.remove(serverId: serverId, computer: computer);
     if (isClosed) return removed;
     if (state case final AddedMcpServersReady now) {
       _emitReady(

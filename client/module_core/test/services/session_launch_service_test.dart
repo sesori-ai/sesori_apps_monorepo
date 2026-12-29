@@ -57,6 +57,7 @@ void main() {
         command: any(named: "command"),
         dedicatedWorktree: any(named: "dedicatedWorktree"),
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) => response.future);
     outcomes = [];
@@ -81,6 +82,7 @@ void main() {
     variant: null,
     fastMode: false,
     dedicatedWorktree: false,
+    computer: const OnlyComputer(bridgeId: "bridge"),
   );
 
   test("a launch whose composer left mid-create still finishes everything it owes", () async {
@@ -134,6 +136,7 @@ void main() {
       variant: null,
       fastMode: false,
       dedicatedWorktree: false,
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     response.complete(ApiResponse.success(testSession(id: "session-1")));
     await pending;
@@ -151,6 +154,7 @@ void main() {
         command: null,
         dedicatedWorktree: false,
         commandSource: null,
+        computer: any(named: "computer"),
       ),
     ).called(1);
   });
@@ -198,6 +202,7 @@ void main() {
       variant: null,
       fastMode: false,
       dedicatedWorktree: false,
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     void verifyNoFilesSent() => verifyNever(
@@ -366,6 +371,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         sentPromptIds.add(invocation.namedArguments[#promptId] as String);
@@ -514,6 +520,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: null,
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -537,6 +544,31 @@ void main() {
 
       expect(sentPromptIds, ["prm_a", "prm_a", "prm_b"]);
       expect(storage.readAll(), isEmpty);
+    });
+
+    test("a follow-up and its retry are for the computer the chat is made on", () async {
+      sendResponses.add(ApiResponse.error(ApiError.generic()));
+      await launchWithFollowUps();
+      service.retryFollowUp(promptId: "prm_a");
+      await pumpEventQueue();
+
+      final computers = verify(
+        () => sessionRepository.sendMessage(
+          sessionId: "session-1",
+          promptId: "prm_a",
+          text: any(named: "text"),
+          attachments: any(named: "attachments"),
+          agent: any(named: "agent"),
+          model: any(named: "model"),
+          variant: any(named: "variant"),
+          fastMode: any(named: "fastMode"),
+          command: any(named: "command"),
+          commandSource: any(named: "commandSource"),
+          computer: captureAny(named: "computer"),
+        ),
+      ).captured;
+      expect(computers, hasLength(2));
+      expect(computers, everyElement(isA<OnlyComputer>().having((it) => it.bridgeId, "bridgeId", "bridge")));
     });
 
     test("cancelling a failed follow-up lets the next one go", () async {
@@ -563,6 +595,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final promptId = invocation.namedArguments[#promptId] as String;

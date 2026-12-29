@@ -5,6 +5,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/session_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/prompt_send_failure.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
@@ -240,8 +241,10 @@ class SessionRepository({
   Future<ApiResponse<PageLookupResponse>> lookupPage({required PageLookupRequest request}) =>
       _api.lookupPage(request: request);
 
-  Future<ApiResponse<PageSubmitResult>> submitPage({required SubmitPageRequest request}) =>
-      _api.submitPage(request: request);
+  Future<ApiResponse<PageSubmitResult>> submitPage({
+    required OnlyComputer computer,
+    required SubmitPageRequest request,
+  }) => _api.submitPage(request: request, computer: computer);
 
   Future<ApiResponse<PendingPermissionResponse>> getPendingPermissions({required String sessionId}) {
     return _api.getPendingPermissions(sessionId: sessionId);
@@ -361,6 +364,7 @@ class SessionRepository({
   }
 
   Future<ApiResponse<Session>> createSessionWithMessage({
+    required OnlyComputer computer,
     required String projectId,
     required String pluginId,
     required String text,
@@ -385,10 +389,12 @@ class SessionRepository({
       command: command?.normalize(),
       commandSource: commandSource,
       dedicatedWorktree: dedicatedWorktree,
+      computer: computer,
     );
   }
 
   Future<ApiResponse<void>> sendMessage({
+    required OnlyComputer computer,
     required String sessionId,
     required String promptId,
     required String text,
@@ -401,6 +407,7 @@ class SessionRepository({
     required CommandSource? commandSource,
   }) async {
     final response = await _api.sendMessage(
+      computer: computer,
       sessionId: sessionId,
       promptId: promptId,
       text: text,

@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "../repositories/models/catalog_import_result.dart";
 import "../repositories/models/plugin_management_result.dart";
@@ -155,7 +156,9 @@ class CatalogRescanService({
     );
     await Future.wait([
       for (final pluginId in pluginIds)
-        _pluginRepository.startCatalogImport(pluginId: pluginId).then((outcome) {
+        _pluginRepository.startCatalogImport(pluginId: pluginId, computer: _connectionService.currentComputer).then((
+          outcome,
+        ) {
           _applyStartOutcome(pluginId: pluginId, outcome: outcome);
           // A rejected start can change focus/counts while another response
           // is still pending. Do not hold that update behind the batch wait.

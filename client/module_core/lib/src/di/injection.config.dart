@@ -193,6 +193,8 @@ import 'package:sesori_dart_core/src/repositories/file_preview_repository.dart'
     as _i703;
 import 'package:sesori_dart_core/src/repositories/founder_call_repository.dart'
     as _i733;
+import 'package:sesori_dart_core/src/repositories/harness_text_draft_repository.dart'
+    as _i812;
 import 'package:sesori_dart_core/src/repositories/host_file_repository.dart'
     as _i513;
 import 'package:sesori_dart_core/src/repositories/host_update_repository.dart'
@@ -525,6 +527,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i938.MessageImageApi>(
       () => _i938.MessageImageApi(client: gh<_i519.Client>()),
+    );
+    gh.lazySingleton<_i812.HarnessTextDraftRepository>(
+      () => _i812.HarnessTextDraftRepository(
+        authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i835.LegalApi>(
       () => _i835.LegalApi(client: gh<_i442.HttpApiClient>()),
@@ -1189,6 +1197,15 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
+    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
+      (profileId, pageId) => _i954.InboxQuestionPageSource(
+        repository: gh<_i771.InboxRepository>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        profileId: profileId,
+        pageId: pageId,
+      ),
+    );
     gh.lazySingleton<_i8.SessionLaunchService>(
       () => _i8.SessionLaunchService(
         sessionRepository: gh<_i7.SessionRepository>(),
@@ -1238,14 +1255,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
-      (profileId, pageId) => _i954.InboxQuestionPageSource(
-        repository: gh<_i771.InboxRepository>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        profileId: profileId,
-        pageId: pageId,
-      ),
     );
     gh.lazySingleton<_i1033.BridgeSettingsService>(
       () => _i1033.BridgeSettingsService(
