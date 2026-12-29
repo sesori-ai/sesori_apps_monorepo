@@ -5182,6 +5182,18 @@ abstract class AppLocalizations {
   /// **'Sign in to use voice input'**
   String get voiceErrorNotAuthenticated;
 
+  /// No description provided for @voiceErrorTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many recordings in a short time. Wait a minute, then try again.'**
+  String get voiceErrorTooMany;
+
+  /// Notice after a microphone button that records while held was let go too soon to hold any speech.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the button while you speak.'**
+  String get voiceHoldToSpeak;
+
   /// No description provided for @voiceRecordingLimitReached.
   ///
   /// In en, this message translates to:

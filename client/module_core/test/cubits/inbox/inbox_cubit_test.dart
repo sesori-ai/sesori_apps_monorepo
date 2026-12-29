@@ -32,11 +32,12 @@ const _work = SesoriProfileSummary(
   orchestrator: null,
 );
 
-SesoriComputerState _ready({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
-  bridgeId: "computer-a",
-  sesori: const SesoriState(profiles: [_main, _work], eligibleHarnesses: []),
-  openProfile: profile,
-);
+SesoriComputerState _ready({required SesoriProfileSummary profile, String bridgeId = "computer-a"}) =>
+    SesoriComputerState.ready(
+      bridgeId: bridgeId,
+      sesori: const SesoriState(profiles: [_main, _work], eligibleHarnesses: []),
+      openProfile: profile,
+    );
 
 ConnectionStatus _connected() => const ConnectionStatus.connected(
   config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
@@ -173,7 +174,7 @@ void main() {
     analytics = stubbedProductAnalyticsService();
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
-    noteDrafts = TodoNoteDraftRepository();
+    noteDrafts = TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
     fileOpener = MockFileReferenceOpenService();
     failureReporter = MockFailureReporter();
     when(
@@ -906,6 +907,36 @@ void main() {
       expect(cubit.todoNote(todoId: "high"), isNull);
     });
 
+    test("a note waits for its own computer: another one neither shows it nor drops it", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer(
+        (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.setTodoNote(todoId: "high", note: "Paid");
+
+      final here = inboxes["main"] ?? fail("No inbox on this computer");
+      inboxes["main"] = completeInbox(pages: const [], todos: [_whenever]);
+      computer.add(_ready(profile: _main, bridgeId: "computer-b"));
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>().having((loaded) => loaded.todoById(id: "high"), "To-do", isNull));
+      expect(cubit.todoNote(todoId: "whenever"), isNull);
+      // The other computer knows no such To-do.
+      expect(await cubit.markDone(todoId: "high", note: "Paid"), TodoOutcomeResult.failed);
+      await pumpEventQueue();
+
+      inboxes["main"] = here;
+      computer.add(_ready(profile: _main));
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>().having((loaded) => loaded.todoById(id: "high"), "To-do", isNotNull));
+      expect(cubit.todoNote(todoId: "high"), "Paid");
+    });
+
     test("what the user types survives a late Show older answer that still lists the To-do as closed", () async {
       final answer = Completer<ApiResponse<SesoriInboxSettledTodos>>();
       when(
@@ -987,7 +1018,10 @@ void main() {
       answer.complete(ApiResponse.success(const TodoSettleResult.accepted()));
       await sending;
       await pumpEventQueue();
-      expect((cubit.state as InboxLoaded).todoById(id: "high")?.state, isA<SesoriInboxTodoOpen>());
+      expect(
+        cubit.state,
+        isA<InboxLoaded>().having((loaded) => loaded.todoById(id: "high")?.state, "To-do", isA<SesoriInboxTodoOpen>()),
+      );
       expect(cubit.todoNote(todoId: "high"), "second");
     });
 

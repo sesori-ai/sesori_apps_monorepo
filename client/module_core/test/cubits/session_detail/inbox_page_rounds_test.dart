@@ -118,7 +118,7 @@ void main() {
 
   setUp(() {
     repository = _MockInboxRepository();
-    drafts = PageDraftRepository();
+    drafts = PageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
     connection = MockConnectionService();
     counts = StreamController<InboxCounts>.broadcast(sync: true);
     addTearDown(counts.close);

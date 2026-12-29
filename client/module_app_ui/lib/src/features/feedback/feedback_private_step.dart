@@ -1,6 +1,5 @@
 import "dart:async";
 
-import "package:flutter/gestures.dart" show kPrimaryButton;
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -9,6 +8,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../widgets/voice_field_input.dart";
 import "feedback_sheet_motion.dart";
 
 const _pressScale = 0.97;
@@ -18,30 +18,11 @@ const _pressFadeDuration = Duration(milliseconds: 100);
 /// The counter appears once this few characters remain.
 const _counterThreshold = 200;
 
-/// A shorter hold is a tap, not speech, and is discarded like the session
-/// composer's.
-const _minimumRecordingDuration = Duration(milliseconds: 200);
-
-/// Drag-to-cancel geometry around the cancel target's centre: the drag starts
-/// engaging it within the reach radius and commits within the commit radius.
-const _cancelReachRadius = 170.0;
-const _cancelCommitRadius = 44.0;
-
-/// Wider than the commit radius, so a finger resting on the boundary does not
-/// flicker the target or repeat its haptic.
-const _cancelDisengageRadius = 56.0;
-
-enum _VoicePresentation() {
-  idle,
-  recording,
-  transcribing,
-}
-
 /// "What should we improve?": issue pills and a message, typed or dictated by
 /// holding the microphone, sent privately.
 ///
 /// Reads the [VoiceInputCubit] the product shell provides around this step.
-/// Transcripts are appended to the draft and never sent by themselves.
+/// Transcripts go into the draft at the cursor and are never sent by themselves.
 class const FeedbackPrivateStep({super.key, required final VoidCallback onCancel}) extends StatefulWidget {
   @override
   State<FeedbackPrivateStep> createState() => _FeedbackPrivateStepState();
@@ -52,26 +33,8 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
   final _focus = FocusNode();
   final _textScroll = ScrollController();
 
-  /// Replaced per recording, because the previous recording row may still be
-  /// fading out when the next one mounts.
-  var _cancelTargetKey = GlobalKey();
-
-  /// 0 at rest, 1 with the holding finger on the cancel target.
-  final _cancelProgress = ValueNotifier<double>(0);
-
-  /// True from a press on the microphone (or an assistive-technology toggle)
-  /// until its release.
-  bool _holding = false;
-
-  /// The pointer holding the microphone; null for an assistive toggle.
-  int? _holdPointer;
-  Timer? _minimumDurationTimer;
-  bool _minimumDurationReached = false;
-
   /// Voice-assisted once a transcript has been inserted into the draft.
   ComposerInputMode _inputMode = ComposerInputMode.typed;
-
-  VoiceInputCubit get _voice => context.read<VoiceInputCubit>();
 
   @override
   void initState() {
@@ -84,13 +47,11 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
 
   @override
   void dispose() {
-    _minimumDurationTimer?.cancel();
     _text.removeListener(_refresh);
     _focus.removeListener(_refresh);
     _text.dispose();
     _focus.dispose();
     _textScroll.dispose();
-    _cancelProgress.dispose();
     super.dispose();
   }
 
@@ -99,155 +60,12 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
     unawaited(context.read<FeedbackSheetCubit>().submit(message: _text.text, inputMode: _inputMode));
   }
 
-  void _handleMicPointerDown(PointerDownEvent event) {
-    if (_holding || (event.buttons & kPrimaryButton) == 0) return;
-    _holdPointer = event.pointer;
-    unawaited(_startRecording());
-  }
-
-  void _handleMicPointerMove(PointerMoveEvent event) {
-    if (event.pointer == _holdPointer) _trackCancelDrag(position: event.position);
-  }
-
-  void _trackCancelDrag({required Offset position}) {
-    final target = _cancelTargetKey.currentContext?.findRenderObject();
-    if (target is! RenderBox || !target.hasSize) return;
-    final distance = (position - target.localToGlobal(target.size.center(Offset.zero))).distance;
-    final threshold = _cancelProgress.value >= 1 ? _cancelDisengageRadius : _cancelCommitRadius;
-    final progress = (1 - (distance - threshold) / (_cancelReachRadius - threshold)).clamp(0.0, 1.0);
-    if ((progress >= 1) != (_cancelProgress.value >= 1)) unawaited(_playHaptic(play: HapticFeedback.selectionClick));
-    _cancelProgress.value = progress;
-  }
-
-  void _handleMicPointerUp(PointerUpEvent event) {
-    if (event.pointer != _holdPointer) return;
-    // The lift can be the first sample inside the cancel target.
-    _trackCancelDrag(position: event.position);
-    unawaited(_release());
-  }
-
-  /// The system took the touch, for example when the sheet closes under the
-  /// finger, so nothing was meant to be sent for transcription.
-  void _handleMicPointerCancel(PointerCancelEvent event) {
-    if (event.pointer == _holdPointer) _cancelVoice();
-  }
-
-  /// Assistive technologies cannot express the hold, so activation toggles.
-  void _handleSemanticToggle() {
-    if (_holding) {
-      unawaited(_release());
-    } else {
-      unawaited(_startRecording());
-    }
-  }
-
-  Future<void> _startRecording() async {
-    final voice = _voice;
-    if (voice.state is! VoiceInputIdle) {
-      _holdPointer = null;
-      return;
-    }
-    _holding = true;
-    _minimumDurationReached = false;
-    _cancelProgress.value = 0;
-    _cancelTargetKey = GlobalKey();
-    // Before the recorder starts, so touch-down feels immediate.
-    unawaited(_playHaptic(play: HapticFeedback.lightImpact));
-    await voice.startRecording();
-    if (!mounted || voice.state is! VoiceInputRecording) return;
-    if (!_holding) {
-      // Released while the recorder was starting: nothing worth transcribing.
-      await voice.cancel();
-      return;
-    }
-    _minimumDurationTimer = Timer(_minimumRecordingDuration, () => _minimumDurationReached = true);
-  }
-
-  Future<void> _release() async {
-    if (!_holding) return;
-    final discard = _cancelProgress.value >= 1 || !_minimumDurationReached;
-    _endHold();
-    // Still starting: _startRecording cancels once the recorder is up.
-    if (_voice.state is! VoiceInputRecording) return;
-    if (discard) {
-      await _voice.cancel();
-    } else {
-      await _voice.stopAndTranscribe(limitReached: false);
-    }
-  }
-
-  /// Cancels the recording or transcription; the draft stays as it is.
-  void _cancelVoice() {
-    _endHold();
-    // Still starting: _startRecording cancels once the recorder is up.
-    if (_voice.state is VoiceInputStarting) return;
-    unawaited(_voice.cancel());
-  }
-
-  void _endHold() {
-    _holding = false;
-    _holdPointer = null;
-    _minimumDurationTimer?.cancel();
-    _cancelProgress.value = 0;
-  }
-
-  void _handleVoiceState({required BuildContext context, required VoiceInputState state}) {
-    final loc = context.loc;
-    switch (state) {
-      case VoiceInputTranscribing(limitReached: true):
-        // The recording stopped itself, so an assistive toggle must not wait for a release.
-        _endHold();
-        _showNotice(message: loc.voiceRecordingLimitReached, variant: PregoPopupAlertsNotificationsVariant.warning);
-      case VoiceInputCompleted(:final transcript):
-        _appendTranscript(transcript: transcript);
-        _voice.acknowledgeOutcome();
-      case VoiceInputStartFailed(:final error):
-        _endHold();
-        if (error is MicrophonePermissionDeniedError) {
-          _showNotice(message: loc.voiceErrorPermission, variant: PregoPopupAlertsNotificationsVariant.warning);
-        } else {
-          _showNotice(message: loc.voiceErrorRecording, variant: PregoPopupAlertsNotificationsVariant.error);
-        }
-        _voice.acknowledgeOutcome();
-      case VoiceInputTranscriptionFailed(:final error):
-        _showNotice(
-          message: error is NotAuthenticatedVoiceError ? loc.voiceErrorNotAuthenticated : loc.voiceErrorTranscription,
-          variant: PregoPopupAlertsNotificationsVariant.error,
-        );
-        _voice.acknowledgeOutcome();
-      case VoiceInputRetryPending():
-        // The approved flow drops a recording that could not be transcribed
-        // and invites a fresh one; the draft stays as it is.
-        _showNotice(message: loc.voiceErrorTranscription, variant: PregoPopupAlertsNotificationsVariant.error);
-        unawaited(_voice.discard());
-      case VoiceInputIdle() ||
-          VoiceInputStarting() ||
-          VoiceInputRecording() ||
-          VoiceInputLiveRecording() ||
-          VoiceInputTranscribing() ||
-          VoiceInputLiveFinishing() ||
-          VoiceInputRetrying() ||
-          VoiceInputRetryCancelling() ||
-          VoiceInputDiscarding() ||
-          VoiceInputCancelling():
-        break;
-    }
-  }
-
-  /// Appends to whatever the draft holds now, including text typed while
-  /// transcribing, and cuts the result at the server's limit.
-  void _appendTranscript({required String transcript}) {
-    final addition = transcript.trim();
-    if (addition.isEmpty) return;
-    final draft = _text.text;
-    final separator = draft.isEmpty || draft.endsWith(" ") || draft.endsWith("\n") ? "" : " ";
-    final text = "$draft$separator$addition".characters.take(feedbackMessageMaxLength).toString();
-    _text.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
+  /// Puts the words into whatever the draft holds now, including text typed
+  /// while transcribing, up to the server's limit.
+  void _insertWords(String words) {
+    _text.value = insertSpokenWords(value: _text.value, words: words, maxLength: feedbackMessageMaxLength);
     _inputMode = ComposerInputMode.voiceAssisted;
-    unawaited(_playHaptic(play: HapticFeedback.lightImpact));
+    if (_text.selection.end < _text.text.length) return;
     // Bring the new words into view once the field has laid them out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_textScroll.hasClients) return;
@@ -260,26 +78,8 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
     });
   }
 
-  void _showNotice({required String message, required PregoPopupAlertsNotificationsVariant variant}) =>
-      PregoPopupAlertPresenter.of(context).show(title: message, variant: variant);
-
-  static Future<void> _playHaptic({required Future<void> Function() play}) async {
-    try {
-      await play();
-    } on Object catch (error, stackTrace) {
-      logw("Failed to play feedback voice haptics", error, stackTrace);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return BlocListener<VoiceInputCubit, VoiceInputState>(
-      listener: (context, state) => _handleVoiceState(context: context, state: state),
-      child: _buildContent(context: context),
-    );
-  }
-
-  Widget _buildContent({required BuildContext context}) {
     final prego = context.prego;
     final loc = context.loc;
     final state = context.watch<FeedbackSheetCubit>().state;
@@ -287,9 +87,14 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
     final editable = state.submission.canEdit;
     final failed = state.submission == FeedbackSubmission.failed;
     final sending = state.submission == FeedbackSubmission.submitting;
-    final voice = switch (context.watch<VoiceInputCubit>().state) {
-      VoiceInputStarting() || VoiceInputRecording() || VoiceInputLiveRecording() => _VoicePresentation.recording,
-      VoiceInputTranscribing() || VoiceInputLiveFinishing() || VoiceInputRetrying() => _VoicePresentation.transcribing,
+    // Sending now would leave out the words still coming.
+    final voiceIdle = switch (context.watch<VoiceInputCubit>().state) {
+      VoiceInputStarting() ||
+      VoiceInputRecording() ||
+      VoiceInputLiveRecording() ||
+      VoiceInputTranscribing() ||
+      VoiceInputLiveFinishing() ||
+      VoiceInputRetrying() => false,
       VoiceInputIdle() ||
       VoiceInputRetryPending() ||
       VoiceInputRetryCancelling() ||
@@ -297,7 +102,7 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
       VoiceInputCompleted() ||
       VoiceInputStartFailed() ||
       VoiceInputTranscriptionFailed() ||
-      VoiceInputCancelling() => _VoicePresentation.idle,
+      VoiceInputCancelling() => true,
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -327,7 +132,7 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
           ),
         ),
         const SizedBox(height: 18),
-        _buildComposer(context: context, editable: editable, sending: sending, voice: voice),
+        _buildComposer(context: context, editable: editable, sending: sending, voiceIdle: voiceIdle),
         const SizedBox(height: PregoSpacing.md),
         Text(
           loc.feedbackRecipient,
@@ -353,8 +158,7 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
                           label: loc.feedbackRetry,
                           hierarchy: PregoButtonsSolidHierarchy.link,
                           size: PregoButtonsSolidSize.lg,
-                          // A retry mid-recording would send the draft without the words still coming.
-                          onPressed: voice == _VoicePresentation.idle ? _submit : null,
+                          onPressed: voiceIdle ? _submit : null,
                         ),
                       ],
                     ),
@@ -387,12 +191,12 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
     required BuildContext context,
     required bool editable,
     required bool sending,
-    required _VoicePresentation voice,
+    required bool voiceIdle,
   }) {
     final prego = context.prego;
     final loc = context.loc;
     final focused = _focus.hasFocus;
-    final canSend = editable && voice == _VoicePresentation.idle;
+    final canSend = editable && voiceIdle;
     return TweenAnimationBuilder<Decoration>(
       duration: prefersReducedMotion(context) ? Duration.zero : feedbackControlDuration,
       curve: feedbackEaseOut,
@@ -452,79 +256,31 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
             const SizedBox(height: PregoSpacing.md),
             // The row keeps its 44px height in every voice state, so the draft
             // above it never moves; only the leading slot cross-fades.
-            Row(
-              children: [
-                Expanded(
-                  child: FeedbackContentTransition(
-                    layoutBuilder: (current, previous) => _leadingSlotLayout(current: current, previous: previous),
-                    child: switch (voice) {
-                      _VoicePresentation.idle => _buildCounter(context: context),
-                      _VoicePresentation.recording => Row(
-                        key: const ValueKey("feedback-voice-recording"),
-                        children: [
-                          PregoVoiceTarget(
-                            key: _cancelTargetKey,
-                            icon: TablerRegular.x,
-                            tone: PregoVoiceTargetTone.destructive,
-                            semanticLabel: loc.voiceCancelRecording,
-                            progress: _cancelProgress,
-                            onTap: _cancelVoice,
-                          ),
-                          const SizedBox(width: PregoSpacing.md),
-                          Expanded(
-                            child: PregoVoiceWaveform(
-                              amplitudeStream: _voice.amplitudeStream,
-                              barColor: prego.colors.textPrimary,
-                              dotColor: prego.colors.fgQuaternary,
-                              flattenProgress: _cancelProgress,
-                            ),
-                          ),
-                        ],
-                      ),
-                      _VoicePresentation.transcribing => Row(
-                        key: const ValueKey("feedback-voice-transcribing"),
-                        children: [
-                          PregoButtonsSolid.iconOnly(
-                            key: const ValueKey("feedback-voice-cancel-transcription"),
-                            leadingIcon: TablerRegular.x,
-                            semanticLabel: loc.voiceCancelTranscription,
-                            showsTooltip: true,
-                            hierarchy: PregoButtonsSolidHierarchy.secondary,
-                            size: PregoButtonsSolidSize.lg,
-                            onPressed: _cancelVoice,
-                          ),
-                          const SizedBox(width: PregoSpacing.md),
-                          Flexible(
-                            child: PregoShimmer(
-                              appearDelay: Duration.zero,
-                              highlightColor: prego.colors.textPlaceholderSubtle,
-                              semanticLabel: loc.voiceTranscribing,
-                              child: Text(
-                                loc.voiceTranscribing,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    },
+            VoiceFieldInput(
+              enabled: editable,
+              onWords: _insertWords,
+              builder: ({required microphone, required status}) => Row(
+                children: [
+                  Expanded(
+                    child: FeedbackContentTransition(
+                      layoutBuilder: (current, previous) => _leadingSlotLayout(current: current, previous: previous),
+                      child: status ?? _buildCounter(context: context),
+                    ),
                   ),
-                ),
-                const SizedBox(width: PregoSpacing.md),
-                _buildMicrophone(context: context, editable: editable),
-                const SizedBox(width: PregoSpacing.md),
-                PregoButtonsSolid.iconOnly(
-                  key: const ValueKey("feedback-send"),
-                  leadingIcon: TablerRegular.arrow_up,
-                  semanticLabel: loc.feedbackSend,
-                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                  size: PregoButtonsSolidSize.lg,
-                  isLoading: sending,
-                  onPressed: canSend ? _submit : null,
-                ),
-              ],
+                  const SizedBox(width: PregoSpacing.md),
+                  microphone,
+                  const SizedBox(width: PregoSpacing.md),
+                  PregoButtonsSolid.iconOnly(
+                    key: const ValueKey("feedback-send"),
+                    leadingIcon: TablerRegular.arrow_up,
+                    semanticLabel: loc.feedbackSend,
+                    hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                    size: PregoButtonsSolidSize.lg,
+                    isLoading: sending,
+                    onPressed: canSend ? _submit : null,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -547,41 +303,6 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
       ),
     );
   }
-
-  /// Hold to record, release to transcribe, or drag onto the cancel target
-  /// to discard. The button stays mounted through every voice state because
-  /// it owns the hold.
-  Widget _buildMicrophone({required BuildContext context, required bool editable}) {
-    return Semantics(
-      button: true,
-      label: context.loc.voiceRecord,
-      enabled: editable,
-      excludeSemantics: true,
-      onTap: editable ? _handleSemanticToggle : null,
-      // Claims vertical drags that start on the microphone, so a hold that
-      // drifts neither scrolls nor dismisses the sheet.
-      child: GestureDetector(
-        onVerticalDragStart: (_) {},
-        child: Listener(
-          onPointerDown: editable ? _handleMicPointerDown : null,
-          onPointerMove: _handleMicPointerMove,
-          onPointerUp: _handleMicPointerUp,
-          onPointerCancel: _handleMicPointerCancel,
-          child: PregoButtonsSolid.iconOnly(
-            key: const ValueKey("feedback-voice"),
-            leadingIcon: TablerRegular.microphone,
-            semanticLabel: null,
-            hierarchy: PregoButtonsSolidHierarchy.secondary,
-            size: PregoButtonsSolidSize.lg,
-            // Keeps the enabled look; the listener drives recording.
-            onPressed: editable ? _ignoreTap : null,
-          ),
-        ),
-      ),
-    );
-  }
-
-  static void _ignoreTap() {}
 }
 
 /// Pins every leading-slot state to the row's start edge.

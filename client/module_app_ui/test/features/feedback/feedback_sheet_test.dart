@@ -521,7 +521,7 @@ void main() {
   });
 
   group("voice input", () {
-    final microphone = find.byKey(const ValueKey("feedback-voice"));
+    final microphone = find.byKey(const ValueKey("voice-field-microphone"));
     final waveform = find.byType(PregoVoiceWaveform);
     final transcribing = find.text("Transcribing...");
 
@@ -639,6 +639,72 @@ void main() {
       expect(waveform, findsNothing);
       expect(sendEnabled(tester), isTrue);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("a press too short to hold speech says how to record; one dragged onto the X does not", (tester) async {
+      await openPrivateStep(tester: tester, typed: "Keep me");
+      final hint = find.text("Hold the button while you speak.");
+
+      final cancelled = await hold(tester);
+      await cancelled.moveTo(tester.getCenter(find.byType(PregoVoiceTarget)));
+      await cancelled.up();
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+
+      final quickTap = await tester.startGesture(tester.getCenter(microphone));
+      await tester.pump(const Duration(milliseconds: 50));
+      await quickTap.up();
+      await tester.pumpAndSettle();
+      expect(hint, findsOneWidget);
+      verifyNever(() => voiceService.stopAndTranscribe(session: any(named: "session")));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("a screen reader starts on one tap and stops on the next, with no hint about holding", (tester) async {
+      when(() => voiceService.stopAndTranscribe(session: any(named: "session")))
+          .thenAnswer((_) async => afterRecordingResult(transcript: "spoken"));
+      final semantics = tester.ensureSemantics();
+      await openPrivateStep(tester: tester, typed: "Typed");
+      final record = find.semantics.byLabel("Record voice");
+
+      tester.semantics.tap(record);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(waveform, findsOneWidget);
+      tester.semantics.tap(record);
+      await tester.pumpAndSettle();
+      expect(draft(tester), "Typed spoken");
+      expect(find.text("Hold the button while you speak."), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets("words go in at the cursor", (tester) async {
+      when(() => voiceService.stopAndTranscribe(session: any(named: "session")))
+          .thenAnswer((_) async => afterRecordingResult(transcript: "really"));
+      await openPrivateStep(tester: tester, typed: "It is slow");
+      tester.widget<TextField>(text).controller?.selection = const TextSelection.collapsed(offset: 6);
+      final gesture = await hold(tester);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(draft(tester), "It is really slow");
+    });
+
+    testWidgets("the server's limit on recordings says to wait", (tester) async {
+      when(
+        () => voiceService.stopAndTranscribe(session: any(named: "session")),
+      ).thenAnswer((_) async => throw VoiceTranscriptionError.serverError(statusCode: 429, innerError: null));
+      await openPrivateStep(tester: tester, typed: "Keep me");
+      final gesture = await hold(tester);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Too many recordings in a short time. Wait a minute, then try again."),
+        findsOneWidget,
+      );
+      expect(draft(tester), "Keep me");
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
     });
 
     testWidgets("a denied microphone explains itself and keeps the draft", (tester) async {

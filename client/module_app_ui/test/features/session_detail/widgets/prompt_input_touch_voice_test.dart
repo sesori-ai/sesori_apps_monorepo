@@ -651,7 +651,7 @@ void main() {
         await complete(tester: tester, transcript: "spoken words", outcome: VoiceDictationOutcome.finished);
       });
 
-      testWidgets("a hold under 200 ms sends nothing", (tester) async {
+      testWidgets("a hold under 200 ms sends nothing and says to hold", (tester) async {
         final composer = await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
 
         final gesture = await tester.startGesture(tester.getCenter(_holdTarget(mode: mode)));
@@ -665,6 +665,7 @@ void main() {
         verifyNever(() => voiceCubit.stopAndTranscribe(limitReached: false));
         expect(composer.sent, isEmpty);
         expect(composer.finishes, isEmpty);
+        expect(find.text("Hold the button while you speak."), findsOneWidget);
       });
 
       testWidgets("an empty transcript sends nothing, not even what the box holds", (tester) async {

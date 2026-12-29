@@ -1017,6 +1017,14 @@ class _PromptInputState() extends State<PromptInput> {
       _handleRecordDragUpdate(pointer: (id: pointer.id, origin: pointer.origin, position: event.position));
     }
     final interaction = _voiceInteraction;
+    final tooShort = switch (interaction) {
+      _VoiceStarting() => true,
+      _VoiceRecording(:final minimumDurationReached) => !minimumDurationReached,
+      _VoiceIdle() || _VoiceTranscribing() || _VoiceCancelling() => false,
+    };
+    if (tooShort && !systemCancelled && _dragArm != _VoiceDragArm.cancel) {
+      _showComposerNotice(context.loc.voiceHoldToSpeak);
+    }
     _voiceInteraction = switch (interaction) {
       _VoiceStarting(:final id, :final pinnedLayout, :final releaseRequested) => _VoiceStarting(
         id: id,

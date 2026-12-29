@@ -3060,6 +3060,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceErrorNotAuthenticated => 'Sign in to use voice input';
 
   @override
+  String get voiceErrorTooMany => 'Too many recordings in a short time. Wait a minute, then try again.';
+
+  @override
+  String get voiceHoldToSpeak => 'Hold the button while you speak.';
+
+  @override
   String get voiceRecordingLimitReached => 'Recording limit reached (15 minutes)';
 
   @override

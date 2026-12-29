@@ -39,7 +39,7 @@ class VoiceInputCubit({
             : const VoiceInputState.recording(),
       );
     } on VoiceTranscriptionError catch (error, stackTrace) {
-      if (error is! MicrophonePermissionDeniedError) {
+      if (error is! MicrophonePermissionDeniedError && error is! TranscriptionCancelledError) {
         loge("Failed to start recording", error, stackTrace);
       }
       if (isClosed || state is! VoiceInputStarting) return;
@@ -222,6 +222,9 @@ class VoiceInputCubit({
           _logTranscriptionFailure(error: error, stackTrace: StackTrace.current);
           emit(VoiceInputState.transcriptionFailed(error: error));
         }
+      case VoiceTakenOver():
+        // Still starting, it has no words to keep.
+        unawaited(current is VoiceInputStarting ? cancel() : stopAndTranscribe(limitReached: false));
     }
   }
 

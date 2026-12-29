@@ -1,6 +1,10 @@
+import "dart:async";
+
 import "package:injectable/injectable.dart";
+import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/account_ended.dart";
 import "../foundation/models/page_draft.dart";
 
 /// A page's version last shown here, and its questions that are new or changed
@@ -10,14 +14,24 @@ typedef _ShownPage = ({PendingPage page, Set<String> updatedQuestionIds});
 /// Unsent question-page drafts on this surface, keyed by request id, with the
 /// unsent messages of each page's Refine and Reject sheets, and the version of
 /// each page they were made on. They live in memory only, so
-/// closing and reopening a page keeps the user's picks until the page settles
-/// or the app quits.
+/// closing and reopening a page keeps the user's picks until the page settles,
+/// the user signs out or the app quits.
 @lazySingleton
-class PageDraftRepository() {
+class PageDraftRepository({required final AuthSession _authSession}) {
+  late final StreamSubscription<void> _accountEnds;
   final Map<String, PageDraft> _drafts = {};
   final Map<String, String> _refineNotes = {};
   final Map<String, String> _rejectNotes = {};
   final Map<String, _ShownPage> _shown = {};
+
+  this {
+    _accountEnds = _authSession.accountEnded.listen((_) {
+      _drafts.clear();
+      _refineNotes.clear();
+      _rejectNotes.clear();
+      _shown.clear();
+    });
+  }
 
   PageDraft? get({required String requestId}) => _drafts[requestId];
 
@@ -74,4 +88,7 @@ class PageDraftRepository() {
     }
     return updated;
   }
+
+  @disposeMethod
+  Future<void> dispose() => _accountEnds.cancel();
 }

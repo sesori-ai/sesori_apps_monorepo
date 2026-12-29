@@ -26,7 +26,7 @@ final class const LiveWords({
   int get hashCode => Object.hash(confirmed, provisional);
 }
 
-/// What a live dictation reports while the user may still be holding. Once the
+/// What a dictation reports while the user may still be holding. Once the
 /// user has released, `stopAndTranscribe` reports the ending instead.
 sealed class const VoiceLiveEvent();
 
@@ -45,3 +45,7 @@ final class const VoiceLiveEnded({
 /// The session ended by itself and left nothing to hand over. There is no
 /// recording to retry.
 final class const VoiceLiveFailed({required final VoiceTranscriptionError error}) extends VoiceLiveEvent;
+
+/// Another dictation is about to take the microphone, so this one, live or
+/// not, has to finish now.
+final class const VoiceTakenOver() extends VoiceLiveEvent;
