@@ -23,10 +23,9 @@ class McpSignInCubit({
 }) extends Cubit<McpSignInState> {
   this : super(const McpSignInPreparing()) {
     _authentication.sheetOpened();
-    _subscription = _authentication.states.listen((state) => _onAuthentication(authentication: state));
     unawaited(_begin());
   }
-  late final StreamSubscription<McpAuthenticationClientState> _subscription;
+  StreamSubscription<McpAuthenticationClientState>? _subscription;
 
   /// The sign-in followed, once its start answered, until it settles.
   McpSignInTracking? _tracking;
@@ -108,7 +107,10 @@ class McpSignInCubit({
       case McpSignInTracking():
         _tracking = start;
         _observedAtStart = _authentication.currentState.observation;
-        _onAuthentication(authentication: _authentication.currentState);
+        // A new subscription starts at the current state. One from before could still deliver older states, which look
+        // as if the computer had forgotten this sign-in.
+        unawaited(_subscription?.cancel());
+        _subscription = _authentication.states.listen((state) => _onAuthentication(authentication: state));
     }
   }
 
@@ -199,7 +201,7 @@ class McpSignInCubit({
   @override
   Future<void> close() async {
     if (!isClosed) _authentication.sheetClosed();
-    await _subscription.cancel();
+    await _subscription?.cancel();
     await super.close();
   }
 }

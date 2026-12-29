@@ -15,6 +15,7 @@ import "package:sesori_dart_core/src/foundation/platform/active_bridge_locality.
 import "package:sesori_dart_core/src/repositories/mcp_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/mcp_authentication_response.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
+import "package:sesori_dart_core/src/repositories/models/session_process_start_result.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/mcp_authentication_service.dart";
 import "package:sesori_dart_core/src/services/mcp_sign_in_service.dart";
@@ -222,6 +223,28 @@ void main() {
     await refreshing;
     await _pump();
   }
+
+  test("a sheet follows its sign-in when the start answers before any read shows it", () async {
+    final sessions = _Sessions();
+    when(
+      () => sessions.startSessionProcess(sessionId: any(named: "sessionId")),
+    ).thenAnswer((_) async => const SessionProcessStartReady());
+    final sheet = McpSignInCubit(
+      authentication: service,
+      signIns: McpSignInService(authentication: service, sessions: sessions),
+      inventory: McpInventoryRequest(pluginId: _attempt.pluginId, scope: _target.scope),
+      serverKey: _target.serverKey,
+    );
+    await _pump();
+    start.complete(_native(state: const McpAuthenticationStarting(attempt: _attempt)));
+    await _pump();
+    expect(sheet.state, isA<McpSignInPreparing>());
+    reads.last.complete(_native(state: _challenge));
+    await _pump();
+    expect(sheet.state, isA<McpSignInApproving>());
+    expect(owners, hasLength(1));
+    await sheet.close();
+  });
 
   test("GET recovery and cancellation work while the original start POST waits", () async {
     const preparing = McpAuthenticationAttempt(
