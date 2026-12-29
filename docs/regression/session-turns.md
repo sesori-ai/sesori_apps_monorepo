@@ -38,7 +38,9 @@ defaults and queued client sends coherent.
   Check setup has the bridge inspect the harness setup again, as harness settings'
   Check setup does; a still-blocked answer updates the notice's reason and hint in
   place. The notice and the composer cross-fade as they trade places while their
-  room eases between their heights, held to the bottom edge. A press of Check setup
+  room eases between their heights, held to the bottom edge. The notice stands clear
+  of the home indicator and, in Sesori's chat, of the floating tab bar; at large text
+  it scrolls within half the screen's height above them. A press of Check setup
   starts one check. If that check has not finished about 300 ms after the press,
   the same button's label cross-fades into a spinner in its own room (reduced
   motion keeps the fades), so nothing moves, and the button takes no press,

@@ -16,6 +16,9 @@ import "../features/session_detail/widgets/transcript_motion.dart";
 /// which live only in the composer, survive until the notice clears. The
 /// composer learns it is hidden through [ComposerSetAside], so it can stop
 /// what has no control left on screen, such as a recording.
+///
+/// A notice stands clear of the bottom safe area, such as the home's floating
+/// tab bar; the composer keeps clear of it itself.
 class const ComposerOrNotice({
   super.key,
 
@@ -150,9 +153,14 @@ class _ComposerOrNoticeState() extends State<ComposerOrNotice> with TickerProvid
             key: ObjectKey(placed),
             presence: placed.presence.eased,
             shown: notice != null && identical(placed, _notices.last),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: noticeMaxHeight),
-              child: SingleChildScrollView(primary: false, child: placed.notice),
+            child: SafeArea(
+              top: false,
+              left: false,
+              right: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: noticeMaxHeight),
+                child: SingleChildScrollView(primary: false, child: placed.notice),
+              ),
             ),
           ),
         if (notice == null) composer,
