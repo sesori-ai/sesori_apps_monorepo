@@ -1988,6 +1988,15 @@ void main() {
 
     SesoriNotice? detailOf({required int index}) => notices.sent[index].notice.detail;
 
+    test("the notice about one answered page repeats the answer", () async {
+      final page = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+
+      await submit(pageId: page);
+      await pumpEventQueue();
+
+      expect(notices.sent.single.notice.summary, "You wrote “yes”.");
+    });
+
     test("three answers given while Sesori's turn runs arrive as one notice", () async {
       final first = await filePage(
         questions: [_question(id: "q1", isRequired: true)],
@@ -3961,6 +3970,8 @@ void main() {
       );
       expect((await page(id: id)).result, isNull);
       await pumpEventQueue();
+      // The user's line counts this round alone: the page held only q2 by now.
+      expect(notices.sent.last.notice.summary, "You wrote “yes”.");
       await updatePage(caller: _orchestrator, id: id, questionId: "q3");
       for (final questionId in ["q1", "q2"]) {
         await expectLater(

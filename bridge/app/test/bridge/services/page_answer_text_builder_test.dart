@@ -253,4 +253,209 @@ void main() {
       expect(lines.join("\n"), isNot(contains("sk-live-123")));
     });
   });
+
+  group("the user's own line in the chat", () {
+    String summary({required List<PageQuestion> questions, required List<PageAnswer> answers, String? note}) =>
+        _text.answeredSummary(
+          page: _page(questions: questions),
+          answers: answers,
+          note: note,
+        );
+    PageQuestion channels({required List<String> labels}) => _question(
+      id: "channels",
+      title: "Channels",
+      body: null,
+      kind: PageQuestionKind.multiple(
+        options: [
+          for (final (index, label) in labels.indexed) _option(id: "o$index", label: label, description: null),
+        ],
+      ),
+    );
+    const secret = PageQuestionKind.secret(
+      form: PageSecretForm.key,
+      retention: PageSecretRetention.persistent,
+      name: null,
+      note: null,
+    );
+
+    test("repeats the pick or the words of a page with one question", () {
+      expect(
+        summary(
+          questions: [_database],
+          answers: const [
+            PageAnswer(
+              questionId: "db",
+              value: PageAnswerValue.choice(optionId: "pg"),
+              note: "For now.",
+            ),
+          ],
+        ),
+        "You picked “Postgres” and added a note.",
+      );
+      expect(
+        summary(
+          questions: [_name],
+          answers: const [
+            PageAnswer(
+              questionId: "name",
+              value: PageAnswerValue.text(text: "my *new*\nservice"),
+              note: null,
+            ),
+          ],
+        ),
+        r"You wrote “my \*new\* service”.",
+      );
+      expect(
+        summary(
+          questions: [_database],
+          answers: const [PageAnswer(questionId: "db", value: null, note: "Neither, use MySQL")],
+        ),
+        "You wrote “Neither, use MySQL”.",
+      );
+      expect(
+        summary(
+          questions: [
+            channels(labels: ["Email", "Phone", "Instagram"]),
+          ],
+          answers: const [
+            PageAnswer(
+              questionId: "channels",
+              value: PageAnswerValue.choices(optionIds: ["o0", "o2"]),
+              note: null,
+            ),
+          ],
+        ),
+        "You picked “Email” and “Instagram”.",
+      );
+    });
+
+    test("counts the answers of a page with several questions", () {
+      const name = PageAnswer(
+        questionId: "name",
+        value: PageAnswerValue.text(text: "relay"),
+        note: null,
+      );
+      const database = PageAnswer(questionId: "db", value: null, note: "Any");
+      expect(summary(questions: [_database, _name], answers: [database, name]), "You answered 2 questions on “Setup”.");
+      expect(summary(questions: [_database, _name], answers: [name]), "You answered 1 question on “Setup”.");
+    });
+
+    test("never repeats a secret question's answer or note, and says the title with nothing to repeat", () {
+      for (final value in const [
+        PageAnswerValue.secretProvided(secretId: "secret-1"),
+        PageAnswerValue.secretKey(key: "sk-123"),
+        PageAnswerValue.text(text: "sk-123"),
+      ]) {
+        expect(
+          summary(
+            questions: [_question(id: "key", title: "Key", body: null, kind: secret)],
+            answers: [PageAnswer(questionId: "key", value: value, note: "sk-123")],
+          ),
+          "You answered “Setup”.",
+        );
+      }
+      expect(
+        summary(
+          questions: [
+            channels(labels: ["Email"]),
+          ],
+          answers: const [
+            PageAnswer(
+              questionId: "channels",
+              value: PageAnswerValue.choices(optionIds: []),
+              note: null,
+            ),
+          ],
+        ),
+        "You answered “Setup”.",
+      );
+    });
+
+    test("says a page was skipped when no question was answered", () {
+      const skipped = PageAnswer(questionId: "db", value: null, note: null);
+      expect(summary(questions: [_database], answers: const []), "You skipped “Setup”.");
+      expect(summary(questions: [_database], answers: const [skipped]), "You skipped “Setup”.");
+      expect(summary(questions: [_database, _name], answers: const [skipped]), "You skipped “Setup”.");
+      expect(summary(questions: [_database], answers: const [], note: " \n"), "You skipped “Setup”.");
+    });
+
+    test("says only that a note was left when nothing else was answered", () {
+      expect(
+        summary(questions: [_database], answers: const [], note: "Ask me on Monday"),
+        "You left a note on “Setup”.",
+      );
+    });
+
+    test("mentions a note beside several picks, and ignores a blank one", () {
+      String picked({required String note}) => summary(
+        questions: [
+          channels(labels: ["Email", "Phone"]),
+        ],
+        answers: [
+          PageAnswer(
+            questionId: "channels",
+            value: const PageAnswerValue.choices(optionIds: ["o0", "o1"]),
+            note: note,
+          ),
+        ],
+      );
+      expect(picked(note: "Email first"), "You picked “Email” and “Phone” and added a note.");
+      expect(picked(note: " \n"), "You picked “Email” and “Phone”.");
+    });
+
+    // chat_message_style_test.dart renders these same lines.
+    test("escapes addresses, so the chat shows them as plain text", () {
+      String wrote({required String text}) => summary(
+        questions: [_name],
+        answers: [
+          PageAnswer(
+            questionId: "name",
+            value: PageAnswerValue.text(text: text),
+            note: null,
+          ),
+        ],
+      );
+      expect(wrote(text: "use https://example.com/my_page*"), r"You wrote “use https\://example.com/my\_page\*”.");
+      expect(
+        wrote(text: "see HTTPS://example.com/a_(b)?a=1&b=2 please"),
+        r"You wrote “see HTTPS\://example.com/a\_(b)?a=1\&b=2 please”.",
+      );
+      expect(wrote(text: "WWW.example.com or me@example.com"), r"You wrote “WWW\.example.com or me\@example.com”.");
+      final cut = "https://example.com/${"a" * 140}";
+      expect(wrote(text: "${cut}bcd"), "You wrote “${cut.replaceFirst(":", r"\:")}…”.");
+      expect(wrote(text: "Note: 5 www things."), "You wrote “Note: 5 www things.”.");
+    });
+
+    test("cuts a very long answer and says how many more picks there are", () {
+      expect(
+        summary(
+          questions: [_name],
+          answers: [
+            PageAnswer(
+              questionId: "name",
+              value: PageAnswerValue.text(text: "😀" * 200),
+              note: null,
+            ),
+          ],
+        ),
+        "You wrote “${"😀" * 160}…”.",
+      );
+      final labels = [
+        for (final letter in ["a", "b", "c", "d"]) letter * 70,
+      ];
+      expect(
+        summary(
+          questions: [channels(labels: labels)],
+          answers: const [
+            PageAnswer(
+              questionId: "channels",
+              value: PageAnswerValue.choices(optionIds: ["o0", "o1", "o2", "o3"]),
+              note: null,
+            ),
+          ],
+        ),
+        "You picked “${labels[0]}”, “${labels[1]}” and 2 more.",
+      );
+    });
+  });
 }

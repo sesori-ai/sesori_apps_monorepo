@@ -1686,7 +1686,7 @@ void main() {
     expect(
       echoed.part,
       isA<MessagePartText>()
-          .having((part) => part.text, "text", "You answered “Release plan”.")
+          .having((part) => part.text, "text", "You wrote “Friday”.")
           .having((part) => part.noticePageRequestId, "noticePageRequestId", asked.id),
     );
 

@@ -945,7 +945,8 @@ own, because there a session given one breaks the profile's own servers
   answers `alreadySettled`. Answers that leave a required question unanswered (text in its note alone answers it),
   name an option outside their own question (option ids are unique only within it), carry a value of another kind than the
   question, name an unknown question or answer one twice answer `invalid` naming those questions, and the page stays
-  pending. An accepted submit tells the root session "You answered “Title”."; the guidance lists one line per question
+  pending. An accepted submit tells the root session what the user answered in one line (`questions-and-permissions.md`), and so
+  does the notice to Sesori about one answered inbox page, while several name their titles; the guidance lists one line per question
   with its id and title, the chosen option ids and labels or the text answer and its note, then the "Anything else"
   note, marks those as the user's own words on one line each, names the sub-agent session that asked, and asks for a
   one-line acknowledgement.
