@@ -25,8 +25,9 @@ class const VoiceTextField({
   required final VoiceFieldId field,
   required final bool enabled,
 
-  /// Takes words that arrive once the field's surface has closed.
-  required final VoiceWordsReceiver whenClosed,
+  /// Takes words that arrive once the field's surface has closed. Null for a
+  /// surface that never opens again.
+  required final VoiceWordsReceiver? whenClosed,
 
   /// The box's own background.
   required final Color fill,
@@ -171,7 +172,7 @@ PregoInputFieldOverlay? voiceInputFieldOverlay({
   required BuildContext context,
   required VoiceFieldId field,
   required bool enabled,
-  required VoiceWordsReceiver whenClosed,
+  required VoiceWordsReceiver? whenClosed,
 }) => VoiceFieldsScope.maybeOf(context) == null
     ? null
     : (

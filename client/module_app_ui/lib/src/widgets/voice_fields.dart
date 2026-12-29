@@ -73,8 +73,9 @@ class const _VoiceFieldsProvider({required final VoiceFields fields, required su
 
 /// What a field leaves behind for the time its screen has closed.
 typedef _Origin = ({
-  /// Takes the words once the field's surface has closed.
-  VoiceWordsReceiver whenClosed,
+  /// Takes the words once the field's surface has closed. Null for a surface
+  /// that never opens again, so nothing said there can wait for it.
+  VoiceWordsReceiver? whenClosed,
   PregoPopupAlertPresenter alerts,
   AppLocalizations loc,
 });
@@ -97,7 +98,7 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) {
   void begin({
     required BuildContext context,
     required VoiceFieldId field,
-    required VoiceWordsReceiver whenClosed,
+    required VoiceWordsReceiver? whenClosed,
   }) => _origins[field] = (
     whenClosed: whenClosed,
     // Above every navigator, because the field can be gone by then.
@@ -113,7 +114,12 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) {
   /// [field] left the screen: what was said so far is written out.
   void hide({required VoiceFieldId field}) {
     _shown.remove(field);
-    _cubit.finish(field: field);
+    final origin = _origins[field];
+    if (_cubit.state.of(field: field) is VoiceInputRetryPending && origin != null && origin.whenClosed == null) {
+      unawaited(_dropSaved(field: field, origin: origin));
+    } else {
+      _cubit.finish(field: field);
+    }
   }
 
   /// While [surface] is open, [receiver] takes the words for its fields.
@@ -192,11 +198,13 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) {
         final words = transcript.trim();
         if (words.isNotEmpty) {
           final receiver = _openSurfaces[field.surface] ?? origin.whenClosed;
-          if (!receiver(field: field, words: words)) _offer(origin: origin, words: words);
+          if (receiver == null || !receiver(field: field, words: words)) _offer(origin: origin, words: words);
         }
         _cubit.acknowledgeOutcome(field: field);
       case VoiceInputStartFailed() || VoiceInputTranscriptionFailed():
         _cubit.acknowledgeOutcome(field: field);
+      case VoiceInputRetryPending() when !_shown.containsKey(field) && origin.whenClosed == null:
+        unawaited(_dropSaved(field: field, origin: origin));
       case VoiceInputRetryPending() when !_shown.containsKey(field):
         // It waits with Retry and Discard for the field to be opened again.
         origin.alerts.show(
@@ -216,6 +224,15 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) {
           VoiceInputCancelling():
         break;
     }
+  }
+
+  /// Drops a saved recording whose Retry and Discard nobody can reach any more.
+  Future<void> _dropSaved({required VoiceFieldId field, required _Origin origin}) async {
+    await _cubit.discard(field: field);
+    origin.alerts.show(
+      title: origin.loc.voiceErrorTranscription,
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
   }
 
   /// Offers [words] that no longer have a field, such as those for a question

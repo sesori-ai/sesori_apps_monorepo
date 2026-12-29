@@ -14,6 +14,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../support/image_actions_fixture.dart";
+import "../../support/voice_input_fixture.dart";
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
@@ -197,6 +198,7 @@ void main() {
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
     ImageSaver? imageSaver,
+    String? spoken,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -207,7 +209,12 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (_, child) => imageActionsScope(
           saver: imageSaver ?? RecordingImageSaver(),
-          child: BlocProvider<InboxCubit>.value(value: cubit, child: child ?? const SizedBox()),
+          child: BlocProvider<InboxCubit>.value(
+            value: cubit,
+            child: spoken == null
+                ? child ?? const SizedBox()
+                : voiceFieldsFixture(spoken: spoken, child: child ?? const SizedBox()),
+          ),
         ),
         home: const Scaffold(body: Text("home")),
       ),
@@ -1707,6 +1714,91 @@ void main() {
     expect(find.text("Added it"), findsOneWidget);
     await tester.enterText(note, "Added it at 9");
     verify(() => cubit.setTodoNote(todoId: "dns", note: "Added it at 9")).called(1);
+  });
+
+  testWidgets("the note is spoken, and nothing is sent until its words are in", (tester) async {
+    notes["dns"] = "Added it";
+    when(
+      () => cubit.markDone(
+        todoId: "dns",
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((_) async => TodoOutcomeResult.sent);
+    await pumpDetail(tester, todo: _dns, spoken: "at nine");
+    final gesture = await holdMicrophone(tester: tester, field: note);
+    for (final action in ["done", "reject", "refine"]) {
+      await tester.tap(find.byKey(Key("sesori-todo-$action-dns")));
+      await tester.pump();
+      expect(find.text("Finish recording first."), findsOneWidget);
+    }
+    await gesture.up();
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    expect(find.text("Added it at nine"), findsOneWidget);
+    verify(() => cubit.setTodoNote(todoId: "dns", note: "Added it at nine")).called(1);
+    verifyNever(
+      () => cubit.markDone(
+        todoId: any(named: "todoId"),
+        note: any(named: "note"),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key("sesori-todo-done-dns")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.markDone(todoId: "dns", note: "Added it at nine")).called(1);
+  });
+
+  testWidgets("closing the To-do while the user speaks keeps the words in its note", (tester) async {
+    notes["dns"] = "Added it";
+    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine");
+    final gesture = await holdMicrophone(tester: tester, field: note);
+    navigator.pop();
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(detail, findsNothing);
+    verify(() => cubit.setTodoNote(todoId: "dns", note: "Added it at nine")).called(1);
+  });
+
+  testWidgets("words for a To-do that closed elsewhere after its screen are offered to copy", (tester) async {
+    final states = StreamController<InboxState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: loaded());
+    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine");
+    final gesture = await holdMicrophone(tester: tester, field: note);
+    states.add(
+      loaded(
+        open: const [],
+        settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 5))],
+      ),
+    );
+    navigator.pop();
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(detail, findsNothing);
+    expect(find.text("Copy text"), findsOneWidget);
+    expect(notes["dns"], isNull);
+  });
+
+  testWidgets("words for a To-do closed elsewhere meanwhile are offered to copy", (tester) async {
+    final states = StreamController<InboxState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: loaded());
+    await pumpDetail(tester, todo: _dns, spoken: "at nine");
+    final gesture = await holdMicrophone(tester: tester, field: note);
+    states.add(
+      loaded(
+        open: const [],
+        settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 5))],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text("This is already closed. What you said wasn't added."), findsOneWidget);
+    await tester.tap(find.text("Copy text"));
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
   testWidgets("Reject sends the note and closes once sent", (tester) async {
