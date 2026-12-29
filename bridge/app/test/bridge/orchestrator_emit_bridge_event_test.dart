@@ -362,6 +362,7 @@ void main() {
     await harness.activatePlugins();
     await _insertEventSession(database: harness.database, pluginId: "one");
     final pluginRuntime = runtimeForLifecycleService(service: harness.lifecycleService) as TestPluginRuntime;
+    pluginRuntime.quotaReportingSupportByPlugin["one"] = PluginQuotaReportingSupport.conditional;
     final updates = harness.composition.session.localWireEvents
         .where((event) => event is SesoriSessionUpdated)
         .cast<SesoriSessionUpdated>();
