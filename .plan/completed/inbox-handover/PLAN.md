@@ -1,8 +1,8 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730), 2 (#3733), 3 (#3734) and
-4 (#3735) are merged, step 5 is the pull request that updates this line; steps
-6 and 7 are open. Step 5 was split in two, so the count went from 6 to 7; merged titles keep their "/6".
+Slug: `inbox-handover`. Status: built, 29 Dec 2026. Steps 1 (#3730), 2 (#3733), 3 (#3734), 4 (#3735), 5 (#3741) and
+6 (#3746) are merged; step 7 is the pull request that retires this plan and lists what the live checks showed. Step 5 was
+split in two, so the count went from 6 to 7; merged titles keep their "/6".
 
 ## Goal
 
