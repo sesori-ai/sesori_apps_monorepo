@@ -190,6 +190,13 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i314.DesktopRelayConnectionService>(
+      () => _i314.DesktopRelayConnectionService(
+        authSession: gh<_i948.AuthSession>(),
+        connectionService: gh<_i948.ConnectionService>(),
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+      ),
+    );
     gh.lazySingleton<_i510.BridgeCrashRecordRepository>(
       () => _i510.BridgeCrashRecordRepository(
         api: gh<_i468.BridgeCrashRecordApi>(),
@@ -225,12 +232,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i210.DesktopInstanceRepository(
         api: gh<_i828.DesktopInstanceApi>(),
         storage: gh<_i155.DesktopInstanceStorage>(),
-      ),
-    );
-    gh.lazySingleton<_i314.DesktopRelayConnectionService>(
-      () => _i314.DesktopRelayConnectionService(
-        authSession: gh<_i948.AuthSession>(),
-        connectionService: gh<_i948.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i945.DesktopComputerTargetOrchestrator>(

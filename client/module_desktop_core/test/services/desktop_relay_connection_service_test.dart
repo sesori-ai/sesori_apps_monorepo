@@ -4,6 +4,8 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../support/bridge_id_storage.dart";
+
 class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockConnectionService() extends Mock implements ConnectionService;
@@ -21,6 +23,15 @@ const ServerConnectionConfig _config = ServerConnectionConfig(
   bridgeId: null,
 );
 
+const String _thisComputer = "bridge-this";
+const String _anotherComputer = "bridge-another";
+
+ConnectionStatus _lost({required String? bridgeId, required ConnectionLostReason reason}) =>
+    ConnectionStatus.connectionLost(
+      config: _config.copyWith(bridgeId: bridgeId),
+      reason: reason,
+    );
+
 void main() {
   setUpAll(() {
     registerFallbackValue(Duration.zero);
@@ -29,13 +40,17 @@ void main() {
   late _MockAuthSession authSession;
   late _MockConnectionService connectionService;
   late DesktopRelayConnectionService service;
+  late BridgeStatusTracker statusTracker;
 
   setUp(() {
     authSession = _MockAuthSession();
     connectionService = _MockConnectionService();
+    statusTracker = BridgeStatusTracker(bridgeIdStorage: MemoryBridgeIdStorage())
+      ..handleRegistered(bridgeId: _thisComputer, accountId: "user-1");
     service = DesktopRelayConnectionService(
       authSession: authSession,
       connectionService: connectionService,
+      statusTracker: statusTracker,
     );
     when(() => connectionService.connectWithFreshAuthToken()).thenAnswer((_) async => true);
   });
@@ -76,18 +91,31 @@ void main() {
     verifyNever(() => connectionService.connectWithFreshAuthToken());
   });
 
-  for (final (:status, :reconnects) in [
-    (
-      status: const ConnectionStatus.connectionLost(
-        config: _config,
-        reason: ConnectionLostReason.secureConnectionRefused,
+  for (final (:name, :status, :reconnects) in [
+    for (final reason in [ConnectionLostReason.secureConnectionRefused, ConnectionLostReason.computerNeedsUpdate]) ...[
+      (
+        name: "this computer (${reason.name})",
+        status: _lost(bridgeId: _thisComputer, reason: reason),
+        reconnects: true,
       ),
-      reconnects: true,
+      (
+        name: "a computer the relay had yet to name (${reason.name})",
+        status: _lost(bridgeId: null, reason: reason),
+        reconnects: true,
+      ),
+      (
+        name: "another computer (${reason.name})",
+        status: _lost(bridgeId: _anotherComputer, reason: reason),
+        reconnects: false,
+      ),
+    ],
+    (
+      name: "nothing, after a dropped connection",
+      status: _lost(bridgeId: _thisComputer, reason: ConnectionLostReason.dropped),
+      reconnects: false,
     ),
-    (status: const ConnectionStatus.connectionLost(config: _config), reconnects: false),
-    (status: const ConnectionStatus.bridgeOffline(config: _config), reconnects: false),
   ]) {
-    test("recovery from a refusal ${reconnects ? "reconnects" : "leaves alone"} $status", () async {
+    test("recovery ${reconnects ? "reconnects" : "does nothing"} after a refusal by $name", () async {
       var reconnectCalls = 0;
       when(() => authSession.currentState).thenReturn(const AuthState.authenticated(user: _user));
       when(() => connectionService.currentStatus).thenReturn(status);
@@ -102,6 +130,24 @@ void main() {
       expect(reconnectCalls, reconnects ? 1 : 0);
     });
   }
+
+  test("recovery from a refusal does nothing when the target changes during the sign-in check", () async {
+    var status = _lost(bridgeId: _thisComputer, reason: ConnectionLostReason.secureConnectionRefused);
+    when(() => authSession.currentState).thenReturn(const AuthState.initial());
+    when(() => connectionService.currentStatus).thenAnswer((_) => status);
+    when(() => authSession.hasLocallyValidSession()).thenAnswer((_) async {
+      status = _lost(bridgeId: _anotherComputer, reason: ConnectionLostReason.secureConnectionRefused);
+      return true;
+    });
+    when(
+      () => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
+    ).thenAnswer((_) async {});
+
+    await service.recoverFromRefusal();
+
+    verify(() => authSession.hasLocallyValidSession()).called(1);
+    verifyNever(() => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")));
+  });
 
   test("connects for a token-only destination with locally valid tokens", () async {
     when(() => authSession.currentState).thenReturn(const AuthState.initial());

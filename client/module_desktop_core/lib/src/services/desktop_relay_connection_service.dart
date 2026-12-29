@@ -1,6 +1,8 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
+import "../trackers/bridge_status_tracker.dart";
+
 /// Layer-3 owner of the desktop destination's auth-to-relay startup handoff.
 ///
 /// [ConnectionService] normally starts from an `AuthAuthenticated` emission.
@@ -13,11 +15,13 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 class DesktopRelayConnectionService({
   required AuthSession authSession,
   required ConnectionService connectionService,
+  required BridgeStatusTracker statusTracker,
 }) {
   static const Duration _reconnectTimeout = Duration(seconds: 15);
 
   final AuthSession _authSession = authSession;
   final ConnectionService _connectionService = connectionService;
+  final BridgeStatusTracker _statusTracker = statusTracker;
 
   /// Starts the relay connection once the signed-in desktop destination is
   /// visible. The auth-state check makes a destination transition racing a
@@ -42,15 +46,25 @@ class DesktopRelayConnectionService({
     await _connectionService.reconnectAndAwaitOutcome(timeout: _reconnectTimeout);
   }
 
-  /// Reconnects an app that stopped at the refusal of a bridge which is gone
-  /// now. It leaves every other connection alone, for example one to another
-  /// computer.
+  /// Reconnects an app that stopped at a refusal on this computer, once this
+  /// computer's own bridge is back. A connection to another computer keeps its
+  /// refusal, which only the user retries.
   Future<void> recoverFromRefusal() async {
-    if (_connectionService.currentStatus case ConnectionLost(:final reason)
-        when reason != ConnectionLostReason.dropped) {
-      await recoverForAuthenticatedDestination();
+    // Checked again after the sign-in check, as the target can change meanwhile.
+    if (!_wasRefusedOnThisComputer || !await _hasAuthenticatedDestination() || !_wasRefusedOnThisComputer) {
+      return;
     }
+    await _connectionService.reconnectAndAwaitOutcome(timeout: _reconnectTimeout);
   }
+
+  /// A refused connection without a target was routed by the relay, to
+  /// whichever bridge answered. It counts as this computer, as elsewhere.
+  bool get _wasRefusedOnThisComputer => switch (_connectionService.currentStatus) {
+    ConnectionLost(:final reason, :final config) =>
+      reason != ConnectionLostReason.dropped &&
+          (config.bridgeId == null || config.bridgeId == _statusTracker.status.bridgeId),
+    ConnectionDisconnected() || ConnectionConnected() || ConnectionReconnecting() || ConnectionBridgeOffline() => false,
+  };
 
   Future<bool> _hasAuthenticatedDestination() async {
     switch (_authSession.currentState) {
