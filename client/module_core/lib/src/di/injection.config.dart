@@ -245,6 +245,8 @@ import 'package:sesori_dart_core/src/repositories/session_repository.dart'
     as _i7;
 import 'package:sesori_dart_core/src/repositories/side_chat_repository.dart'
     as _i334;
+import 'package:sesori_dart_core/src/repositories/todo_note_draft_repository.dart'
+    as _i131;
 import 'package:sesori_dart_core/src/repositories/view_declaration_repository.dart'
     as _i143;
 import 'package:sesori_dart_core/src/repositories/voice_mode_repository.dart'
@@ -386,6 +388,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i556.PageDraftRepository>(
       () => _i556.PageDraftRepository(),
+    );
+    gh.lazySingleton<_i131.TodoNoteDraftRepository>(
+      () => _i131.TodoNoteDraftRepository(),
     );
     gh.lazySingleton<_i293.ComposerImageDownscaleBuilder>(
       () => const _i293.ComposerImageDownscaleBuilder(),
