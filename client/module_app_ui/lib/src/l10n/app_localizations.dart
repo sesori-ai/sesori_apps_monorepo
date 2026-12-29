@@ -10999,7 +10999,7 @@ abstract class AppLocalizations {
   /// First line of Settings › MCP servers.
   ///
   /// In en, this message translates to:
-  /// **'Tools your agents can use in other services. Add a server once and sign in once, for all your agents.'**
+  /// **'Tools your agents can use in other services. Add a server once, for all your agents.'**
   String get settingsMcpServersIntro;
 
   /// Button that opens the sheet for a new MCP server, and the sheet's button that adds it.

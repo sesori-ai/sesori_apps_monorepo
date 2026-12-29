@@ -6561,7 +6561,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersIntro =>
-      'Tools your agents can use in other services. Add a server once and sign in once, for all your agents.';
+      'Tools your agents can use in other services. Add a server once, for all your agents.';
 
   @override
   String get settingsMcpServersAdd => 'Add server';

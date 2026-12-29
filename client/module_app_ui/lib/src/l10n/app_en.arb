@@ -4117,7 +4117,7 @@
   "@settingsMcpServersTitle": {"description": "Settings page and row for the MCP servers the user adds in Sesori for all agents."},
   "settingsMcpServersOlderBridge": "Update Sesori on your computer to use this",
   "@settingsMcpServersOlderBridge": {"description": "Subtitle of the MCP servers row, and the alert on a tap, while the computer's Sesori is too old for it."},
-  "settingsMcpServersIntro": "Tools your agents can use in other services. Add a server once and sign in once, for all your agents.",
+  "settingsMcpServersIntro": "Tools your agents can use in other services. Add a server once, for all your agents.",
   "@settingsMcpServersIntro": {"description": "First line of Settings › MCP servers."},
   "settingsMcpServersAdd": "Add server",
   "@settingsMcpServersAdd": {"description": "Button that opens the sheet for a new MCP server, and the sheet's button that adds it."},
