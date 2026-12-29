@@ -167,6 +167,9 @@ void main() {
 
   /// The computers the home switched to, by id.
   late List<String> switchedTo;
+
+  /// Whether the chat stub has a message box.
+  late bool chatTakesText;
   late StreamController<SesoriHomeState> homeStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
@@ -267,6 +270,7 @@ void main() {
     whenListen(projects, projectStates.stream, initialState: const ProjectListState.loading());
     computers = _MockComputerSwitcherCubit();
     switchedTo = [];
+    chatTakesText = false;
     whenListen(
       computers,
       const Stream<ComputerSwitcherState>.empty(),
@@ -285,6 +289,7 @@ void main() {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text("the chat"),
+                      if (chatTakesText) const Material(child: TextField()),
                       // Stands in for a refine card whose To-do the lists no longer hold.
                       TextButton(
                         key: const Key("asked-about-gone"),
@@ -1090,6 +1095,33 @@ void main() {
 
     expect(find.text("CONNECTED"), findsNothing);
     expect(find.text("the chat"), findsOneWidget);
+  });
+
+  testWidgets("words typed to one computer's Sesori are not in the message box of the next one", (tester) async {
+    chatTakesText = true;
+    await tester.pumpWidget(app);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), "for the old computer");
+    expect(find.text("for the old computer"), findsOneWidget);
+
+    homeStates.add(
+      SesoriHomeState.chat(
+        profile: _profile.copyWith(
+          orchestrator: const SesoriOrchestratorSummary(
+            agentId: "sesori",
+            projectId: "project-1",
+            sessionNumber: 1,
+            sessionId: "other-computer",
+          ),
+        ),
+        counts: null,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text("for the old computer"), findsNothing);
   });
 
   testWidgets("pulling the setup checklist down reconnects the computer", (tester) async {

@@ -237,7 +237,7 @@ void main() {
     bool isGone({required ConnectionStatus status, required List<String> listed, required String? local}) {
       when(() => connection.currentStatus).thenReturn(status);
       registeredBridges.emitBridges(bridges: [for (final id in listed) testBridgeSummary(id: id)]);
-      return build(stored: "gone", local: local).isTargetGone;
+      return build(stored: "gone", local: local).goneTargetId == "gone";
     }
 
     test("is gone when the app waits on it", () {

@@ -521,6 +521,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String computerRemovedAlertTitle(String name) {
+    return '“$name” was removed from your account.';
+  }
+
+  @override
   String get linkedComputerAlertSwitch => 'Switch';
 
   @override

@@ -78,7 +78,10 @@ area documents linked below own the detail.
   off control, hidden while the bridge is off or stopping) above Close.
 - **A computer removed elsewhere.** When the app waits on an offline target and the auth server's fresh list no longer
   has it, the app leaves it by itself: Sesori's home opens on the most recently seen other computer, preferring an
-  online one, or on the setup page when the account has none. This reports no `computer_switched`. A failed fetch or an
+  online one, or on the setup page when the account has none. An alert says once "“<name>” was removed from your
+  account.", with "Computer" for a name no list gave since the app started; a removal made in this app shows none.
+  Unsent words stay with the old computer's chat and never show in the next one's, and a running voice recording is
+  dropped with its chat. This reports no `computer_switched`. A failed fetch or an
   older list never moves the app, and neither does a connected target or, on desktop, this computer's own bridge.
 - **Offline view.** With the target offline, the screen names it ("<name> is offline", last seen), then an "Other
   computers" card with up to two online computers as one-tap switches, a "+ n others" row that opens the menu, or

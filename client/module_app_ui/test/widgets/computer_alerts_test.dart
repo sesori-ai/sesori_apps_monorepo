@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -7,7 +9,15 @@ import "package:sesori_dart_core/testing.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+class _FakeGoneComputerDispatcher() extends Fake implements GoneComputerDispatcher {
+  final StreamController<String?> names = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get left => names.stream;
+}
+
 void main() {
+  late _FakeGoneComputerDispatcher goneComputer;
   late MockRegisteredBridgesService registeredBridges;
   late List<(String, ComputerSwitchSource)> switches;
 
@@ -17,17 +27,20 @@ void main() {
   Future<void> pumpAlerts(WidgetTester tester) async {
     registeredBridges = MockRegisteredBridgesService();
     switches = [];
+    goneComputer = _FakeGoneComputerDispatcher();
+    addTearDown(goneComputer.names.close);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: BlocProvider(
-          create: (_) => LinkedComputerAlertCubit(
+          create: (_) => ComputerAlertCubit(
             registeredBridgesService: registeredBridges,
             activeBridgeLocality: const FakeActiveBridgeLocality(),
+            goneComputerDispatcher: goneComputer,
           ),
-          child: LinkedComputerAlerts(
+          child: ComputerAlerts(
             navigatorKey: null,
             onSwitchComputer: ({required bridgeId, required source}) => switches.add((bridgeId, source)),
             child: const Scaffold(),
@@ -76,4 +89,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("workstation is now linked"), findsNothing);
   });
+
+  for (final (name, text) in [
+    ("Studio Mac", "“Studio Mac” was removed from your account."),
+    (null, "“Computer” was removed from your account."),
+  ]) {
+    testWidgets("says that $name was removed, without a Switch", (tester) async {
+      await pumpAlerts(tester);
+
+      goneComputer.names.add(name);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(text), findsOneWidget);
+      expect(find.text("Switch"), findsNothing);
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    });
+  }
 }

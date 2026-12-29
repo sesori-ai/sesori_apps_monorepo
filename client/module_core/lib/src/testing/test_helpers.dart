@@ -893,7 +893,7 @@ class FakeSelectedComputerService() implements SelectedComputerService {
   Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async => null;
 
   @override
-  bool get isTargetGone => false;
+  String? get goneTargetId => null;
 
   @override
   Future<void> leaveGone() async {}

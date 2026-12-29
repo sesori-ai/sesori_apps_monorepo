@@ -94,19 +94,19 @@ class SelectedComputerService({
     return _nextOf(computers: others)?.id;
   }
 
-  /// Whether the app waits on a computer that is gone from the account's list,
-  /// removed on another device. Only a connection parked offline counts, and
+  /// The computer the app waits on although it is gone from the account's list,
+  /// removed on another device, or null. Only a connection parked offline counts, and
   /// never this computer's own bridge, which registers again by itself. Ask
   /// right after the list loaded: an older or failed one proves nothing.
-  bool get isTargetGone {
+  String? get goneTargetId {
     final status = _connectionService.currentStatus;
-    if (status is! ConnectionBridgeOffline) return false;
+    if (status is! ConnectionBridgeOffline) return null;
     final target = status.targetBridgeId;
-    if (target == null || target == _activeBridgeLocality.localBridgeId) return false;
-    return _registeredBridgesService.bridges.value.every((bridge) => bridge.id != target);
+    if (target == null || target == _activeBridgeLocality.localBridgeId) return null;
+    return _registeredBridgesService.bridges.value.any((bridge) => bridge.id == target) ? null : target;
   }
 
-  /// Leaves a target that [isTargetGone] for the computer the app moves to
+  /// Leaves the [goneTargetId] for the computer the app moves to
   /// after a removal, or for none when the account has no other. The user made
   /// no switch, so none is reported.
   Future<void> leaveGone() async {

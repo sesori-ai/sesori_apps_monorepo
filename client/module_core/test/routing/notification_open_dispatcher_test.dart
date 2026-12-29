@@ -682,7 +682,7 @@ class RecordingSelectedComputerService({required final RecordingRouteDispatcher 
   void forgetPick() {}
 
   @override
-  bool get isTargetGone => false;
+  String? get goneTargetId => null;
 
   @override
   Future<void> leaveGone() async {}

@@ -531,11 +531,12 @@ class const _SesoriAppShell() extends StatelessWidget {
                       // Archives, launches and their alerts live in the router's
                       // signed-in SessionScope.
                       child: BlocProvider(
-                        create: (_) => LinkedComputerAlertCubit(
+                        create: (_) => ComputerAlertCubit(
                           registeredBridgesService: getIt<RegisteredBridgesService>(),
                           activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                          goneComputerDispatcher: getIt<GoneComputerDispatcher>(),
                         ),
-                        child: LinkedComputerAlerts(
+                        child: ComputerAlerts(
                           navigatorKey: appRootNavigatorKey,
                           onSwitchComputer: ({required bridgeId, required source}) => unawaited(
                             getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source),

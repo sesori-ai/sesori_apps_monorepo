@@ -6,9 +6,10 @@ import "package:theme_prego/module_prego.dart";
 import "../extensions/build_context_x.dart";
 import "computer_menu.dart";
 
-/// Announces a computer newly linked to the account, such as "workstation is
-/// now linked", with a Switch action, above whatever screen is showing.
-class const LinkedComputerAlerts({
+/// Announces news about the account's computers above whatever screen is
+/// showing: one newly linked, such as "workstation is now linked", with a
+/// Switch action, and the one the app left because it was removed.
+class const ComputerAlerts({
   super.key,
 
   /// The navigator whose overlay shows the alert, for a shell that mounts
@@ -18,7 +19,7 @@ class const LinkedComputerAlerts({
   required final Widget child,
 }) extends StatelessWidget {
   /// Long enough to read a name and decide, unlike the default for a status.
-  static const Duration _duration = Duration(seconds: 8);
+  static const Duration _linkedDuration = Duration(seconds: 8);
 
   PregoPopupAlertPresenter? _presenter({required BuildContext context}) {
     final key = navigatorKey;
@@ -27,13 +28,13 @@ class const LinkedComputerAlerts({
     return overlay == null ? null : PregoPopupAlertPresenter.fromOverlayState(overlay);
   }
 
-  void _show({required BuildContext context, required LinkedComputerAlert alert}) {
+  void _showLinked({required BuildContext context, required LinkedComputerAlert alert}) {
     final presenter = _presenter(context: context);
     if (presenter == null) return;
     presenter.show(
       title: context.loc.linkedComputerAlertTitle(alert.name),
       variant: PregoPopupAlertsNotificationsVariant.success,
-      duration: _duration,
+      duration: _linkedDuration,
       content: PregoPopupAlertContent(
         primaryAction: PregoPopupAlertsNotificationsAction(
           label: context.loc.linkedComputerAlertSwitch,
@@ -46,12 +47,22 @@ class const LinkedComputerAlerts({
     );
   }
 
+  void _showRemoved({required BuildContext context, required RemovedComputerAlert alert}) {
+    final loc = context.loc;
+    _presenter(context: context)?.show(
+      title: loc.computerRemovedAlertTitle(alert.name ?? loc.homeComputerButtonUnnamed),
+      variant: PregoPopupAlertsNotificationsVariant.info,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => BlocListener<LinkedComputerAlertCubit, LinkedComputerAlert?>(
+  Widget build(BuildContext context) => BlocListener<ComputerAlertCubit, ComputerAlert?>(
     listener: (context, alert) {
       switch (alert) {
-        case final alert?:
-          _show(context: context, alert: alert);
+        case final LinkedComputerAlert alert:
+          _showLinked(context: context, alert: alert);
+        case final RemovedComputerAlert alert:
+          _showRemoved(context: context, alert: alert);
         // Signed out: the previous account's Switch must not linger.
         case null:
           _presenter(context: context)?.dismiss();
