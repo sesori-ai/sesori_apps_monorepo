@@ -78,7 +78,8 @@ enum AgentTool({
     wireName: "list_agents",
     readOnly: true,
     description:
-        "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
+        "List the agents in your profile, oldest first: id, name, label, harness, account, whether paused, and "
+        "whether out of usage or failed in the last turn. Sesori only.",
     inputSchema: _noArguments,
   ),
   updateAgent(

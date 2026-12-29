@@ -64,6 +64,7 @@ import "foundation/relay_client.dart";
 import "foundation/relay_plaintext_codec.dart";
 import "foundation/sesori_mcp_server.dart";
 import "foundation/streaming_process_runner.dart";
+import "listeners/agent_outage_listener.dart";
 import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
@@ -108,6 +109,7 @@ import "repositories/accepted_prompts_repository.dart";
 import "repositories/added_mcp_connection_repository.dart";
 import "repositories/added_mcp_server_repository.dart";
 import "repositories/agent_approval_repository.dart";
+import "repositories/agent_outage_repository.dart";
 import "repositories/agent_page_repository.dart";
 import "repositories/agent_repository.dart";
 import "repositories/agent_worktree_repository.dart";
@@ -335,6 +337,8 @@ import "server/services/left_behind_process_service.dart";
 import "services/added_mcp_server_service.dart";
 import "services/added_mcp_setup_service.dart";
 import "services/added_tool_service.dart";
+import "services/agent_outage_service.dart";
+import "services/agent_outage_text_builder.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
@@ -1576,6 +1580,17 @@ class Orchestrator({
       messageHolds: sesoriMessageHolds,
       clock: clock,
     );
+    final agentOutageService = AgentOutageService(
+      agents: _sesoriAgents,
+      outages: AgentOutageRepository(dao: sesoriToolRecordDao, clock: clock),
+      sessions: sessionRepository,
+      views: sessionViews,
+      accounts: harnessAccountService,
+      plugins: _pluginLifecycleService,
+      notices: sessionNoticeService,
+      push: pushDispatcher,
+      texts: const AgentOutageTextBuilder(),
+    );
     final toolGroups = <SesoriToolGroup>[
       ScheduledTaskToolGroup(agent: scheduledTaskAgentService, formatter: const ScheduledTaskToolResultFormatter()),
       PageToolGroup(pages: agentPageService),
@@ -1590,8 +1605,9 @@ class Orchestrator({
         agents: sesoriAgentService,
         outsideSessions: outsideSessionService,
         worktrees: agentWorktreeService,
+        outages: agentOutageService,
       ),
-      MessageToolGroup(messages: sesoriMessageService),
+      MessageToolGroup(messages: sesoriMessageService, outages: agentOutageService),
       WorkToolGroup(work: workListService),
       InboxToolGroup(
         inbox: inboxService,
@@ -1907,6 +1923,11 @@ class Orchestrator({
           notices: sessionNoticeService,
         ),
       ),
+      agentOutageListener: AgentOutageListener(
+        events: sessionEventDispatcher.events,
+        stoppedSessions: sessionAbortService.abortStartedSessions,
+        service: agentOutageService,
+      ),
       sesoriDeliveryListener: SesoriDeliveryListener(
         readyPluginIds: _pluginLifecycleService.readyPluginIds,
         agents: sesoriAgentService,
@@ -1914,6 +1935,7 @@ class Orchestrator({
         work: workListService,
         inbox: inboxService,
         legacyTasks: legacyTaskAdoptionService,
+        outages: agentOutageService,
       ),
       sesoriAgentService: sesoriAgentService,
       workListService: workListService,
@@ -2109,6 +2131,7 @@ class OrchestratorSession._({
   required final WaitingPromptService _waitingPromptService,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final UnreachableAgentListener _unreachableAgentListener,
+  required final AgentOutageListener _agentOutageListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
   required final WorkListService _workListService,
@@ -2391,6 +2414,7 @@ class OrchestratorSession._({
     _runningTurnListener.start();
     // Before anything sends a notice.
     _unreachableAgentListener.start();
+    _agentOutageListener.start();
     _sessionBindingCommitListener.start();
     _harnessAccountsListener.start();
     _pluginEventListener.start();
@@ -2733,6 +2757,7 @@ class OrchestratorSession._({
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
       attempt(_unreachableAgentListener.dispose),
+      attempt(_agentOutageListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),
     ]);

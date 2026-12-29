@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../services/agent_outage_service.dart";
 import "../services/inbox_service.dart";
 import "../services/legacy_task_adoption_service.dart";
 import "../services/sesori_agent_service.dart";
@@ -23,6 +24,7 @@ class SesoriDeliveryListener({
   required final WorkListService _work,
   required final InboxService _inbox,
   required final LegacyTaskAdoptionService _legacyTasks,
+  required final AgentOutageService _outages,
 }) {
   StreamSubscription<List<String>>? _subscription;
 
@@ -53,6 +55,7 @@ class SesoriDeliveryListener({
     unawaited(_work.resumePending(agentId: null));
     unawaited(_inbox.resumePending());
     unawaited(_legacyTasks.resumePending());
+    unawaited(_outages.resumePending());
   }
 
   Future<void> dispose() async {

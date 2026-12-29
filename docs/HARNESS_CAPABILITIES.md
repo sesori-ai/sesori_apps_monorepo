@@ -420,7 +420,7 @@ the harness cannot support this feature; do not mark it 🚫 without verificatio
 |---|---|---|
 | Claude Code | Tagged session- or weekly-limit error with IANA zone | ✅ Conditional; root terminal error only. |
 | Pi | Recognized `openai-codex` error text | ✅ Conditional; final RPC settlement verified on 0.85.1 / 0.84.1. |
-| Codex | Local and documented reset timestamps | Not implemented; failed-turn bucket binding unverified. |
+| Codex | `usageLimitExceeded` on the failed turn; local and documented reset timestamps | Used-up allowance reported with an unknown reset, so nothing is scheduled; failed-turn bucket binding unverified. |
 | OpenCode | Raw error data reaches mapper | Not implemented; reset payload/provider attribution unverified. |
 | GitHub Copilot | ACP payload needs inspection | Not implemented; reset reporting unverified. |
 | Cursor | ACP payload needs inspection | Not implemented; reset reporting unverified. |

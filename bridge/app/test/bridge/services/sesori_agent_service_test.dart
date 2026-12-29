@@ -109,6 +109,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/added_mcp_test_support.dart";
+import "../../helpers/agent_outage_test_support.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
@@ -441,7 +442,12 @@ void main() {
       messageHolds: messageHolds,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
-    tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
+    tools = AgentToolGroup(
+      agents: service,
+      outsideSessions: outsideSessions,
+      worktrees: _UnusedAgentWorktreeService(),
+      outages: const NoAgentOutages(),
+    );
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
       final profile = await profiles.createProfile(
@@ -542,13 +548,13 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      "- SEO (id: ${agent.id})\n  label: site\n  harness: fake\n  running",
+      "- SEO (id: ${agent.id})\n  label: site\n  harness: fake\n  running\n  account: the computer's own login",
     );
   });
 
   test("list_agents names the messages to an agent that have waited longer than a minute", () async {
     final agent = await createAgent(name: "SEO");
-    final line = "- SEO (id: ${agent.id})\n  harness: fake\n  running";
+    final line = "- SEO (id: ${agent.id})\n  harness: fake\n  running\n  account: the computer's own login";
     Future<void> storeUnsent({required SesoriMessageDirection direction, required DateTime at}) =>
         SesoriMessageRepository(
           dao: SesoriToolRecordDao(database: db),

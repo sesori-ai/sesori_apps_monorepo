@@ -287,6 +287,16 @@ class CodexEventMapper({
             timestampSeconds: turn?["completedAt"],
           ),
           ...failureEvents,
+          if (turnId != null && _isUsageLimitError(error: _asMap(value: turn?["error"])))
+            BridgeSseSessionQuotaBlocked(
+              sessionID: threadId,
+              // Codex names the reset only in the message, and its account limits do not say which one the turn hit.
+              interruption: PluginQuotaInterruption(
+                errorMessageId: turnId,
+                observedAt: _clock.now().toUtc(),
+                reset: const PluginQuotaResetUnknown(),
+              ),
+            ),
           BridgeSseSessionIdle(sessionID: threadId),
         ];
 
@@ -375,6 +385,21 @@ class CodexEventMapper({
     //     ApprovalRegistry as permission/question events.
     //   - other account/*, fs/changed, configWarning, realtime/* … — no analog.
     return const [];
+  }
+
+  /// Whether a failed turn's [error] says that the account's allowance is
+  /// used up. Every other kind, a spend limit included, is a plain failure.
+  static bool _isUsageLimitError({required Map<String, dynamic>? error}) {
+    final raw = switch (error?["codexErrorInfo"]) {
+      null => null,
+      final String kind => kind,
+      final Map<dynamic, dynamic> info when info.length == 1 => "${info.keys.single}",
+      final other => "${other.runtimeType}",
+    };
+    if (raw == null) return false;
+    final kind = CodexErrorKind.values.asNameMap()[raw] ?? CodexErrorKind.unknown;
+    if (kind == CodexErrorKind.unknown) Log.e("[codex] turn/completed has an unknown error kind: $raw");
+    return kind == CodexErrorKind.usageLimitExceeded;
   }
 
   PluginMessage? _turnErrorMessage({

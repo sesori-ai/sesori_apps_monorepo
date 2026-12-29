@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:sesori_bridge/src/listeners/sesori_delivery_listener.dart";
+import "package:sesori_bridge/src/services/agent_outage_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -9,7 +10,7 @@ import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:test/test.dart";
 
 void main() {
-  const everyStore = ["opening notices", "messages", "work", "inbox", "adopted duties"];
+  const everyStore = ["opening notices", "messages", "work", "inbox", "adopted duties", "outages"];
 
   test("resumes every store at startup, then only when a harness becomes ready", () async {
     final ready = StreamController<List<String>>();
@@ -22,6 +23,7 @@ void main() {
       work: _Work(calls: calls),
       inbox: _Inbox(calls: calls),
       legacyTasks: _LegacyTasks(calls: calls),
+      outages: _Outages(calls: calls),
     )..start();
 
     Future<List<String>> callsAfter(List<String> pluginIds) async {
@@ -42,6 +44,14 @@ void main() {
     await listener.dispose();
     expect(await callsAfter(["codex", "claude", "pi"]), isEmpty);
   });
+}
+
+class _Outages({required final List<String> calls}) implements AgentOutageService {
+  @override
+  Future<void> resumePending() async => calls.add("outages");
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Agents({required final List<String> calls}) implements SesoriAgentService {

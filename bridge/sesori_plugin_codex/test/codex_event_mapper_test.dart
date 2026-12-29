@@ -1952,16 +1952,46 @@ void main() {
         ),
       );
 
-      expect(events, hasLength(3));
+      expect(events, hasLength(4));
       final event = events[1] as BridgeSseMessageUpdated;
       final message = event.info as PluginMessageError;
       expect(message.id, "u-quota");
+      final quota = events[2] as BridgeSseSessionQuotaBlocked;
+      expect((quota.sessionID, quota.interruption.errorMessageId), ("t-quota", "u-quota"));
+      expect(quota.interruption.reset, isA<PluginQuotaResetUnknown>());
       expect(message.sessionID, "t-quota");
       expect(message.errorName, "CodexError");
       expect(message.errorMessage, "You've hit your usage limit.");
       expect(message.time, const PluginMessageTime(created: 1700000010000, completed: 1700000010000));
       expect(parseAsSesori(event), isA<shared.SesoriMessageUpdated>());
     });
+
+    for (final Object? kind in [
+      null,
+      "rateLimitExceeded",
+      "organizationSpendLimitExceeded",
+      "aKindOfALaterCodex",
+      {
+        "responseTooManyFailedAttempts": {"httpStatusCode": 429},
+      },
+    ]) {
+      test("a failed turn/completed of kind $kind is no used-up allowance", () {
+        final events = mapper.mapParsed(
+          notification: CodexServerNotification(
+            method: "turn/completed",
+            params: {
+              "threadId": "t-1",
+              "turn": {
+                "id": "u-1",
+                "status": "failed",
+                "error": {"message": "boom", "codexErrorInfo": kind},
+              },
+            },
+          ),
+        );
+        expect(events.whereType<BridgeSseSessionQuotaBlocked>(), isEmpty);
+      });
+    }
 
     test("a failed turn/completed with no error message gets one row with the fallback text", () {
       final events = mapper.mapParsed(

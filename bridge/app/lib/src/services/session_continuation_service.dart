@@ -80,6 +80,8 @@ class const SessionContinuationService({
     },
   );
 
+  /// Records nothing for a harness that cannot continue, so its session shows
+  /// no continuation.
   Future<void> observeQuota({
     required String sessionId,
     required String pluginId,
@@ -91,6 +93,7 @@ class const SessionContinuationService({
     sessionId: sessionId,
     operation: SessionOperation.observeQuotaInterruption,
     body: () async {
+      if (_sessions.quotaReportingAvailability(pluginId: pluginId) == AutoContinuationAvailability.unavailable) return;
       final changed = await _continuations.recordObservationForCurrentGenerationAlreadyReserved(
         sessionId: sessionId,
         pluginId: pluginId,
