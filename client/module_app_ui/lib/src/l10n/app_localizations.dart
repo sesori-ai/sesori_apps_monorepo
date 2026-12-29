@@ -11233,7 +11233,7 @@ abstract class AppLocalizations {
   /// Error under the sign-in choice of a new MCP server that was tried without a key.
   ///
   /// In en, this message translates to:
-  /// **'{server} asks for a key. Choose “With a key” and enter it.'**
+  /// **'{server} wants you to sign in, which isn\'t possible in Sesori yet. If it also gives out keys, choose “With a key” and enter one.'**
   String settingsMcpServersKeyNeeded(String server);
 
   /// Error under the address of a new MCP server that was tried without a key.

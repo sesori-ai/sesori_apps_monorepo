@@ -46,6 +46,8 @@ are separate: see [MCP management](mcp-management.md).
 - The add sheet takes an address, a name and a key, or "No sign-in". The key is hidden, never logged or kept as a draft,
   and is not in analytics.
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
+  A server that wants a sign-in gets one sentence, because the bridge can't tell a key from a browser sign-in: signing
+  in isn't possible in Sesori yet, and a key works if the server gives one out.
 - While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
   the try; Cancel keeps the fields.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
