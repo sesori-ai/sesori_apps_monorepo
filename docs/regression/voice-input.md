@@ -38,7 +38,8 @@ the server. Desktop always uses the server.
   outcomes for permission, recording, auth, terminal server rejection, retryable server failure, empty transcript,
   local network failure, missing saved recording, and cancellation.
 - A local transport failure or server response with authoritative `retryable: true` retains the exact completed async
-  artifact and exposes persistent Retry and Discard actions in the composer. Retry reuses its path and MIME type
+  artifact and exposes persistent Retry and Discard actions in the composer; at large
+  text or on a narrow phone they sit under "Recording saved", with nothing cut off. Retry reuses its path and MIME type
   without starting the recorder again; repeated retryable failures keep the same artifact.
 - A server response with `retryable: false`, omitted/malformed retryability, authentication failure, empty transcript,
   missing artifact, success, explicit discard, a valid submission of other composer content, initial cancellation, or
