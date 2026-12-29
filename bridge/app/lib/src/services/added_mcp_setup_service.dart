@@ -237,6 +237,7 @@ class AddedMcpSetupService({
           when isSameAddedMcpServerName(name: serverName, other: setup.serverName)) {
         await _inbox.withdrawApproval(todoId: open.id, reason: AddedMcpSetupTextBuilder.replacedReason);
         _servers.cancelAdd(attemptId: open.id);
+        _failedTries.remove(open.id);
       }
     }
     final todo = await _inbox.fileApproval(
@@ -359,6 +360,7 @@ class AddedMcpSetupService({
   /// Withdraws [todo], which can't be carried out as shown any more, and tells
   /// Sesori why, unless another answer closed it first.
   Future<TodoSettleResult> _close({required Todo todo, required AddedMcpSetupOutdated outdated}) async {
+    _failedTries.remove(todo.id);
     final closed = await _inbox.withdrawApproval(
       todoId: todo.id,
       reason: AddedMcpSetupTextBuilder.outdatedReason,
