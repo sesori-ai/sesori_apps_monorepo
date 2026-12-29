@@ -16,6 +16,7 @@ void main() {
         operations.add("push:$route");
       },
       dismissPopups: () => operations.add("dismiss"),
+      closeAllOverFirst: () => operations.add("close"),
       routerReady: ready.future,
       home: const AppRoute.sesori(),
     );
@@ -46,6 +47,7 @@ void main() {
       goRoute: operations.add,
       pushRoute: recordRoute,
       dismissPopups: () => operations.add("dismiss"),
+      closeAllOverFirst: () => operations.add("close"),
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
     );
@@ -62,6 +64,7 @@ void main() {
       goRoute: operations.add,
       pushRoute: (_) async {},
       dismissPopups: () => throw StateError("popup failure"),
+      closeAllOverFirst: () => operations.add("close"),
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
     );

@@ -1962,6 +1962,23 @@ void main() {
     expect(find.descendant(of: panel, matching: find.byType(SesoriInboxView)), findsNothing);
   });
 
+  testWidgets("a profile switch takes the Agents tab back to its list", (tester) async {
+    final inboxStates = StreamController<InboxState>();
+    addTearDown(inboxStates.close);
+    whenListen(inbox, inboxStates.stream, initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agents-sesori-work")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriWorkView), findsOneWidget);
+
+    inboxStates.add(const InboxState.loading());
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriWorkView, skipOffstage: false), findsNothing);
+    expect(find.byType(SesoriAgentsPage).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("a profile switch takes the Inbox tab back to its list", (tester) async {
     final inboxStates = StreamController<InboxState>();
     addTearDown(inboxStates.close);

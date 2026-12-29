@@ -5,16 +5,16 @@ import "../platform/route_dispatcher.dart";
 import "../services/selected_computer_service.dart";
 
 /// The single entry point for switching computers. A switch always lands on
-/// the shell's home on the new computer: the stack is replaced before the
-/// connection retargets, so no deeper screen ever has its computer change
-/// underneath it.
+/// the shell's home on the new computer: whatever is open over it closes and
+/// the stack is replaced before the connection retargets, so no deeper screen
+/// ever has its computer change underneath it.
 @lazySingleton
 class ComputerSwitchDispatcher({
   required final SelectedComputerService _selectedComputerService,
   required final RouteDispatcher _routeDispatcher,
 }) {
   Future<void> switchTo({required String bridgeId, required ComputerSwitchSource source}) async {
-    _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
+    _routeDispatcher.returnHome();
     await _selectedComputerService.select(bridgeId: bridgeId, source: source);
   }
 }

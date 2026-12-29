@@ -18,6 +18,9 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   void dismissPopups() => _calls.add("dismiss");
 
   @override
+  void returnHome() => _calls.add("home");
+
+  @override
   void replaceStack({required RouteStack stack}) => _calls.addAll(stack.paths);
 }
 
@@ -140,7 +143,7 @@ void main() {
         answer(request: 1, bridges: [a]);
         await pumpEventQueue();
 
-        expect(moves, ["dismiss", "/shell-home", "to a"]);
+        expect(moves, ["home", "to a"]);
         expect(removalsAnnounced(), hasLength(1));
       });
     });
@@ -158,7 +161,7 @@ void main() {
     answer(request: 1, bridges: [a]);
     await pumpEventQueue();
 
-    expect(moves, ["dismiss", "/shell-home", "to a"]);
+    expect(moves, ["home", "to a"]);
     expect(removalsAnnounced(), ["Laptop"]);
   });
 }
