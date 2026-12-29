@@ -1193,12 +1193,18 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     required List<QueuedSessionSubmission> queuedMessages,
   }) => awaitingBridgeSubmissions.isNotEmpty || launchFollowUps.isNotEmpty || queuedMessages.isNotEmpty;
 
-  /// A status centred below the bar that scrolls once it outgrows its room.
+  /// A status centred between the bar and the bottom safe area that scrolls
+  /// once it outgrows its room.
   static Widget _scrollingStatus({required Widget child}) => Center(
     child: PregoTopBarInsetBuilder(
       builder: (context, topInset, child) => Padding(
         padding: EdgeInsetsDirectional.only(top: topInset),
-        child: SingleChildScrollView(child: child),
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: SingleChildScrollView(child: child),
+        ),
       ),
       child: child,
     ),
@@ -1229,7 +1235,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Expanded(child: status),
+        // The messages below already keep clear of the bottom.
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeBottom: true, child: status),
+        ),
         Flexible(
           child: SessionLaunchSubmissionView(
             submission: null,
@@ -1635,12 +1644,17 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!loaded.isArchived)
-          ComposerOrNotice(
-            notice: loaded.interaction.canInteract
-                ? null
-                : _buildHarnessNotice(interaction: loaded.interaction, historyUnavailable: false),
-            composer: const SizedBox.shrink(),
-            alignment: Alignment.bottomCenter,
+          // The pills below already keep clear of the bottom.
+          MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: ComposerOrNotice(
+              notice: loaded.interaction.canInteract
+                  ? null
+                  : _buildHarnessNotice(interaction: loaded.interaction, historyUnavailable: false),
+              composer: const SizedBox.shrink(),
+              alignment: Alignment.bottomCenter,
+            ),
           ),
         ReadOnlyAgentModelPills(
           agents: loaded.modeChoices,

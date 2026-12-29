@@ -88,6 +88,7 @@ Widget _buildApp({
   SessionDetailPageChrome? pageChrome,
   SideChatOpener? openSideChat,
   bool inSesoriChat = false,
+  bool underTabBar = false,
 }) {
   final router = GoRouter(
     initialLocation: startAtPreviousScreen ? "/previous" : "/",
@@ -130,21 +131,25 @@ Widget _buildApp({
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             child: _maybeInSesoriChat(
               inSesoriChat: inSesoriChat,
-              child: SessionDetailBody(
-                projectId: "project-1",
-                sessionId: "session-1",
-                sessionTitle: "Session",
-                readOnly: readOnly,
-                banner: null,
-                onBack: context.pop,
-                pageChrome: pageChrome,
-                menuEntriesBuilder: menuEntriesBuilder,
-                bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
-                    MobileSessionDetailComposerControls(
-                      projectId: projectId,
-                      sessionId: sessionId,
-                      source: source,
-                    ),
+              child: _maybeUnderTabBar(
+                underTabBar: underTabBar,
+                child: SessionDetailBody(
+                  projectId: "project-1",
+                  sessionId: "session-1",
+                  sessionTitle: "Session",
+                  readOnly: readOnly,
+                  banner: null,
+                  onBack: context.pop,
+                  pageChrome: pageChrome,
+                  menuEntriesBuilder: menuEntriesBuilder,
+                  bottomControlsBuilder:
+                      ({required context, required projectId, required sessionId, required source}) =>
+                          MobileSessionDetailComposerControls(
+                            projectId: projectId,
+                            sessionId: sessionId,
+                            source: source,
+                          ),
+                ),
               ),
             ),
           ),
@@ -241,6 +246,40 @@ Widget _maybeInSesoriChat({required bool inSesoriChat, required Widget child}) =
         createPendingPageCubit: ({required pageId}) => throw UnimplementedError("Question pages are not under test"),
         composerTakesKeyboard: false,
         child: child,
+      );
+
+/// The page running under Sesori's floating tab bar, which the home gives it as
+/// its bottom safe area.
+Widget _maybeUnderTabBar({required bool underTabBar, required Widget child}) => !underTabBar
+    ? child
+    : Builder(
+        builder: (context) {
+          final media = MediaQuery.of(context);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: MediaQuery(
+                  data: media.copyWith(
+                    padding: media.padding.copyWith(bottom: SesoriTabBar.extentOf(media: media)),
+                  ),
+                  child: child,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SesoriTabBar(
+                  strip: null,
+                  selected: SesoriTab.chat,
+                  counts: null,
+                  showsPullRequests: true,
+                  onSelect: (_) {},
+                ),
+              ),
+            ],
+          );
+        },
       );
 
 /// Tabler's `shield-exclamation`, the YOLO glyph (see `YoloChip.icon`).
@@ -3298,6 +3337,118 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group("under Sesori's floating tab bar", () {
+    final settings = find.byKey(const Key("session_harness_settings"));
+    final checkSetup = find.byKey(const Key("session_harness_recheck"));
+
+    void usePhone({required WidgetTester tester, required Size size, required double textScale}) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    Future<void> expectActionsClearOfBar({required WidgetTester tester}) async {
+      // The glass pill itself, without the margin around it.
+      final barTop = tester.getRect(find.byType(SesoriTabBar)).bottom - 82;
+      for (final action in [settings, checkSetup]) {
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(action).bottom, lessThanOrEqualTo(barTop));
+        expect(action.hitTestable(), findsOneWidget);
+      }
+    }
+
+    // The smallest phone, and iOS's largest accessibility text size.
+    for (final (:size, :textScale) in [
+      (size: const Size(393, 852), textScale: 1.0),
+      (size: const Size(320, 568), textScale: 1.0),
+      (size: const Size(320, 568), textScale: 3.1),
+    ]) {
+      for (final hasHistory in [true, false]) {
+        testWidgets("the sign-in card's buttons stay above the bar ($size, text x$textScale, history: $hasHistory)", (
+          tester,
+        ) async {
+          usePhone(tester: tester, size: size, textScale: textScale);
+          const interaction = SessionInteractionState.blocked(
+            reason: SessionInteractionBlockedReason.authenticationRequired,
+            displayName: "Claude Code",
+            actionHint: "Log in from Sesori, or run `claude auth login` on this machine.",
+            refreshError: null,
+          );
+          when(() => cubit.state).thenReturn(
+            hasHistory
+                ? _loadedState(
+                    pendingQuestions: const [],
+                    pendingPermissions: const [],
+                    messages: [testMessageWithParts()],
+                  ).copyWith(interaction: interaction)
+                : SessionDetailState.harnessUnavailable(session: testSession(), interaction: interaction),
+          );
+          var settingsOpened = 0;
+          await tester.pumpWidget(
+            _buildApp(cubit: cubit, underTabBar: true, onOpenHarnessSettings: () => settingsOpened++),
+          );
+          await tester.pumpAndSettle();
+
+          await expectActionsClearOfBar(tester: tester);
+          await tester.tap(checkSetup);
+          verify(cubit.checkHarnessSetup).called(1);
+          await tester.ensureVisible(settings);
+          await tester.pumpAndSettle();
+          await tester.tap(settings);
+          expect(settingsOpened, 1);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets("every blocked reason's card ends above the bar, with the last message above it", (tester) async {
+      usePhone(tester: tester, size: const Size(320, 568), textScale: 1);
+      for (final reason in SessionInteractionBlockedReason.values) {
+        when(() => cubit.state).thenReturn(
+          _loadedState(
+            pendingQuestions: const [],
+            pendingPermissions: const [],
+            messages: [testMessageWithParts()],
+          ).copyWith(
+            interaction: SessionInteractionState.blocked(
+              reason: reason,
+              displayName: "Harness",
+              actionHint: null,
+              refreshError: null,
+            ),
+          ),
+        );
+        await tester.pumpWidget(_buildApp(cubit: cubit, underTabBar: true));
+        await tester.pumpAndSettle();
+
+        final card = tester.getRect(
+          find.descendant(of: find.byType(SessionHarnessUnavailableNotice), matching: find.byType(GlassContainer)),
+        );
+        expect(card.bottom, lessThanOrEqualTo(568 - 82), reason: "$reason");
+        expect(tester.getRect(find.text("Hello, world!")).bottom, lessThanOrEqualTo(card.top), reason: "$reason");
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets("a failed load's Retry stays above the bar at the largest text", (tester) async {
+      usePhone(tester: tester, size: const Size(320, 568), textScale: 3.1);
+      when(() => cubit.state).thenReturn(const SessionDetailState.failed(reason: RemoteFailureReason.unknown));
+      when(cubit.reload).thenAnswer((_) async {});
+      await tester.pumpWidget(_buildApp(cubit: cubit, underTabBar: true));
+      await tester.pumpAndSettle();
+
+      final retry = find.text("Retry");
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(retry).bottom, lessThanOrEqualTo(568 - 82));
+      await tester.tap(retry);
+      verify(cubit.reload).called(1);
+    });
+  });
+
   testWidgets("content restoration failure explains route recovery without actions", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       interaction: const SessionInteractionState.blocked(
@@ -3706,6 +3857,29 @@ void main() {
       expect(pill("Claude 3.5 Sonnet"), findsOneWidget);
       final notice = tester.getRect(find.text("Sign in to Claude Code to continue."));
       expect(notice.bottom, lessThanOrEqualTo(tester.getRect(pills).top));
+    });
+
+    testWidgets("only the pills below the harness notice keep clear of the device inset", (tester) async {
+      tester.view.padding = FakeViewPadding(bottom: 34 * tester.view.devicePixelRatio);
+      addTearDown(tester.view.reset);
+      when(() => cubit.state).thenReturn(
+        _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
+          interaction: authRequired,
+          promptDefaults: const SessionPromptDefaults(
+            agent: "coder",
+            model: AgentModel(providerID: "anthropic", modelID: "claude-3-5-sonnet", variant: null),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(_buildApp(cubit: cubit, readOnly: true));
+      await tester.pumpAndSettle();
+
+      final card = find.descendant(
+        of: find.byType(SessionHarnessUnavailableNotice),
+        matching: find.byType(GlassContainer),
+      );
+      expect(tester.getRect(pills).top - tester.getRect(card).bottom, 16);
     });
   });
 
