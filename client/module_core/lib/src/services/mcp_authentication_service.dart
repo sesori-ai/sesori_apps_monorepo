@@ -133,7 +133,9 @@ class McpAuthenticationService({
     _epoch++;
     _bridgeId = null;
     _request(request: const McpAuthenticationRequestIdle());
-    if (_phase is _HandedOver) _browserState(browser: const McpAuthenticationBrowserReturned(computerAway: true));
+    if (_phase is _ReturnHeld || _phase is _HandedOver) {
+      _browserState(browser: const McpAuthenticationBrowserReturned(computerAway: true));
+    }
   }
 
   void _reset({required bool keepsLatePage}) {

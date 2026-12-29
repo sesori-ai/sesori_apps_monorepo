@@ -517,6 +517,28 @@ void main() {
       });
     }
 
+    test("another drop before the reconnect's first read answered shows the computer away again", () async {
+      statuses.add(_connected);
+      management.add(_management(bridgeId: "bridge-a"));
+      await _pump();
+      returnToApp();
+      await _pump();
+      statuses.add(const ConnectionLost(config: _config));
+      await _pump();
+      expect(
+        service.currentState.browser,
+        isA<McpAuthenticationBrowserReturned>().having((state) => state.computerAway, "computerAway", isTrue),
+      );
+      verifyNever(
+        () => repository.continueAuthentication(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
+      );
+      await reconnect(bridgeId: "bridge-a", state: _challenge);
+      expect(sent(), hasLength(1));
+    });
+
     test("another computer never gets the return", () async {
       returnToApp();
       await opening;
