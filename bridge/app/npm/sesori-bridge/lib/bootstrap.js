@@ -153,25 +153,26 @@ function printInstallSummary(options) {
       newTerminals: null,
       command: commands.pathCommand,
     });
-  } else if (process.platform === "win32") {
+  } else if (process.platform === "win32" && options.pathSaved) {
     ui.completion({
       version: options.version,
       location: options.installRoot,
       newTerminals: "required",
       command: commands.pathCommand,
     });
-  } else if (symlinkReady) {
+  } else if (process.platform !== "win32" && symlinkReady) {
     // The PATH change only reaches new terminal windows, so print the path that
-    // works in this one.
+    // works in this one. Without that change they need the path too.
     ui.completion({
       version: options.version,
       location: options.installRoot,
-      newTerminals: "shorter",
+      newTerminals: options.pathSaved ? "shorter" : null,
       command: "~/.local/bin/sesori-bridge",
     });
   } else {
-    // The managed symlink is missing/blocked: instruct the user to run the
-    // managed binary directly rather than the bare command.
+    // The managed symlink is missing/blocked, or Windows kept the old PATH:
+    // instruct the user to run the managed binary directly rather than the bare
+    // command.
     ui.completion({
       version: options.version,
       location: options.installRoot,
@@ -284,11 +285,8 @@ async function bootstrapManagedRuntime(pkgName, parsedOptions) {
       ui.ok("Installed to " + installRoot);
 
       ui.step(4, "Linking command");
-      runtimeInstall.createManagedSymlink(installRoot);
-      if (process.platform === "win32") {
-        ui.ok("Linked sesori-bridge");
-      } else {
-        ui.ok("Linked ~/.local/bin/sesori-bridge");
+      if (runtimeInstall.createManagedSymlink(installRoot)) {
+        ui.ok(process.platform === "win32" ? "Linked sesori-bridge" : "Linked ~/.local/bin/sesori-bridge");
       }
       var installedVersion = runtimeInstall.readManagedVersion(installRoot) || preferredVersion;
       return { binaryPath: runtimeInstall.managedBinaryPath(installRoot), installRoot: installRoot, version: installedVersion, installed: true };
@@ -303,18 +301,16 @@ async function bootstrapManagedRuntime(pkgName, parsedOptions) {
 async function runMain(options) {
   var parsed = (options && options.parsed) || { force: false };
   var bootstrapResult = await bootstrapManagedRuntime(options && options.pkgName, parsed);
-  var launcherResult = null;
-  var pathStatus = "already configured";
+  var pathSaved = true;
   try {
-    launcherResult = launcher.ensureManagedCommandPath({
+    launcher.ensureManagedCommandPath({
       binDir: managedBinDir(bootstrapResult.installRoot),
       homeDir: process.env.HOME,
       platform: process.platform,
       shellPath: process.env.SHELL || "",
     });
-    pathStatus = launcherResult && launcherResult.message ? launcherResult.message : "already configured";
   } catch (error) {
-    pathStatus = "manual action required";
+    pathSaved = false;
     ui.error("Failed to persist the managed command path.");
     ui.hint(errorMessage(error));
     ui.hint("The managed runtime is installed, but you may need to add it to PATH manually.");
@@ -331,7 +327,7 @@ async function runMain(options) {
     installRoot: bootstrapResult.installRoot,
     binaryPath: bootstrapResult.binaryPath,
     version: bootstrapResult.version,
-    pathStatus: pathStatus,
+    pathSaved: pathSaved,
   });
 }
 

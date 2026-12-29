@@ -588,28 +588,58 @@ cat "\$HOME/.zprofile"
       await _createExecutable(
         binDir: binDir,
         name: 'sesori-bridge',
-        body: '#!/bin/sh\necho started\n',
+        body: '#!/bin/sh\necho "started with \$# arguments"\n',
       );
 
-      Future<String> completion({required String path, required String then}) async {
+      // Runs the line the box prints under its note, in the same shell.
+      Future<String> completion({required String path}) async {
         final result = await _runBashSnippet(
-          script: 'source ${jsonEncode(libraryPath)}; init_style; print_completion 2.0.0; $then',
+          script:
+              '''
+source ${jsonEncode(libraryPath)}
+init_style
+box="\$(print_completion 2.0.0)"
+echo "\$box"
+eval "\$(echo "\$box" | grep -A1 'Start the bridge' | tail -n 1 | tr -d '|')"
+''',
           environment: {'PATH': path, 'HOME': tempDir.path, 'NO_COLOR': '1'},
         );
         expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
         return result.stdout as String;
       }
 
-      final notOnPath = await completion(path: '/usr/bin:/bin', then: '~/.local/bin/sesori-bridge');
-      expect(notOnPath, contains('~/.local/bin/sesori-bridge   # Start the bridge'));
+      final notOnPath = await completion(path: '/usr/bin:/bin');
+      // Nothing after the command: an interactive zsh would pass it on.
+      expect(notOnPath, matches(RegExp(r'\| ~/\.local/bin/sesori-bridge +\|')));
       expect(notOnPath, contains('In new terminal windows, sesori-bridge is enough.'));
-      expect(notOnPath, contains('started'));
+      expect(notOnPath, contains('started with 0 arguments'));
 
-      final onPath = await completion(path: '${binDir.path}:/usr/bin:/bin', then: 'sesori-bridge');
+      final onPath = await completion(path: '${binDir.path}:/usr/bin:/bin');
+      expect(onPath, matches(RegExp(r'\| sesori-bridge +\|')));
       expect(onPath, isNot(contains('~/.local/bin/sesori-bridge')));
       expect(onPath, isNot(contains('new terminal')));
-      expect(onPath, contains('started'));
+      expect(onPath, contains('started with 0 arguments'));
     });
+
+    for (final (shell, settingsFile) in [('zsh', '.zshrc'), ('fish', '.config/fish/config.fish')]) {
+      test('does not promise the short command when $shell settings cannot be written', () async {
+        final libraryPath = await _createInstallShLibrary();
+        final tempDir = await Directory.systemTemp.createTemp('install-sh-unwritable-');
+        addTearDown(() => tempDir.delete(recursive: true));
+        // A folder in the file's place can't be written by any user, root included.
+        await Directory(p.join(tempDir.path, settingsFile)).create(recursive: true);
+
+        final result = await _runBashSnippet(
+          script: 'source ${jsonEncode(libraryPath)}; init_style; add_to_path x; print_completion 2.0.0',
+          environment: {'PATH': '/usr/bin:/bin', 'HOME': tempDir.path, 'SHELL': '/bin/$shell'},
+        );
+
+        expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+        expect(result.stderr, contains("${p.join(tempDir.path, settingsFile)} can't be written."));
+        expect(result.stdout, contains('~/.local/bin/sesori-bridge'));
+        expect(result.stdout, isNot(contains('In new terminal windows')));
+      });
+    }
 
     test('writes managed runtime manifest with the resolved version', () {
       final script = File(_installShPath()).readAsStringSync();
@@ -914,11 +944,10 @@ Write-Output \$ReleasesApiUrl
       expect(script, contains(r'Sesori Bridge v$resolvedVersionLabel installed'));
       expect(script, contains("Write-PanelRow 'Next steps'"));
       expect(script, contains("Write-PanelEmphasisRow 'In a ' 'new terminal' ' window, run:'"));
-      // The runnable command is kept intact: boxed when it fits, otherwise
-      // printed in full below the box (never ellipsized).
-      expect(script, contains(r"$nextCommand = 'sesori-bridge'"));
-      expect(script, contains(r'Write-PanelCommandRow $nextCommand $nextComment'));
-      expect(script, contains(r'if (-not $fitsInBox)'));
+      // The command has its line to itself, below its note.
+      expect(script, contains("Write-PanelRow 'Start the bridge'"));
+      expect(script, contains("Write-PanelRow 'sesori-bridge'"));
+      expect(script, isNot(contains('# Start the bridge')));
     });
 
     test('degrades gracefully: color/unicode detection and ASCII fallback', () {

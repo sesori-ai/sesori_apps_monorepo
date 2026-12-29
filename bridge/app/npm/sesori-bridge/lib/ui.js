@@ -290,38 +290,6 @@ Ui.prototype.panelRow = function(content, contentColor, border) {
   );
 };
 
-// A panel row highlighting a runnable command plus a muted inline comment. Width
-// is computed from the plain text so colored escapes don't skew alignment. If the
-// command alone exceeds the panel width the comment is dropped (and the command
-// truncated as a last resort) so the right border stays aligned.
-Ui.prototype.panelCommandRow = function(command, comment, border) {
-  var c = this._panelChars();
-  var gap = "   ";
-  var inner = PANEL_WIDTH - 2;
-  var ellipsis = this._useUnicode ? "\u2026" : "...";
-
-  // Drop the comment if command + gap + comment overflows.
-  if (command.length + gap.length + comment.length > inner) {
-    comment = "";
-  }
-  // Truncate the command itself if it still overflows on its own.
-  if (command.length > inner) {
-    command = command.slice(0, inner - ellipsis.length) + ellipsis;
-  }
-
-  var plain = comment ? command + gap + comment : command;
-  var pad = inner - plain.length;
-  if (pad < 0) {
-    pad = 0;
-  }
-  var painted = comment
-    ? this.paint(this._c.brand + this._c.bold, command) + gap + this.paint(this._c.dim, comment)
-    : this.paint(this._c.brand + this._c.bold, command);
-  this._write(
-    "  " + border + c.v + this._c.reset + " " + painted + repeat(" ", pad) + " " + border + c.v + this._c.reset
-  );
-};
-
 // A panel row with an emphasized middle segment: prefix + bold(emphasis) + suffix.
 Ui.prototype.panelEmphasisRow = function(prefix, emphasis, suffix, border) {
   var c = this._panelChars();
@@ -354,18 +322,17 @@ Ui.prototype.completion = function(options) {
   this._write("");
 
   var border = this._c.brand;
-  var comment = "# Start the bridge";
-  var gap = "   ";
-  var inner = PANEL_WIDTH - 2;
   // A runnable command must stay intact (copy/paste-able). If it fits a panel
   // row inside the box, keep the polished boxed layout; otherwise render the
   // full, un-truncated command on its own line BELOW the box so a long managed
-  // path or long forwarded args are never ellipsized.
-  var fitsInBox = command.length + gap.length + comment.length <= inner;
+  // path is never ellipsized. Nothing may follow it on its line: an interactive
+  // zsh passes a trailing "# note" on as arguments.
+  var fitsInBox = command.length <= PANEL_WIDTH - 2;
 
   this.panelTop(border);
   this.panelRow("Next steps", this._c.bold, border);
   this.panelRow("", "", border);
+  this.panelRow("Start the bridge", "", border);
   if (newTerminals === "required") {
     this.panelEmphasisRow("In a ", "new terminal", " window, run:", border);
     if (fitsInBox) {
@@ -373,7 +340,7 @@ Ui.prototype.completion = function(options) {
     }
   }
   if (fitsInBox) {
-    this.panelCommandRow(command, comment, border);
+    this.panelRow(command, this._c.brand + this._c.bold, border);
   }
   if (newTerminals === "shorter") {
     this.panelRow("", "", border);
