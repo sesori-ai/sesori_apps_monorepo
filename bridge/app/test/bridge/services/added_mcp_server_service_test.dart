@@ -324,6 +324,20 @@ void main() {
     expect(notices.sent.map((sent) => sent.sessionId), ["Ben"]);
   });
 
+  test("a stop comes too late for a server whose setup request is answered", () async {
+    final added = await service.add(
+      attemptId: "todo",
+      profileId: "work",
+      name: "Posts",
+      address: "${stub.address}",
+      signIn: const AddedMcpNewNoSignIn(),
+      access: const AddedMcpAllAgents(),
+      purpose: null,
+      claimRequest: () async => service.cancelAdd(attemptId: "todo"),
+    );
+    expect((await service.serversOf(profileId: "work")).single.id, added.id);
+  });
+
   test("a cancelled try stores nothing, whatever the server answers later", () async {
     final held = Completer<void>();
     stub.holdsList = held.future;

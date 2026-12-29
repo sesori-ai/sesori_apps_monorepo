@@ -56,6 +56,8 @@ class const AddedServerTextBuilder() {
     AddedMcpSetupInvalidPurpose() =>
       "purpose must be one line of up to ${AddedMcpSetupService.maxPurposeLength} characters.",
     AddedMcpSetupInvalidWhy() => "why must be one line of up to ${AddedMcpSetupService.maxWhyLength} characters.",
-    AddedMcpSetupSameAddress() => "The service has that address already.",
+    AddedMcpSetupSameAddress() =>
+      "The service has that address already. For a new key, the user has to remove the server in Settings and add it "
+          "again.",
   };
 }
