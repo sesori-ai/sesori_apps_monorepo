@@ -4423,6 +4423,7 @@ class _IdleLifecycleRepository({PluginRuntimeState initialState = const PluginRu
         leaseCount: 0,
         transition: PluginRuntimeTransition.none,
         generationResidency: PluginGenerationResidency.normal,
+        signInCheckDue: false,
       ),
     );
   }
@@ -4456,6 +4457,7 @@ class _IdleLifecycleRepository({PluginRuntimeState initialState = const PluginRu
       leaseCount: leaseCount,
       transition: transition,
       generationResidency: generationResidency,
+      signInCheckDue: false,
     );
   }
 }
@@ -4480,6 +4482,7 @@ class _ConflictingDisableLifecycleRepository() extends _IdleLifecycleRepository 
         leaseCount: 0,
         transition: PluginRuntimeTransition.none,
         generationResidency: PluginGenerationResidency.normal,
+        signInCheckDue: false,
       ),
       reasons: const [PluginRuntimeConflictReason.busy],
     );
@@ -4508,6 +4511,7 @@ class _CommitFailingDisableLifecycleRepository() extends _IdleLifecycleRepositor
         leaseCount: 0,
         transition: PluginRuntimeTransition.stopping,
         generationResidency: PluginGenerationResidency.normal,
+        signInCheckDue: false,
       ),
     );
   }
@@ -4552,6 +4556,7 @@ class _CommandLifecycleRepository({
     leaseCount: 0,
     transition: PluginRuntimeTransition.none,
     generationResidency: PluginGenerationResidency.normal,
+    signInCheckDue: false,
   );
   int inspectCalls = 0;
   int startCalls = 0;
@@ -4793,6 +4798,7 @@ class _CommandLifecycleRepository({
       leaseCount: 0,
       transition: transition,
       generationResidency: generationResidency,
+      signInCheckDue: false,
     );
   }
 
@@ -4809,6 +4815,7 @@ class _CommandLifecycleRepository({
     leaseCount: _current.leaseCount,
     transition: _current.transition,
     generationResidency: _current.generationResidency,
+    signInCheckDue: _current.signInCheckDue,
   );
 
   void _publish() => _snapshots.add(snapshot);

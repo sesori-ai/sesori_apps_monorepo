@@ -776,9 +776,14 @@ void main() {
 
   test("authentication loss invalidates an in-flight setup inspection", () async {
     final inspectionGate = Completer<PluginSetupStatus>();
+    var inspections = 0;
     final runtime = _runtime(
       factory: _FakeGenerationFactory(startGate: Future<void>.value()),
-      descriptor: _FakeDescriptor(inspect: () => inspectionGate.future),
+      descriptor: _FakeDescriptor(
+        inspect: () => ++inspections == 1
+            ? inspectionGate.future
+            : Future.value(const PluginSetupAuthenticationRequired(actionHint: null)),
+      ),
     );
     addTearDown(runtime.dispose);
     await runtime.startEager(pluginIds: const ["one"]);
@@ -798,6 +803,8 @@ void main() {
     );
     inspectionGate.complete(const PluginSetupReady());
     await inspection;
+    expect(runtime.snapshot.single.signInCheckDue, isTrue);
+    await runtime.recheckSignIn(pluginId: "one");
 
     expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
   });
@@ -819,7 +826,10 @@ void main() {
   });
 
   test("access refresh cannot restore start permission after authentication loss", () async {
-    final runtime = _runtime(factory: _FakeGenerationFactory(startGate: Future<void>.value()));
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+      descriptor: _signedOut,
+    );
     addTearDown(runtime.dispose);
     await runtime.startEager(pluginIds: const ["one"]);
 
@@ -835,6 +845,7 @@ void main() {
       ),
       throwsA(isA<PluginAuthenticationRequiredException>()),
     );
+    await runtime.recheckSignIn(pluginId: "one");
     runtime.applyAccess(
       entries: const [
         PluginRuntimeAccess(
@@ -1023,7 +1034,7 @@ void main() {
 
   test("useWithGeneration handles authentication loss and releases its lease", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
-    final runtime = _runtime(factory: factory);
+    final runtime = _runtime(factory: factory, descriptor: _signedOut);
     addTearDown(runtime.dispose);
 
     await expectLater(
@@ -1039,6 +1050,7 @@ void main() {
       ),
       throwsA(isA<PluginAuthenticationRequiredException>()),
     );
+    await runtime.recheckSignIn(pluginId: "one");
     await _waitUntil(
       () => runtime.snapshot.single.state is PluginRuntimeBlocked && factory.plugins.single.shutdownCount == 1,
     );
@@ -2041,7 +2053,7 @@ void main() {
 
   test("authentication failure fences and blocks its generation", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
-    final runtime = _runtime(factory: factory);
+    final runtime = _runtime(factory: factory, descriptor: _signedOut);
     addTearDown(runtime.dispose);
 
     await expectLater(
@@ -2056,6 +2068,7 @@ void main() {
       ),
       throwsA(isA<PluginAuthenticationRequiredException>()),
     );
+    await runtime.recheckSignIn(pluginId: "one");
     await _waitUntil(
       () => runtime.snapshot.single.state is PluginRuntimeBlocked && factory.plugins.single.shutdownCount == 1,
     );
@@ -2067,7 +2080,7 @@ void main() {
 
   test("authentication loss cancels operation streams before waiting for leases", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
-    final runtime = _runtime(factory: factory);
+    final runtime = _runtime(factory: factory, descriptor: _signedOut);
     addTearDown(runtime.dispose);
     await runtime.startEager(pluginIds: const ["one"]);
     final failingSource = StreamController<int>();
@@ -2108,6 +2121,9 @@ void main() {
         recovery: PluginAuthenticationRecovery.login,
       ),
     );
+
+    await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+    await runtime.recheckSignIn(pluginId: "one");
 
     await Future.wait([
       failingSourceCancelled.future,
@@ -2650,7 +2666,7 @@ void main() {
 
   test("a failed sign-in's event outlives the generation it stops", () async {
     final factory = _FakeGenerationFactory(startGate: Future<void>.value());
-    final runtime = _runtime(factory: factory);
+    final runtime = _runtime(factory: factory, descriptor: _signedOut);
     addTearDown(runtime.dispose);
     await runtime.startEager(pluginIds: const ["one"]);
 
@@ -2665,6 +2681,8 @@ void main() {
         ),
       );
     final SourcedPluginRuntimeEvent(:pluginId, :generation, :allowDuringStop) = await eventFuture;
+    await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+    await runtime.recheckSignIn(pluginId: "one");
     await _waitUntil(() => runtime.snapshot.single.setup is PluginSetupAuthenticationRequired);
 
     expect(runtime.isCurrentGeneration(pluginId: pluginId, generation: generation), isFalse);
@@ -2672,6 +2690,317 @@ void main() {
       runtime.isCurrentEvent(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop),
       isTrue,
     );
+  });
+
+  group("a refused sign-in", () {
+    const refusal = PluginAuthenticationRequiredException(
+      operation: "test",
+      actionHint: "Authenticate locally.",
+      recovery: PluginAuthenticationRecovery.login,
+    );
+
+    void refuse({required _FakeGenerationFactory factory, required String sessionId}) => factory.api.eventsController
+      ..add(BridgeSseSessionSignInFailed(sessionID: sessionId))
+      ..addError(refusal);
+
+    test("found signed out by a check lets the harness start once a later check finds it signed in", () async {
+      var signedIn = false;
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(
+        factory: factory,
+        descriptor: _FakeDescriptor(
+          inspect: () async =>
+              signedIn ? const PluginSetupReady() : const PluginSetupAuthenticationRequired(actionHint: null),
+        ),
+      );
+      addTearDown(runtime.dispose);
+      const signedOutAccess = [
+        PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: false),
+      ];
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      runtime.applyAccess(entries: signedOutAccess);
+      expect(runtime.snapshot.single.signInCheckDue, isTrue);
+
+      signedIn = true;
+      await runtime.recheckSignIn(pluginId: "one");
+
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+      expect(runtime.snapshot.single.startAllowed, isTrue);
+      expect(await runtime.use<int>(pluginId: "one", operation: _TestOperation.use, body: (_) async => 1), 1);
+    });
+
+    group("found by the first check", () {
+      Future<PluginRuntime> start({required List<PluginSetupStatus> answers}) async {
+        final runtime = _runtime(
+          factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+          descriptor: _FakeDescriptor(inspect: () async => answers.removeAt(0)),
+        );
+        await runtime.inspectSetup(pluginIds: const {}, markUnselectedNotInspected: true);
+        runtime.applyAccess(
+          entries: const [
+            PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: false),
+          ],
+        );
+        await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+        return runtime;
+      }
+
+      test("still reads as being checked, and a message waits for the next check", () async {
+        final runtime = await start(
+          answers: [const PluginSetupAuthenticationRequired(actionHint: null), const PluginSetupReady()],
+        );
+        addTearDown(runtime.dispose);
+        expect(runtime.snapshot.single.setup, isA<PluginSetupNotInspected>());
+        expect(runtime.snapshot.single.signInCheckDue, isTrue);
+
+        final message = runtime.use<String>(
+          pluginId: "one",
+          operation: _TestOperation.use,
+          body: (_) async => "sent",
+        );
+        await runtime.recheckSignIn(pluginId: "one");
+
+        expect(await message, "sent");
+        expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+      });
+
+      test("is reported once the next check confirms it", () async {
+        final runtime = await start(
+          answers: List.filled(2, const PluginSetupAuthenticationRequired(actionHint: null), growable: true),
+        );
+        addTearDown(runtime.dispose);
+        Matcher refusedAsSignedOut() =>
+            throwsA(allOf(isA<PluginOperationException>(), isNot(isA<PluginUnavailableAfterCheckException>())));
+        Future<void> message() => runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
+        final refused = expectLater(message(), refusedAsSignedOut());
+
+        final recheck = runtime.recheckSignIn(pluginId: "one");
+        // Sent while the second check runs.
+        final refusedDuringCheck = expectLater(message(), refusedAsSignedOut());
+        await recheck;
+        await refusedDuringCheck;
+
+        await refused;
+        expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      });
+
+      test("doesn't keep a message waiting once the harness is turned off", () async {
+        final runtime = await start(answers: [const PluginSetupAuthenticationRequired(actionHint: null)]);
+        addTearDown(runtime.dispose);
+        final message = runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
+        final refused = expectLater(message, throwsA(isA<Exception>()));
+
+        runtime.applyAccess(entries: const []);
+
+        await refused;
+      });
+    });
+
+    test("leaves the harness running when the check finds the login fine", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      final running = Completer<String>();
+      final healthyTurn = runtime.use<String>(
+        pluginId: "one",
+        operation: _TestOperation.use,
+        body: (_) => running.future,
+      );
+
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      // The card and the stop wait for the check, and a new message still runs.
+      expect(runtime.snapshot.single.setup, isNot(isA<PluginSetupAuthenticationRequired>()));
+      expect(
+        await runtime.use<String>(pluginId: "one", operation: _TestOperation.second, body: (_) async => "sent"),
+        "sent",
+      );
+      await runtime.recheckSignIn(pluginId: "one");
+
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeActive>());
+      running.complete("done");
+      expect(await healthyTurn, "done");
+      expect(factory.plugins.single.shutdownCount, 0);
+    });
+
+    test("shares one check between sessions refused at once", () async {
+      final gate = Completer<PluginSetupStatus>();
+      var checks = 0;
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(
+        factory: factory,
+        descriptor: _FakeDescriptor(
+          inspect: () {
+            checks++;
+            return gate.future;
+          },
+        ),
+      );
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      final first = runtime.recheckSignIn(pluginId: "one");
+      refuse(factory: factory, sessionId: "s2");
+      await Future<void>.delayed(Duration.zero);
+      final second = runtime.recheckSignIn(pluginId: "one");
+      gate.complete(const PluginSetupReady());
+      await Future.wait([first, second]);
+
+      expect(checks, 1);
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+      expect(factory.plugins.single.shutdownCount, 0);
+    });
+
+    test("stops the harness at once when the same session is refused after a good check", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+
+      // A late refusal of the same moment gets its own check.
+      refuse(factory: factory, sessionId: "s2");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(factory.plugins.single.shutdownCount, 0);
+
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.state is PluginRuntimeBlocked);
+
+      // The check can't tell, so only the user clears it.
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+    });
+
+    test("without a named session stops the harness when refused after a good check", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      factory.api.eventsController.addError(refusal);
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+
+      factory.api.eventsController.addError(refusal);
+      await _waitUntil(() => runtime.snapshot.single.state is PluginRuntimeBlocked);
+
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+    });
+
+    test("is checked again when the last good check is long ago", () async {
+      final clock = _SettableClock();
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, clock: clock);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+
+      clock.time = clock.time.add(const Duration(minutes: 6));
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeActive>());
+    });
+
+    test("is checked again when only an unrelated setup check was good recently", () async {
+      final clock = _SettableClock();
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, clock: clock);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+
+      clock.time = clock.time.add(const Duration(days: 1));
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      clock.time = clock.time.add(const Duration(seconds: 10));
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(
+        () => runtime.snapshot.single.signInCheckDue || runtime.snapshot.single.state is PluginRuntimeBlocked,
+      );
+
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeActive>());
+      expect(runtime.snapshot.single.signInCheckDue, isTrue);
+    });
+
+    test("stays found signed out when a later check can't tell", () async {
+      final answers = [
+        const PluginSetupAuthenticationRequired(actionHint: "Log in."),
+        const PluginSetupUnknown(actionHint: "The check timed out."),
+        const PluginSetupReady(),
+      ];
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(
+        factory: factory,
+        descriptor: _FakeDescriptor(inspect: () async => answers.removeAt(0)),
+      );
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      expect(runtime.snapshot.single.signInCheckDue, isTrue);
+
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+    });
+
+    test("stops the harness at once when its setup check can't tell a login", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, descriptor: const _FakeDescriptor(setupChecksLogin: false));
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(
+        () => runtime.snapshot.single.signInCheckDue || runtime.snapshot.single.state is PluginRuntimeBlocked,
+      );
+
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeBlocked>());
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      // Checking again by itself would take the working program for a login.
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+
+      // The user signed in and taps Check setup.
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+      expect(runtime.snapshot.single.startAllowed, isTrue);
+      expect(await runtime.use<int>(pluginId: "one", operation: _TestOperation.use, body: (_) async => 1), 1);
+      expect(factory.plugins, hasLength(2));
+    });
+
+    test("needs no check once the harness was turned off", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, descriptor: _signedOut);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+
+      await runtime.prepareDisable(pluginId: "one", intent: PluginStopIntent.force);
+      runtime.commitDisable(pluginId: "one");
+      await runtime.recheckSignIn(pluginId: "one");
+
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeDisabled>());
+      expect(runtime.snapshot.single.setup, isNot(isA<PluginSetupAuthenticationRequired>()));
+    });
   });
 
   test("dormant catalog snapshot completes without starting a generation", () async {
@@ -2975,11 +3304,23 @@ enum _TestOperation() {
   retry,
 }
 
+const BridgePluginDescriptor _signedOut = _FakeDescriptor(inspect: _answerSignedOut);
+
+Future<PluginSetupStatus> _answerSignedOut() async => const PluginSetupAuthenticationRequired(actionHint: null);
+
+class _SettableClock() extends ServerClock {
+  DateTime time = DateTime.utc(2026);
+
+  @override
+  DateTime now() => time;
+}
+
 PluginRuntime _runtime({
   required _FakeGenerationFactory factory,
   BridgePluginDescriptor descriptor = const _FakeDescriptor(),
   Duration shutdownBudget = const Duration(seconds: 1),
   String stateDirectory = ".",
+  ServerClock clock = const ServerClock(),
 }) {
   final runtime = PluginRuntime(
     registrations: [
@@ -2993,7 +3334,7 @@ PluginRuntime _runtime({
     generationFactory: factory,
     setupProcesses: const _UnusedHostProcessService(),
     environment: const {},
-    clock: const ServerClock(),
+    clock: clock,
     shutdownBudget: shutdownBudget,
   );
   runtime.applyAccess(
@@ -3079,6 +3420,7 @@ class const _FakeDescriptor({
     required String stateDirectory,
   })?
   upgradeNeeded,
+  @override final bool setupChecksLogin = true,
 }) extends BridgePluginDescriptor {
   @override
   String get id => "one";

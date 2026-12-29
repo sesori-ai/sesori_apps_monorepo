@@ -25,11 +25,14 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   count. A gateway auth failure at turn time stops the harness and reports setup unavailable, not authentication
   required, so the app offers no `Log in`. Its hint tells the user to check the gateway's credentials and
   configuration, then refresh setup, and never includes the URL, which can carry credentials. A first-party auth
-  failure (no custom base URL) reports authentication required with the login hint. Nothing re-inspects setup on its
-  own afterwards: it stays blocked until the user refreshes setup (Check setup in harness settings, on the chat's
-  blocked notice, or on the new-session notice, where Claude Code stays in the harness picker while blocked), logs
-  in (first-party only), or enables or restarts the harness or bridge. The base-URL lookup happens only when a turn
-  fails authentication, and it reads only that key; no other settings value is read or logged.
+  failure (no custom base URL) is checked first, see
+  [plugin setup and lifecycle](plugin-setup-and-lifecycle.md#a-refused-sign-in-is-checked-again); a confirmed one
+  reports authentication required with the login hint. After a gateway failure nothing re-inspects setup on its own.
+  Either block also clears when the user refreshes setup (Check setup in harness settings, on the chat's blocked
+  notice, or on the new-session notice, where Claude Code stays in the harness picker while blocked), logs in
+  (first-party only), or enables or restarts the harness or bridge. The base-URL
+  lookup happens only when a turn fails authentication, and it reads only that key; no other settings value is read or
+  logged.
 - A login spawns `claude auth login --claudeai` through the host process service in the plugin state directory, which
   the bridge creates first: a computer that never ran Claude Code from Sesori has none. The
   bridge environment is inherited unchanged except `BROWSER=true`, which the CLI treats as "no browser". `HOME` is

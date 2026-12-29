@@ -1375,7 +1375,13 @@ deadline killed the agent mid-update and the next launch started over.
 The marks above cover setup inspection only. A plugin that raises
 `PluginAuthenticationRequiredException` while running blocks further starts and
 moves the slot to the state its `recovery` selects: `authenticationRequired` for
-`login`, `unavailable` for `externalConfiguration`. Copilot raises it with
+`login`, `unavailable` for `externalConfiguration`. For `login`, a harness whose
+descriptor sets `setupChecksLogin` (Antigravity, Claude, Codex, Cursor, Grok,
+Muse, Oh My Pi and Pi) is first checked again, and is blocked only when that
+check doesn't find the login fine, or at once when a session is refused again
+within 5 minutes of a good check. Copilot, DeepSeek and Hermes check no login at
+setup, so they are blocked at once and stay so until the user's Check setup. So
+does every harness for `externalConfiguration`. Copilot raises it with
 `login` and the `copilot login` hint after a failed ACP `authenticate`. Claude
 raises it with `externalConfiguration` when the gateway behind a custom base URL
 rejects a turn, so no login is offered. DeepSeek reports a

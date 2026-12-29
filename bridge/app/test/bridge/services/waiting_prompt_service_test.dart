@@ -16,7 +16,9 @@ import "package:sesori_bridge/src/repositories/models/waiting_prompt.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/repositories/waiting_prompt_repository.dart";
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -299,6 +301,100 @@ void main() {
       await bridge.send(id: "p1", text: "first");
       await stopAndRestart();
       expect(bridge.plugin.sent, ["p1"]);
+    });
+  });
+
+  group("when the first check at a bridge start finds the harness signed out", () {
+    const signedOut = PluginSetupAuthenticationRequired(actionHint: "Log in.");
+
+    /// The next bridge, online after its first check, with [second] to come.
+    Future<void> startSignedOut({required List<PluginSetupStatus> second}) async {
+      bridge.waiting.beginShutdown();
+      bridge.plugin.settleAll(reach: PluginSesoriPromptReach.dropped);
+      await pumpEventQueue();
+      await bridge.stop();
+      bridge = _Bridge(db: db, history: history, setupChecks: [signedOut, ...second]);
+      addTearDown(bridge.runtime.dispose);
+      await bridge.runtime.inspectSetup(pluginIds: const {}, markUnselectedNotInspected: true);
+      await bridge.runtime.inspectSetup(pluginIds: const {"fake"}, markUnselectedNotInspected: false);
+    }
+
+    test("a message sent before the second check stays with its app once that finds it signed out too", () async {
+      await startSignedOut(second: const [signedOut, PluginSetupReady()]);
+      await bridge.recover();
+      final refused = expectLater(
+        bridge.send(id: "p1", text: "first"),
+        throwsA(isA<PluginOperationException>().having((e) => e.statusCode, "status code", 503)),
+      );
+      await pumpEventQueue();
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await refused;
+      await pumpEventQueue();
+      expect(await bridge.queue(), isEmpty);
+      expect(await rows(), isEmpty);
+
+      // Signed in again: only the app's Retry sends it.
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await pumpEventQueue();
+      expect(bridge.plugin.sent, isEmpty);
+      await bridge.send(id: "p1", text: "first");
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+
+    test("a message sent before the second check runs once when the login is fine", () async {
+      await startSignedOut(second: const [PluginSetupReady()]);
+      await bridge.recover();
+      final sent = bridge.send(id: "p1", text: "first");
+      await pumpEventQueue();
+      expect(bridge.plugin.sent, isEmpty);
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await sent;
+      await pumpEventQueue();
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+
+    test("a message the last bridge left stays here with Retry", () async {
+      await bridge.send(id: "p1", text: "first");
+      await startSignedOut(second: const [signedOut, PluginSetupReady()]);
+      unawaited(bridge.recover());
+      await pumpEventQueue();
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await pumpEventQueue();
+      expect(await bridge.queue(), {"p1": QueuedPromptDispatchState.notSent});
+      expect(await rows(), {"p1": "notSent"});
+
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await bridge.retry(id: "p1");
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+
+    test("a message the last bridge left runs once when the login is fine", () async {
+      await bridge.send(id: "p1", text: "first");
+      await startSignedOut(second: const [PluginSetupReady()]);
+      unawaited(bridge.recover());
+      await pumpEventQueue();
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await pumpEventQueue();
+      expect(bridge.plugin.sent, ["p1"]);
+    });
+
+    test("a notice is refused, so what sent it keeps it and sends it later", () async {
+      await startSignedOut(second: const [signedOut, PluginSetupReady()]);
+      await bridge.recover();
+      const mark = PromptStampNotice(detail: null);
+      final refused = expectLater(
+        bridge.send(id: "n1", text: "notice", mark: mark),
+        throwsA(isA<PluginOperationException>()),
+      );
+      await pumpEventQueue();
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await refused;
+      expect(await bridge.queue(), isEmpty);
+      expect(await rows(), isEmpty);
+
+      await bridge.runtime.recheckSignIn(pluginId: "fake");
+      await bridge.send(id: "n2", text: "notice", mark: mark);
+      expect(bridge.plugin.sent, ["n2"]);
     });
   });
 
@@ -731,6 +827,10 @@ class _Bridge({
   required final TestChatHistory _history,
   final bool _usesHolds = false,
   final bool _provesHistory = false,
+
+  /// What its harness's setup checks say, in a runtime that starts with none
+  /// done. Null for a harness that is always ready.
+  final List<PluginSetupStatus>? _setupChecks,
 }) {
   late final _HoldingPlugin plugin = _HoldingPlugin()..usesHolds = _usesHolds;
   final _Mutations mutations = _Mutations();
@@ -739,9 +839,12 @@ class _Bridge({
     sessionDao: _db.sessionDao,
     projectsDao: _db.projectsDao,
     unseenCalculator: const SessionUnseenCalculator(),
-    runtime: createTestPluginRuntime(plugins: [plugin])
-      ..historyProvingPluginIds.addAll([if (_provesHistory) plugin.id]),
+    runtime: runtime,
   );
+  late final PluginRuntime runtime = switch (_setupChecks) {
+    final checks? => createUncheckedTestPluginRuntime(api: plugin, checks: checks),
+    null => createTestPluginRuntime(plugins: [plugin])..historyProvingPluginIds.addAll([if (_provesHistory) plugin.id]),
+  };
   late final SessionOperationDispatcher _dispatcher = SessionOperationDispatcher(sessionRepository: _sessions);
   late final WaitingPromptService waiting = WaitingPromptService(
     repository: WaitingPromptRepository(dao: WaitingPromptsDao(database: _db)),
@@ -792,6 +895,7 @@ class _Bridge({
     bool picture = false,
     String? command,
     String sessionId = "s1",
+    BridgePromptMark? mark,
   }) async {
     if (!_started) await recover();
     await prompts.sendPrompt(
@@ -807,7 +911,7 @@ class _Bridge({
       model: null,
       command: command,
       commandSource: null,
-      mark: null,
+      mark: mark,
     );
   }
 

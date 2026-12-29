@@ -52,6 +52,7 @@ class BenchmarkPluginRuntime({required Map<String, BridgePluginApi> plugins}) ex
         leaseCount: 0,
         transition: PluginRuntimeTransition.none,
         generationResidency: PluginGenerationResidency.normal,
+        signInCheckDue: false,
       ),
   ];
 

@@ -13,6 +13,10 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
     );
   }
 
+  /// Checks [pluginId] again while it waits for its sign-in, see
+  /// [PluginRuntimeSnapshot.signInCheckDue].
+  Future<void> recheckSignIn({required String pluginId}) => _runtime.recheckSignIn(pluginId: pluginId);
+
   /// Checks [pluginIds] for a bridge start. Answers once all are checked, but
   /// at the latest after [onlineAfter] or once [aborted] completes: a harness
   /// still being checked is then [PluginSetupNotInspected], and its result

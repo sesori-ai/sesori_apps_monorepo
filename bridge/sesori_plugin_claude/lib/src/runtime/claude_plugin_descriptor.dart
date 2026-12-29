@@ -300,6 +300,9 @@ final class const ClaudePluginDescriptor({
   }
 
   @override
+  bool get setupChecksLogin => true;
+
+  @override
   Future<PluginSetupStatus> inspectSetup({
     required PluginConfig config,
     required HostProcessService processes,
