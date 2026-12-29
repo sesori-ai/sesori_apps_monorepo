@@ -286,12 +286,12 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   final _noteFields = <String, TextEditingController>{};
   TextEditingController? _closingNote;
 
-  /// The refine sheet's message, kept while the page is open: closing the
-  /// sheet or a failed send loses nothing.
-  final _refineNote = TextEditingController();
+  /// The refine sheet's message, which starts from the unsent one: closing the
+  /// sheet or the page, or a failed send, loses nothing.
+  late final TextEditingController _refineNote;
 
   /// The reject sheet's note, kept in the same way.
-  final _rejectNote = TextEditingController();
+  late final TextEditingController _rejectNote;
 
   /// The version of the page on screen when the user opened the menu or tapped
   /// a button of the bar, also while a sheet opened from there is up. Whatever
@@ -301,6 +301,14 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// The last title the page had, so it stays in the header once the page
   /// goes missing.
   late String? _title = widget.title;
+
+  @override
+  void initState() {
+    super.initState();
+    final cubit = context.read<PendingPageCubit>();
+    _refineNote = TextEditingController(text: cubit.refineNote);
+    _rejectNote = TextEditingController(text: cubit.rejectNote);
+  }
 
   @override
   void dispose() {
@@ -339,6 +347,9 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       sync(field: field, text: draft.answers[id]?.note);
     }
     if (_closingNote case final field?) sync(field: field, text: draft.note);
+    final cubit = context.read<PendingPageCubit>();
+    sync(field: _refineNote, text: cubit.refineNote);
+    sync(field: _rejectNote, text: cubit.rejectNote);
   }
 
   static String? _answerText({required PageAnswer? answer}) => switch (answer?.value) {
@@ -388,6 +399,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         builder: (_) => _RefineSheet(
           topInset: topInset,
           note: _refineNote,
+          onNoteChanged: (note) => cubit.setRefineNote(note: note),
           answers: PageDraft.answerableIn(page: page) - left,
           losesSecrets: kept.answers.length < draft.answers.length,
         ),
@@ -424,6 +436,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         builder: (_) => _RejectSheet(
           topInset: topInset,
           note: _rejectNote,
+          onNoteChanged: (note) => cubit.setRejectNote(note: note),
           title: hasInput ? loc.questionPageRejectConfirmTitle : loc.questionPageRejectTitle,
         ),
       );
@@ -867,6 +880,7 @@ class const _RejectSheet({
   required final double topInset,
   required final String title,
   required final TextEditingController note,
+  required final ValueChanged<String> onNoteChanged,
 }) extends StatefulWidget {
   @override
   State<_RejectSheet> createState() => _RejectSheetState();
@@ -912,6 +926,7 @@ class _RejectSheetState() extends State<_RejectSheet> {
         child: PregoInputField(
           key: const Key("question-page-reject-note"),
           controller: widget.note,
+          onChanged: widget.onNoteChanged,
           label: loc.questionPageRejectNoteLabel,
           hintText: loc.questionPageRejectNoteHint,
           textCapitalization: TextCapitalization.sentences,
@@ -936,6 +951,7 @@ class _RejectSheetState() extends State<_RejectSheet> {
 class const _RefineSheet({
   required final double topInset,
   required final TextEditingController note,
+  required final ValueChanged<String> onNoteChanged,
 
   /// How many answers stay on the page.
   required final int answers,
@@ -988,6 +1004,7 @@ class _RefineSheetState() extends State<_RefineSheet> {
             PregoInputField(
               key: const Key("question-page-refine-note"),
               controller: widget.note,
+              onChanged: widget.onNoteChanged,
               label: loc.questionPageRefineLabel,
               hintText: "",
               textCapitalization: TextCapitalization.sentences,

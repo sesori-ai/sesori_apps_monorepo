@@ -15,6 +15,7 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
+import "../../repositories/todo_note_draft_repository.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -34,6 +35,7 @@ class InboxCubit({
   required final ConnectionService _connectionService,
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
+  required final TodoNoteDraftRepository _noteDrafts,
   required final FileReferenceOpenService _fileReferenceOpener,
   required final FailureReporter _failureReporter,
   @visibleForTesting final ClockProvider _clock = const ClockProvider(),
@@ -175,6 +177,21 @@ class InboxCubit({
     );
   }
 
+  /// The note written on To-do [todoId] and not yet sent.
+  String? todoNote({required String todoId}) => _noteDrafts.get(todoId: todoId);
+
+  void setTodoNote({required String todoId, required String note}) => _noteDrafts.save(todoId: todoId, note: note);
+
+  /// Drops the unsent note of To-do [todoId], which is open on screen, once the
+  /// lists hold it as closed: it isn't there should the To-do come back.
+  /// Without that knowledge it stays, because the user may still be typing.
+  void dropClosedTodoNote({required String todoId}) {
+    if (state case final InboxLoaded loaded) {
+      final todo = loaded.todoById(id: todoId);
+      if (todo != null && _settledAt(state: todo.state) != null) _noteDrafts.remove(todoId: todoId);
+    }
+  }
+
   /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
   /// is none.
   Future<TodoOutcomeResult> markDone({required String todoId, required String note}) {
@@ -236,15 +253,15 @@ class InboxCubit({
   }) async {
     final current = state;
     if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
-    emit(
-      current.copyWith(
-        todoOutcomes: {
-          ...current.todoOutcomes,
-          todoId: InboxSending(choice: kind),
-        },
-      ),
-    );
+    final sending = InboxSending(choice: kind);
+    emit(current.copyWith(todoOutcomes: {...current.todoOutcomes, todoId: sending}));
+    final unsent = _noteDrafts.get(todoId: todoId);
     final response = await send();
+    // Also before the disposal check: a closed To-do's note is no draft anymore,
+    // unless the To-do came back and the user wrote a new one meanwhile.
+    if (response case SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled())) {
+      if (_noteDrafts.get(todoId: todoId) == unsent) _noteDrafts.remove(todoId: todoId);
+    }
     // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
     if ((response, analyticsOutcome) case (SuccessResponse(data: TodoSettleAccepted()), final analyticsOutcome?)) {
       _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
@@ -255,6 +272,8 @@ class InboxCubit({
         final settledAt = DateTime.now().millisecondsSinceEpoch;
         _update(
           change: (loaded) {
+            // A reload saw it closed since, and it may be open again: the next one tells.
+            if (!identical(loaded.todoOutcomes[todoId], sending)) return loaded;
             // A reload that landed first may already hold it as settled; it shows once.
             final settledOthers = [
               for (final todo in loaded.settledTodos)
@@ -336,10 +355,16 @@ class InboxCubit({
     final question = note.trim();
     // The request it replaces, so an answer to that one never passes for one to this.
     final previous = current.todoById(id: todoId)?.question;
+    final unsent = _noteDrafts.get(todoId: todoId);
     final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
     // Reported before the disposal check: an accepted request counts even when the user left the screen.
     if (response case SuccessResponse(data: TodoSettleAccepted())) {
       _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
+      // A sign-in To-do's request for help sends a text of its own, which leaves the user's note unsent.
+      if (_noteDrafts.get(todoId: todoId)?.trim() == question) _noteDrafts.remove(todoId: todoId);
+    }
+    if (response case SuccessResponse(data: TodoSettleAlreadySettled())) {
+      if (_noteDrafts.get(todoId: todoId) == unsent) _noteDrafts.remove(todoId: todoId);
     }
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {

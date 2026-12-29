@@ -96,6 +96,20 @@ class PendingPageCubit({
   /// The page's closing "Anything else?" note.
   void setNote({required String? note}) => _edit(questionId: null, change: (draft) => draft.withNote(note: note));
 
+  /// The Refine sheet's message, as last written and not yet sent.
+  String? get refineNote => _drafts.refineNote(requestId: _source.pageId);
+
+  void setRefineNote({required String note}) {
+    if (state is PageEditing) _drafts.saveRefineNote(requestId: _source.pageId, note: note);
+  }
+
+  /// The Reject sheet's note, as last written and not yet sent.
+  String? get rejectNote => _drafts.rejectNote(requestId: _source.pageId);
+
+  void setRejectNote({required String note}) {
+    if (state is PageEditing) _drafts.saveRejectNote(requestId: _source.pageId, note: note);
+  }
+
   /// Whether a submit must answer every required question.
   bool get requiresAnswers => _source.requiresAnswers;
 
@@ -184,11 +198,41 @@ class PendingPageCubit({
     final current = state;
     if (current is! PageEditing) return;
     emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: action));
+    final pageId = _source.pageId;
+    final sentDraft = _drafts.get(requestId: pageId);
+    final sentRefineNote = _drafts.refineNote(requestId: pageId);
+    final sentRejectNote = _drafts.rejectNote(requestId: pageId);
+    // Only what is still as it was: the page can have come back, with the user
+    // writing on it, before the answer arrives.
+    void dropDraft() {
+      if (identical(_drafts.get(requestId: pageId), sentDraft)) _drafts.removeDraft(requestId: pageId);
+    }
+
+    void dropRefineNote() {
+      if (_drafts.refineNote(requestId: pageId) == sentRefineNote) _drafts.removeRefineNote(requestId: pageId);
+    }
+
+    void dropAll() {
+      dropDraft();
+      dropRefineNote();
+      if (_drafts.rejectNote(requestId: pageId) == sentRejectNote) _drafts.removeRejectNote(requestId: pageId);
+    }
+
     try {
       final result = await request(current);
       // What was sent is no draft anymore, even if the page was closed since.
-      // A refine sends no answers, so they stay for the page's return.
-      if (result is PageSubmitAccepted && action != PageAction.refine) _drafts.remove(requestId: _source.pageId);
+      // A page sent back returns, so what did not go with it stays for that.
+      if (result is PageSubmitAlreadySettled) dropAll();
+      if (result is PageSubmitAccepted) {
+        switch (action) {
+          case PageAction.refine:
+            dropRefineNote();
+          case PageAction.sendAnswers:
+            dropDraft();
+          case PageAction.submit || PageAction.reject:
+            dropAll();
+        }
+      }
       if (isClosed) return;
       switch (result) {
         case PageSubmitAccepted():
@@ -340,7 +384,6 @@ class PendingPageCubit({
       if (isClosed) return;
       logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
     }
-    _drafts.remove(requestId: _source.pageId);
     emit(
       PageReadOnly(
         page: from.page,

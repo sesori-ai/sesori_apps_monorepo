@@ -73,6 +73,10 @@ const _message = Key("question-page-refine-note");
 void main() {
   late _MockPendingPageCubit cubit;
   late StreamController<PendingPageState> states;
+
+  /// The unsent notes, which the sheets' fields follow.
+  late String? refineNote;
+  late String? rejectNote;
   final page = _page(questions: [_tent, _lamps, _sign]);
   final one = PageDraft.empty.withChoice(questionId: "tent", optionId: "a");
   final all = one.withChoice(questionId: "lamps", optionId: "b").withText(questionId: "sign", text: "Bread");
@@ -95,6 +99,16 @@ void main() {
     when(() => cubit.requiresAnswers).thenReturn(false);
     when(() => cubit.canReject).thenReturn(true);
     when(() => cubit.takesRejectNote).thenReturn(true);
+    refineNote = null;
+    rejectNote = null;
+    when(() => cubit.refineNote).thenAnswer((_) => refineNote);
+    when(() => cubit.rejectNote).thenAnswer((_) => rejectNote);
+    when(() => cubit.setRefineNote(note: any(named: "note"))).thenAnswer(
+      (invocation) => refineNote = invocation.namedArguments[#note] as String,
+    );
+    when(() => cubit.setRejectNote(note: any(named: "note"))).thenAnswer(
+      (invocation) => rejectNote = invocation.namedArguments[#note] as String,
+    );
     when(() => cubit.submit()).thenAnswer((_) async {});
     when(() => cubit.sendAnswers()).thenAnswer((_) async {});
     when(() => cubit.refine(note: any(named: "note"))).thenAnswer((_) async {});
@@ -238,6 +252,45 @@ void main() {
     await tester.tap(find.byKey(const Key("question-page-refine-confirm")));
     await tester.pumpAndSettle();
     verify(() => cubit.refine(note: "Fewer questions")).called(1);
+  });
+
+  testWidgets("a page answered elsewhere and given back while open starts with an empty message", (tester) async {
+    refineNote = "Shorter";
+    await pumpScreen(tester, state: editing(draft: one));
+    refineNote = null;
+    await emit(
+      tester,
+      PageReadOnly(
+        page: page,
+        sentEarlier: const [],
+        draft: one,
+        reason: const PageAnsweredElsewhere(followUp: null),
+      ),
+    );
+    await emit(tester, editing(draft: PageDraft.empty));
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.text("Shorter"), findsNothing);
+  });
+
+  testWidgets("the Refine and Reject sheets start from the unsent notes and save what is typed", (tester) async {
+    refineNote = "Shorter";
+    rejectNote = "Not now";
+    await pumpScreen(tester, state: editing(draft: one));
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.text("Shorter"), findsOneWidget);
+    await tester.enterText(field(_message), "Shorter, please");
+    verify(() => cubit.setRefineNote(note: "Shorter, please")).called(1);
+    await tester.tap(find.byKey(const Key("question-page-refine-cancel")));
+    await tester.pumpAndSettle();
+
+    await openMenu(tester);
+    await tester.tap(find.byKey(const Key("question-page-reject")));
+    await tester.pumpAndSettle();
+    expect(find.text("Not now"), findsOneWidget);
+    await tester.enterText(field(const Key("question-page-reject-note")), "Not this week");
+    verify(() => cubit.setRejectNote(note: "Not this week")).called(1);
   });
 
   group("a page that changes before the user sends", () {

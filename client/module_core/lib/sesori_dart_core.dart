@@ -396,6 +396,7 @@ export "src/repositories/sesori_setup_store.dart";
 export "src/repositories/session_launch_repository.dart";
 export "src/repositories/session_repository.dart";
 export "src/repositories/side_chat_repository.dart";
+export "src/repositories/todo_note_draft_repository.dart";
 export "src/repositories/voice_mode_repository.dart";
 export "src/repositories/voice_repository.dart";
 export "src/repositories/voice_summary_repository.dart";

@@ -83,6 +83,7 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
             sectionsStore: getIt<InboxSectionsStore>(),
+            noteDrafts: getIt<TodoNoteDraftRepository>(),
             fileReferenceOpener: getIt<FileReferenceOpenService>(),
             failureReporter: getIt<FailureReporter>(),
           ),
