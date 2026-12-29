@@ -178,6 +178,10 @@ void main() {
       exitOrchestrator: DesktopExitOrchestrator(processService: process, updateService: update),
       hiddenLaunch: false,
     );
+    final refusedConnection = DesktopRefusedConnectionOrchestrator(
+      processService: process,
+      relayConnectionService: relay,
+    )..start();
     unawaited(cubit.initialize());
     await tester.pumpWidget(
       BlocProvider.value(
@@ -222,6 +226,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     unawaited(cubit.close());
+    unawaited(refusedConnection.dispose());
     unawaited(takeover.dispose());
     unawaited(process.dispose());
     await tester.pump();

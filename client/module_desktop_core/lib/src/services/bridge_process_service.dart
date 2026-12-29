@@ -135,6 +135,7 @@ class BridgeProcessService.forTesting({
   final BehaviorSubject<BridgeProcessState> _states = BehaviorSubject<BridgeProcessState>.seeded(
     const BridgeProcessStopped(),
   );
+  final StreamController<void> _newStarts = StreamController<void>.broadcast();
   late final StreamSubscription<BridgeProcessExit> _exitSubscription;
   late final StreamSubscription<AuthState> _authSubscription;
   late final StreamSubscription<bool> _helperStatusSubscription;
@@ -161,6 +162,7 @@ class BridgeProcessService.forTesting({
   late AuthState _lastObservedAuthState;
   BridgeProcessExit? _pendingStartupExit;
   int? _activePid;
+  bool _newStartReported = false;
   DateTime? _healthySince;
   bool _stableRuntimeReached = false;
   _BridgeStartupExitClaim _startupExitClaim = _BridgeStartupExitClaim.none;
@@ -170,6 +172,11 @@ class BridgeProcessService.forTesting({
   ValueStream<BridgeProcessState> get states => _states.stream;
 
   BridgeProcessState get state => _states.value;
+
+  /// Emits once per bridge process, when it is published as running while the
+  /// bridge should be on. A stop that failed leaves the same process running, so
+  /// it does not emit again.
+  Stream<void> get newStarts => _newStarts.stream;
 
   BridgeProcessDesiredState get desiredState => _desiredState;
 
@@ -301,6 +308,7 @@ class BridgeProcessService.forTesting({
       childCreated = true;
       spawnedPid = streams.pid;
       _activePid = streams.pid;
+      _newStartReported = false;
       _authenticationGenerationAtSpawn = _successfulAuthenticationGeneration;
       _healthySince = null;
       _stableRuntimeReached = false;
@@ -853,6 +861,10 @@ class BridgeProcessService.forTesting({
     if (!_states.isClosed) {
       _states.add(state);
     }
+    if (state is BridgeProcessRunning && _desiredState == BridgeProcessDesiredState.on && !_newStartReported) {
+      _newStartReported = true;
+      _newStarts.add(null);
+    }
   }
 
   void _ensureNotDisposed() {
@@ -892,6 +904,7 @@ class BridgeProcessService.forTesting({
       await _helperStatusSubscription.cancel();
       await _noOtherBridgeSubscription.cancel();
       await _exitSubscription.cancel();
+      await _newStarts.close();
       await _states.close();
     }
   }

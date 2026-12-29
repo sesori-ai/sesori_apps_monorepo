@@ -176,7 +176,9 @@ and keep native close/quit behavior safe.
   the Take over card appears right away when another bridge is running. The app then checks again by itself, after
   seconds at first and later every one to two minutes, for as long as the bridge should be on: it never ends the other
   bridge, the card stays unchanged during a check, and once the other bridge is gone this one starts without a click and
-  the card leaves. Bridge Off, sign-out, Quit and Take over end the pending check. Its card says to turn off the service that
+  the card leaves. Bridge Off, sign-out, Quit and Take over end the pending check. When this computer's
+  bridge had refused the app, the app tries again once per newly started bridge process, for a check only after it found
+  no other bridge; a failed Bridge Off keeps the same process and retries nothing. Its card says to turn off the service that
   starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
   composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the

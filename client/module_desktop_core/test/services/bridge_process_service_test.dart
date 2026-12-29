@@ -561,6 +561,7 @@ void main() {
       late ControlStartupState startupWithoutOtherBridge;
       late List<Duration> spawnTimes;
       late List<BridgeProcessState> shownStates;
+      late _RefusalRetries retries;
 
       /// Runs [body] on a fake clock against a helper that finds out about the
       /// other bridge a second after its spawn, like the real one.
@@ -605,12 +606,14 @@ void main() {
             warnings.add(message);
           },
         );
+        retries = _RefusalRetries(processService: service);
         unawaited(service.start());
         async.elapse(helperAnswerTime);
         expect(service.state, isA<BridgeProcessContention>());
         final StreamSubscription<BridgeProcessState> subscription = service.states.skip(1).listen(shownStates.add);
         body(async);
         unawaited(subscription.cancel());
+        unawaited(retries.dispose());
         unawaited(service.dispose());
         async.flushMicrotasks();
       });
@@ -773,6 +776,60 @@ void main() {
         });
       }
 
+      test("a check retries a refused connection only once it found no other bridge", () {
+        runScenario(
+          body: (async) {
+            expect(retries.count, 1, reason: "the first start");
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            expect(repository.spawnCalls, 2);
+            expect(retries.count, 1, reason: "the check still runs");
+
+            async.elapse(const Duration(hours: 1));
+
+            expect(retries.count, 2);
+          },
+        );
+      });
+
+      test("On during a check retries a refused connection once", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            expect(repository.isRunning, isTrue);
+            expect(retries.count, 1);
+
+            unawaited(service.start());
+            async.flushMicrotasks();
+            expect(retries.count, 2);
+
+            async.elapse(const Duration(hours: 1));
+            expect(retries.count, 2);
+            expect(repository.spawnCalls, 2);
+          },
+        );
+      });
+
+      test("a failed Off during a check retries nothing until On", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            async.elapse(const Duration(seconds: 5, milliseconds: 500));
+            repository.stopError = StateError("process remained alive");
+            unawaited(expectLater(service.stop(), throwsStateError));
+            async.elapse(const Duration(minutes: 1));
+            expect(service.state, isA<BridgeProcessRunning>());
+            expect(retries.count, 1);
+
+            repository.stopError = null;
+            unawaited(service.start());
+            async.flushMicrotasks();
+            expect(retries.count, 2);
+          },
+        );
+      });
+
       test("dispose ends the checks", () {
         runScenario(
           body: (async) {
@@ -782,6 +839,66 @@ void main() {
             expect(repository.spawnCalls, 1);
           },
         );
+      });
+    });
+
+    group("a refused connection", () {
+      late _RefusalRetries retries;
+
+      setUp(() async {
+        await rebuildService(
+          crashBackoffDelays: const <Duration>[Duration.zero],
+          stableRuntime: const Duration(minutes: 5),
+        );
+        retries = _RefusalRetries(processService: service);
+        authSession.state = _authenticatedState;
+        await service.start();
+        statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: "user-1");
+        await pumpEventQueue();
+        expect(retries.count, 1, reason: "the first start");
+      });
+
+      tearDown(() => retries.dispose());
+
+      test("is not retried by a failed Off, nor by On after it", () async {
+        repository.stopError = StateError("process remained alive");
+        await expectLater(service.stop(), throwsStateError);
+        await pumpEventQueue();
+        expect(service.state, isA<BridgeProcessRunning>());
+        expect(retries.count, 1);
+
+        repository.stopError = null;
+        await service.start();
+        await pumpEventQueue();
+        expect(retries.count, 1);
+        expect(repository.spawnCalls, 1);
+      });
+
+      test("is not retried by a failed stop for sign-out", () async {
+        repository.stopError = StateError("process remained alive");
+        await expectLater(service.requestStopForLogout().completion, throwsStateError);
+        await pumpEventQueue();
+
+        expect(service.state, isA<BridgeProcessRunning>());
+        expect(retries.count, 1);
+      });
+
+      test("is retried once by the start after a crash", () async {
+        repository.emitExit(exitCode: 1, expected: false);
+        await service.states.firstWhere((state) => state is BridgeProcessRunning && repository.spawnCalls == 2);
+        await pumpEventQueue();
+
+        expect(retries.count, 2);
+      });
+
+      test("is retried once by Off then On, also when the bridge keeps its id", () async {
+        await service.stop();
+        await service.start();
+        statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: "user-1");
+        await pumpEventQueue();
+
+        expect(repository.spawnCalls, 2);
+        expect(retries.count, 2);
       });
     });
 
@@ -1047,6 +1164,25 @@ class _ProcessStreamsFixture({required int pid}) {
     );
   }
 }
+
+/// Counts the retries the real orchestrator asks for.
+class _RefusalRetries({required BridgeProcessService processService}) {
+  final _MockRelayConnectionService _relay = _MockRelayConnectionService();
+  late final DesktopRefusedConnectionOrchestrator _orchestrator;
+  int count = 0;
+
+  this {
+    when(_relay.recoverFromRefusal).thenAnswer((_) async => count++);
+    _orchestrator = DesktopRefusedConnectionOrchestrator(
+      processService: processService,
+      relayConnectionService: _relay,
+    )..start();
+  }
+
+  Future<void> dispose() => _orchestrator.dispose();
+}
+
+class _MockRelayConnectionService() extends Mock implements DesktopRelayConnectionService;
 
 class _MockIOSink() extends Mock implements IOSink;
 

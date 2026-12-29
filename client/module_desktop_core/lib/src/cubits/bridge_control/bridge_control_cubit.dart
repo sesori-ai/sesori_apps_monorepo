@@ -121,7 +121,6 @@ class BridgeControlCubit._create({
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
   bool _quitAfterActivity = false;
-  bool _bridgeRunning = _processService.state is BridgeProcessRunning;
   bool _launchAtLoginEnabled = false;
   bool _initialized = false;
 
@@ -130,7 +129,7 @@ class BridgeControlCubit._create({
       throw StateError("BridgeControlCubit is already initialized");
     }
     _initialized = true;
-    _processSubscription = _processService.states.listen((state) => _onProcessState(processState: state));
+    _processSubscription = _processService.states.listen((_) => _rebuildMenu());
     _statusSubscription = _statusTracker.statusStream.listen((_) => _rebuildMenu());
     _commandSubscription = _systemTray.commands.listen((command) => _onCommand(command: command));
     _windowSubscription = _windowHost.events.listen((event) => _onWindowEvent(event: event));
@@ -178,18 +177,6 @@ class BridgeControlCubit._create({
     }
     if (availability.isAvailable) {
       await _setMenu(menu: state.menu);
-    }
-  }
-
-  void _onProcessState({required BridgeProcessState processState}) {
-    _rebuildMenu();
-    final bool wasRunning = _bridgeRunning;
-    _bridgeRunning = processState is BridgeProcessRunning;
-    // A new start can answer where the bridge before it, or another copy of it,
-    // refused the app. The app never retries a refusal on its own, so it gets
-    // one retry per start.
-    if (_bridgeRunning && !wasRunning) {
-      unawaited(_relayConnectionService.recoverFromRefusal());
     }
   }
 
