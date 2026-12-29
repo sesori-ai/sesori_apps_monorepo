@@ -2729,6 +2729,67 @@ void main() {
       expect(await runtime.use<int>(pluginId: "one", operation: _TestOperation.use, body: (_) async => 1), 1);
     });
 
+    group("found by the first check", () {
+      Future<PluginRuntime> start({required List<PluginSetupStatus> answers}) async {
+        final runtime = _runtime(
+          factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+          descriptor: _FakeDescriptor(inspect: () async => answers.removeAt(0)),
+        );
+        await runtime.inspectSetup(pluginIds: const {}, markUnselectedNotInspected: true);
+        runtime.applyAccess(
+          entries: const [
+            PluginRuntimeAccess(pluginId: "one", gate: PluginRuntimeAccessGate.enabled, startAllowed: false),
+          ],
+        );
+        await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+        return runtime;
+      }
+
+      test("still reads as being checked, and a message waits for the next check", () async {
+        final runtime = await start(
+          answers: [const PluginSetupAuthenticationRequired(actionHint: null), const PluginSetupReady()],
+        );
+        addTearDown(runtime.dispose);
+        expect(runtime.snapshot.single.setup, isA<PluginSetupNotInspected>());
+        expect(runtime.snapshot.single.signInCheckDue, isTrue);
+
+        final message = runtime.use<String>(
+          pluginId: "one",
+          operation: _TestOperation.use,
+          body: (_) async => "sent",
+        );
+        await runtime.recheckSignIn(pluginId: "one");
+
+        expect(await message, "sent");
+        expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+      });
+
+      test("is reported once the next check confirms it", () async {
+        final runtime = await start(
+          answers: List.filled(2, const PluginSetupAuthenticationRequired(actionHint: null), growable: true),
+        );
+        addTearDown(runtime.dispose);
+        final message = runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
+        final refused = expectLater(message, throwsA(isA<Exception>()));
+
+        await runtime.recheckSignIn(pluginId: "one");
+
+        await refused;
+        expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      });
+
+      test("doesn't keep a message waiting once the harness is turned off", () async {
+        final runtime = await start(answers: [const PluginSetupAuthenticationRequired(actionHint: null)]);
+        addTearDown(runtime.dispose);
+        final message = runtime.use<void>(pluginId: "one", operation: _TestOperation.use, body: (_) async {});
+        final refused = expectLater(message, throwsA(isA<Exception>()));
+
+        runtime.applyAccess(entries: const []);
+
+        await refused;
+      });
+    });
+
     test("leaves the harness running when the check finds the login fine", () async {
       final factory = _FakeGenerationFactory(startGate: Future<void>.value());
       final runtime = _runtime(factory: factory);

@@ -154,8 +154,8 @@ class const PluginRuntimeSnapshot({
   required final PluginGenerationResidency? generationResidency,
 
   /// Whether the harness should be checked again by itself: a turn's sign-in
-  /// was refused and no check has confirmed it yet, or a check found it signed
-  /// out. False once a refusal has proven the check wrong, as with an expired
+  /// was refused, or the first check found it signed out, and no check has
+  /// confirmed it yet, or a check has. False once a refusal has proven the check wrong, as with an expired
   /// login the harness still reports as signed in.
   required final bool signInCheckDue,
 });
@@ -375,6 +375,7 @@ class PluginRuntime({
   bool _isSignInCheckDue(_PluginRuntimeSlot slot) =>
       slot.accessGate == PluginRuntimeAccessGate.enabled &&
       (_pendingRefusal(slot) != null ||
+          slot.firstCheckSignedOut ||
           (slot.setup is PluginSetupAuthenticationRequired && !slot.refusedAfterGoodCheck));
 
   /// The refused sign-in of the running generation no check has judged yet.
@@ -389,7 +390,12 @@ class PluginRuntime({
     var waited = false;
     while (slot.setup is PluginSetupNotInspected) {
       final check = slot.setupCheck;
-      if (check == null) break;
+      if (check == null) {
+        if (!_isSignInCheckDue(slot)) break;
+        waited = true;
+        await _snapshotsSubject.firstWhere((_) => !_isSignInCheckDue(slot) || slot.setup is! PluginSetupNotInspected);
+        break;
+      }
       waited = true;
       await check;
       if (identical(slot.setupCheck, check)) break;
@@ -411,6 +417,7 @@ class PluginRuntime({
         if (!selectedIds.contains(slot.registration.descriptor.id)) {
           slot.setupInspectionRevision++;
           slot
+            ..firstCheckSignedOut = false
             ..setup = const PluginSetupNotInspected()
             ..setupSource = PluginSetupSource.inspection;
         }
@@ -460,6 +467,16 @@ class PluginRuntime({
     for (final (:inspection, :setup) in results) {
       final slot = inspection.slot;
       if (slot.setupInspectionRevision == inspection.revision && slot.generation == inspection.generation) {
+        // A harness can say it is signed out for a moment, as when the computer
+        // just started. It stays "being checked" until the next check.
+        if (slot.setup is PluginSetupNotInspected &&
+            setup is PluginSetupAuthenticationRequired &&
+            slot.accessGate != PluginRuntimeAccessGate.draining &&
+            !slot.firstCheckSignedOut) {
+          slot.firstCheckSignedOut = true;
+          continue;
+        }
+        slot.firstCheckSignedOut = false;
         final refusal = _pendingRefusal(slot);
         slot.refusedSignIn = null;
         if (refusal != null && setup is! PluginSetupReady) {
@@ -2694,6 +2711,10 @@ class _PluginRuntimeSlot({required final PluginRuntimeRegistration registration}
   int setupInspectionRevision = 0;
   Future<void>? setupCheck;
   _RefusedSignIn? refusedSignIn;
+
+  /// Whether the first check found the harness signed out and the next one has
+  /// not answered yet.
+  bool firstCheckSignedOut = false;
 
   /// The sessions refused since the login was last trusted, null for one the
   /// plugin didn't name.
