@@ -1,4 +1,5 @@
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -9,6 +10,12 @@ import "../support/bridge_id_storage.dart";
 class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockConnectionService() extends Mock implements ConnectionService;
+
+class _MockActiveBridgeLocality() extends Mock implements ActiveBridgeLocality;
+
+class _MockRegisteredBridgesService() extends Mock implements RegisteredBridgesService;
+
+class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
 const AuthUser _user = AuthUser(
   id: "user-1",
@@ -99,9 +106,10 @@ void main() {
         reconnects: true,
       ),
       (
-        name: "a computer the relay had yet to name (${reason.name})",
+        // The relay picked the computer, which can be another one.
+        name: "a computer that isn't known (${reason.name})",
         status: _lost(bridgeId: null, reason: reason),
-        reconnects: true,
+        reconnects: false,
       ),
       (
         name: "another computer (${reason.name})",
@@ -112,6 +120,14 @@ void main() {
     (
       name: "nothing, after a dropped connection",
       status: _lost(bridgeId: _thisComputer, reason: ConnectionLostReason.dropped),
+      reconnects: false,
+    ),
+    (
+      name: "nothing, while connected",
+      status: ConnectionStatus.connected(
+        config: _config.copyWith(bridgeId: _thisComputer),
+        health: const HealthResponse(healthy: true, version: "1.0.0", filesystemAccessDegraded: false),
+      ),
       reconnects: false,
     ),
   ]) {
@@ -147,6 +163,81 @@ void main() {
 
     verify(() => authSession.hasLocallyValidSession()).called(1);
     verifyNever(() => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")));
+  });
+
+  group("with the computer the app works on by default", () {
+    late ConnectionStatus status;
+    late List<String> followed;
+
+    /// Starts the real owners of the default computer. The app has no stored
+    /// target, and this computer knows [localBridgeId] from an earlier run.
+    Future<void> startTargeting({required String? localBridgeId}) async {
+      String? storedTarget;
+      followed = [];
+      status = const ConnectionStatus.disconnected();
+      statusTracker = BridgeStatusTracker(bridgeIdStorage: MemoryBridgeIdStorage()..bridgeId = localBridgeId);
+      await statusTracker.initialize();
+      service = DesktopRelayConnectionService(
+        authSession: authSession,
+        connectionService: connectionService,
+        statusTracker: statusTracker,
+      );
+      when(() => authSession.currentState).thenReturn(const AuthState.authenticated(user: _user));
+      when(() => authSession.authStateStream).thenAnswer(
+        (_) => BehaviorSubject.seeded(const AuthState.authenticated(user: _user)),
+      );
+      when(() => connectionService.currentStatus).thenAnswer((_) => status);
+      when(() => connectionService.readTargetBridgeId()).thenAnswer((_) async => storedTarget);
+      when(() => connectionService.retarget(bridgeId: any(named: "bridgeId"))).thenAnswer((call) async {
+        final bridgeId = call.namedArguments[#bridgeId] as String;
+        storedTarget = bridgeId;
+        followed.add(bridgeId);
+      });
+      when(
+        () => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
+      ).thenAnswer((_) async {});
+      final orchestrator = DesktopComputerTargetOrchestrator(
+        statusTracker: statusTracker,
+        selectedComputerService: SelectedComputerService(
+          connectionService: connectionService,
+          activeBridgeLocality: _MockActiveBridgeLocality(),
+          registeredBridgesService: _MockRegisteredBridgesService(),
+          productAnalyticsService: _MockProductAnalyticsService(),
+        ),
+        authSession: authSession,
+      );
+      addTearDown(orchestrator.dispose);
+      await orchestrator.start();
+      // What the first connection takes as its target, before a computer refuses it.
+      status = _lost(bridgeId: storedTarget, reason: ConnectionLostReason.computerNeedsUpdate);
+    }
+
+    test("a new computer without an id leaves an unknown computer's refusal alone, then follows its own id", () async {
+      await startTargeting(localBridgeId: null);
+
+      // Its bridge found no other one, but registering it failed.
+      await service.recoverFromRefusal();
+      verifyNever(() => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")));
+      expect(followed, isEmpty);
+
+      statusTracker.handleRegistered(bridgeId: _thisComputer, accountId: "user-1");
+      await pumpEventQueue();
+      expect(followed, [_thisComputer]);
+    });
+
+    test("a computer that knows its id is the target before anything can refuse, so it reconnects", () async {
+      await startTargeting(localBridgeId: _thisComputer);
+      expect(followed, [_thisComputer]);
+      expect(status.targetBridgeId, _thisComputer);
+
+      // The bridge comes back with the same id, which nothing follows again.
+      statusTracker.handleRegistered(bridgeId: _thisComputer, accountId: "user-1");
+      await pumpEventQueue();
+      expect(followed, [_thisComputer]);
+
+      await service.recoverFromRefusal();
+      verify(() => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout"))).called(1);
+    });
   });
 
   test("connects for a token-only destination with locally valid tokens", () async {

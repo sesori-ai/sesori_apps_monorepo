@@ -57,12 +57,14 @@ class DesktopRelayConnectionService({
     await _connectionService.reconnectAndAwaitOutcome(timeout: _reconnectTimeout);
   }
 
-  /// A refused connection without a target was routed by the relay, to
-  /// whichever bridge answered. It counts as this computer, as elsewhere.
+  /// A refused connection without a target doesn't count: the relay picked the
+  /// computer, which can be another one. The app moves to this computer by
+  /// itself once its bridge registers with a new id.
   bool get _wasRefusedOnThisComputer => switch (_connectionService.currentStatus) {
     ConnectionLost(:final reason, :final config) =>
       reason != ConnectionLostReason.dropped &&
-          (config.bridgeId == null || config.bridgeId == _statusTracker.status.bridgeId),
+          config.bridgeId != null &&
+          config.bridgeId == _statusTracker.status.bridgeId,
     ConnectionDisconnected() || ConnectionConnected() || ConnectionReconnecting() || ConnectionBridgeOffline() => false,
   };
 

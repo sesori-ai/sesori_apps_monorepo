@@ -365,6 +365,36 @@ void main() {
       );
     });
 
+    test("a refusal is retried once per start of the bridge, however it came up", () async {
+      void emit(BridgeProcessState state) =>
+          processService.emit(state: state, desiredState: BridgeProcessDesiredState.on);
+      await cubit.initialize();
+      emit(const BridgeProcessContention());
+      await pumpEventQueue();
+      expect(relayConnectionService.refusalRecoverCalls, 0);
+
+      // An automatic check found the other bridge gone.
+      emit(const BridgeProcessRunning(pid: 42));
+      await pumpEventQueue();
+      expect(relayConnectionService.refusalRecoverCalls, 1);
+
+      // This bridge refused the app again: nothing retries while it runs.
+      statusTracker.markHelperConnected();
+      emit(const BridgeProcessRunning(pid: 42));
+      await pumpEventQueue();
+      expect(relayConnectionService.refusalRecoverCalls, 1);
+
+      // A check that crashed, then the start after it.
+      emit(const BridgeProcessContention());
+      emit(const BridgeProcessCrashRetryScheduled(exitCode: 1, crashCount: 1, delay: Duration(seconds: 1)));
+      emit(const BridgeProcessStarting());
+      await pumpEventQueue();
+      expect(relayConnectionService.refusalRecoverCalls, 1);
+      emit(const BridgeProcessRunning(pid: 43));
+      await pumpEventQueue();
+      expect(relayConnectionService.refusalRecoverCalls, 2);
+    });
+
     test("exposes Take Over when the relay was displaced", () async {
       statusTracker.markHelperConnected();
       statusTracker.applyStatus(
@@ -1369,6 +1399,12 @@ class _FakeDesktopInstanceService() implements DesktopInstanceService {
 
 class _FakeDesktopRelayConnectionService() implements DesktopRelayConnectionService {
   int recoverCalls = 0;
+  int refusalRecoverCalls = 0;
+
+  @override
+  Future<void> recoverFromRefusal() async {
+    refusalRecoverCalls++;
+  }
 
   @override
   Future<void> recoverForAuthenticatedDestination() async {

@@ -200,6 +200,8 @@ void main() {
     expect(answers, everyElement(isFalse), reason: "a check must never replace the other bridge");
     expect(cubit.state.processState, isA<BridgeProcessContention>());
 
+    // Its own first start tried once too.
+    clearInteractions(relay);
     otherBridgeRuns = false;
     final spawnsBefore = spawns;
     await tester.pump(const Duration(seconds: 92));
