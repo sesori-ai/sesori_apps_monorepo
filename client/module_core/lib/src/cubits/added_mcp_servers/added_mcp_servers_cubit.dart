@@ -26,7 +26,7 @@ class AddedMcpServersCubit({
   /// Bumped by every read and removal, so only a read nothing overtook lands.
   int _generation = 0;
 
-  /// Repeats a failed background read, so a missed change still shows.
+  /// Repeats a failed read, so a missed change still shows.
   Timer? _retry;
   int _retries = 0;
 
@@ -65,6 +65,7 @@ class AddedMcpServersCubit({
     if (profile == _profile) return;
     _profile = profile;
     _retry?.cancel();
+    _retries = 0;
     _generation++;
     if (profile == null) return emit(const AddedMcpServersNoProfile());
     emit(const AddedMcpServersLoading());
@@ -85,13 +86,14 @@ class AddedMcpServersCubit({
     if (isClosed || generation != _generation) return;
     final shown = state;
     if (servers == null) {
-      if (inBackground && _retries < failedLoadRetryDelays.length) {
+      if (_retries < failedLoadRetryDelays.length) {
         _retry = Timer(failedLoadRetryDelays[_retries++], () => unawaited(_read(inBackground: true)));
       }
       // Nobody asked for this read, so its failure doesn't take the list away.
       if (!inBackground || shown is! AddedMcpServersReady) emit(const AddedMcpServersFailed());
       return;
     }
+    _retries = 0;
     emit(
       AddedMcpServersReady(
         profileId: profile.profileId,

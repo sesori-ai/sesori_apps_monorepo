@@ -123,6 +123,24 @@ void main() {
     });
   });
 
+  test("a missed change still shows after a refresh by the user failed too", () {
+    fakeAsync((async) {
+      late AddedMcpServersCubit cubit;
+      unawaited(create().then((created) => cubit = created));
+      async.elapse(const Duration(seconds: 1));
+      when(() => api.list(profileId: "main")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      async.flushMicrotasks();
+      unawaited(cubit.refresh());
+      async.flushMicrotasks();
+      expect(cubit.state, isA<AddedMcpServersFailed>());
+
+      answer(profileId: "main", servers: const [_posts]);
+      async.elapse(failedLoadRetryDelays[1]);
+      expect(cubit.state, shows(const [_posts]));
+    });
+  });
+
   test("a try stopped after its server was added leaves the server in the list", () async {
     answer(profileId: "main", servers: const []);
     final list = await create();
