@@ -94,15 +94,6 @@ class KeptNoticeRepository({
     for (final (key: _, :notice) in await _ofSession(groupId: _waitingGroupId, sessionId: sessionId)) notice.afterTurn,
   ];
 
-  /// Whether [sessionId] has a notice that waits, or that its harness has or
-  /// may have without having confirmed it.
-  Future<bool> hasAny({required String sessionId}) => _dao.transaction(() async {
-    for (final groupId in [_waitingGroupId, _givenGroupId]) {
-      if ((await _dao.listRecordsOfSession(groupId: groupId, sessionId: sessionId)).isNotEmpty) return true;
-    }
-    return false;
-  });
-
   /// Takes the oldest waiting notice of [sessionId] with that [afterTurn] for
   /// its send. Null when there is none.
   Future<({String key, SessionNotice notice})?> give({required String sessionId, required bool afterTurn}) async {

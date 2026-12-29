@@ -146,9 +146,9 @@ class RefusedTurnService({
         timing: SessionNoticeTiming.afterTurn,
         build: () async {
           // An answer given meanwhile starts the turn itself. Asked before the
-          // events settle: one no longer kept by now was sent, and its turn
-          // is among them.
-          if (await _keptNotices.hasAny(sessionId: sessionId)) return null;
+          // events settle: one no longer under way by now was sent, and its
+          // turn is among them.
+          if (await _keptNotices.hasPending(sessionId: sessionId)) return null;
           // A message or duty that came first may have started a turn that
           // is still on its way here.
           await _events.settled(pluginId: turn.pluginId);

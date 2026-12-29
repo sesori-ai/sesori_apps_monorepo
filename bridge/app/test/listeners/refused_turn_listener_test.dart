@@ -244,20 +244,41 @@ void main() {
     await pumpEventQueue();
 
     expect([for (final sent in answers.sent) sent.sessionId], ["seo"]);
-    expect(await keptNotices.hasAny(sessionId: "seo"), isFalse);
+    expect(await keptNotices.hasPending(sessionId: "seo"), isFalse);
     // The other agent has no answer waiting, so it is continued.
     expect([for (final sent in rig.notices.sent) sent.sessionId], ["sesori"]);
   });
 
   test("an answer already on its way goes on with the turn alone", () async {
     await rig.refusedTurn(sessionId: "seo");
-    answers.mode = ScriptedNoticeMode.crashAfterSend;
+    final confirmed = Completer<PluginSesoriPromptReach>();
+    answers.reaches.add(confirmed.future);
     await answerPage(sessionId: "seo");
     await pumpEventQueue();
     await rig.plugin(state: _Login.fine);
 
     expect(answers.sent, hasLength(1));
     expect(rig.notices.sent, isEmpty);
+    confirmed.complete(PluginSesoriPromptReach.read);
+    await pumpEventQueue();
+    expect(await keptNotices.hasPending(sessionId: "seo"), isFalse);
+  });
+
+  test("an answer whose send ended unclear doesn't hold back a later refused turn", () async {
+    answers.mode = ScriptedNoticeMode.crashAfterSend;
+    await answerPage(sessionId: "seo");
+    await pumpEventQueue();
+    await rig.turn(sessionId: "seo");
+
+    await rig.refusedTurn(sessionId: "seo");
+    await rig.plugin(state: _Login.signedOut);
+    await rig.plugin(state: _Login.fine);
+
+    expect(rig.notices.sent, hasLength(1));
+    // The old answer isn't sent again.
+    await keptNotices.resumePending();
+    await pumpEventQueue();
+    expect(answers.sent, hasLength(1));
   });
 
   test("a turn the user stopped stays stopped", () async {

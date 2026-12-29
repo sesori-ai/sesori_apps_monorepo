@@ -24,6 +24,9 @@ class KeptNoticeService({
   /// one waiting, so a refused notice still goes before the ones after it.
   final Map<_Line, int> _open = {};
 
+  /// How many deliveries run per session.
+  final Map<String, int> _sending = {};
+
   /// Done before the first send, so what it finds is from an earlier bridge.
   late final Future<void> _leftoversRemoved = _removeLeftovers();
 
@@ -79,12 +82,12 @@ class KeptNoticeService({
     }
   }
 
-  /// Whether a notice for [sessionId] waits or is on its way, so that one is
-  /// what its agent goes on with.
-  Future<bool> hasAny({required String sessionId}) async {
-    await _leftoversRemoved;
-    return await _kept.hasAny(sessionId: sessionId);
-  }
+  /// Whether a notice for [sessionId] waits or is being sent, so that one is
+  /// what its agent goes on with. One whose send ended unclear doesn't count:
+  /// its harness starts a turn with it, or never got it.
+  Future<bool> hasPending({required String sessionId}) async =>
+      // Read first: one taken for its send meanwhile is in [_sending] by then.
+      (await _kept.waitingAfterTurn(sessionId: sessionId)).isNotEmpty || _sending.containsKey(sessionId);
 
   /// Forgets what waits for [sessionId], whose agent is retired.
   Future<void> removeOfSession({required String sessionId}) => _kept.removeOfSession(sessionId: sessionId);
@@ -126,6 +129,7 @@ class KeptNoticeService({
     final (:sessionId, :timing) = line;
     final delivery = _Delivery();
     _changeOpen(line: line, by: 1);
+    _sending.update(sessionId, (count) => count + 1, ifAbsent: () => 1);
     final outcome = await _notices.deliverStored(
       sessionId: sessionId,
       timing: timing,
@@ -145,6 +149,7 @@ class KeptNoticeService({
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
     );
     if (delivery.key == null) _changeOpen(line: line, by: -1);
+    if (_sending.update(sessionId, (count) => count - 1) == 0) _sending.remove(sessionId);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
       case SessionNoticeOutcome.sent:
