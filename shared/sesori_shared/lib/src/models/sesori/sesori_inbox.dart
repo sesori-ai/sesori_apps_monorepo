@@ -778,8 +778,7 @@ sealed class AnswerApprovalRequest with _$AnswerApprovalRequest {
     required String todoId,
     @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required SesoriApprovalDecision decision,
 
-    // COMPATIBILITY 2026-12-29 (v2.0.1): older apps omit the note and the key, which read as null. Both stay
-    // nullable: most answers have neither.
+    // Most answers have neither a note nor a key, and older apps omit both.
     /// The user's note to Sesori, for an MCP server setup.
     required String? note,
 

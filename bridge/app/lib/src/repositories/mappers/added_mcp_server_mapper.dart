@@ -1,10 +1,10 @@
 import "dart:io" show HttpStatus;
 
-import "package:sesori_shared/sesori_shared.dart"
-    show AddedMcpServerProblem, AddedMcpServerSignIn, AddedMcpServerStatus, AddedMcpServerSummary, AddedMcpServerUsers;
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../../models/added_mcp_call.dart";
 import "../models/added_mcp_server.dart";
+import "../models/sesori_agent.dart";
 
 extension AddedMcpServerMapper on AddedMcpServer {
   /// The server as Settings › MCP servers lists it, without its key.
@@ -25,6 +25,52 @@ extension AddedMcpServerMapper on AddedMcpServer {
     },
     toolCount: toolCount,
   );
+
+  /// How the server is reached now, as a request to change it shows it.
+  McpServerSetupConnection toSetupConnection() => webConnection(
+    address: address,
+    needsKey: switch (signIn) {
+      AddedMcpNoSignIn() => false,
+      AddedMcpKeySignIn() => true,
+    },
+  );
+}
+
+/// A connection by web address, as a setup request shows it.
+McpServerSetupConnection webConnection({required Uri address, required bool needsKey}) => McpServerSetupConnection.web(
+  address: "$address",
+  signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
+);
+
+extension AddedMcpAccessMapper on AddedMcpAccess {
+  /// Who may use a server, as a setup request shows it. [members] are the
+  /// profile's.
+  McpServerSetupAccess toSetupAccess({required List<SesoriAgent> members}) => switch (this) {
+    AddedMcpAllAgents() => const McpServerSetupAccess.allAgents(),
+    AddedMcpChosenAgents(:final agentIds) => McpServerSetupAccess.chosenAgents(
+      agents: [
+        for (final member in members)
+          if (agentIds.contains(member.id))
+            McpServerSetupAgent(
+              id: member.id,
+              name: switch (member.role) {
+                SesoriAgentRole.orchestrator => "Sesori",
+                SesoriAgentRole.agent => member.name,
+              },
+            ),
+      ],
+    ),
+  };
+}
+
+extension McpServerSetupAccessMapper on McpServerSetupAccess {
+  AddedMcpAccess toStored() => switch (this) {
+    McpServerSetupAllAgents() => const AddedMcpAllAgents(),
+    McpServerSetupChosenAgents(:final agents) => AddedMcpChosenAgents(
+      agentIds: {for (final agent in agents) agent.id},
+    ),
+    McpServerSetupAccessUnknown() => throw StateError("A setup request has an unknown access"),
+  };
 }
 
 extension AddedMcpRefusalMapper on AddedMcpRefusal {

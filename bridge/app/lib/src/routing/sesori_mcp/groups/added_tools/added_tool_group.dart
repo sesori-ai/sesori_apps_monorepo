@@ -139,12 +139,11 @@ class AddedToolGroup({
     final address = requiredToolText(value: args.address, field: "address");
     final why = requiredToolText(value: args.why, field: "why");
     final needsKey = switch (args.signIn) {
-      "none" => false,
-      "key" => true,
-      "browser" => throw const InvalidToolArguments(
+      AddedServerSignInArgument.none => false,
+      AddedServerSignInArgument.key => true,
+      AddedServerSignInArgument.browser => throw const InvalidToolArguments(
         reason: "A service that signs in through the browser can't be added yet.",
       ),
-      _ => throw const InvalidToolArguments(reason: "sign_in must be none or key."),
     };
     final toAll = args.allAgents ?? false;
     final agentIds = args.agentIds ?? const [];
