@@ -26,7 +26,7 @@ AddedMcpServerSummary _server({
   name: "Server $id",
   signIn: signIn,
   status: status,
-  allAgents: true,
+  users: AddedMcpServerUsers.all,
   toolCount: toolCount,
 );
 
@@ -159,6 +159,24 @@ void main() {
         "Update the app to see its state",
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    testWidgets("says who may use each server, with its tools when known", (tester) async {
+      await pump(
+        tester,
+        state: _ready(
+          servers: [
+            for (final users in AddedMcpServerUsers.values)
+              for (final toolCount in [14, 1, null])
+                _tickets.copyWith(id: "${users.name}-$toolCount", users: users, toolCount: toolCount),
+          ],
+        ),
+      );
+      for (final users in ["All agents", "Some agents", "No agents", "Update the app to see its state"]) {
+        for (final text in ["$users · 14 tools", "$users · 1 tool", users]) {
+          expect(find.text(text, skipOffstage: false), findsOneWidget, reason: text);
+        }
       }
     });
 

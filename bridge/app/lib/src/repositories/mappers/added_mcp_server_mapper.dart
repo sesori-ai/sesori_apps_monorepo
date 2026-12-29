@@ -1,7 +1,7 @@
 import "dart:io" show HttpStatus;
 
 import "package:sesori_shared/sesori_shared.dart"
-    show AddedMcpServerProblem, AddedMcpServerSignIn, AddedMcpServerStatus, AddedMcpServerSummary;
+    show AddedMcpServerProblem, AddedMcpServerSignIn, AddedMcpServerStatus, AddedMcpServerSummary, AddedMcpServerUsers;
 
 import "../../models/added_mcp_call.dart";
 import "../models/added_mcp_server.dart";
@@ -19,9 +19,9 @@ extension AddedMcpServerMapper on AddedMcpServer {
       AddedMcpServerState.ready => AddedMcpServerStatus.ready,
       AddedMcpServerState.signInNeeded => AddedMcpServerStatus.signInNeeded,
     },
-    allAgents: switch (access) {
-      AddedMcpAllAgents() => true,
-      AddedMcpChosenAgents() => false,
+    users: switch (access) {
+      AddedMcpAllAgents() => AddedMcpServerUsers.all,
+      AddedMcpChosenAgents(:final agentIds) => agentIds.isEmpty ? AddedMcpServerUsers.none : AddedMcpServerUsers.some,
     },
     toolCount: toolCount,
   );

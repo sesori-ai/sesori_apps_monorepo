@@ -121,7 +121,12 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
     final (text, color) = switch (server.status) {
       AddedMcpServerStatus.ready => (
         [
-          if (server.allAgents) loc.settingsMcpServersAllAgents,
+          switch (server.users) {
+            AddedMcpServerUsers.all => loc.settingsMcpServersAllAgents,
+            AddedMcpServerUsers.some => loc.settingsMcpServersSomeAgents,
+            AddedMcpServerUsers.none => loc.settingsMcpServersNoAgents,
+            AddedMcpServerUsers.unknown => loc.settingsMcpServersStatusUnknown,
+          },
           if (toolCount != null) loc.settingsMcpServersToolCount(toolCount),
         ].join(" · "),
         prego.colors.textTertiary,

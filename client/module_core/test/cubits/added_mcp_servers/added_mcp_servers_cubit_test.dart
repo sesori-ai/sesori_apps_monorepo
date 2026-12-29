@@ -17,7 +17,7 @@ const _posts = AddedMcpServerSummary(
   name: "Posts",
   signIn: AddedMcpServerSignIn.key,
   status: AddedMcpServerStatus.ready,
-  allAgents: true,
+  users: AddedMcpServerUsers.all,
   toolCount: 2,
 );
 const _issues = AddedMcpServerSummary(
@@ -25,7 +25,7 @@ const _issues = AddedMcpServerSummary(
   name: "Issues",
   signIn: AddedMcpServerSignIn.none,
   status: AddedMcpServerStatus.ready,
-  allAgents: true,
+  users: AddedMcpServerUsers.all,
   toolCount: null,
 );
 

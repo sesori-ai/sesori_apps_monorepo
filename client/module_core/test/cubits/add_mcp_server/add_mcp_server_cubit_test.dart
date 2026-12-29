@@ -13,7 +13,7 @@ const _added = AddAddedMcpServerResult.added(
     name: "Posts",
     signIn: AddedMcpServerSignIn.key,
     status: AddedMcpServerStatus.ready,
-    allAgents: true,
+    users: AddedMcpServerUsers.all,
     toolCount: 2,
   ),
 );

@@ -39,7 +39,8 @@ are separate: see [MCP management](mcp-management.md).
 
 - Settings › Sesori has an "MCP servers" row on phone and desktop. With a bridge that doesn't say
   `supportsAddedMcpServers`, the row says "Update Sesori on your computer to use this", also on a tap, and opens nothing.
-- The page lists the open profile's servers with "All agents" and the number of tools when known. A server whose key was
+- The page lists the open profile's servers with "All agents", "Some agents" (chosen ones, Sesori included) or
+  "No agents" (every chosen one was retired or moved), and the number of tools when known. A server whose key was
   refused says so first, then how to replace the key. The list follows `sesori.profiles.changed`.
 - The ⋯ menu of a server removes it after one question, which says that its key is deleted too.
 - The add sheet takes an address, a name and a key, or "No sign-in". The key is hidden, never logged or kept as a draft,

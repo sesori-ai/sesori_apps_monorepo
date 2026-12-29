@@ -163,9 +163,7 @@ as List<AddedMcpServerSummary>,
 /// @nodoc
 mixin _$AddedMcpServerSummary {
 
- String get id; String get name;@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn get signIn;@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus get status;/// Whether every agent of the profile may use it, also ones that join
-/// later.
- bool get allAgents;/// How many tools it offered when the bridge last asked; null when that is
+ String get id; String get name;@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn get signIn;@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus get status;@JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) AddedMcpServerUsers get users;/// How many tools it offered when the bridge last asked; null when that is
 /// not known.
  int? get toolCount;
 /// Create a copy of AddedMcpServerSummary
@@ -181,20 +179,20 @@ $AddedMcpServerSummaryCopyWith<AddedMcpServerSummary> get copyWith => _$AddedMcp
 @override
 bool operator ==(Object other) {
   final _this = this as AddedMcpServerSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpServerSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.signIn, _this.signIn) || other.signIn == _this.signIn)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.allAgents, _this.allAgents) || other.allAgents == _this.allAgents)&&(identical(other.toolCount, _this.toolCount) || other.toolCount == _this.toolCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpServerSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.signIn, _this.signIn) || other.signIn == _this.signIn)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.users, _this.users) || other.users == _this.users)&&(identical(other.toolCount, _this.toolCount) || other.toolCount == _this.toolCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AddedMcpServerSummary;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.signIn,_this.status,_this.allAgents,_this.toolCount);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.signIn,_this.status,_this.users,_this.toolCount);
 }
 
 @override
 String toString() {
   final _this = this as AddedMcpServerSummary;
-  return 'AddedMcpServerSummary(id: ${_this.id}, name: ${_this.name}, signIn: ${_this.signIn}, status: ${_this.status}, allAgents: ${_this.allAgents}, toolCount: ${_this.toolCount})';
+  return 'AddedMcpServerSummary(id: ${_this.id}, name: ${_this.name}, signIn: ${_this.signIn}, status: ${_this.status}, users: ${_this.users}, toolCount: ${_this.toolCount})';
 }
 
 
@@ -205,7 +203,7 @@ abstract mixin class $AddedMcpServerSummaryCopyWith<$Res>  {
   factory $AddedMcpServerSummaryCopyWith(AddedMcpServerSummary value, $Res Function(AddedMcpServerSummary) _then) = _$AddedMcpServerSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name,@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn signIn,@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus status, bool allAgents, int? toolCount
+ String id, String name,@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn signIn,@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus status,@JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) AddedMcpServerUsers users, int? toolCount
 });
 
 
@@ -222,14 +220,14 @@ class _$AddedMcpServerSummaryCopyWithImpl<$Res>
 
 /// Create a copy of AddedMcpServerSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? signIn = null,Object? status = null,Object? allAgents = null,Object? toolCount = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? signIn = null,Object? status = null,Object? users = null,Object? toolCount = freezed,}) {
   return _then(AddedMcpServerSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,signIn: null == signIn ? _self.signIn : signIn // ignore: cast_nullable_to_non_nullable
 as AddedMcpServerSignIn,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as AddedMcpServerStatus,allAgents: null == allAgents ? _self.allAgents : allAgents // ignore: cast_nullable_to_non_nullable
-as bool,toolCount: freezed == toolCount ? _self.toolCount : toolCount // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerStatus,users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerUsers,toolCount: freezed == toolCount ? _self.toolCount : toolCount // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }
@@ -242,16 +240,14 @@ as int?,
 @JsonSerializable()
 
 class _AddedMcpServerSummary implements AddedMcpServerSummary {
-  const _AddedMcpServerSummary({required this.id, required this.name, @JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) required this.signIn, @JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) required this.status, required this.allAgents, required this.toolCount});
+  const _AddedMcpServerSummary({required this.id, required this.name, @JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) required this.signIn, @JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) required this.status, @JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) required this.users, required this.toolCount});
   factory _AddedMcpServerSummary.fromJson(Map<String, dynamic> json) => _$AddedMcpServerSummaryFromJson(json);
 
 @override final  String id;
 @override final  String name;
 @override@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) final  AddedMcpServerSignIn signIn;
 @override@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) final  AddedMcpServerStatus status;
-/// Whether every agent of the profile may use it, also ones that join
-/// later.
-@override final  bool allAgents;
+@override@JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) final  AddedMcpServerUsers users;
 /// How many tools it offered when the bridge last asked; null when that is
 /// not known.
 @override final  int? toolCount;
@@ -269,18 +265,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AddedMcpServerSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.signIn, signIn) || other.signIn == signIn)&&(identical(other.status, status) || other.status == status)&&(identical(other.allAgents, allAgents) || other.allAgents == allAgents)&&(identical(other.toolCount, toolCount) || other.toolCount == toolCount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AddedMcpServerSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.signIn, signIn) || other.signIn == signIn)&&(identical(other.status, status) || other.status == status)&&(identical(other.users, users) || other.users == users)&&(identical(other.toolCount, toolCount) || other.toolCount == toolCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,signIn,status,allAgents,toolCount);
+    return Object.hash(runtimeType,id,name,signIn,status,users,toolCount);
 }
 
 @override
 String toString() {
-    return 'AddedMcpServerSummary(id: $id, name: $name, signIn: $signIn, status: $status, allAgents: $allAgents, toolCount: $toolCount)';
+    return 'AddedMcpServerSummary(id: $id, name: $name, signIn: $signIn, status: $status, users: $users, toolCount: $toolCount)';
 }
 
 
@@ -291,7 +287,7 @@ abstract mixin class _$AddedMcpServerSummaryCopyWith<$Res> implements $AddedMcpS
   factory _$AddedMcpServerSummaryCopyWith(_AddedMcpServerSummary value, $Res Function(_AddedMcpServerSummary) _then) = __$AddedMcpServerSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name,@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn signIn,@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus status, bool allAgents, int? toolCount
+ String id, String name,@JsonKey(unknownEnumValue: AddedMcpServerSignIn.unknown) AddedMcpServerSignIn signIn,@JsonKey(unknownEnumValue: AddedMcpServerStatus.unknown) AddedMcpServerStatus status,@JsonKey(unknownEnumValue: AddedMcpServerUsers.unknown) AddedMcpServerUsers users, int? toolCount
 });
 
 
@@ -308,14 +304,14 @@ class __$AddedMcpServerSummaryCopyWithImpl<$Res>
 
 /// Create a copy of AddedMcpServerSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? signIn = null,Object? status = null,Object? allAgents = null,Object? toolCount = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? signIn = null,Object? status = null,Object? users = null,Object? toolCount = freezed,}) {
   return _then(_AddedMcpServerSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,signIn: null == signIn ? _self.signIn : signIn // ignore: cast_nullable_to_non_nullable
 as AddedMcpServerSignIn,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as AddedMcpServerStatus,allAgents: null == allAgents ? _self.allAgents : allAgents // ignore: cast_nullable_to_non_nullable
-as bool,toolCount: freezed == toolCount ? _self.toolCount : toolCount // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerStatus,users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
+as AddedMcpServerUsers,toolCount: freezed == toolCount ? _self.toolCount : toolCount // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }

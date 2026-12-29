@@ -1001,7 +1001,7 @@ void main() {
             name: "Notes",
             signIn: AddedMcpServerSignIn.none,
             status: AddedMcpServerStatus.ready,
-            allAgents: true,
+            users: AddedMcpServerUsers.all,
             toolCount: 2,
           ),
         ],

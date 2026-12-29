@@ -8,6 +8,8 @@ import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/models/added_mcp_call.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/added_mcp_server_mapper.dart";
+import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/routing/add_added_mcp_server_handler.dart";
 import "package:sesori_bridge/src/routing/cancel_added_mcp_server_add_handler.dart";
@@ -103,6 +105,47 @@ void main() {
     return AddedMcpServerList.fromJson(jsonDecodeMap(response.body ?? "")).servers;
   }
 
+  test("lists whether all, some or none of the agents may use a server, none once the only one is retired", () async {
+    await insertTestSession(
+      db: database,
+      sessionId: "ana",
+      backendSessionId: "ana",
+      pluginId: "codex",
+      projectId: "project",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    final ana = await agents.addAgent(
+      profileId: "work",
+      role: SesoriAgentRole.agent,
+      name: "ana",
+      label: null,
+      sessionId: "ana",
+      pluginId: "codex",
+    );
+    await add();
+    await service.add(
+      attemptId: "chosen",
+      profileId: "work",
+      name: "Chosen",
+      address: "${stub.address}",
+      signIn: const AddedMcpNewNoSignIn(),
+      access: AddedMcpChosenAgents(agentIds: {ana.id}),
+    );
+    Future<Map<String, AddedMcpServerUsers>> users() async => {
+      for (final server in await list()) server.name: server.users,
+    };
+    expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.some});
+
+    await agents.retire(agentId: ana.id);
+    expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.none});
+  });
+
   for (final typed in [_key, "Bearer $_key", " bearer  $_key\n"]) {
     test("adds a server with the key once after Bearer: ${jsonEncode(typed.replaceAll(_key, "…"))}", () async {
       stub.key = "Bearer $_key";
@@ -112,7 +155,7 @@ void main() {
       final server = (result as AddAddedMcpServerAdded).server;
       expect(server.signIn, AddedMcpServerSignIn.key);
       expect(server.status, AddedMcpServerStatus.ready);
-      expect(server.allAgents, isTrue);
+      expect(server.users, AddedMcpServerUsers.all);
       expect(server.toolCount, 1);
       expect(await list(), [server]);
       expect(storage.values.values.map(utf8.decode), ["Bearer $_key"]);
