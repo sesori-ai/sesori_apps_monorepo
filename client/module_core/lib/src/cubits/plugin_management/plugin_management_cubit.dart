@@ -48,6 +48,11 @@ class PluginManagementCubit({
     _textDrafts.save(bridgeId: computer.bridgeId, edit: edit, text: text);
   }
 
+  /// Forgets [text] once its computer has it, but not a newer text typed since.
+  void _dropSavedText({required OnlyComputer computer, required HarnessTextEdit edit, required String? text}) {
+    if (unsavedText(computer: computer, edit: edit) == text) dropUnsavedText(computer: computer, edit: edit);
+  }
+
   Future<void> refresh() => _service.refresh();
 
   /// Signs the harness in to [target]: the computer's login, a new account or
@@ -80,8 +85,9 @@ class PluginManagementCubit({
       ),
     );
     final result = await _service.startAuthentication(pluginId: pluginId, target: target, computer: computer);
-    if (target is PluginAuthenticationTargetNewAccount && result is PluginAuthenticationStartChallenge) {
-      dropUnsavedText(computer: computer, edit: newName);
+    if (target case PluginAuthenticationTargetNewAccount(:final label)
+        when result is PluginAuthenticationStartChallenge) {
+      _dropSavedText(computer: computer, edit: newName, text: label);
     }
     if (isClosed) return true;
     final latest = state;
@@ -387,7 +393,7 @@ class PluginManagementCubit({
       logw("Couldn't rename a harness account", error);
       return false;
     }
-    dropUnsavedText(computer: computer, edit: edit);
+    _dropSavedText(computer: computer, edit: edit, text: label);
     return true;
   }
 
@@ -507,7 +513,9 @@ class PluginManagementCubit({
         final pending = _beginAction(target: target, replacePendingConfirmation: false);
         if (pending == null) return false;
         final result = await _service.updateIdleTimeout(request: request, computer: computer);
-        if (result is PluginManagementMutationResultSuccess) dropUnsavedText(computer: computer, edit: edit);
+        if (result is PluginManagementMutationResultSuccess) {
+          _dropSavedText(computer: computer, edit: edit, text: text);
+        }
         if (!_ownsAction(target: target, action: pending)) return true;
         // An idle-timeout update offers no force affordance, so a conflict here
         // is simply a failure.

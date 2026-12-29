@@ -173,6 +173,30 @@ void main() {
     );
   });
 
+  test("a save that succeeds late keeps the newer text that was refused", () async {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    final office = Completer<ApiError?>();
+    when(
+      () => service.renameAccount(pluginId: "one", accountId: "work", label: "Office", computer: computer),
+    ).thenAnswer((_) => office.future);
+    when(
+      () => service.renameAccount(pluginId: "one", accountId: "work", label: "Study", computer: computer),
+    ).thenAnswer((_) async => ApiError.generic());
+
+    final saving = cubit.renameAccount(computer: computer, pluginId: "one", accountId: "work", label: "Office");
+    await cubit.renameAccount(computer: computer, pluginId: "one", accountId: "work", label: "Study");
+    office.complete(null);
+    expect(await saving, isTrue);
+
+    expect(
+      cubit.unsavedText(
+        computer: computer,
+        edit: const HarnessTextEdit.accountName(pluginId: "one", accountId: "work"),
+      ),
+      "Study",
+    );
+  });
+
   test("starts loading and maps supported snapshots to idle ready state", () async {
     expect(cubit.state, const PluginManagementState.loading());
 
