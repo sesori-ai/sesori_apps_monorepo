@@ -39,7 +39,7 @@ class RefusedTurnService({
   /// The plugin of each session with a running turn, and the harness start
   /// that runs it.
   final Map<String, ({String pluginId, int? generation})> _running = {};
-  final Map<String, _RefusedTurn> _refused = {};
+  final Map<String, _EndedTurn> _refused = {};
 
   /// The sessions a notice continued since their last turn that ended without
   /// a refusal. Refused again, they get none, so it can't loop.
@@ -54,20 +54,25 @@ class RefusedTurnService({
   void noteTurnRuns({required String sessionId, required String pluginId, required int? generation}) {
     if (_stopped[sessionId] == false) return;
     _stopped.remove(sessionId);
-    if (_refused[sessionId]?.ended ?? false) _refused.remove(sessionId);
+    switch (_refused[sessionId]) {
+      case _RefusedTurn(ended: true) || _CutOffTurn():
+        _refused.remove(sessionId);
+      case _RefusedTurn() || null:
+        break;
+    }
     _running[sessionId] = (pluginId: pluginId, generation: generation);
   }
 
   void noteTurnEnded({required String sessionId}) {
     _running.remove(sessionId);
     if (_stopped.containsKey(sessionId)) _stopped[sessionId] = true;
-    final turn = _refused[sessionId];
-    if (turn != null && turn.isRefused) {
-      turn.ended = true;
-    } else {
+    switch (_refused[sessionId]) {
+      case final _RefusedTurn turn:
+        turn.ended = true;
       // A turn thought cut off ended after all.
-      _refused.remove(sessionId);
-      _continued.remove(sessionId);
+      case _CutOffTurn() || null:
+        _refused.remove(sessionId);
+        _continued.remove(sessionId);
     }
   }
 
@@ -83,9 +88,7 @@ class RefusedTurnService({
     if (_stopped.containsKey(sessionId) || _agents.roleOfSession(sessionId: sessionId) == null) return;
     _refused[sessionId] = _RefusedTurn(
       pluginId: pluginId,
-      isRefused: true,
       ended: !_running.containsKey(sessionId),
-      toldSesori: false,
     );
   }
 
@@ -102,7 +105,7 @@ class RefusedTurnService({
     }
   }
 
-  List<MapEntry<String, _RefusedTurn>> _refusedOf({required String pluginId}) => [
+  List<MapEntry<String, _EndedTurn>> _refusedOf({required String pluginId}) => [
     for (final entry in _refused.entries)
       if (entry.value.pluginId == pluginId) entry,
   ];
@@ -119,12 +122,10 @@ class RefusedTurnService({
     _running.removeWhere((_, run) => run.pluginId == pluginId);
     for (final sessionId in cutOff) {
       if (_agents.roleOfSession(sessionId: sessionId) == null) continue;
-      _refused.putIfAbsent(
-        sessionId,
-        () => _RefusedTurn(pluginId: pluginId, isRefused: false, ended: true, toldSesori: true),
-      );
+      _refused.putIfAbsent(sessionId, () => _CutOffTurn(pluginId: pluginId));
     }
     for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: pluginId)) {
+      if (turn is! _RefusedTurn) continue;
       turn.ended = true;
       if (turn.toldSesori) continue;
       turn.toldSesori = true;
@@ -138,7 +139,7 @@ class RefusedTurnService({
     }
   }
 
-  Future<void> _continueTurn({required String sessionId, required _RefusedTurn turn}) async {
+  Future<void> _continueTurn({required String sessionId, required _EndedTurn turn}) async {
     try {
       final outcome = await _notices.deliver(
         sessionId: sessionId,
@@ -174,15 +175,20 @@ class RefusedTurnService({
   }
 }
 
-class _RefusedTurn({
-  required final String pluginId,
+/// A turn that is continued once its harness is signed in.
+sealed class _EndedTurn({required final String pluginId}) {
+  bool isContinuing = false;
+}
 
-  /// Whether its own sign-in was refused, not only its harness stopped.
-  required final bool isRefused,
+/// Its own sign-in was refused, which Sesori is told once a check confirms it.
+final class _RefusedTurn({
+  required super.pluginId,
 
   /// Whether the turn is over, so that a running one is a new turn.
   required var bool ended,
-  required var bool toldSesori,
-}) {
-  bool isContinuing = false;
+}) extends _EndedTurn {
+  bool toldSesori = false;
 }
+
+/// It was running when a confirmed refusal of another turn stopped its harness.
+final class _CutOffTurn({required super.pluginId}) extends _EndedTurn;
