@@ -79,6 +79,7 @@ import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
+import "../../helpers/agent_outage_test_support.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/arming_test_support.dart";
 import "../../helpers/fake_command_executor.dart";
@@ -262,8 +263,9 @@ void main() {
           agents: _UnusedSesoriAgentService(),
           outsideSessions: _UnusedOutsideSessionService(),
           worktrees: _UnusedAgentWorktreeService(),
+          outages: const NoAgentOutages(),
         ),
-        MessageToolGroup(messages: _UnusedSesoriMessageService()),
+        MessageToolGroup(messages: _UnusedSesoriMessageService(), outages: const NoAgentOutages()),
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(
           canPersistSecrets: false,

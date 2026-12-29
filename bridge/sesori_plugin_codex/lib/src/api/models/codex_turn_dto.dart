@@ -31,6 +31,40 @@ enum CodexTurnStatus() {
   unknown,
 }
 
+/// Why a Codex app-server turn failed: `CodexErrorInfo` of the 0.180.0
+/// protocol, by its string or the one key of its object.
+enum CodexErrorKind() {
+  contextWindowExceeded,
+  sessionBudgetExceeded,
+  usageLimitExceeded,
+  apiKeySpendLimitExceeded,
+  projectSpendLimitExceeded,
+  organizationSpendLimitExceeded,
+  gatewaySpendLimitExceeded,
+  rateLimitExceeded,
+  flexUnavailable,
+  serverOverloaded,
+  modelNotFound,
+  policyCapacityUnavailable,
+  cyberPolicy,
+  bioPolicy,
+  misalignmentPolicyViolation,
+  tooManyDenials,
+  internalServerError,
+  unauthorized,
+  badRequest,
+  threadRollbackFailed,
+  sandboxError,
+  other,
+  inferenceHookDenied,
+  httpConnectionFailed,
+  responseStreamConnectionFailed,
+  responseStreamDisconnected,
+  responseTooManyFailedAttempts,
+  activeTurnNotSteerable,
+  unknown,
+}
+
 @Freezed(fromJson: true, toJson: false)
 sealed class CodexTurnDto with _$CodexTurnDto {
   const factory({

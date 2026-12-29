@@ -7,6 +7,7 @@ import "../../../../repositories/models/harness_start_blocker.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
+import "../../../../services/agent_outage_service.dart";
 import "../../../../services/agent_worktree_service.dart";
 import "../../../../services/harness_account_not_found_exception.dart";
 import "../../../../services/outside_session_service.dart";
@@ -24,6 +25,7 @@ class AgentToolGroup({
   required final SesoriAgentService _agents,
   required final OutsideSessionService _outsideSessions,
   required final AgentWorktreeService _worktrees,
+  required final AgentOutageService _outages,
 }) implements SesoriToolGroup {
   static const String _addedServersHeading =
       "Services the user added for you. list_added_tools shows their tools, call_added_tool uses one. Using them for "
@@ -153,6 +155,7 @@ class AgentToolGroup({
         return [
           for (final (:agent, :undelivered) in agents) ...[
             _agentLine(agent: agent),
+            ...await _statusLines(agent: agent),
             if (undelivered != null) "  ${_undelivered.format(undelivered: undelivered, recipientName: agent.name)}",
           ],
         ].join("\n");
@@ -373,6 +376,12 @@ class AgentToolGroup({
       "  harness: ${agent.pluginId}",
       if (agent.pause case final pause?) "  ${_pausedText(pause: pause)}" else "  running",
     ].join("\n");
+  }
+
+  /// The login an agent runs on, and why it can't work if so.
+  Future<List<String>> _statusLines({required SesoriAgent agent}) async {
+    final (:account, :outage) = await _outages.statusOf(agent: agent);
+    return ["  account: $account", if (outage != null) "  $outage"];
   }
 
   /// Who paused an agent, and why when Sesori or the agent gave a reason.

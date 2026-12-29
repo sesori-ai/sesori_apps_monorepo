@@ -1,5 +1,7 @@
-/// Whether a plugin can report terminal quota interruptions from live turns.
+/// Whether a plugin reports terminal quota interruptions of live turns that a
+/// continuation can be scheduled on.
 enum PluginQuotaReportingSupport() {
+  /// It reports none, or only ones without a reset time.
   unavailable,
 
   /// Reporting depends on the provider and error shape. A reported interruption
