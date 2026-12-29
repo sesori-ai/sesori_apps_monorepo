@@ -215,9 +215,17 @@ void main() {
 
   blocTest<VoiceInputCubit, VoiceInputState>(
     "discards a retained recording and returns to idle",
-    seed: () => VoiceInputState.retryPending(error: VoiceTranscriptionError.networkError(innerError: null)),
+    setUp: () =>
+        when(() => service.stopAndTranscribe(session: session))
+            .thenThrow(VoiceTranscriptionError.networkError(innerError: null)),
     build: () => VoiceInputCubit(service: service, session: session),
-    act: (cubit) => cubit.discard(),
+    act: (cubit) async {
+      await cubit.startRecording();
+      await cubit.stopAndTranscribe(limitReached: false);
+      await cubit.discard();
+    },
+    // Up to the recording that waits for a retry.
+    skip: 4,
     expect: () => const [VoiceInputState.discarding(), VoiceInputState.idle()],
     verify: (_) => verify(() => service.discard(session: session)).called(1),
   );

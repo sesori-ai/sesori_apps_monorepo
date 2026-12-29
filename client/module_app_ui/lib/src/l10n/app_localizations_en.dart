@@ -3048,6 +3048,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceErrorTooMany => 'Too many recordings in a short time. Wait a minute, then try again.';
 
   @override
+  String get voiceStopRecording => 'Stop recording';
+
+  @override
+  String get voiceFinishFirst => 'Finish recording first.';
+
+  @override
+  String get voiceRetryFirst => 'Retry or discard your recording first.';
+
+  @override
+  String get voiceTooLateTitle => 'This is already closed. What you said wasn\'t added.';
+
+  @override
+  String get voiceTooLateCopy => 'Copy text';
+
+  @override
   String get voiceHoldToSpeak => 'Hold the button while you speak.';
 
   @override

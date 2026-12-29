@@ -2364,6 +2364,26 @@
   "voiceErrorSavedRecordingMissing": "The saved recording is no longer available. Record again or type instead.",
   "voiceErrorNotAuthenticated": "Sign in to use voice input",
   "voiceErrorTooMany": "Too many recordings in a short time. Wait a minute, then try again.",
+  "voiceStopRecording": "Stop recording",
+  "@voiceStopRecording": {
+    "description": "Label of a field's microphone button while it records; it ends the recording and writes out the words."
+  },
+  "voiceFinishFirst": "Finish recording first.",
+  "@voiceFinishFirst": {
+    "description": "Notice when the user sends an answer while they still record into one of its fields, or its words are still being written out."
+  },
+  "voiceRetryFirst": "Retry or discard your recording first.",
+  "@voiceRetryFirst": {
+    "description": "Notice when the user sends an answer while a recording for one of its fields could not be written out and waits with its Retry and Discard buttons."
+  },
+  "voiceTooLateTitle": "This is already closed. What you said wasn't added.",
+  "@voiceTooLateTitle": {
+    "description": "Notice when a question page was answered elsewhere while the user spoke into one of its fields."
+  },
+  "voiceTooLateCopy": "Copy text",
+  "@voiceTooLateCopy": {
+    "description": "Button that copies the spoken words the question page can no longer take."
+  },
   "voiceHoldToSpeak": "Hold the button while you speak.",
   "@voiceHoldToSpeak": {
     "description": "Notice after a microphone button that records while held was let go too soon to hold any speech."

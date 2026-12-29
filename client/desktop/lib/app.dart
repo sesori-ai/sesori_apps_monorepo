@@ -215,7 +215,13 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
                     imageSharer: getIt.get<ImageSharer>,
                     // Linux has no share sheet.
                     canShareImages: defaultTargetPlatform != TargetPlatform.linux,
-                    child: child ?? const SizedBox.shrink(),
+                    child: VoiceFieldsScope(
+                      createCubit: () => VoiceFieldsCubit(
+                        service: getIt<VoiceTranscriptionService>(),
+                        authSession: getIt<AuthSession>(),
+                      ),
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
