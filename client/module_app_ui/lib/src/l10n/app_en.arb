@@ -466,13 +466,17 @@
   },
   "computerRemovedAlertTitle": "“{name}” was removed from your account.",
   "@computerRemovedAlertTitle": {
-    "description": "Popup alert shown once when the app moves away from the computer it was using, because that computer was removed from the account on another device. The name is the computer's name, or 'Computer' when it isn't known.",
+    "description": "Popup alert shown once when the app moves away from the computer it was using, because that computer was removed from the account on another device. The name is the computer's name.",
     "placeholders": {
       "name": {
         "type": "String",
         "example": "Studio Mac"
       }
     }
+  },
+  "computerRemovedAlertUnnamedTitle": "The computer you used was removed from your account.",
+  "@computerRemovedAlertUnnamedTitle": {
+    "description": "Like computerRemovedAlertTitle, for a computer whose name the app doesn't know."
   },
   "linkedComputerAlertSwitch": "Switch",
   "@linkedComputerAlertSwitch": {

@@ -50,7 +50,10 @@ class const ComputerAlerts({
   void _showRemoved({required BuildContext context, required RemovedComputerAlert alert}) {
     final loc = context.loc;
     _presenter(context: context)?.show(
-      title: loc.computerRemovedAlertTitle(alert.name ?? loc.homeComputerButtonUnnamed),
+      title: switch (alert.name) {
+        final name? => loc.computerRemovedAlertTitle(name),
+        null => loc.computerRemovedAlertUnnamedTitle,
+      },
       variant: PregoPopupAlertsNotificationsVariant.info,
     );
   }

@@ -92,7 +92,7 @@ void main() {
 
   for (final (name, text) in [
     ("Studio Mac", "“Studio Mac” was removed from your account."),
-    (null, "“Computer” was removed from your account."),
+    (null, "The computer you used was removed from your account."),
   ]) {
     testWidgets("says that $name was removed, without a Switch", (tester) async {
       await pumpAlerts(tester);

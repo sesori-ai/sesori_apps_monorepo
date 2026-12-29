@@ -79,7 +79,8 @@ area documents linked below own the detail.
 - **A computer removed elsewhere.** When the app waits on an offline target and the auth server's fresh list no longer
   has it, the app leaves it by itself: Sesori's home opens on the most recently seen other computer, preferring an
   online one, or on the setup page when the account has none. An alert says once "“<name>” was removed from your
-  account.", with "Computer" for a name no list gave since the app started; a removal made in this app shows none.
+  account.", or "The computer you used was removed from your
+  account." when no list named it since the app started; a removal made in this app shows none.
   Unsent words stay with the old computer's chat and never show in the next one's, and a running voice recording is
   dropped with its chat. This reports no `computer_switched`. A failed fetch or an
   older list never moves the app, and neither does a connected target or, on desktop, this computer's own bridge.

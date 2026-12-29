@@ -958,11 +958,17 @@ abstract class AppLocalizations {
   /// **'{name} is now linked'**
   String linkedComputerAlertTitle(String name);
 
-  /// Popup alert shown once when the app moves away from the computer it was using, because that computer was removed from the account on another device. The name is the computer's name, or 'Computer' when it isn't known.
+  /// Popup alert shown once when the app moves away from the computer it was using, because that computer was removed from the account on another device. The name is the computer's name.
   ///
   /// In en, this message translates to:
   /// **'“{name}” was removed from your account.'**
   String computerRemovedAlertTitle(String name);
+
+  /// Like computerRemovedAlertTitle, for a computer whose name the app doesn't know.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer you used was removed from your account.'**
+  String get computerRemovedAlertUnnamedTitle;
 
   /// Action on the 'is now linked' popup alert that switches the app to the newly linked computer.
   ///
