@@ -83,6 +83,8 @@ client's update steps shown wherever a feature needs a newer bridge.
   it then prints the full path. The npm bootstrap reports the link only when it made it.
 - `install.sh` run with a shell that can't read it (dash, zsh, macOS's `sh`) stops before anything is downloaded or
   changed, and names the command to run with bash.
+- `install.ps1` pasted into a PowerShell window leaves it open after an error, so the error can be read; run with
+  `-File` or `-Command` it ends with exit code 1.
 - A command we print has its line to itself, with any note on the line above: an interactive zsh passes
   a trailing `# note` on as arguments, and the bridge then stops with a usage error.
 - An interactive standalone `run` on a sufficiently wide terminal identifies the bridge

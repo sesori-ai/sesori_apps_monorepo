@@ -498,6 +498,10 @@ if ($env:SESORI_INSTALLER_LIBRARY_MODE -eq '1') {
     return
 }
 
+# Ends the script after an error it has explained. Unlike `exit`, it leaves the
+# window open when the script was pasted, and still ends -File with code 1.
+$NotInstalled = 'The Sesori Bridge was not installed.'
+
 Init-Style
 
 $detectedOsArchitecture = Resolve-OsArchitecture
@@ -513,7 +517,7 @@ switch ($detectedOsArchitecture) {
 if ($arch -notin @('x64', 'arm64')) {
     Write-Err "Unsupported architecture '$detectedOsArchitecture'."
     Write-Hint "Only x64 (AMD64) and arm64 are supported on Windows."
-    exit 1
+    throw $NotInstalled
 }
 
 $ArchiveName = "sesori-bridge-windows-$arch.zip"
@@ -526,7 +530,7 @@ if (-not $Release -and $arch -eq 'arm64') {
 }
 if (-not $Release) {
     Write-Err "Could not resolve a published bridge release for $ArchiveName."
-    exit 1
+    throw $NotInstalled
 }
 $AssetUrl = $Release.AssetUrl
 $ChecksumsUrl = $Release.ChecksumsUrl
@@ -573,7 +577,7 @@ try {
 
     if ($null -eq $expectedHash) {
         Write-Err "Could not find checksum entry for '$ArchiveName' in checksums.txt."
-        exit 1
+        throw $NotInstalled
     }
 
     if ($actualHash -ne $expectedHash) {
@@ -581,7 +585,7 @@ try {
         [Console]::Error.WriteLine('        ' + (Use-Paint $Script:C_DIM 'Expected:') + " $expectedHash")
         [Console]::Error.WriteLine('        ' + (Use-Paint $Script:C_DIM 'Got:     ') + " $actualHash")
         Write-Hint 'Download may be corrupted. Aborting.'
-        exit 1
+        throw $NotInstalled
     }
 
     Write-Ok 'Checksum verified'
@@ -597,7 +601,7 @@ try {
     $BinaryPath = Join-Path $BinDir $BinaryName
     if (-not (Test-Path $BinaryPath)) {
         Write-Err "Expected binary not found at '$BinaryPath' after extraction. Check archive structure."
-        exit 1
+        throw $NotInstalled
     }
 
     $resolvedVersion = $Release.TagName

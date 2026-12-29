@@ -902,6 +902,10 @@ Write-Output \$ReleasesApiUrl
       expect(script, matches(RegExp(r'^[\x00-\x7f]*$')));
     });
 
+    test('never exits, which would close the window it was pasted into', () {
+      expect(script, isNot(matches(RegExp(r'^\s*exit\b', multiLine: true))));
+    });
+
     test('supports x64 and arm64 architecture detection paths', () {
       expect(script, contains('function Resolve-OsArchitecture'));
       expect(script, contains(r'$env:PROCESSOR_ARCHITEW6432'));
