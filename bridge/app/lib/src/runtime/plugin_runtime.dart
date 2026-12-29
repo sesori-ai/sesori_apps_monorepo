@@ -2249,6 +2249,8 @@ class PluginRuntime({
                   event is BridgeSseSessionSignInFailed ||
                   // What the harness said before a stop still counts.
                   (_isRoutable(slot) && _isRowOrTurnEnd(event)) ||
+                  // The stop is what left it unread, and it goes out again.
+                  (event is BridgeSseMessageRemoved && event.isUnreadNotice) ||
                   (slot.allowPendingInputResolutionsDuringStop && _isPendingInputResolution(event)),
               terminalHandoffConsumed: null,
             ));

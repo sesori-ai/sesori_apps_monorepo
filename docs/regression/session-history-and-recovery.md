@@ -671,7 +671,9 @@ reconnect or restart.
   their parts and the end of a turn, in order. So the last message and its error row
   stay in the chat, also when another message runs before anyone opens it, and a turn
   that had ended counts as ended. Nothing else that waited gets through, so no status
-  shows the stopped harness as busy.
+  shows the stopped harness as busy. The one exception from during the stop: the row
+  of a Sesori notice Claude Code dropped unread is removed, so the chat never shows a
+  notice the agent did not get, nor two rows once it is sent again.
 - After `kill -9` or a crash of the bridge, the unfinished reply shows as far as
   the harness itself saved it, once and above the cut-off line. A harness that is
   still running when the bridge starts again gets an interrupt (Ctrl-C), not

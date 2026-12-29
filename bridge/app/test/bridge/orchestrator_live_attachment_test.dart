@@ -273,7 +273,7 @@ void main() {
       ),
     );
     harness.plugin.emitEvent(
-      const BridgeSseMessageRemoved(sessionID: _backendSessionId, messageID: "m1"),
+      const BridgeSseMessageRemoved(sessionID: _backendSessionId, messageID: "m1", isUnreadNotice: false),
     );
     final delivered = harness.nextMessagePartUpdated(partId: "p_after");
     harness.plugin.emitEvent(

@@ -747,7 +747,9 @@ final class ClaudeSessionService({
                 PluginSesoriPromptReach.dropped || PluginSesoriPromptReach.failed => true,
               };
               if (resent && echoedAtOnce) {
-                _emit(BridgeSseMessageRemoved(sessionID: sessionId, messageID: dispatch.messageId));
+                _emit(
+                  BridgeSseMessageRemoved(sessionID: sessionId, messageID: dispatch.messageId, isUnreadNotice: true),
+                );
               }
             }),
           );

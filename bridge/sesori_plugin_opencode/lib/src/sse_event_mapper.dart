@@ -138,6 +138,7 @@ class SseEventMapper({final AssistantMessageMapper _assistantMessageMapper = con
       SseMessageRemoved(:final sessionID, :final messageID) => BridgeSseMessageRemoved(
         sessionID: sessionID,
         messageID: messageID,
+        isUnreadNotice: false,
       ),
       SseMessagePartUpdated(:final part) => BridgeSseMessagePartUpdated(
         part: _mapLivePart(part, summary: summary),

@@ -335,6 +335,7 @@ void main() {
       await pump();
       final removed = harness.events.whereType<BridgeSseMessageRemoved>().single;
       expect(removed.messageID, _userFrames(process)[1].field<String>("uuid"), reason: "its resend is the only row");
+      expect(removed.isUnreadNotice, isTrue);
     });
 
     for (final (label, createNew) in [("starts", true), ("resumes", false)]) {

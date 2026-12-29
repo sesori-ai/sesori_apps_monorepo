@@ -110,8 +110,14 @@ class const BridgeSseQueuedPromptsUpdated({
 
 class const BridgeSseMessageUpdated({required final PluginMessage info}) extends BridgeSseEvent;
 
-class const BridgeSseMessageRemoved({required final String sessionID, required final String messageID})
-    extends BridgeSseEvent;
+class const BridgeSseMessageRemoved({
+  required final String sessionID,
+  required final String messageID,
+
+  /// Whether it was a notice of Sesori's that its agent never read. Such a
+  /// removal counts even while the harness is being stopped.
+  required final bool isUnreadNotice,
+}) extends BridgeSseEvent;
 
 class const BridgeSseMessagePartUpdated({required final PluginMessagePart part}) extends BridgeSseEvent;
 
