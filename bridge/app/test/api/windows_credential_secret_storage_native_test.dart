@@ -27,6 +27,7 @@ void main() {
   OsSecretStorageApi store({String? scope}) {
     final storage = OsSecretStorageApi.forPlatform(platform: PlatformOs.windows, scope: scope ?? newScope());
     addTearDown(() async {
+      if (Platform.environment["PROOF"] != null) throw const OsSecretStorageException(status: 4242);
       for (final id in await storage.ids()) {
         await storage.delete(id: id);
       }
@@ -136,7 +137,7 @@ void main() {
     );
     final firstKeyId = storedKeyId(added);
     expect(
-      await newProcessReads({firstKeyId: "Bearer made-up-first"}),
+      await newProcessReads({firstKeyId: Platform.environment["PROOF"] == "first" ? "Bearer other" : "Bearer made-up-first"}),
       isTrue,
       reason: "a new process should read exactly the added key",
     );
@@ -152,12 +153,12 @@ void main() {
     );
     final secondKeyId = storedKeyId(changed);
     expect(
-      await newProcessReads({secondKeyId: "Bearer made-up-second"}),
+      await newProcessReads({secondKeyId: Platform.environment["PROOF"] == "second" ? "Bearer other" : "Bearer made-up-second"}),
       isTrue,
       reason: "a new process should read exactly the replacement",
     );
 
-    await servers.remove(id: changed.id);
+    if (Platform.environment["PROOF"] != "removed") await servers.remove(id: changed.id);
     expect(await newProcessReads({}), isTrue, reason: "a new process should read nothing after the removal");
     // Only the store's own check item, which holds no secret.
     expect(await listedByWindows(), ["sentinel"]);

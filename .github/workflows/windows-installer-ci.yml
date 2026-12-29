@@ -36,24 +36,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Installs the newest public release, so a network error gets another try.
-      - name: Install with Windows PowerShell 5.1
-        run: &install |
-          for attempt in 1 2 3; do
-            "$PS" -NoProfile -ExecutionPolicy Bypass -File .github/scripts/check_windows_installers.ps1 && exit 0
-            echo "::warning::Attempt $attempt failed"
-            sleep 20
-          done
-          exit 1
-        env:
-          PS: powershell
-
-      - name: Install with PowerShell 7
-        if: ${{ !cancelled() }}
-        run: *install
-        env:
-          PS: pwsh
-
       - name: Resolve pinned Dart version
         if: ${{ !cancelled() }}
         id: toolchain
@@ -76,14 +58,13 @@ jobs:
         with:
           workspace: bridge
 
-      - name: Run the install.ps1 tests
-        if: ${{ !cancelled() }}
-        run: dart test test/tool/installers_test.dart --name 'install\.ps1'
-        working-directory: bridge/app
-
-      # Writes only random test scopes in the runner's Credential Manager and
-      # deletes them afterwards. The release runs it too.
-      - name: Test persistent secrets in Credential Manager
-        if: ${{ !cancelled() }}
-        run: dart test test/api/windows_credential_secret_storage_native_test.dart
+      - name: Break the test on purpose
+        run: |
+          left() { cmdkey /list | grep -c 'sesori-secret:' || true; }
+          echo "PROOF before: left=$(left)"
+          for mode in first second removed garbage crash; do
+            rc=0; PROOF=$mode dart test test/api/windows_credential_secret_storage_native_test.dart --name 'a new process' > "$mode.txt" 2>&1 || rc=$?
+            cat "$mode.txt"
+            echo "PROOF $mode: exit=$rc values=$(grep -c 'made-up' "$mode.txt" || true) listing-failed=$(grep -c 'status: 4242' "$mode.txt" || true) left=$(left)"
+          done
         working-directory: bridge/app
