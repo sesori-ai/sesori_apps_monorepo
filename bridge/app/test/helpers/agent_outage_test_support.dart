@@ -11,8 +11,5 @@ final class const NoAgentOutages() implements AgentOutageService {
   Future<String?> messageWaits({required SesoriAgent agent}) async => null;
 
   @override
-  Future<void> resumePending() async {}
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -1595,7 +1595,7 @@ class Orchestrator({
       views: sessionViews,
       accounts: harnessAccountService,
       plugins: _pluginLifecycleService,
-      notices: sessionNoticeService,
+      notices: keptNoticeService,
       push: pushDispatcher,
       texts: const AgentOutageTextBuilder(),
     );
@@ -1944,7 +1944,6 @@ class Orchestrator({
         inbox: inboxService,
         legacyTasks: legacyTaskAdoptionService,
         keptNotices: keptNoticeService,
-        outages: agentOutageService,
       ),
       sesoriAgentService: sesoriAgentService,
       workListService: workListService,

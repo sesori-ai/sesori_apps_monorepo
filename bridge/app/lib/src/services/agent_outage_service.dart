@@ -8,12 +8,14 @@ import "../push/push_dispatcher.dart";
 import "../push/push_send_outcome.dart";
 import "../repositories/agent_outage_repository.dart";
 import "../repositories/models/agent_outage.dart";
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "agent_outage_text_builder.dart";
 import "harness_account_service.dart";
+import "kept_notice_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_notice_service.dart";
 import "session_view_service.dart";
@@ -34,7 +36,7 @@ class AgentOutageService({
   required final SessionViewService _views,
   required final HarnessAccountService _accounts,
   required final PluginLifecycleService _plugins,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
   required final PushDispatcher _push,
   required final AgentOutageTextBuilder _texts,
 }) {
@@ -43,9 +45,8 @@ class AgentOutageService({
   /// The latest turn of each of Sesori's and its agents' sessions since the bridge started.
   final Map<String, _Turn> _turns = {};
 
-  /// The sessions a notice under way is about, which no other one names, and
-  /// whether a [settle] of theirs waits for its end.
-  final Map<String, bool> _telling = {};
+  /// The follow-ups run one after the other, so no two tell the same outage.
+  Future<void> _lastFollowUp = Future.value();
 
   _Turn? _turnOf({required String sessionId}) =>
       _agents.isPivotSession(sessionId: sessionId) ? _turns.putIfAbsent(sessionId, _Turn.new) : null;
@@ -91,7 +92,7 @@ class AgentOutageService({
   bool noteUsedUp({required String sessionId, required DateTime? resetAt}) {
     if (!_noteFailure(sessionId: sessionId, isUsedUp: true, resetAt: resetAt?.toUtc())) return false;
     unawaited(
-      _guarded(
+      _followUp(
         sessionId: sessionId,
         body: () async {
           final agent = await _agents.agentForSession(sessionId: sessionId);
@@ -121,7 +122,7 @@ class AgentOutageService({
 
   /// Judges the last turn of [sessionId] and tells Sesori what changed. While
   /// another turn runs, its end decides instead. Never throws.
-  Future<void> settle({required String sessionId}) => _guarded(
+  Future<void> settle({required String sessionId}) => _followUp(
     sessionId: sessionId,
     body: () async {
       final turn = _turns[sessionId];
@@ -129,18 +130,13 @@ class AgentOutageService({
       final agent = await _agents.agentForSession(sessionId: sessionId);
       if (agent == null || agent.pause != null) return;
       if (agent.role == SesoriAgentRole.orchestrator) return await _settleSesori(sesori: agent, turn: turn);
-      if (_telling.containsKey(sessionId)) {
-        _telling[sessionId] = true;
-        return;
-      }
       if (turn.failure case final failure?) {
         await _store(agent: agent, failure: failure);
-        return await _tell(agent: agent, build: _outageNotice, record: _markTold);
+        return await _tellOutage(agent: agent);
       }
       if (!turn.wentWell) return;
-      final known = (await _outageOf(agent: agent))?.told ?? false;
-      if (!known) return await _outages.remove(sessionId: sessionId);
-      await _tell(agent: agent, build: _worksAgainNotice, record: _outages.remove);
+      if ((await _outageOf(agent: agent))?.told ?? false) return await _tellWorksAgain(agent: agent);
+      await _outages.remove(sessionId: sessionId);
     },
   );
 
@@ -169,14 +165,15 @@ class AgentOutageService({
     await _markTold(sessionId: sessionId);
   }
 
-  Future<void> _guarded({required String sessionId, required Future<void> Function() body}) async {
-    try {
-      await body();
-    } on Object catch (error, stackTrace) {
-      // Only the error's type: a database error quotes its values.
-      Log.w("Could not follow up on the last turn of session $sessionId: ${error.runtimeType}", null, stackTrace);
-    }
-  }
+  Future<void> _followUp({required String sessionId, required Future<void> Function() body}) =>
+      _lastFollowUp = _lastFollowUp.then((_) async {
+        try {
+          await body();
+        } on Object catch (error, stackTrace) {
+          // Only the error's type: a database error quotes its values.
+          Log.w("Could not follow up on the last turn of session $sessionId: ${error.runtimeType}", null, stackTrace);
+        }
+      });
 
   /// Stores [failure] of [agent], unless its stored outage already covers it or
   /// the agent was put on another login since.
@@ -204,109 +201,40 @@ class AgentOutageService({
     return outage.accountId == await _accountIdOf(sessionId: agent.sessionId) ? outage : null;
   }
 
-  /// Tells what is stored and Sesori does not know yet, such as after a
-  /// restart. Never throws.
-  Future<void> resumePending() async {
-    try {
-      for (final agent in await _agents.activeMembers()) {
-        if (agent.role != SesoriAgentRole.agent) continue;
-        if ((await _outageOf(agent: agent))?.told ?? true) continue;
-        unawaited(
-          _guarded(
-            sessionId: agent.sessionId,
-            body: () => _tell(agent: agent, build: _outageNotice, record: _markTold),
-          ),
-        );
-      }
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not resume the notices on agents' outages: ${error.runtimeType}", null, stackTrace);
-    }
-  }
-
   /// Whether the reset of [outage], if known, is still to come.
   static bool _isOut({required AgentOutageUsedUp outage}) => switch (outage.resetAt) {
     final resetAt? => clock.now().isBefore(resetAt),
     null => true,
   };
 
-  /// Sends the notice [build] makes, right before the send, of [agent] and any
-  /// other one it fits, and runs [record] for each once it is sent.
-  Future<void> _tell({
-    required SesoriAgent agent,
-    required Future<({SessionNotice notice, List<SesoriAgent> agents})?> Function({
-      required SesoriAgent agent,
-      required List<_Outage> outages,
-    })
-    build,
-    required Future<void> Function({required String sessionId}) record,
-  }) async {
-    final orchestrator = await _agents.orchestratorOf(profileId: agent.profileId);
-    if (orchestrator == null) return;
-    final told = <String>{};
-    final outcome = await _notices.deliver(
-      sessionId: orchestrator.sessionId,
-      timing: SessionNoticeTiming.derived,
-      build: () async {
-        told
-          ..forEach(_telling.remove)
-          ..clear();
-        final built = await build(
-          agent: agent,
-          outages: await _outagesOf(profileId: agent.profileId),
-        );
-        if (built == null) return null;
-        told.addAll([for (final agent in built.agents) agent.sessionId]);
-        _telling.addAll({for (final sessionId in told) sessionId: false});
-        return built.notice;
-      },
-      onSent: () async {
-        for (final sessionId in told) {
-          await record(sessionId: sessionId);
-        }
-      },
-    );
-    Log.i("Notice on the last turn of agent ${agent.id}: ${outcome.name}");
-    // A harness may take long to confirm a notice, and a turn may end meanwhile.
-    for (final sessionId in told) {
-      if (_telling.remove(sessionId) ?? false) await settle(sessionId: sessionId);
-    }
-  }
-
-  /// The running agents of [profileId] in an outage no notice under way names.
-  Future<List<_Outage>> _outagesOf({required String profileId}) async => [
-    for (final agent in await _agents.membersOfProfile(profileId: profileId))
-      if (agent.role == SesoriAgentRole.agent && agent.pause == null && !_telling.containsKey(agent.sessionId))
-        if (await _outageOf(agent: agent) case final outage?) (agent: agent, outage: outage),
-  ];
-
-  Future<({SessionNotice notice, List<SesoriAgent> agents})?> _outageNotice({
-    required SesoriAgent agent,
-    required List<_Outage> outages,
-  }) async {
-    final untold = [
-      for (final entry in outages)
-        if (!entry.outage.told) entry,
-    ];
-    final own = untold.where((entry) => entry.agent.id == agent.id).firstOrNull;
-    if (own == null) return null;
+  /// Tells the stored outage of [agent] if Sesori does not know it yet, with
+  /// every other agent out on the same login until the same time.
+  Future<void> _tellOutage({required SesoriAgent agent}) async {
+    final outage = await _outageOf(agent: agent);
+    if (outage == null || outage.told) return;
     final harness = _plugins.displayName(pluginId: agent.pluginId);
-    final account = await _accountName(pluginId: agent.pluginId, accountId: own.outage.accountId);
-    final now = clock.now();
-    switch (own.outage) {
+    final account = await _accountName(pluginId: agent.pluginId, accountId: outage.accountId);
+    switch (outage) {
       case AgentOutageFailed():
-        return (notice: _texts.failed(agent: agent, harness: harness, account: account), agents: [agent]);
+        await _tell(
+          agents: [agent],
+          notice: _texts.failed(agent: agent, harness: harness, account: account),
+          record: _markTold,
+        );
       case AgentOutageUsedUp(:final resetAt, :final accountId):
-        // Only the ones it says the truth about: the same login and time.
+        final now = clock.now();
         final words = _texts.outOfUsage(resetAt: resetAt, now: now);
         final agents = [
-          for (final (agent: other, :outage) in untold)
+          for (final (agent: other, :outage) in await _outagesOf(profileId: agent.profileId))
             if (outage is AgentOutageUsedUp &&
+                !outage.told &&
                 other.pluginId == agent.pluginId &&
                 outage.accountId == accountId &&
                 _texts.outOfUsage(resetAt: outage.resetAt, now: now) == words)
               other,
         ];
-        return (
+        await _tell(
+          agents: agents,
           notice: _texts.usedUp(
             agents: agents,
             harness: harness,
@@ -316,22 +244,50 @@ class AgentOutageService({
             canMove: await _canMove(pluginId: agent.pluginId),
             now: now,
           ),
-          agents: agents,
+          record: _markTold,
         );
     }
   }
 
-  Future<({SessionNotice notice, List<SesoriAgent> agents})?> _worksAgainNotice({
-    required SesoriAgent agent,
-    required List<_Outage> outages,
-  }) async {
+  /// Tells that [agent] works again, with every other agent that does.
+  Future<void> _tellWorksAgain({required SesoriAgent agent}) async {
     final agents = [
-      for (final (agent: other, :outage) in outages)
+      for (final (agent: other, :outage) in await _outagesOf(profileId: agent.profileId))
         if (outage.told && (_turns[other.sessionId]?.wentWell ?? false)) other,
     ];
-    if (agents.every((other) => other.id != agent.id)) return null;
-    return (notice: _texts.worksAgain(agents: agents), agents: agents);
+    await _tell(
+      agents: agents,
+      notice: _texts.worksAgain(agents: agents),
+      record: _outages.remove,
+    );
   }
+
+  /// Hands [notice] on [agents] to their orchestrator, and runs [record] for each.
+  Future<void> _tell({
+    required List<SesoriAgent> agents,
+    required SessionNotice notice,
+    required Future<void> Function({required String sessionId}) record,
+  }) async {
+    final orchestrator = await _agents.orchestratorOf(profileId: agents.first.profileId);
+    if (orchestrator == null) return;
+    await _notices.deliver(
+      sessionId: orchestrator.sessionId,
+      timing: SessionNoticeTiming.derived,
+      kind: KeptNoticeKind.agentOutage,
+      notice: notice,
+      secretId: null,
+    );
+    for (final agent in agents) {
+      await record(sessionId: agent.sessionId);
+    }
+  }
+
+  /// The running agents of [profileId] in an outage.
+  Future<List<({SesoriAgent agent, AgentOutage outage})>> _outagesOf({required String profileId}) async => [
+    for (final agent in await _agents.membersOfProfile(profileId: profileId))
+      if (agent.role == SesoriAgentRole.agent && agent.pause == null)
+        if (await _outageOf(agent: agent) case final outage?) (agent: agent, outage: outage),
+  ];
 
   Future<void> _markTold({required String sessionId}) async {
     final outage = await _outages.read(sessionId: sessionId);
@@ -370,9 +326,10 @@ class AgentOutageService({
     return (
       account: await _accountName(pluginId: agent.pluginId, accountId: accountId),
       outage: switch (await _outageOf(agent: agent)) {
-        final AgentOutageUsedUp outage when !_isOut(outage: outage) => null,
-        final outage? => _texts.status(outage: outage, now: clock.now()),
         null => null,
+        final AgentOutageFailed outage => _texts.status(outage: outage, now: clock.now()),
+        final AgentOutageUsedUp outage =>
+          _isOut(outage: outage) ? _texts.status(outage: outage, now: clock.now()) : null,
       },
     );
   }
@@ -390,8 +347,6 @@ class AgentOutageService({
     );
   }
 }
-
-typedef _Outage = ({SesoriAgent agent, AgentOutage outage});
 
 /// What one turn of an agent showed so far.
 final class _Turn() {

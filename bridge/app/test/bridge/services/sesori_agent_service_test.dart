@@ -2516,7 +2516,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by itself (Blocked on review)"),
+      endsWith("  paused by itself (Blocked on review)\n  account: the computer's own login"),
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -2599,7 +2599,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by Sesori (Waiting on the launch)"),
+      endsWith("  paused by Sesori (Waiting on the launch)\n  account: the computer's own login"),
     );
     expect(
       await refused(
@@ -2642,7 +2642,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by the user"),
+      endsWith("  paused by the user\n  account: the computer's own login"),
     );
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),

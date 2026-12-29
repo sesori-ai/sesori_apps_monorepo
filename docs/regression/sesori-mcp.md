@@ -477,7 +477,8 @@ own, because there a session given one breaks the profile's own servers
 - A notice kept nowhere else reaches its session even when the harness can't take it: signed out, turned off, stopping or
   crashed. These are the answer to a `send_page` page or its dismissal, how a secret run or save ended, the reminder to
   ask through Sesori, the user's answer to a scheduled-task or wake-up command approval, a merged side chat, a merge or a
-  profile move of agents, a duty that lost its secret, and a duty script the user denied its secret or that keeps failing.
+  profile move of agents, a duty that lost its secret, a duty script the user denied its secret or that keeps failing, and an agent out of usage
+  or failing (below).
   The bridge stores each before the user's answer is confirmed (`kept_notices` rows of `sesori_tool_session_records` in
   its owner-only `sesori.db`), sends them per conversation in the order they came, whatever the clock says, once the
   harness is ready, after a bridge restart too, and deletes each once its agent has it. A page whose notice can't be
@@ -525,15 +526,16 @@ own, because there a session given one breaks the profile's own servers
   goes on by itself. One more says "<agent> works again" after a turn that ended well.
   - A failure is judged one minute after its last error or the turn's end: an agent that works again by then, or whose
     harness still retries, is not told about. Neither is a turn the user stopped, a missing sign-in (above), a paused or
-    retired agent, or an outage that is over before Sesori could hear of it.
+    retired agent.
   - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
     no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
     no longer show it, and no "works again" follows for the old login.
   - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told
-    reset or on another login, or a used-up allowance after a plain failure, is a new outage. A notice that was dropped
-    or not sent before a restart goes out with the startup pass (below) or after the next failed turn. A restart
-    within that minute loses a plain failure. A turn that ends while Sesori's harness holds the notice is told after it.
+    reset or on another login, or a used-up allowance after a plain failure, is a new outage. The notices are kept
+    notices, so one that Sesori's harness can't take now goes out once it can, after a restart too, and in order: it can
+    then tell of an outage that is over, followed by the "works again". A bridge that ends within that minute tells
+    nothing until the next failed turn.
   - Agents of one harness and login, out until the same time and known when the notice goes out, share it. Agents that
     work again share theirs too.
   - Only Claude Code, Pi and Codex say that an allowance is used up, Codex without the reset time; a failed turn on any
@@ -544,9 +546,8 @@ own, because there a session given one breaks the profile's own servers
   - When Sesori itself is out of usage, the user's phone gets one push, "Sesori: out of usage until 20:20", per outage,
     with no To-do. An agent's outage never goes to the phone. A push that failed to send is tried after the next failed
     turn.
-- The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions, adopted
-  duties and untold outages of agents. It runs again each time a harness becomes ready after the start: signed in,
-  installed, updated or turned on.
+- The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
+  duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
   So what a harness that could not start refused goes out by itself, once, also when the harness changes state several
   times. An idle stop and a restart leave a harness ready and trigger nothing. A sign-in done outside Sesori counts
   only once the harness's setup is checked again (Check setup, a restart from Sesori, or the next bridge start).

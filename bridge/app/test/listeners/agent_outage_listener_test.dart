@@ -16,15 +16,16 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/agent_outage_service.dart";
 import "package:sesori_bridge/src/services/agent_outage_text_builder.dart";
 import "package:sesori_bridge/src/services/harness_account_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
-import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSseSessionError, BridgeSseSessionIdle, BridgeSseSessionSignInFailed, PluginSesoriPromptReach;
+    show BridgeSseSessionError, BridgeSseSessionIdle, BridgeSseSessionSignInFailed;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/kept_notice_test_support.dart";
 import "../helpers/scripted_session_notices.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/test_database.dart";
@@ -311,33 +312,6 @@ void main() {
     });
   });
 
-  test("an outage over before Sesori could hear of it is never told", () {
-    run((async, bridge) {
-      final turn = Completer<void>();
-      notices.turnEnds = turn.future;
-      bridge.turn(fails: true);
-      async.elapse(AgentOutageService.settleAfter);
-      expect(notices.waiting, 1);
-      bridge.turn();
-      async.elapse(AgentOutageService.settleAfter);
-      turn.complete();
-      async.elapse(const Duration(hours: 1));
-      expect(told(), isEmpty);
-    });
-  });
-
-  test("a dropped notice is told at the next failed turn", () {
-    run((async, bridge) {
-      notices.mode = ScriptedNoticeMode.drop;
-      bridge.turn(fails: true);
-      async.elapse(AgentOutageService.settleAfter);
-      notices.mode = ScriptedNoticeMode.send;
-      bridge.turn(fails: true);
-      async.elapse(AgentOutageService.settleAfter);
-      expect(told(), ["SEO's last turn failed"]);
-    });
-  });
-
   for (final (name, move) in [
     (
       "account",
@@ -430,28 +404,6 @@ void main() {
     });
   });
 
-  test("a turn that ends while Sesori's harness still holds the notice is told after it", () {
-    run((async, bridge) {
-      final outageRead = Completer<PluginSesoriPromptReach>();
-      final worksRead = Completer<PluginSesoriPromptReach>();
-      notices.reaches.addAll([outageRead.future, worksRead.future]);
-      bridge.turn(fails: true);
-      async.elapse(AgentOutageService.settleAfter);
-      bridge.turn();
-      async.elapse(const Duration(hours: 1));
-      expect(told(), ["SEO's last turn failed"]);
-
-      outageRead.complete(PluginSesoriPromptReach.read);
-      async.flushMicrotasks();
-      expect(told(), ["SEO's last turn failed", "SEO works again"]);
-      bridge.turn(fails: true);
-      async.elapse(const Duration(hours: 1));
-      worksRead.complete(PluginSesoriPromptReach.read);
-      async.flushMicrotasks();
-      expect(told(), ["SEO's last turn failed", "SEO works again", "SEO's last turn failed"]);
-    });
-  });
-
   test("a failed row alone fails the turn, and one the user stopped does not", () {
     run((async, bridge) {
       for (final kind in [MessageErrorKind.stopped, MessageErrorKind.failure]) {
@@ -481,7 +433,7 @@ void main() {
     });
   });
 
-  test("a restart tells what Sesori did not hear before it, once", () {
+  test("a notice Sesori's harness could not take goes out after a restart, once", () {
     run((async, bridge) {
       notices.mode = ScriptedNoticeMode.drop;
       bridge
@@ -489,11 +441,12 @@ void main() {
         ..turn(sessionId: "Docs", usedUpUntil: () => _today);
       async.elapse(AgentOutageService.settleAfter);
       unawaited(bridge.listener.dispose());
+      expect(told(), isEmpty);
 
       notices.mode = ScriptedNoticeMode.send;
       final restarted = startBridge();
       for (var ready = 0; ready < 2; ready++) {
-        unawaited(restarted.service.resumePending());
+        unawaited(restarted.kept.resumePending());
         async.flushMicrotasks();
         expect(told(), ["SEO's last turn failed", "Docs is out of usage until 20:20"]);
       }
@@ -516,6 +469,7 @@ void main() {
 
       expect((outage(), message()), (null, null));
       bridge.turn(usedUpUntil: () => _today);
+      async.flushMicrotasks();
       expect(outage(), "out of usage until 20:20");
       expect(
         message(),
@@ -554,13 +508,14 @@ class _Bridge({
   required final SesoriAgentRepository _agents,
   required final SessionRepository _sessions,
   required final SessionViewService _views,
-  required final SessionNoticeService _notices,
+  required final ScriptedSessionNotices _notices,
   required final PushDispatcher _push,
 }) {
   final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
   final _Accounts accounts = _Accounts();
   final _Plugins plugins = _Plugins();
+  late final KeptNoticeService kept = testKeptNotices(notices: _notices, database: _db);
   late final AgentOutageService service = AgentOutageService(
     agents: _agents,
     outages: AgentOutageRepository(
@@ -571,7 +526,7 @@ class _Bridge({
     views: _views,
     accounts: accounts,
     plugins: plugins,
-    notices: _notices,
+    notices: kept,
     push: _push,
     texts: const AgentOutageTextBuilder(),
   );
