@@ -76,6 +76,34 @@ void main() {
     verifyNever(() => connectionService.connectWithFreshAuthToken());
   });
 
+  for (final (:status, :reconnects) in [
+    (
+      status: const ConnectionStatus.connectionLost(
+        config: _config,
+        reason: ConnectionLostReason.secureConnectionRefused,
+      ),
+      reconnects: true,
+    ),
+    (status: const ConnectionStatus.connectionLost(config: _config), reconnects: false),
+    (status: const ConnectionStatus.bridgeOffline(config: _config), reconnects: false),
+  ]) {
+    test("recovery from a refusal ${reconnects ? "reconnects" : "leaves alone"} $status", () async {
+      var reconnectCalls = 0;
+      when(() => authSession.currentState).thenReturn(const AuthState.authenticated(user: _user));
+      when(() => connectionService.currentStatus).thenReturn(status);
+      when(
+        () => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
+      ).thenAnswer((_) async {
+        reconnectCalls++;
+        return true;
+      });
+
+      await service.recoverFromRefusal();
+
+      expect(reconnectCalls, reconnects ? 1 : 0);
+    });
+  }
+
   test("connects for a token-only destination with locally valid tokens", () async {
     when(() => authSession.currentState).thenReturn(const AuthState.initial());
     when(() => authSession.hasLocallyValidSession()).thenAnswer((_) async => true);

@@ -129,7 +129,7 @@ class BridgeControlCubit._create({
       throw StateError("BridgeControlCubit is already initialized");
     }
     _initialized = true;
-    _processSubscription = _processService.states.listen((_) => _rebuildMenu());
+    _processSubscription = _processService.states.listen((state) => _onProcessState(processState: state));
     _statusSubscription = _statusTracker.statusStream.listen((_) => _rebuildMenu());
     _commandSubscription = _systemTray.commands.listen((command) => _onCommand(command: command));
     _windowSubscription = _windowHost.events.listen((event) => _onWindowEvent(event: event));
@@ -177,6 +177,16 @@ class BridgeControlCubit._create({
     }
     if (availability.isAvailable) {
       await _setMenu(menu: state.menu);
+    }
+  }
+
+  void _onProcessState({required BridgeProcessState processState}) {
+    final BridgeProcessState previous = state.processState;
+    _rebuildMenu();
+    // The bridge came up by itself after another one was gone. The app may have
+    // stopped at that one's refusal, which it never retries on its own.
+    if (previous is BridgeProcessContention && processState is BridgeProcessRunning) {
+      unawaited(_relayConnectionService.recoverFromRefusal());
     }
   }
 

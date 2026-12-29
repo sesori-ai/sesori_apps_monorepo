@@ -1,10 +1,11 @@
 import "dart:async";
+import "dart:math";
 
 import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show BridgeSupervisedExitCode;
+import "package:sesori_shared/sesori_shared.dart" show BridgeSupervisedExitCode, ControlStartupState;
 
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/control_channel_server.dart";
@@ -58,6 +59,7 @@ class BridgeProcessService.forTesting({
   required final AuthSession _authSession,
   required final BridgeExecutablePathResolver _executablePathResolver,
   required final List<Duration> _crashBackoffDelays,
+  required final List<Duration> _contentionBackoffDelays,
   required final Duration _stableRuntime,
   required final DateTime Function() _now,
   required final BridgeProcessWarningReporter _reportWarning,
@@ -77,6 +79,7 @@ class BridgeProcessService.forTesting({
          authSession: authSession,
          executablePathResolver: executablePathResolver,
          crashBackoffDelays: defaultCrashBackoffDelays,
+         contentionBackoffDelays: defaultContentionBackoffDelays,
          stableRuntime: defaultStableRuntime,
          now: DateTime.now,
          reportWarning: _logWarning,
@@ -88,7 +91,8 @@ class BridgeProcessService.forTesting({
       assert(
         !_crashBackoffDelays.any((delay) => delay.isNegative),
         "crashBackoffDelays must not contain negative durations",
-      ) {
+      ),
+      assert(_contentionBackoffDelays.isNotEmpty, "contentionBackoffDelays must not be empty") {
     _lastObservedAuthState = _authSession.currentState;
     _exitSubscription = _repository.exits.listen(
       _onExit,
@@ -102,6 +106,11 @@ class BridgeProcessService.forTesting({
         .map((status) => status.helperOnline)
         .distinct()
         .listen((connected) => _onHelperConnectionChanged(connected: connected));
+    _helperReadySubscription = _statusTracker.statusStream
+        .map((status) => status.startup == ControlStartupState.ready)
+        .distinct()
+        .where((ready) => ready)
+        .listen((_) => _onHelperReady());
   }
 
   static const List<Duration> defaultCrashBackoffDelays = <Duration>[
@@ -111,6 +120,16 @@ class BridgeProcessService.forTesting({
     Duration(seconds: 8),
     Duration(seconds: 16),
   ];
+
+  /// Waits between checks whether another bridge is gone. The last one repeats
+  /// for as long as the bridge should be on.
+  static const List<Duration> defaultContentionBackoffDelays = <Duration>[
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 40),
+    Duration(seconds: 90),
+  ];
   static const Duration defaultStableRuntime = Duration(minutes: 5);
 
   final BehaviorSubject<BridgeProcessState> _states = BehaviorSubject<BridgeProcessState>.seeded(
@@ -119,6 +138,7 @@ class BridgeProcessService.forTesting({
   late final StreamSubscription<BridgeProcessExit> _exitSubscription;
   late final StreamSubscription<AuthState> _authSubscription;
   late final StreamSubscription<bool> _helperStatusSubscription;
+  late final StreamSubscription<bool> _helperReadySubscription;
 
   Future<void>? _startFuture;
   Future<void>? _stopFuture;
@@ -126,6 +146,14 @@ class BridgeProcessService.forTesting({
   Future<void>? _exitCleanup;
   Timer? _retryTimer;
   int _crashCount = 0;
+  int _contentionCount = 0;
+
+  /// Whether the current start is an automatic check for the other bridge. The
+  /// published state stays [BridgeProcessContention] until its helper is ready.
+  bool _recheckingContention = false;
+
+  /// The state of the current start, also while a check keeps it unpublished.
+  BridgeProcessState _lifecycleState = const BridgeProcessStopped();
   int _lifecycleGeneration = 0;
   int _successfulAuthenticationGeneration = 0;
   int _authenticationGenerationAtSpawn = 0;
@@ -205,6 +233,8 @@ class BridgeProcessService.forTesting({
     _lifecycleGeneration++;
     _desiredState = desiredState;
     _crashCount = 0;
+    _contentionCount = 0;
+    _recheckingContention = false;
     _cancelRetry();
   }
 
@@ -431,7 +461,7 @@ class BridgeProcessService.forTesting({
 
   void _onExit(BridgeProcessExit exit) {
     if (_activePid != exit.pid) {
-      if (_activePid == null && state is BridgeProcessStarting) {
+      if (_activePid == null && _lifecycleState is BridgeProcessStarting) {
         _pendingStartupExit = exit;
       }
       return;
@@ -452,7 +482,7 @@ class BridgeProcessService.forTesting({
   }
 
   void _beginExitCleanup({required BridgeProcessExit? exit}) {
-    if (state is BridgeProcessStarting) {
+    if (_lifecycleState is BridgeProcessStarting) {
       _startupExitClaim = exit?.expected ?? false
           ? _BridgeStartupExitClaim.expected
           : _BridgeStartupExitClaim.unexpected;
@@ -560,7 +590,7 @@ class BridgeProcessService.forTesting({
         return;
       case BridgeSupervisedExitCode.bridgeContention:
         _crashCount = 0;
-        _publish(const BridgeProcessContention());
+        _scheduleContentionRecheck(generation: generation);
         return;
       case BridgeSupervisedExitCode.controlChannelLost || null:
         _scheduleCrashRetry(
@@ -599,15 +629,41 @@ class BridgeProcessService.forTesting({
         delay: delay,
       ),
     );
+    _scheduleAutomaticStart(
+      delay: delay,
+      generation: generation,
+      context: source.retryContext,
+      recheckingContention: false,
+    );
+  }
+
+  /// Starts a helper again later, which finds out whether the other bridge is
+  /// gone. While it is not, the helper exits again and leaves it alone.
+  void _scheduleContentionRecheck({required int generation}) {
+    final int index = min(_contentionCount, _contentionBackoffDelays.length - 1);
+    _contentionCount++;
+    _publish(const BridgeProcessContention());
+    _scheduleAutomaticStart(
+      delay: _contentionBackoffDelays[index],
+      generation: generation,
+      context: "Bridge start while checking whether another bridge is gone",
+      recheckingContention: true,
+    );
+  }
+
+  void _scheduleAutomaticStart({
+    required Duration delay,
+    required int generation,
+    required String context,
+    required bool recheckingContention,
+  }) {
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
       if (_disposed || generation != _lifecycleGeneration || _desiredState == BridgeProcessDesiredState.off) {
         return;
       }
-      _restartAutomatically(
-        generation: generation,
-        context: source.retryContext,
-      );
+      _recheckingContention = recheckingContention;
+      _restartAutomatically(generation: generation, context: context);
     });
   }
 
@@ -716,6 +772,15 @@ class BridgeProcessService.forTesting({
     }
   }
 
+  /// The helper took over this computer, so no other bridge is left.
+  void _onHelperReady() {
+    _contentionCount = 0;
+    if (_recheckingContention) {
+      _recheckingContention = false;
+      _publish(_lifecycleState);
+    }
+  }
+
   bool _wasStableRun() => _stableRuntimeReached || _currentHealthyIntervalIsStable();
 
   bool _currentHealthyIntervalIsStable() {
@@ -771,6 +836,11 @@ class BridgeProcessService.forTesting({
   }
 
   void _publish(BridgeProcessState state) {
+    _lifecycleState = state;
+    if (_recheckingContention && (state is BridgeProcessStarting || state is BridgeProcessRunning)) {
+      return;
+    }
+    _recheckingContention = false;
     if (!_states.isClosed) {
       _states.add(state);
     }
@@ -811,6 +881,7 @@ class BridgeProcessService.forTesting({
       }
       await _authSubscription.cancel();
       await _helperStatusSubscription.cancel();
+      await _helperReadySubscription.cancel();
       await _exitSubscription.cancel();
       await _states.close();
     }

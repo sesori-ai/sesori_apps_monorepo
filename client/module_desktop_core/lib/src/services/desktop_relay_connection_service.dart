@@ -42,6 +42,16 @@ class DesktopRelayConnectionService({
     await _connectionService.reconnectAndAwaitOutcome(timeout: _reconnectTimeout);
   }
 
+  /// Reconnects an app that stopped at the refusal of a bridge which is gone
+  /// now. It leaves every other connection alone, for example one to another
+  /// computer.
+  Future<void> recoverFromRefusal() async {
+    if (_connectionService.currentStatus case ConnectionLost(:final reason)
+        when reason != ConnectionLostReason.dropped) {
+      await recoverForAuthenticatedDestination();
+    }
+  }
+
   Future<bool> _hasAuthenticatedDestination() async {
     switch (_authSession.currentState) {
       case AuthAuthenticated():
