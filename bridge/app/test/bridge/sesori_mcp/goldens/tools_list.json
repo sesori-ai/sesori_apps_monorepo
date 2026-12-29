@@ -1134,7 +1134,7 @@
     },
     {
       "name": "list_agents",
-      "description": "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
+      "description": "List the agents in your profile, oldest first: id, name, label, harness, account, whether paused, and whether out of usage or failed in the last turn. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {},
