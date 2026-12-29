@@ -202,6 +202,11 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
           PageFeedbackNone() => null,
           // Sesori changed the question while it shows, or just before the tap.
           PageFeedbackChanged() => loc.questionPageChanged,
+          // The page went back to Sesori from another device first.
+          PageFeedbackWithSesori() => loc.questionPageAlreadyWithSesori,
+          // Only sending part of a page says this, and the card sends all of it.
+          PageFeedbackNothingAnswered() => null,
+          PageFeedbackDecisionOnly() ||
           PageFeedbackFailed() ||
           PageFeedbackInvalid() ||
           PageFeedbackUnknownResult() ||

@@ -1088,6 +1088,20 @@ void main() {
       expect(find.text("This page was updated. Your answers are kept; check them."), findsOneWidget);
     });
 
+    testWidgets("an answer to a page already back with Sesori says that nothing was sent", (tester) async {
+      when(() => page.state).thenReturn(
+        PageEditing(
+          round: QuestionPageRound.whole,
+          page: _pastSessions.page,
+          draft: PageDraft.empty,
+          feedback: const PageFeedbackWithSesori(),
+        ),
+      );
+      await pumpCard(tester, waiting: [_pastSessions]);
+      expect(find.text("Sesori is already working on this page. Nothing was sent."), findsOneWidget);
+      expect(find.text("That didn't reach Sesori. Tap your answer again."), findsNothing);
+    });
+
     testWidgets("a page that didn't open says so, and a tap opens it again", (tester) async {
       when(() => page.state).thenReturn(PageLoadFailed(cause: ApiError.generic()));
       await pumpCard(tester, waiting: [_pastSessions]);
