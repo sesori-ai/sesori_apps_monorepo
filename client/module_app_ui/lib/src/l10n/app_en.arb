@@ -3183,7 +3183,7 @@
     "description": "Title of the confirmation shown when the user taps Submit on a question page where every required question is answered but some optional ones aren't.",
     "placeholders": {"count": {"type": "int"}}
   },
-  "questionPageSubmitGapsBody": "{count, plural, =1{The agent sees it as \"no answer\" and may ask again.} other{The agent sees them as \"no answer\" and may ask again.}}",
+  "questionPageSubmitGapsBody": "{count, plural, =1{The agent sees it as skipped and may ask again.} other{The agent sees them as skipped and may ask again.}}",
   "@questionPageSubmitGapsBody": {
     "description": "Line under the partial-submit confirmation's title, explaining what the agent gets for the unanswered questions.",
     "placeholders": {"count": {"type": "int"}}

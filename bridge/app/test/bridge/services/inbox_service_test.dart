@@ -3867,7 +3867,7 @@ void main() {
       expect((await itemOf(sessionId: "seo", itemId: waiter)).state, isA<WorkItemBlocked>());
       expect(
         await shownItem(itemId: itemId),
-        allOf(contains("“Ask / less”"), contains(PageAnswerTextBuilder.returnedSteps), isNot(contains("no answer"))),
+        allOf(contains("“Ask / less”"), contains(PageAnswerTextBuilder.returnedSteps), isNot(contains("still open"))),
       );
       expect(await listedPages(status: "waiting"), contains("sent back to refine by the user: not waiting for them"));
       for (final sessionId in ["seo", "orchestrator-a"]) {
@@ -3916,7 +3916,7 @@ void main() {
           text,
           allOf(
             contains("- q1 “Question q1”: “yes”"),
-            contains("- q2 “Question q2”: no answer"),
+            contains("- q2 “Question q2”: still open"),
             contains("Rest later"),
           ),
         );
@@ -3933,6 +3933,28 @@ void main() {
             .having((state) => state.note, "note", "Rest later"),
       );
       expect([closed.handedOverAt, closed.result], [null, "q2 is moot"]);
+      for (final text in [await shownItem(itemId: itemId), await listedPages(status: "settled")]) {
+        expect(text, allOf(contains("- q2 “Question q2”: not answered, closed"), isNot(contains("q2”: skipped"))));
+      }
+    });
+
+    test("a question the submitted page leaves out reads as skipped to everyone, not as still open", () async {
+      final id = await twoQuestions(forAgentId: seo.id);
+      await service.submitPage(
+        pageId: id,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+        revision: 0,
+      );
+      await pumpEventQueue();
+      final itemId = await workItemOf(inboxItemId: id);
+      for (final text in [
+        await shownItem(itemId: itemId),
+        for (final sessionId in ["seo", "orchestrator-a"])
+          noticeText(notices.sent.lastWhere((sent) => sent.sessionId == sessionId).notice),
+      ]) {
+        expect(text, allOf(contains("- q2 “Question q2”: skipped by the user"), isNot(contains("q2”: still open"))));
+      }
     });
 
     test("every round's answers stay on the page, and none is asked again under its id", () async {

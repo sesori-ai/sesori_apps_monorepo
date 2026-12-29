@@ -2,6 +2,19 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/question_page.dart";
 
+/// What became of the questions the user left without an answer.
+enum UnansweredQuestions(final String text) {
+  /// The page still waits for them, or comes back for them.
+  open("still open"),
+
+  /// The user submitted the page without them.
+  skipped("skipped by the user"),
+
+  /// The page ended without them. Its stored state no longer tells whether
+  /// the user submitted it or its owner closed it after part of the answers.
+  closed("not answered, closed"),
+}
+
 /// How the notices that carry what the user answered write that text: the
 /// answer lines of a question page, and user and agent text quoted on one
 /// line so it can't pass for a line of the notice or break its frame.
@@ -10,9 +23,11 @@ class const PageAnswerTextBuilder() {
   static const String answerFormat =
       "Each “- ” line below is one question: its id and title, then the chosen option ids and labels or the text "
       "answer. Under an answered question, “Asked” repeats its question text and “means” what a chosen option "
-      "said, both possibly shortened. Text answers, notes and “Anything else” are the user's own words. A question "
-      "with no answer and no note is still open: don't act on your recommendation. A note is a reply to act on, not "
-      "a reason to ask the same options again; when it contradicts the pick, clarify first.";
+      "said, both possibly shortened. Text answers, notes and “Anything else” are the user's own words. "
+      "“Still open” means the user has yet to answer that question. “Skipped by the user” means they submitted the "
+      "page without answering it, and “not answered, closed” that the page ended without an answer: ask either again "
+      "only if you can't go on without it. Never act on your recommendation for any of them. A note is a reply to act "
+      "on, not a reason to ask the same options again; when it contradicts the pick, clarify first.";
 
   /// How the owner of an inbox page settles it while the user expects it back,
   /// after a refine request or some of its answers.
@@ -32,15 +47,20 @@ class const PageAnswerTextBuilder() {
 
   /// One block per question of [page] with its answer from [answers], then
   /// the closing [note] when there is one, so the agent needs nothing else to
-  /// act on them. Each element is one line. Every answer and note is kept;
-  /// the optional “Asked” and “means” lines stop once [_contextBudget] runs
-  /// out.
-  List<String> answerLines({required PendingPage page, required List<PageAnswer> answers, required String? note}) =>
-      _lines(
-        questions: [for (final section in page.sections) ...section.questions],
-        answers: answers,
-        note: note,
-      );
+  /// act on them. A question without an answer reads as [unanswered]. Each
+  /// element is one line. Every answer and note is kept; the optional “Asked”
+  /// and “means” lines stop once [_contextBudget] runs out.
+  List<String> answerLines({
+    required PendingPage page,
+    required List<PageAnswer> answers,
+    required String? note,
+    required UnansweredQuestions unanswered,
+  }) => _lines(
+    questions: [for (final section in page.sections) ...section.questions],
+    answers: answers,
+    note: note,
+    unanswered: unanswered,
+  );
 
   /// All the user sent on the inbox page [page]: as [answerLines] in its
   /// latest round, or only their message when they answered nothing, then
@@ -53,7 +73,17 @@ class const PageAnswerTextBuilder() {
     };
     return [
       if (answers != null)
-        ...answerLines(page: page.page, answers: answers, note: note)
+        ...answerLines(
+          page: page.page,
+          answers: answers,
+          note: note,
+          unanswered: switch (page.state) {
+            QuestionPagePending() => UnansweredQuestions.open,
+            // Not settled yet, so it is still what the user submitted.
+            QuestionPageAnswered() when page.handedOverAt != null => UnansweredQuestions.skipped,
+            QuestionPageAnswered() || QuestionPageRejected() || QuestionPageWithdrawn() => UnansweredQuestions.closed,
+          },
+        )
       else if (note != null)
         "Their note: ${userText(text: note)}",
       ...earlierLines(page: page),
@@ -71,6 +101,7 @@ class const PageAnswerTextBuilder() {
         questions: [for (final part in earlier) part.question],
         answers: [for (final part in earlier) part.answer],
         note: null,
+        unanswered: UnansweredQuestions.closed,
       ),
     ];
   }
@@ -147,13 +178,14 @@ class const PageAnswerTextBuilder() {
     required List<PageQuestion> questions,
     required List<PageAnswer> answers,
     required String? note,
+    required UnansweredQuestions unanswered,
   }) {
     final byQuestion = {for (final answer in answers) answer.questionId: answer};
     var budget = _contextBudget;
     final lines = <String>[];
     for (final question in questions) {
       final answer = byQuestion[question.id];
-      lines.add(_answerLine(question: question, answer: answer));
+      lines.add(_answerLine(question: question, answer: answer, unanswered: unanswered));
       for (final line in _contextLines(question: question, answer: answer)) {
         if (line.length > budget) {
           budget = 0;
@@ -224,11 +256,17 @@ class const PageAnswerTextBuilder() {
   }
 
   /// `- id “Title”: answer; note: …`, on one line.
-  String _answerLine({required PageQuestion question, required PageAnswer? answer}) {
+  String _answerLine({
+    required PageQuestion question,
+    required PageAnswer? answer,
+    required UnansweredQuestions unanswered,
+  }) {
     final note = answer?.note;
     final value = switch ((question.kind, answer?.value)) {
       (PageSingleChoice() || PageMultipleChoice(), null) when note != null => "no option picked",
-      (_, null) => "no answer",
+      // A note alone answers the question.
+      (_, null) when note != null => "no answer",
+      (_, null) => unanswered.text,
       (PageSingleChoice(:final options), PageChoiceAnswer(:final optionId)) => _option(
         options: options,
         optionId: optionId,

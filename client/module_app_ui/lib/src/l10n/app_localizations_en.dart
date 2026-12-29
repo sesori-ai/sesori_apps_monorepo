@@ -4567,8 +4567,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'The agent sees them as \"no answer\" and may ask again.',
-      one: 'The agent sees it as \"no answer\" and may ask again.',
+      other: 'The agent sees them as skipped and may ask again.',
+      one: 'The agent sees it as skipped and may ask again.',
     );
     return '$_temp0';
   }

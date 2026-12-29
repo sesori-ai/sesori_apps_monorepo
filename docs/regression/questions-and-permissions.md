@@ -405,7 +405,7 @@ for a sub-agent's page.
   them plainly ("1", "2").
 - Submit with every required question answered but an optional one left asks
   first in the dismiss question's floating sheet: "Submit with <n> unanswered
-  question(s)?" and 'The agent sees them as "no answer" and may ask again.'
+  question(s)?" and 'The agent sees them as skipped and may ask again.'
   "Go to first" closes it and smoothly scrolls the first unanswered question
   into view; "Submit anyway" sends. A page with a required question unanswered
   goes straight to the refusal below, and a fully answered one submits at once.
@@ -443,8 +443,9 @@ for a sub-agent's page.
   Cancel leaves everything as it was. An untouched page is rejected in one tap. Close, Escape, Android back and a tap on the dimmed
   area only hide the page, so they never ask.
 - The first submit or dismiss on any surface wins. A page open on another
-  surface turns read-only with that surface's own picks and "Answered on
-  another device" (or "Rejected"), and a later Submit there gets the same
+  surface turns read-only: with the answers sent and "Answered on another
+  device", or with its own unsent picks and "Rejected". Until the sent answers
+  have loaded it reads "Closed on another device". A later Submit there gets the same
   result. A failed submit or dismiss looks the page up again before it shows
   "Couldn't send your answers. Try again." or "Couldn't reject the page. Try
   again.", so a page settled meanwhile turns read-only without flashing the

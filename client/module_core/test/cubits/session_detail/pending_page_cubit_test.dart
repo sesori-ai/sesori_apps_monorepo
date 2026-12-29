@@ -48,6 +48,14 @@ void main() {
     () => repository.lookupPage(request: any(named: "request")),
   ).thenAnswer((_) async => ApiResponse.success(response));
 
+  const sentElsewhere = [
+    PageAnswer(
+      questionId: "plan",
+      value: PageChoiceAnswer(optionId: "a"),
+      note: null,
+    ),
+  ];
+
   void submitAnswers(PageSubmitResult result) => when(
     () => repository.submitPage(request: any(named: "request")),
   ).thenAnswer((_) async => ApiResponse.success(result));
@@ -292,14 +300,14 @@ void main() {
       expect(drafts.get(requestId: page.id), isNull);
       expect(reportedEvents(), 0);
 
-      lookupAnswers(const PageLookupResponse.answered(page: page, answers: [], note: null));
+      lookupAnswers(const PageLookupResponse.answered(page: page, answers: sentElsewhere, note: "Go"));
       connection.emitDataMayBeStale();
       final settled = await awaitState(
         cubit: cubit,
         predicate: (state) => state is PageReadOnly && state.reason is PageAnsweredElsewhere,
         description: "answered elsewhere",
       ) as PageReadOnly;
-      expect(settled.draft.answers.keys, unorderedEquals(["plan", "why"]));
+      expect([settled.draft.answers.values, settled.draft.note], [sentElsewhere, "Go"]);
     },
   );
 
@@ -435,11 +443,11 @@ void main() {
     final cubit = create();
     await editing(cubit);
     answerAll(cubit);
-    lookupAnswers(const PageLookupResponse.answered(page: page, answers: [], note: null));
+    lookupAnswers(const PageLookupResponse.answered(page: page, answers: sentElsewhere, note: "Go"));
     await cubit.submit();
     final state = cubit.state as PageReadOnly;
     expect(state.reason, isA<PageAnsweredElsewhere>());
-    expect(state.draft.note, "Thanks");
+    expect([state.draft.answers.values, state.draft.note], [sentElsewhere, "Go"]);
     expect(reportedEvents(), 0);
   });
 
@@ -567,19 +575,44 @@ void main() {
     expect(cubit.state, isA<PageEditing>());
   });
 
+  test("a page answered elsewhere while open locks at once, then shows the answers sent, not the picks here", () async {
+    final cubit = create();
+    await editing(cubit);
+    cubit
+      ..setChoice(questionId: "plan", optionId: "b")
+      ..setSecretKey(questionId: "token", key: "sk-123");
+    final slow = Completer<ApiResponse<PageLookupResponse>>();
+    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((_) => slow.future);
+    events.add(
+      SseEvent(
+        data: SesoriSseEvent.questionReplied(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
+      ),
+    );
+    final locked = await until<PageReadOnly>(cubit);
+    expect(locked.reason, const PageClosedElsewhere());
+    expect(locked.draft.answers.keys, ["plan"]);
+    expect(drafts.get(requestId: page.id), isNull);
+
+    slow.complete(
+      ApiResponse.success(const PageLookupResponse.answered(page: page, answers: sentElsewhere, note: "Go")),
+    );
+    await pumpEventQueue();
+    final state = cubit.state as PageReadOnly;
+    expect(state.reason, isA<PageAnsweredElsewhere>().having((r) => r.followUp, "followUp", isNull));
+    expect([state.draft.answers.values, state.draft.note], [sentElsewhere, "Go"]);
+  });
+
   for (final (event, reason) in [
     (
       SesoriSseEvent.questionReplied(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
-      const PageAnsweredElsewhere(
-        followUp: null,
-      ),
+      const PageClosedElsewhere(),
     ),
     (
       SesoriSseEvent.questionRejected(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
       const PageRejected(note: null, followUp: null),
     ),
   ]) {
-    test("settling elsewhere while open turns read-only as ${reason.runtimeType} and keeps the local picks", () async {
+    test("settling elsewhere without a known answer reads as ${reason.runtimeType}, with the local picks", () async {
       final cubit = create();
       await editing(cubit);
       cubit.setChoice(questionId: "plan", optionId: "a");
@@ -657,13 +690,13 @@ void main() {
     final cubit = create();
     await editing(cubit);
     cubit.setChoice(questionId: "plan", optionId: "b");
-    lookupAnswers(const PageLookupResponse.answered(page: page, answers: [], note: null));
+    lookupAnswers(const PageLookupResponse.answered(page: page, answers: sentElsewhere, note: "Go"));
     statuses
       ..add(_reconnecting)
       ..add(_connected);
     final state = await until<PageReadOnly>(cubit);
     expect(state.reason, isA<PageAnsweredElsewhere>());
-    expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+    expect([state.draft.answers.values, state.draft.note], [sentElsewhere, "Go"]);
   });
 
   test("a reconnect that finds the page still pending keeps the edits", () async {

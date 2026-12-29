@@ -34,6 +34,10 @@ const _headerHeight = 52.0;
 const _barHeight = 64.0;
 const _pillHeight = 28.0;
 
+/// Above this text scale a problem gets its own line above the bar's buttons,
+/// since beside them it would have next to no width.
+const _sharedLineTextScale = 1.35;
+
 /// From this window width the page opens as a wide overlay over the session
 /// rather than covering it.
 const _wideOverlayMinWidth = 960.0;
@@ -318,8 +322,8 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   }) => fields[questionId] ??= TextEditingController(text: text);
 
   /// Sets the fields to [draft]'s texts, after the page became another version
-  /// or turned read-only or back. Typing never needs it: the draft follows
-  /// the fields.
+  /// or turned read-only or back, or a read-only page got the answers really
+  /// sent. Typing never needs it: the draft follows the fields.
   void _syncFields({required PageDraft draft}) {
     void sync({required TextEditingController field, required String? text}) {
       if (field.text != (text ?? "")) field.text = text ?? "";
@@ -540,7 +544,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       listenWhen: (previous, current) {
         final before = _shown(state: previous);
         final now = _shown(state: current);
-        if (before != null && now != null && (before.page != now.page || before.readOnly != now.readOnly)) {
+        if (before != null &&
+            now != null &&
+            (before.page != now.page ||
+                before.readOnly != now.readOnly ||
+                (now.readOnly && before.draft != now.draft))) {
           _syncFields(draft: now.draft);
         }
         return current is PageSettledHere ||
@@ -1168,160 +1176,170 @@ class const _PageBody({
       PageSettledHere() => round.sentEarlier,
     };
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          // A sliver viewport, like the chat's, so the overscroll stretch holds
-          // when the content lays out again mid-scroll, as a field does when it
-          // slides under a resting trackpad cursor. A SingleChildScrollView
-          // snaps its overscroll back to the edge on every layout, which
-          // jitters while the fingers keep pushing.
-          //
-          // One selection over the page's text, as in the transcript, so a
-          // drag runs from one body into the next; around the scroll view, so
-          // a drag past its edge scrolls it, and painted as one highlight
-          // through the gaps between the areas.
-          // Its own selection: an island under any area around it, though as an
-          // overlay route it sits outside the desktop page's.
-          child: SelectionContainer.disabled(
-            child: PregoReadableSelectionArea(
-              child: PregoNestedSelectionHighlight(
-                moved: scroll,
-                child: CustomScrollView(
-                  controller: scroll,
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.all(PregoSpacing.xl),
-                      sliver: QuestionPageScrollAnchor(
-                        page: page,
-                        isEditing: !readOnly,
-                        questionKeys: questionKeys,
-                        // Only the page's text joins the selection around the
-                        // scroll view; the options, fields and the rest stay out.
-                        child: PregoSelectionOnlyInNestedAreas(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // The title is the page's largest, boldest text; the
-                              // intro and bodies are muted and the section headings
-                              // small labels, so each question is what the eye lands on.
-                              // The title and intro, and each section's heading and
-                              // body, are selectable together.
-                              PregoReadableSelectionArea(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      page.title,
-                                      key: const Key("question-page-title"),
-                                      style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
-                                    ),
-                                    QuestionPageFold(
-                                      shown: result != null,
-                                      child: switch (result) {
-                                        (:final heading, :final text) => Padding(
-                                          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                                          child: QuestionPageResult(heading: heading, result: text),
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            // A sliver viewport, like the chat's, so the overscroll stretch holds
+            // when the content lays out again mid-scroll, as a field does when it
+            // slides under a resting trackpad cursor. A SingleChildScrollView
+            // snaps its overscroll back to the edge on every layout, which
+            // jitters while the fingers keep pushing.
+            //
+            // One selection over the page's text, as in the transcript, so a
+            // drag runs from one body into the next; around the scroll view, so
+            // a drag past its edge scrolls it, and painted as one highlight
+            // through the gaps between the areas.
+            // Its own selection: an island under any area around it, though as an
+            // overlay route it sits outside the desktop page's.
+            child: SelectionContainer.disabled(
+              child: PregoReadableSelectionArea(
+                child: PregoNestedSelectionHighlight(
+                  moved: scroll,
+                  child: CustomScrollView(
+                    controller: scroll,
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.all(PregoSpacing.xl),
+                        sliver: QuestionPageScrollAnchor(
+                          page: page,
+                          isEditing: !readOnly,
+                          questionKeys: questionKeys,
+                          // Only the page's text joins the selection around the
+                          // scroll view; the options, fields and the rest stay out.
+                          child: PregoSelectionOnlyInNestedAreas(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // The title is the page's largest, boldest text; the
+                                // intro and bodies are muted and the section headings
+                                // small labels, so each question is what the eye lands on.
+                                // The title and intro, and each section's heading and
+                                // body, are selectable together.
+                                PregoReadableSelectionArea(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        page.title,
+                                        key: const Key("question-page-title"),
+                                        style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                                      ),
+                                      QuestionPageFold(
+                                        shown: result != null,
+                                        child: switch (result) {
+                                          (:final heading, :final text) => Padding(
+                                            padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                                            child: QuestionPageResult(heading: heading, result: text),
+                                          ),
+                                          null => const SizedBox.shrink(),
+                                        },
+                                      ),
+                                      if (intro != null) ...[
+                                        const SizedBox(height: PregoSpacing.md),
+                                        QuestionPageMarkdown(
+                                          key: const Key("question-page-intro"),
+                                          data: intro,
+                                          textStyle: questionPageBodyStyle(prego: prego),
+                                          linkStyle: null,
                                         ),
-                                        null => const SizedBox.shrink(),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                QuestionPageFold(
+                                  shown: sentEarlier.isNotEmpty,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                                    child: QuestionPageSentAnswers(parts: sentEarlier),
+                                  ),
+                                ),
+                                for (final (sectionIndex, section) in page.sections.indexed) ...[
+                                  const SizedBox(height: PregoSpacing.x3l),
+                                  // A section's context sits under its only question's title, so the
+                                  // question leads; several questions share it at the section's top.
+                                  if (section.questions.length != 1)
+                                    _SectionContext(section: section, sectionIndex: sectionIndex, ownSelection: true),
+                                  for (final (questionIndex, question) in section.questions.indexed) ...[
+                                    const SizedBox(height: PregoSpacing.lg),
+                                    QuestionPageQuestion(
+                                      key: questionKeys[question.id] ??= GlobalKey(
+                                        debugLabel: "question-page-${question.id}",
+                                      ),
+                                      question: question,
+                                      number: numbers[sectionIndex][questionIndex],
+                                      answer: draft.answers[question.id],
+                                      isUpdated: round.updatedQuestionIds.contains(question.id),
+                                      enabled: enabled,
+                                      issue: switch ((flagged.contains(question.id), draft.answers[question.id])) {
+                                        (false, _) => null,
+                                        (true, null) => QuestionPageIssue.needsAnswer,
+                                        (true, PageAnswer(value: null)) => QuestionPageIssue.needsPick,
+                                        (true, _) => QuestionPageIssue.refused,
                                       },
+                                      answerController: answerField(question.id),
+                                      noteController: noteField(question.id),
+                                      showsNote: !readOnly || draft.answers[question.id]?.note != null,
+                                      sectionContext: section.questions.length == 1 && _hasContext(section: section)
+                                          ? _SectionContext(
+                                              section: section,
+                                              sectionIndex: sectionIndex,
+                                              ownSelection: false,
+                                            )
+                                          : null,
                                     ),
-                                    if (intro != null) ...[
+                                  ],
+                                ],
+                                // A read-only page shows the closing note only when one was
+                                // written; a submitting page keeps it so nothing moves. It
+                                // folds away when the page settles while open.
+                                QuestionPageFold(
+                                  shown: !readOnly || draft.note != null,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      const SizedBox(height: PregoSpacing.x4l),
+                                      Text(
+                                        loc.questionPageClosingNoteTitle,
+                                        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                                      ),
                                       const SizedBox(height: PregoSpacing.md),
-                                      QuestionPageMarkdown(
-                                        key: const Key("question-page-intro"),
-                                        data: intro,
-                                        textStyle: questionPageBodyStyle(prego: prego),
-                                        linkStyle: null,
+                                      QuestionPageTextField(
+                                        key: const Key("question-page-closing-note"),
+                                        controller: closingNote,
+                                        hint: loc.questionPageClosingNoteHint,
+                                        enabled: enabled,
+                                        isFlagged: false,
+                                        minLines: 2,
+                                        onChanged: (note) => cubit.setNote(note: note),
                                       ),
                                     ],
-                                  ],
-                                ),
-                              ),
-                              QuestionPageFold(
-                                shown: sentEarlier.isNotEmpty,
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                                  child: QuestionPageSentAnswers(parts: sentEarlier),
-                                ),
-                              ),
-                              for (final (sectionIndex, section) in page.sections.indexed) ...[
-                                const SizedBox(height: PregoSpacing.x3l),
-                                // A section's context sits under its only question's title, so the
-                                // question leads; several questions share it at the section's top.
-                                if (section.questions.length != 1)
-                                  _SectionContext(section: section, sectionIndex: sectionIndex, ownSelection: true),
-                                for (final (questionIndex, question) in section.questions.indexed) ...[
-                                  const SizedBox(height: PregoSpacing.lg),
-                                  QuestionPageQuestion(
-                                    key: questionKeys[question.id] ??= GlobalKey(
-                                      debugLabel: "question-page-${question.id}",
-                                    ),
-                                    question: question,
-                                    number: numbers[sectionIndex][questionIndex],
-                                    answer: draft.answers[question.id],
-                                    isUpdated: round.updatedQuestionIds.contains(question.id),
-                                    enabled: enabled,
-                                    issue: switch ((flagged.contains(question.id), draft.answers[question.id])) {
-                                      (false, _) => null,
-                                      (true, null) => QuestionPageIssue.needsAnswer,
-                                      (true, PageAnswer(value: null)) => QuestionPageIssue.needsPick,
-                                      (true, _) => QuestionPageIssue.refused,
-                                    },
-                                    answerController: answerField(question.id),
-                                    noteController: noteField(question.id),
-                                    showsNote: !readOnly || draft.answers[question.id]?.note != null,
-                                    sectionContext: section.questions.length == 1 && _hasContext(section: section)
-                                        ? _SectionContext(
-                                            section: section,
-                                            sectionIndex: sectionIndex,
-                                            ownSelection: false,
-                                          )
-                                        : null,
                                   ),
-                                ],
-                              ],
-                              // A read-only page shows the closing note only when one was
-                              // written; a submitting page keeps it so nothing moves. It
-                              // folds away when the page settles while open.
-                              QuestionPageFold(
-                                shown: !readOnly || draft.note != null,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    const SizedBox(height: PregoSpacing.x4l),
-                                    Text(
-                                      loc.questionPageClosingNoteTitle,
-                                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-                                    ),
-                                    const SizedBox(height: PregoSpacing.md),
-                                    QuestionPageTextField(
-                                      key: const Key("question-page-closing-note"),
-                                      controller: closingNote,
-                                      hint: loc.questionPageClosingNoteHint,
-                                      enabled: enabled,
-                                      isFlagged: false,
-                                      minLines: 2,
-                                      onChanged: (note) => cubit.setNote(note: note),
-                                    ),
-                                  ],
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        _Bar(page: page, draft: draft, state: state, bottomInset: bottomInset, onSubmit: onSubmit, onRefine: onRefine),
-      ],
+          _Bar(
+            page: page,
+            draft: draft,
+            state: state,
+            bottomInset: bottomInset,
+            maxHeight: constraints.maxHeight,
+            onSubmit: onSubmit,
+            onRefine: onRefine,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1385,6 +1403,9 @@ class const _Bar({
   required final PageDraft draft,
   required final PendingPageState state,
   required final double bottomInset,
+
+  /// The height the bar shares with the page above it.
+  required final double maxHeight,
   required final VoidCallback onSubmit,
   required final VoidCallback onRefine,
 }) extends StatelessWidget {
@@ -1506,14 +1527,8 @@ class const _Bar({
       final round = _roundOf(state: state);
       final left = context.read<PendingPageCubit>().unanswered(page: page, draft: draft, replies: round.replies).length;
       final total = PageDraft.answerableIn(page: page);
-      final problemText = switch (_problem(state: state, loc: loc)) {
-        final problem? => Text(
-          problem,
-          key: ValueKey(problem),
-          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
-        ),
-        null => null,
-      };
+      final problem = _problem(state: state, loc: loc);
+      final problemMaxHeight = maxHeight / 3;
       final sending = switch (state) {
         // A sent page leaves looking as it did while sending.
         PageSubmitting(:final action) || PageSettledHere(:final action) => action,
@@ -1541,18 +1556,22 @@ class const _Bar({
         },
         onPressed: state is PageEditing ? onSubmit : null,
       );
-      content = takesParts
-          ? _PartsActions(
+      final isLargeText = MediaQuery.textScalerOf(context).scale(1) > _sharedLineTextScale;
+      content = takesParts || isLargeText
+          ? _StackedActions(
               key: const ValueKey("open"),
-              problem: problemText,
-              refine: PregoButtonsSolid(
-                key: const Key("question-page-refine"),
-                label: loc.sesoriTodoRefine,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.md,
-                isLoading: sending == PageAction.refine,
-                onPressed: state is PageEditing ? onRefine : null,
-              ),
+              problem: problem,
+              problemMaxHeight: problemMaxHeight,
+              refine: takesParts
+                  ? PregoButtonsSolid(
+                      key: const Key("question-page-refine"),
+                      label: loc.sesoriTodoRefine,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.md,
+                      isLoading: sending == PageAction.refine,
+                      onPressed: state is PageEditing ? onRefine : null,
+                    )
+                  : null,
               left: hasQuestions && !sendsSome ? _LeftPill(left: left) : null,
               submit: submit,
             )
@@ -1560,7 +1579,11 @@ class const _Bar({
               key: const ValueKey("open"),
               children: [
                 Expanded(
-                  child: _Problem(text: problemText, alignment: AlignmentDirectional.centerStart),
+                  child: _Problem(
+                    text: problem,
+                    maxHeight: problemMaxHeight,
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
                 ),
                 const SizedBox(width: PregoSpacing.lg),
                 if (hasQuestions) ...[_LeftPill(left: left), const SizedBox(width: PregoSpacing.md)],
@@ -1576,13 +1599,17 @@ class const _Bar({
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, bottomInset),
         // A problem never hides behind an ellipsis: a long one, or large
-        // text, grows the bar instead.
+        // text, grows the bar, and scrolls before it would push the buttons
+        // off the screen.
         child: PregoAnimatedSize(
           duration: duration,
           curve: Curves.easeOutCubic,
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _barHeight),
+            constraints: BoxConstraints(
+              minHeight: _barHeight,
+              maxHeight: math.max(_barHeight, maxHeight - bottomInset),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
               child: AnimatedSwitcher(
@@ -1638,26 +1665,50 @@ class const _Bar({
 }
 
 /// What the last send left wrong, which cross-fades with the message before it.
-class const _Problem({required final Text? text, required final AlignmentDirectional alignment})
-    extends StatelessWidget {
+/// Taller than [maxHeight], it scrolls.
+class const _Problem({
+  required final String? text,
+  required final double maxHeight,
+  required final AlignmentDirectional alignment,
+}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: AnimatedSwitcher(
-      duration: context.isReducedMotion ? Duration.zero : _contentDuration,
-      layoutBuilder: (current, previous) => Stack(alignment: alignment, children: [...previous, ?current]),
-      child: text ?? const SizedBox.shrink(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Semantics(
+      liveRegion: true,
+      child: AnimatedSwitcher(
+        duration: context.isReducedMotion ? Duration.zero : _contentDuration,
+        layoutBuilder: (current, previous) => Stack(alignment: alignment, children: [...previous, ?current]),
+        child: switch (text) {
+          final text? => ConstrainedBox(
+            key: ValueKey(text),
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: SingleChildScrollView(
+              key: const Key("question-page-problem"),
+              primary: false,
+              child: Text(
+                text,
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+              ),
+            ),
+          ),
+          null => const SizedBox.shrink(),
+        },
+      ),
+    );
+  }
 }
 
-/// The bar of a page that takes parts: [refine] at its start, [left] and
-/// [submit] at its end, and [problem] above them, so it has the whole width.
-/// Actions too wide for one line, as with large text, wrap onto two.
-class const _PartsActions({
+/// The bar of a page that takes parts, and any bar with large text: [refine]
+/// at its start, [left] and [submit] at its end, and [problem] above them, so
+/// it has the whole width. Actions too wide for one line wrap onto two.
+class const _StackedActions({
   super.key,
-  required final Text? problem,
-  required final Widget refine,
+  required final String? problem,
+  required final double problemMaxHeight,
+
+  /// Null on a page that takes one reply.
+  required final Widget? refine,
 
   /// Null while [submit] itself counts the answers.
   required final Widget? left,
@@ -1668,18 +1719,22 @@ class const _PartsActions({
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _Problem(
-        text: problem,
-        alignment: AlignmentDirectional.topStart,
+      // With a keyboard up it gives way to the buttons.
+      Flexible(
+        child: _Problem(
+          text: problem,
+          maxHeight: problemMaxHeight,
+          alignment: AlignmentDirectional.topStart,
+        ),
       ),
       if (problem != null) const SizedBox(height: PregoSpacing.md),
       Wrap(
-        alignment: WrapAlignment.spaceBetween,
+        alignment: refine == null ? WrapAlignment.end : WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: PregoSpacing.md,
         runSpacing: PregoSpacing.md,
         children: [
-          refine,
+          ?refine,
           PregoAnimatedSize(
             duration: context.isReducedMotion ? Duration.zero : _contentDuration,
             curve: Curves.easeOutCubic,
@@ -1717,27 +1772,29 @@ class const _LeftPill({required final int left}) extends StatelessWidget {
             Stack(alignment: AlignmentDirectional.centerEnd, children: [...previous, ?current]),
         child: Container(
           key: ValueKey(left),
-          height: _pillHeight,
-          constraints: const BoxConstraints(minWidth: _pillHeight),
+          constraints: const BoxConstraints(minWidth: _pillHeight, minHeight: _pillHeight),
           padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: prego.colors.bgTertiary,
             borderRadius: BorderRadius.circular(PregoRadius.full),
           ),
-          child: left == 0
-              ? Icon(
-                  TablerRegular.check,
-                  key: const Key("question-page-all-answered"),
-                  size: PregoIconSize.sm,
-                  color: prego.colors.fgSuccessPrimary,
-                  semanticLabel: loc.questionPageAllAnswered,
-                )
-              : Text(
-                  loc.questionPageLeft(left),
-                  key: const Key("question-page-left"),
-                  style: prego.textTheme.textXs.bold.copyWith(color: prego.colors.textSecondary),
-                ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: left == 0
+                ? Icon(
+                    TablerRegular.check,
+                    key: const Key("question-page-all-answered"),
+                    size: PregoIconSize.sm,
+                    color: prego.colors.fgSuccessPrimary,
+                    semanticLabel: loc.questionPageAllAnswered,
+                  )
+                : Text(
+                    loc.questionPageLeft(left),
+                    key: const Key("question-page-left"),
+                    style: prego.textTheme.textXs.bold.copyWith(color: prego.colors.textSecondary),
+                  ),
+          ),
         ),
       ),
     );

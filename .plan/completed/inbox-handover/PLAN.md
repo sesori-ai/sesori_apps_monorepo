@@ -1,8 +1,8 @@
 # Inbox: refine a page, answer part of it, and nothing falls through
 
-Slug: `inbox-handover`. Status: approved 28 Dec 2026. Steps 1 (#3730), 2 (#3733), 3 (#3734) and
-4 (#3735) are merged, step 5 is the pull request that updates this line; steps
-6 and 7 are open. Step 5 was split in two, so the count went from 6 to 7; merged titles keep their "/6".
+Slug: `inbox-handover`. Status: built, 29 Dec 2026. Steps 1 (#3730), 2 (#3733), 3 (#3734), 4 (#3735), 5 (#3741) and
+6 (#3746) are merged; step 7 is the pull request that retires this plan and lists what the live checks showed. Step 5 was
+split in two, so the count went from 6 to 7; merged titles keep their "/6".
 
 ## Goal
 
@@ -148,19 +148,25 @@ Each updates the regression docs it touches: `sesori-questions-and-todos.md`, `q
 
 ## Checks (full level, headless iOS simulator plus desktop in the virtual Mac)
 
+All ran on 29 Dec 2026. The phone rows used a build of this step's code from before its last rebase onto main and the
+desktop rows the pull request's first head (3915dc19). Both used a scripted model unless a row says otherwise.
+
 | Flow | iPhone | Desktop |
 |---|---|---|
-| Refine a half-answered page; it comes back; the picked answers are still there | x | x |
-| Send some answers; the page returns with the rest; Submit closes it | x | x |
-| Submit and skip the rest; Reject; To-do Done, Reject, Refine | x | |
-| Agent settles with a line; the line shows on the closed item | x | x |
-| Bridge restarted between the user's action and the settling: exactly one work item | x | |
-| Agent ignores it: woken, then Sesori is told, then the check-in names it | x | |
-| Tagged agent retired while it holds an item | x | |
-| An agent gives an item back, live | x | |
-| 2.0.1 app with the new bridge, new app with the 2.0.1 bridge | x | |
+| Refine a half-answered page; it comes back; the picked answers are still there | passed | passed |
+| Send some answers; the page returns with the rest; Submit closes it | passed | passed |
+| Submit and skip the rest; Reject; To-do Done, Reject, Refine | passed | |
+| Agent settles with a line; the line shows on the closed item | passed | passed |
+| Bridge restarted between the user's action and the settling: exactly one work item | passed, also killed right after the tap | |
+| Agent ignores it: woken, then Sesori is told, then the check-in names it | passed, on a build with shorter times | |
+| Tagged agent retired while it holds an item | passed | |
+| An agent gives an item back, live | passed | |
+| The page changes while the Refine sheet or the menu is open: nothing is sent | passed | |
+| A page answered on another device shows the answers sent | passed for picks and the closing note; a widget test covers typed text | |
+| 2.0.1 app with the new bridge, new app with the 2.0.1 bridge | passed | |
 
-Live once with Claude Code and once with Codex, to see that agents really settle items.
+Claude Code and Codex each ran once with a real model: both changed the page after Refine, gave the rest back after part of
+the answers, and settled the submitted page with a line.
 
 ## Decided
 

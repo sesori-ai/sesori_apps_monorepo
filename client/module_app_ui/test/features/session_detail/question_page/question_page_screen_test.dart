@@ -827,6 +827,60 @@ void main() {
     });
   }
 
+  testWidgets("a page answered on another device swaps the unsent texts here for the ones sent", (tester) async {
+    PageDraft written({required String text, required String note, required String closing}) => PageDraft(
+      answers: {
+        "plan": PageAnswer(
+          questionId: "plan",
+          value: const PageChoiceAnswer(optionId: "all"),
+          note: note,
+        ),
+        "why": PageAnswer(
+          questionId: "why",
+          value: PageTextAnswer(text: text),
+          note: null,
+        ),
+      },
+      note: closing,
+    );
+    PageReadOnly readOnly({required PageDraft draft}) => PageReadOnly(
+      sentEarlier: const [],
+      page: _questionsPage,
+      draft: draft,
+      reason: const PageAnsweredElsewhere(followUp: null),
+    );
+    await pumpScreen(
+      tester,
+      state: editing(
+        draft: PageDraft.empty.withChoices(questionId: "plan", optionIds: ["all"]),
+      ),
+    );
+    final fields = {
+      for (final key in ["question-page-answer-why", "question-page-note-plan", "question-page-closing-note"])
+        key: find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)),
+    };
+    for (final field in fields.values) {
+      await tester.ensureVisible(field);
+      await tester.pump();
+      await tester.enterText(field, "Mine");
+    }
+    final mine = written(text: "Mine", note: "Mine", closing: "Mine");
+    await emit(tester, editing(draft: mine));
+    // The page closes on this device's draft first; the answers sent follow.
+    await emit(tester, readOnly(draft: mine));
+    await emit(
+      tester,
+      readOnly(
+        draft: written(text: "Sent text", note: "Sent note", closing: "Sent closing note"),
+      ),
+    );
+
+    expect(
+      [for (final field in fields.values) tester.widget<TextField>(field).controller?.text],
+      ["Sent text", "Sent note", "Sent closing note"],
+    );
+  });
+
   testWidgets("a page Sesori acted on says what it did, above what the user sent", (tester) async {
     const heading = "What Sesori did";
     for (final (followUp, shown) in [
@@ -1504,7 +1558,7 @@ void main() {
 
       await tapSubmit(tester);
       expect(find.text("Submit with 2 unanswered questions?"), findsOneWidget);
-      expect(find.text('The agent sees them as "no answer" and may ask again.'), findsOneWidget);
+      expect(find.text('The agent sees them as skipped and may ask again.'), findsOneWidget);
       verifyNever(() => cubit.submit());
 
       await tester.tap(find.byKey(const Key("question-page-gaps-submit")));
@@ -1541,7 +1595,7 @@ void main() {
 
       await tapSubmit(tester);
       expect(find.text("Submit with 1 unanswered question?"), findsOneWidget);
-      expect(find.text('The agent sees it as "no answer" and may ask again.'), findsOneWidget);
+      expect(find.text('The agent sees it as skipped and may ask again.'), findsOneWidget);
       await tester.tap(find.byKey(const Key("question-page-gaps-go-to-first")));
       await tester.pumpAndSettle();
 

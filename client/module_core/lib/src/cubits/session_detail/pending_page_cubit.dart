@@ -281,10 +281,10 @@ class PendingPageCubit({
       switch (state) {
         case PageLoading() || PageLoadFailed():
           emit(PageLoadFailed(cause: error));
-        case PageEditing():
-          // The page stays editable; the next reconnect looks again.
+        case PageEditing() || PageReadOnly():
+          // The page stays as it is; the next reconnect looks again.
           logw("Failed to look page ${_source.pageId} up again", error);
-        case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageMissing() || PageUnsupported():
+        case PageSubmitting() || PageSettledHere() || PageMissing() || PageUnsupported():
           break;
       }
     }
@@ -442,25 +442,22 @@ class PendingPageCubit({
         :final followUp,
       ):
         _drafts.remove(requestId: _source.pageId);
-        // One answered while open here keeps showing the picks made here.
-        final picked = switch (current) {
-          PageEditing(:final draft) ||
-          PageReadOnly(:final draft, reason: PageClosedElsewhere() || PageAnsweredElsewhere()) => draft,
+        final wasOpenHere = switch (current) {
+          PageEditing() || PageReadOnly(reason: PageClosedElsewhere() || PageAnsweredElsewhere()) => true,
           PageLoading() ||
           PageMissing() ||
           PageUnsupported() ||
           PageLoadFailed() ||
           PageSubmitting() ||
           PageSettledHere() ||
-          PageReadOnly() => null,
+          PageReadOnly() => false,
         };
+        // The answers sent, never the unsent picks made here.
         return PageReadOnly(
           page: page,
-          draft:
-              picked?.withoutSecretValues() ??
-              PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
+          draft: PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
           sentEarlier: sentEarlier,
-          reason: picked == null ? PageAnsweredBefore(followUp: followUp) : PageAnsweredElsewhere(followUp: followUp),
+          reason: wasOpenHere ? PageAnsweredElsewhere(followUp: followUp) : PageAnsweredBefore(followUp: followUp),
         );
       case QuestionPageLookupRejected(:final page, :final note, :final sentEarlier, :final followUp):
         return _closed(
@@ -515,11 +512,14 @@ class PendingPageCubit({
               :final draft,
             )) {
       final reason = switch (settlement) {
-        PageSettledElsewhere.answered => const PageAnsweredElsewhere(followUp: null),
+        // The event carries no answers, so the page reads as closed until the
+        // lookup below brings them.
+        PageSettledElsewhere.answered => const PageClosedElsewhere(),
         PageSettledElsewhere.dismissed => const PageRejected(note: null, followUp: null),
       };
       _latestLookup++;
       emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), sentEarlier: const [], reason: reason));
+      if (settlement == PageSettledElsewhere.answered) unawaited(_lookup());
     }
   }
 
