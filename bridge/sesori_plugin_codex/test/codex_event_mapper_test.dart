@@ -1956,7 +1956,7 @@ void main() {
       final event = events[1] as BridgeSseMessageUpdated;
       final message = event.info as PluginMessageError;
       expect(message.id, "u-quota");
-      final quota = events[2] as BridgeSseSessionQuotaBlocked;
+      final quota = events.whereType<BridgeSseSessionQuotaBlocked>().single;
       expect((quota.sessionID, quota.interruption.errorMessageId), ("t-quota", "u-quota"));
       expect(quota.interruption.reset, isA<PluginQuotaResetUnknown>());
       expect(message.sessionID, "t-quota");
