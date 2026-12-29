@@ -387,6 +387,13 @@ void main() {
       );
       await pumpFrames(tester);
       expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
+      addStates.add(
+        const AddMcpServerEditing(
+          failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyNeeded, name: "Tickets"),
+        ),
+      );
+      await pumpFrames(tester);
+      expect(find.byKey(const Key("add-mcp-server-problem-signIn")).hitTestable(), findsOneWidget);
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);

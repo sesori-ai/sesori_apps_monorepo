@@ -6700,7 +6700,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsMcpServersKeyNeeded(String server) {
-    return '$server asks for a key. Choose “With a key” and enter it.';
+    return '$server wants you to sign in, which isn\'t possible in Sesori yet. If it also gives out keys, choose “With a key” and enter one.';
   }
 
   @override

@@ -4195,7 +4195,7 @@
   "@settingsMcpServersNoSecretStore": {"description": "Error under the key of a new MCP server on a computer whose secret store does not exist, as on Linux, or did not open."},
   "settingsMcpServersKeyNotAccepted": "{server} didn't accept this key. Nothing was added. Check it and try again.",
   "@settingsMcpServersKeyNotAccepted": {"description": "Error under the key of a new MCP server.", "placeholders": {"server": {"type": "String"}}},
-  "settingsMcpServersKeyNeeded": "{server} asks for a key. Choose “With a key” and enter it.",
+  "settingsMcpServersKeyNeeded": "{server} wants you to sign in, which isn't possible in Sesori yet. If it also gives out keys, choose “With a key” and enter one.",
   "@settingsMcpServersKeyNeeded": {"description": "Error under the sign-in choice of a new MCP server that was tried without a key.", "placeholders": {"server": {"type": "String"}}},
   "settingsMcpServersAccessRefused": "{server} refused access. Nothing was added. It may need a key.",
   "@settingsMcpServersAccessRefused": {"description": "Error under the address of a new MCP server that was tried without a key.", "placeholders": {"server": {"type": "String"}}},
