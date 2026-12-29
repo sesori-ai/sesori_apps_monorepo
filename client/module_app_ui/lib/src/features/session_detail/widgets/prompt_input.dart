@@ -2012,31 +2012,42 @@ class _PromptInputState() extends State<PromptInput> {
               PregoSpacing.md,
               PregoSpacing.md,
             ),
-            child: Row(
-              spacing: PregoSpacing.sm,
-              children: [
-                Expanded(
-                  child: Text(
+            // Full width, with the buttons beside the text while both fit.
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: PregoSpacing.sm,
+                runSpacing: PregoSpacing.sm,
+                children: [
+                  Text(
                     loc.voiceRecordingSaved,
                     style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                   ),
-                ),
-                PregoButtonsSolid(
-                  key: const Key("voice_saved_discard"),
-                  label: loc.voiceDiscard,
-                  hierarchy: PregoButtonsSolidHierarchy.secondary,
-                  size: PregoButtonsSolidSize.sm,
-                  onPressed: _discardSavedRecording,
-                ),
-                PregoButtonsSolid(
-                  key: const Key("voice_saved_retry"),
-                  label: loc.voiceRetry,
-                  leadingIcon: TablerRegular.refresh,
-                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                  size: PregoButtonsSolidSize.sm,
-                  onPressed: _retrySavedRecording,
-                ),
-              ],
+                  Wrap(
+                    spacing: PregoSpacing.sm,
+                    runSpacing: PregoSpacing.sm,
+                    children: [
+                      PregoButtonsSolid(
+                        key: const Key("voice_saved_discard"),
+                        label: loc.voiceDiscard,
+                        hierarchy: PregoButtonsSolidHierarchy.secondary,
+                        size: PregoButtonsSolidSize.sm,
+                        onPressed: _discardSavedRecording,
+                      ),
+                      PregoButtonsSolid(
+                        key: const Key("voice_saved_retry"),
+                        label: loc.voiceRetry,
+                        leadingIcon: TablerRegular.refresh,
+                        hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                        size: PregoButtonsSolidSize.sm,
+                        onPressed: _retrySavedRecording,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -1638,7 +1638,14 @@ void main() {
     addTearDown(command.dispose);
     addTearDown(voiceStates.close);
     addTearDown(voiceCubit.close);
-    await _pumpCommandComposer(tester: tester, command: command, voiceCubit: voiceCubit, disableAnimations: false);
+    await _pumpCommandComposer(
+      tester: tester,
+      command: command,
+      voiceCubit: voiceCubit,
+      disableAnimations: false,
+      textScale: 1,
+      trailing: const Text("Sub-agents"),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(GlassMaterializeTransition), findsNothing);
     await tester.tap(find.byType(TextField));
@@ -1716,6 +1723,8 @@ void main() {
         command: command,
         voiceCubit: null,
         disableAnimations: features.disableAnimations,
+        textScale: 1,
+        trailing: const Text("Sub-agents"),
       );
       await tester.pumpAndSettle();
       final transition = find.byType(GlassMaterializeTransition);
@@ -1759,13 +1768,27 @@ void main() {
   testWidgets("turning on Remove animations mid-draft keeps the input and its focus", (tester) async {
     final command = ValueNotifier<CommandInfo?>(null);
     addTearDown(command.dispose);
-    await _pumpCommandComposer(tester: tester, command: command, voiceCubit: null, disableAnimations: false);
+    await _pumpCommandComposer(
+      tester: tester,
+      command: command,
+      voiceCubit: null,
+      disableAnimations: false,
+      textScale: 1,
+      trailing: const Text("Sub-agents"),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextField));
     await tester.pump();
     final editor = tester.state(find.byType(EditableText));
 
-    await _pumpCommandComposer(tester: tester, command: command, voiceCubit: null, disableAnimations: true);
+    await _pumpCommandComposer(
+      tester: tester,
+      command: command,
+      voiceCubit: null,
+      disableAnimations: true,
+      textScale: 1,
+      trailing: const Text("Sub-agents"),
+    );
     await tester.pump();
 
     expect(tester.state(find.byType(EditableText)), same(editor));
@@ -2117,6 +2140,56 @@ void main() {
     expect(find.bySemanticsLabel("Attached image"), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  group("a saved recording's actions, with the real font", () {
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    for (final (width, textScale, beside) in const [
+      (320.0, 1.0, true),
+      (390.0, 1.0, true),
+      (320.0, 2.0, false),
+      (390.0, 2.0, false),
+    ]) {
+      testWidgets("sit ${beside ? "beside" : "under"} the text on a $width px phone at ${textScale}x text", (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = Size(width, 568)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final command = ValueNotifier<CommandInfo?>(null);
+        addTearDown(command.dispose);
+        final voiceCubit = _MockVoiceInputCubit();
+        whenListen(
+          voiceCubit,
+          const Stream<VoiceInputState>.empty(),
+          initialState: VoiceInputState.retryPending(error: VoiceTranscriptionError.networkError(innerError: null)),
+        );
+        await _pumpCommandComposer(
+          tester: tester,
+          command: command,
+          voiceCubit: voiceCubit,
+          disableAnimations: false,
+          textScale: textScale,
+          trailing: null,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final text = tester.getRect(find.text("Recording saved"));
+        final discard = tester.getRect(find.byKey(const Key("voice_saved_discard")));
+        expect(discard.left >= text.right, beside);
+        expect(discard.top >= text.bottom, !beside);
+        expect(find.byKey(const Key("voice_saved_retry")).hitTestable(), findsOneWidget);
+      });
+    }
+  });
 }
 
 const _stagedCommand = CommandInfo(
@@ -2136,6 +2209,8 @@ Future<void> _pumpCommandComposer({
   required ValueNotifier<CommandInfo?> command,
   required VoiceInputCubit? voiceCubit,
   required bool disableAnimations,
+  required double textScale,
+  required Widget? trailing,
 }) async {
   final surfaceStyle = ValueNotifier(PregoComposerSurfaceStyle.subtle);
   addTearDown(surfaceStyle.dispose);
@@ -2176,7 +2251,7 @@ Future<void> _pumpCommandComposer({
           surfaceStyleController: surfaceStyle,
           sideQuestion: null,
           composerHeader: const Text("Picker header"),
-          composerTrailing: const Text("Sub-agents"),
+          composerTrailing: trailing,
           availableCommands: const [_stagedCommand],
           stagedCommand: staged,
           onCommandSelected: (_) {},
@@ -2200,7 +2275,7 @@ Future<void> _pumpCommandComposer({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
-        data: MediaQueryData(disableAnimations: disableAnimations),
+        data: MediaQueryData(disableAnimations: disableAnimations, textScaler: TextScaler.linear(textScale)),
         child: voiceCubit == null ? composer : BlocProvider<VoiceInputCubit>.value(value: voiceCubit, child: composer),
       ),
     ),
