@@ -12,6 +12,7 @@ class const HarnessesSettingsScreen({super.key, required final Widget child}) ex
     create: (_) => PluginManagementCubit(
       service: getIt<PluginManagementService>(),
       urlLauncher: getIt<UrlLauncher>(),
+      textDrafts: getIt<HarnessTextDraftRepository>(),
     ),
     child: HarnessSettingsFlowView(child: child),
   );

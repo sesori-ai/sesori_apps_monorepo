@@ -12,6 +12,7 @@ class const DesktopHarnessesSettingsScreen({super.key, required final Widget chi
     create: (_) => PluginManagementCubit(
       service: getIt<PluginManagementService>(),
       urlLauncher: getIt<UrlLauncher>(),
+      textDrafts: getIt<HarnessTextDraftRepository>(),
     ),
     child: HarnessSettingsFlowView(child: child),
   );

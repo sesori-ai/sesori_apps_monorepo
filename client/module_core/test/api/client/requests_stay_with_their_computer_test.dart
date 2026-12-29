@@ -3,7 +3,6 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/api/plugin_api.dart";
-import "package:sesori_dart_core/src/testing/two_computers.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -128,7 +127,11 @@ void main() {
       activeBridgeLocality: const _RemoteBridgeLocality(),
     );
     addTearDown(service.onDispose);
-    final cubit = PluginManagementCubit(service: service, urlLauncher: _MockUrlLauncher());
+    final cubit = PluginManagementCubit(
+      service: service,
+      urlLauncher: _MockUrlLauncher(),
+      textDrafts: textDraftsForTest(),
+    );
     addTearDown(cubit.close);
     await pumpEventQueue();
     await cubit.disable(pluginId: "codex");

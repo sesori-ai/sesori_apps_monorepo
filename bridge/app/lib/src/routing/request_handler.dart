@@ -59,8 +59,10 @@ abstract class _BodyRequestHandlerBase<REQ, RES extends Object>({
     try {
       bodyParsed = _fromJson(decoded);
     } catch (error, stackTrace) {
-      // The type only: the error itself can quote what the body holds.
-      Log.w("${request.method} ${request.path}: invalid JSON body", error.runtimeType, stackTrace);
+      // A type error names only the expected and the found type. Any other
+      // error can quote what the body holds, so its type alone is logged.
+      final cause = error is TypeError ? error : error.runtimeType;
+      Log.w("${request.method} ${request.path}: invalid JSON body", cause, stackTrace);
       return buildErrorResponse(
         request: request,
         status: 400,

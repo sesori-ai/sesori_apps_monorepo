@@ -10,6 +10,7 @@ import "package:material_ui/material_ui.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -41,6 +42,7 @@ class _FixtureState() extends State<_Fixture> {
   late final _cubit = PluginManagementCubit(
     service: _service,
     urlLauncher: _FixtureLauncher(),
+    textDrafts: textDraftsForTest(),
   );
 
   late final _router = GoRouter(

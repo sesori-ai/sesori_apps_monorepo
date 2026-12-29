@@ -38,6 +38,7 @@ import "../platform/route_source.dart";
 import "../platform/url_launcher.dart";
 import "../repositories/bridge_repository.dart";
 import "../repositories/composer_draft_repository.dart";
+import "../repositories/harness_text_draft_repository.dart";
 import "../repositories/models/agent_account_switch.dart";
 import "../repositories/models/agent_harness_switch.dart";
 import "../repositories/models/plugin_discovery_snapshot.dart";
@@ -1144,3 +1145,7 @@ class FakeCatalogRescanService() implements CatalogRescanService {
     await _catalogChanged.close();
   }
 }
+
+/// The store of unsaved harness texts, with nothing in it and nobody signing out.
+HarnessTextDraftRepository textDraftsForTest() =>
+    HarnessTextDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.unauthenticated()));

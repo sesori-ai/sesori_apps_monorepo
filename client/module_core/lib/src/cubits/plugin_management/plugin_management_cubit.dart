@@ -4,8 +4,10 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/request_computer.dart";
+import "../../foundation/models/harness_text_edit.dart";
 import "../../logging/logging.dart";
 import "../../platform/url_launcher.dart";
+import "../../repositories/harness_text_draft_repository.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../services/models/plugin_install_state.dart";
 import "../../services/plugin_management_service.dart";
@@ -14,6 +16,7 @@ import "plugin_management_state.dart";
 class PluginManagementCubit({
   required final PluginManagementService _service,
   required final UrlLauncher _urlLauncher,
+  required final HarnessTextDraftRepository _textDrafts,
 }) extends Cubit<PluginManagementState> {
   this : super(const PluginManagementState.loading()) {
     _subscriptions
@@ -31,6 +34,20 @@ class PluginManagementCubit({
   /// first takes it before it asks.
   OnlyComputer get computer => _service.computer;
 
+  /// What the user typed for [edit] on [computer] that could not be saved.
+  String? unsavedText({required OnlyComputer computer, required HarnessTextEdit edit}) =>
+      _textDrafts.get(bridgeId: computer.bridgeId, edit: edit);
+
+  /// Forgets it, once the user cancelled the edit.
+  void dropUnsavedText({required OnlyComputer computer, required HarnessTextEdit edit}) =>
+      _textDrafts.remove(bridgeId: computer.bridgeId, edit: edit);
+
+  /// Keeps [text] until its computer has it. Null when nothing was typed.
+  void _keepText({required OnlyComputer computer, required HarnessTextEdit edit, required String? text}) {
+    if (text == null) return dropUnsavedText(computer: computer, edit: edit);
+    _textDrafts.save(bridgeId: computer.bridgeId, edit: edit, text: text);
+  }
+
   Future<void> refresh() => _service.refresh();
 
   /// Signs the harness in to [target]: the computer's login, a new account or
@@ -41,6 +58,10 @@ class PluginManagementCubit({
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) async {
+    final newName = HarnessTextEdit.newAccountName(pluginId: pluginId);
+    if (target case PluginAuthenticationTargetNewAccount(:final label)) {
+      _keepText(computer: computer, edit: newName, text: label);
+    }
     final current = state;
     if (isClosed || current is! PluginManagementReady) return false;
     if (current.authentication is! PluginAuthenticationPresentationIdle &&
@@ -59,6 +80,9 @@ class PluginManagementCubit({
       ),
     );
     final result = await _service.startAuthentication(pluginId: pluginId, target: target, computer: computer);
+    if (target is PluginAuthenticationTargetNewAccount && result is PluginAuthenticationStartChallenge) {
+      dropUnsavedText(computer: computer, edit: newName);
+    }
     if (isClosed) return true;
     final latest = state;
     if (latest is! PluginManagementReady) return true;
@@ -351,14 +375,20 @@ class PluginManagementCubit({
     required String accountId,
     required String label,
   }) async {
+    final edit = HarnessTextEdit.accountName(pluginId: pluginId, accountId: accountId);
+    _keepText(computer: computer, edit: edit, text: label);
     final error = await _service.renameAccount(
       pluginId: pluginId,
       accountId: accountId,
       label: label,
       computer: computer,
     );
-    if (error != null) logw("Couldn't rename a harness account", error);
-    return error == null;
+    if (error != null) {
+      logw("Couldn't rename a harness account", error);
+      return false;
+    }
+    dropUnsavedText(computer: computer, edit: edit);
+    return true;
   }
 
   /// How many unarchived sessions use the account, or null when unknown.
@@ -372,6 +402,8 @@ class PluginManagementCubit({
   }) => _runTimeoutPlan(
     computer: computer,
     target: const PluginManagementActionTarget.allHarnesses(),
+    edit: const HarnessTextEdit.defaultIdleTimeout(),
+    text: _minutesTyped(input: input),
     plan: _service.planApplyAllIdleTimeout(input: input),
   );
 
@@ -382,12 +414,16 @@ class PluginManagementCubit({
   }) => _runTimeoutPlan(
     computer: computer,
     target: PluginManagementActionTarget.harness(pluginId: pluginId),
+    edit: HarnessTextEdit.idleTimeout(pluginId: pluginId),
+    text: _minutesTyped(input: input),
     plan: _service.planSetIdleTimeoutOverride(pluginId: pluginId, input: input),
   );
 
   Future<bool> clearIdleTimeoutOverride({required OnlyComputer computer, required String pluginId}) => _runTimeoutPlan(
     computer: computer,
     target: PluginManagementActionTarget.harness(pluginId: pluginId),
+    edit: HarnessTextEdit.idleTimeout(pluginId: pluginId),
+    text: null,
     plan: _service.planClearIdleTimeoutOverride(pluginId: pluginId),
   );
 
@@ -448,11 +484,19 @@ class PluginManagementCubit({
     return true;
   }
 
+  static String? _minutesTyped({required PluginManagementIdleTimeoutInput input}) => switch (input) {
+    PluginManagementIdleTimeoutInputNoTimeout() => null,
+    PluginManagementIdleTimeoutInputCustom(:final input) => input,
+  };
+
   Future<bool> _runTimeoutPlan({
     required OnlyComputer computer,
     required PluginManagementActionTarget target,
+    required HarnessTextEdit edit,
+    required String? text,
     required PluginManagementCommandPlan plan,
   }) async {
+    _keepText(computer: computer, edit: edit, text: text);
     switch (plan) {
       case PluginManagementCommandPlanInvalidInput():
         _emitImmediateFailure(
@@ -463,6 +507,7 @@ class PluginManagementCubit({
         final pending = _beginAction(target: target, replacePendingConfirmation: false);
         if (pending == null) return false;
         final result = await _service.updateIdleTimeout(request: request, computer: computer);
+        if (result is PluginManagementMutationResultSuccess) dropUnsavedText(computer: computer, edit: edit);
         if (!_ownsAction(target: target, action: pending)) return true;
         // An idle-timeout update offers no force affordance, so a conflict here
         // is simply a failure.

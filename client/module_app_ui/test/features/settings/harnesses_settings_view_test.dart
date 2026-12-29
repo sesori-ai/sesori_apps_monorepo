@@ -11,6 +11,7 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -68,14 +69,17 @@ void main() {
   late StreamController<PluginAuthenticationTerminalUpdate> terminal;
   late BehaviorSubject<Map<String, PluginAuthenticationBrowserState>> browserStates;
   late PluginManagementCubit cubit;
+  late FakeAuthSession authSession;
   late _Launcher launcher;
   final opened = <String>[];
 
   setUpAll(() {
     registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
+    registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0));
     registerFallbackValue(const PluginAuthenticationTarget.computer());
     registerFallbackValue(Uri());
+    registerFallbackValue(const PluginManagementIdleTimeoutInput.noTimeout());
   });
   setUp(() {
     service = _Service();
@@ -97,11 +101,18 @@ void main() {
         computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => const PluginManagementMutationResult.uncertain());
-    cubit = PluginManagementCubit(service: service, urlLauncher: launcher = _Launcher());
+    cubit = PluginManagementCubit(
+      service: service,
+      urlLauncher: launcher = _Launcher(),
+      textDrafts: HarnessTextDraftRepository(
+        authSession: authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser())),
+      ),
+    );
     opened.clear();
   });
   tearDown(() async {
     await cubit.close();
+    await authSession.dispose();
     await snapshots.close();
     await installs.close();
     await authenticationChallenges.close();
@@ -2014,6 +2025,117 @@ void main() {
         ),
       ).called(1);
     });
+
+    final nameField = find.byKey(const Key("harness_account_name_field"));
+    final minutesField = find.byKey(const Key("harness_management_timeout_input"));
+    for (final (:name, :detailId, :open, :field, :save, :typed) in [
+      (
+        name: "an account's new name",
+        detailId: Harness.codex.name,
+        open: const ["harness_account_actions_work", "harness_rename_work"],
+        field: nameField,
+        save: "harness_account_rename_save",
+        typed: "Office",
+      ),
+      (
+        name: "a new account's name",
+        detailId: Harness.codex.name,
+        open: ["harness_accounts_add_${Harness.codex.name}"],
+        field: nameField,
+        save: "harness_account_add_sign_in",
+        typed: "Side",
+      ),
+      (
+        name: "a harness's idle timeout",
+        detailId: Harness.codex.name,
+        open: ["harness_management_timeout_${Harness.codex.name}"],
+        field: minutesField,
+        save: "harness_management_timeout_save",
+        typed: "45",
+      ),
+      (
+        name: "the default idle timeout",
+        detailId: null,
+        open: const ["harness_management_default_timeout"],
+        field: minutesField,
+        save: "harness_management_timeout_save",
+        typed: "45",
+      ),
+    ]) {
+      testWidgets("$name stays with its computer until it is saved", (tester) async {
+        phone(tester: tester);
+        publish(plugins: [codex]);
+        stubStart();
+        when(
+          () => service.renameAccount(
+            pluginId: any(named: "pluginId"),
+            accountId: any(named: "accountId"),
+            label: any(named: "label"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async => ApiError.generic());
+        const request = PluginManagementCommandPlan.request(
+          request: PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 45),
+        );
+        when(() => service.planApplyAllIdleTimeout(input: any(named: "input"))).thenReturn(request);
+        when(
+          () => service.planSetIdleTimeoutOverride(
+            pluginId: any(named: "pluginId"),
+            input: any(named: "input"),
+          ),
+        ).thenReturn(request);
+        when(
+          () => service.updateIdleTimeout(
+            request: any(named: "request"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async => PluginManagementMutationResult.failure(error: ApiError.generic()));
+
+        // Each time as a new visit, for the computer the app works on then.
+        Future<void> openOn(String bridgeId) async {
+          when(() => service.computer).thenReturn(OnlyComputer(bridgeId: bridgeId));
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(app(detailId: detailId));
+          await tester.pumpAndSettle();
+          for (final key in open) {
+            await tester.ensureVisible(find.byKey(Key(key)));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(Key(key)));
+            await tester.pumpAndSettle();
+          }
+        }
+
+        Future<void> typeAndSave() async {
+          if (field == minutesField) {
+            await tester.tap(find.byKey(const Key("harness_management_timeout_custom")));
+            await tester.pumpAndSettle();
+          }
+          await tester.enterText(field, typed);
+          await tester.tap(find.byKey(Key(save)));
+          await tester.pumpAndSettle();
+        }
+
+        final typedInField = find.descendant(of: field, matching: find.text(typed));
+
+        await openOn("a");
+        await typeAndSave();
+        await openOn("b");
+        expect(typedInField, findsNothing);
+        await openOn("a");
+        expect(typedInField, findsOneWidget);
+
+        // Cancelled by the user.
+        Navigator.of(tester.element(field)).pop();
+        await tester.pumpAndSettle();
+        await openOn("a");
+        expect(typedInField, findsNothing);
+
+        await typeAndSave();
+        authSession.emit(const AuthState.unauthenticated());
+        await openOn("a");
+        expect(typedInField, findsNothing);
+      });
+    }
 
     testWidgets("a dismissed computer sign-in puts Finish sign-in on the computer's row", (tester) async {
       phone(tester: tester);

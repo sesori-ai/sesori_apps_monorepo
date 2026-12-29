@@ -20,16 +20,18 @@ Future<void> _editDefaultTimeout({required BuildContext context, required Plugin
   final computer = cubit.computer;
   final alerts = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;
+  const edit = HarnessTextEdit.defaultIdleTimeout();
   final result = await _showTimeoutSheet(
     context: context,
     title: context.loc.harnessManagementDefaultTimeoutDialogTitle,
     allowUseDefault: false,
+    unsavedMinutes: cubit.unsavedText(computer: computer, edit: edit),
     initialChoice: state.response.defaultIdleTimeoutMins <= 0 ? _TimeoutChoice.noTimeout : _TimeoutChoice.custom,
     initialMinutes: state.response.defaultIdleTimeoutMins,
   );
   switch (result) {
     case null:
-      return;
+      cubit.dropUnsavedText(computer: computer, edit: edit);
     case _UseDefaultTimeoutResult():
       throw StateError("The global timeout cannot inherit another timeout");
     case _ApplyTimeoutResult(:final input):
@@ -51,16 +53,18 @@ Future<void> _editHarnessTimeout({required BuildContext context, required Plugin
     (true, <= 0) => _TimeoutChoice.noTimeout,
     (true, _) => _TimeoutChoice.custom,
   };
+  final edit = HarnessTextEdit.idleTimeout(pluginId: plugin.setup.id);
   final result = await _showTimeoutSheet(
     context: context,
     title: context.loc.harnessManagementTimeoutDialogTitle(plugin.setup.displayName),
     allowUseDefault: true,
+    unsavedMinutes: cubit.unsavedText(computer: computer, edit: edit),
     initialChoice: initialChoice,
     initialMinutes: plugin.idleTimeoutMins,
   );
   switch (result) {
     case null:
-      return;
+      cubit.dropUnsavedText(computer: computer, edit: edit);
     case _UseDefaultTimeoutResult():
       await _sendConfirmed(
         alerts: alerts,
@@ -80,6 +84,9 @@ Future<_TimeoutResult?> _showTimeoutSheet({
   required BuildContext context,
   required String title,
   required bool allowUseDefault,
+
+  /// Minutes typed before that could not be saved, which show instead.
+  required String? unsavedMinutes,
   required _TimeoutChoice initialChoice,
   required int initialMinutes,
 }) {
@@ -88,8 +95,8 @@ Future<_TimeoutResult?> _showTimeoutSheet({
     title: title,
     builder: (_) => _TimeoutSheet(
       allowUseDefault: allowUseDefault,
-      initialChoice: initialChoice,
-      initialMinutes: initialMinutes,
+      initialChoice: unsavedMinutes == null ? initialChoice : _TimeoutChoice.custom,
+      initialText: unsavedMinutes ?? (initialMinutes > 0 ? initialMinutes.toString() : ""),
     ),
   );
 }
@@ -109,7 +116,7 @@ final class const _ApplyTimeoutResult({required final PluginManagementIdleTimeou
 class const _TimeoutSheet({
   required final bool allowUseDefault,
   required final _TimeoutChoice initialChoice,
-  required final int initialMinutes,
+  required final String initialText,
 }) extends StatefulWidget {
   @override
   State<_TimeoutSheet> createState() => _TimeoutSheetState();
@@ -117,9 +124,7 @@ class const _TimeoutSheet({
 
 class _TimeoutSheetState() extends State<_TimeoutSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialMinutes > 0 ? widget.initialMinutes.toString() : "",
-  );
+  late final TextEditingController _controller = TextEditingController(text: widget.initialText);
   late _TimeoutChoice _choice = widget.initialChoice;
 
   @override
@@ -903,6 +908,7 @@ Future<void> _addAccount({
   final computer = cubit.computer;
   final alerts = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;
+  final edit = HarnessTextEdit.newAccountName(pluginId: pluginId);
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
     title: loc.harnessAccountsAdd,
@@ -913,12 +919,12 @@ Future<void> _addAccount({
         HarnessAccountDefaultName.numbered => loc.harnessAccountsNameHintNumbered,
         HarnessAccountDefaultName.unknown || null => null,
       },
-      initialName: "",
+      initialName: cubit.unsavedText(computer: computer, edit: edit) ?? "",
       actionKey: const Key("harness_account_add_sign_in"),
       actionLabel: loc.harnessAccountsAddSignIn,
     ),
   );
-  if (label == null) return;
+  if (label == null) return cubit.dropUnsavedText(computer: computer, edit: edit);
   final trimmed = label.trim();
   await _sendConfirmed(
     alerts: alerts,
@@ -967,18 +973,21 @@ Future<void> _renameAccount({
   final computer = cubit.computer;
   final alerts = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;
+  final edit = HarnessTextEdit.accountName(pluginId: pluginId, accountId: account.id);
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
     title: loc.harnessAccountsRenameTitle,
     builder: (_) => _AccountNameSheet(
       hintText: null,
-      initialName: account.label,
+      initialName: cubit.unsavedText(computer: computer, edit: edit) ?? account.label,
       actionKey: const Key("harness_account_rename_save"),
       actionLabel: loc.harnessAccountsRenameSave,
     ),
   );
   final trimmed = label?.trim();
-  if (trimmed == null || trimmed.isEmpty || trimmed == account.label) return;
+  if (trimmed == null || trimmed.isEmpty || trimmed == account.label) {
+    return cubit.dropUnsavedText(computer: computer, edit: edit);
+  }
   final renamed = await cubit.renameAccount(
     computer: computer,
     pluginId: pluginId,

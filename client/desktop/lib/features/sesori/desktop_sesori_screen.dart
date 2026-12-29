@@ -82,6 +82,7 @@ class const DesktopSesoriScreen({
         create: (_) => PluginManagementCubit(
           service: getIt<PluginManagementService>(),
           urlLauncher: getIt<UrlLauncher>(),
+          textDrafts: getIt<HarnessTextDraftRepository>(),
         ),
       ),
       BlocProvider(

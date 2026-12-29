@@ -3,6 +3,7 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -106,7 +107,7 @@ void main() {
     when(
       () => urlLauncher.launch(any(), mode: any(named: "mode")),
     ).thenAnswer((_) async => true);
-    cubit = PluginManagementCubit(service: service, urlLauncher: urlLauncher);
+    cubit = PluginManagementCubit(service: service, urlLauncher: urlLauncher, textDrafts: textDraftsForTest());
   });
 
   tearDown(() async {
@@ -116,6 +117,60 @@ void main() {
     await authenticationTerminal.close();
     await authenticationBrowserStates.close();
     await authenticationChallenges.close();
+  });
+
+  test("text typed for a harness is kept until its computer has it", () async {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    const minutes = PluginManagementIdleTimeoutInput.custom(input: "45");
+    const plan = PluginManagementCommandPlan.request(
+      request: PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 45),
+    );
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    when(() => service.planApplyAllIdleTimeout(input: minutes)).thenReturn(plan);
+    when(() => service.planSetIdleTimeoutOverride(pluginId: "one", input: minutes)).thenReturn(plan);
+
+    for (final fails in [true, false]) {
+      final error = fails ? ApiError.generic() : null;
+      when(
+        () => service.renameAccount(pluginId: "one", accountId: "work", label: "Office", computer: computer),
+      ).thenAnswer((_) async => error);
+      when(
+        () => service.updateIdleTimeout(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
+        (_) async => error == null
+            ? const PluginManagementMutationResult.success(response: _response)
+            : PluginManagementMutationResult.failure(error: error),
+      );
+      await cubit.renameAccount(computer: computer, pluginId: "one", accountId: "work", label: "Office");
+      await cubit.applyIdleTimeoutToAll(computer: computer, input: minutes);
+      await cubit.setIdleTimeoutOverride(computer: computer, pluginId: "one", input: minutes);
+
+      for (final (edit, typed) in const [
+        (HarnessTextEdit.accountName(pluginId: "one", accountId: "work"), "Office"),
+        (HarnessTextEdit.defaultIdleTimeout(), "45"),
+        (HarnessTextEdit.idleTimeout(pluginId: "one"), "45"),
+      ]) {
+        expect(cubit.unsavedText(computer: computer, edit: edit), fails ? typed : null);
+      }
+    }
+
+    // The bridge has the name once the sign-in started.
+    await cubit.startAuthentication(
+      computer: computer,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.newAccount(label: "Side"),
+    );
+    expect(
+      cubit.unsavedText(
+        computer: computer,
+        edit: const HarnessTextEdit.newAccountName(pluginId: "one"),
+      ),
+      isNull,
+    );
   });
 
   test("starts loading and maps supported snapshots to idle ready state", () async {
@@ -1143,7 +1198,11 @@ void main() {
 
       // The screen builds a fresh cubit on every visit, so reopening harness
       // settings during an install must not hide it.
-      final reopened = PluginManagementCubit(service: service, urlLauncher: urlLauncher);
+      final reopened = PluginManagementCubit(
+        service: service,
+        urlLauncher: urlLauncher,
+        textDrafts: textDraftsForTest(),
+      );
       addTearDown(reopened.close);
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       await _settle();
@@ -1168,7 +1227,11 @@ void main() {
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       await _settle();
 
-      final reopened = PluginManagementCubit(service: service, urlLauncher: urlLauncher);
+      final reopened = PluginManagementCubit(
+        service: service,
+        urlLauncher: urlLauncher,
+        textDrafts: textDraftsForTest(),
+      );
       addTearDown(reopened.close);
       await _settle();
 
@@ -1183,7 +1246,11 @@ void main() {
       installStates.add(const {"one": PluginInstallState.failed()});
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       await _settle();
-      final reopened = PluginManagementCubit(service: service, urlLauncher: urlLauncher);
+      final reopened = PluginManagementCubit(
+        service: service,
+        urlLauncher: urlLauncher,
+        textDrafts: textDraftsForTest(),
+      );
       addTearDown(reopened.close);
       await _settle();
       expect((reopened.state as PluginManagementReady).installs["one"], const PluginInstallState.failed());

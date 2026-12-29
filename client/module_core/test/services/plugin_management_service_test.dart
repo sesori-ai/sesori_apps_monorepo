@@ -22,6 +22,7 @@ import "package:sesori_dart_core/src/services/models/plugin_install_state.dart";
 import "package:sesori_dart_core/src/services/plugin_authentication_browser_service.dart";
 import "package:sesori_dart_core/src/services/plugin_management_service.dart";
 import "package:sesori_dart_core/src/services/product_analytics_service.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -347,6 +348,7 @@ void main() {
       final cubit = PluginManagementCubit(
         service: service,
         urlLauncher: _MockUrlLauncher(),
+        textDrafts: textDraftsForTest(),
       );
       addTearDown(() async {
         await service.onDispose();
@@ -2113,6 +2115,7 @@ void main() {
       final cubit = PluginManagementCubit(
         service: service,
         urlLauncher: _MockUrlLauncher(),
+        textDrafts: textDraftsForTest(),
       );
       addTearDown(() async {
         await cubit.close();

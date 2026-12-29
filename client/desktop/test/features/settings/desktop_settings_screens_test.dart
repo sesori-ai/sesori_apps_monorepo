@@ -327,6 +327,7 @@ void main() {
     when(pluginService.onDispose).thenAnswer((_) async {});
     getIt.registerSingleton<PluginManagementService>(pluginService);
     getIt.registerSingleton<UrlLauncher>(_MockUrlLauncher());
+    getIt.registerSingleton<HarnessTextDraftRepository>(textDraftsForTest());
     registeredBridges = MockRegisteredBridgesService();
     getIt.registerSingleton<RegisteredBridgesService>(registeredBridges);
     getIt.registerSingleton<SelectedComputerService>(FakeSelectedComputerService());

@@ -379,6 +379,7 @@ void main() {
     );
     GetIt.instance.registerSingleton<PluginManagementService>(service);
     GetIt.instance.registerSingleton<UrlLauncher>(urlLauncher);
+    GetIt.instance.registerSingleton<HarnessTextDraftRepository>(textDraftsForTest());
   });
 
   tearDown(() async {

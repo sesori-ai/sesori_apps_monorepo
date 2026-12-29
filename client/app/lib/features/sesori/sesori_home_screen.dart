@@ -65,6 +65,7 @@ class const SesoriHomeScreen({
           create: (_) => PluginManagementCubit(
             service: getIt<PluginManagementService>(),
             urlLauncher: getIt<UrlLauncher>(),
+            textDrafts: getIt<HarnessTextDraftRepository>(),
           ),
         ),
         // Lives with the home, so the profile sheet opens on the counts sent
