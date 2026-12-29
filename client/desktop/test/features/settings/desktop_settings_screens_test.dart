@@ -977,6 +977,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("adding an MCP server closes only its sheet, and the page behind shows the server", (tester) async {
+    openSesoriProfile();
+    final events = StreamController<SseEvent>.broadcast();
+    addTearDown(events.close);
+    when(() => getIt<ConnectionService>().events).thenAnswer((_) => events.stream);
+    final servers = _MockAddedMcpServersRepository();
+    getIt.registerSingleton<AddedMcpServersRepository>(servers);
+    when(() => servers.list(profileId: "main")).thenAnswer((_) async => const []);
+    when(
+      () => servers.add(
+        attemptId: any(named: "attemptId"),
+        profileId: "main",
+        name: "Notes",
+        address: "https://mcp.example.com",
+        key: null,
+      ),
+    ).thenAnswer((_) async {
+      when(() => servers.list(profileId: "main")).thenAnswer(
+        (_) async => const [
+          AddedMcpServerSummary(
+            id: "notes",
+            name: "Notes",
+            signIn: AddedMcpServerSignIn.none,
+            status: AddedMcpServerStatus.ready,
+            allAgents: true,
+            toolCount: 2,
+          ),
+        ],
+      );
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      return const AddedMcpServerAdded();
+    });
+    await open(tester: tester, tab: DesktopSettingsTab.general);
+    await tester.tap(find.byKey(const Key("sesori-settings-mcp-servers")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("mcp-servers-add")));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key("add-mcp-server-address")), "https://mcp.example.com");
+    await tester.enterText(find.byKey(const Key("add-mcp-server-name")), "Notes");
+    await tester.tap(find.byKey(const Key("add-mcp-server-no-sign-in")));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key("add-mcp-server-add")));
+    await tester.tap(find.byKey(const Key("add-mcp-server-add")));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("add-mcp-server-address")), findsNothing);
+    expect(find.byKey(const ValueKey("desktop-settings-tab-general")), findsOneWidget);
+    expect(find.byType(McpServersSettingsView), findsOneWidget);
+    expect(find.byKey(const ValueKey("mcp-server-notes")), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (name, rowKey) in [("Check-ins", "sesori-settings-check-ins"), ("Skills", "sesori-settings-skills")]) {
     testWidgets("an agent's ⋯ on $name clears the window's close and opens its session in the main window", (
       tester,

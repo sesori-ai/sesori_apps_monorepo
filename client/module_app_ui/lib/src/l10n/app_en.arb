@@ -4153,7 +4153,7 @@
   "@settingsMcpServersKey": {"description": "Label of the field for an MCP server's key."},
   "settingsMcpServersAccess": "Who can use it",
   "@settingsMcpServersAccess": {"description": "Heading over which agents can use an MCP server."},
-  "settingsMcpServersPrivacyKey": "Agents send this server what they need for their work. Your key stays in your computer's keychain. Agents never see it.",
+  "settingsMcpServersPrivacyKey": "Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.",
   "@settingsMcpServersPrivacyKey": {"description": "Note above the button that adds an MCP server with a key."},
   "settingsMcpServersPrivacyNone": "Agents send this server what they need for their work.",
   "@settingsMcpServersPrivacyNone": {"description": "Note above the button that adds an MCP server without a sign-in."},

@@ -6645,7 +6645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersPrivacyKey =>
-      'Agents send this server what they need for their work. Your key stays in your computer\'s keychain. Agents never see it.';
+      'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.';
 
   @override
   String get settingsMcpServersPrivacyNone => 'Agents send this server what they need for their work.';

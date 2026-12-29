@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -112,7 +111,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         // The user may have closed the sheet meanwhile; the page behind stays.
         if (route == null || !route.isActive) return;
         // Something may have opened over the sheet, which stays then.
-        route.isCurrent ? context.pop() : route.navigator?.removeRoute(route);
+        route.isCurrent ? context.popModal() : route.navigator?.removeRoute(route);
       case AddMcpServerTrying():
         unawaited(_reveal(target: _cancel));
       case AddMcpServerEditing():

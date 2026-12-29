@@ -226,6 +226,7 @@ void main() {
     testWidgets("sends the hidden key, and none for a server without a sign-in", (tester) async {
       await openSheet(tester);
       await fill(tester);
+      expect(find.textContaining("The key is kept safely on your computer."), findsOneWidget);
       final field = find.descendant(of: find.byKey(_key), matching: find.byType(EditableText));
       expect(tester.widget<EditableText>(field).obscureText, isTrue);
       await tapVisible(tester, key: _add);
@@ -237,7 +238,7 @@ void main() {
       await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
       await tester.pumpAndSettle();
       expect(find.byKey(_key), findsNothing);
-      expect(find.textContaining("Your key stays"), findsNothing);
+      expect(find.textContaining("kept safely"), findsNothing);
       await tapVisible(tester, key: _add);
       verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: null)).called(1);
     });

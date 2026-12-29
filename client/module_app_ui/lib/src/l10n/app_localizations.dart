@@ -11137,7 +11137,7 @@ abstract class AppLocalizations {
   /// Note above the button that adds an MCP server with a key.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work. Your key stays in your computer\'s keychain. Agents never see it.'**
+  /// **'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyKey;
 
   /// Note above the button that adds an MCP server without a sign-in.
