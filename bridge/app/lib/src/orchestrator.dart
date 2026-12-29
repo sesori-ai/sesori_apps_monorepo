@@ -2056,7 +2056,7 @@ class Orchestrator({
         // Each removal is stored and fanned out like a backend's own.
         SessionMessagesRewound(:final removedMessageIds) => [
           for (final messageId in removedMessageIds)
-            BridgeSseMessageRemoved(sessionID: session.id, messageID: messageId),
+            BridgeSseMessageRemoved(sessionID: session.id, messageID: messageId, isUnreadNotice: false),
         ],
       },
     );

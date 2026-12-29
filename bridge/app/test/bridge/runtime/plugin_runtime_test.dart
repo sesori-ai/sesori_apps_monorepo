@@ -1527,6 +1527,60 @@ void main() {
     expect(output.text, contains("Stopping session busy (source: forcedPluginStop)"));
   });
 
+  test("of the rows removed during a stop, only a notice left unread counts, and only until the next start", () async {
+    final api = _FakeApi(
+      activeSessionsSummary: const [
+        PluginProjectActivitySummary(
+          id: "project",
+          activeSessions: [PluginActiveSession(id: "busy", mainAgentRunning: true)],
+        ),
+      ],
+    );
+    final plugins = <_FakePlugin>[];
+    final factory = _FakeGenerationFactory(
+      startGate: Future<void>.value(),
+      pluginFactory: (_) {
+        final plugin = _FakePlugin(api: api);
+        plugins.add(plugin);
+        return plugin;
+      },
+    );
+    final runtime = _runtime(factory: factory);
+    addTearDown(runtime.dispose);
+    await runtime.start(pluginId: "one");
+    bool isCurrent(SourcedPluginRuntimeEvent event) => runtime.isCurrentEvent(
+      pluginId: event.pluginId,
+      generation: event.generation,
+      allowDuringStop: event.allowDuringStop,
+    );
+    const notice = BridgeSseMessageRemoved(sessionID: "busy", messageID: "notice", isUnreadNotice: true);
+    // As Pi swaps the row of a compaction it cut off for another one.
+    const swapped = BridgeSseMessageRemoved(sessionID: "busy", messageID: "compaction", isUnreadNotice: false);
+    final arrived = <SourcedPluginRuntimeEvent>[];
+    final counted = <BridgeSseEvent>[];
+    final subscription = runtime.backendEvents.listen((event) {
+      if (event.event is! BridgeSseMessageRemoved) return;
+      arrived.add(event);
+      if (isCurrent(event)) counted.add(event.event);
+    });
+    addTearDown(subscription.cancel);
+    plugins.single.workStates.add(PluginWorkState.busy);
+    await _waitUntil(() => runtime.snapshot.single.workState == PluginWorkState.busy);
+    plugins.single.interruptActiveWorkHandler = (_) async {
+      api.eventsController
+        ..add(notice)
+        ..add(swapped);
+      return const {"busy"};
+    };
+
+    await runtime.stop(pluginId: "one", intent: PluginStopIntent.force);
+    expect(arrived.map((event) => event.event), [notice, swapped]);
+    expect(counted, [notice]);
+
+    await runtime.start(pluginId: "one");
+    expect(arrived.map(isCurrent), everyElement(isFalse));
+  });
+
   // The activity summary misses an ACP session held only by an untracked
   // permission and a Codex root whose turn/start is still pending; the plugin
   // still interrupts both and returns their IDs.
@@ -2700,7 +2754,7 @@ void main() {
     final events = <SourcedPluginRuntimeEvent>[];
     final subscription = runtime.backendEvents.listen(events.add);
     addTearDown(subscription.cancel);
-    const row = BridgeSseMessageRemoved(sessionID: "s1", messageID: "m1");
+    const row = BridgeSseMessageRemoved(sessionID: "s1", messageID: "m1", isUnreadNotice: false);
     const turnStart = BridgeSseSessionStatus(sessionID: "s1", status: PluginSessionStatus.busy());
     const turnEnd = BridgeSseSessionIdle(sessionID: "s1");
 

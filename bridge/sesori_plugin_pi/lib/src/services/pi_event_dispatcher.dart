@@ -347,7 +347,7 @@ final class PiEventDispatcher({
     state.clearMessage();
     if (!visible) {
       return [
-        if (announced) BridgeSseMessageRemoved(sessionID: sessionId, messageID: messageId),
+        if (announced) BridgeSseMessageRemoved(sessionID: sessionId, messageID: messageId, isUnreadNotice: false),
       ];
     }
     return [
@@ -367,7 +367,9 @@ final class PiEventDispatcher({
     final announced = state.announced;
     _tools.beginTurn(sessionId: sessionId);
     state.clearMessage();
-    return announced ? [BridgeSseMessageRemoved(sessionID: sessionId, messageID: messageId)] : const [];
+    return announced
+        ? [BridgeSseMessageRemoved(sessionID: sessionId, messageID: messageId, isUnreadNotice: false)]
+        : const [];
   }
 
   List<BridgeSseEvent> _bashEnd({required String sessionId, required PiBashExecutionMessageDto message}) {
@@ -813,7 +815,7 @@ final class PiEventDispatcher({
       startedAtMs: compaction.startedAtMs,
     );
     return [
-      BridgeSseMessageRemoved(sessionID: sessionId, messageID: compaction.messageId),
+      BridgeSseMessageRemoved(sessionID: sessionId, messageID: compaction.messageId, isUnreadNotice: false),
       BridgeSseMessageUpdated(info: mapped.info),
       for (final part in mapped.parts) BridgeSseMessagePartUpdated(part: part),
     ];

@@ -141,7 +141,7 @@ void main() {
       ),
       BridgeSseSessionIdle(sessionID: "s1"),
       BridgeSseSessionError(sessionID: "s1"),
-      BridgeSseMessageRemoved(sessionID: "s1", messageID: "m0"),
+      BridgeSseMessageRemoved(sessionID: "s1", messageID: "m0", isUnreadNotice: false),
     ]) {
       await dispatcher.dispatchPluginEvent(
         source: service.captureSource(pluginId: "plugin", generation: 1, event: event),

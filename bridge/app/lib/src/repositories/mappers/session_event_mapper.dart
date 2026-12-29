@@ -331,8 +331,12 @@ class const SessionEventMapper() {
         final sessionId? => BridgeSseMessageUpdated(info: info.copyWith(sessionID: sessionId)),
         null => null,
       },
-      BridgeSseMessageRemoved(:final sessionID, :final messageID) => switch (mapped(sessionID)) {
-        final sessionId? => BridgeSseMessageRemoved(sessionID: sessionId, messageID: messageID),
+      BridgeSseMessageRemoved(:final sessionID, :final messageID, :final isUnreadNotice) => switch (mapped(sessionID)) {
+        final sessionId? => BridgeSseMessageRemoved(
+          sessionID: sessionId,
+          messageID: messageID,
+          isUnreadNotice: isUnreadNotice,
+        ),
         null => null,
       },
       BridgeSseQueuedPromptsUpdated(:final sessionID, :final prompts) => switch (mapped(sessionID)) {

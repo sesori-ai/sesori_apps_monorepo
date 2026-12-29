@@ -116,7 +116,11 @@ void main() {
         ),
         (
           name: "message removed",
-          event: const BridgeSseMessageRemoved(sessionID: "backend-session", messageID: "message"),
+          event: const BridgeSseMessageRemoved(
+            sessionID: "backend-session",
+            messageID: "message",
+            isUnreadNotice: false,
+          ),
           expectedBackendIds: {"backend-session"},
         ),
         (
