@@ -325,10 +325,10 @@ class PendingPageCubit({
       switch (state) {
         case PageLoading() || PageLoadFailed():
           emit(PageLoadFailed(cause: error));
-        case PageEditing() || PageReadOnly():
+        case PageEditing() || PageReadOnly() || PageMissing():
           // The page stays as it is; the next reconnect looks again.
           logw("Failed to look page ${_source.pageId} up again", error);
-        case PageSubmitting() || PageSettledHere() || PageMissing() || PageUnsupported():
+        case PageSubmitting() || PageSettledHere() || PageUnsupported():
           break;
       }
     }
@@ -394,25 +394,14 @@ class PendingPageCubit({
     );
   }
 
-  /// The page may have changed or settled, also during a reconnect, so an open
-  /// or loading page asks again, as does one Sesori still has, and one closed
-  /// elsewhere without a known outcome. So does a missing one: the app can be
-  /// back on the computer that has it.
+  /// The page may have changed or settled, also during a reconnect, and the app
+  /// may be on another computer now, which doesn't have it, or back on the one
+  /// that does.
   Future<void> _lookAgain() async {
     switch (state) {
-      case PageLoading() ||
-          PageEditing() ||
-          PageLoadFailed() ||
-          PageMissing() ||
-          PageReadOnly(
-            reason: PageClosedElsewhere() ||
-                PageWithSesori() ||
-                PageAnsweredBefore(followUp: QuestionPageWithSesori()) ||
-                PageAnsweredElsewhere(followUp: QuestionPageWithSesori()) ||
-                PageRejected(followUp: QuestionPageWithSesori()),
-          ):
+      case PageLoading() || PageEditing() || PageLoadFailed() || PageMissing() || PageReadOnly():
         await _lookup();
-      case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageUnsupported():
+      case PageSubmitting() || PageSettledHere() || PageUnsupported():
         break;
     }
   }

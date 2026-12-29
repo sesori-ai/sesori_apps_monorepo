@@ -481,6 +481,8 @@ for a sub-agent's page.
   was deleted, the page reads "This page is no longer available." An open page
   reads the same while the app is on another computer; back on its own computer
   it shows again by itself, with the picks and notes kept, and can be sent.
+  If it was answered on another device meanwhile, it shows the answers sent,
+  also in its text fields, and a closed page too shows only on its computer.
   Apps without
   the reopen tap show the line as plain text.
 - Released apps read the `page` kind as unknown. From v1.10.1 they show the
