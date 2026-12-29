@@ -105,46 +105,58 @@ void main() {
     return AddedMcpServerList.fromJson(jsonDecodeMap(response.body ?? "")).servers;
   }
 
-  test("lists whether all, some or none of the agents may use a server, none once the only one is retired", () async {
-    await insertTestSession(
-      db: database,
-      sessionId: "ana",
-      backendSessionId: "ana",
-      pluginId: "codex",
-      projectId: "project",
-      isDedicated: false,
-      createdAt: 1,
-      worktreePath: null,
-      baseBranch: null,
-      baseCommit: null,
-      agent: null,
-      agentModel: null,
-    );
-    final ana = await agents.addAgent(
-      profileId: "work",
-      role: SesoriAgentRole.agent,
-      name: "ana",
-      label: null,
-      sessionId: "ana",
-      pluginId: "codex",
-    );
-    await add();
-    await service.add(
-      attemptId: "chosen",
-      profileId: "work",
-      name: "Chosen",
-      address: "${stub.address}",
-      signIn: const AddedMcpNewNoSignIn(),
-      access: AddedMcpChosenAgents(agentIds: {ana.id}),
-    );
-    Future<Map<String, AddedMcpServerUsers>> users() async => {
-      for (final server in await list()) server.name: server.users,
-    };
-    expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.some});
+  for (final (how, moves) in [("retired", false), ("moved", true)]) {
+    test("lists whether all, some or none of the agents may use a server, none once the only one is $how", () async {
+      await insertTestSession(
+        db: database,
+        sessionId: "ana",
+        backendSessionId: "ana",
+        pluginId: "codex",
+        projectId: "project",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      final ana = await agents.addAgent(
+        profileId: "work",
+        role: SesoriAgentRole.agent,
+        name: "ana",
+        label: null,
+        sessionId: "ana",
+        pluginId: "codex",
+      );
+      await add();
+      await service.add(
+        attemptId: "chosen",
+        profileId: "work",
+        name: "Chosen",
+        address: "${stub.address}",
+        signIn: const AddedMcpNewNoSignIn(),
+        access: AddedMcpChosenAgents(agentIds: {ana.id}),
+      );
+      Future<Map<String, AddedMcpServerUsers>> users() async => {
+        for (final server in await list()) server.name: server.users,
+      };
+      expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.some});
 
-    await agents.retire(agentId: ana.id);
-    expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.none});
-  });
+      await SesoriProfileDao(database: database).insertProfile(
+        row: const SesoriProfileDto(
+          id: "home",
+          name: "Home",
+          orchestratorPluginId: "codex",
+          orchestratorAccountId: null,
+          createdAt: 1,
+          archivedAt: null,
+        ),
+      );
+      moves ? await agents.moveToProfile(agentId: ana.id, toProfileId: "home") : await agents.retire(agentId: ana.id);
+      expect(await users(), {"Posts": AddedMcpServerUsers.all, "Chosen": AddedMcpServerUsers.none});
+    });
+  }
 
   for (final typed in [_key, "Bearer $_key", " bearer  $_key\n"]) {
     test("adds a server with the key once after Bearer: ${jsonEncode(typed.replaceAll(_key, "…"))}", () async {
