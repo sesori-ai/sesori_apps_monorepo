@@ -27,14 +27,16 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi;
 
+import "kept_notice_test_support.dart";
 import "opening_notice_gate.dart";
 import "secret_test_support.dart";
 import "single_plugin_repository_test_support.dart";
+import "stored_as_plain_notices.dart";
 import "test_drive_roots_api.dart";
 
 /// Records the notices instead of prompting sessions. The build runs as it
 /// would right before the send, and one with nothing records nothing.
-class RecordingSessionNotices() implements SessionNoticeService {
+class RecordingSessionNotices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
 
   /// When set, a delivery waits for it after building its notice, as a real
@@ -210,7 +212,7 @@ Future<({AgentPageService service, AgentPageRepository pages, SecretService secr
       pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot, secrets: secrets),
       validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: database),
       secrets: secrets,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     ),

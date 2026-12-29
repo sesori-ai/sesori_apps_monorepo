@@ -7,12 +7,15 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/agent_page_repository.dart";
 import "../repositories/mappers/agent_page_mapper.dart";
 import "../repositories/models/agent_page.dart";
+import "../repositories/models/kept_notice.dart";
+import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/persistent_secret_repository.dart"
     show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
 import "../repositories/session_repository.dart";
 import "agent_page_answer_notice_builder.dart";
 import "archived_session_validator.dart";
+import "kept_notice_service.dart";
 import "page_draft_service.dart";
 import "page_submission_validator.dart";
 import "secret_service.dart";
@@ -30,7 +33,7 @@ class AgentPageService({
   required final PageDraftService _pageDrafts,
   required final PageSubmissionValidator _validator,
   required final ArchivedSessionValidator _archive,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
   required final AgentPageAnswerNoticeBuilder _noticeBuilder,
   required final SecretService _secrets,
 }) {
@@ -140,6 +143,10 @@ class AgentPageService({
       settled = await _pages.settle(
         id: request.requestId,
         outcome: AgentPageAnswered(answers: answers, note: request.note),
+        store: ({required page}) => _storeNotice(
+          page: page,
+          notice: _noticeBuilder.answered(page: page, answers: answers, note: request.note),
+        ),
       );
     } on Object {
       await _secrets.discard(answers: answers);
@@ -150,15 +157,7 @@ class AgentPageService({
       return const PageSubmitAlreadySettled();
     }
     Log.i("Page ${request.requestId} was answered");
-    final answered = settled;
-    unawaited(
-      _notices.deliver(
-        sessionId: answered.displaySessionId ?? answered.sessionId,
-        build: () => _noticeBuilder.answered(page: answered, answers: answers, note: request.note),
-        timing: SessionNoticeTiming.derived,
-        onSent: null,
-      ),
-    );
+    await _notices.resume(sessionId: _recipientOf(page: settled));
     return const PageSubmitAccepted();
   }
 
@@ -172,19 +171,29 @@ class AgentPageService({
     if (stored == null) return const NotAgentPage();
     final page = stored.page;
     await _archive.requireNotArchived(sessionId: page.sessionId);
-    final settled = await _pages.settle(id: requestId, outcome: const AgentPageDismissed());
-    if (settled == null) return const AgentPageAlreadySettled();
-    Log.i("Page $requestId was dismissed");
-    unawaited(
-      _notices.deliver(
-        sessionId: settled.displaySessionId ?? settled.sessionId,
-        build: () => _noticeBuilder.dismissed(page: settled),
-        timing: SessionNoticeTiming.derived,
-        onSent: null,
+    final settled = await _pages.settle(
+      id: requestId,
+      outcome: const AgentPageDismissed(),
+      store: ({required page}) => _storeNotice(
+        page: page,
+        notice: _noticeBuilder.dismissed(page: page),
       ),
     );
+    if (settled == null) return const AgentPageAlreadySettled();
+    Log.i("Page $requestId was dismissed");
+    await _notices.resume(sessionId: _recipientOf(page: settled));
     return const AgentPageReplyDismissed();
   }
+
+  static String _recipientOf({required PendingPage page}) => page.displaySessionId ?? page.sessionId;
+
+  Future<void> _storeNotice({required PendingPage page, required SessionNotice notice}) => _notices.store(
+    sessionId: _recipientOf(page: page),
+    timing: SessionNoticeTiming.derived,
+    kind: KeptNoticeKind.page,
+    notice: notice,
+    secretId: null,
+  );
 
   /// The page [requestId] names when [sessionId] is its session or the root
   /// session it shows on, where the notice about it sits too.

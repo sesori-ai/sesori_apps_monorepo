@@ -13,6 +13,7 @@ import "../repositories/harness_handoff_repository.dart";
 import "../repositories/learning_repository.dart";
 import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_duty.dart";
@@ -34,6 +35,7 @@ import "added_tool_service.dart";
 import "harness_account_service.dart";
 import "harness_handoff_service.dart";
 import "inbox_service.dart";
+import "kept_notice_service.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
@@ -228,6 +230,7 @@ class SesoriAgentService({
   required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final ProjectMutationService _projects,
   required final SessionNoticeService _notices,
+  required final KeptNoticeService _keptNotices,
   required final SesoriMessageService _messages,
   required final WorkListService _work,
   required final AddedToolService _addedTools,
@@ -973,6 +976,8 @@ class SesoriAgentService({
     _agents.publishSessionMove(agent: agent, sessionId: session.id);
     _secrets.publishReceiverMove(from: agent.sessionId, to: session.id);
     _secretRuns.sessionMoved(from: agent.sessionId, to: session.id);
+    // The notices kept for the agent moved with its session's records.
+    unawaited(_keptNotices.resumePending());
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     await _letGoOfOldSession(agent: agent);
     final moved =
@@ -1433,13 +1438,13 @@ class SesoriAgentService({
     }
     final orchestrator = await _agents.orchestratorOf(profileId: source.profileId);
     if (orchestrator == null) return;
-    final outcome = await _notices.deliver(
+    await _keptNotices.deliver(
       sessionId: orchestrator.sessionId,
       timing: SessionNoticeTiming.derived,
-      build: () => notice,
-      onSent: null,
+      kind: KeptNoticeKind.agentChange,
+      notice: notice,
+      secretId: null,
     );
-    Log.i("Merge notice of agent ${source.id} into ${target.id}: ${outcome.name}");
   }
 
   SessionNotice _mergedNotice({
@@ -1497,6 +1502,7 @@ class SesoriAgentService({
               }
             }
             await _agents.retire(agentId: agent.id);
+            await _keptNotices.removeOfSession(sessionId: agent.sessionId);
             final newOwnerSessionId =
                 dutiesTo?.sessionId ?? (await _agents.orchestratorOf(profileId: agent.profileId))?.sessionId;
             // A duty's command runs in its owner's folder, so it moves too.
@@ -1587,10 +1593,11 @@ class SesoriAgentService({
   /// without its secret, which the session never received. Never throws.
   Future<void> _tellSecretLost({required String sessionId, required SesoriDuty duty}) async {
     try {
-      await _notices.deliver(
+      await _keptNotices.deliver(
         sessionId: sessionId,
         timing: SessionNoticeTiming.afterTurn,
-        build: () => SessionNotice(
+        kind: KeptNoticeKind.agentChange,
+        notice: SessionNotice(
           summary: "Duty “${duty.name}” needs a new secret.",
           guidance:
               "Duty “${duty.name}” (id: ${duty.id}) came to you without its secret, as your session never received "
@@ -1598,7 +1605,7 @@ class SesoriAgentService({
           reference: null,
           detail: null,
         ),
-        onSent: null,
+        secretId: null,
       );
     } on Object catch (error, stackTrace) {
       Log.w("Telling session $sessionId that duty ${duty.id} lost its secret failed", error, stackTrace);
@@ -1900,8 +1907,10 @@ class SesoriAgentService({
     // read its brief once it resumes it.
     if (agent.pause != null) return;
     unawaited(
-      _send(
+      _keptNotices.deliver(
         sessionId: agent.sessionId,
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.agentChange,
         notice: SessionNotice(
           summary: "You moved from the profile ${move.from.name} to ${move.to.name}, as the user approved.",
           guidance:
@@ -1910,7 +1919,7 @@ class SesoriAgentService({
           reference: null,
           detail: null,
         ),
-        what: "move notice of agent ${agent.id}",
+        secretId: null,
       ),
     );
   }
@@ -1933,10 +1942,12 @@ class SesoriAgentService({
       Log.w("Profile $profileId has no Sesori to tell about the $what");
       return;
     }
-    await _send(
+    await _keptNotices.deliver(
       sessionId: orchestrator.sessionId,
+      timing: SessionNoticeTiming.derived,
+      kind: KeptNoticeKind.agentChange,
       notice: notice,
-      what: "notice to profile $profileId about the $what",
+      secretId: null,
     );
   }
 

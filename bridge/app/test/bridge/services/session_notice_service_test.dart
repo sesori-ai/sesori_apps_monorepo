@@ -1561,6 +1561,9 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 }
 
 final class _Sessions() implements SessionRepository {
+  @override
+  bool mayHavePrompt({required String sessionId, required String promptId}) => false;
+
   SessionQuietness quietness = SessionQuietness.quiet;
   bool archived = false;
   bool deleted = false;
@@ -1751,6 +1754,14 @@ final class _Events() implements SessionEventDispatcher {
 }
 
 final class _Plugins() implements PluginLifecycleService {
+  final StreamController<String> stops = StreamController.broadcast(sync: true);
+
+  @override
+  Stream<String> get stoppedPluginIds => stops.stream;
+
+  @override
+  bool isStopping({required String pluginId}) => false;
+
   PluginBusyPromptHandling handling = PluginBusyPromptHandling.steer;
 
   @override

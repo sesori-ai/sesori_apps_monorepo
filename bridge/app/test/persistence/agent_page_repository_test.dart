@@ -108,7 +108,7 @@ void main() {
     final rootPage = await add(sessionId: "root", displaySessionId: null, at: 100);
     await add(sessionId: "other", displaySessionId: null);
     final settled = await add(sessionId: "root", displaySessionId: null, at: 50);
-    await repository.settle(id: settled.id, outcome: const AgentPageOutcome.dismissed());
+    await repository.settle(id: settled.id, outcome: const AgentPageOutcome.dismissed(), store: _storeNothing);
 
     expect((await repository.pendingPages(sessionId: "root")).map((page) => page.id), [rootPage.id, childPage.id]);
     expect((await repository.pendingPages(sessionId: "child")).map((page) => page.id), [childPage.id]);
@@ -121,9 +121,13 @@ void main() {
 
     final winner = await withClock(
       Clock.fixed(DateTime.fromMillisecondsSinceEpoch(500)),
-      () => repository.settle(id: page.id, outcome: _answered),
+      () => repository.settle(id: page.id, outcome: _answered, store: _storeNothing),
     );
-    final loser = await repository.settle(id: page.id, outcome: const AgentPageOutcome.dismissed());
+    final loser = await repository.settle(
+      id: page.id,
+      outcome: const AgentPageOutcome.dismissed(),
+      store: _storeNothing,
+    );
     await pumpEventQueue();
 
     expect(winner, page);
@@ -147,8 +151,8 @@ void main() {
     events.clear();
 
     final results = await Future.wait([
-      repository.settle(id: page.id, outcome: _answered),
-      repository.settle(id: page.id, outcome: const AgentPageOutcome.dismissed()),
+      repository.settle(id: page.id, outcome: _answered, store: _storeNothing),
+      repository.settle(id: page.id, outcome: const AgentPageOutcome.dismissed(), store: _storeNothing),
     ]);
     await pumpEventQueue();
 
@@ -157,13 +161,13 @@ void main() {
   });
 
   test("settling or finding a missing page returns null", () async {
-    expect(await repository.settle(id: "sesori-page-missing", outcome: _answered), isNull);
+    expect(await repository.settle(id: "sesori-page-missing", outcome: _answered, store: _storeNothing), isNull);
     expect(await repository.find(id: "sesori-page-missing"), isNull);
   });
 
   test("a dismissed page keeps its content", () async {
     final page = await add(sessionId: "root", displaySessionId: null);
-    await repository.settle(id: page.id, outcome: const AgentPageOutcome.dismissed());
+    await repository.settle(id: page.id, outcome: const AgentPageOutcome.dismissed(), store: _storeNothing);
 
     final stored = await repository.find(id: page.id);
     expect(stored?.page, page);
@@ -174,7 +178,7 @@ void main() {
     await add(sessionId: "child", displaySessionId: "root");
     await add(sessionId: "root", displaySessionId: null);
     final settled = await add(sessionId: "other", displaySessionId: null);
-    await repository.settle(id: settled.id, outcome: const AgentPageOutcome.dismissed());
+    await repository.settle(id: settled.id, outcome: const AgentPageOutcome.dismissed(), store: _storeNothing);
 
     expect(await repository.awaitingRootSessionIds(), {"root"});
   });
@@ -196,3 +200,5 @@ void main() {
     expect(events, isEmpty);
   });
 }
+
+Future<void> _storeNothing({required PendingPage page}) async {}

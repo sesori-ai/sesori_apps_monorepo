@@ -15,8 +15,10 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/stored_as_plain_notices.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -56,7 +58,7 @@ void main() {
       archivedSessionValidator: ArchivedSessionValidator(sessionRepository: sessionRepository),
       sessionRepository: sessionRepository,
       sideChatRepository: sideChats,
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: db),
     );
   });
 
@@ -252,7 +254,7 @@ class _SideQuestionPlugin() extends FakeBridgePlugin implements SideQuestionPlug
   }
 }
 
-class _Notices() implements SessionNoticeService {
+class _Notices() with StoredAsPlainNotices implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
   Completer<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> next = Completer();
 

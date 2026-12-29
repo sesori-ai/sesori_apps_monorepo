@@ -7,6 +7,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/agent_approval_repository.dart";
 import "../repositories/models/agent_approval_change.dart";
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
@@ -16,6 +17,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/session_wake_up_repository.dart";
 import "../repositories/trackers/wake_up_in_flight_tracker.dart";
+import "kept_notice_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
@@ -57,6 +59,7 @@ class SessionWakeUpService({
   required final SesoriAgentRepository _agents,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final SessionNoticeService _notices,
+  required final KeptNoticeService _keptNotices,
   required final SessionWakeUpDescriptionBuilder _descriptions,
   required final PermissionAutoApprovalService _autoApproval,
   required final AgentApprovalRepository _approvals,
@@ -533,7 +536,13 @@ class SessionWakeUpService({
 
   void _tell({required String sessionId, required SessionNotice notice}) {
     unawaited(
-      _notices.deliver(sessionId: sessionId, timing: SessionNoticeTiming.derived, build: () => notice, onSent: null),
+      _keptNotices.deliver(
+        sessionId: sessionId,
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.wakeUpCommand,
+        notice: notice,
+        secretId: null,
+      ),
     );
   }
 

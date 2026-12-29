@@ -17,6 +17,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginAbortRejectedSubAgentsRunning,
         PluginActiveSession,
         PluginAgentModel,
+        PluginAuthenticationRequiredException,
         PluginBranchPointUnavailableException,
         PluginCompactionResult,
         PluginOperationException,
@@ -763,10 +764,19 @@ class SessionRepository({
     required String promptId,
     required PluginOperationException error,
   }) {
-    if (error.statusCode case final status? when status >= 400 && status < 500) {
-      _stamps.remove(sessionId: sessionId, promptId: promptId);
-    }
+    final isRefused = switch (error.statusCode) {
+      // Signed out, a harness starts no process that could get it.
+      _ when error is PluginAuthenticationRequiredException => true,
+      final status? => status >= 400 && status < 500,
+      null => false,
+    };
+    if (isRefused) _stamps.remove(sessionId: sessionId, promptId: promptId);
   }
+
+  /// Whether the harness may have the stamped prompt [promptId], whose send
+  /// failed: it was handed over and not definitely refused.
+  bool mayHavePrompt({required String sessionId, required String promptId}) =>
+      _stamps.stampFor(sessionId: sessionId, promptId: promptId) != null;
 
   /// [message] with the stamp this bridge recorded under its prompt id. A
   /// notice's echo becomes a Sesori row, which opens no prompt turn.

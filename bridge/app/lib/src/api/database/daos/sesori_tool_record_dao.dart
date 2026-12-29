@@ -47,6 +47,37 @@ class SesoriToolRecordDao({required AppDatabase database})
     return await statement.go() > 0;
   }
 
+  /// Deletes every [groupId] record of [sessionId].
+  Future<void> deleteSessionRecords({required String groupId, required String sessionId}) async {
+    final statement = delete(sesoriToolSessionRecordsTable)
+      ..where((row) => row.groupId.equals(groupId) & row.sessionId.equals(sessionId));
+    await statement.go();
+  }
+
+  /// Puts the [groupId] record keyed [recordKey] into group [to] and returns
+  /// it, in whichever session holds it when [sessionId] is null. Null when
+  /// there is none.
+  Future<SesoriToolSessionRecordDto?> regroupSessionRecord({
+    required String groupId,
+    required String? sessionId,
+    required String recordKey,
+    required String to,
+  }) async {
+    final statement = update(sesoriToolSessionRecordsTable)
+      ..where((row) => row.groupId.equals(groupId) & row.recordKey.equals(recordKey));
+    if (sessionId != null) statement.where((row) => row.sessionId.equals(sessionId));
+    final rows = await statement.writeReturning(SesoriToolSessionRecordsTableCompanion(groupId: Value(to)));
+    return rows.firstOrNull;
+  }
+
+  /// Deletes the [groupId] record keyed [recordKey], in whichever session
+  /// holds it.
+  Future<void> deleteSessionRecordByKey({required String groupId, required String recordKey}) async {
+    final statement = delete(sesoriToolSessionRecordsTable)
+      ..where((row) => row.groupId.equals(groupId) & row.recordKey.equals(recordKey));
+    await statement.go();
+  }
+
   Future<List<SesoriToolSessionRecordDto>> listRecordsOfSession({required String groupId, required String sessionId}) {
     return (select(sesoriToolSessionRecordsTable)
           ..where((row) => row.groupId.equals(groupId) & row.sessionId.equals(sessionId))

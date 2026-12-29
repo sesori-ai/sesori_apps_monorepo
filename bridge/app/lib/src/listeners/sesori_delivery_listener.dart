@@ -3,12 +3,13 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../services/inbox_service.dart";
+import "../services/kept_notice_service.dart";
 import "../services/legacy_task_adoption_service.dart";
 import "../services/sesori_agent_service.dart";
 import "../services/sesori_message_service.dart";
 import "../services/work_list_service.dart";
 
-/// Delivers what waits for Sesori's members in the bridge's stores: once at
+/// Delivers what waits for a session in the bridge's stores: once at
 /// startup, then each time a harness becomes ready, such as after a sign-in,
 /// an install or being turned on, since sends to it were refused until then.
 /// An idle stop or a restart keeps a harness ready, so neither triggers it.
@@ -23,6 +24,7 @@ class SesoriDeliveryListener({
   required final WorkListService _work,
   required final InboxService _inbox,
   required final LegacyTaskAdoptionService _legacyTasks,
+  required final KeptNoticeService _keptNotices,
 }) {
   StreamSubscription<List<String>>? _subscription;
 
@@ -53,6 +55,7 @@ class SesoriDeliveryListener({
     unawaited(_work.resumePending(agentId: null));
     unawaited(_inbox.resumePending());
     unawaited(_legacyTasks.resumePending());
+    unawaited(_keptNotices.resumePending());
   }
 
   Future<void> dispose() async {

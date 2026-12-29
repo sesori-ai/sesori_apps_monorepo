@@ -8,6 +8,7 @@ import "../repositories/agent_approval_repository.dart";
 import "../repositories/models/agent_approval_change.dart";
 import "../repositories/models/agent_approval_outcome.dart";
 import "../repositories/models/history_window.dart";
+import "../repositories/models/kept_notice.dart";
 import "../repositories/models/scheduled_task_record.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/task_command_edit.dart";
@@ -15,6 +16,7 @@ import "../repositories/project_repository.dart";
 import "../repositories/scheduled_task_repository.dart";
 import "../repositories/session_repository.dart";
 import "chat_history_service.dart";
+import "kept_notice_service.dart";
 import "scheduled_task_change_description_builder.dart";
 import "scheduled_task_request_exception.dart";
 import "scheduled_task_run_service.dart";
@@ -39,7 +41,7 @@ class ScheduledTaskAgentService({
   required final ChatHistoryService _history,
   required final AgentApprovalRepository _approvals,
   required final ScheduledTaskChangeDescriptionBuilder _descriptions,
-  required final SessionNoticeService _notices,
+  required final KeptNoticeService _notices,
   required final SessionWakeUpService _wakeUps,
   required final ToolGroupApprovalService _toolGroupApprovals,
 }) {
@@ -272,17 +274,16 @@ class ScheduledTaskAgentService({
         change = taskChange;
     }
     final outcome = await _outcome(change: change, reply: reply);
-    unawaited(
-      _notices.deliver(
-        sessionId: approval.displaySessionId ?? approval.sessionId,
-        build: () => _descriptions.outcome(
-          change: change,
-          outcome: outcome,
-          bySubagent: approval.displaySessionId != null,
-        ),
-        timing: SessionNoticeTiming.derived,
-        onSent: null,
+    await _notices.deliver(
+      sessionId: approval.displaySessionId ?? approval.sessionId,
+      timing: SessionNoticeTiming.derived,
+      kind: KeptNoticeKind.taskApproval,
+      notice: _descriptions.outcome(
+        change: change,
+        outcome: outcome,
+        bySubagent: approval.displaySessionId != null,
       ),
+      secretId: null,
     );
     return AgentApprovalAnswered(outcome: outcome);
   }

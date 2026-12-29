@@ -137,6 +137,8 @@ class PluginLifecycleService({
   Map<String, PluginSetupStatus> _setupById = _validateSetupById(plugins: plugins, setupById: setupById);
   final BehaviorSubject<List<PluginMetadata>> _metadataSubject = BehaviorSubject<List<PluginMetadata>>();
   final BehaviorSubject<List<String>> _readyPluginIdsSubject = BehaviorSubject<List<String>>();
+  final StreamController<String> _stoppedPluginIdsController = StreamController<String>.broadcast(sync: true);
+  Set<String> _stoppingPluginIds = {};
   final StreamController<String> _managementSnapshotTokenController = StreamController<String>.broadcast(sync: true);
   final StreamController<PluginInstallProgressUpdate> _installProgressController =
       StreamController<PluginInstallProgressUpdate>.broadcast(sync: true);
@@ -346,6 +348,13 @@ class PluginLifecycleService({
   }
 
   Stream<List<String>> get readyPluginIds => _readyPluginIdsSubject.stream;
+
+  /// Whether [pluginId] is stopping or restarting, so it takes nothing yet.
+  bool isStopping({required String pluginId}) => _stoppingPluginIds.contains(pluginId);
+
+  /// Each harness that finished stopping or restarting, whatever the reason.
+  /// Not every one reports the end of the turns it ran.
+  Stream<String> get stoppedPluginIds => _stoppedPluginIdsController.stream;
 
   Stream<String> get managementSnapshotTokens => _managementSnapshotTokenController.stream;
 
@@ -1454,6 +1463,7 @@ class PluginLifecycleService({
     }
     if (!_metadataSubject.isClosed) _metadataSubject.add(_orderedMetadata());
     _publishReadyPluginIds(snapshots);
+    _publishStoppedPluginIds(snapshots);
     _syncIdleTimers(snapshots);
     _publishManagementIfChanged();
   }
@@ -1826,6 +1836,7 @@ class PluginLifecycleService({
     }
     try {
       await _readyPluginIdsSubject.close();
+      await _stoppedPluginIdsController.close();
     } on Object catch (error, stackTrace) {
       firstFailure ??= (error, stackTrace);
     }
@@ -1877,6 +1888,21 @@ class PluginLifecycleService({
     final next = _buildReadyPluginIds(snapshots);
     if (const ListEquality<String>().equals(_readyPluginIdsSubject.value, next)) return;
     _readyPluginIdsSubject.add(next);
+  }
+
+  void _publishStoppedPluginIds(List<PluginRuntimeSnapshot> snapshots) {
+    final stopping = {
+      for (final snapshot in snapshots)
+        if (switch (snapshot.transition) {
+          PluginRuntimeTransition.stopping || PluginRuntimeTransition.restarting => true,
+          PluginRuntimeTransition.none || PluginRuntimeTransition.starting => false,
+        })
+          snapshot.pluginId,
+    };
+    final stopped = _stoppingPluginIds.difference(stopping);
+    _stoppingPluginIds = stopping;
+    if (_stoppedPluginIdsController.isClosed) return;
+    stopped.forEach(_stoppedPluginIdsController.add);
   }
 
   bool _isPublishedReady({required String pluginId}) => _readyPluginIdsSubject.value.contains(pluginId);

@@ -59,6 +59,7 @@ import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -109,7 +110,7 @@ void main() {
         sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
         states: states ?? _NamedStates(directoryOf: stateDirectoryOf),
         commands: commands,
-        notices: notices,
+        notices: testKeptNotices(notices: notices, database: db),
         autoApproval: autoApproval,
         network: NetworkReachabilityRepository(api: network),
         secrets: secrets.service,
@@ -160,7 +161,7 @@ void main() {
       inbox: inbox,
       agents: agents,
       sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
-      notices: notices,
+      notices: testKeptNotices(notices: notices, database: db),
     );
     addTearDown(secretRuns.dispose);
     workList = WorkListService(
