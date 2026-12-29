@@ -125,6 +125,16 @@ class SessionEventDispatcher({required final SessionEventService _sessionEventSe
     await _eventsController.close();
   }
 
+  /// Completes once every event [pluginId] raised before this call went to
+  /// [events]' listeners, or was dropped.
+  Future<void> settled({required String pluginId}) async {
+    // One still on its way here, then those waiting to be normalized, then
+    // one just added to the stream.
+    await Future<void>.delayed(Duration.zero);
+    await _dispatchLock.idleFor(key: pluginId);
+    await Future<void>.delayed(Duration.zero);
+  }
+
   Future<void> _dispatch({
     required String pluginId,
     required Future<List<_DispatchEvent>> Function() operation,

@@ -1913,7 +1913,10 @@ void main() {
         );
         expect(events, [
           isA<BridgeSseSessionError>(),
-          if (needsSignIn) isA<BridgeSseSessionSignInFailed>().having((event) => event.sessionID, "sessionID", "t-1"),
+          if (needsSignIn)
+            isA<BridgeSseSessionSignInFailed>()
+                .having((e) => e.failsHarness, "failsHarness", isFalse)
+                .having((event) => event.sessionID, "sessionID", "t-1"),
         ]);
       });
     }

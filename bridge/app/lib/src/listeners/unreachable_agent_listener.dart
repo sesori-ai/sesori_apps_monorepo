@@ -12,7 +12,7 @@ import "../services/unreachable_agent_service.dart";
 /// Runs one timer per agent whose notices are blocked, and has
 /// [UnreachableAgentService] tell Sesori once it passes. A notice that reaches
 /// the agent ends the timer. A turn that failed for a missing sign-in is told
-/// right away.
+/// right away, unless its harness is checked first (RefusedTurnService).
 class UnreachableAgentListener({
   required final Stream<SessionNoticeReach> _source,
   required final Stream<NormalizedSourcedBridgeEvent> _events,
@@ -50,8 +50,8 @@ class UnreachableAgentListener({
       case NormalizedStatusEvent(:final sessionId, status: SessionStatusIdle()) ||
           NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final sessionId)):
         _service.noteTurnEnded(sessionId: sessionId);
-      case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(:final sessionID)):
-        unawaited(_service.tellSignInFailed(sessionId: sessionID));
+      case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(:final sessionID, failsHarness: false)):
+        unawaited(_service.tellSignInFailed(sessionId: sessionID, turnEnded: false, continuesByItself: false));
       case NormalizedStatusEvent() ||
           NormalizedMessageEvent() ||
           NormalizedQueuedPromptsEvent() ||

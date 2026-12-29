@@ -467,7 +467,7 @@ void main() {
       ..emitEvent(BridgeSseMessageUpdated(info: _errorMessage(id: "$id-error")));
 
     void refuse() => harness.plugin
-      ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId))
+      ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId, failsHarness: true))
       ..emitError(refusal);
 
     Future<void> waitUntilStopped() async {
@@ -564,7 +564,7 @@ void main() {
       await _waitFor(isRunning, reason: "the turn to run");
       harness.plugin
         ..emitEvent(const BridgeSseSessionIdle(sessionID: "backend-neighbour"))
-        ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId))
+        ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId, failsHarness: true))
         ..emitError(stoppingRefusal);
       await waitUntilStopped();
 
