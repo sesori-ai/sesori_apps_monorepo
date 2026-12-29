@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
@@ -104,7 +105,9 @@ void main() {
     String? address,
     AddedMcpNewSignIn signIn = const AddedMcpNewNoSignIn(),
     AddedMcpAccess access = const AddedMcpAllAgents(),
+    String attemptId = "try",
   }) => service.add(
+    attemptId: attemptId,
     profileId: "work",
     name: name,
     address: address ?? "${stub.address}",
@@ -134,11 +137,11 @@ void main() {
 
   Matcher refuses(AddedMcpRefusal refusal) =>
       throwsA(isA<AddedMcpRefusedException>().having((error) => error.refusal, "refusal", refusal));
-  final throwsStatus401 = throwsA(
+  Matcher throwsStatus(int status) => throwsA(
     isA<AddedMcpException>().having(
       (error) => error.problem,
       "problem",
-      isA<AddedMcpHttpStatusProblem>().having((problem) => problem.status, "status", 401),
+      isA<AddedMcpHttpStatusProblem>().having((problem) => problem.status, "status", status),
     ),
   );
 
@@ -162,7 +165,7 @@ void main() {
 
     test("stores nothing of a server that refused", () async {
       stub.key = "another";
-      await expectLater(add(signIn: _keySignIn), throwsStatus401);
+      await expectLater(add(signIn: _keySignIn), throwsStatus(401));
       expect(await servers.serversOf(profileId: "work"), isEmpty);
       expect(keys(), isEmpty);
     });
@@ -200,13 +203,13 @@ void main() {
         ),
         refuses(AddedMcpRefusal.unknownAgent),
       );
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
     });
 
     test("refuses a key that is too long for the store", () async {
       storage.maxValueBytes = 5;
       await expectLater(add(signIn: _keySignIn), refuses(AddedMcpRefusal.keyTooLong));
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
     });
 
     test("without a secret store takes only a server without a key", () async {
@@ -264,7 +267,7 @@ void main() {
 
     test("nobody of one that refused, or that is gone before the notice goes out", () async {
       stub.key = "another";
-      await expectLater(add(signIn: _keySignIn), throwsStatus401);
+      await expectLater(add(signIn: _keySignIn), throwsStatus(401));
       stub.key = null;
       final turn = Completer<void>();
       notices.turnEnds = turn.future;
@@ -273,6 +276,24 @@ void main() {
       turn.complete();
       await pumpEventQueue();
       expect(notices.sent, isEmpty);
+    });
+
+    test("nobody of a try cancelled while its server is asked or stored", () async {
+      final held = Completer<void>();
+      stub.holdsList = held.future;
+      final asked = expectLater(add(), throwsA(isA<AddedMcpException>()));
+      while (stub.count(rpcMethod: "tools/list") == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      service.cancelAdd(attemptId: "try");
+      await asked;
+      held.complete();
+
+      storage.onWrite = () => service.cancelAdd(attemptId: "try");
+      await expectLater(add(signIn: _keySignIn), throwsA(isA<AddedMcpException>()));
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+      expect(notices.waiting, 0);
     });
   });
 
@@ -299,6 +320,30 @@ void main() {
     expect(notices.sent.map((sent) => sent.sessionId), ["Ben"]);
   });
 
+  test("a cancelled try stores nothing, whatever the server answers later", () async {
+    final held = Completer<void>();
+    stub.holdsList = held.future;
+    final adding = expectLater(
+      add(attemptId: "one", signIn: _keySignIn),
+      throwsA(isA<AddedMcpException>()),
+    );
+    while (stub.count(rpcMethod: "tools/list") == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    service
+      ..cancelAdd(attemptId: "another")
+      ..cancelAdd(attemptId: "one");
+    await adding;
+    held.complete();
+    await pumpEventQueue();
+    expect(await service.serversOf(profileId: "work"), isEmpty);
+    expect(keys(), isEmpty);
+
+    final added = await add(attemptId: "two");
+    service.cancelAdd(attemptId: "two");
+    expect((await service.serversOf(profileId: "work")).single.id, added.id);
+  });
+
   group("changing", () {
     test("the address needs a new key, never sends the old one there and deletes it", () async {
       final server = await add(signIn: _keySignIn);
@@ -318,7 +363,7 @@ void main() {
       expect(keys(), ["sk-two"]);
       stub.requests.clear();
       await call(server: server);
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
       expect(other.requests.map((request) => request.headers.value("x-key")).toSet(), {"sk-two"});
     });
 
@@ -330,7 +375,7 @@ void main() {
           server: server,
           signIn: const AddedMcpNewKeySignIn(header: "x-key", key: "sk-two"),
         ),
-        throwsStatus401,
+        throwsStatus(401),
       );
       expect(keys(), ["sk-one"]);
       expect(await call(server: server), "hello");
@@ -348,7 +393,7 @@ void main() {
       );
       expect(changed.name, "posts");
       expect((changed.access as AddedMcpChosenAgents).agentIds, isEmpty);
-      expect(stub.requests, isEmpty);
+      expect(stub.rpcMethods, isEmpty);
       expect(keys(), ["sk-one"]);
     });
   });
@@ -412,16 +457,71 @@ void main() {
     await expectLater(call(server: server), refuses(AddedMcpRefusal.unknownServer));
   });
 
-  test("a refused or lost key needs a new sign-in until a use works again", () async {
-    final server = await add(signIn: _keySignIn);
-    stub.key = "another";
-    await expectLater(call(server: server), throwsStatus401);
-    expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);
+  for (final status in [401, 403]) {
+    test("a key refused with $status while the tools are listed needs a new sign-in until a use works again", () async {
+      final server = await add(signIn: _keySignIn);
+      stub
+        ..key = "another"
+        ..keyRefusal = status;
+      final changed = expectLater(service.changes, emitsInOrder([null, null]));
+      await expectLater(call(server: server), throwsStatus(status));
+      expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);
 
-    stub.key = null;
-    await call(server: server);
+      stub.key = null;
+      await call(server: server);
+      await call(server: server);
+      expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+      await changed;
+    });
+  }
+
+  Future<void> answerOnly({required String tool, required HttpRequest request, required Object? id}) {
+    final called =
+        (jsonDecode(stub.requests.lastWhere((request) => request.rpcMethod == "tools/call").body)
+                as Map<String, dynamic>)["params"]
+            as Map<String, dynamic>;
+    return called["name"] == tool
+        ? stub.answer(request: request, id: id, text: "from $tool")
+        : stub.refuse(request: request, status: 403);
+  }
+
+  test("a key refused with 403 for one call fails only that call, and another tool still answers", () async {
+    stub.tools = ["echo", "other"];
+    final server = await add(signIn: _keySignIn);
+    stub.onCall = ({required request, required id}) => answerOnly(tool: "other", request: request, id: id);
+    await expectLater(call(server: server), throwsStatus(403));
+    expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+    expect(
+      await service.callTool(id: server.id, tool: "other", arguments: const {}),
+      isA<AddedMcpCallResult>().having((result) => result.text, "text", "from other"),
+    );
+    expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+  });
+
+  test("a key refused with 401 for one call needs a new sign-in", () async {
+    final server = await add(signIn: _keySignIn);
+    stub.onCall = ({required request, required id}) => stub.refuse(request: request, status: 401);
+    await expectLater(call(server: server), throwsStatus(401));
+    expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);
+  });
+
+  test("a server without a key needs a sign-in after a 401, not after a 403", () async {
+    final server = await add();
+    stub.status = 403;
+    await expectLater(call(server: server), throwsStatus(403));
     expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
 
+    stub.status = 401;
+    await expectLater(call(server: server), throwsStatus(401));
+    expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);
+
+    stub.status = null;
+    await call(server: server);
+    expect((await stored(id: server.id)).state, AddedMcpServerState.ready);
+  });
+
+  test("a lost key needs a new sign-in", () async {
+    final server = await add(signIn: _keySignIn);
     storage.values.clear();
     await expectLater(call(server: server), refuses(AddedMcpRefusal.keyMissing));
     expect((await stored(id: server.id)).state, AddedMcpServerState.signInNeeded);

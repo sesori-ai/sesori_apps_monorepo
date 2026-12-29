@@ -161,6 +161,7 @@ void main() {
             SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
           ],
           supportsOrchestratorHarness: true,
+          supportsAddedMcpServers: true,
         ),
       );
 

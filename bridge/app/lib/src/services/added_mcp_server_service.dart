@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io" show HttpStatus;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
@@ -27,40 +28,78 @@ class AddedMcpServerService({
   static final RegExp _headerName = RegExp(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$");
   static final RegExp _headerValue = RegExp(r"^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$");
 
+  static final RegExp _bearer = RegExp(r"^bearer(\s+|$)", caseSensitive: false);
+
   /// The headers the connection itself sets.
   static final RegExp _protocolHeader = RegExp(
     r"^(accept|connection|content-.*|expect|host|last-event-id|mcp-.*|transfer-encoding)$",
     caseSensitive: false,
   );
 
+  /// What stops each add that has not ended yet, by attempt.
+  final Map<String, Completer<Never>> _adds = {};
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires after a server was added, changed or removed, or its state or
+  /// number of tools changed.
+  Stream<void> get changes => _changes.stream;
+
   /// Tries the server and stores it only when that worked. Then tells the
-  /// profile's orchestrator and each agent chosen by name.
+  /// profile's orchestrator and each agent chosen by name. [cancelAdd] with the
+  /// same [attemptId] stops it, which throws [AddedMcpProblemKind.closed].
   Future<AddedMcpServer> add({
+    required String attemptId,
     required String profileId,
     required String name,
     required String address,
     required AddedMcpNewSignIn signIn,
     required AddedMcpAccess access,
   }) async {
-    final validName = _validName(name: name);
-    final uri = _validAddress(address: address);
-    _checkSignIn(signIn: signIn);
-    await _servers.checkStorable(id: null, profileId: profileId, name: validName, signIn: signIn, access: access);
-    final tools = await _connections.tryServer(
-      address: uri,
-      signInHeaders: _headersOf(signIn: signIn),
-    );
-    final server = await _servers.add(
-      profileId: profileId,
-      name: validName,
-      address: uri,
-      signIn: signIn,
-      access: access,
-      toolCount: tools.length,
-    );
-    unawaited(_tellAdded(server: server));
-    return server;
+    final cancelled = _adds[attemptId] = Completer<Never>()..future.ignore();
+    final AddedMcpServer added;
+    try {
+      final validName = _validName(name: name);
+      final uri = _validAddress(address: address);
+      _checkSignIn(signIn: signIn);
+      await _servers.checkStorable(id: null, profileId: profileId, name: validName, signIn: signIn, access: access);
+      final tools = await Future.any([
+        _connections.tryServer(
+          address: uri,
+          signInHeaders: _headersOf(signIn: signIn),
+        ),
+        cancelled.future,
+      ]);
+      added = await _servers.add(
+        profileId: profileId,
+        name: validName,
+        address: uri,
+        signIn: signIn,
+        access: access,
+        toolCount: tools.length,
+      );
+      if (cancelled.isCompleted) {
+        await _servers.remove(id: added.id);
+        await cancelled.future;
+      }
+    } finally {
+      _adds.remove(attemptId);
+    }
+    _notifyChanged();
+    unawaited(_tellAdded(server: added));
+    return added;
   }
+
+  /// Stops the add [attemptId], so nothing of it stays stored. Does nothing
+  /// when it has ended.
+  void cancelAdd({required String attemptId}) => _adds
+      .remove(attemptId)
+      ?.completeError(
+        const AddedMcpException(
+          problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
+          callSent: false,
+        ),
+      );
 
   /// Changes the server [id]. A null [signIn] keeps the present one. A key is
   /// never sent to a changed address, so a new one is needed then. A new
@@ -101,6 +140,7 @@ class AddedMcpServerService({
       toolCount: toolCount,
     );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
+    _notifyChanged();
     return changed;
   }
 
@@ -108,6 +148,7 @@ class AddedMcpServerService({
   /// it is gone already.
   Future<void> remove({required String id}) async {
     await _servers.remove(id: id);
+    _notifyChanged();
     await _connections.close(serverId: id);
   }
 
@@ -119,7 +160,10 @@ class AddedMcpServerService({
     id: id,
     work: ({required server, required headers}) async {
       final tools = await _connections.listTools(server: server, signInHeaders: headers);
-      if (server.toolCount != tools.length) await _servers.setToolCount(server: server, toolCount: tools.length);
+      if (server.toolCount != tools.length) {
+        await _servers.setToolCount(server: server, toolCount: tools.length);
+        _notifyChanged();
+      }
       return tools;
     },
   );
@@ -137,7 +181,13 @@ class AddedMcpServerService({
   );
 
   /// Closes every connection. Later uses fail.
-  Future<void> dispose() => _connections.dispose();
+  Future<void> dispose() async {
+    for (final attemptId in _adds.keys.toList()) {
+      cancelAdd(attemptId: attemptId);
+    }
+    await _connections.dispose();
+    await _changes.close();
+  }
 
   Future<T> _use<T>({
     required String id,
@@ -158,7 +208,7 @@ class AddedMcpServerService({
       rethrow;
     } on AddedMcpException catch (error) {
       Log.w("Using the added MCP server $id failed: ${error.problem}");
-      if (error.problem case AddedMcpHttpStatusProblem(status: 401)) {
+      if (isSignInRefused(error: error, hasKey: server.hasKey)) {
         await _setState(server: server, state: AddedMcpServerState.signInNeeded);
       }
       rethrow;
@@ -227,8 +277,24 @@ class AddedMcpServerService({
     );
   }
 
+  /// Whether [error] says that the server needs another sign-in. A 403 says so
+  /// only to a key, and not to a tool call: the key may just have no right for
+  /// that one.
+  static bool isSignInRefused({required AddedMcpException error, required bool hasKey}) => switch (error.problem) {
+    AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized) => true,
+    AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasKey && !error.callSent,
+    AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => false,
+  };
+
   Future<void> _setState({required AddedMcpServer server, required AddedMcpServerState state}) async {
-    if (server.state != state) await _servers.setState(server: server, state: state);
+    if (server.state == state) return;
+    await _servers.setState(server: server, state: state);
+    _notifyChanged();
+  }
+
+  /// A use may still end after [dispose].
+  void _notifyChanged() {
+    if (!_changes.isClosed) _changes.add(null);
   }
 
   Future<AddedMcpServer> _serverById({required String id}) async =>
@@ -254,6 +320,11 @@ class AddedMcpServerService({
     if (!isAllowed) throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.invalidAddress);
     return uri;
   }
+
+  /// The sign-in that sends the key the user [typed] as a bearer token, also
+  /// when it was pasted with `Bearer` in front.
+  static AddedMcpNewSignIn bearerSignIn({required String typed}) =>
+      AddedMcpNewKeySignIn(header: "Authorization", key: "Bearer ${typed.trim().replaceFirst(_bearer, "")}");
 
   static void _checkSignIn({required AddedMcpNewSignIn signIn}) {
     switch (signIn) {

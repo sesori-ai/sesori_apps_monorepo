@@ -140,7 +140,7 @@ class AddedMcpClient._({
       final problem = used?.httpClient.takeCutOff()?.problem ?? _problemOf(error: error);
       // Still connecting: the next use starts over instead of joining it.
       if (error is TimeoutException && !connected && _isCurrent(connection: used)) unawaited(_drop());
-      throw AddedMcpException(problem: problem, callMayHaveRun: callSent && problem.callMayHaveRun);
+      throw AddedMcpException(problem: problem, callSent: callSent);
     } finally {
       _uses.remove(use);
     }
@@ -206,7 +206,11 @@ class AddedMcpClient._({
       );
       tools.addAll([
         for (final tool in result.tools)
-          AddedMcpTool(name: tool.name, description: tool.description, inputSchema: tool.inputSchema.toJson()),
+          AddedMcpTool(
+            name: tool.name,
+            description: tool.description,
+            inputSchema: _LenientTransport.inputSchemaOf(tool: tool),
+          ),
       ]);
       if (tools.length > _maxTools) break;
       cursor = result.nextCursor;
@@ -273,7 +277,7 @@ class AddedMcpClient._({
 
   static AddedMcpException _exceptionOf({required AddedMcpProblemKind kind}) => AddedMcpException(
     problem: AddedMcpConnectionProblem(kind: kind),
-    callMayHaveRun: false,
+    callSent: false,
   );
 
   static AddedMcpProblem _problemOf({required Object error}) => switch (error) {
@@ -302,7 +306,20 @@ class AddedMcpClient._({
 /// answer, plain or from an event stream. It rejects the whole answer for an
 /// `icons` with a relative address, as the official TypeScript example server
 /// sends, and a call's for not matching the tool's `outputSchema`.
+///
+/// It also rejects all tools for one `inputSchema` it can't parse, such as an
+/// older draft's `exclusiveMinimum: true`. So that one travels in the tool's
+/// `_meta`, which Sesori doesn't use, with a plain one in its place. The others
+/// stay: `mcp_dart` reads there which inputs a call repeats as headers.
 class _LenientTransport(super.url) extends StreamableHttpClientTransport {
+  static const String _inputSchema = "sesoriInputSchema";
+
+  /// The tool's inputs as its server describes them.
+  static Map<String, dynamic> inputSchemaOf({required Tool tool}) => switch (tool.meta?[_inputSchema]) {
+    final Map<String, dynamic> schema => schema,
+    _ => tool.inputSchema.toJson(),
+  };
+
   @override
   set onmessage(void Function(JsonRpcMessage message)? handler) =>
       super.onmessage = handler == null ? null : (message) => handler(_withoutUnused(message: message));
@@ -324,8 +341,23 @@ class _LenientTransport(super.url) extends StreamableHttpClientTransport {
   }
 
   /// `icon` is the older protocol's single one, which `mcp_dart` parses too.
-  static Map<String, dynamic> _usedFields({required Map<String, dynamic> item}) =>
-      {...item}..removeWhere((key, _) => const {"icons", "icon", "outputSchema"}.contains(key));
+  static Map<String, dynamic> _usedFields({required Map<String, dynamic> item}) => {
+    ...item,
+    if (item["inputSchema"] case final Map<String, dynamic> schema when !_canParse(inputSchema: schema)) ...{
+      "inputSchema": const {"type": "object"},
+      "_meta": {_inputSchema: schema},
+    },
+  }..removeWhere((key, _) => const {"icons", "icon", "outputSchema"}.contains(key));
+
+  static bool _canParse({required Map<String, dynamic> inputSchema}) {
+    try {
+      Tool.fromJson({"name": "", "inputSchema": inputSchema});
+      return true;
+    } on Object catch (error) {
+      Log.d("The inputs of an added MCP server's tool can't be checked: ${error.runtimeType}");
+      return false;
+    }
+  }
 }
 
 typedef _Connection = ({

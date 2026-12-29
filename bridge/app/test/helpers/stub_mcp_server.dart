@@ -24,8 +24,9 @@ class StubMcpServer._({required final HttpServer _server}) {
   var _lastSession = 0;
   List<String> tools = ["echo"];
 
-  /// Of each tool.
+  /// Of each tool that [inputSchemas] doesn't name.
   Map<String, Object?> inputSchema = {"type": "object"};
+  Map<String, Map<String, Object?>> inputSchemas = {};
   Map<String, Object?>? outputSchema;
 
   /// Of the server and each tool.
@@ -48,11 +49,17 @@ class StubMcpServer._({required final HttpServer _server}) {
   Future<void>? holdsList;
   Future<void>? holdsGoodbye;
 
-  /// Requests with another `x-key` than this get 401 when set.
+  /// Requests with another `x-key` or `authorization` than this get
+  /// [keyRefusal] when set.
   String? key;
+  int keyRefusal = 401;
   late StubMcpAnswer onCall = ({required request, required id}) => answer(request: request, id: id, text: "hello");
 
   Uri get address => Uri.parse("http://127.0.0.1:${_server.port}/mcp");
+
+  /// What was asked for, in order. The client's listening GET isn't in here:
+  /// it can arrive at any time after `initialize`.
+  List<String> get rpcMethods => [for (final request in requests) ?request.rpcMethod];
 
   int count({required String rpcMethod}) => requests.where((request) => request.rpcMethod == rpcMethod).length;
 
@@ -97,7 +104,9 @@ class StubMcpServer._({required final HttpServer _server}) {
     final id = message?["id"];
     requests.add((method: request.method, rpcMethod: rpcMethod, headers: request.headers, body: body));
     if (status case final status?) return await refuse(request: request, status: status);
-    if (key != null && request.headers.value("x-key") != key) return await refuse(request: request, status: 401);
+    if (key != null && (request.headers.value("x-key") ?? request.headers.value("authorization")) != key) {
+      return await refuse(request: request, status: keyRefusal);
+    }
     final session = request.headers.value("mcp-session-id");
     if (request.method == "DELETE") {
       await holdsGoodbye;
@@ -141,7 +150,7 @@ class StubMcpServer._({required final HttpServer _server}) {
                     "name": tool,
                     "description": "Does $tool",
                     "icons": icons,
-                    "inputSchema": inputSchema,
+                    "inputSchema": inputSchemas[tool] ?? inputSchema,
                     "outputSchema": ?outputSchema,
                   },
               ],

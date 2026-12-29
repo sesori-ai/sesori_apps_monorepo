@@ -2,11 +2,13 @@ import "dart:async";
 import "dart:convert";
 import "dart:io";
 
+import "package:mcp_dart/mcp_dart.dart" hide LogLevel;
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/models/added_mcp_call.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:test/test.dart";
 
+import "../../helpers/held_limit.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/stub_mcp_server.dart";
 
@@ -31,6 +33,12 @@ void main() {
     );
     addTearDown(client.close);
     return client;
+  }
+
+  Future<void> received({required String rpcMethod, int count = 1}) async {
+    while (server.count(rpcMethod: rpcMethod) < count) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
   }
 
   Future<AddedMcpCallResult> call(AddedMcpClient client) async =>
@@ -146,6 +154,57 @@ void main() {
       expect(outcome, isA<AddedMcpWrongInputs>().having((it) => it.problem.field, "field", field));
     }
     expect(server.count(rpcMethod: "tools/call"), 0);
+  });
+
+  for (final (name, odd) in <(String, Map<String, Object?>)>[
+    ("an older draft's limit", {"type": "integer", "minimum": 0, "exclusiveMinimum": true}),
+    ("an unknown type", {"type": "any"}),
+  ]) {
+    test("one tool with $name in its inputs is listed as it is and called, and the others are still checked", () async {
+      final oddInputs = {
+        "type": "object",
+        "properties": {"count": odd},
+      };
+      server
+        ..tools = ["echo", "odd", "last"]
+        ..inputSchema = {
+          "type": "object",
+          "required": ["text"],
+        }
+        ..inputSchemas = {"odd": oddInputs};
+      final client = connect();
+      final tools = await client.listTools();
+      expect([for (final tool in tools) tool.name], ["echo", "odd", "last"]);
+      expect(tools[1].inputSchema, oddInputs);
+
+      expect(await client.callTool(tool: "odd", arguments: const {"count": 1}), isA<AddedMcpCallResult>());
+      for (final tool in ["echo", "last"]) {
+        expect(await client.callTool(tool: tool, arguments: const {}), isA<AddedMcpWrongInputs>());
+      }
+      expect(server.count(rpcMethod: "tools/call"), 1);
+    });
+  }
+
+  test("an input the server wants repeated as a header is", () async {
+    final headerServer = StreamableMcpServer(
+      host: "127.0.0.1",
+      port: 0,
+      serverFactory: (_) => McpServer(const Implementation(name: "test", version: "1"))
+        ..registerTool(
+          "echo",
+          inputSchema: ToolInputSchema(
+            properties: {"region": JsonSchema.string(mcpHeader: "Region")},
+          ),
+          callback: (arguments, _) async => CallToolResult(content: [TextContent(text: "in ${arguments["region"]}")]),
+        ),
+    );
+    await headerServer.start();
+    addTearDown(headerServer.stop);
+    final client = connect(address: Uri.parse("http://127.0.0.1:${headerServer.boundPort}/mcp"));
+    expect(
+      await client.callTool(tool: "echo", arguments: const {"region": "north"}),
+      isA<AddedMcpCallResult>().having((result) => result.text, "text", "in north"),
+    );
   });
 
   test("inputs the bridge can't check are the server's to judge", () async {
@@ -289,9 +348,13 @@ void main() {
   });
 
   test("a call whose list of tools fails never ran", () async {
-    final client = connect(limit: const Duration(milliseconds: 600));
+    final limit = HeldLimit();
+    final client = connect(limit: limit.length);
     server.holdsList = Completer<void>().future;
-    final failure = await failureOf(() => call(client));
+    final running = limit.run(() => failureOf(() => call(client)));
+    await received(rpcMethod: "tools/list");
+    limit.expire();
+    final failure = await running;
     expect(failure.problem, kind(AddedMcpProblemKind.timeout));
     expect(failure.callMayHaveRun, isFalse);
     expect(server.count(rpcMethod: "tools/call"), 0);
@@ -420,12 +483,12 @@ void main() {
       server
         ..holdsInitialized = initialized.future
         ..holdsGoodbye = goodbye.future;
-      final client = connect(limit: Duration(milliseconds: closes ? 10000 : 600));
-      final running = failureOf(() => call(client));
-      while (server.count(rpcMethod: "notifications/initialized") == 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      final limit = HeldLimit();
+      final client = connect(limit: limit.length);
+      final running = limit.run(() => failureOf(() => call(client)));
+      await received(rpcMethod: "notifications/initialized");
       final closing = closes ? client.close() : null;
+      if (!closes) limit.expire();
       expect((await running).callMayHaveRun, isFalse);
 
       initialized.complete();
@@ -437,13 +500,15 @@ void main() {
   }
 
   test("a list that hangs leaves a call that is running alone", () async {
-    final client = connect(limit: const Duration(milliseconds: 600));
+    final limit = HeldLimit();
+    final client = connect(limit: limit.length);
     await call(client);
     server.holdsList = Completer<void>().future;
-    final listed = failureOf(client.listTools);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final listed = limit.run(() => failureOf(client.listTools));
+    await received(rpcMethod: "tools/list", count: 2);
     server.holdsList = null;
     server.onCall = ({required request, required id}) async {
+      limit.expire();
       await listed;
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await server.answer(request: request, id: id, text: "alone");
@@ -454,14 +519,17 @@ void main() {
   });
 
   test("a call that ended at the limit doesn't hide the next failure", () async {
-    final client = connect(limit: const Duration(milliseconds: 600));
+    final limit = HeldLimit();
+    final client = connect(limit: limit.length);
     server.onCall = ({required request, required id}) async {
       request.response
         ..bufferOutput = false
         ..headers.set("content-type", "text/event-stream")
         ..write(": wait\n\n");
+      await request.response.flush();
+      limit.expire();
     };
-    expect((await failureOf(() => call(client))).problem, kind(AddedMcpProblemKind.timeout));
+    expect((await limit.run(() => failureOf(() => call(client)))).problem, kind(AddedMcpProblemKind.timeout));
     await Future<void>.delayed(const Duration(milliseconds: 100));
     server.key = "another";
     expect((await failureOf(() => call(client))).problem, status(401));
@@ -526,9 +594,10 @@ void main() {
   });
 
   test("a call that hangs ends at the limit and may have run", () async {
-    final client = connect(limit: const Duration(milliseconds: 600));
-    server.onCall = ({required request, required id}) async {};
-    final failure = await failureOf(() => call(client));
+    final limit = HeldLimit();
+    final client = connect(limit: limit.length);
+    server.onCall = ({required request, required id}) async => limit.expire();
+    final failure = await limit.run(() => failureOf(() => call(client)));
     expect(failure.problem, kind(AddedMcpProblemKind.timeout));
     expect(failure.callMayHaveRun, isTrue);
 
@@ -537,9 +606,13 @@ void main() {
   });
 
   test("a connection that hangs ends at the limit, and the call never ran", () async {
-    final client = connect(limit: const Duration(milliseconds: 600));
+    final limit = HeldLimit();
+    final client = connect(limit: limit.length);
     server.hangsOnInitialize = true;
-    final failure = await failureOf(() => call(client));
+    final running = limit.run(() => failureOf(() => call(client)));
+    await received(rpcMethod: "initialize");
+    limit.expire();
+    final failure = await running;
     expect(failure.problem, kind(AddedMcpProblemKind.timeout));
     expect(failure.callMayHaveRun, isFalse);
 

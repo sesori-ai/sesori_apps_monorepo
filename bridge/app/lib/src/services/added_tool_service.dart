@@ -1,3 +1,5 @@
+import "dart:io" show HttpStatus;
+
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../models/added_mcp_call.dart";
@@ -25,8 +27,16 @@ final class const AddedToolOff() extends AddedToolProblem;
 /// The user wants to be asked before each call.
 final class const AddedToolAsksEachTime() extends AddedToolProblem;
 
-/// The server took no sign-in, or its key is gone.
-final class const AddedToolSignInNeeded() extends AddedToolProblem;
+/// The server, added without a key, now asks for one.
+final class const AddedToolKeyNeeded() extends AddedToolProblem;
+
+final class const AddedToolKeyRefused() extends AddedToolProblem;
+
+/// The server takes the key, but not for this call.
+final class const AddedToolKeyHasNoRight() extends AddedToolProblem;
+
+/// The server's key is gone from the computer's secret store.
+final class const AddedToolKeyGone() extends AddedToolProblem;
 
 /// The computer's secret store, which holds the server's key, did not open.
 final class const AddedToolNoSecretStore() extends AddedToolProblem;
@@ -175,8 +185,11 @@ class AddedToolService({
     try {
       return await work();
     } on AddedMcpException catch (error, stackTrace) {
+      final hasKey = server.hasKey;
       final problem = switch (error.problem) {
-        AddedMcpHttpStatusProblem(status: 401) => const AddedToolSignInNeeded(),
+        _ when AddedMcpServerService.isSignInRefused(error: error, hasKey: hasKey) =>
+          hasKey ? const AddedToolKeyRefused() : const AddedToolKeyNeeded(),
+        AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) when hasKey => const AddedToolKeyHasNoRight(),
         final problem && (AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem()) => AddedToolServerFailed(
           problem: problem,
           callMayHaveRun: error.callMayHaveRun,
@@ -188,7 +201,7 @@ class AddedToolService({
       );
     } on AddedMcpRefusedException catch (error, stackTrace) {
       final problem = switch (error.refusal) {
-        AddedMcpRefusal.keyMissing => const AddedToolSignInNeeded(),
+        AddedMcpRefusal.keyMissing => const AddedToolKeyGone(),
         AddedMcpRefusal.noSecretStore => const AddedToolNoSecretStore(),
         // Removed since it was found.
         AddedMcpRefusal.unknownServer => const AddedToolServerFailed(

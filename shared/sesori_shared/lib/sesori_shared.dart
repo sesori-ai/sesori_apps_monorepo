@@ -40,6 +40,7 @@ export "src/models/auth/session_status_response.dart";
 export "src/models/sesori/abort_session_request.dart";
 export "src/models/sesori/active_session.dart";
 export "src/models/sesori/active_session_running_calculator.dart";
+export "src/models/sesori/added_mcp_servers.dart";
 export "src/models/sesori/agent_info.dart";
 export "src/models/sesori/agent_mode.dart";
 export "src/models/sesori/base_branch_response.dart";

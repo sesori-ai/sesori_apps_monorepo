@@ -5,9 +5,13 @@ import "dart:convert";
 import "dart:io";
 import "dart:typed_data";
 
+import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
+import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:test/test.dart";
 
+import "../helpers/added_mcp_test_support.dart";
 import "../helpers/secret_test_support.dart";
 import "../helpers/test_database.dart";
 
@@ -69,6 +73,55 @@ void main() {
     expect(await storage.ids(), isEmpty);
     expect(await other.ids(), {"sec-b"});
     expect(utf8.decode(await other.read(id: "sec-b") ?? []), "kept by b");
+  });
+
+  test("keeps, replaces and deletes the keys of added MCP servers, and cleans up only those not in use", () async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await SesoriProfileDao(database: database).insertProfile(
+      row: const SesoriProfileDto(
+        id: "work",
+        name: "Work",
+        orchestratorPluginId: "codex",
+        orchestratorAccountId: null,
+        createdAt: 1,
+        archivedAt: null,
+      ),
+    );
+    final servers = await loadTestAddedMcpServers(database: database, storage: storage);
+    final address = Uri.parse("https://mcp.example.com");
+    AddedMcpNewSignIn signIn(String key) => AddedMcpNewKeySignIn(header: "Authorization", key: key);
+    Future<AddedMcpServer> add(String name) => servers.add(
+      profileId: "work",
+      name: name,
+      address: address,
+      signIn: signIn("Bearer $name"),
+      access: const AddedMcpAllAgents(),
+      toolCount: 1,
+    );
+
+    final kept = await add("kept");
+    final removed = await add("removed");
+    expect(await servers.signInHeaders(server: kept), {"Authorization": "Bearer kept"});
+
+    final changed = await servers.change(
+      id: kept.id,
+      name: "kept",
+      address: address,
+      signIn: signIn("Bearer replaced"),
+      access: const AddedMcpAllAgents(),
+      toolCount: 1,
+    );
+    expect(await servers.signInHeaders(server: changed), {"Authorization": "Bearer replaced"});
+    expect(await storage.ids(), hasLength(2));
+    await servers.remove(id: removed.id);
+    expect(await storage.ids(), hasLength(1));
+
+    // As an add that was interrupted before its row leaves it.
+    await storage.write(id: "key-unnamed", value: bytes("Bearer unnamed"));
+    final restarted = await loadTestAddedMcpServers(database: database, storage: storage);
+    expect(await storage.ids(), {(changed.signIn as AddedMcpKeySignIn).keyId});
+    expect(await restarted.signInHeaders(server: changed), {"Authorization": "Bearer replaced"});
   });
 
   test("a locked keychain fails instead of asking", () async {

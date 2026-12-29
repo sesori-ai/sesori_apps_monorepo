@@ -146,7 +146,8 @@ own, because there a session given one breaks the profile's own servers
 - Each `list_added_tools` and `call_added_tool` checks anew on the computer who calls, which servers of its profile it
   may use, and the tool's setting. A retired agent, another profile's agent, an agent that isn't on the server's list
   and a session that isn't Sesori's reach no server. A change counts from the next call, without a restart.
-- Before a call the bridge asks the server for its tools and checks the inputs against the tool's own schema. It sends
+- Before a call the bridge asks the server for its tools and checks the inputs against the tool's own schema. A tool
+  whose schema the bridge can't read is listed with it as it is and called without that check. The bridge sends
   a call at most once; after a failure the agent hears whether it may have gone through, so it doesn't just repeat it.
 - An added server's names, descriptions and inputs are quoted on their own line under a sentence that says whose they
   are, and every line of its answer starts with "> ", so none can pass for Sesori's words or a notice. Errors name the

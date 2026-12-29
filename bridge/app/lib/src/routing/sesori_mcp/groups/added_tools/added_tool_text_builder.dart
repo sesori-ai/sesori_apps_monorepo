@@ -132,11 +132,17 @@ class const AddedToolTextBuilder() {
       AddedToolOff() => "The user turned this tool of $name off. Don't look for a way around it.",
       AddedToolAsksEachTime() =>
         "The user wants to be asked before each call of this tool of $name, which Sesori can't do yet. $_tellSomeone",
-      AddedToolSignInNeeded() => "The user has to sign in to $name again in Sesori. $_tellSomeone",
+      AddedToolKeyNeeded() =>
+        "$name no longer answers without a key: the user has to add it again with one in Settings. $_tellSomeone",
+      AddedToolKeyRefused() =>
+        "$name refused the key the user gave Sesori: they have to check or replace it in Settings. $_tellSomeone",
+      AddedToolKeyHasNoRight() => "$name refused this: the user's key has no right for it. $_tellSomeone",
+      AddedToolKeyGone() =>
+        "The key for $name is gone from this computer: the user has to enter it again in Settings. $_tellSomeone",
       AddedToolNoSecretStore() =>
-        "Sesori can't read the sign-in for $name, because this computer's secret store isn't open. $_tellSomeone",
+        "Sesori can't read the key for $name, because this computer's secret store isn't open. $_tellSomeone",
       AddedToolServerFailed(problem: AddedMcpHttpStatusProblem(status: 403)) =>
-        "$name refused this (HTTP 403): its sign-in may not allow it. $_tellSomeone",
+        "$name refused this (HTTP 403). It may need a key. $_tellSomeone",
       AddedToolServerFailed(problem: AddedMcpHttpStatusProblem(:final status)) =>
         "$name answered with an error (HTTP $status). If that goes on, ${_lowerFirst(_tellSomeone)}",
       AddedToolServerFailed(problem: AddedMcpConnectionProblem(:final kind)) =>

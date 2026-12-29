@@ -69,6 +69,9 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   final Set<String> failing = {};
   final Set<String> failingDeletes = {};
 
+  /// Runs while a value is being written.
+  void Function()? onWrite;
+
   @override
   int? maxValueBytes;
 
@@ -79,6 +82,7 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   @override
   Future<void> write({required String id, required Uint8List value}) async {
     _fail(id: id);
+    onWrite?.call();
     values[id] = value;
   }
 
