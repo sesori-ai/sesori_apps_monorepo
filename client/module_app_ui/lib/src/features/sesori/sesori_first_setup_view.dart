@@ -480,7 +480,11 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
     };
     if (blocked != null) return PregoPopupAlertPresenter.of(context).show(title: blocked);
     unawaited(
-      management.startAuthentication(pluginId: widget.pluginId, target: const PluginAuthenticationTarget.computer()),
+      management.startAuthentication(
+        computer: management.computer,
+        pluginId: widget.pluginId,
+        target: const PluginAuthenticationTarget.computer(),
+      ),
     );
   }
 

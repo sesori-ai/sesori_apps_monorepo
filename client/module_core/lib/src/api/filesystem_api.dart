@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "client/relay_http_client.dart";
 
 @lazySingleton
@@ -14,7 +15,7 @@ class FilesystemApi({required final RelayHttpApiClient _client}) {
   ///
   /// An image preview can be tens of megabytes of base64, so it decodes off the
   /// UI isolate, and the file's content stays out of error reports.
-  Future<ApiResponse<FilePreviewResponse>> readFilePreview({required String path}) {
+  Future<ApiResponse<FilePreviewResponse>> readFilePreview({required OnlyComputer computer, required String path}) {
     return _client.postDecodedInBackground(
       path: "/filesystem/file",
       // A bridge that predates PDF or video previews ignores the opt-in and
@@ -24,6 +25,7 @@ class FilesystemApi({required final RelayHttpApiClient _client}) {
       fromJson: FilePreviewResponse.fromJson,
       sensitiveResponse: true,
       timeout: _previewTimeout,
+      computer: computer,
     );
   }
 }

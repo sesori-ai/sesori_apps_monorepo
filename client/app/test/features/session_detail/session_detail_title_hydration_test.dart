@@ -28,7 +28,11 @@ class MockSessionRepository() extends Mock implements SessionRepository;
 
 class MockPermissionRepository() extends Mock implements PermissionRepository;
 
-class MockMcpService() extends Mock implements McpService;
+class MockMcpService() extends Mock implements McpService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 Widget _buildApp({
   required String? sessionTitle,

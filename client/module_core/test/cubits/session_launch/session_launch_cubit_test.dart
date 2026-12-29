@@ -18,6 +18,7 @@ void main() {
     launchId: launchId,
     projectId: "project-1",
     pluginId: "claude",
+    bridgeId: "bridge",
     startedAt: DateTime.utc(2026, 10, 7, 12, minute),
     projectName: "Sesori",
     submission: NewSessionSubmissionSnapshot.text(

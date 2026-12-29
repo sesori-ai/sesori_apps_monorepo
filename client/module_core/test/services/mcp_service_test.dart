@@ -6,6 +6,7 @@ import "package:sesori_dart_core/src/api/mcp_api.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/platform/url_launcher.dart";
 import "package:sesori_dart_core/src/repositories/mcp_repository.dart";
@@ -72,12 +73,18 @@ void main() {
     final original = await load();
     final observed = <McpActionClientState>[];
     final subscription = service.actions.listen(observed.add);
-    final operation = service.executeAction(action: setupAction);
+    final operation = service.executeAction(
+      action: setupAction,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     repository.actions.single.complete(setupResult);
     await Future<void>.value();
     expect(launcher.urls.single.toString(), "https://fixture.example/setup?private=secret");
     expect(service.currentAction, isA<McpActionPending>());
-    await service.executeAction(action: setupAction);
+    await service.executeAction(
+      action: setupAction,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(repository.actionRequests, hasLength(1));
     launcher.pending.single.complete(true);
     await operation;
@@ -96,7 +103,10 @@ void main() {
   for (final opened in [false, true]) {
     test("automatic inventory refresh preserves setup feedback until explicit refresh: $opened", () async {
       final original = await load();
-      final operation = service.executeAction(action: setupAction);
+      final operation = service.executeAction(
+        action: setupAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       repository.actions.single.complete(setupResult);
       await Future<void>.value();
       launcher.pending.single.complete(opened);
@@ -125,7 +135,10 @@ void main() {
     final logs = <String>[];
     final cause = ApiError.generic();
     await runZoned(() async {
-      final operation = service.executeAction(action: setupAction);
+      final operation = service.executeAction(
+        action: setupAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       repository.actions.single.complete(McpActionRequestFailed(cause: cause));
       await operation;
     }, zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logs.add(line)));
@@ -140,7 +153,10 @@ void main() {
   for (final throws in [false, true]) {
     test("failed setup launch reports failure and an explicit retry can open: $throws", () async {
       await load();
-      final operation = service.executeAction(action: setupAction);
+      final operation = service.executeAction(
+        action: setupAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       repository.actions.single.complete(setupResult);
       await Future<void>.value();
       if (throws) {
@@ -150,7 +166,10 @@ void main() {
       }
       await operation;
       expect(service.currentAction, isA<McpConnectorSetupFailed>());
-      final retry = service.executeAction(action: setupAction);
+      final retry = service.executeAction(
+        action: setupAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       repository.actions.last.complete(setupResult);
       await Future<void>.value();
       launcher.pending.last.complete(true);
@@ -163,7 +182,10 @@ void main() {
   for (final change in ["disconnect", "rebind", "dispose"]) {
     test("setup response after $change cannot open a browser", () async {
       await load();
-      final operation = service.executeAction(action: setupAction);
+      final operation = service.executeAction(
+        action: setupAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       switch (change) {
         case "disconnect":
           connection.statuses.add(const ConnectionDisconnected());
@@ -184,7 +206,10 @@ void main() {
 
   test("late browser completion cannot populate another view binding", () async {
     await load();
-    final operation = service.executeAction(action: setupAction);
+    final operation = service.executeAction(
+      action: setupAction,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     repository.actions.single.complete(setupResult);
     await Future<void>.value();
     service.bind(
@@ -202,7 +227,10 @@ void main() {
       (action, "https://fixture.example/setup"),
       for (final url in ["/setup", "http://fixture.example", "https://user:secret@fixture.example"]) (setupAction, url),
     ]) {
-      final operation = service.executeAction(action: requestedAction);
+      final operation = service.executeAction(
+        action: requestedAction,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       repository.actions.last.complete(McpActionReceived(result: McpExternalSetup(setupUrl: url)));
       await operation;
       expect((service.currentAction as McpActionReceivedState).result, isA<McpActionFailed>());
@@ -214,10 +242,16 @@ void main() {
     final original = await load();
     final read = service.refresh();
     final older = repository.pending.last;
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect((service.currentState as McpInventoryReady).inventory, same(original.inventory));
     expect(service.currentAction, isA<McpActionPending>());
-    await service.executeAction(action: action);
+    await service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(repository.actionRequests, hasLength(1));
     expect(repository.actionRequests.single.pluginId, _request.pluginId);
     repository.actions.single.complete(
@@ -242,7 +276,10 @@ void main() {
 
   test("a lost action response retains its cause and reads truth without resending the action", () async {
     await load();
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     final cause = ApiError.generic();
     repository.actions.single.complete(McpActionRequestFailed(cause: cause));
     await operation;
@@ -263,7 +300,10 @@ void main() {
     await load();
     final olderRead = service.refresh();
     final older = repository.pending.last;
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     connection.eventController.add(
       SseEvent(
         data: const SesoriMcpInventoryChanged(pluginId: "fixture", scope: McpHarnessScope()),
@@ -301,7 +341,10 @@ void main() {
     await load();
     final olderRead = service.refresh();
     final older = repository.pending.last;
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     final cause = ApiError.generic();
     repository.actions.single.complete(McpActionRequestFailed(cause: cause));
     await operation;
@@ -331,7 +374,10 @@ void main() {
 
   test("an unrecognized action inventory without a snapshot fences the earlier initial read", () async {
     service.bind(request: _request, mutationsAllowed: true);
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     repository.actions.single.complete(
       const McpActionReceived(result: McpActionCompleted(inventory: McpInventoryUnknown())),
     );
@@ -348,7 +394,10 @@ void main() {
 
   test("an unrecognized action inventory retains an existing readable snapshot", () async {
     final previous = await load();
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     repository.actions.single.complete(
       const McpActionReceived(result: McpActionCompleted(inventory: McpInventoryUnknown())),
     );
@@ -360,7 +409,10 @@ void main() {
 
   test("an old bridge's action response cannot replace the new bridge inventory", () async {
     await load();
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     connection.statuses.add(
       const ConnectionConnected(
         config: ServerConnectionConfig(
@@ -401,7 +453,10 @@ void main() {
       ),
     );
     await _pump();
-    await service.executeAction(action: action);
+    await service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(service.currentAction, isA<McpActionsReadOnly>());
     expect(repository.actions, isEmpty);
     service.bind(
@@ -419,14 +474,20 @@ void main() {
     await _pump();
     connection.statuses.add(const ConnectionLost(config: _config));
     await _pump();
-    await service.executeAction(action: action);
+    await service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(service.currentAction, isA<McpActionOffline>());
     expect(repository.actions, isEmpty);
   });
 
   test("native completion with a failed inventory read retains the readable snapshot", () async {
     final previous = await load();
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     const failure = McpInventoryUnavailable(
       scope: McpSessionScope(sessionId: "session-a"),
       reason: McpInventoryUnavailableReason.readFailed,
@@ -441,7 +502,10 @@ void main() {
 
   test("disposing the inventory view fences its pending action response", () async {
     await load();
-    final operation = service.executeAction(action: action);
+    final operation = service.executeAction(
+      action: action,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await service.dispose();
     repository.actions.single.complete(
       McpActionReceived(
@@ -812,7 +876,7 @@ class _Repository() extends McpRepository {
   final actionRequests = <McpEntryActionRequest>[];
   final actions = <Completer<McpActionResponse>>[];
   @override
-  Future<McpActionResponse> executeAction({required McpEntryActionRequest request}) {
+  Future<McpActionResponse> executeAction({required OnlyComputer computer, required McpEntryActionRequest request}) {
     actionRequests.add(request);
     final result = Completer<McpActionResponse>();
     actions.add(result);

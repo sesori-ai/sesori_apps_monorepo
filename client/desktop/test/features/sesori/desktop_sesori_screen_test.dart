@@ -2192,7 +2192,11 @@ class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
 class _MockSesoriFirstSetupCubit() extends MockCubit<SesoriFirstSetupState> implements SesoriFirstSetupCubit;
 
-class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit;
+class _MockPluginManagementCubit() extends MockCubit<PluginManagementState> implements PluginManagementCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
 

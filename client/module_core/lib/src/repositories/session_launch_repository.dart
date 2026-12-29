@@ -74,6 +74,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
     required String launchId,
     required String projectId,
     required String pluginId,
+    required String? bridgeId,
     required DateTime startedAt,
     required String? projectName,
     required NewSessionSubmissionSnapshot submission,
@@ -83,6 +84,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
         launchId: launchId,
         projectId: projectId,
         pluginId: pluginId,
+        bridgeId: bridgeId,
         startedAt: startedAt,
         followUpIds: const {},
         followUps: const [],
@@ -116,7 +118,9 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
   /// exist yet, while its
   /// follow-ups are held, when nothing is queued, or while the one ahead is
   /// still sending or failed.
-  ({String sessionId, String pluginId, QueuedSessionSubmission submission})? beginFollowUp({required String launchId}) {
+  ({String sessionId, String pluginId, String? bridgeId, QueuedSessionSubmission submission})? beginFollowUp({
+    required String launchId,
+  }) {
     final launch = _storage.read(launchId: launchId);
     if (launch == null) return null;
     final session = _sessionOf(launch: launch);
@@ -129,7 +133,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
         index: index,
         followUp: LaunchFollowUp.sending(submission: submission, since: since),
       );
-      return (sessionId: session.id, pluginId: launch.pluginId, submission: submission);
+      return (sessionId: session.id, pluginId: launch.pluginId, bridgeId: launch.bridgeId, submission: submission);
     }
     return null;
   }
@@ -267,6 +271,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
       case PendingSessionLaunch(
         :final projectId,
         :final pluginId,
+        :final bridgeId,
         :final startedAt,
         :final followUpIds,
         :final followUps,
@@ -277,6 +282,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
             launchId: launchId,
             projectId: projectId,
             pluginId: pluginId,
+            bridgeId: bridgeId,
             startedAt: startedAt,
             followUpIds: followUpIds,
             followUps: followUps,
@@ -288,6 +294,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
       case ReleasedPendingSessionLaunch(
         :final projectId,
         :final pluginId,
+        :final bridgeId,
         :final startedAt,
         :final followUpIds,
         :final followUps,
@@ -297,6 +304,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
             launchId: launchId,
             projectId: projectId,
             pluginId: pluginId,
+            bridgeId: bridgeId,
             startedAt: startedAt,
             followUpIds: followUpIds,
             followUps: followUps,
@@ -374,6 +382,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
       case PendingSessionLaunch(
         :final projectId,
         :final pluginId,
+        :final bridgeId,
         :final startedAt,
         :final followUpIds,
         :final followUps,
@@ -385,6 +394,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
             launchId: launchId,
             projectId: projectId,
             pluginId: pluginId,
+            bridgeId: bridgeId,
             startedAt: startedAt,
             followUpIds: followUpIds,
             followUps: followUps,
@@ -405,6 +415,7 @@ class SessionLaunchRepository({required final SessionLaunchStorage _storage}) {
     launchId: launch.launchId,
     projectId: launch.projectId,
     pluginId: launch.pluginId,
+    bridgeId: launch.bridgeId,
     startedAt: launch.startedAt,
     followUpIds: launch.followUpIds,
     followUps: [

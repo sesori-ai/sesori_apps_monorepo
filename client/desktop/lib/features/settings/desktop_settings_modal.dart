@@ -706,8 +706,11 @@ class const _DesktopGeneralSettingsTab({
                 ),
                 child: McpServersSettingsView(
                   chrome: SettingsPageInWindowSubpage(title: context.loc.settingsMcpServersTitle, onBack: _back),
-                  createAddCubit: ({required profileId}) =>
-                      AddMcpServerCubit(repository: getIt<AddedMcpServersRepository>(), profileId: profileId),
+                  createAddCubit: ({required profileId}) => AddMcpServerCubit(
+                    computer: getIt<ConnectionService>().currentComputer,
+                    repository: getIt<AddedMcpServersRepository>(),
+                    profileId: profileId,
+                  ),
                 ),
               ),
             ),

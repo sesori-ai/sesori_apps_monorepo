@@ -12,7 +12,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit;
+class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42);
 
@@ -28,6 +32,8 @@ DesktopRestartOfferState _scheduled({required bool busy}) =>
     DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: busy);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockDesktopRestartOfferCubit cubit;
   late StreamController<DesktopRestartOfferState> states;
 
@@ -80,7 +86,12 @@ void main() {
 
   testWidgets("a ready update names its build and opens the confirm sheet", (tester) async {
     stubState(_ready(running: 2, busy: false));
-    when(() => cubit.restart(timing: DesktopRestartTiming.whenIdle)).thenAnswer(
+    when(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.whenIdle,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => DesktopRestartRequestOutcome.accepted,
     );
     await pumpRow(tester, offline: false);
@@ -100,13 +111,23 @@ void main() {
 
     await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
     await tester.pumpAndSettle();
-    verify(() => cubit.restart(timing: DesktopRestartTiming.whenIdle)).called(1);
+    verify(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.whenIdle,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
 
   testWidgets("a failed restart answers with an error toast", (tester) async {
     stubState(_ready(running: 2, busy: false));
-    when(() => cubit.restart(timing: DesktopRestartTiming.now)).thenAnswer(
+    when(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.now,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => DesktopRestartRequestOutcome.failed,
     );
     await pumpRow(tester, offline: false);
@@ -124,7 +145,12 @@ void main() {
 
   testWidgets("restarting while the sheet animates out leaves Settings open", (tester) async {
     stubState(_ready(running: 0, busy: false));
-    when(() => cubit.restart(timing: DesktopRestartTiming.now)).thenAnswer((_) async {
+    when(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.now,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {
       when(() => cubit.state).thenReturn(_restarting(stage: _stopping));
       states.add(_restarting(stage: _stopping));
       return DesktopRestartRequestOutcome.accepted;
@@ -148,7 +174,12 @@ void main() {
     await tester.tap(find.byKey(const Key("desktop_restart_now")));
     await tester.pumpAndSettle();
 
-    verify(() => cubit.restart(timing: DesktopRestartTiming.now)).called(1);
+    verify(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.now,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(navigator.canPop(), isTrue);
   });
 

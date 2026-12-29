@@ -2,10 +2,12 @@ import "dart:async";
 
 import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
+import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../capabilities/server_connection/server_connection_config.dart";
 import "../logging/logging.dart";
 import "../platform/url_launcher.dart";
@@ -112,6 +114,9 @@ class McpService({
   ValueStream<McpActionClientState> get actions => _actions.stream;
   McpActionClientState get currentAction => _actions.value;
 
+  /// The computer an action started now is for.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   void bind({required McpInventoryRequest request, required bool mutationsAllowed}) {
     if (_state.isClosed || request == _request) return;
     _generation++;
@@ -121,7 +126,7 @@ class McpService({
     unawaited(_readInventory(clearSetupFeedback: false));
   }
 
-  Future<void> executeAction({required McpEntryAction action}) async {
+  Future<void> executeAction({required OnlyComputer computer, required McpEntryAction action}) async {
     final request = _request;
     if (_actions.isClosed ||
         request == null ||
@@ -137,7 +142,7 @@ class McpService({
     final staleVersion = _staleVersion;
     final operation = McpEntryActionRequest(pluginId: request.pluginId, action: action);
     _actions.add(McpActionPending(request: operation));
-    final response = await _repository.executeAction(request: operation);
+    final response = await _repository.executeAction(request: operation, computer: computer);
     if (_actions.isClosed || generation != _generation) return;
     switch (response) {
       case McpActionRequestFailed(:final cause):
@@ -147,6 +152,10 @@ class McpService({
             cause,
           );
           _actions.add(McpConnectorSetupFailed(request: operation));
+          return;
+        }
+        if (cause case DartHttpClientError(innerError: OtherComputerConnectedException())) {
+          _actions.add(McpActionReceivedState(request: operation, result: const McpActionFailed()));
           return;
         }
         _actions.add(McpActionUncertain(request: operation, cause: cause));

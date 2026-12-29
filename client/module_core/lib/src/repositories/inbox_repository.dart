@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/inbox_todo_placement.dart";
 import "models/inbox_counts.dart";
 
@@ -132,29 +133,38 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   /// The user's answers to page [pageId] as of [revision], the page's
   /// revision when the user loaded it; some answers may be missing.
   Future<ApiResponse<PageSubmitResult>> submitPage({
+    required OnlyComputer computer,
     required String pageId,
     required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) => _api.submitPage(
     request: SubmitInboxPageRequest(pageId: pageId, revision: revision, answers: answers, note: note),
+    computer: computer,
   );
 
   /// The user rejects the whole page [pageId], with an optional [note] for
   /// Sesori, instead of answering it.
-  Future<ApiResponse<PageSubmitResult>> rejectPage({required String pageId, required String? note}) => _api.rejectPage(
+  Future<ApiResponse<PageSubmitResult>> rejectPage({
+    required OnlyComputer computer,
+    required String pageId,
+    required String? note,
+  }) => _api.rejectPage(
     request: RejectInboxPageRequest(pageId: pageId, note: note),
+    computer: computer,
   );
 
   /// Sends page [pageId], as of [revision], back to Sesori without ending it:
   /// to refine with a [note] and no [answers], or with some of its answers.
   Future<ApiResponse<PageSubmitResult>> returnPage({
+    required OnlyComputer computer,
     required String pageId,
     required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) => _api.returnPage(
     request: ReturnInboxPageRequest(pageId: pageId, revision: revision, answers: answers, note: note),
+    computer: computer,
   );
 
   Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>

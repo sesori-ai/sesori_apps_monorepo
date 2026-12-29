@@ -105,6 +105,7 @@ void main() {
     source = InboxQuestionPageSource(
       repository: repository,
       productAnalyticsService: analytics,
+      connectionService: MockConnectionService(),
       profileId: "main",
       pageId: "page",
     );
@@ -226,7 +227,11 @@ void main() {
   test("a reject sends the note and hands back the bridge's answer", () async {
     expect(source.takesRejectNote, isTrue);
     when(
-      () => repository.rejectPage(pageId: "page", note: "Not now"),
+      () => repository.rejectPage(
+        pageId: "page",
+        note: "Not now",
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
     expect(await source.reject(page: _page, note: "Not now"), const PageSubmitResult.accepted());
     expect(reported(), [
@@ -238,7 +243,11 @@ void main() {
     ]);
 
     when(
-      () => repository.rejectPage(pageId: "page", note: null),
+      () => repository.rejectPage(
+        pageId: "page",
+        note: null,
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.alreadySettled()));
     expect(await source.reject(page: _page, note: null), const PageSubmitResult.alreadySettled());
     expectNothingReported();
@@ -320,6 +329,7 @@ void main() {
         revision: 7,
         answers: any(named: "answers"),
         note: "Soon",
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
     final draft = PageDraft.empty.withChoice(questionId: "ship", optionId: "yes").withNote(note: "Soon");
@@ -331,6 +341,7 @@ void main() {
         revision: 7,
         answers: captureAny(named: "answers"),
         note: "Soon",
+        computer: any(named: "computer"),
       ),
     ).captured.single;
     expect(answers, [
@@ -373,6 +384,7 @@ void main() {
         revision: any(named: "revision"),
         answers: any(named: "answers"),
         note: any(named: "note"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.changed()));
 
@@ -384,6 +396,7 @@ void main() {
         revision: captureAny(named: "revision"),
         answers: any(named: "answers"),
         note: any(named: "note"),
+        computer: any(named: "computer"),
       ),
     ).captured;
     expect(revisions, [3, 4]);
@@ -397,6 +410,7 @@ void main() {
         revision: any(named: "revision"),
         answers: any(named: "answers"),
         note: any(named: "note"),
+        computer: any(named: "computer"),
       ),
     );
     expectNothingReported();

@@ -8,6 +8,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/filesystem_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/io/video_preview_file_storage.dart";
 import "../foundation/models/file_preview/file_preview_result.dart";
 
@@ -19,8 +20,8 @@ class FilePreviewRepository({
   required final FilesystemApi _api,
   required final VideoPreviewFileStorage _videoFiles,
 }) {
-  Future<FilePreviewResult> load({required String path}) async {
-    return switch (await _api.readFilePreview(path: path)) {
+  Future<FilePreviewResult> load({required OnlyComputer computer, required String path}) async {
+    return switch (await _api.readFilePreview(path: path, computer: computer)) {
       SuccessResponse(:final data) => await _resultFor(response: data),
       // COMPATIBILITY 2026-10-27 (v1.10.2): a bridge without the
       // /filesystem/file route answers 404, while every outcome of a bridge

@@ -58,6 +58,7 @@ void main() {
   final pngBytes = Uint8List.fromList(const [1, 2, 3]);
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const MessageAttachment.unknown());
   });
 
@@ -72,8 +73,18 @@ void main() {
     when(
       () => images.loadWhole(sessionId: _sessionId, attachment: _pruned),
     ).thenAnswer((_) async => const MessageImageLoadRejected());
-    when(() => previews.load(path: _reportPath)).thenAnswer((_) async => FilePreviewPdfContent(bytes: Uint8List(0)));
-    when(() => previews.load(path: _notesPath)).thenAnswer(
+    when(
+      () => previews.load(
+        path: _reportPath,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => FilePreviewPdfContent(bytes: Uint8List(0)));
+    when(
+      () => previews.load(
+        path: _notesPath,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing),
     );
   });
@@ -88,6 +99,7 @@ void main() {
           _file(_stored),
         ],
       ),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(restored.draft, ComposerDraft.typed(text: "Compare these"));
@@ -117,6 +129,7 @@ void main() {
           _file(_stored),
         ],
       ),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(restored.draft.text, isEmpty);
@@ -135,6 +148,7 @@ void main() {
           _file(_pruned),
         ],
       ),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(restored.draft.text, "Again");
@@ -143,7 +157,12 @@ void main() {
   });
 
   test("keeps a saved file it could not check, since only the bridge knows whether it is gone", () async {
-    when(() => previews.load(path: _notesPath)).thenAnswer(
+    when(
+      () => previews.load(
+        path: _notesPath,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => FilePreviewFailed(innerError: StateError("offline"), stackTrace: StackTrace.empty),
     );
 
@@ -152,6 +171,7 @@ void main() {
       message: _message(
         parts: [_text(savedFileNote(name: "notes.txt", path: _notesPath))],
       ),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(
@@ -170,6 +190,7 @@ void main() {
     final restored = await service.restore(
       sessionId: _sessionId,
       message: _message(parts: [_text("hi"), _file(metadata), _file(const MessageAttachment.unknown())]),
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
 
     expect(restored.draft.text, "hi");

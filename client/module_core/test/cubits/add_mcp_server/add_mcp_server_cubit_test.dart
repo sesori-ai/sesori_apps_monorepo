@@ -23,6 +23,7 @@ void main() {
   late AddMcpServerCubit cubit;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(
       const AddAddedMcpServerRequest(attemptId: "", profileId: "", name: "", address: "", key: null),
     );
@@ -34,14 +35,23 @@ void main() {
     cubit = AddMcpServerCubit(
       repository: AddedMcpServersRepository(api: api),
       profileId: "main",
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     addTearDown(cubit.close);
-    when(() => api.cancelAdd(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => api.cancelAdd(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
   });
 
-  void answer(Future<ApiResponse<AddAddedMcpServerResult>> response) =>
-      when(() => api.add(request: any(named: "request"))).thenAnswer((_) => response);
+  void answer(Future<ApiResponse<AddAddedMcpServerResult>> response) => when(
+    () => api.add(
+      request: any(named: "request"),
+      computer: any(named: "computer"),
+    ),
+  ).thenAnswer((_) => response);
 
   Future<void> add() => cubit.add(name: "Posts", address: "https://a.example/mcp", key: "sk-one");
 
@@ -49,7 +59,13 @@ void main() {
     answer(Future.value(ApiResponse.success(_added)));
     await add();
     final sent =
-        verify(() => api.add(request: captureAny(named: "request"))).captured.single as AddAddedMcpServerRequest;
+        verify(
+              () => api.add(
+                request: captureAny(named: "request"),
+                computer: any(named: "computer"),
+              ),
+            ).captured.single
+            as AddAddedMcpServerRequest;
     expect(sent.attemptId, isNotEmpty);
     expect((sent.profileId, sent.name, sent.address, sent.key), ("main", "Posts", "https://a.example/mcp", "sk-one"));
     expect("$sent ${cubit.state}", isNot(contains("sk-one")));
@@ -97,7 +113,12 @@ void main() {
     final attemptId = (cubit.state as AddMcpServerTrying).attemptId;
     cubit.cancel();
     expect(cubit.state, isA<AddMcpServerEditing>().having((state) => state.failure, "failure", isNull));
-    verify(() => api.cancelAdd(request: CancelAddedMcpServerAddRequest(attemptId: attemptId))).called(1);
+    verify(
+      () => api.cancelAdd(
+        request: CancelAddedMcpServerAddRequest(attemptId: attemptId),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
 
     late.complete(ApiResponse.success(_added));
     await adding;
@@ -109,10 +130,20 @@ void main() {
     answer(late.future);
     final adding = add();
     await cubit.close();
-    verify(() => api.cancelAdd(request: any(named: "request"))).called(1);
+    verify(
+      () => api.cancelAdd(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     late.complete(ApiResponse.success(_added));
     await adding;
     await cubit.close();
-    verifyNever(() => api.cancelAdd(request: any(named: "request")));
+    verifyNever(
+      () => api.cancelAdd(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    );
   });
 }

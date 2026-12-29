@@ -1,7 +1,25 @@
 part of "harness_settings_flow_view.dart";
 
+/// Sends what the user confirmed, and says so when it could not start: the
+/// page behind may meanwhile show another computer, or none.
+Future<void> _sendConfirmed({
+  required PregoPopupAlertPresenter alerts,
+  required AppLocalizations loc,
+  required Future<bool> Function() send,
+}) async {
+  if (await send()) return;
+  alerts.show(
+    title: loc.harnessManagementActionFailedTitle,
+    content: PregoPopupAlertContent(message: loc.harnessManagementRequestFailed),
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  );
+}
+
 Future<void> _editDefaultTimeout({required BuildContext context, required PluginManagementReady state}) async {
   final cubit = context.read<PluginManagementCubit>();
+  final computer = cubit.computer;
+  final alerts = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
   final result = await _showTimeoutSheet(
     context: context,
     title: context.loc.harnessManagementDefaultTimeoutDialogTitle,
@@ -15,12 +33,19 @@ Future<void> _editDefaultTimeout({required BuildContext context, required Plugin
     case _UseDefaultTimeoutResult():
       throw StateError("The global timeout cannot inherit another timeout");
     case _ApplyTimeoutResult(:final input):
-      await cubit.applyIdleTimeoutToAll(input: input);
+      await _sendConfirmed(
+        alerts: alerts,
+        loc: loc,
+        send: () => cubit.applyIdleTimeoutToAll(computer: computer, input: input),
+      );
   }
 }
 
 Future<void> _editHarnessTimeout({required BuildContext context, required PluginManagementMetadata plugin}) async {
   final cubit = context.read<PluginManagementCubit>();
+  final computer = cubit.computer;
+  final alerts = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
   final initialChoice = switch ((plugin.hasIdleTimeoutOverride, plugin.idleTimeoutMins)) {
     (false, _) => _TimeoutChoice.useDefault,
     (true, <= 0) => _TimeoutChoice.noTimeout,
@@ -37,9 +62,17 @@ Future<void> _editHarnessTimeout({required BuildContext context, required Plugin
     case null:
       return;
     case _UseDefaultTimeoutResult():
-      await cubit.clearIdleTimeoutOverride(pluginId: plugin.setup.id);
+      await _sendConfirmed(
+        alerts: alerts,
+        loc: loc,
+        send: () => cubit.clearIdleTimeoutOverride(computer: computer, pluginId: plugin.setup.id),
+      );
     case _ApplyTimeoutResult(:final input):
-      await cubit.setIdleTimeoutOverride(pluginId: plugin.setup.id, input: input);
+      await _sendConfirmed(
+        alerts: alerts,
+        loc: loc,
+        send: () => cubit.setIdleTimeoutOverride(computer: computer, pluginId: plugin.setup.id, input: input),
+      );
   }
 }
 
@@ -236,6 +269,8 @@ Future<void> _showForceConfirmation({
       !identical(current.harnessActions[confirmation.pluginId], confirmation)) {
     return;
   }
+  final alerts = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
   final confirmed = await showPregoModal<bool>(
     context: _flowPresentationContext(context: context),
     title: confirmation.action == PluginManagementForceAction.disable
@@ -280,7 +315,11 @@ Future<void> _showForceConfirmation({
     ),
   );
   if (confirmed ?? false) {
-    await cubit.confirmForce(confirmation: confirmation);
+    await _sendConfirmed(
+      alerts: alerts,
+      loc: loc,
+      send: () => cubit.confirmForce(confirmation: confirmation),
+    );
   } else {
     cubit.dismissForceConfirmation(confirmation: confirmation);
   }
@@ -861,6 +900,8 @@ Future<void> _addAccount({
   required String pluginId,
   required HarnessAccountDefaultName? defaultName,
 }) async {
+  final computer = cubit.computer;
+  final alerts = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
@@ -879,9 +920,14 @@ Future<void> _addAccount({
   );
   if (label == null) return;
   final trimmed = label.trim();
-  await cubit.startAuthentication(
-    pluginId: pluginId,
-    target: PluginAuthenticationTarget.newAccount(label: trimmed.isEmpty ? null : trimmed),
+  await _sendConfirmed(
+    alerts: alerts,
+    loc: loc,
+    send: () => cubit.startAuthentication(
+      computer: computer,
+      pluginId: pluginId,
+      target: PluginAuthenticationTarget.newAccount(label: trimmed.isEmpty ? null : trimmed),
+    ),
   );
 }
 
@@ -918,6 +964,8 @@ Future<void> _renameAccount({
   required String pluginId,
   required HarnessAccountSummary account,
 }) async {
+  final computer = cubit.computer;
+  final alerts = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
@@ -931,9 +979,14 @@ Future<void> _renameAccount({
   );
   final trimmed = label?.trim();
   if (trimmed == null || trimmed.isEmpty || trimmed == account.label) return;
-  final renamed = await cubit.renameAccount(pluginId: pluginId, accountId: account.id, label: trimmed);
-  if (renamed || !context.mounted) return;
-  PregoPopupAlertPresenter.of(context).show(
+  final renamed = await cubit.renameAccount(
+    computer: computer,
+    pluginId: pluginId,
+    accountId: account.id,
+    label: trimmed,
+  );
+  if (renamed) return;
+  alerts.show(
     title: loc.harnessAccountsRenameFailed,
     variant: PregoPopupAlertsNotificationsVariant.error,
   );
@@ -1000,6 +1053,9 @@ Future<void> _confirmRemoveAccount({
   required String pluginId,
   required HarnessAccountSummary account,
 }) async {
+  final computer = cubit.computer;
+  final alerts = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
   final confirmed = await showPregoModal<bool>(
     context: _flowPresentationContext(context: context),
     title: context.loc.harnessAccountsRemoveTitle(account.label),
@@ -1007,7 +1063,12 @@ Future<void> _confirmRemoveAccount({
       sessionCount: cubit.countAccountSessions(pluginId: pluginId, accountId: account.id),
     ),
   );
-  if (confirmed ?? false) await cubit.removeAccount(pluginId: pluginId, accountId: account.id);
+  if (!(confirmed ?? false)) return;
+  await _sendConfirmed(
+    alerts: alerts,
+    loc: loc,
+    send: () => cubit.removeAccount(computer: computer, pluginId: pluginId, accountId: account.id),
+  );
 }
 
 /// How many sessions removing the account moves to the computer's login,

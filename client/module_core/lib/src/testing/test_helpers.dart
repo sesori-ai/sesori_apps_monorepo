@@ -19,6 +19,8 @@ import "../capabilities/relay/relay_device_signer.dart";
 import "../capabilities/relay/room_key_record_storage.dart";
 import "../capabilities/relay/target_bridge_storage.dart";
 import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../capabilities/server_connection/server_connection_config.dart";
 import "../capabilities/voice/voice_api.dart";
 import "../cubits/bridge_kind/bridge_kind_cubit.dart";
@@ -97,7 +99,11 @@ class FakeLifecycleSource() implements LifecycleSource {
   Future<void> dispose() => close();
 }
 
-class MockPluginManagementService() extends Mock implements PluginManagementService;
+class MockPluginManagementService() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 /// Legacy management support keeps unrelated session tests focused on their
 /// existing behavior. Availability tests supply an explicit management stream.
@@ -414,6 +420,10 @@ class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService 
 }
 
 class MockConnectionService() extends Mock implements ConnectionService {
+  this {
+    when(() => currentStatus).thenReturn(const ConnectionStatus.disconnected());
+  }
+
   final StreamController<void> _dataMayBeStale = StreamController<void>.broadcast();
   final StreamController<BridgePresenceMessage> _bridgePresence = StreamController<BridgePresenceMessage>.broadcast();
 
@@ -571,6 +581,7 @@ void delegateSessionRepository({
   delegateSessionOptionsRepository(repository: repository, source: optionsSource);
   when(
     () => repository.sendMessage(
+      computer: any(named: "computer"),
       promptId: any(named: "promptId"),
       attachments: any(named: "attachments"),
       sessionId: any(named: "sessionId"),
@@ -584,6 +595,7 @@ void delegateSessionRepository({
     ),
   ).thenAnswer(
     (invocation) => source.sendMessage(
+      computer: _namedArgument<OnlyComputer>(invocation: invocation, name: #computer),
       promptId: "prompt-1",
       attachments: _namedArgument<List<ComposerAttachment>>(invocation: invocation, name: #attachments),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
@@ -654,6 +666,7 @@ void stubSessionRepositoryGetSession({
 }
 
 void registerCoreFallbackValues() {
+  registerFallbackValue(const OnlyComputer(bridgeId: null));
   registerFallbackValue(const ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: null));
   registerFallbackValue(FakeUri());
   registerFallbackValue(StackTrace.empty);
@@ -762,7 +775,11 @@ BridgeKindCubit testBridgeKindCubit({required BridgeKind? kind}) {
   return BridgeKindCubit(connectionService: connectionService);
 }
 
-class MockDesktopRestartOfferCubit() extends Mock implements DesktopRestartOfferCubit;
+class MockDesktopRestartOfferCubit() extends Mock implements DesktopRestartOfferCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 /// A [DesktopRestartOfferCubit] that stays at [state].
 DesktopRestartOfferCubit testDesktopRestartOfferCubit({required DesktopRestartOfferState state}) {
@@ -774,7 +791,11 @@ DesktopRestartOfferCubit testDesktopRestartOfferCubit({required DesktopRestartOf
   return cubit;
 }
 
-class MockHostUpdateCubit() extends Mock implements HostUpdateCubit;
+class MockHostUpdateCubit() extends Mock implements HostUpdateCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 /// A [HostUpdateCubit] that stays at [state].
 HostUpdateCubit testHostUpdateCubit({required HostUpdateState state}) {

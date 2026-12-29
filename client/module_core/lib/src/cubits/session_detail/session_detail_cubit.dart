@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../errors/api_error_remote_failure_x.dart";
 import "../../foundation/identity/prompt_id.dart";
 import "../../foundation/models/composer/composer_attachment.dart";
@@ -1061,6 +1062,7 @@ class SessionDetailCubit(
           case null:
             return _SessionRefreshResult.closed;
           case SessionDetailLoadResultLoaded(:final snapshot):
+            _rememberComputer();
             _waitingForConnection = false;
             // Nothing stored and the bridge says the harness still owes it: an
             // empty chat would claim this session has no history, when the
@@ -1640,6 +1642,7 @@ class SessionDetailCubit(
 
       switch (result) {
         case SessionDetailLoadResultLoaded(:final snapshot):
+          _rememberComputer();
           _waitingForConnection = false;
           final derived = _deriveSnapshot(snapshot);
           final refreshedChildSessions = derived.children;
@@ -3408,6 +3411,14 @@ class SessionDetailCubit(
     return failed;
   }
 
+  /// The computer this chat is on, known once it loaded from there.
+  OnlyComputer? _loadedOn;
+
+  void _rememberComputer() {
+    final connected = _connectionService.currentComputer;
+    if (connected.bridgeId != null) _loadedOn ??= connected;
+  }
+
   Future<void> _drainQueuedMessages() {
     if (_promptQueue.isSending || _earlierSendRunning) return Future.value();
     final send = _sendPendingHead();
@@ -3421,6 +3432,10 @@ class SessionDetailCubit(
     final current = state;
     if (current is! SessionDetailLoaded) return;
     if (!_isConnected) return;
+    // What waits here is for the chat's own computer, and waits until it is back.
+    final connected = _connectionService.currentComputer;
+    final computer = _loadedOn ?? connected;
+    if (computer.bridgeId != connected.bridgeId) return;
     if (_canConfirmRestored && _promptQueue.holdUnconfirmedHead()) return _emitQueueUpdate(current);
     if (_refuseWhenInteractionBlocked(action: "drain the prompt queue")) return;
     if (_refuseWhenArchived(action: "drain the prompt queue")) return;
@@ -3469,6 +3484,7 @@ class SessionDetailCubit(
     }
     try {
       final result = await _sessionRepository.sendMessage(
+        computer: computer,
         sessionId: _sessionId,
         promptId: submission.promptId,
         text: submission.outgoingText,
@@ -3977,7 +3993,11 @@ class SessionDetailCubit(
     // composer held.
     _override = edit;
     emit(current.copyWith(composerMode: _composerMode, stagedCommand: null));
-    final restored = await _composerRestore.restore(sessionId: _sessionId, message: message);
+    final restored = await _composerRestore.restore(
+      sessionId: _sessionId,
+      message: message,
+      computer: _connectionService.currentComputer,
+    );
     // Cancelled meanwhile. A return meanwhile changed only what it holds.
     final latest = _edit;
     if (isClosed || latest == null || latest.promptId != edit.promptId) return;

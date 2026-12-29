@@ -6,6 +6,8 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
+import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../repositories/secrets_repository.dart";
 import "../../services/project_inventory_service.dart" show failedLoadRetryDelays;
 import "secrets_state.dart";
@@ -25,11 +27,25 @@ class SecretsCubit({
         Rx.merge<void>([
           _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
           // Changes made while the app was away are not replayed.
-          _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
+          _connectionService.status.skip(1).doOnData(_onStatus).where((status) => status is ConnectionConnected),
         ]).listen((_) {
           _retries = 0;
           unawaited(_latestRead = _read(inBackground: true));
         });
+  }
+
+  final TargetBridgeChangeTracker _targetChange = TargetBridgeChangeTracker(
+    initialStatus: _connectionService.currentStatus,
+  );
+
+  /// The secrets of the computer before are not this one's: they leave the
+  /// screen, and a read of them still on its way no longer lands.
+  void _onStatus(ConnectionStatus status) {
+    if (!_targetChange.changed(status: status)) return;
+    _retry?.cancel();
+    _reads++;
+    _latestRead = Future.value();
+    emit(const SecretsLoading());
   }
 
   @override
@@ -88,11 +104,14 @@ class SecretsCubit({
     });
   }
 
+  /// The computer an action started now is for, taken before asking to confirm.
+  OnlyComputer get computer => _connectionService.currentComputer;
+
   /// Deletes the secret on the bridge. False when it could not be reached.
-  Future<bool> remove({required String secretId}) => _change(
+  Future<bool> remove({required OnlyComputer computer, required String secretId}) => _change(
     secretId: secretId,
     change: SecretChange.removal,
-    send: () => _repository.remove(secretId: secretId),
+    send: () => _repository.remove(secretId: secretId, computer: computer),
     apply: ({required ready}) => [
       for (final secret in ready.secrets)
         if (secret.id != secretId) secret,
@@ -102,11 +121,12 @@ class SecretsCubit({
   /// Names the secret and sets its note: null keeps what it has, an empty
   /// note takes it away. Returns once the list shows what was saved.
   Future<SecretUpdateResult> update({
+    required OnlyComputer computer,
     required String secretId,
     required String? title,
     required String? note,
   }) async {
-    final result = await _repository.update(secretId: secretId, title: title, note: note);
+    final result = await _repository.update(secretId: secretId, title: title, note: note, computer: computer);
     if (result == SecretUpdateResult.saved && !isClosed) {
       _retries = 0;
       await (_latestRead = _read(inBackground: true));
@@ -118,10 +138,14 @@ class SecretsCubit({
   /// list shows the new permission once the bridge took it, or after a failed
   /// try whatever the bridge then holds. False when the change wasn't
   /// confirmed.
-  Future<bool> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) => _change(
+  Future<bool> setAlwaysAllowed({
+    required OnlyComputer computer,
+    required String secretId,
+    required bool alwaysAllowed,
+  }) => _change(
     secretId: secretId,
     change: SecretChange.permission,
-    send: () => _repository.setAlwaysAllowed(secretId: secretId, alwaysAllowed: alwaysAllowed),
+    send: () => _repository.setAlwaysAllowed(secretId: secretId, alwaysAllowed: alwaysAllowed, computer: computer),
     apply: ({required ready}) => [
       for (final secret in ready.secrets)
         secret.id == secretId ? secret.copyWith(alwaysAllowed: alwaysAllowed) : secret,

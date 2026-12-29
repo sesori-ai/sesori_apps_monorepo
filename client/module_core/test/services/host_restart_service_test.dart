@@ -37,7 +37,8 @@ void main() {
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected("bridge"));
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
-    when(() => repository.requestRestart()).thenAnswer((_) async => HostRestartResult.accepted);
+    when(() => repository.requestRestart(computer: any(named: "computer")))
+        .thenAnswer((_) async => HostRestartResult.accepted);
     addTearDown(statuses.close);
   });
 
@@ -62,7 +63,10 @@ void main() {
     fakeAsync((async) {
       final (service, tracker) = create();
       runsVersion("2.0.1");
-      service.request(version: "2.0.1");
+      service.request(
+        version: "2.0.1",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       async.flushMicrotasks();
       expect(service.restart.value, _running(HostRestartStage.stopping));
       expect(tracker.restart.value?.app, RestartingApp.bridge);
@@ -83,7 +87,10 @@ void main() {
   test("a bridge back on its old version ends the restart without claiming it", () async {
     final (service, _) = create();
     runsVersion("1.0.0");
-    await service.request(version: "2.0.1");
+    await service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     statuses.add(_offline("bridge"));
     await pumpEventQueue();
 
@@ -97,7 +104,10 @@ void main() {
     final (service, _) = create();
     final first = Completer<HostRunningVersionResult>();
     when(() => repository.loadRunningVersion()).thenAnswer((_) => first.future);
-    await service.request(version: "2.0.1");
+    await service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     statuses.add(_offline("bridge"));
     await pumpEventQueue();
     statuses.add(_connected("bridge"));
@@ -122,7 +132,10 @@ void main() {
     when(() => repository.loadRunningVersion()).thenAnswer(
       (_) async => HostRunningVersionFailure(error: ApiError.nonSuccessCode(errorCode: 500, rawErrorString: "fixture")),
     );
-    await service.request(version: "2.0.1");
+    await service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     statuses.add(_offline("bridge"));
     await pumpEventQueue();
 
@@ -135,7 +148,10 @@ void main() {
   test("a restart the bridge never starts is abandoned, banner included", () {
     fakeAsync((async) {
       final (service, tracker) = create();
-      service.request(version: "2.0.1");
+      service.request(
+        version: "2.0.1",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       async.flushMicrotasks();
 
       async.elapse(HostRestartService.stoppingTimeout);
@@ -148,8 +164,11 @@ void main() {
   test("a restart accepted after a switch to another computer starts nothing", () async {
     final (service, _) = create();
     final answer = Completer<HostRestartResult>();
-    when(() => repository.requestRestart()).thenAnswer((_) => answer.future);
-    final request = service.request(version: "2.0.1");
+    when(() => repository.requestRestart(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
+    final request = service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     statuses.add(_connected("other"));
     await pumpEventQueue();
@@ -161,7 +180,10 @@ void main() {
 
   test("a switch to another computer ends a running restart", () async {
     final (service, _) = create();
-    await service.request(version: "2.0.1");
+    await service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     statuses.add(_offline("other"));
     await pumpEventQueue();
@@ -181,7 +203,10 @@ void main() {
         final (service, _) = create();
         final first = Completer<HostRunningVersionResult>();
         when(() => repository.loadRunningVersion()).thenAnswer((_) => first.future);
-        await service.request(version: "2.0.1");
+        await service.request(
+          version: "2.0.1",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         statuses.add(_offline("bridge"));
         await pumpEventQueue();
         statuses.add(_connected("bridge"));
@@ -205,8 +230,11 @@ void main() {
   test("an acceptance that arrives after a disconnect changes nothing", () async {
     final (service, tracker) = create();
     final answer = Completer<HostRestartResult>();
-    when(() => repository.requestRestart()).thenAnswer((_) => answer.future);
-    final request = service.request(version: "2.0.1");
+    when(() => repository.requestRestart(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
+    final request = service.request(
+      version: "2.0.1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     statuses.add(const ConnectionStatus.disconnected());
     await pumpEventQueue();

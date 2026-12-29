@@ -96,6 +96,7 @@ void main() {
       revision: any(named: "revision"),
       answers: any(named: "answers"),
       note: any(named: "note"),
+      computer: any(named: "computer"),
     ),
   ).thenAnswer((_) async => result);
 
@@ -105,6 +106,7 @@ void main() {
       revision: any(named: "revision"),
       answers: any(named: "answers"),
       note: any(named: "note"),
+      computer: any(named: "computer"),
     ),
   );
 
@@ -131,6 +133,7 @@ void main() {
     source = InboxQuestionPageSource(
       repository: repository,
       productAnalyticsService: stubbedProductAnalyticsService(),
+      connectionService: connection,
       profileId: "main",
       pageId: "page",
     );
@@ -171,7 +174,13 @@ void main() {
       await sending;
 
       verify(
-        () => repository.returnPage(pageId: "page", revision: 3, answers: [], note: "Shorter, please"),
+        () => repository.returnPage(
+          pageId: "page",
+          revision: 3,
+          answers: [],
+          note: "Shorter, please",
+          computer: any(named: "computer"),
+        ),
       ).called(1);
       expect(cubit.state, isA<PageSettledHere>());
       expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
@@ -187,7 +196,13 @@ void main() {
       await cubit.sendAnswers();
 
       verify(
-        () => repository.returnPage(pageId: "page", revision: 0, answers: [_pickA], note: "More tomorrow"),
+        () => repository.returnPage(
+          pageId: "page",
+          revision: 0,
+          answers: [_pickA],
+          note: "More tomorrow",
+          computer: any(named: "computer"),
+        ),
       ).called(1);
       expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.sendAnswers));
       expect(drafts.get(requestId: "page"), isNull);
@@ -296,6 +311,7 @@ void main() {
             revision: any(named: "revision"),
             answers: any(named: "answers"),
             note: any(named: "note"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) => answer.future);
         final first = await opened()
@@ -374,6 +390,7 @@ void main() {
           revision: any(named: "revision"),
           answers: any(named: "answers"),
           note: any(named: "note"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => answer.future);
       final cubit = await opened()

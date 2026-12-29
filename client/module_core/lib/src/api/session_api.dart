@@ -5,6 +5,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
@@ -34,6 +35,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/agent",
       fromJson: Agents.fromJson,
       body: PluginProjectIdRequest(projectId: projectId, pluginId: pluginId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -42,6 +44,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/provider",
       fromJson: ProviderListResponse.fromJson,
       body: PluginProjectIdRequest(projectId: projectId, pluginId: pluginId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -50,6 +53,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/command",
       fromJson: CommandListResponse.fromJson,
       body: PluginProjectIdRequest(projectId: projectId, pluginId: pluginId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -76,6 +80,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         SessionOptionsRequestMode.forceRefresh => const {"refresh": "true"},
       },
       timeout: _optionsTimeout,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -87,6 +92,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   static const Duration _createTimeout = Duration(seconds: 180);
 
   Future<ApiResponse<Session>> createSessionWithMessage({
+    required OnlyComputer computer,
     required String projectId,
     required String pluginId,
     required String text,
@@ -117,6 +123,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
           accountId: null,
         ),
         timeout: _createTimeout,
+        computer: computer,
       );
     }
 
@@ -132,10 +139,12 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       command: command,
       commandSource: commandSource,
       dedicatedWorktree: dedicatedWorktree,
+      computer: computer,
     );
   }
 
   Future<ApiResponse<Session>> _createSessionWithAttachments({
+    required OnlyComputer computer,
     required String projectId,
     required String pluginId,
     required String text,
@@ -169,10 +178,12 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         value: _BoundedCreateSessionBody(request: request, attachments: attachments).toJson(),
       ),
       timeout: _createTimeout,
+      computer: computer,
     );
   }
 
   Future<ApiResponse<void>> sendMessage({
+    required OnlyComputer computer,
     required String sessionId,
     required String promptId,
     required String text,
@@ -198,6 +209,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         command: command,
         promptId: promptId,
       ),
+      computer: computer,
     );
   }
 
@@ -229,6 +241,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       ),
       // A first-message edit creates a new harness session.
       timeout: _createTimeout,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -239,6 +252,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/queued_prompts",
       fromJson: QueuedPromptResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -248,6 +262,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/prompt/cancel",
       fromJson: SuccessEmptyResponse.fromJson,
       body: CancelQueuedPromptRequest(sessionId: sessionId, promptId: promptId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -257,6 +272,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/prompt/retry",
       fromJson: SuccessEmptyResponse.fromJson,
       body: RetryQueuedPromptRequest(sessionId: sessionId, promptId: promptId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -298,6 +314,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/auto-continuation",
       fromJson: Session.fromJson,
       body: SetSessionAutoContinuationRequest(sessionId: sessionId, enabled: enabled),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -308,6 +325,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/wake-up/cancel",
       fromJson: Session.fromJson,
       body: CancelSessionWakeUpRequest(sessionId: sessionId, wakeUpId: wakeUpId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -321,6 +339,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/background-command/stop",
       fromJson: StopBackgroundCommandResponse.fromJson,
       body: StopBackgroundCommandRequest(sessionId: sessionId, commandId: commandId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -335,6 +354,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/pull-request-watch/stop",
       fromJson: Session.fromJson,
       body: StopPullRequestWatchRequest(sessionId: sessionId, repository: repository, number: number),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -356,6 +376,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         number: number,
         enabled: enabled,
       ),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -367,6 +388,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/approval-override",
       fromJson: Session.fromJson,
       body: SetSessionApprovalOverrideRequest(sessionId: sessionId, approvalOverride: approvalOverride),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -375,6 +397,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/stop-accepting-edits",
       fromJson: SuccessEmptyResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -383,6 +406,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/children",
       fromJson: SessionListResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -390,6 +414,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     return _client.get(
       "/session/status",
       fromJson: SessionStatusResponse.fromJson,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -398,6 +423,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/detail",
       fromJson: Session.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -415,6 +441,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         rendition: rendition,
       ),
       timeout: _attachmentRequestTimeout,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -445,6 +472,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         // bridge that predates the field ignores it and waits for the re-read.
         backgroundRefresh: true,
       ),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -458,6 +486,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/tool-output",
       fromJson: SessionToolOutputResponse.fromJson,
       body: SessionToolOutputRequest(sessionId: sessionId, messageId: messageId, partId: partId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -484,6 +513,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       ),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -493,6 +523,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/process/start",
       fromJson: StartSessionProcessResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -503,6 +534,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/prompts",
       fromJson: SessionPromptIndexResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -515,6 +547,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       body: SessionPromptSearchRequest(sessionId: sessionId, query: query),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -528,6 +561,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/abort",
       fromJson: SessionAbortResponse.fromJson,
       body: AbortSessionRequest(sessionId: sessionId, subAgents: subAgents, useAtomicStop: true),
+      computer: const ConnectedComputer(),
     );
     if (response case ErrorResponse(:final error) when error is NonSuccessCodeError) {
       final rawBody = error.rawErrorString;
@@ -560,6 +594,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/questions",
       fromJson: PendingQuestionResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -570,6 +605,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       fromJson: PendingExternalActionsResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
       timeout: const Duration(seconds: 30),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -580,6 +616,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/external-action/reply",
       fromJson: ExternalActionReplyResult.fromJson,
       body: request,
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -588,6 +625,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     fromJson: PendingFormsResponse.fromJson,
     body: SessionIdRequest(sessionId: sessionId),
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 
   Future<ApiResponse<FormReplyResult>> replyToForm({required ReplyToFormRequest request}) => _client.postWithTimeout(
@@ -595,6 +633,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     fromJson: FormReplyResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 
   Future<ApiResponse<FormReplyResult>> declineForm({required DeclineFormRequest request}) => _client.postWithTimeout(
@@ -602,6 +641,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     fromJson: FormReplyResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 
   Future<ApiResponse<PageLookupResponse>> lookupPage({required PageLookupRequest request}) => _client.postWithTimeout(
@@ -609,13 +649,18 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     fromJson: PageLookupResponse.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<PageSubmitResult>> submitPage({required SubmitPageRequest request}) => _client.postWithTimeout(
+  Future<ApiResponse<PageSubmitResult>> submitPage({
+    required OnlyComputer computer,
+    required SubmitPageRequest request,
+  }) => _client.postWithTimeout(
     "/page/submit",
     fromJson: PageSubmitResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: computer,
   );
 
   Future<ApiResponse<PendingPermissionResponse>> getPendingPermissions({required String sessionId}) {
@@ -623,6 +668,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/permissions",
       fromJson: PendingPermissionResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -635,6 +681,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/question/reply",
       fromJson: SuccessEmptyResponse.fromJson,
       body: ReplyToQuestionRequest(requestId: requestId, sessionId: sessionId, answers: answers),
+      computer: const ConnectedComputer(),
     );
   }
 
@@ -643,6 +690,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/question/reject",
       fromJson: SuccessEmptyResponse.fromJson,
       body: RejectQuestionRequest(requestId: requestId, sessionId: sessionId),
+      computer: const ConnectedComputer(),
     );
   }
 }

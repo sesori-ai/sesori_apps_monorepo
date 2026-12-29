@@ -5,6 +5,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/plugin_api.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_discovery_snapshot.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
 import "package:sesori_dart_core/src/repositories/plugin_repository.dart";
@@ -18,6 +19,7 @@ void main() {
   late PluginRepository repository;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
     registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0));
     registerFallbackValue(const PluginAuthenticationRedirectRequest(redirectUrl: "http://127.0.0.1"));
@@ -212,12 +214,14 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(_managementResponse));
 
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.enable(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(
@@ -228,11 +232,15 @@ void main() {
 
     test("maps an unknown plugin to notFound", () async {
       when(
-        () => api.updateIdleTimeout(request: any(named: "request")),
+        () => api.updateIdleTimeout(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)));
 
       final result = await repository.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 30),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultNotFound>());
@@ -243,6 +251,7 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
@@ -253,6 +262,7 @@ void main() {
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(
@@ -271,12 +281,14 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(error));
 
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(
@@ -290,12 +302,14 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.jsonParsing(jsonString: "garbage", innerError: null)));
 
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -303,11 +317,15 @@ void main() {
 
     test("maps an empty successful mutation body to uncertain", () async {
       when(
-        () => api.updateIdleTimeout(request: any(named: "request")),
+        () => api.updateIdleTimeout(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
 
       final result = await repository.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.clearOverride(pluginId: "codex"),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -315,7 +333,10 @@ void main() {
 
     test("maps a bridge-reported uncertain mutation to uncertain", () async {
       when(
-        () => api.updateIdleTimeout(request: any(named: "request")),
+        () => api.updateIdleTimeout(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
           ApiError.nonSuccessCode(errorCode: 503, rawErrorString: "plugin mutation outcome is uncertain"),
@@ -324,6 +345,7 @@ void main() {
 
       final result = await repository.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 30),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -334,6 +356,7 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
@@ -344,6 +367,7 @@ void main() {
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -354,6 +378,7 @@ void main() {
         () => api.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
@@ -364,6 +389,7 @@ void main() {
       final result = await repository.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -372,11 +398,15 @@ void main() {
     test("maps generic mutation errors to explicit failure", () async {
       final error = ApiError.generic();
       when(
-        () => api.updateIdleTimeout(request: any(named: "request")),
+        () => api.updateIdleTimeout(
+          request: any(named: "request"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(error));
 
       final result = await repository.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 30),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(
@@ -397,16 +427,22 @@ void main() {
         () => api.addAccount(
           pluginId: "codex",
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(challenge));
       when(
-        () => api.signInAccountAgain(pluginId: "codex", accountId: "work"),
+        () => api.signInAccountAgain(
+          pluginId: "codex",
+          accountId: "work",
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(challenge));
 
       expect(
         await repository.startAuthentication(
           pluginId: "codex",
           target: const PluginAuthenticationTarget.newAccount(label: "Side"),
+          computer: const OnlyComputer(bridgeId: "bridge"),
         ),
         isA<PluginAuthenticationStartChallenge>(),
       );
@@ -414,6 +450,7 @@ void main() {
         await repository.startAuthentication(
           pluginId: "codex",
           target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+          computer: const OnlyComputer(bridgeId: "bridge"),
         ),
         isA<PluginAuthenticationStartChallenge>(),
       );
@@ -423,12 +460,24 @@ void main() {
           () => api.addAccount(
             pluginId: "codex",
             request: captureAny(named: "request"),
+            computer: any(named: "computer"),
           ),
         ).captured.single,
         isA<AddHarnessAccountRequest>().having((request) => request.label, "label", "Side"),
       );
-      verify(() => api.signInAccountAgain(pluginId: "codex", accountId: "work")).called(1);
-      verifyNever(() => api.startAuthentication(pluginId: any(named: "pluginId")));
+      verify(
+        () => api.signInAccountAgain(
+          pluginId: "codex",
+          accountId: "work",
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
+      verifyNever(
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
+      );
     });
 
     test("reads the session count, and an older bridge's 404 as unknown", () async {
@@ -447,8 +496,18 @@ void main() {
 
     test("maps a removal's outcome", () async {
       Future<HarnessAccountRemoveResult> remove(ApiResponse<SuccessEmptyResponse> response) {
-        when(() => api.removeAccount(pluginId: "codex", accountId: "work")).thenAnswer((_) async => response);
-        return repository.removeAccount(pluginId: "codex", accountId: "work");
+        when(
+          () => api.removeAccount(
+            pluginId: "codex",
+            accountId: "work",
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) async => response);
+        return repository.removeAccount(
+          pluginId: "codex",
+          accountId: "work",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
       }
 
       expect(await remove(ApiResponse.success(const SuccessEmptyResponse())), isA<HarnessAccountRemoveResultRemoved>());
@@ -470,7 +529,10 @@ void main() {
   group("authentication", () {
     test("maps challenge, unsupported conflict, and response loss", () async {
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.success(
           const PluginAuthenticationChallengeResponse.browser(
@@ -482,6 +544,7 @@ void main() {
       final result = await repository.startAuthentication(
         pluginId: "codex",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       ) as PluginAuthenticationStartChallenge;
       expect(result.challenge, isA<PluginAuthenticationBrowserChallenge>());
 
@@ -491,14 +554,21 @@ void main() {
         current: _managementPlugin,
       );
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
           ApiError.nonSuccessCode(errorCode: 409, rawErrorString: jsonEncode(conflict.toJson())),
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+        await repository.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -507,14 +577,21 @@ void main() {
       );
 
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
           ApiError.dartHttpClient(const RelayResponseLostException(message: "socket closed")),
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+        await repository.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -525,14 +602,21 @@ void main() {
 
     test("maps pasted-code challenges and code submissions", () async {
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.success(
           const PluginAuthenticationChallengeResponse.pastedCode(authorizationUrl: "https://accounts.example/oauth"),
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await repository.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>().having(
           (result) => result.challenge,
           "challenge",
@@ -545,14 +629,21 @@ void main() {
       );
 
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.success(
           const PluginAuthenticationChallengeResponse.pastedCode(authorizationUrl: "http://accounts.example/oauth"),
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await repository.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -581,11 +672,16 @@ void main() {
         () => api.submitAuthenticationCode(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => responses.removeAt(0));
 
       expect(
-        await repository.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
+        await repository.submitAuthenticationCode(
+          pluginId: "claude",
+          code: "opaque#state",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationContinuationApplied>(),
       );
       final request =
@@ -593,16 +689,25 @@ void main() {
                 () => api.submitAuthenticationCode(
                   pluginId: "claude",
                   request: captureAny(named: "request"),
+                  computer: any(named: "computer"),
                 ),
               ).captured.single
               as PluginAuthenticationCodeRequest;
       expect(request.toJson(), {"code": "opaque#state"});
       expect(
-        await repository.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
+        await repository.submitAuthenticationCode(
+          pluginId: "claude",
+          code: "opaque#state",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationContinuationInvalidInput>(),
       );
       expect(
-        await repository.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
+        await repository.submitAuthenticationCode(
+          pluginId: "claude",
+          code: "opaque#state",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationContinuationRejected>().having(
           (result) => result.reason,
           "reason",
@@ -610,22 +715,41 @@ void main() {
         ),
       );
       expect(
-        await repository.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
+        await repository.submitAuthenticationCode(
+          pluginId: "claude",
+          code: "opaque#state",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationContinuationUncertain>(),
       );
     });
 
     test("maps cancellation success and uncertain response loss", () async {
       when(
-        () => api.cancelAuthentication(pluginId: any(named: "pluginId")),
+        () => api.cancelAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
-      expect(await repository.cancelAuthentication(pluginId: "codex"), isA<PluginAuthenticationCancelSuccess>());
+      expect(
+        await repository.cancelAuthentication(
+          pluginId: "codex",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
+        isA<PluginAuthenticationCancelSuccess>(),
+      );
 
       when(
-        () => api.cancelAuthentication(pluginId: any(named: "pluginId")),
+        () => api.cancelAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.emptyResponse()));
       expect(
-        await repository.cancelAuthentication(pluginId: "codex"),
+        await repository.cancelAuthentication(
+          pluginId: "codex",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationCancelFailed>().having(
           (result) => result.failure,
           "failure",
@@ -641,14 +765,20 @@ void main() {
         current: _managementPlugin,
       );
       when(
-        () => api.cancelAuthentication(pluginId: any(named: "pluginId")),
+        () => api.cancelAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
           ApiError.nonSuccessCode(errorCode: 409, rawErrorString: jsonEncode(conflict.toJson())),
         ),
       );
       expect(
-        await repository.cancelAuthentication(pluginId: "codex"),
+        await repository.cancelAuthentication(
+          pluginId: "codex",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationCancelFailed>().having(
           (result) => result.failure,
           "failure",
@@ -660,6 +790,7 @@ void main() {
         () => api.submitAuthenticationRedirect(
           pluginId: "codex",
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer(
         (_) async => ApiResponse.error(
@@ -667,7 +798,11 @@ void main() {
         ),
       );
       expect(
-        await repository.submitAuthenticationRedirect(pluginId: "codex", redirectUri: redirectUri),
+        await repository.submitAuthenticationRedirect(
+          pluginId: "codex",
+          redirectUri: redirectUri,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationContinuationRejected>().having(
           (result) => result.reason,
           "reason",
@@ -676,12 +811,19 @@ void main() {
       );
 
       when(
-        () => api.startAuthentication(pluginId: any(named: "pluginId")),
+        () => api.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          computer: any(named: "computer"),
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: "not-json")),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+        await repository.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",

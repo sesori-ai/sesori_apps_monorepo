@@ -57,6 +57,8 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockInboxApi api;
   late MockConnectionService connectionService;
   late StreamController<SseEvent> events;
@@ -132,9 +134,18 @@ void main() {
     );
     const request = ReturnInboxPageRequest(pageId: "p1", revision: 3, answers: [answer], note: "Rest later");
     when(
-      () => api.returnPage(request: request),
+      () => api.returnPage(
+        request: request,
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
-    final response = await repository.returnPage(pageId: "p1", revision: 3, answers: [answer], note: "Rest later");
+    final response = await repository.returnPage(
+      pageId: "p1",
+      revision: 3,
+      answers: [answer],
+      note: "Rest later",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(response, ApiResponse.success(const PageSubmitResult.accepted()));
   });
 

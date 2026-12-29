@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "client/relay_http_client.dart";
 
 /// Side chats carry prompt and answer text, so both routes keep their
@@ -17,6 +18,7 @@ class SideChatApi({required final RelayHttpApiClient _client}) {
     fromJson: SideChatListResponse.fromJson,
     body: SessionIdRequest(sessionId: sessionId),
     timeout: RelayHttpApiClient.defaultRequestTimeout,
+    computer: const ConnectedComputer(),
   );
 
   Future<ApiResponse<AskSideQuestionResponse>> askSideQuestion({required AskSideQuestionRequest request}) =>
@@ -25,6 +27,7 @@ class SideChatApi({required final RelayHttpApiClient _client}) {
         fromJson: AskSideQuestionResponse.fromJson,
         body: request,
         timeout: _askTimeout,
+        computer: const ConnectedComputer(),
       );
 
   /// The bridge answers once it has taken the merge on and summarizes on its
@@ -35,5 +38,6 @@ class SideChatApi({required final RelayHttpApiClient _client}) {
         fromJson: SuccessEmptyResponse.fromJson,
         body: request,
         timeout: RelayHttpApiClient.defaultRequestTimeout,
+        computer: const ConnectedComputer(),
       );
 }

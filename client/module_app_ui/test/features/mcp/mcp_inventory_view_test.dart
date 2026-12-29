@@ -12,7 +12,12 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _Cubit() extends Mock implements McpCubit;
-class _Actions() extends Mock implements McpActionCubit;
+
+class _Actions() extends Mock implements McpActionCubit {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 const _scope = McpSessionScope(sessionId: "fixture-session");
 const _offerTarget = McpConnectorOfferTarget(scope: _scope, offerKey: "fixture-offer");
@@ -54,6 +59,7 @@ McpInventoryReady _ready({required List<McpInventoryEntry> entries, required Mcp
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     final font = FontLoader(PregoTextTheme.fontFamily)
       ..addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-Regular.otf"));
     await font.load();
@@ -120,7 +126,12 @@ void main() {
   testWidgets("setup uses the exact offered target and honors pending/read-only/offline gates", (tester) async {
     states.add(_ready(entries: [_offer], refresh: const McpInventoryRefreshIdle()));
     const action = McpConnectorSetupEntryAction(offerTarget: _offerTarget);
-    when(() => actions.execute(action: action)).thenAnswer((_) async {});
+    when(
+      () => actions.execute(
+        action: action,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {});
     await tester.pumpWidget(app(scale: 1));
     await tester.pumpAndSettle();
     final button = find.widgetWithText(PregoButtonsSolid, "Open setup");
@@ -129,7 +140,12 @@ void main() {
     actionStates.add(const McpActionIdle());
     await tester.pumpAndSettle();
     await tester.tap(button);
-    verify(() => actions.execute(action: action)).called(1);
+    verify(
+      () => actions.execute(
+        action: action,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     const request = McpEntryActionRequest(pluginId: "fixture", action: action);
     for (final blocked in [
       const McpActionPending(request: request),

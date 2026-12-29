@@ -84,6 +84,7 @@ export "src/capabilities/relay/target_bridge_storage.dart";
 export "src/capabilities/server_connection/connection_service.dart";
 export "src/capabilities/server_connection/models/connection_status.dart";
 export "src/capabilities/server_connection/models/sse_event.dart";
+export "src/capabilities/server_connection/request_computer.dart";
 export "src/capabilities/server_connection/server_connection_config.dart";
 export "src/capabilities/voice/omnio_api.dart";
 export "src/capabilities/voice/omnio_primer.dart";

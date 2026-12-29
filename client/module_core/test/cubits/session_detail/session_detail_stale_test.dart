@@ -468,6 +468,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
       when(
@@ -506,6 +507,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -555,6 +557,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
 
@@ -586,6 +589,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });

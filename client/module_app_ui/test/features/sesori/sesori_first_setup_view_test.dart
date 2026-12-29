@@ -24,6 +24,8 @@ const _install = PluginLifecycleCommandRequest.install();
 const _enable = PluginLifecycleCommandRequest.enable();
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late FirstSetupDriver driver;
 
   setUp(() => driver = FirstSetupDriver());
@@ -69,7 +71,13 @@ void main() {
     await tap(tester, _key("sesori-first-run-pick-claude"));
     await tap(tester, _key("sesori-first-setup-pick"));
     expect(find.text("I'm installing Claude Code on Studio Mac."), findsOneWidget);
-    verify(() => driver.service.command(pluginId: claudeId, request: _install)).called(1);
+    verify(
+      () => driver.service.command(
+        pluginId: claudeId,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
 
     driver.installs.add(const {});
     driver.report(state: PluginSetupState.authenticationRequired);
@@ -110,7 +118,13 @@ void main() {
     await show(tester);
 
     expect(find.text("I'm installing Claude Code on Studio Mac."), findsOneWidget);
-    verify(() => driver.service.command(pluginId: claudeId, request: _install)).called(1);
+    verify(
+      () => driver.service.command(
+        pluginId: claudeId,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   testWidgets("the pasted code goes to the computer whole", (tester) async {
@@ -180,7 +194,11 @@ void main() {
     clearInteractions(driver.service);
     await tap(tester, _openPage);
     verify(
-      () => driver.service.startAuthentication(pluginId: claudeId, target: const PluginAuthenticationTarget.computer()),
+      () => driver.service.startAuthentication(
+        pluginId: claudeId,
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).called(1);
     expect(find.text("Waiting for your sign-in…"), findsOneWidget);
     expect(tester.widget<EditableText>(_codeField).controller.text, isEmpty);
@@ -202,7 +220,11 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await pumpSetup(tester);
     verify(
-      () => driver.service.startAuthentication(pluginId: claudeId, target: const PluginAuthenticationTarget.computer()),
+      () => driver.service.startAuthentication(
+        pluginId: claudeId,
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).called(1);
   });
 
@@ -336,7 +358,11 @@ void main() {
 
   testWidgets("a refused install says so without repeating the headline", (tester) async {
     when(
-      () => driver.service.command(pluginId: claudeId, request: _install),
+      () => driver.service.command(
+        pluginId: claudeId,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => PluginManagementMutationResult.failure(error: ApiError.generic()));
     await show(tester);
     driver.setup.open(pluginId: claudeId, installsByHand: true);
@@ -365,7 +391,13 @@ void main() {
     expect(find.text("Turned off"), findsOneWidget);
 
     await tap(tester, find.text("Turn on OpenCode"));
-    verify(() => driver.service.command(pluginId: "opencode", request: _enable)).called(1);
+    verify(
+      () => driver.service.command(
+        pluginId: "opencode",
+        request: _enable,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
     expect(find.text("That didn't help. It still can't start."), findsOneWidget);
 
     driver.report(state: PluginSetupState.ready);
@@ -385,7 +417,13 @@ void main() {
     expect(find.text("Run codex --version in a terminal.", findRichText: true), findsOneWidget);
 
     await tap(tester, _key("sesori-first-setup-start"));
-    verify(() => driver.service.command(pluginId: codexId, request: _enable)).called(1);
+    verify(
+      () => driver.service.command(
+        pluginId: codexId,
+        request: _enable,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
   });
 
   testWidgets("Set up on the OpenCode card lines up with the text above it", (tester) async {

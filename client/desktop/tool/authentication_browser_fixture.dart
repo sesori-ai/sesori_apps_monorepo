@@ -88,6 +88,7 @@ class _FixtureState() extends State<_Fixture> {
                   _service.blocked = false;
                   unawaited(
                     _cubit.startAuthentication(
+                      computer: _cubit.computer,
                       pluginId: "fixture",
                       target: const PluginAuthenticationTarget.computer(),
                     ),
@@ -103,6 +104,7 @@ class _FixtureState() extends State<_Fixture> {
                   _service.blocked = true;
                   unawaited(
                     _cubit.startAuthentication(
+                      computer: _cubit.computer,
                       pluginId: "fixture",
                       target: const PluginAuthenticationTarget.computer(),
                     ),
@@ -177,6 +179,7 @@ class _FixtureService() implements PluginManagementService {
   ValueStream<Map<String, PluginAuthenticationBrowserState>> get authenticationBrowserStates => _browserStates.stream;
   @override
   Future<PluginAuthenticationStartResult> startAuthentication({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) async {

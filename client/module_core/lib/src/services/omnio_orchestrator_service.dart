@@ -5,6 +5,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../capabilities/voice/omnio_primer.dart";
 import "../foundation/identity/prompt_id.dart";
 import "../logging/logging.dart";
@@ -38,6 +39,7 @@ class OmnioOrchestratorService({
     required OmnioConnectCancel cancel,
   }) async {
     if (cancel.isCancelled) return null;
+    final computer = _connectionService.currentComputer;
     final promptId = generatePromptId();
     // Listening before the send, so a quick turn's idle is not missed. An
     // idle ends this ask's turn once the turn has visibly started since the
@@ -87,6 +89,7 @@ class OmnioOrchestratorService({
     try {
       final sent = await cancel.race(
         future: _sessionRepository.sendMessage(
+          computer: computer,
           sessionId: sessionId,
           promptId: promptId,
           text: message,

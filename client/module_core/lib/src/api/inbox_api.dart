@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "client/relay_http_client.dart";
 
 /// The question pages and To-dos Sesori files for the user, per profile.
@@ -12,6 +13,7 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     "/inbox",
     fromJson: SesoriInbox.fromJson,
     queryParameters: {"profile": profileId, "settledLimit": "$settledLimit"},
+    computer: const ConnectedComputer(),
   );
 
   /// Up to [limit] settled pages older than the cursor [before], newest first.
@@ -23,6 +25,7 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     "/inbox/pages/settled",
     fromJson: SesoriInboxSettledPages.fromJson,
     queryParameters: {"profile": profileId, "before": before, "limit": "$limit"},
+    computer: const ConnectedComputer(),
   );
 
   /// Up to [limit] settled To-dos older than the cursor [before], newest first.
@@ -34,46 +37,69 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     "/inbox/todos/settled",
     fromJson: SesoriInboxSettledTodos.fromJson,
     queryParameters: {"profile": profileId, "before": before, "limit": "$limit"},
+    computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<SuccessEmptyResponse>> openPage({required OpenInboxPageRequest request}) =>
-      _client.post("/inbox/page/open", fromJson: SuccessEmptyResponse.fromJson, body: request);
+  Future<ApiResponse<SuccessEmptyResponse>> openPage({required OpenInboxPageRequest request}) => _client.post(
+    "/inbox/page/open",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: const ConnectedComputer(),
+  );
 
-  Future<ApiResponse<SuccessEmptyResponse>> setItemRead({required SetInboxItemReadRequest request}) =>
-      _client.post("/inbox/item/read", fromJson: SuccessEmptyResponse.fromJson, body: request);
+  Future<ApiResponse<SuccessEmptyResponse>> setItemRead({required SetInboxItemReadRequest request}) => _client.post(
+    "/inbox/item/read",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: const ConnectedComputer(),
+  );
 
-  Future<ApiResponse<SuccessEmptyResponse>> snoozeItem({required SnoozeInboxItemRequest request}) =>
-      _client.post("/inbox/item/snooze", fromJson: SuccessEmptyResponse.fromJson, body: request);
+  Future<ApiResponse<SuccessEmptyResponse>> snoozeItem({required SnoozeInboxItemRequest request}) => _client.post(
+    "/inbox/item/snooze",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: const ConnectedComputer(),
+  );
 
-  Future<ApiResponse<PageSubmitResult>> submitPage({required SubmitInboxPageRequest request}) =>
-      _client.postWithTimeout(
-        "/inbox/page/submit",
-        fromJson: PageSubmitResult.fromJson,
-        body: request,
-        timeout: const Duration(seconds: 30),
-      );
+  Future<ApiResponse<PageSubmitResult>> submitPage({
+    required OnlyComputer computer,
+    required SubmitInboxPageRequest request,
+  }) => _client.postWithTimeout(
+    "/inbox/page/submit",
+    fromJson: PageSubmitResult.fromJson,
+    body: request,
+    timeout: const Duration(seconds: 30),
+    computer: computer,
+  );
 
-  Future<ApiResponse<PageSubmitResult>> rejectPage({required RejectInboxPageRequest request}) =>
-      _client.postWithTimeout(
-        "/inbox/page/reject",
-        fromJson: PageSubmitResult.fromJson,
-        body: request,
-        timeout: const Duration(seconds: 30),
-      );
+  Future<ApiResponse<PageSubmitResult>> rejectPage({
+    required OnlyComputer computer,
+    required RejectInboxPageRequest request,
+  }) => _client.postWithTimeout(
+    "/inbox/page/reject",
+    fromJson: PageSubmitResult.fromJson,
+    body: request,
+    timeout: const Duration(seconds: 30),
+    computer: computer,
+  );
 
-  Future<ApiResponse<PageSubmitResult>> returnPage({required ReturnInboxPageRequest request}) =>
-      _client.postWithTimeout(
-        "/inbox/page/return",
-        fromJson: PageSubmitResult.fromJson,
-        body: request,
-        timeout: const Duration(seconds: 30),
-      );
+  Future<ApiResponse<PageSubmitResult>> returnPage({
+    required OnlyComputer computer,
+    required ReturnInboxPageRequest request,
+  }) => _client.postWithTimeout(
+    "/inbox/page/return",
+    fromJson: PageSubmitResult.fromJson,
+    body: request,
+    timeout: const Duration(seconds: 30),
+    computer: computer,
+  );
 
   Future<ApiResponse<TodoSettleResult>> settleTodo({required SettleTodoRequest request}) => _client.postWithTimeout(
     "/todo/settle",
     fromJson: TodoSettleResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 
   Future<ApiResponse<TodoSettleResult>> answerApproval({required AnswerApprovalRequest request}) =>
@@ -82,6 +108,7 @@ class InboxApi({required final RelayHttpApiClient _client}) {
         fromJson: TodoSettleResult.fromJson,
         body: request,
         timeout: const Duration(seconds: 30),
+        computer: const ConnectedComputer(),
       );
 
   Future<ApiResponse<TodoSettleResult>> askTodo({required AskTodoRequest request}) => _client.postWithTimeout(
@@ -89,5 +116,6 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     fromJson: TodoSettleResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
+    computer: const ConnectedComputer(),
   );
 }

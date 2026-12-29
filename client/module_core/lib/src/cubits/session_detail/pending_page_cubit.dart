@@ -283,7 +283,7 @@ class PendingPageCubit({
       _images[image.path] ??= _loadImage(path: image.path);
 
   Future<FilePreviewImageContent?> _loadImage({required String path}) async {
-    final preview = await _filePreviews.load(path: path);
+    final preview = await _filePreviews.load(path: path, computer: _source.computer);
     switch (preview) {
       case final FilePreviewImageContent image:
         return image;
@@ -517,7 +517,6 @@ class PendingPageCubit({
           reason: PageWithdrawn(reason: reason),
         );
       case QuestionPageLookupMissing():
-        _drafts.remove(requestId: _source.pageId);
         return const PageMissing();
       case QuestionPageLookupUnknown():
         return editing == null && readOnly == null ? const PageUnsupported() : null;

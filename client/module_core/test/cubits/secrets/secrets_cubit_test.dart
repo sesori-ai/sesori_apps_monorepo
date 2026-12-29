@@ -45,6 +45,7 @@ void main() {
   late StreamController<SseEvent> events;
 
   setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     registerFallbackValue(const RemoveSecretRequest(secretId: ""));
     registerFallbackValue(const SetSecretAlwaysAllowedRequest(secretId: "", alwaysAllowed: false));
   });
@@ -72,6 +73,26 @@ void main() {
     await pumpEventQueue();
     return cubit;
   }
+
+  test("another computer's secrets take the place of the ones shown, at once", () async {
+    ConnectionStatus on({required String bridgeId}) => ConnectionStatus.connected(
+      config: ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: bridgeId),
+      health: testHealthResponse(),
+    );
+    status.add(on(bridgeId: "a"));
+    when(() => connectionService.currentStatus).thenAnswer((_) => status.value);
+    final cubit = await create();
+    final answer = Completer<ApiResponse<SesoriSecretList>>();
+    when(() => api.list()).thenAnswer((_) => answer.future);
+
+    status.add(on(bridgeId: "b"));
+    await pumpEventQueue();
+    expect(cubit.state, isA<SecretsLoading>());
+
+    answer.complete(ApiResponse.success(const SesoriSecretList(secrets: [_login])));
+    await pumpEventQueue();
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
+  });
 
   test("lists the bridge's secrets", () async {
     final cubit = await create();
@@ -122,20 +143,34 @@ void main() {
   test("update shows the new name once the bridge took it, and says why it didn't", () async {
     const request = UpdateSecretRequest(secretId: "s1", title: "Sentry token: test shop", note: null);
     final renamed = _token.copyWith(title: "Sentry token: test shop");
-    Future<SecretUpdateResult> update(SecretsCubit cubit) =>
-        cubit.update(secretId: "s1", title: "Sentry token: test shop", note: null);
+    Future<SecretUpdateResult> update(SecretsCubit cubit) => cubit.update(
+      secretId: "s1",
+      title: "Sentry token: test shop",
+      note: null,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     final cubit = await create();
 
     for (final (error, result) in [
       (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: ""), SecretUpdateResult.refused),
       (ApiError.generic(), SecretUpdateResult.failed),
     ]) {
-      when(() => api.update(request: request)).thenAnswer((_) async => ApiResponse.error(error));
+      when(
+        () => api.update(
+          request: request,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(error));
       expect(await update(cubit), result);
       expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
     }
 
-    when(() => api.update(request: request)).thenAnswer((_) async {
+    when(
+      () => api.update(
+        request: request,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {
       when(
         () => api.list(),
       ).thenAnswer((_) async => ApiResponse.success(SesoriSecretList(secrets: [renamed, _login])));
@@ -155,11 +190,17 @@ void main() {
 
   test("remove drops the secret once the bridge deletes it", () async {
     when(
-      () => api.remove(request: const RemoveSecretRequest(secretId: "s1")),
+      () => api.remove(
+        request: const RemoveSecretRequest(secretId: "s1"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     final cubit = await create();
 
-    final removing = cubit.remove(secretId: "s1");
+    final removing = cubit.remove(
+      secretId: "s1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect((cubit.state as SecretsReady).pending, {"s1": SecretChange.removal});
     expect(await removing, isTrue);
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
@@ -169,11 +210,18 @@ void main() {
   test("switching the permission shows progress, then the new permission once the bridge took it", () async {
     final saved = Completer<ApiResponse<SuccessEmptyResponse>>();
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s1", alwaysAllowed: false)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s1", alwaysAllowed: false),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) => saved.future);
     final cubit = await create();
 
-    final switching = cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: false);
+    final switching = cubit.setAlwaysAllowed(
+      secretId: "s1",
+      alwaysAllowed: false,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(
       cubit.state,
       isA<SecretsReady>().having((s) => s.pending, "pending", {"s1": SecretChange.permission}).having(
@@ -196,11 +244,21 @@ void main() {
 
   test("a permission the bridge never got stays as it was", () async {
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = await create();
 
-    expect(await cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true), isFalse);
+    expect(
+      await cubit.setAlwaysAllowed(
+        secretId: "s2",
+        alwaysAllowed: true,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isFalse,
+    );
     expect(
       cubit.state,
       isA<SecretsReady>().having((s) => s.pending, "pending", isEmpty).having((s) => s.secrets, "secrets", [
@@ -211,17 +269,30 @@ void main() {
   });
 
   test("a change the bridge never got leaves the list as it was", () async {
-    when(() => api.remove(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => api.remove(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = await create();
 
-    expect(await cubit.remove(secretId: "s1"), isFalse);
+    expect(
+      await cubit.remove(
+        secretId: "s1",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isFalse,
+    );
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
   });
 
   test("a permission the bridge took but never confirmed shows as the bridge holds it", () async {
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async {
       // The bridge applied it, then the reply was lost.
       when(() => api.list()).thenAnswer(
@@ -231,7 +302,14 @@ void main() {
     });
     final cubit = await create();
 
-    expect(await cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true), isFalse);
+    expect(
+      await cubit.setAlwaysAllowed(
+        secretId: "s2",
+        alwaysAllowed: true,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isFalse,
+    );
     expect(
       cubit.state,
       isA<SecretsReady>().having((s) => s.pending, "pending", isEmpty).having((s) => s.secrets, "secrets", [
@@ -244,14 +322,21 @@ void main() {
   test("a row with an unconfirmed change stays locked until the reload lands", () async {
     final reload = Completer<ApiResponse<SesoriSecretList>>();
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async {
       when(() => api.list()).thenAnswer((_) => reload.future);
       return ApiResponse.error(ApiError.generic());
     });
     final cubit = await create();
 
-    final unconfirmed = cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true);
+    final unconfirmed = cubit.setAlwaysAllowed(
+      secretId: "s2",
+      alwaysAllowed: true,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await pumpEventQueue();
     expect(cubit.state, isA<SecretsReady>().having((s) => s.pending, "pending", {"s2": SecretChange.permission}));
 
@@ -268,14 +353,23 @@ void main() {
 
   test("a list read before a removal landed doesn't bring the row back", () async {
     when(
-      () => api.remove(request: const RemoveSecretRequest(secretId: "s1")),
+      () => api.remove(
+        request: const RemoveSecretRequest(secretId: "s1"),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     final cubit = await create();
     final staleList = Completer<ApiResponse<SesoriSecretList>>();
     when(() => api.list()).thenAnswer((_) => staleList.future);
 
     final refreshing = cubit.refresh();
-    expect(await cubit.remove(secretId: "s1"), isTrue);
+    expect(
+      await cubit.remove(
+        secretId: "s1",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isTrue,
+    );
     // The stale read runs again, and the bridge no longer lists the secret.
     when(() => api.list()).thenAnswer((_) async => ApiResponse.success(const SesoriSecretList(secrets: [_login])));
     staleList.complete(ApiResponse.success(const SesoriSecretList(secrets: [_token, _login])));
@@ -287,20 +381,37 @@ void main() {
   test("a reload after an unconfirmed change still lands when another row's change succeeds meanwhile", () async {
     final staleList = Completer<ApiResponse<SesoriSecretList>>();
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s2", alwaysAllowed: true),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async {
       // The bridge applied it, then the reply was lost; the reload is slow.
       when(() => api.list()).thenAnswer((_) => staleList.future);
       return ApiResponse.error(ApiError.generic());
     });
     when(
-      () => api.setAlwaysAllowed(request: const SetSecretAlwaysAllowedRequest(secretId: "s1", alwaysAllowed: false)),
+      () => api.setAlwaysAllowed(
+        request: const SetSecretAlwaysAllowedRequest(secretId: "s1", alwaysAllowed: false),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     final cubit = await create();
 
-    final unconfirmed = cubit.setAlwaysAllowed(secretId: "s2", alwaysAllowed: true);
+    final unconfirmed = cubit.setAlwaysAllowed(
+      secretId: "s2",
+      alwaysAllowed: true,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await pumpEventQueue();
-    expect(await cubit.setAlwaysAllowed(secretId: "s1", alwaysAllowed: false), isTrue);
+    expect(
+      await cubit.setAlwaysAllowed(
+        secretId: "s1",
+        alwaysAllowed: false,
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isTrue,
+    );
     when(() => api.list()).thenAnswer(
       (_) async => ApiResponse.success(
         SesoriSecretList(secrets: [_token.copyWith(alwaysAllowed: false), _login.copyWith(alwaysAllowed: true)]),
@@ -323,10 +434,18 @@ void main() {
 
   test("a refresh during a removal keeps the row locked until the removal answers", () async {
     final removed = Completer<ApiResponse<SuccessEmptyResponse>>();
-    when(() => api.remove(request: const RemoveSecretRequest(secretId: "s1"))).thenAnswer((_) => removed.future);
+    when(
+      () => api.remove(
+        request: const RemoveSecretRequest(secretId: "s1"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) => removed.future);
     final cubit = await create();
 
-    final removing = cubit.remove(secretId: "s1");
+    final removing = cubit.remove(
+      secretId: "s1",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await cubit.refresh();
     expect((cubit.state as SecretsReady).pending, {"s1": SecretChange.removal});
 

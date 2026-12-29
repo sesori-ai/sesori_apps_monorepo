@@ -4,6 +4,7 @@ import "dart:convert";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/prompt_send_failure.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_dart_core/src/repositories/models/pull_request_watch_auto_merge_result.dart";
@@ -179,6 +180,7 @@ void main() {
         fastMode: false,
         command: "review",
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse.success(null));
     when(
@@ -217,6 +219,7 @@ void main() {
       fastMode: false,
       command: "review",
       commandSource: null,
+      computer: const OnlyComputer(bridgeId: "bridge"),
     );
     final abortResult = await repository.abortSession(
       sessionId: "session-1",
@@ -255,6 +258,7 @@ void main() {
         fastMode: false,
         command: "review",
         commandSource: null,
+        computer: any(named: "computer"),
       ),
     ).called(1);
     verify(() => api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop)).called(1);
@@ -357,6 +361,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: any(named: "computer"),
       ),
     ).thenAnswer(
       (invocation) async => invocation.namedArguments[#sessionId] == "accepted"
@@ -376,6 +381,7 @@ void main() {
         fastMode: false,
         command: null,
         commandSource: null,
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
     }
     await Future<void>.delayed(Duration.zero);

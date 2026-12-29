@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/platform/active_bridge_locality.dart";
 import "../logging/logging.dart";
 import "../repositories/mcp_repository.dart";
@@ -127,11 +128,12 @@ class McpAuthenticationService({
 
   Future<void> start({required McpAuthenticationStartRequest request}) async {
     if (currentState.request is McpAuthenticationRequestPending) return;
+    final computer = _connectionService.currentComputer;
     if (_bridgeId == null) await _managementService.refresh();
     if (currentState.request is McpAuthenticationRequestPending) return;
     await _mutate(
       kind: McpAuthenticationRequestKind.start,
-      send: () => _repository.startAuthentication(request: request),
+      send: () => _repository.startAuthentication(request: request, computer: computer),
     );
   }
 
@@ -151,6 +153,7 @@ class McpAuthenticationService({
     }
     // Read-only preparation can be cancelled even before its native mode is known.
     final epoch = _epoch;
+    final computer = _connectionService.currentComputer;
     await _mutate(
       kind: McpAuthenticationRequestKind.cancellation,
       send: () async {
@@ -161,6 +164,7 @@ class McpAuthenticationService({
         }
         return await _repository.cancelAuthentication(
           request: McpAuthenticationCancelRequest(attemptId: attempt.attemptId),
+          computer: computer,
         );
       },
     );
@@ -301,6 +305,7 @@ class McpAuthenticationService({
                 attemptId: state.attempt.attemptId,
                 callbackUrl: callbackUri.toString(),
               ),
+              computer: _connectionService.currentComputer,
             ),
           );
         }

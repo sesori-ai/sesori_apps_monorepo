@@ -5,6 +5,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../errors/api_error_remote_failure_x.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
@@ -129,6 +130,7 @@ class SessionLaunchService({
   /// kept, and so is one the project could not apply: it returns with a
   /// project that offers it.
   Future<void> launch({
+    required OnlyComputer computer,
     required String launchId,
     required String projectId,
     required String pluginId,
@@ -152,6 +154,7 @@ class SessionLaunchService({
       launchId: launchId,
       projectId: projectId,
       pluginId: pluginId,
+      bridgeId: computer.bridgeId,
       startedAt: startedAt,
       projectName: projectName,
       submission: submission,
@@ -178,6 +181,7 @@ class SessionLaunchService({
         NewSessionCommandSubmissionSnapshot(:final commandSource) => commandSource,
       },
       dedicatedWorktree: dedicatedWorktree,
+      computer: computer,
     );
 
     switch (response) {
@@ -220,11 +224,12 @@ class SessionLaunchService({
     while (true) {
       final next = _launchRepository.beginFollowUp(launchId: launchId);
       if (next == null) return;
-      final (:sessionId, :pluginId, :submission) = next;
+      final (:sessionId, :pluginId, :bridgeId, :submission) = next;
       final context = "follow-up ${submission.promptId} of launch $launchId to session $sessionId";
       PromptSendFailure failure;
       try {
         final result = await _sessionRepository.sendMessage(
+          computer: OnlyComputer(bridgeId: bridgeId),
           sessionId: sessionId,
           promptId: submission.promptId,
           text: submission.outgoingText,

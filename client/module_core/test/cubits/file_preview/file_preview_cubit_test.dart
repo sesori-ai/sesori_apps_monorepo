@@ -11,6 +11,8 @@ class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository
 const _reference = FileReference(absolutePath: "/a/notes.md", line: null);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockFilePreviewRepository repository;
 
   setUp(() {
@@ -18,8 +20,17 @@ void main() {
   });
 
   Future<FilePreviewState> settledState({required FilePreviewResult result}) async {
-    when(() => repository.load(path: "/a/notes.md")).thenAnswer((_) async => result);
-    final cubit = FilePreviewCubit(repository: repository, reference: _reference);
+    when(
+      () => repository.load(
+        path: "/a/notes.md",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => result);
+    final cubit = FilePreviewCubit(
+      repository: repository,
+      reference: _reference,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(cubit.state, isA<FilePreviewLoading>());
     final state = await cubit.stream.first;
     await cubit.close();
@@ -51,10 +62,19 @@ void main() {
   test("stages a video through the repository, and discards it on close", () async {
     const reference = FileReference(absolutePath: "/a/Demo.MP4", line: null);
     final bytes = Uint8List.fromList([0, 0, 0, 24]);
-    when(() => repository.load(path: "/a/Demo.MP4")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
+    when(
+      () => repository.load(
+        path: "/a/Demo.MP4",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(() => repository.stageVideo(path: "/a/Demo.MP4", bytes: bytes)).thenAnswer((_) async => "/tmp/v/index.html");
     when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
-    final cubit = FilePreviewCubit(repository: repository, reference: reference);
+    final cubit = FilePreviewCubit(
+      repository: repository,
+      reference: reference,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     expect(
       await cubit.stream.first,
@@ -68,10 +88,19 @@ void main() {
     const reference = FileReference(absolutePath: "/a/demo.mp4", line: null);
     final bytes = Uint8List.fromList([0, 0, 0, 24]);
     final written = Completer<String>();
-    when(() => repository.load(path: "/a/demo.mp4")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
+    when(
+      () => repository.load(
+        path: "/a/demo.mp4",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(() => repository.stageVideo(path: "/a/demo.mp4", bytes: bytes)).thenAnswer((_) => written.future);
     when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
-    final cubit = FilePreviewCubit(repository: repository, reference: reference);
+    final cubit = FilePreviewCubit(
+      repository: repository,
+      reference: reference,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     await untilCalled(() => repository.stageVideo(path: "/a/demo.mp4", bytes: bytes));
 
     await cubit.close();
@@ -83,11 +112,20 @@ void main() {
 
   test("explains a video it could not write as failed", () async {
     final bytes = Uint8List.fromList([0]);
-    when(() => repository.load(path: "/a/notes.md")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
+    when(
+      () => repository.load(
+        path: "/a/notes.md",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(
       () => repository.stageVideo(path: "/a/notes.md", bytes: bytes),
     ).thenThrow(const FileSystemException("full"));
-    final cubit = FilePreviewCubit(repository: repository, reference: _reference);
+    final cubit = FilePreviewCubit(
+      repository: repository,
+      reference: _reference,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
 
     expect(
       await cubit.stream.first,

@@ -75,7 +75,13 @@ void main() {
         projectId: any(named: "projectId"),
       ),
     ).thenAnswer((_) async => snapshot);
-    when(() => restore.restore(sessionId: _sessionId, message: earlier)).thenAnswer(
+    when(
+      () => restore.restore(
+        sessionId: _sessionId,
+        message: earlier,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => RestoredComposer(
         draft: ComposerDraft.typed(text: "first prompt"),
         attachments: const [],

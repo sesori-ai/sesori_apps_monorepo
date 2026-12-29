@@ -7,7 +7,11 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-class _MockPluginManagementService() extends Mock implements PluginManagementService;
+class _MockPluginManagementService() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
@@ -74,6 +78,8 @@ PluginManagementLoadResult _snapshot({
 const _running = PluginInstallState.inProgress(progress: PluginInstallProgress.unknown());
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockPluginManagementService management;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<PluginManagementLoadResult> snapshots;
@@ -107,6 +113,7 @@ void main() {
       () => management.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((
       call,
@@ -141,7 +148,13 @@ void main() {
     addTearDown(subscription.cancel);
     expect(cubit.open(pluginId: _claude, installsByHand: true), isTrue);
     await pumpEventQueue();
-    verify(() => management.command(pluginId: _claude, request: _install)).called(1);
+    verify(
+      () => management.command(
+        pluginId: _claude,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
 
     // The install's row goes before the computer says how the tool is now.
     installs.add(const {});
@@ -176,6 +189,7 @@ void main() {
       () => management.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     );
   });
@@ -189,6 +203,7 @@ void main() {
       () => management.command(
         pluginId: any(named: "pluginId"),
         request: any(named: "request"),
+        computer: any(named: "computer"),
       ),
     );
   });
@@ -243,11 +258,23 @@ void main() {
     cubit.retryInstall();
     await pumpEventQueue();
     expect(cubit.state, at(installing));
-    verify(() => management.command(pluginId: _claude, request: _install)).called(2);
+    verify(
+      () => management.command(
+        pluginId: _claude,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
+    ).called(2);
   });
 
   test("an install the computer refuses says so and stays open to a retry", () async {
-    when(() => management.command(pluginId: _claude, request: _install)).thenAnswer((_) async {
+    when(
+      () => management.command(
+        pluginId: _claude,
+        request: _install,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async {
       installs
         ..add(const {_claude: _running})
         ..add(const {});
@@ -337,12 +364,24 @@ void main() {
       cubit.retryInstall();
       async.flushMicrotasks();
       expect(cubit.state, at(installing));
-      verifyNever(() => management.command(pluginId: _claude, request: _install));
+      verifyNever(
+        () => management.command(
+          pluginId: _claude,
+          request: _install,
+          computer: any(named: "computer"),
+        ),
+      );
 
       check.complete();
       async.flushMicrotasks();
       expect(cubit.state, at(installing));
-      verify(() => management.command(pluginId: _claude, request: _install)).called(1);
+      verify(
+        () => management.command(
+          pluginId: _claude,
+          request: _install,
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
 
       unawaited(cubit.close());
       async.flushMicrotasks();
@@ -373,6 +412,7 @@ void main() {
         () => management.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       );
 
@@ -457,6 +497,7 @@ void main() {
         () => management.command(
           pluginId: any(named: "pluginId"),
           request: any(named: "request"),
+          computer: any(named: "computer"),
         ),
       );
 
@@ -484,7 +525,13 @@ void main() {
       );
       snapshots.add(_snapshot(state: setup, capabilities: const {PluginManagementCapability.lifecycle}));
       final answer = Completer<PluginManagementMutationResult>();
-      when(() => management.command(pluginId: _claude, request: _enable)).thenAnswer((_) => answer.future);
+      when(
+        () => management.command(
+          pluginId: _claude,
+          request: _enable,
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) => answer.future);
       final cubit = await build();
       SesoriFirstSetupState blocked({required bool tried}) =>
           at(SesoriFirstSetupStep.blocked(reason: reason, hint: null, tried: tried));
@@ -497,7 +544,13 @@ void main() {
       answer.complete(const PluginManagementMutationResult.uncertain());
       await started;
       expect(cubit.state, blocked(tried: true));
-      verify(() => management.command(pluginId: _claude, request: _enable)).called(1);
+      verify(
+        () => management.command(
+          pluginId: _claude,
+          request: _enable,
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
 
       computer.add(_computer(harnesses: [_harness(pluginId: _claude, reason: null)]));
       await pumpEventQueue();

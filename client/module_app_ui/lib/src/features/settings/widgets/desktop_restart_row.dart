@@ -157,6 +157,7 @@ enum _RestartChoice() {
 
 Future<void> _openSheet({required BuildContext context}) async {
   final cubit = context.read<DesktopRestartOfferCubit>();
+  final computer = cubit.computer;
   final choice = await showPregoModal<_RestartChoice>(
     context: context,
     title: context.loc.settingsDesktopRestartSheetTitle,
@@ -167,8 +168,8 @@ Future<void> _openSheet({required BuildContext context}) async {
     context: context,
     choice: choice,
     request: switch (choice) {
-      _RestartChoice.now => () => cubit.restart(timing: DesktopRestartTiming.now),
-      _RestartChoice.whenIdle => () => cubit.restart(timing: DesktopRestartTiming.whenIdle),
+      _RestartChoice.now => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.now),
+      _RestartChoice.whenIdle => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.whenIdle),
       _RestartChoice.cancelScheduled => cubit.cancelScheduled,
     },
   );

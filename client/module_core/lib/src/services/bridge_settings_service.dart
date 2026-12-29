@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/bridge_settings_result.dart";
@@ -22,14 +23,14 @@ import "../repositories/models/bridge_settings_result.dart";
 @lazySingleton
 class BridgeSettingsService({
   required final BridgeSettingsRepository _repository,
-  required ConnectionService connectionService,
+  required final ConnectionService _connectionService,
 }) with Disposable {
   final BehaviorSubject<YoloSettingsResponse> _yoloSettings = BehaviorSubject.seeded(_noYolo);
   final StreamController<CheckInSettings> _savedCheckIns = StreamController.broadcast(sync: true);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
   this {
-    _statusSubscription = connectionService.status.listen(_onConnectionStatus);
+    _statusSubscription = _connectionService.status.listen(_onConnectionStatus);
   }
 
   /// A bridge without the setting: YOLO off, and no per-session choice.
@@ -59,7 +60,7 @@ class BridgeSettingsService({
   }
 
   Future<YoloSettingsMutationResult> updateYolo({required bool enabled}) async {
-    final result = await _repository.updateYolo(enabled: enabled);
+    final result = await _repository.updateYolo(enabled: enabled, computer: _connectionService.currentComputer);
     // The save acknowledges only the flag; per-session support stays as loaded.
     if (result case YoloSettingsMutationCommitted(:final response)) {
       _publishYolo(settings: _yoloSettings.value.copyWith(enabled: response.enabled));
@@ -68,19 +69,19 @@ class BridgeSettingsService({
   }
 
   Future<AgentToolsSettingsMutationResult> updateAgentTools({required bool enabled}) =>
-      _repository.updateAgentTools(enabled: enabled);
+      _repository.updateAgentTools(enabled: enabled, computer: _connectionService.currentComputer);
 
   Future<AgentToolsSettingsMutationResult> updateToolGroup({required String id, required bool enabled}) =>
-      _repository.updateToolGroup(id: id, enabled: enabled);
+      _repository.updateToolGroup(id: id, enabled: enabled, computer: _connectionService.currentComputer);
 
   Future<ReleaseTrackSettingsMutationResult> updateReleaseTrack({required bool internalBuilds}) =>
-      _repository.updateReleaseTrack(internalBuilds: internalBuilds);
+      _repository.updateReleaseTrack(internalBuilds: internalBuilds, computer: _connectionService.currentComputer);
 
   Future<PreventSleepSettingsMutationResult> updatePreventSleep({required bool enabled}) =>
-      _repository.updatePreventSleep(enabled: enabled);
+      _repository.updatePreventSleep(enabled: enabled, computer: _connectionService.currentComputer);
 
   Future<CheckInsSettingsMutationResult> updateCheckIns({required CheckInSettings settings}) async {
-    final result = await _repository.updateCheckIns(settings: settings);
+    final result = await _repository.updateCheckIns(settings: settings, computer: _connectionService.currentComputer);
     if (result case CheckInsSettingsMutationCommitted(:final settings) when !_savedCheckIns.isClosed) {
       _savedCheckIns.add(settings);
     }

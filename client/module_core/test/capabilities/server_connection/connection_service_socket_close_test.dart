@@ -2,6 +2,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -20,7 +21,11 @@ void main() {
     addTearDown(statusSubscription.cancel);
 
     final requestArrived = bridge.unansweredRequests.first;
-    final response = RelayHttpApiClient(service).get("/plugin", fromJson: PluginListResponse.fromJson);
+    final response = RelayHttpApiClient(service).get(
+      "/plugin",
+      fromJson: PluginListResponse.fromJson,
+      computer: service.currentComputer,
+    );
     await requestArrived;
     await bridge.closeSocket();
     observed.add(await response);

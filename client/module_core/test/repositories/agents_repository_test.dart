@@ -1,6 +1,7 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/agents_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/agents_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/agent_account_switch.dart";
 import "package:sesori_dart_core/src/repositories/models/agent_harness_switch.dart";
@@ -11,6 +12,8 @@ import "../cubits/agents/sesori_agents_fixtures.dart";
 import "../helpers/test_helpers.dart";
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() => registerFallbackValue(Duration.zero));
   late MockRelayHttpApiClient client;
   late AgentsRepository repository;
@@ -25,6 +28,7 @@ void main() {
         any(),
         fromJson: any(named: "fromJson"),
         body: any(named: "body"),
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async => ApiResponse.error(error));
   }
@@ -45,7 +49,12 @@ void main() {
     reply(error: missing);
     expect(await repository.setPaused(agentId: "seo", paused: false), ApiResponse<SesoriAgentSummary>.error(missing));
     verify(
-      () => client.post<SesoriAgentSummary>("/agents/seo/resume", fromJson: any(named: "fromJson"), body: null),
+      () => client.post<SesoriAgentSummary>(
+        "/agents/seo/resume",
+        fromJson: any(named: "fromJson"),
+        body: null,
+        computer: any(named: "computer"),
+      ),
     ).called(1);
   });
 
@@ -56,6 +65,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: code, rawErrorString: body)));
       return repository.setAccount(agentId: "seo", accountId: "work");
@@ -94,6 +104,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(session));
 
@@ -106,6 +117,7 @@ void main() {
           "/agents/seo/account",
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -119,6 +131,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: any(named: "body"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => response);
     }
@@ -140,6 +153,7 @@ void main() {
           fromJson: any(named: "fromJson"),
           body: const SetAgentHarnessRequest(pluginId: "claude", model: null, accountId: "work"),
           timeout: any(named: "timeout"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });

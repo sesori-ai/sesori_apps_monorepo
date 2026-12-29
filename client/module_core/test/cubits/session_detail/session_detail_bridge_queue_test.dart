@@ -695,6 +695,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) async {
           final model = invocation.namedArguments[#model] as PromptModel?;
@@ -782,6 +783,7 @@ void main() {
               fastMode: any(named: "fastMode"),
               command: any(named: "command"),
               commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
             ),
           ).thenAnswer((_) async => ApiResponse.error(staleError));
           final cubit = await createLoadedCubit(
@@ -824,6 +826,7 @@ void main() {
               fastMode: any(named: "fastMode"),
               command: null,
               commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
             ),
           ).thenAnswer((invocation) async {
             final agent = invocation.namedArguments[#agent] as String?;
@@ -900,6 +903,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async {
           sendCount++;
@@ -990,6 +994,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) async {
           sendCount++;
@@ -1042,6 +1047,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verify(
@@ -1056,6 +1062,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
         final state = cubit.state as SessionDetailLoaded;
@@ -1098,6 +1105,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final command = invocation.namedArguments[#command] as String?;
@@ -1191,6 +1199,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final command = invocation.namedArguments[#command] as String?;
@@ -1296,6 +1305,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         sendCount++;
@@ -1350,6 +1360,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
       expect(notices, isEmpty);
@@ -1381,6 +1392,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         sent.add(invocation.namedArguments[#text] as String);
@@ -1421,6 +1433,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) async {
           sentAgents.add(invocation.namedArguments[#agent] as String?);
@@ -1477,6 +1490,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         sendCount++;
@@ -1575,6 +1589,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) async {
           final text = invocation.namedArguments[#text] as String;
@@ -1717,6 +1732,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async {
         sendCount++;
@@ -1791,6 +1807,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(staleError));
       final cubit = await createLoadedCubit(
@@ -1840,6 +1857,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => sendCompleter.future);
       final cubit = await createLoadedCubit();
@@ -1890,6 +1908,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         sentTexts.add(invocation.namedArguments[#text] as String);
@@ -1997,6 +2016,7 @@ void main() {
               fastMode: any(named: "fastMode"),
               command: any(named: "command"),
               commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
             ),
           ).thenAnswer((_) => send.future);
           final cubit = await createLoadedCubit(supportsPromptAttachments: true);
@@ -2075,6 +2095,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => send.future);
       final cubit = await createLoadedCubit();
@@ -2144,6 +2165,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2181,6 +2203,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) {
         final send = Completer<ApiResponse<void>>();
@@ -2272,6 +2295,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => send.future);
       final cubit = await createLoadedCubit();
@@ -2331,6 +2355,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2381,6 +2406,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2429,6 +2455,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2475,6 +2502,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => send.future);
       final cubit = await createLoadedCubit();
@@ -2523,6 +2551,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2551,6 +2580,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2633,6 +2663,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -2678,6 +2709,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       when(
@@ -2712,6 +2744,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       const rejection = SessionAbortRejection(runningSubAgentCount: 2, mainAgentRunning: true);
@@ -2749,6 +2782,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit();
@@ -3138,6 +3172,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => sendCompleter.future);
       final cubit = await createLoadedCubit();
@@ -3191,6 +3226,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) {
         sendCalls++;
@@ -3248,6 +3284,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => sendCompleter.future);
       when(
@@ -3309,6 +3346,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -3329,6 +3367,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) {
         sendCalls++;
@@ -3395,6 +3434,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((_) => sendCompleter.future);
       final cubit = await createLoadedCubit();
@@ -3439,6 +3479,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) {
           final text = invocation.namedArguments[#text] as String;
@@ -3620,6 +3661,7 @@ void main() {
           launchId: "launch-1",
           projectId: "project-1",
           pluginId: "claude",
+          bridgeId: "bridge",
           startedAt: DateTime.utc(2026, 9, 27),
           projectName: null,
           submission: NewSessionSubmissionSnapshot.text(
@@ -3667,6 +3709,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async => ApiResponse.success(null));
       });
@@ -3719,6 +3762,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) => accepted.future);
         final cubit = await createLoadedCubit(managementSnapshots: snapshots);
@@ -3769,6 +3813,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) => ++sends == 1 ? Future.value(ApiResponse.success(null)) : secondAccepted.future);
         final cubit = await createLoadedCubit(managementSnapshots: snapshots, supportsPromptAttachments: true);
@@ -3964,6 +4009,7 @@ void main() {
             launchId: "launch-1",
             projectId: "project-1",
             pluginId: "claude",
+            bridgeId: "bridge",
             startedAt: startedAt,
             followUpIds: {...followUpIds, for (final followUp in followUps) followUp.submission.promptId},
             followUps: followUps,
@@ -4149,6 +4195,7 @@ void main() {
               fastMode: any(named: "fastMode"),
               command: any(named: "command"),
               commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
             ),
           ).thenAnswer((invocation) {
             final promptId = invocation.namedArguments[#promptId] as String;
@@ -4826,6 +4873,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((invocation) async {
           sentTexts.add(invocation.namedArguments[#text] as String);
@@ -5034,6 +5082,7 @@ void main() {
             launchId: "launch-1",
             projectId: "project-1",
             pluginId: "claude",
+            bridgeId: "bridge",
             startedAt: startedAt,
             projectName: null,
             submission: submission,
@@ -5068,6 +5117,7 @@ void main() {
             launchId: "launch-1",
             projectId: "project-1",
             pluginId: "claude",
+            bridgeId: "bridge",
             startedAt: startedAt,
             projectName: null,
             submission: submission,
@@ -5158,6 +5208,7 @@ void main() {
                     fastMode: any(named: "fastMode"),
                     command: any(named: "command"),
                     commandSource: any(named: "commandSource"),
+                    computer: any(named: "computer"),
                   ),
                 ).captured.single
                 as String;

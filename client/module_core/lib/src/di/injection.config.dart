@@ -1189,6 +1189,15 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
+    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
+      (profileId, pageId) => _i954.InboxQuestionPageSource(
+        repository: gh<_i771.InboxRepository>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        profileId: profileId,
+        pageId: pageId,
+      ),
+    );
     gh.lazySingleton<_i8.SessionLaunchService>(
       () => _i8.SessionLaunchService(
         sessionRepository: gh<_i7.SessionRepository>(),
@@ -1238,14 +1247,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
-      (profileId, pageId) => _i954.InboxQuestionPageSource(
-        repository: gh<_i771.InboxRepository>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        profileId: profileId,
-        pageId: pageId,
-      ),
     );
     gh.lazySingleton<_i1033.BridgeSettingsService>(
       () => _i1033.BridgeSettingsService(

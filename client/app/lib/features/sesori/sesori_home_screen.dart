@@ -1125,6 +1125,7 @@ class const _TabPage({required final bool isSelected, required final Widget chil
 /// The preview a page's, Question's or To-do's file link opens in when the
 /// bridge runs on another computer.
 FilePreviewCubit _createFilePreviewCubit({required FileReference reference}) => FilePreviewCubit(
+  computer: getIt<ConnectionService>().currentComputer,
   repository: getIt<FilePreviewRepository>(),
   reference: reference,
 );

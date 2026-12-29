@@ -10,6 +10,8 @@ import "package:test/test.dart";
 class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockFilesystemApi api;
   late _MockVideoPreviewFileStorage videoFiles;
   late FilePreviewRepository repository;
@@ -20,14 +22,21 @@ void main() {
     repository = FilePreviewRepository(api: api, videoFiles: videoFiles);
   });
 
-  void answer(ApiResponse<FilePreviewResponse> response) =>
-      when(() => api.readFilePreview(path: "/a/b.txt")).thenAnswer((_) async => response);
+  void answer(ApiResponse<FilePreviewResponse> response) => when(
+    () => api.readFilePreview(
+      path: "/a/b.txt",
+      computer: any(named: "computer"),
+    ),
+  ).thenAnswer((_) async => response);
 
   test("maps text", () async {
     answer(ApiResponse.success(const FilePreviewResponse.text(content: "# Notes")));
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewTextContent>().having((r) => r.content, "content", "# Notes"),
     );
   });
@@ -40,7 +49,10 @@ void main() {
     );
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewImageContent>()
           .having((r) => r.bytes, "bytes", [1, 2, 3])
           .having((r) => r.mime, "mime", "image/png"),
@@ -55,7 +67,10 @@ void main() {
     );
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewFailed>().having((r) => r.innerError, "innerError", isA<FormatException>()),
     );
   });
@@ -64,7 +79,10 @@ void main() {
     answer(ApiResponse.success(FilePreviewResponse.pdf(base64: base64Encode([37, 80, 68, 70]))));
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewPdfContent>().having((r) => r.bytes, "bytes", [37, 80, 68, 70]),
     );
   });
@@ -73,7 +91,10 @@ void main() {
     answer(ApiResponse.success(FilePreviewResponse.video(base64: base64Encode([0, 0, 0, 24]))));
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewVideoContent>().having((r) => r.bytes, "bytes", [0, 0, 0, 24]),
     );
   });
@@ -93,7 +114,10 @@ void main() {
     answer(ApiResponse.success(const FilePreviewResponse.pdf(base64: "not base64!")));
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewFailed>().having((r) => r.innerError, "innerError", isA<FormatException>()),
     );
   });
@@ -109,7 +133,10 @@ void main() {
       answer(ApiResponse.success(response));
 
       expect(
-        await repository.load(path: "/a/b.txt"),
+        await repository.load(
+          path: "/a/b.txt",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<FilePreviewContentUnavailable>().having((r) => r.reason, "reason", reason),
       );
     });
@@ -118,7 +145,13 @@ void main() {
   test("reads a 404 as a bridge without the route", () async {
     answer(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found")));
 
-    expect(await repository.load(path: "/a/b.txt"), isA<FilePreviewBridgeTooOld>());
+    expect(
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
+      isA<FilePreviewBridgeTooOld>(),
+    );
   });
 
   test("keeps any other failure", () async {
@@ -126,7 +159,10 @@ void main() {
     answer(ApiResponse.error(error));
 
     expect(
-      await repository.load(path: "/a/b.txt"),
+      await repository.load(
+        path: "/a/b.txt",
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      ),
       isA<FilePreviewFailed>().having((r) => r.innerError, "innerError", error),
     );
   });

@@ -16,6 +16,8 @@ SesoriProfileSummary _profile({required String id, required int openCount}) => S
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   test("a computer's waiting count sums its profiles, and is null when it cannot be read", () async {
     final api = _MockSesoriApi();
     final repository = SesoriRepository(api: api);
@@ -41,7 +43,13 @@ void main() {
     final repository = SesoriRepository(api: api);
     ApiResponse<SesoriSkill> failure(int code) =>
         ApiResponse.error(ApiError.nonSuccessCode(errorCode: code, rawErrorString: "x"));
-    when(() => api.unshareSkill(profileId: "p", skillId: "shared")).thenAnswer(
+    when(
+      () => api.unshareSkill(
+        profileId: "p",
+        skillId: "shared",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(
         const SesoriSkill(
           id: "shared",
@@ -54,11 +62,33 @@ void main() {
         ),
       ),
     );
-    when(() => api.unshareSkill(profileId: "p", skillId: "again")).thenAnswer((_) async => failure(409));
-    when(() => api.unshareSkill(profileId: "p", skillId: "gone")).thenAnswer((_) async => failure(404));
-    when(() => api.unshareSkill(profileId: "p", skillId: "broken")).thenAnswer((_) async => failure(500));
+    when(
+      () => api.unshareSkill(
+        profileId: "p",
+        skillId: "again",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => failure(409));
+    when(
+      () => api.unshareSkill(
+        profileId: "p",
+        skillId: "gone",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => failure(404));
+    when(
+      () => api.unshareSkill(
+        profileId: "p",
+        skillId: "broken",
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => failure(500));
 
-    Future<SkillShareUndo> undo(String skillId) => repository.unshareSkill(profileId: "p", skillId: skillId);
+    Future<SkillShareUndo> undo(String skillId) => repository.unshareSkill(
+      profileId: "p",
+      skillId: skillId,
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
     expect(await undo("shared"), SkillShareUndo.undone);
     expect(await undo("again"), SkillShareUndo.alreadyUndone);
     expect(await undo("gone"), SkillShareUndo.skillGone);

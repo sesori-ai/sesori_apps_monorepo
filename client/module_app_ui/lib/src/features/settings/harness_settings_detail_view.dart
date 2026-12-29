@@ -479,7 +479,11 @@ class const _HarnessAccounts({
     void signInComputer() => loginHold != null
         ? _showSignInHold(context: context, hold: loginHold)
         : unawaited(
-            cubit.startAuthentication(pluginId: pluginId, target: const PluginAuthenticationTarget.computer()),
+            cubit.startAuthentication(
+              computer: cubit.computer,
+              pluginId: pluginId,
+              target: const PluginAuthenticationTarget.computer(),
+            ),
           );
     PregoMenuItem cancelSignIn({required String keySuffix}) => PregoMenuItem(
       key: Key("harness_cancel_sign_in_$keySuffix"),
@@ -607,6 +611,7 @@ class const _HarnessAccounts({
                         ? () => _showSignInHold(context: context, hold: accountSignInHold)
                         : () => unawaited(
                             cubit.startAuthentication(
+                              computer: cubit.computer,
                               pluginId: pluginId,
                               target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
                             ),

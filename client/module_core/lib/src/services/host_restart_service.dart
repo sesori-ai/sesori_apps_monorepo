@@ -5,6 +5,7 @@ import "package:rxdart/rxdart.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../logging/logging.dart";
 import "../repositories/host_update_repository.dart";
@@ -60,10 +61,10 @@ class HostRestartService({
   ValueStream<HostRestart?> get restart => _restart.stream;
 
   /// Asks the connected bridge to restart into its installed [version].
-  Future<HostRestartResult> request({required String version}) async {
+  Future<HostRestartResult> request({required OnlyComputer computer, required String version}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
     final attempt = _attempts;
-    final result = await _repository.requestRestart();
+    final result = await _repository.requestRestart(computer: computer);
     switch (result) {
       case HostRestartResult.accepted:
         if (bridgeId == null || attempt != _attempts || _restart.isClosed) break;

@@ -179,6 +179,7 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
   Future<void> _remove({required BuildContext context}) async {
     final loc = context.loc;
     final cubit = context.read<AddedMcpServersCubit>();
+    final computer = cubit.computer;
     // Read now: the list may drop this row's context while the sheet is open.
     final alerts = PregoPopupAlertPresenter.of(context);
     final confirmed = await showPregoModal<bool>(
@@ -191,7 +192,7 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
         },
       ),
     );
-    if (!(confirmed ?? false) || await cubit.remove(serverId: server.id)) return;
+    if (!(confirmed ?? false) || await cubit.remove(computer: computer, serverId: server.id)) return;
     alerts.show(
       title: loc.settingsMcpServersRemoveFailed,
       content: const PregoPopupAlertContent(),

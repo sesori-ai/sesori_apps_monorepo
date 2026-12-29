@@ -2,14 +2,18 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/identity/added_mcp_attempt_id.dart";
 import "../../repositories/added_mcp_servers_repository.dart";
 import "add_mcp_server_state.dart";
 
 /// Adds one MCP server for every agent of a profile. The key is only passed
 /// on, never kept here.
-class AddMcpServerCubit({required final AddedMcpServersRepository _repository, required final String _profileId})
-    extends Cubit<AddMcpServerState> {
+class AddMcpServerCubit({
+  required final OnlyComputer _computer,
+  required final AddedMcpServersRepository _repository,
+  required final String _profileId,
+}) extends Cubit<AddMcpServerState> {
   this : super(const AddMcpServerEditing(failure: null));
 
   /// Has the computer try the server and add it when that worked. A null
@@ -24,6 +28,7 @@ class AddMcpServerCubit({required final AddedMcpServersRepository _repository, r
       name: name,
       address: address,
       key: key,
+      computer: _computer,
     );
     if (isClosed) return;
     // A try the user stopped changes nothing anymore.
@@ -42,7 +47,7 @@ class AddMcpServerCubit({required final AddedMcpServersRepository _repository, r
   void cancel() {
     if (state case AddMcpServerTrying(:final attemptId)) {
       emit(const AddMcpServerEditing(failure: null));
-      unawaited(_repository.cancelAdd(attemptId: attemptId));
+      unawaited(_repository.cancelAdd(attemptId: attemptId, computer: _computer));
     }
   }
 

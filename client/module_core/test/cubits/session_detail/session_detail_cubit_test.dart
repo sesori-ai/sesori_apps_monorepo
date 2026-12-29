@@ -9,6 +9,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart" show ClockProvider;
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/interrupted_turn.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/local_send_phase.dart";
@@ -956,6 +957,7 @@ void main() {
             fastMode: true,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
 
@@ -1013,6 +1015,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
       });
@@ -1084,6 +1087,7 @@ void main() {
               fastMode: any(named: "fastMode"),
               command: null,
               commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
             ),
           ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
           await cubit.sendMessage(
@@ -1167,6 +1171,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
         verifyNever(
@@ -2170,6 +2175,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: null,
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verify(
@@ -2217,6 +2223,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: null,
+            computer: any(named: "computer"),
           ),
         ).called(1);
       },
@@ -2272,6 +2279,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
         // An inline image is not a saved file.
@@ -2333,6 +2341,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
       },
@@ -2385,6 +2394,7 @@ void main() {
                 fastMode: any(named: "fastMode"),
                 command: any(named: "command"),
                 commandSource: any(named: "commandSource"),
+                computer: any(named: "computer"),
               ),
             ).called(1);
             verifyInOrder([
@@ -2416,6 +2426,7 @@ void main() {
                 fastMode: any(named: "fastMode"),
                 command: any(named: "command"),
                 commandSource: any(named: "commandSource"),
+                computer: any(named: "computer"),
               ),
             );
           }
@@ -2460,6 +2471,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: any(named: "command"),
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
       },
@@ -2537,6 +2549,7 @@ void main() {
             fastMode: false,
             command: "review",
             commandSource: CommandSource.command,
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verify(
@@ -2621,6 +2634,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: null,
+            computer: any(named: "computer"),
           ),
         ).called(1);
       },
@@ -3781,6 +3795,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
       },
@@ -3825,6 +3840,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
       },
@@ -3868,6 +3884,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async => ApiResponse.error(error));
         final cubit = buildCubit();
@@ -3907,6 +3924,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: null,
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         sentPromptIds.add(invocation.namedArguments[#promptId] as String);
@@ -3963,6 +3981,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
         return buildCubit();
@@ -3991,6 +4010,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verifyNever(
@@ -4017,6 +4037,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
 
@@ -4051,6 +4072,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: null,
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verifyNever(
@@ -4136,6 +4158,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         );
       },
@@ -4202,6 +4225,7 @@ void main() {
             fastMode: false,
             command: null,
             commandSource: null,
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verify(
@@ -4266,6 +4290,7 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: null,
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -4369,6 +4394,7 @@ void main() {
           fastMode: false,
           command: "review",
           commandSource: CommandSource.command,
+          computer: any(named: "computer"),
         ),
       ).called(1);
     });
@@ -4390,6 +4416,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         final text = invocation.namedArguments[#text] as String;
@@ -4486,6 +4513,7 @@ void main() {
           fastMode: any(named: "fastMode"),
           command: any(named: "command"),
           commandSource: any(named: "commandSource"),
+          computer: any(named: "computer"),
         ),
       ).thenAnswer((invocation) async {
         if (invocation.namedArguments[#text] == "first") {
@@ -4532,8 +4560,67 @@ void main() {
           fastMode: false,
           command: null,
           commandSource: null,
+          computer: any(named: "computer"),
         ),
       ).called(1);
+    });
+
+    test("a waiting message stays with its computer, and goes out once that one is back", () async {
+      ConnectionStatus on(String bridgeId) => ConnectionStatus.connected(
+        config: ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: bridgeId),
+        health: testHealthResponse(),
+      );
+      void move(ConnectionStatus status) {
+        when(() => mockConnectionService.currentStatus).thenReturn(status);
+        connectionStatus.add(status);
+      }
+
+      final sentFor = <String?>[];
+      when(
+        () => mockSourceRepository.sendMessage(
+          computer: any(named: "computer"),
+          promptId: any(named: "promptId"),
+          attachments: any(named: "attachments"),
+          sessionId: any(named: "sessionId"),
+          text: any(named: "text"),
+          agent: any(named: "agent"),
+          model: any(named: "model"),
+          variant: any(named: "variant"),
+          fastMode: any(named: "fastMode"),
+          command: any(named: "command"),
+          commandSource: any(named: "commandSource"),
+        ),
+      ).thenAnswer((call) async {
+        final computer = call.namedArguments[#computer];
+        if (computer is OnlyComputer) sentFor.add(computer.bridgeId);
+        return ApiResponse.success(null);
+      });
+      move(on("a"));
+      final cubit = buildCubit();
+      addTearDown(cubit.close);
+      await _awaitLoaded(cubit);
+      move(
+        const ConnectionStatus.connectionLost(
+          config: ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: "a"),
+        ),
+      );
+      await cubit.sendMessage(
+        attachments: const [],
+        text: "fixture",
+        command: null,
+        inputMode: ComposerInputMode.typed,
+      );
+
+      move(on("b"));
+      await pumpEventQueue();
+      expect(sentFor, isEmpty);
+      final waiting = cubit.state;
+      expect(waiting is SessionDetailLoaded && waiting.queuedMessages.isNotEmpty, isTrue);
+
+      move(on("a"));
+      await _awaitQueuedMessages(cubit, isEmpty);
+      await pumpEventQueue();
+      expect(sentFor, ["a"]);
     });
 
     blocTest<SessionDetailCubit, SessionDetailState>(
@@ -4593,6 +4680,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
         verify(
@@ -4607,6 +4695,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
       },
@@ -4629,6 +4718,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
 
@@ -4700,6 +4790,7 @@ void main() {
             fastMode: any(named: "fastMode"),
             command: null,
             commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
           ),
         ).called(1);
       },
@@ -4759,6 +4850,7 @@ void main() {
         fastMode: any(named: "fastMode"),
         command: null,
         commandSource: any(named: "commandSource"),
+        computer: any(named: "computer"),
       );
 
       test("a turn cut off before any reply ends under its prompt and Continue sends the prompt", () async {
@@ -5232,6 +5324,7 @@ void _stubAllDefaults(
       fastMode: any(named: "fastMode"),
       command: any(named: "command"),
       commandSource: any(named: "commandSource"),
+      computer: any(named: "computer"),
     ),
   ).thenAnswer((_) async => ApiResponse<void>.success(null));
   when(

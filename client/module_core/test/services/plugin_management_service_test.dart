@@ -7,6 +7,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/plugin_management/plugin_management_cubit.dart";
 import "package:sesori_dart_core/src/cubits/plugin_management/plugin_management_state.dart";
@@ -152,7 +153,11 @@ void main() {
         activeBridgeLocality: const _RemoteBridgeLocality(),
       );
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       connection.emitAuthenticationProgress(pluginId: "one", progress: const PluginAuthenticationProgress.completed());
       await _pump();
       var disposed = false;
@@ -215,11 +220,16 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       expect(service.signsInComputer(pluginId: "two"), isFalse);
       await service.startAuthentication(
         pluginId: "two",
         target: const PluginAuthenticationTarget.newAccount(label: null),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       expect(service.signsInComputer(pluginId: "one"), isTrue);
       expect(service.signsInComputer(pluginId: "two"), isFalse);
@@ -282,7 +292,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
 
       connection.emitAuthenticationProgress(
         pluginId: "two",
@@ -339,7 +353,11 @@ void main() {
       });
       await _waitFor(() => cubit.state is PluginManagementReady);
 
-      final start = cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      final start = cubit.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await cubit.close();
       startResult.complete(PluginAuthenticationStartResult.challenge(challenge: challenge));
       await start;
@@ -398,7 +416,11 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await _waitFor(
         () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserRetryableFailure,
       );
@@ -473,7 +495,11 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await _waitFor(() => repository.authenticationCancelCalls == 1);
 
       final browserState = service.authenticationBrowserStates.value["one"];
@@ -482,7 +508,11 @@ void main() {
         expect(retainedFailure, same(failure));
       }
       expect(
-        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartFailed>(),
       );
       await service.retryBrowserAuthentication(pluginId: "one");
@@ -573,7 +603,11 @@ void main() {
         await runZoned(
           () async {
             await _waitFor(() => service.snapshots.hasValue);
-            await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+            await service.startAuthentication(
+              pluginId: "one",
+              target: const PluginAuthenticationTarget.computer(),
+              computer: const OnlyComputer(bridgeId: "bridge"),
+            );
             await _waitFor(() => repository.authenticationCancelCalls == 1);
           },
           zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logs.add(line)),
@@ -629,7 +663,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -641,7 +679,11 @@ void main() {
       await _waitFor(() => service.authenticationChallenges.value.isEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
       expect(
-        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
@@ -673,7 +715,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -684,7 +730,11 @@ void main() {
       connection.emitStatus(_connected);
       await _waitFor(() => service.authenticationChallenges.value.isEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
 
       cancellationResponse.complete(const PluginAuthenticationCancelResult.success());
@@ -739,7 +789,11 @@ void main() {
         );
         addTearDown(service.onDispose);
         await _waitFor(() => service.snapshots.hasValue);
-        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
 
         connection.emitStatus(const ConnectionDisconnected());
         browser.complete(browserResult);
@@ -813,7 +867,11 @@ void main() {
         final terminals = <PluginAuthenticationTerminalUpdate>[];
         service.authenticationTerminal.listen(terminals.add);
 
-        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         await _waitFor(() => repository.authenticationCancelCalls == 1);
         await _pump();
 
@@ -857,6 +915,7 @@ void main() {
       final result = await service.startAuthentication(
         pluginId: "codex",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       expect(result, isA<PluginAuthenticationStartChallenge>());
       expect(service.authenticationChallenges.value["codex"], isA<PluginAuthenticationBrowserChallenge>());
@@ -915,7 +974,11 @@ void main() {
         isA<PluginAuthenticationContinuationUncertain>(),
       );
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
       expect(service.authenticationChallenges.value["claude"], same(challenge));
@@ -987,9 +1050,14 @@ void main() {
       final uncertain = service.startAuthentication(
         pluginId: "claude",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         refused,
       );
       firstStart.complete(
@@ -1005,12 +1073,20 @@ void main() {
       );
 
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
       expect(service.authenticationChallenges.value["claude"], same(challenge));
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         refused,
       );
       expect(repository.authenticationStartCalls, 2);
@@ -1025,7 +1101,11 @@ void main() {
       expect(terminals.single.progress, const PluginAuthenticationProgress.unknown());
       await _waitFor(() => repository.loadCalls == 2);
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
 
@@ -1037,7 +1117,11 @@ void main() {
       expect(terminals.last.progress, const PluginAuthenticationProgress.unknown());
       await _waitFor(() => repository.loadCalls == 3);
       expect(
-        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "claude",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
     });
@@ -1079,7 +1163,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1156,7 +1244,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1205,7 +1297,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1245,7 +1341,11 @@ void main() {
       await _waitFor(() => service.snapshots.hasValue);
 
       expect(
-        await service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
       expect(service.authenticationChallenges.value["codex"], isA<PluginAuthenticationUnsupportedChallenge>());
@@ -1283,6 +1383,7 @@ void main() {
       final oldResult = service.startAuthentication(
         pluginId: "one",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(_supported(_response(token: "replacement", bridgeId: "br_b")));
@@ -1290,7 +1391,11 @@ void main() {
       await _waitFor(() => terminals.isNotEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
       expect(
-        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginAuthenticationStartChallenge>(),
       );
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
@@ -1338,6 +1443,7 @@ void main() {
       final oldResult = service.startAuthentication(
         pluginId: "one",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(_supported(_response(token: "replacement", bridgeId: "br_b")));
@@ -1346,6 +1452,7 @@ void main() {
       final replacementResult = service.startAuthentication(
         pluginId: "one",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       oldStart.complete(
@@ -1394,7 +1501,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
 
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(refresh.future);
@@ -1402,12 +1513,17 @@ void main() {
       await _waitFor(() => repository.loadCalls == 2);
 
       expect(
-        await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()),
+        await service.command(
+          pluginId: "one",
+          request: const PluginLifecycleCommandRequest.refresh(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        ),
         isA<PluginManagementMutationResultFailure>(),
       );
       expect(
         await service.updateIdleTimeout(
           request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 20),
+          computer: const OnlyComputer(bridgeId: "bridge"),
         ),
         isA<PluginManagementMutationResultFailure>(),
       );
@@ -1421,9 +1537,14 @@ void main() {
         ..queueMutation(PluginManagementMutationResult.failure(error: ApiError.generic()))
         ..queueMutation(PluginManagementMutationResult.failure(error: ApiError.generic()));
 
-      await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh());
+      await service.command(
+        pluginId: "one",
+        request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 20),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       expect(repository.mutationCalls, 2);
     });
@@ -1447,6 +1568,7 @@ void main() {
       final result = service.startAuthentication(
         pluginId: "codex",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitAuthenticationProgress(
         pluginId: "codex",
@@ -1485,6 +1607,7 @@ void main() {
       final result = service.startAuthentication(
         pluginId: "codex",
         target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitAuthenticationProgress(
         pluginId: "codex",
@@ -1525,7 +1648,11 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
       final result = service.cancelAuthentication(pluginId: "codex");
@@ -1805,7 +1932,11 @@ void main() {
         });
         addTearDown(subscription.cancel);
 
-        final command = service.command(pluginId: "one", request: request);
+        final command = service.command(
+          pluginId: "one",
+          request: request,
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         // The bridge publishes a starting transition before start/restart
         // completes. Its event-triggered GET can beat the command response.
         connection.emitManagementChanged(snapshotToken: "starting");
@@ -1850,6 +1981,7 @@ void main() {
       final mutation = await service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       expect(mutation, isA<PluginManagementMutationResultSuccess>());
       oldRefresh.complete(_supported(_response(token: "old")));
@@ -1881,6 +2013,7 @@ void main() {
       final mutationFuture = service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       await service.refresh();
       mutation.complete(_success(_response(token: "mutation")));
@@ -1941,10 +2074,15 @@ void main() {
           await connection.dispose();
         });
         await _waitFor(() => service.snapshots.hasValue);
-        final first = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.enable());
+        final first = service.command(
+          pluginId: "one",
+          request: const PluginLifecycleCommandRequest.enable(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         final second = service.command(
           pluginId: "two",
           request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+          computer: const OnlyComputer(bridgeId: "bridge"),
         );
         final early = _success(_response(token: "early"));
         final late = _success(_response(token: "late"));
@@ -2017,7 +2155,11 @@ void main() {
         await connection.dispose();
       });
       await _waitFor(() => service.snapshots.hasValue);
-      final command = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.enable());
+      final command = service.command(
+        pluginId: "one",
+        request: const PluginLifecycleCommandRequest.enable(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await service.refresh();
       final acknowledgment = _success(_response(token: "command-result"));
       mutation.complete(acknowledgment);
@@ -2053,7 +2195,11 @@ void main() {
           await connection.dispose();
         });
         await _waitFor(() => service.snapshots.hasValue);
-        final command = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.enable());
+        final command = service.command(
+          pluginId: "one",
+          request: const PluginLifecycleCommandRequest.enable(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
         await service.refresh();
         mutation.complete(_success(_response(token: "command-result")));
         await _waitFor(() => repository.loadCalls == 3);
@@ -2119,6 +2265,7 @@ void main() {
       final mutationFuture = service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitStatus(const ConnectionStatus.connectionLost(config: _config));
       mutation.complete(_success(_response(token: "mutation")));
@@ -2150,6 +2297,7 @@ void main() {
       final mutationFuture = service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection
         ..emitStatus(const ConnectionStatus.connectionLost(config: _config))
@@ -2215,6 +2363,7 @@ void main() {
 
       final result = await service.updateIdleTimeout(
         request: const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 20),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -2242,6 +2391,7 @@ void main() {
       final result = await service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.refresh(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultUncertain>());
@@ -2273,10 +2423,12 @@ void main() {
       final first = service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       final second = service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       firstMutation.complete(_success(_response(token: "unexpected-b", bridgeId: "br_b")));
       expect(await first, isA<PluginManagementMutationResultUncertain>());
@@ -2309,8 +2461,16 @@ void main() {
         await connection.dispose();
       });
       await _waitFor(() => service.snapshots.hasValue);
-      final first = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.enable());
-      final late = service.command(pluginId: "two", request: const PluginLifecycleCommandRequest.enable());
+      final first = service.command(
+        pluginId: "one",
+        request: const PluginLifecycleCommandRequest.enable(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
+      final late = service.command(
+        pluginId: "two",
+        request: const PluginLifecycleCommandRequest.enable(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await service.refresh();
       firstResponse.complete(_success(_response(token: "wrong-bridge", bridgeId: "br_b")));
       expect(await first, isA<PluginManagementMutationResultUncertain>());
@@ -2339,6 +2499,7 @@ void main() {
       final result = await service.command(
         pluginId: "one",
         request: const PluginLifecycleCommandRequest.enable(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
 
       expect(result, isA<PluginManagementMutationResultFailure>());
@@ -2698,7 +2859,11 @@ void main() {
       });
       await _waitFor(() => service.snapshots.hasValue);
 
-      final command = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+      final command = service.command(
+        pluginId: "one",
+        request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
       await _pump();
       // An idle row read before the bridge admitted the install keeps the tap's busy row.
       await service.refresh();
@@ -2821,7 +2986,11 @@ void main() {
             await connection.dispose();
           });
           await _waitFor(() => service.snapshots.hasValue);
-          final command = service.command(pluginId: "codex", request: const PluginLifecycleCommandRequest.install());
+          final command = service.command(
+            pluginId: "codex",
+            request: const PluginLifecycleCommandRequest.install(),
+            computer: const OnlyComputer(bridgeId: "bridge"),
+          );
           connection.emitInstallProgress(pluginId: "codex", phase: terminal);
           await _pump();
           if (terminal == PluginInstallPhase.failed) {
@@ -2836,7 +3005,11 @@ void main() {
           );
           expect(reportedEvents.single.parameters, {"outcome": terminal.name});
           if (terminal == PluginInstallPhase.failed) {
-            final retry = service.command(pluginId: "codex", request: const PluginLifecycleCommandRequest.install());
+            final retry = service.command(
+              pluginId: "codex",
+              request: const PluginLifecycleCommandRequest.install(),
+              computer: const OnlyComputer(bridgeId: "bridge"),
+            );
             expect(service.installStates.value["codex"], isA<PluginInstallInProgress>());
             await retry;
             expect(reportedEvents, hasLength(1));
@@ -2871,6 +3044,7 @@ void main() {
       await service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       connection.emitInstallProgress(pluginId: "codex", phase: PluginInstallPhase.downloading, percent: 5);
       await _pump();
@@ -2903,6 +3077,7 @@ void main() {
       final command = service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       // The row is busy from the tap, before any progress event arrives.
       await _pump();
@@ -2940,6 +3115,7 @@ void main() {
       await service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       await _pump();
 
@@ -2986,6 +3162,7 @@ void main() {
       final command = service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       await _pump();
       expect(service.installStates.value.containsKey("codex"), isTrue);
@@ -3023,6 +3200,7 @@ void main() {
       await service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       await _pump();
 
@@ -3058,6 +3236,7 @@ void main() {
       final command = service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       // The install completes while the response is still in flight, and the
       // response then comes back uncertain: the terminal event is proof the
@@ -3091,6 +3270,7 @@ void main() {
       await service.command(
         pluginId: "codex",
         request: const PluginLifecycleCommandRequest.install(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
       );
       await _pump();
 
@@ -3243,6 +3423,7 @@ class _FakePluginRepository() implements PluginRepository {
 
   @override
   Future<PluginAuthenticationContinuationResult> submitAuthenticationRedirect({
+    required OnlyComputer computer,
     required String pluginId,
     required Uri redirectUri,
   }) {
@@ -3252,6 +3433,7 @@ class _FakePluginRepository() implements PluginRepository {
 
   @override
   Future<PluginAuthenticationContinuationResult> submitAuthenticationCode({
+    required OnlyComputer computer,
     required String pluginId,
     required String code,
   }) {
@@ -3261,6 +3443,7 @@ class _FakePluginRepository() implements PluginRepository {
 
   @override
   Future<PluginAuthenticationStartResult> startAuthentication({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) {
@@ -3269,7 +3452,10 @@ class _FakePluginRepository() implements PluginRepository {
   }
 
   @override
-  Future<PluginAuthenticationCancelResult> cancelAuthentication({required String pluginId}) {
+  Future<PluginAuthenticationCancelResult> cancelAuthentication({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) {
     authenticationCancelCalls++;
     return _authenticationCancels.removeFirst();
   }
@@ -3283,6 +3469,7 @@ class _FakePluginRepository() implements PluginRepository {
 
   @override
   Future<PluginManagementMutationResult> command({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginLifecycleCommandRequest request,
   }) {
@@ -3291,6 +3478,7 @@ class _FakePluginRepository() implements PluginRepository {
 
   @override
   Future<PluginManagementMutationResult> updateIdleTimeout({
+    required OnlyComputer computer,
     required PluginIdleTimeoutUpdateRequest request,
   }) {
     return _nextMutation();

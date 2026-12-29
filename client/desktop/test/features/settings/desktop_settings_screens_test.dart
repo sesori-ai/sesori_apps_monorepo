@@ -69,7 +69,13 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 class _MockAddedMcpServersRepository() extends Mock implements AddedMcpServersRepository;
 class _MockRouteDispatcher() extends Mock implements RouteDispatcher;
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
-class _MockPluginManagementService() extends Mock implements PluginManagementService;
+
+class _MockPluginManagementService() extends Mock implements PluginManagementService {
+  this {
+    when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
+  }
+}
+
 class _MockDesktopAttentionService() extends Mock implements DesktopAttentionService;
 class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
@@ -150,6 +156,7 @@ const _bridgeState = BridgeControlState(
 
 void main() {
   setUpAll(() async {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
     // Ahem's uniform advances do not represent the packaged settings font at large text scales.
     final font = FontLoader("packages/theme_prego/Satoshi Prego");
     for (final weight in ["Regular", "Medium", "Bold"]) {
@@ -992,6 +999,7 @@ void main() {
         name: "Notes",
         address: "https://mcp.example.com",
         key: null,
+        computer: any(named: "computer"),
       ),
     ).thenAnswer((_) async {
       when(() => servers.list(profileId: "main")).thenAnswer(
@@ -1573,8 +1581,11 @@ void main() {
       userCode: "ABCD-EFGH",
     );
     when(
-      () =>
-          pluginService.startAuthentication(pluginId: "opencode", target: const PluginAuthenticationTarget.computer()),
+      () => pluginService.startAuthentication(
+        pluginId: "opencode",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async {
       authenticationChallenges.add({"opencode": challenge});
       return PluginAuthenticationStartResult.challenge(challenge: challenge);
@@ -1612,8 +1623,11 @@ void main() {
       authorizationUri: Uri.parse("https://auth.example/authorize"),
     );
     when(
-      () =>
-          pluginService.startAuthentication(pluginId: "opencode", target: const PluginAuthenticationTarget.computer()),
+      () => pluginService.startAuthentication(
+        pluginId: "opencode",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
     ).thenAnswer((_) async {
       authenticationChallenges.add({"opencode": challenge});
       return PluginAuthenticationStartResult.challenge(challenge: challenge);

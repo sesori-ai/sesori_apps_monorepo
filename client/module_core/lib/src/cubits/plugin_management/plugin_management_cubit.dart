@@ -3,6 +3,7 @@ import "package:collection/collection.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../platform/url_launcher.dart";
 import "../../repositories/models/plugin_management_result.dart";
@@ -24,39 +25,48 @@ class PluginManagementCubit({
 
   final CompositeSubscription _subscriptions = CompositeSubscription();
   int _authenticationGeneration = 0;
-  ({String pluginId, PluginAuthenticationTarget target})? _lastAuthenticationStart;
+  ({OnlyComputer computer, String pluginId, PluginAuthenticationTarget target})? _lastAuthenticationStart;
+
+  /// The computer an action started now is for. A flow that asks something
+  /// first takes it before it asks.
+  OnlyComputer get computer => _service.computer;
 
   Future<void> refresh() => _service.refresh();
 
   /// Signs the harness in to [target]: the computer's login, a new account or
-  /// an added one again. All three run the same sign-in challenge.
-  Future<void> startAuthentication({required String pluginId, required PluginAuthenticationTarget target}) async {
+  /// an added one again. All three run the same sign-in challenge. False when
+  /// it could not start, which nothing on the page shows.
+  Future<bool> startAuthentication({
+    required OnlyComputer computer,
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) async {
     final current = state;
-    if (isClosed || current is! PluginManagementReady) return;
+    if (isClosed || current is! PluginManagementReady) return false;
     if (current.authentication is! PluginAuthenticationPresentationIdle &&
         current.authentication is! PluginAuthenticationPresentationFailed &&
         current.authentication is! PluginAuthenticationPresentationSucceeded &&
         current.authentication is! PluginAuthenticationPresentationCancelled) {
-      return;
+      return false;
     }
-    if (current.harnessControlsBlocked(pluginId: pluginId)) return;
+    if (current.harnessControlsBlocked(pluginId: pluginId)) return false;
     final generation = ++_authenticationGeneration;
-    _lastAuthenticationStart = (pluginId: pluginId, target: target);
+    _lastAuthenticationStart = (computer: computer, pluginId: pluginId, target: target);
     emit(
       current.copyWith(
         authentication: PluginAuthenticationPresentationState.starting(pluginId: pluginId),
         authenticationTarget: target,
       ),
     );
-    final result = await _service.startAuthentication(pluginId: pluginId, target: target);
-    if (isClosed) return;
+    final result = await _service.startAuthentication(pluginId: pluginId, target: target, computer: computer);
+    if (isClosed) return true;
     final latest = state;
-    if (latest is! PluginManagementReady) return;
+    if (latest is! PluginManagementReady) return true;
     final currentAuthentication = latest.authentication;
     if (generation != _authenticationGeneration ||
         currentAuthentication is! PluginAuthenticationPresentationStarting ||
         currentAuthentication.pluginId != pluginId) {
-      return;
+      return true;
     }
     final challenge = _service.authenticationChallenges.valueOrNull?[pluginId];
     switch (result) {
@@ -71,7 +81,7 @@ class PluginManagementCubit({
             pluginId: pluginId,
             error: const PluginAuthenticationPresentationError.invalidChallenge(),
           );
-          return;
+          return true;
         }
         _setAuthentication(
           challenge is PluginAuthenticationBrowserChallenge
@@ -88,15 +98,17 @@ class PluginManagementCubit({
           error: _presentationErrorFor(failure: failure),
         );
     }
+    return true;
   }
 
-  /// Starts [pluginId]'s sign-in again for the login its last start targeted.
+  /// Starts [pluginId]'s sign-in again for the login and the computer its last
+  /// start targeted.
   Future<void> retryAuthentication({required String pluginId}) {
     final last = _lastAuthenticationStart;
-    return startAuthentication(
-      pluginId: pluginId,
-      target: last != null && last.pluginId == pluginId ? last.target : const PluginAuthenticationTarget.computer(),
-    );
+    final (:computer, :target) = last != null && last.pluginId == pluginId
+        ? (computer: last.computer, target: last.target)
+        : (computer: this.computer, target: const PluginAuthenticationTarget.computer());
+    return startAuthentication(computer: computer, pluginId: pluginId, target: target);
   }
 
   Future<void> launchAuthenticationBrowser() async {
@@ -259,6 +271,7 @@ class PluginManagementCubit({
   void dismissAuthentication() => _setAuthentication(const PluginAuthenticationPresentationState.idle());
 
   Future<void> enable({required String pluginId}) => _runCommand(
+    computer: computer,
     pluginId: pluginId,
     request: const PluginLifecycleCommandRequest.enable(),
     forceAction: null,
@@ -266,6 +279,7 @@ class PluginManagementCubit({
   );
 
   Future<void> disable({required String pluginId}) => _runCommand(
+    computer: computer,
     pluginId: pluginId,
     request: const PluginLifecycleCommandRequest.disable(mode: PluginStopMode.safe),
     forceAction: PluginManagementForceAction.disable,
@@ -273,6 +287,7 @@ class PluginManagementCubit({
   );
 
   Future<void> restart({required String pluginId}) => _runCommand(
+    computer: computer,
     pluginId: pluginId,
     request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
     forceAction: PluginManagementForceAction.restart,
@@ -282,6 +297,7 @@ class PluginManagementCubit({
   /// Installs the harness' managed runtime. The bridge accepts immediately;
   /// phase progress arrives through [PluginManagementReady.installs].
   Future<void> install({required String pluginId}) => _runCommand(
+    computer: computer,
     pluginId: pluginId,
     request: const PluginLifecycleCommandRequest.install(),
     forceAction: null,
@@ -289,6 +305,7 @@ class PluginManagementCubit({
   );
 
   Future<void> refreshSetup({required String pluginId}) => _runCommand(
+    computer: computer,
     pluginId: pluginId,
     request: const PluginLifecycleCommandRequest.refresh(),
     forceAction: null,
@@ -296,13 +313,18 @@ class PluginManagementCubit({
   );
 
   /// Removes an added account. Its new list arrives with the next management
-  /// snapshot; only a failure is kept on the harness' action.
-  Future<void> removeAccount({required String pluginId, required String accountId}) async {
+  /// snapshot; only a failure is kept on the harness' action. False when it
+  /// could not start.
+  Future<bool> removeAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+  }) async {
     final target = PluginManagementActionTarget.harness(pluginId: pluginId);
     final pending = _beginAction(target: target, replacePendingConfirmation: false);
-    if (pending == null) return;
-    final result = await _service.removeAccount(pluginId: pluginId, accountId: accountId);
-    if (!_ownsAction(target: target, action: pending)) return;
+    if (pending == null) return false;
+    final result = await _service.removeAccount(pluginId: pluginId, accountId: accountId, computer: computer);
+    if (!_ownsAction(target: target, action: pending)) return true;
     _setAction(
       target: target,
       action: switch (result) {
@@ -317,13 +339,24 @@ class PluginManagementCubit({
         ),
       },
     );
+    return true;
   }
 
   /// Renames an added account and answers whether it was. Only its name
   /// changes, so it runs beside a sign-in or a harness action. The new name
   /// arrives with the next management snapshot.
-  Future<bool> renameAccount({required String pluginId, required String accountId, required String label}) async {
-    final error = await _service.renameAccount(pluginId: pluginId, accountId: accountId, label: label);
+  Future<bool> renameAccount({
+    required OnlyComputer computer,
+    required String pluginId,
+    required String accountId,
+    required String label,
+  }) async {
+    final error = await _service.renameAccount(
+      pluginId: pluginId,
+      accountId: accountId,
+      label: label,
+      computer: computer,
+    );
     if (error != null) logw("Couldn't rename a harness account", error);
     return error == null;
   }
@@ -332,28 +365,38 @@ class PluginManagementCubit({
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
       _service.countAccountSessions(pluginId: pluginId, accountId: accountId);
 
-  Future<void> applyIdleTimeoutToAll({required PluginManagementIdleTimeoutInput input}) => _runTimeoutPlan(
+  /// The timeout changes answer false when they could not start.
+  Future<bool> applyIdleTimeoutToAll({
+    required OnlyComputer computer,
+    required PluginManagementIdleTimeoutInput input,
+  }) => _runTimeoutPlan(
+    computer: computer,
     target: const PluginManagementActionTarget.allHarnesses(),
     plan: _service.planApplyAllIdleTimeout(input: input),
   );
 
-  Future<void> setIdleTimeoutOverride({
+  Future<bool> setIdleTimeoutOverride({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginManagementIdleTimeoutInput input,
   }) => _runTimeoutPlan(
+    computer: computer,
     target: PluginManagementActionTarget.harness(pluginId: pluginId),
     plan: _service.planSetIdleTimeoutOverride(pluginId: pluginId, input: input),
   );
 
-  Future<void> clearIdleTimeoutOverride({required String pluginId}) => _runTimeoutPlan(
+  Future<bool> clearIdleTimeoutOverride({required OnlyComputer computer, required String pluginId}) => _runTimeoutPlan(
+    computer: computer,
     target: PluginManagementActionTarget.harness(pluginId: pluginId),
     plan: _service.planClearIdleTimeoutOverride(pluginId: pluginId),
   );
 
-  Future<void> confirmForce({required PluginManagementActionForceConfirmationRequired confirmation}) async {
+  /// False when [confirmation] no longer applies and nothing was sent.
+  Future<bool> confirmForce({required PluginManagementActionForceConfirmationRequired confirmation}) async {
     final target = PluginManagementActionTarget.harness(pluginId: confirmation.pluginId);
-    if (!_ownsAction(target: target, action: confirmation)) return;
-    await _runCommand(
+    if (!_ownsAction(target: target, action: confirmation)) return false;
+    return await _runCommand(
+      computer: confirmation.computer,
       pluginId: confirmation.pluginId,
       request: confirmation.request,
       forceAction: null,
@@ -379,7 +422,9 @@ class PluginManagementCubit({
     emit(current.copyWith(refresh: const PluginManagementRefreshState.idle()));
   }
 
-  Future<void> _runCommand({
+  /// False when it could not start.
+  Future<bool> _runCommand({
+    required OnlyComputer computer,
     required String pluginId,
     required PluginLifecycleCommandRequest request,
     required PluginManagementForceAction? forceAction,
@@ -387,22 +432,24 @@ class PluginManagementCubit({
   }) async {
     final target = PluginManagementActionTarget.harness(pluginId: pluginId);
     final pending = _beginAction(target: target, replacePendingConfirmation: replacePendingConfirmation);
-    if (pending == null) return;
+    if (pending == null) return false;
 
-    final result = await _service.command(pluginId: pluginId, request: request);
-    if (!_ownsAction(target: target, action: pending)) return;
+    final result = await _service.command(pluginId: pluginId, request: request, computer: computer);
+    if (!_ownsAction(target: target, action: pending)) return true;
 
     _setAction(
       target: target,
       action: _actionStateFor(
         result: result,
         target: target,
-        force: forceAction == null ? null : _ForceContext(pluginId: pluginId, action: forceAction),
+        force: forceAction == null ? null : _ForceContext(computer: computer, pluginId: pluginId, action: forceAction),
       ),
     );
+    return true;
   }
 
-  Future<void> _runTimeoutPlan({
+  Future<bool> _runTimeoutPlan({
+    required OnlyComputer computer,
     required PluginManagementActionTarget target,
     required PluginManagementCommandPlan plan,
   }) async {
@@ -414,9 +461,9 @@ class PluginManagementCubit({
         );
       case PluginManagementCommandPlanRequest(:final request):
         final pending = _beginAction(target: target, replacePendingConfirmation: false);
-        if (pending == null) return;
-        final result = await _service.updateIdleTimeout(request: request);
-        if (!_ownsAction(target: target, action: pending)) return;
+        if (pending == null) return false;
+        final result = await _service.updateIdleTimeout(request: request, computer: computer);
+        if (!_ownsAction(target: target, action: pending)) return true;
         // An idle-timeout update offers no force affordance, so a conflict here
         // is simply a failure.
         _setAction(
@@ -424,6 +471,7 @@ class PluginManagementCubit({
           action: _actionStateFor(result: result, target: target, force: null),
         );
     }
+    return true;
   }
 
   /// The one mutation-result to action-state mapping. [force] is non-null only
@@ -469,6 +517,7 @@ class PluginManagementCubit({
     return switch (_service.assessForce(conflict: conflict, action: force.action)) {
       PluginManagementForceAssessmentRequiresConfirmation(:final request) =>
         PluginManagementActionState.forceConfirmationRequired(
+          computer: force.computer,
           pluginId: force.pluginId,
           action: force.action,
           conflict: conflict,
@@ -824,6 +873,7 @@ PluginAuthenticationChallengePresentation _presentationForChallenge(PluginAuthen
 /// where the caller can offer that retry, so a force action can never travel
 /// without the plugin it applies to.
 final class const _ForceContext({
+  required final OnlyComputer computer,
   required final String pluginId,
   required final PluginManagementForceAction action,
 });
