@@ -425,6 +425,8 @@ void main() {
       address: "${stub.address}",
       signIn: const AddedMcpNewNoSignIn(),
       access: const AddedMcpAllAgents(),
+      purpose: null,
+      claimRequest: null,
     );
     stub.key = _key;
     expect(
