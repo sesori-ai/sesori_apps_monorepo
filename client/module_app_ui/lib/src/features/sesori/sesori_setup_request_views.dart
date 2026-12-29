@@ -137,7 +137,7 @@ class const _SetupDetail({
         unawaited(context.read<InboxCubit>().refresh());
         final route = ModalRoute.of(context);
         if (route != null && route.isCurrent) {
-          route.navigator?.pop();
+          context.popModal();
         } else {
           _closeRoute(route: route);
         }
