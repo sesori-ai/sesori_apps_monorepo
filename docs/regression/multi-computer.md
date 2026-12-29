@@ -151,7 +151,7 @@ and another while a phone works on the local bridge.
 
 - An app reaching a computer other than its target, a reconnect or relaunch landing elsewhere, or one app's traffic,
   broadcasts or live events reaching a bridge or app on another computer.
-- An app stuck on "<name> is offline" for a computer the account no longer has, or one that leaves a computer the
+- An app stuck on the offline view for a computer the account no longer has, or one that leaves a computer the
   account still has.
 - A switch leaving the previous computer's profile, chat, Questions, To-dos, PRs, activity or a pushed page on
   screen, the desktop computer button's tooltip keeping the old name, or a late answer from the previous computer
