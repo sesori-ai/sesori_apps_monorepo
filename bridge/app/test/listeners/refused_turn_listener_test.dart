@@ -265,7 +265,11 @@ void main() {
   });
 
   test("an answer whose send ended unclear doesn't hold back a later refused turn", () async {
-    answers.mode = ScriptedNoticeMode.crashAfterSend;
+    // Taken into a running turn that failed: its delivery waits for a turn
+    // that ends well.
+    answers
+      ..reaches.add(Future.value(PluginSesoriPromptReach.uncertain))
+      ..retries = Completer<void>().future;
     await answerPage(sessionId: "seo");
     await pumpEventQueue();
     await rig.turn(sessionId: "seo");

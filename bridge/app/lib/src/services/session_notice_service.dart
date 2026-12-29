@@ -99,19 +99,22 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: null,
+    onUnclear: null,
     isOpeningNotice: false,
   );
 
   /// [deliver] for a stored notice that must never go out twice.
   /// [onNotTaken] runs, on the lane when it can, each time the harness surely
   /// has nothing of the notice [build] made last. Without it nobody knows, so
-  /// a [build] run again then must not make that notice again.
+  /// a [build] run again then must not make that notice again. [onUnclear]
+  /// says so while the delivery still waits to try again.
   Future<SessionNoticeOutcome> deliverStored({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
+    required void Function() onUnclear,
   }) => _deliver(
     sessionId: sessionId,
     timing: timing,
@@ -121,6 +124,7 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: onNotTaken,
+    onUnclear: onUnclear,
     isOpeningNotice: false,
   );
 
@@ -152,6 +156,7 @@ class SessionNoticeService({
     build: build,
     onSent: onSent,
     onNotTaken: null,
+    onUnclear: null,
     isOpeningNotice: isOpeningNotice,
   );
 
@@ -161,6 +166,7 @@ class SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
+    required void Function()? onUnclear,
     required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
@@ -295,7 +301,11 @@ class SessionNoticeService({
               // harness that stays broken would fail it again at every idle,
               // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
-                if (reach == PluginSesoriPromptReach.failed) await onNotTaken?.call();
+                if (reach == PluginSesoriPromptReach.failed) {
+                  await onNotTaken?.call();
+                } else {
+                  onUnclear?.call();
+                }
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
                   "well or a later notice",

@@ -24,8 +24,8 @@ class KeptNoticeService({
   /// one waiting, so a refused notice still goes before the ones after it.
   final Map<_Line, int> _open = {};
 
-  /// How many deliveries run per session.
-  final Map<String, int> _sending = {};
+  /// The deliveries whose notice may still reach its agent by itself.
+  final Set<_Delivery> _underWay = {};
 
   /// Done before the first send, so what it finds is from an earlier bridge.
   late final Future<void> _leftoversRemoved = _removeLeftovers();
@@ -86,8 +86,9 @@ class KeptNoticeService({
   /// what its agent goes on with. One whose send ended unclear doesn't count:
   /// its harness starts a turn with it, or never got it.
   Future<bool> hasPending({required String sessionId}) async =>
-      // Read first: one taken for its send meanwhile is in [_sending] by then.
-      (await _kept.waitingAfterTurn(sessionId: sessionId)).isNotEmpty || _sending.containsKey(sessionId);
+      // Read first: one taken for its send meanwhile is under way by then.
+      (await _kept.waitingAfterTurn(sessionId: sessionId)).isNotEmpty ||
+      _underWay.any((delivery) => delivery.sessionId == sessionId);
 
   /// Forgets what waits for [sessionId], whose agent is retired.
   Future<void> removeOfSession({required String sessionId}) => _kept.removeOfSession(sessionId: sessionId);
@@ -127,9 +128,9 @@ class KeptNoticeService({
 
   Future<void> _send({required _Line line}) async {
     final (:sessionId, :timing) = line;
-    final delivery = _Delivery();
+    final delivery = _Delivery(sessionId: sessionId);
+    _underWay.add(delivery);
     _changeOpen(line: line, by: 1);
-    _sending.update(sessionId, (count) => count + 1, ifAbsent: () => 1);
     final outcome = await _notices.deliverStored(
       sessionId: sessionId,
       timing: timing,
@@ -147,9 +148,10 @@ class KeptNoticeService({
         if (delivery.key case final key?) await _kept.confirm(key: key);
       },
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
+      onUnclear: () => _underWay.remove(delivery),
     );
     if (delivery.key == null) _changeOpen(line: line, by: -1);
-    if (_sending.update(sessionId, (count) => count - 1) == 0) _sending.remove(sessionId);
+    _underWay.remove(delivery);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
       case SessionNoticeOutcome.sent:
@@ -214,7 +216,7 @@ class KeptNoticeService({
 
 typedef _Line = ({String sessionId, SessionNoticeTiming timing});
 
-class _Delivery() {
+class _Delivery({required final String sessionId}) {
   /// The notice its harness has, or may have.
   String? key;
 }

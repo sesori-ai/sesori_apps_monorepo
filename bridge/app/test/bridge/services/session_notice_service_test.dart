@@ -339,6 +339,29 @@ void main() {
       expect(recorded, 1);
     });
 
+    for (final reach in [PluginSesoriPromptReach.failed, PluginSesoriPromptReach.uncertain]) {
+      test("a stored one reports ${reach.name} while it still waits to try again", () async {
+        prompts.reaches.add(Future.value(reach));
+        final reported = <PluginSesoriPromptReach>[];
+        var done = false;
+        unawaited(
+          service
+              .deliverStored(
+                sessionId: "s1",
+                timing: SessionNoticeTiming.derived,
+                build: () async => const SessionNotice(summary: "answer", guidance: "", reference: null, detail: null),
+                onSent: () async {},
+                onNotTaken: () async => reported.add(PluginSesoriPromptReach.failed),
+                onUnclear: () => reported.add(PluginSesoriPromptReach.uncertain),
+              )
+              .then((_) => done = true),
+        );
+        await pumpEventQueue();
+        expect(reported, [reach]);
+        expect(done, isFalse);
+      });
+    }
+
     // As Pi reports each rejected prompt: an error, a status idle, then a
     // session idle.
     test("is not sent again while every turn keeps failing, however many idles each reports", () async {

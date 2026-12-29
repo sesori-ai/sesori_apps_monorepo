@@ -44,6 +44,9 @@ class ScriptedSessionNotices() implements SessionNoticeService {
   /// meanwhile. A notice past the list is confirmed at once.
   final List<Future<PluginSesoriPromptReach>> reaches = [];
 
+  /// What a notice whose answer was uncertain waits for before it tries again.
+  Future<void>? retries;
+
   Future<void> _lane = Future.value();
 
   /// When set, every notice waits while its agent's opening notice does,
@@ -58,7 +61,14 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
-  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: null);
+  }) => _deliverOnce(
+    sessionId: sessionId,
+    timing: timing,
+    build: build,
+    onSent: onSent,
+    onNotTaken: null,
+    onUnclear: null,
+  );
 
   @override
   Future<SessionNoticeOutcome> deliverStored({
@@ -67,7 +77,15 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken);
+    required void Function() onUnclear,
+  }) => _deliverOnce(
+    sessionId: sessionId,
+    timing: timing,
+    build: build,
+    onSent: onSent,
+    onNotTaken: onNotTaken,
+    onUnclear: onUnclear,
+  );
 
   @override
   void retryFailed() {}
@@ -78,6 +96,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
+    required void Function()? onUnclear,
   }) async {
     if (turnEnds case final ends?) {
       waiting++;
@@ -89,8 +108,14 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         agents: agents,
         sessionId: sessionId,
         isOpeningNotice: false,
-        deliver: () =>
-            _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken),
+        deliver: () => _onLane(
+          sessionId: sessionId,
+          timing: timing,
+          build: build,
+          onSent: onSent,
+          onNotTaken: onNotTaken,
+          onUnclear: onUnclear,
+        ),
       );
     }
     return await _onLane(
@@ -99,6 +124,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       build: build,
       onSent: onSent,
       onNotTaken: onNotTaken,
+      onUnclear: onUnclear,
     );
   }
 
@@ -108,6 +134,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
+    required void Function()? onUnclear,
   }) async {
     final previous = _lane;
     final done = Completer<void>();
@@ -138,13 +165,19 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         outcomes.add(SessionNoticeOutcome.sent);
         return SessionNoticeOutcome.sent;
       case final reach:
-        if (reach != PluginSesoriPromptReach.uncertain) await onNotTaken?.call();
+        if (reach == PluginSesoriPromptReach.uncertain) {
+          onUnclear?.call();
+          await retries;
+        } else {
+          await onNotTaken?.call();
+        }
         return await _onLane(
           sessionId: sessionId,
           timing: timing,
           build: build,
           onSent: onSent,
           onNotTaken: onNotTaken,
+          onUnclear: onUnclear,
         );
     }
   }
