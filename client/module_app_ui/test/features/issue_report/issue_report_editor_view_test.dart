@@ -7,6 +7,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../support/voice_input_fixture.dart";
+
 class _MockIssueReportService() extends Mock implements IssueReportService;
 
 const _versions = IssueReportVersionsAttachment(
@@ -57,7 +59,12 @@ void main() {
     ).thenAnswer((invocation) async => _request(submissionId: invocation.namedArguments[#submissionId] as String));
   });
 
-  Future<void> pumpEditor({required WidgetTester tester}) async {
+  Future<void> pumpEditor({
+    required WidgetTester tester,
+    IssueReportOrigin origin = const IssueReportFromSettings(),
+    String? spoken,
+    bool isOffline = false,
+  }) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -66,9 +73,14 @@ void main() {
         theme: buildPregoThemeData(brightness: Brightness.dark),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => spoken == null && !isOffline
+            ? child ?? const SizedBox()
+            : voiceFieldsFixture(spoken: spoken, child: child ?? const SizedBox()),
         home: Scaffold(
           body: BlocProvider(
-            create: (_) => IssueReportCubit(service: service, origin: const IssueReportFromSettings()),
+            // A new report each time.
+            key: UniqueKey(),
+            create: (_) => IssueReportCubit(service: service, origin: origin),
             child: IssueReportEditorView(
               chrome: SettingsPageInWindowSubpage(title: "Report an issue", onBack: () {}),
               onDone: () => doneCalls++,
@@ -96,6 +108,93 @@ void main() {
     expect(find.text("Add a title."), findsOneWidget);
     expect(find.text("Describe what happened."), findsOneWidget);
     expect(find.text("Send this report?"), findsNothing);
+  });
+
+  testWidgets("the description is spoken, never the title or the log excerpt, and Send waits for the words", (
+    tester,
+  ) async {
+    await pumpEditor(
+      tester: tester,
+      spoken: "It went empty.",
+      origin: const IssueReportFromAgent(
+        todoId: "todo-1",
+        title: "Sessions vanish",
+        description: "Opened the list.",
+        report: SesoriInboxIssueReport(
+          excerpt: "Error: fixture",
+          versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key("issue-report-excerpt")), findsOneWidget);
+    expect(find.byKey(const ValueKey("voice-field-microphone")), findsOneWidget);
+
+    final gesture = await holdMicrophone(
+      tester: tester,
+      field: find.byKey(const Key("issue-report-description")),
+    );
+    await tester.tap(find.byKey(const Key("issue-report-send")));
+    await tester.pump();
+    expect(find.text("Finish recording first."), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    expect(find.text("Opened the list. It went empty."), findsOneWidget);
+    expect(find.text("Send this report?"), findsNothing);
+
+    await tester.tap(find.byKey(const Key("issue-report-send")));
+    await tester.pumpAndSettle();
+    verify(
+      () => service.prepare(
+        origin: any(named: "origin"),
+        submissionId: any(named: "submissionId"),
+        title: "Sessions vanish",
+        description: "Opened the list. It went empty.",
+        excerpt: any(named: "excerpt"),
+        includeVersions: any(named: "includeVersions"),
+        contactAllowed: any(named: "contactAllowed"),
+      ),
+    ).called(1);
+  });
+
+  const agentReport = SesoriInboxIssueReport(
+    excerpt: "Error: fixture",
+    versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
+  );
+  for (final (description, first, second) in const [
+    ("from Settings", IssueReportFromSettings(), IssueReportFromSettings()),
+    (
+      "of an agent",
+      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
+      IssueReportFromAgent(todoId: "todo-2", title: "Frozen", description: "Closed it.", report: agentReport),
+    ),
+  ]) {
+    testWidgets("words for a closed report $description never go into the next one", (tester) async {
+      await pumpEditor(tester: tester, spoken: "It went empty.", origin: first);
+      final gesture = await holdMicrophone(tester: tester, field: find.byKey(const Key("issue-report-description")));
+      await pumpEditor(tester: tester, spoken: "It went empty.", origin: second);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.textContaining("It went empty."), findsNothing);
+      expect(find.text("Copy text"), findsOneWidget);
+    });
+  }
+
+  testWidgets("a recording that can't be written out goes with its closed report, which says so", (tester) async {
+    for (final closesWhileRecording in [true, false]) {
+      await pumpEditor(tester: tester, isOffline: true);
+      final gesture = await holdMicrophone(tester: tester, field: find.byKey(const Key("issue-report-description")));
+      if (!closesWhileRecording) {
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.text("Recording saved"), findsOneWidget);
+      }
+      await pumpEditor(tester: tester, isOffline: true);
+      if (closesWhileRecording) await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text("Transcription failed. Record again or type instead."), findsOneWidget);
+      expect(find.text("Recording saved"), findsNothing);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    }
   });
 
   testWidgets("shows the versions attachment ticked, and the contact box unticked", (tester) async {
