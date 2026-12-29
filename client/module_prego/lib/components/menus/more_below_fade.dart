@@ -6,12 +6,9 @@ import "../../motion/prego_desktop_scroll_behavior.dart";
 /// lies on while more follows below; at the end nothing is covered.
 /// Put it directly around the scroll view, so it leaves with it. The fade is
 /// decorative: taps and scrolls pass through, and a desktop scrollbar's track
-/// stays clear. A list too short for a large-text row beside the fade has none.
+/// stays clear.
 class const MoreBelowFade({super.key, required final Widget child}) extends StatefulWidget {
   static const double height = 56;
-
-  /// The fade's height over a scroll view [viewport] high.
-  static double heightIn({required double viewport}) => viewport < height * 3 ? 0 : height;
 
   @override
   State<MoreBelowFade> createState() => _MoreBelowFadeState();
@@ -25,7 +22,7 @@ class _MoreBelowFadeState() extends State<MoreBelowFade> {
     if (depth != 0 || metrics.axis != Axis.vertical) return false;
     // A reversed scroll view starts at its bottom, so what is below lies before.
     final below = axisDirectionIsReversed(metrics.axisDirection) ? metrics.extentBefore : metrics.extentAfter;
-    final hasMore = below > 1 && MoreBelowFade.heightIn(viewport: metrics.viewportDimension) > 0;
+    final hasMore = below > 1;
     if (hasMore != _hasMore) setState(() => _hasMore = hasMore);
     return false;
   }

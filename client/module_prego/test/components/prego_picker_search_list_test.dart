@@ -138,7 +138,7 @@ void main() {
     expect(find.text("option 38").hitTestable(), findsOneWidget);
   });
 
-  testWidgets("a list too short for a large row beside the fade has none, and keeps the highlight in view", (
+  testWidgets("a list too short for a large row beside the fade keeps the highlight in view", (
     tester,
   ) async {
     await pumpList(
@@ -148,13 +148,11 @@ void main() {
       size: const Size(390, 200),
       textScale: 3,
     );
-    final fade = find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity));
     final list = tester.getRect(find.byType(ListView));
     void expectShown({required int option}) {
       final row = tester.getRect(find.text("option $option"));
       expect(row.top, greaterThanOrEqualTo(list.top), reason: "option $option");
       expect(row.bottom, lessThanOrEqualTo(list.bottom), reason: "option $option");
-      expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
     }
 
     for (var i = 1; i < 10; i++) {

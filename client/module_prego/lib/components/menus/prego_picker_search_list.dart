@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -140,9 +142,10 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
       if (row == null) return;
       final box = row.findRenderObject();
       if (box is! RenderBox) return;
-      final fade = MoreBelowFade.heightIn(viewport: _scrollController.position.viewportDimension);
       // With the fade's height below it, so the highlighted option never sits under the fade.
-      box.showOnScreen(rect: Rect.fromLTWH(0, 0, box.size.width, box.size.height + fade));
+      // A list too short for both shows the option from its top.
+      final height = math.min(box.size.height + MoreBelowFade.height, _scrollController.position.viewportDimension);
+      box.showOnScreen(rect: Rect.fromLTWH(0, 0, box.size.width, height));
     });
   }
 
