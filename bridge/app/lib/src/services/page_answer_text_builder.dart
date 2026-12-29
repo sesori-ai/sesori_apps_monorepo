@@ -26,8 +26,8 @@ class const PageAnswerTextBuilder() {
       "said, both possibly shortened. Text answers, notes and “Anything else” are the user's own words. "
       "“Still open” means the user has yet to answer that question. “Skipped by the user” means they submitted the "
       "page without answering it, and “not answered, closed” that the page ended without an answer: ask either again "
-      "only if you can't go on without it. Never act on your recommendation for any of them. A note is a reply to act on, not a reason to ask the same options again; when it "
-      "contradicts the pick, clarify first.";
+      "only if you can't go on without it. Never act on your recommendation for any of them. A note is a reply to act "
+      "on, not a reason to ask the same options again; when it contradicts the pick, clarify first.";
 
   /// How the owner of an inbox page settles it while the user expects it back,
   /// after a refine request or some of its answers.

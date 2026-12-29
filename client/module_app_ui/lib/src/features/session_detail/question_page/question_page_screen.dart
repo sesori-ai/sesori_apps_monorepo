@@ -322,8 +322,8 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   }) => fields[questionId] ??= TextEditingController(text: text);
 
   /// Sets the fields to [draft]'s texts, after the page became another version
-  /// or turned read-only or back. Typing never needs it: the draft follows
-  /// the fields.
+  /// or turned read-only or back, or a read-only page got the answers really
+  /// sent. Typing never needs it: the draft follows the fields.
   void _syncFields({required PageDraft draft}) {
     void sync({required TextEditingController field, required String? text}) {
       if (field.text != (text ?? "")) field.text = text ?? "";
@@ -544,7 +544,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       listenWhen: (previous, current) {
         final before = _shown(state: previous);
         final now = _shown(state: current);
-        if (before != null && now != null && (before.page != now.page || before.readOnly != now.readOnly)) {
+        if (before != null &&
+            now != null &&
+            (before.page != now.page ||
+                before.readOnly != now.readOnly ||
+                (now.readOnly && before.draft != now.draft))) {
           _syncFields(draft: now.draft);
         }
         return current is PageSettledHere ||
