@@ -29,6 +29,19 @@ class _ThrowingGetHandler(final Object _error) extends GetRequestHandler<Object>
   }) async => throw _error;
 }
 
+class _UnreadableBodyHandler() extends BodyRequestHandler<Object, SuccessEmptyResponse> {
+  this
+    : super(
+        method: HttpMethod.post,
+        path: "/fixture",
+        fromJson: (json) => throw FormatException("unexpected $json"),
+      );
+
+  @override
+  Future<SuccessEmptyResponse> handle({required RelayRequest request, required Object body}) async =>
+      const SuccessEmptyResponse();
+}
+
 void main() {
   group("HttpMethod", () {
     test("parses supported external methods case-insensitively", () {
@@ -194,5 +207,18 @@ void main() {
       final response = await respond(StateError("boom"));
       expect(response.status, 500);
     });
+  });
+
+  test("a body that can't be read is logged without what it holds", () async {
+    final logged = StringBuffer();
+    Log.sink = logged.write;
+    addTearDown(() => Log.sink = null);
+
+    final response = await _UnreadableBodyHandler().routeForTest(
+      makeRequest("POST", "/fixture", body: '{"value":"fixture-value"}'),
+    );
+
+    expect(response.status, 400);
+    expect(logged.toString(), allOf(contains("FormatException"), isNot(contains("fixture-value"))));
   });
 }
