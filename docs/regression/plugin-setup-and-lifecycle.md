@@ -145,6 +145,22 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   needs it (a prompt, a new session, a duty) waits for the check instead of failing, and no
   harness is swapped for another. A late "ready" makes it usable without a restart; a late
   failure gives the same state as before. Ending the bridge ends the running checks' processes.
+<a id="a-refused-sign-in-is-checked-again"></a>
+
+- A refused sign-in is checked again, for every harness that reports a missing one, because a harness
+  can refuse one turn while its other sessions keep working with the same login. About 3 seconds after a
+  refused turn the bridge checks the harness once, however many sessions were refused. Until then no card
+  shows, nothing stops, running turns go on and new messages run.
+  - Login fine: no card, and the harness keeps running.
+  - Still signed out, or the check can't tell: the card shows and the harness stops.
+  - Refused again within 5 minutes of a good check, by the same session or by one the harness doesn't
+    name: the card shows and the harness stops at once, and no check runs by itself, since the check
+    can't tell (an expired login). Another session refused in that time gets its own check.
+- A harness found signed out, at a bridge start too, is checked again after about 3 seconds and once more
+  after 30, then left alone. Opening one of its chats checks it again. When it is signed in by then, the
+  card goes without a tap and waiting messages are sent. At a bridge start the card can show for those 3
+  seconds although the login is fine. A gateway or cloud provider that refused its credentials isn't
+  checked by itself.
 - While a harness is being checked, harness settings list it under the enabled ones with "Checking…",
   its chats show "Checking <harness>…" in place of the message box, without a settings button, and
   Sesori's setup and the first screen say "Checking…" instead of offering an install. All move on by
