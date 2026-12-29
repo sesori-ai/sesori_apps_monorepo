@@ -22,6 +22,9 @@ class VoiceTranscriptionService({
   required final VoiceModeRepository _voiceModeRepository,
   required final VoiceCapture _capture,
 }) {
+  /// The session that started last. Only one records at a time in the whole app.
+  VoiceTranscriptionSession? _latest;
+
   /// [allowLive] is false where dictation keeps recording first, whatever the
   /// voice mode says. A change of mode applies from the next session.
   VoiceTranscriptionSession createSession({required bool allowLive}) {
@@ -67,7 +70,7 @@ class VoiceTranscriptionService({
   Stream<void> maxDurationReachedStream({required VoiceTranscriptionSession session}) =>
       session._maxDurationReachedController.stream;
 
-  /// Reports a live dictation while the user may still be holding. Delivered
+  /// Reports a dictation while the user may still be holding. Delivered
   /// synchronously, so a release can never overtake an ending.
   Stream<VoiceLiveEvent> liveEventStream({required VoiceTranscriptionSession session}) =>
       session._liveEventsController.stream;
@@ -108,9 +111,11 @@ class VoiceTranscriptionService({
       return Future<void>.value();
     }
 
+    final previous = _latest;
+    _latest = session;
     return _trackStart(
       session: session,
-      operation: _start(session: session),
+      operation: _start(session: session, previous: previous),
     );
   }
 
@@ -121,7 +126,30 @@ class VoiceTranscriptionService({
     });
   }
 
-  Future<void> _start({required VoiceTranscriptionSession session}) async {
+  /// Has [session] finish what it still records, and waits until it let go of
+  /// the microphone, also when it was stopping already, not for its words.
+  Future<void> _takeOver({required VoiceTranscriptionSession session}) async {
+    final state = session._state;
+    if (state is _VoiceSessionStarting || state is _VoiceSessionRecording || state is _VoiceSessionLiveRecording) {
+      // Delivered synchronously, so its stop or cancel is under way below.
+      session._liveEventsController.add(const VoiceTakenOver());
+    }
+    try {
+      await session._startFuture;
+      await session._cancelFuture;
+      await session._stopFuture;
+      if (session._state case _VoiceSessionLiveFinishing(:final run)) await run.microphoneStopped;
+    } on VoiceTranscriptionError catch (error) {
+      logd("The dictation taken over did not finish: $error");
+    } on VoiceCaptureError catch (error, stackTrace) {
+      logw("The dictation taken over could not stop cleanly", error, stackTrace);
+    }
+  }
+
+  Future<void> _start({
+    required VoiceTranscriptionSession session,
+    required VoiceTranscriptionSession? previous,
+  }) async {
     final generation = ++session._generation;
     session._state = const _VoiceSessionStarting();
     // Read once, here: the dictation keeps this mode whatever the switches do next.
@@ -130,6 +158,7 @@ class VoiceTranscriptionService({
     if (session._allowLive && !session._canRunOnDevice) unawaited(_checkOnDevice(session: session));
 
     try {
+      if (previous != null && previous != session) await _takeOver(session: previous);
       final prewarmFuture = session._prewarmFuture;
       if (prewarmFuture != null) await prewarmFuture.timeout(_recorderPrewarmTimeout);
       if (!_ownsGeneration(session: session, generation: generation)) {
@@ -610,6 +639,7 @@ class VoiceTranscriptionService({
     await session._maxDurationReachedController.close();
     await session._liveEventsController.close();
     session._state = const _VoiceSessionDisposed();
+    if (_latest == session) _latest = null;
   }
 
   static bool _ownsGeneration({

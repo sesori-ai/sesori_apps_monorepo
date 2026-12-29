@@ -27,6 +27,8 @@ the server. Desktop always uses the server.
   audio plays, so only an actual recording takes the audio session.
 - One interaction at a time: a concurrent start is ignored, and a release during recorder startup discards the
   incomplete recording.
+- One recording at a time in the whole app. Starting one in another chat or field first finishes the running one, whose
+  words land in its own box, unsent.
 - Starting, recording, transcribing, and cancelling are mutually exclusive composer interactions; input from a stale
   interaction cannot reset or append text into a newer one.
 - While recording the composer shows live amplitude, holds a stable layout, keeps the screen awake, and offers
@@ -51,11 +53,12 @@ the server. Desktop always uses the server.
   pencil (far left in both input modes; it arms at 90% of the way from the hold point and fills solid) puts the words
   in the box. Sliding up out of the pill reddens it continuously and arms 64 px above its top edge with a haptic tick
   and "Release to cancel"; sliding back restores it, and cancelling keeps what the box held.
-- Nothing leaves when the transcript is empty or the hold was under 200 ms. A dictation cut off at the limit, a retried
+- Nothing leaves when the transcript is empty or the hold was under 200 ms; that hold says "Hold the button while you
+  speak.", except on desktop, where a click records. A dictation cut off at the limit, a retried
   recording, a hold the system cancelled, a keyboard tap during transcribing, and a composer that refuses the send all
   land in the box. An automatic send does not raise the keyboard unless the field already had it.
 - The composer stays open and the X still stops a transcription under way.
-- The feedback sheet keeps words in its own field and never sends by itself.
+- The feedback sheet puts words into its own field at the cursor, or at the end, and never sends by itself.
 - The draft tracks voice-origin spans, so a message retaining one counts as voice-assisted input.
 - A voice-assisted message reaches the agent, and shows in the sender's own bubble, marked whole as `🎙️ "words"`, so the
   agent allows for misheard words. The composer and a restored draft hold plain words, generated and pending titles use
@@ -67,7 +70,7 @@ the server. Desktop always uses the server.
 - An unset `voice_live_enabled` means record first. A phone reads it at launch, so a Firebase change applies from its next
   cold launch.
 - Unset, `voice_on_device_enabled` leaves on-device on, and a phone reads it at launch like `voice_live_enabled`. Until
-  it has loaded and the device has answered, a hold uses the server. The feedback sheet always uses the server.
+  it has loaded and the device has answered, a hold uses the server.
 - iOS runs a dictation only when it already has the model for a locale equivalent to the device's. A model it can get
   downloads in the background without any prompt, and that hold uses the server. Each such hold checks again, so the
   next one after the download runs on the device.
@@ -80,8 +83,8 @@ the server. Desktop always uses the server.
   One that fails mid-dictation lands the words so far in the box with the cut-off notice, or shows a failure with no
   Retry, since it keeps no recording. One that stops answering after release gives up after 15 seconds the same way.
 - A hold takes the voice mode once, when it starts, and keeps it whatever the switch does next. It never waits for an
-  answer: until the mode has loaded and the host has said it can stream, a hold records first. The feedback sheet always
-  records first.
+  answer: until the mode has loaded and the host has said it can stream, a hold records first. The feedback
+  sheet follows the same mode, and shows its words once they are final.
 - A live dictation sends its audio as it is spoken. Audio spoken before the server is ready waits in memory, up to
   30 seconds, and goes first, so a start that reaches `ready` within that loses nothing. The server refuses more than 5 seconds ahead of real time,
   so up to 4 seconds go at once and the rest follows at real time, with new audio behind it. The words lag by that

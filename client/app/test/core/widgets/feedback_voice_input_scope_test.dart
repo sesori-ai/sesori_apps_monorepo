@@ -26,6 +26,6 @@ void main() {
       ),
     );
 
-    verify(() => service.createSession(allowLive: false)).called(1);
+    verify(() => service.createSession(allowLive: true)).called(1);
   });
 }

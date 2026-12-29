@@ -60,6 +60,82 @@ void main() {
     session = service.createSession(allowLive: false);
   });
 
+  group("one recording at a time", () {
+    late MockVoiceCaptureSession otherCapture;
+    late VoiceTranscriptionSession other;
+    late VoiceInputCubit cubit;
+
+    setUp(() {
+      otherCapture = MockVoiceCaptureSession();
+      when(otherCapture.start).thenAnswer((_) async {});
+      when(otherCapture.close).thenAnswer((_) async {});
+      when(() => otherCapture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
+      when(capture.createSession).thenReturn(otherCapture);
+      other = service.createSession(allowLive: false);
+      cubit = VoiceInputCubit(service: service, session: session);
+      addTearDown(cubit.close);
+    });
+
+    test("a second one waits for the first to let go of the microphone, and the first gets its words", () async {
+      final stopped = Completer<VoiceRecordingArtifact>();
+      when(captureSession.stop).thenAnswer((_) => stopped.future);
+      await cubit.startRecording();
+
+      final second = service.start(session: other);
+      await pumpEventQueue();
+      expect(cubit.state, const VoiceInputState.transcribing(limitReached: false));
+      verifyNever(otherCapture.start);
+
+      stopped.complete(artifact);
+      await second;
+      verify(otherCapture.start).called(1);
+      await pumpEventQueue();
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
+    });
+
+    test("a second one also waits for a first that was released and still stops", () async {
+      final stopped = Completer<VoiceRecordingArtifact>();
+      when(captureSession.stop).thenAnswer((_) => stopped.future);
+      await cubit.startRecording();
+      final released = cubit.stopAndTranscribe(limitReached: false);
+
+      final second = service.start(session: other);
+      await pumpEventQueue();
+      verifyNever(otherCapture.start);
+      stopped.complete(artifact);
+      await second;
+      verify(otherCapture.start).called(1);
+      await released;
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
+    });
+
+    test("one still starting is cancelled, with nothing said and no failure shown", () async {
+      final started = Completer<void>();
+      when(captureSession.start).thenAnswer((_) => started.future);
+      final first = cubit.startRecording();
+      await pumpEventQueue();
+
+      final second = service.start(session: other);
+      await pumpEventQueue();
+      verifyNever(otherCapture.start);
+      started.complete();
+      await first;
+      await second;
+      expect(cubit.state, const VoiceInputState.idle());
+      verify(otherCapture.start).called(1);
+      verifyNever(captureSession.stop);
+    });
+
+    test("a first one that can't stop does not keep the second from starting", () async {
+      when(captureSession.stop).thenThrow(VoiceCaptureError.failed(innerError: StateError("stop failed")));
+      await cubit.startRecording();
+      await service.start(session: other);
+      verify(otherCapture.start).called(1);
+      await pumpEventQueue();
+      expect(cubit.state, isA<VoiceInputTranscriptionFailed>());
+    });
+  });
+
   test("creates one distinct platform session for each composer", () {
     final firstCapture = MockVoiceCaptureSession();
     final secondCapture = MockVoiceCaptureSession();

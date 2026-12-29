@@ -1064,7 +1064,7 @@ void main() {
       addTearDown(source.changed.close);
       final live = PendingPageCubit(
         source: source,
-        drafts: PageDraftRepository(),
+        drafts: PageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial())),
         filePreviews: _MockFilePreviewRepository(),
         connectionService: connection,
         fileReferenceOpener: _MockFileReferenceOpenService(),

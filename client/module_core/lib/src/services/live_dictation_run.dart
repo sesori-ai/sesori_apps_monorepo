@@ -109,6 +109,9 @@ final class LiveDictationRun({
 
   Future<LiveDictationEnding> get ended => _ended.future;
 
+  /// Completes once a [finish] has stopped the microphone, before the words.
+  Future<void> get microphoneStopped => _micStop ?? Future<void>.value();
+
   /// Stops the microphone and asks for the final words once its last frames are
   /// out, which waits for `ready` after a quick release and for the allowed pace
   /// after a slow start.

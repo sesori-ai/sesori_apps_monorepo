@@ -652,8 +652,8 @@ void main() {
       });
     });
 
-    test("nothing is ever more than 4 s ahead of real time, however it is held and released", () {
-      for (final heldFrames in const [41, 70, 300]) {
+    for (final heldFrames in const [41, 70, 300]) {
+      test("nothing is ever more than 4 s ahead of real time, held for $heldFrames frames and released", () {
         whileHeld((async) {
           speak(async, from: 0, count: heldFrames);
           final readyAt = async.elapsed;
@@ -675,8 +675,8 @@ void main() {
           expect(sentNumbers(), List.generate(heldFrames + 20, (index) => index));
           expect(mostAhead, const Duration(seconds: 4), reason: "It uses the whole allowance and never passes it.");
         });
-      }
-    });
+      });
+    }
 
     test("a frame that doesn't fit yet waits whole, so no sample is ever cut", () {
       whileHeld((async) {
