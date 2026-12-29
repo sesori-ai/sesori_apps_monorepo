@@ -59,6 +59,9 @@ the server. Desktop always uses the server.
   land in the box. An automatic send does not raise the keyboard unless the field already had it.
 - The composer stays open and the X still stops a transcription under way.
 - The feedback sheet puts words into its own field at the cursor, or at the end, and never sends by itself.
+- The text fields of a question page take spoken words the same way, see
+  [Sesori questions and To-dos](sesori-questions-and-todos.md). Closing one keeps what was said so far. A hold the
+  system cancels there ends like a release.
 - The draft tracks voice-origin spans, so a message retaining one counts as voice-assisted input.
 - A voice-assisted message reaches the agent, and shows in the sender's own bubble, marked whole as `🎙️ "words"`, so the
   agent allows for misheard words. The composer and a restored draft hold plain words, generated and pending titles use

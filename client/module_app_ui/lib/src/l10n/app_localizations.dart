@@ -5158,6 +5158,36 @@ abstract class AppLocalizations {
   /// **'Too many recordings in a short time. Wait a minute, then try again.'**
   String get voiceErrorTooMany;
 
+  /// Label of a field's microphone button while it records; it ends the recording and writes out the words.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get voiceStopRecording;
+
+  /// Notice when the user sends an answer while they still record into one of its fields, or its words are still being written out.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish recording first.'**
+  String get voiceFinishFirst;
+
+  /// Notice when the user sends an answer while a recording for one of its fields could not be written out and waits with its Retry and Discard buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry or discard your recording first.'**
+  String get voiceRetryFirst;
+
+  /// Notice when a question page was answered elsewhere while the user spoke into one of its fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This is already closed. What you said wasn\'t added.'**
+  String get voiceTooLateTitle;
+
+  /// Button that copies the spoken words the question page can no longer take.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy text'**
+  String get voiceTooLateCopy;
+
   /// Notice after a microphone button that records while held was let go too soon to hold any speech.
   ///
   /// In en, this message translates to:

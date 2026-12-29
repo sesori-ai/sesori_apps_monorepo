@@ -62,7 +62,7 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
 
   /// Puts the words into whatever the draft holds now, including text typed
   /// while transcribing, up to the server's limit.
-  void _insertWords(String words) {
+  void _insertWords({required String words}) {
     _text.value = insertSpokenWords(value: _text.value, words: words, maxLength: feedbackMessageMaxLength);
     _inputMode = ComposerInputMode.voiceAssisted;
     if (_text.selection.end < _text.text.length) return;
@@ -78,8 +78,48 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
     });
   }
 
+  void _handleVoiceState({required VoiceInputState state}) {
+    final loc = context.loc;
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final notice = voiceNotice(loc: loc, state: state);
+    if (notice != null) alerts.show(title: notice.message, variant: notice.variant);
+    final voice = context.read<VoiceInputCubit>();
+    switch (state) {
+      case VoiceInputCompleted(:final transcript):
+        final words = transcript.trim();
+        if (words.isNotEmpty) _insertWords(words: words);
+        voice.acknowledgeOutcome();
+      case VoiceInputStartFailed() || VoiceInputTranscriptionFailed():
+        voice.acknowledgeOutcome();
+      case VoiceInputRetryPending(:final error):
+        // The approved flow drops a recording that could not be transcribed
+        // and invites a fresh one; the draft stays as it is.
+        alerts.show(
+          title: voiceFailureMessage(loc: loc, error: error),
+          variant: PregoPopupAlertsNotificationsVariant.error,
+        );
+        unawaited(voice.discard());
+      case VoiceInputIdle() ||
+          VoiceInputStarting() ||
+          VoiceInputRecording() ||
+          VoiceInputLiveRecording() ||
+          VoiceInputTranscribing() ||
+          VoiceInputLiveFinishing() ||
+          VoiceInputRetrying() ||
+          VoiceInputRetryCancelling() ||
+          VoiceInputDiscarding() ||
+          VoiceInputCancelling():
+        break;
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BlocListener<VoiceInputCubit, VoiceInputState>(
+    listener: (context, state) => _handleVoiceState(state: state),
+    child: _buildContent(context: context),
+  );
+
+  Widget _buildContent({required BuildContext context}) {
     final prego = context.prego;
     final loc = context.loc;
     final state = context.watch<FeedbackSheetCubit>().state;
@@ -257,8 +297,11 @@ class _FeedbackPrivateStepState() extends State<FeedbackPrivateStep> {
             // The row keeps its 44px height in every voice state, so the draft
             // above it never moves; only the leading slot cross-fades.
             VoiceFieldInput(
+              voice: context.read<VoiceInputCubit>(),
+              state: context.watch<VoiceInputCubit>().state,
               enabled: editable,
-              onWords: _insertWords,
+              look: VoiceFieldLook.composer,
+              onStart: null,
               builder: ({required microphone, required status}) => Row(
                 children: [
                   Expanded(

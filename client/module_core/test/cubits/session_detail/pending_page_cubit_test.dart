@@ -599,6 +599,22 @@ void main() {
     expect(cubit.state, isA<PageEditing>());
   });
 
+  test("text that arrives after the page closed joins the unsent draft, for when it opens again", () async {
+    final cubit = create();
+    await editing(cubit);
+    cubit.setNote(note: "Later");
+    await cubit.close();
+    cubit
+      ..setText(questionId: "why", text: "Faster")
+      ..setRefineNote(note: "Shorter");
+    expect(cubit.unsentDraft.note, "Later");
+    final again = create();
+    final draft = (await editing(again)).draft;
+    expect(draft.answers["why"]?.value, const PageTextAnswer(text: "Faster"));
+    expect(draft.note, "Later");
+    expect(again.refineNote, "Shorter");
+  });
+
   test("a page answered elsewhere while open locks at once, then shows the answers sent, not the picks here", () async {
     final cubit = create();
     await editing(cubit);
