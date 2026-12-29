@@ -3,8 +3,6 @@ import "dart:async";
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
-import "../foundation/account_ended.dart";
-
 /// The unsent note of each To-do on this surface, keyed by To-do id. They live
 /// in memory only, so closing and reopening a To-do keeps what the user wrote
 /// until it is sent, the To-do closes, the user signs out or the app quits.

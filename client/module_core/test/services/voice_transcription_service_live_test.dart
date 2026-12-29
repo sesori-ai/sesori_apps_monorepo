@@ -7,6 +7,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/api/on_device_speech_api.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_protocol.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 import "package:test/test.dart";
 
 import "../capabilities/voice/fake_realtime_voice_channel.dart";
@@ -172,6 +173,7 @@ void main() {
       repository: repository,
       voiceModeRepository: voiceModeRepository,
       capture: platform,
+      lifecycleSource: FakeLifecycleSource(),
     );
   });
 
@@ -1044,6 +1046,7 @@ void main() {
         repository: repository,
         voiceModeRepository: voiceModeRepository,
         capture: platform,
+        lifecycleSource: FakeLifecycleSource(),
       );
       session = await createSession();
       unawaited(service.prewarm(session: session));

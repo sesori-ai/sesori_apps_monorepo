@@ -10,6 +10,7 @@ import "package:sesori_app_ui/src/platform/voice/flutter_voice_capture.dart";
 import "package:sesori_app_ui/src/platform/voice/recording_file_provider.dart";
 import "package:sesori_app_ui/src/platform/voice/wake_lock_service.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 
 class MockAudioRecorder() extends Mock implements AudioRecorder;
 
@@ -19,6 +20,10 @@ abstract interface class _RecorderPrewarmTarget() {
 }
 
 class MockRecorderPrewarm() extends Mock implements _RecorderPrewarmTarget;
+
+class _MockVoiceRepository() extends Mock implements VoiceRepository;
+
+class _MockVoiceModeRepository() extends Mock implements VoiceModeRepository;
 
 class MockRecordingFileProvider() extends Mock implements RecordingFileProvider;
 
@@ -84,6 +89,68 @@ void main() {
   tearDown(() async {
     await amplitudeController.close();
     await tempDirectory.delete(recursive: true);
+  });
+
+  test("a dictation waits until one whose field closed let go of the microphone", () async {
+    final events = <String>[];
+    final stopped = Completer<void>();
+    AudioRecorder recorderNamed(String name, {required Future<void> stopping}) {
+      final recorder = MockAudioRecorder();
+      when(recorder.hasPermission).thenAnswer((_) async => true);
+      when(() => recorder.start(any(), path: any(named: "path"))).thenAnswer((_) async => events.add("start $name"));
+      when(recorder.stop).thenAnswer((_) async {
+        events.add("stop $name");
+        await stopping;
+        events.add("stopped $name");
+        return recordingPath;
+      });
+      when(() => recorder.onAmplitudeChanged(any())).thenAnswer((_) => amplitudeController.stream);
+      when(recorder.dispose).thenAnswer((_) async {});
+      return recorder;
+    }
+
+    final recorders = [
+      recorderNamed("A", stopping: stopped.future),
+      recorderNamed("B", stopping: Future.value()),
+    ].iterator;
+    final voiceMode = _MockVoiceModeRepository();
+    when(() => voiceMode.onDeviceEnabled).thenReturn(false);
+    when(() => voiceMode.mode).thenReturn(const VoiceModeAfterRecording());
+    final lifecycle = FakeLifecycleSource();
+    addTearDown(lifecycle.dispose);
+    final service = VoiceTranscriptionService(
+      repository: _MockVoiceRepository(),
+      voiceModeRepository: voiceMode,
+      lifecycleSource: lifecycle,
+      capture: FlutterVoiceCapture(
+        recorderPrewarm: null,
+        fileProvider: fileProvider,
+        wakeLockService: wakeLockService,
+        audioFormat: audioFormat,
+        recorderFactory: () {
+          recorders.moveNext();
+          return recorders.current;
+        },
+      ),
+    );
+    VoiceInputCubit field() => VoiceInputCubit(
+      service: service,
+      session: service.createSession(allowLive: false),
+    );
+    final (first, second) = (field(), field());
+
+    await first.startRecording();
+    final closing = first.close();
+    final starting = second.startRecording();
+    await pumpEventQueue();
+    expect(events, ["start A", "stop A"]);
+
+    stopped.complete();
+    await closing;
+    await starting;
+    expect(events, ["start A", "stop A", "stopped A", "start B"]);
+    expect(second.state, const VoiceInputState.recording());
+    await second.close();
   });
 
   test("prewarm checks permission without prompting and disposes its recorder", () async {

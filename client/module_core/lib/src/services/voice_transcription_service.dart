@@ -8,6 +8,7 @@ import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_mode.dart";
 import "../foundation/models/voice/voice_transcription_error.dart";
 import "../logging/logging.dart";
+import "../platform/lifecycle_source.dart";
 import "../platform/voice_capture.dart";
 import "../repositories/voice_mode_repository.dart";
 import "../repositories/voice_repository.dart";
@@ -21,9 +22,22 @@ class VoiceTranscriptionService({
   required final VoiceRepository _repository,
   required final VoiceModeRepository _voiceModeRepository,
   required final VoiceCapture _capture,
+  required LifecycleSource lifecycleSource,
 }) {
+  late final StreamSubscription<LifecycleState> _appLeaves;
+
   /// The session that started last. Only one records at a time in the whole app.
   VoiceTranscriptionSession? _latest;
+
+  this {
+    // Whoever started it: a screen reader's recording has no finger to lose.
+    _appLeaves = lifecycleSource.lifecycleStateStream
+        .where((state) => state == LifecycleState.paused)
+        .listen((_) => _requestFinish(session: _latest));
+  }
+
+  @disposeMethod
+  Future<void> dispose() => _appLeaves.cancel();
 
   /// [allowLive] is false where dictation keeps recording first, whatever the
   /// voice mode says. A change of mode applies from the next session.
@@ -126,14 +140,20 @@ class VoiceTranscriptionService({
     });
   }
 
-  /// Has [session] finish what it still records, and waits until it let go of
-  /// the microphone, also when it was stopping already, not for its words.
-  Future<void> _takeOver({required VoiceTranscriptionSession session}) async {
-    final state = session._state;
+  /// Has [session] finish if it records. Delivered synchronously, so its stop
+  /// or cancel is under way once this returns.
+  static void _requestFinish({required VoiceTranscriptionSession? session}) {
+    final state = session?._state;
     if (state is _VoiceSessionStarting || state is _VoiceSessionRecording || state is _VoiceSessionLiveRecording) {
-      // Delivered synchronously, so its stop or cancel is under way below.
-      session._liveEventsController.add(const VoiceTakenOver());
+      session?._liveEventsController.add(const VoiceTakenOver());
     }
+  }
+
+  /// Has [session] finish what it still records, and waits until it let go of
+  /// the microphone, also when it was stopping or closing already, not for its
+  /// words.
+  Future<void> _takeOver({required VoiceTranscriptionSession session}) async {
+    _requestFinish(session: session);
     try {
       await session._startFuture;
       await session._cancelFuture;
@@ -144,6 +164,8 @@ class VoiceTranscriptionService({
     } on VoiceCaptureError catch (error, stackTrace) {
       logw("The dictation taken over could not stop cleanly", error, stackTrace);
     }
+    // Closing stops the recorder too, and can begin while the above waits.
+    if (session._state is _VoiceSessionClosing) await session._closed.future;
   }
 
   Future<void> _start({
@@ -573,7 +595,14 @@ class VoiceTranscriptionService({
   Future<void> close({required VoiceTranscriptionSession session}) async {
     if (session._state is _VoiceSessionDisposed) return;
     if (session._state is! _VoiceSessionClosing) invalidate(session: session);
+    try {
+      await _close(session: session);
+    } finally {
+      if (!session._closed.isCompleted) session._closed.complete();
+    }
+  }
 
+  Future<void> _close({required VoiceTranscriptionSession session}) async {
     final prewarmFuture = session._prewarmFuture;
     if (prewarmFuture != null) {
       try {
@@ -687,6 +716,7 @@ class VoiceTranscriptionSession._({
   Future<void>? _startFuture;
   Future<VoiceRecordingArtifact>? _stopFuture;
   Future<void>? _cancelFuture;
+  final Completer<void> _closed = Completer<void>();
   Timer? _maxDurationTimer;
 
   /// False until the voice mode says live and this host can stream, which is also
