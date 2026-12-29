@@ -53,32 +53,73 @@ class McpAuthenticationService({
   int _observationVersion = 0;
   int _staleVersion = 0;
   int? _readingEpoch;
+
+  /// The connection whose computer last said where its sign-in stands. An observation from before it may be outdated.
+  int? _confirmedEpoch;
   int _mutationVersion = 0;
-  ({String attemptId, PluginAuthenticationBrowserOwner owner, PluginAuthenticationBrowserChallenge challenge})?
-  _browser;
+  _SignInPhase _phase = const _NoSignIn();
+
+  /// The closing of earlier pages' listeners.
+  Future<void> _closing = Future.value();
+
+  /// The open sheets that show a sign-in. Without one, a late page has nowhere to lead back to.
+  int _sheets = 0;
 
   ValueStream<McpAuthenticationClientState> get states => _states.stream;
   McpAuthenticationClientState get currentState => _states.value;
+
+  void sheetOpened() => _sheets++;
+
+  void sheetClosed() {
+    _sheets--;
+    if (_sheets == 0 && _phase is _LatePage) unawaited(_endSignIn());
+  }
 
   void _onConnection({required ConnectionStatus status}) {
     final next = status;
     final previous = _connection;
     if (_states.isClosed) return;
     if (next is! ConnectionConnected || previous is! ConnectionConnected || next.config != previous.config) {
-      _reset();
+      final mayReturn = _mayReturn(from: previous, to: next);
+      if (_awaitsReturn && mayReturn) {
+        _suspend();
+      } else {
+        _reset(keepsLatePage: mayReturn);
+      }
     }
     _connection = next;
+  }
+
+  /// Whether the computer waits for the page this app opened, or got its address and hasn't finished yet.
+  bool get _awaitsReturn => switch (currentState.observation) {
+    McpAuthenticationObserved(state: McpAuthenticationCallbackChallenge()) => _phase is _OwnSignIn,
+    McpAuthenticationObserved() => _phase is _HandedOver,
+    McpAuthenticationOffline() ||
+    McpAuthenticationLoading() ||
+    McpAuthenticationIdentityUnavailable() ||
+    McpAuthenticationReadFailure() => false,
+  };
+
+  /// Whether [to] can still lead back to the computer [from] was for.
+  bool _mayReturn({required ConnectionStatus from, required ConnectionStatus to}) {
+    if (to is ConnectionDisconnected) return false;
+    final (previous, next) = (from.targetBridgeId, to.targetBridgeId);
+    return previous == null || previous == next;
   }
 
   void _onManagement({required PluginManagementLoadResult snapshot}) {
     if (_states.isClosed || _connection is! ConnectionConnected) return;
     if (snapshot case PluginManagementLoadResultSupported(:final response, refreshError: null)) {
       if (_bridgeId != response.bridgeId) {
-        _reset();
+        final sameComputer = switch (_phase) {
+          _NoSignIn() => false,
+          _OwnSignIn(:final bridgeId) || _LatePage(:final bridgeId) => bridgeId == response.bridgeId,
+        };
+        if (!sameComputer || _phase is _LatePage) _reset(keepsLatePage: sameComputer);
         _bridgeId = response.bridgeId;
         _invalidate();
       }
-    } else if (_bridgeId == null) {
+    } else if (_bridgeId == null && _phase is! _OwnSignIn) {
       _observe(
         observation: snapshot is PluginManagementLoadResultLoading
             ? const McpAuthenticationLoading()
@@ -87,10 +128,20 @@ class McpAuthenticationService({
     }
   }
 
-  void _reset() {
+  /// Stops trusting the connection, but keeps the open page's sign-in for the same computer's return.
+  void _suspend() {
     _epoch++;
     _bridgeId = null;
-    unawaited(_releaseBrowser());
+    _request(request: const McpAuthenticationRequestIdle());
+    if (_phase is _ReturnHeld || _phase is _HandedOver) {
+      _browserState(browser: const McpAuthenticationBrowserReturned(computerAway: true));
+    }
+  }
+
+  void _reset({required bool keepsLatePage}) {
+    _epoch++;
+    _bridgeId = null;
+    if (!keepsLatePage || _phase is! _LatePage) unawaited(_endSignIn());
     _states.add(
       const McpAuthenticationClientState(
         observation: McpAuthenticationOffline(),
@@ -98,6 +149,42 @@ class McpAuthenticationService({
         browser: McpAuthenticationBrowserIdle(),
       ),
     );
+  }
+
+  /// Forgets the sign-in and closes its listener. Completes once every earlier one is closed too.
+  Future<void> _endSignIn() {
+    final phase = _phase;
+    _phase = const _NoSignIn();
+    switch (phase) {
+      case _PageOpen(:final owner) || _LatePage(:final owner):
+        _closing = Future.wait([_closing, _closePage(owner: owner)]);
+      case _NoSignIn() || _PageGone() || _ReturnHeld() || _HandedOver():
+        break;
+    }
+    return _closing;
+  }
+
+  Future<void> _closePage({required PluginAuthenticationBrowserOwner owner}) async {
+    final failure = await _browserService.cancel(owner: owner);
+    if (failure == null) return;
+    loge(
+      "MCP authentication browser cleanup failed",
+      _McpAuthenticationBrowserCleanupException(innerError: failure.innerError),
+      failure.stackTrace,
+    );
+  }
+
+  /// Ends the sign-in the computer no longer waits for. Its open page can still lead back to the sheet.
+  void _leavePage() {
+    switch (_phase) {
+      case _PageOpen(:final bridgeId, :final owner) when _sheets > 0:
+        _phase = _LatePage(bridgeId: bridgeId, owner: owner);
+        _browserService.discardReturn(owner: owner);
+      case _OwnSignIn():
+        unawaited(_endSignIn());
+      case _NoSignIn() || _LatePage():
+        break;
+    }
   }
 
   bool _current({required int epoch}) =>
@@ -129,6 +216,7 @@ class McpAuthenticationService({
   Future<void> start({required McpAuthenticationStartRequest request}) async {
     if (currentState.request is McpAuthenticationRequestPending) return;
     final computer = _connectionService.currentComputer;
+    if (_phase is _LatePage) await _endSignIn();
     if (_bridgeId == null) await _managementService.refresh();
     if (currentState.request is McpAuthenticationRequestPending) return;
     await _mutate(
@@ -153,12 +241,17 @@ class McpAuthenticationService({
     }
     // Read-only preparation can be cancelled even before its native mode is known.
     final epoch = _epoch;
+    if (!_current(epoch: epoch)) {
+      // The computer can't hear it now; it ends the sign-in once its own wait is over.
+      _reset(keepsLatePage: false);
+      return;
+    }
     final computer = _connectionService.currentComputer;
     await _mutate(
       kind: McpAuthenticationRequestKind.cancellation,
       send: () async {
         _browserState(browser: const McpAuthenticationBrowserIdle());
-        await _releaseBrowser();
+        await _endSignIn();
         if (!_current(epoch: epoch)) {
           return const McpAuthenticationReceived(result: McpAuthenticationResultUnknown());
         }
@@ -202,19 +295,33 @@ class McpAuthenticationService({
   void _apply({required McpAuthenticationResponse response}) {
     _observationVersion++;
     if (response case McpAuthenticationReceived(result: McpAuthenticationStateResult(:final state))) {
+      _confirmedEpoch = _epoch;
       final nextId = mcpAuthenticationAttempt(state: state)?.attemptId;
       final active = mcpAuthenticationRunning(state: state);
-      final browser = _browser;
+      final phase = _phase;
       final changedChallenge =
-          browser != null &&
+          phase is _PageOpen &&
           state is McpAuthenticationCallbackChallenge &&
-          (browser.challenge.authorizationUri.toString() != state.authorizationUrl ||
-              browser.challenge.expectedCallbackUri.toString() != state.expectedCallbackUrl);
-      if (!active || browser != null && (browser.attemptId != nextId || changedChallenge)) {
-        unawaited(_releaseBrowser());
+          (phase.challenge.authorizationUri.toString() != state.authorizationUrl ||
+              phase.challenge.expectedCallbackUri.toString() != state.expectedCallbackUrl);
+      if (!active || phase is _OwnSignIn && phase.attemptId != nextId || changedChallenge) {
+        _leavePage();
+        _browserState(browser: const McpAuthenticationBrowserIdle());
+      } else if (phase is _HandedOver && phase.epoch != _epoch) {
+        // Back after a drop during the hand-over.
+        if (state is McpAuthenticationCallbackChallenge) {
+          // The address got lost, and it is never sent twice: end the sign-in here and on the computer.
+          _phase = _PageGone(bridgeId: phase.bridgeId, attemptId: phase.attemptId);
+          _observe(observation: McpAuthenticationObserved(state: state, refreshFailure: null));
+          _browserState(browser: const McpAuthenticationBrowserReturnLost());
+          unawaited(cancel());
+          return;
+        }
+        _phase = _HandedOver(bridgeId: phase.bridgeId, attemptId: phase.attemptId, epoch: _epoch);
         _browserState(browser: const McpAuthenticationBrowserIdle());
       }
       _observe(observation: McpAuthenticationObserved(state: state, refreshFailure: null));
+      unawaited(_handOverCallback());
     } else {
       final previous = currentState.observation;
       _observe(
@@ -225,8 +332,41 @@ class McpAuthenticationService({
     }
   }
 
+  /// Gives the computer the address the page returned with, once: only the computer and attempt the page was for,
+  /// and only after that computer said on this connection that it still waits.
+  Future<void> _handOverCallback() async {
+    final held = _phase;
+    if (held is! _ReturnHeld || !_current(epoch: _epoch) || held.bridgeId != _bridgeId) return;
+    if (_confirmedEpoch != _epoch) return;
+    if (currentState.observation
+        case McpAuthenticationObserved(state: McpAuthenticationCallbackChallenge(:final attempt))
+        when attempt.attemptId == held.attemptId) {
+      final handedOver = _HandedOver(bridgeId: held.bridgeId, attemptId: held.attemptId, epoch: _epoch);
+      _phase = handedOver;
+      _browserState(browser: const McpAuthenticationBrowserReturned(computerAway: false));
+      await _mutate(
+        kind: McpAuthenticationRequestKind.continuation,
+        send: () => _repository.continueAuthentication(
+          request: McpAuthenticationContinueRequest(
+            attemptId: held.attemptId,
+            callbackUrl: held.callback.toString(),
+          ),
+          computer: _connectionService.currentComputer,
+        ),
+      );
+      // After a drop, the next read of the same computer tells whether the address arrived.
+      if (_states.isClosed || !identical(_phase, handedOver) || handedOver.epoch != _epoch) return;
+      if (currentState.observation case McpAuthenticationObserved(state: McpAuthenticationCallbackChallenge())) {
+        // The computer didn't take it; the user can open the page again.
+        _phase = _PageGone(bridgeId: held.bridgeId, attemptId: held.attemptId);
+      }
+      _browserState(browser: const McpAuthenticationBrowserIdle());
+    }
+  }
+
   /// Recovery never launches a destination. Only this explicit user intent does.
   Future<void> openBrowser() async {
+    await _closing;
     final state = switch (currentState.observation) {
       McpAuthenticationObserved(state: final McpAuthenticationCallbackChallenge challenge) => challenge,
       McpAuthenticationIdentityUnavailable() ||
@@ -235,11 +375,13 @@ class McpAuthenticationService({
       McpAuthenticationReadFailure() ||
       McpAuthenticationObserved() => null,
     };
-    final bridgeId = _bridgeId;
+    // While the connection is away, the page of a sign-in already under way can still open; its return is kept.
+    final phase = _phase;
+    final bridgeId = _bridgeId ?? (phase is _OwnSignIn ? phase.bridgeId : null);
     if (state == null || bridgeId == null) return;
+    if (currentState.browser is McpAuthenticationBrowserReturned) return;
     final epoch = _epoch;
-    if (!_current(epoch: epoch)) return;
-    final previous = _browser;
+    final previous = phase is _PageOpen ? phase : null;
     if (currentState.browser is McpAuthenticationBrowserOpening ||
         currentState.browser is McpAuthenticationBrowserWaiting) {
       // The user may have closed the page; the first open still owns the callback.
@@ -272,8 +414,17 @@ class McpAuthenticationService({
       isLocalBridge: _locality.isLocalBridge(bridgeId: bridgeId),
       reuseActiveListener: previous != null,
       onPhase: (phase) {
-        if (!_currentAttempt(epoch: epoch, attemptId: state.attempt.attemptId)) return;
-        _browser = (attemptId: state.attempt.attemptId, owner: owner, challenge: challenge);
+        switch (phase) {
+          case PluginAuthenticationBrowserPhase.opening:
+            _phase = _PageOpen(
+              bridgeId: bridgeId,
+              attemptId: state.attempt.attemptId,
+              owner: owner,
+              challenge: challenge,
+            );
+          case PluginAuthenticationBrowserPhase.waiting:
+            if (!_opened(owner: owner)) return;
+        }
         _browserState(
           browser: switch (phase) {
             PluginAuthenticationBrowserPhase.opening => const McpAuthenticationBrowserOpening(),
@@ -282,79 +433,39 @@ class McpAuthenticationService({
         );
       },
       onDetachedFailure: (failure) {
-        if (_currentAttempt(epoch: epoch, attemptId: state.attempt.attemptId) && identical(_browser?.owner, owner)) {
-          _browser = null;
-          _browserState(browser: McpAuthenticationBrowserFailed(failure: failure));
-        }
+        if (!_opened(owner: owner)) return;
+        _phase = _PageGone(bridgeId: bridgeId, attemptId: state.attempt.attemptId);
+        _browserState(browser: McpAuthenticationBrowserFailed(failure: failure));
       },
     );
-    if (!_currentAttempt(epoch: epoch, attemptId: state.attempt.attemptId)) return;
+    // The sign-in may have ended while the browser was closing; that cleanup owns the rest.
+    if (_states.isClosed || result is! PluginAuthenticationBrowserBusy && !_opened(owner: owner)) return;
+    final pageGone = _PageGone(bridgeId: bridgeId, attemptId: state.attempt.attemptId);
     switch (result) {
       case PluginAuthenticationBrowserBusy():
         _browserState(browser: const McpAuthenticationBrowserBlocked());
       case PluginAuthenticationBrowserDirect():
         _browserState(browser: const McpAuthenticationBrowserWaiting());
       case PluginAuthenticationBrowserCaptured(:final callbackUri):
-        _browser = null;
-        _browserState(browser: const McpAuthenticationBrowserIdle());
-        if (currentState.observation case McpAuthenticationObserved(state: McpAuthenticationCallbackChallenge())) {
-          await _mutate(
-            kind: McpAuthenticationRequestKind.continuation,
-            send: () => _repository.continueAuthentication(
-              request: McpAuthenticationContinueRequest(
-                attemptId: state.attempt.attemptId,
-                callbackUrl: callbackUri.toString(),
-              ),
-              computer: _connectionService.currentComputer,
-            ),
-          );
-        }
+        _phase = _ReturnHeld(bridgeId: bridgeId, attemptId: state.attempt.attemptId, callback: callbackUri);
+        _browserState(
+          browser: McpAuthenticationBrowserReturned(computerAway: !_current(epoch: _epoch)),
+        );
+        await _handOverCallback();
       case PluginAuthenticationBrowserFlowCancelled():
-        // Matching cleanup already owns native cancellation or connection teardown.
-        if (!identical(_browser?.owner, owner) ||
-            currentState.browser is! McpAuthenticationBrowserOpening &&
-                currentState.browser is! McpAuthenticationBrowserWaiting) {
-          return;
-        }
-        _browser = null;
+        _phase = pageGone;
         _browserState(browser: const McpAuthenticationBrowserIdle());
         await cancel();
       case PluginAuthenticationBrowserFlowFailed():
-        if (!result.retryableWithActiveListener) _browser = null;
+        if (!result.retryableWithActiveListener) _phase = pageGone;
         _browserState(browser: McpAuthenticationBrowserFailed(failure: result));
     }
   }
 
-  bool _currentAttempt({required int epoch, required String attemptId}) =>
-      _current(epoch: epoch) &&
-      switch (currentState.observation) {
-        McpAuthenticationObserved(:final state) =>
-          mcpAuthenticationAttempt(state: state)?.attemptId == attemptId && mcpAuthenticationRunning(state: state),
-        McpAuthenticationIdentityUnavailable() ||
-        McpAuthenticationOffline() ||
-        McpAuthenticationLoading() ||
-        McpAuthenticationReadFailure() => false,
-      };
-
-  Future<void> _releaseBrowser() async {
-    final browser = _browser;
-    if (browser == null) return;
-    try {
-      final failure = await _browserService.cancel(owner: browser.owner);
-      if (identical(_browser?.owner, browser.owner)) {
-        _browser = null;
-        if (failure != null) {
-          loge(
-            "MCP authentication browser cleanup failed",
-            _McpAuthenticationBrowserCleanupException(innerError: failure.innerError),
-            failure.stackTrace,
-          );
-        }
-      }
-    } finally {
-      if (identical(_browser?.owner, browser.owner)) _browser = null;
-    }
-  }
+  bool _opened({required PluginAuthenticationBrowserOwner owner}) => switch (_phase) {
+    _PageOpen(owner: final open) => identical(open, owner),
+    _NoSignIn() || _PageGone() || _ReturnHeld() || _HandedOver() || _LatePage() => false,
+  };
 
   void _observe({required McpAuthenticationObservation observation}) => _states.add(
     McpAuthenticationClientState(
@@ -384,10 +495,40 @@ class McpAuthenticationService({
     _bridgeId = null;
     final closing = _states.close();
     await _subscriptions.cancel();
-    await _releaseBrowser();
+    await _endSignIn();
     await closing;
   }
 }
+
+/// Where the sign-in this app opened a page for stands.
+sealed class const _SignInPhase();
+
+final class const _NoSignIn() extends _SignInPhase;
+
+/// A sign-in the computer waits for. It outlives a dropped connection.
+sealed class const _OwnSignIn({required final String bridgeId, required final String attemptId}) extends _SignInPhase;
+
+final class const _PageOpen({
+  required super.bridgeId,
+  required super.attemptId,
+  required final PluginAuthenticationBrowserOwner owner,
+  required final PluginAuthenticationBrowserChallenge challenge,
+}) extends _OwnSignIn;
+
+/// Its page failed, closed or returned in vain; the user can open it again.
+final class const _PageGone({required super.bridgeId, required super.attemptId}) extends _OwnSignIn;
+
+/// The page returned, and its address waits for the computer. Never stored or logged.
+final class const _ReturnHeld({required super.bridgeId, required super.attemptId, required final Uri callback})
+    extends _OwnSignIn;
+
+/// The address was sent, once, on the connection of [epoch].
+final class const _HandedOver({required super.bridgeId, required super.attemptId, required final int epoch})
+    extends _OwnSignIn;
+
+/// The open page of a sign-in the computer gave up on: it only leads the user back to the app.
+final class const _LatePage({required final String bridgeId, required final PluginAuthenticationBrowserOwner owner})
+    extends _SignInPhase;
 
 final class const _McpAuthenticationBrowserCleanupException({required final Object innerError}) implements Exception {
   @override

@@ -3,15 +3,20 @@ import "dart:convert";
 import "dart:math";
 
 import "package:injectable/injectable.dart";
+import "package:meta/meta.dart";
+import "package:rxdart/rxdart.dart";
 
 import "../foundation/io/plugin_authentication_loopback_server.dart";
 import "../foundation/platform/plugin_authentication_browser.dart";
 import "../logging/logging.dart";
+import "../platform/lifecycle_source.dart";
 import "../repositories/models/plugin_management_result.dart";
 
 const pluginAuthenticationCallbackScheme = "com.sesori.auth";
 const _callbackHost = "complete";
-const _operationLifetime = Duration(minutes: 5);
+
+/// How long an open page can still lead back to the app after the computer stopped waiting for it.
+const _lateReturnLimit = Duration(minutes: 15);
 
 enum PluginAuthenticationBrowserPhase() {
   opening,
@@ -51,14 +56,26 @@ final class const PluginAuthenticationBrowserFlowFailed({
   required final bool retryableWithActiveListener,
 }) extends PluginAuthenticationBrowserFlowResult;
 
+/// The callback listener stopped and could not start again, so the open sign-in page can no longer return.
+final class const PluginAuthenticationListenerLostException({required final Object innerError}) implements Exception {
+  @override
+  String toString() => "Authentication callback listener was lost";
+}
+
 /// Owns browser mode, callback listener lifetime, nonce validation, retry, and cleanup.
+///
+/// A flow has no time limit of its own: its owner ends it, or leaves it with [discardReturn], once the computer stops
+/// waiting.
 @lazySingleton
 class PluginAuthenticationBrowserService({
   required PluginAuthenticationLoopbackServer loopbackServer,
   required PluginAuthenticationBrowser browser,
+  required LifecycleSource lifecycleSource,
+  @ignoreParam @visibleForTesting final DateTime Function() _now = DateTime.now,
 }) {
   final PluginAuthenticationLoopbackServer _loopbackServer = loopbackServer;
   final PluginAuthenticationBrowser _browser = browser;
+  final LifecycleSource _lifecycleSource = lifecycleSource;
   final Random _random = Random.secure();
   _PluginAuthenticationBrowserOperation? _active;
 
@@ -70,6 +87,8 @@ class PluginAuthenticationBrowserService({
     required void Function(PluginAuthenticationBrowserPhase phase) onPhase,
     required void Function(PluginAuthenticationBrowserFlowFailed failure) onDetachedFailure,
   }) async {
+    final left = _active;
+    if (left != null && left.lateUntil != null) await _finishLate(operation: left);
     final active = _active;
     if (active != null && (!identical(active.owner, owner) || !reuseActiveListener || active.finishing != null)) {
       return const PluginAuthenticationBrowserBusy();
@@ -103,7 +122,6 @@ class PluginAuthenticationBrowserService({
         onDetachedFailure: onDetachedFailure,
       );
       _active = operation;
-      operation.timer = Timer(_operationLifetime, () => _expire(operation: operation));
     }
     onPhase(PluginAuthenticationBrowserPhase.opening);
 
@@ -158,6 +176,7 @@ class PluginAuthenticationBrowserService({
     final binding = _loopbackServer
         .bind(
           expectedCallbackUri: operation.challenge.expectedCallbackUri,
+          expectedState: authenticationState(uri: operation.challenge.authorizationUri),
           bounceUri: _browser.returnsToApp ? operation.bounceUri : null,
         )
         .then<_BindingResult>(
@@ -188,8 +207,43 @@ class PluginAuthenticationBrowserService({
           return closeFailure ?? result;
         }
         operation.session = session;
+        _listenAgainOnReturn(operation: operation, session: session);
+        unawaited(
+          session.callback.then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) =>
+                _loseListener(operation: operation, error: error, stackTrace: stackTrace),
+          ),
+        );
         return null;
     }
+  }
+
+  /// The system may take a suspended app's listener away, so coming back from another app starts it again.
+  void _listenAgainOnReturn({
+    required _PluginAuthenticationBrowserOperation operation,
+    required PluginAuthenticationLoopbackSession session,
+  }) {
+    var away = false;
+    operation.followLifecycle(
+      subscription: _lifecycleSource.lifecycleStateStream.listen((state) {
+        switch (state) {
+          case LifecycleState.hidden || LifecycleState.paused:
+            away = true;
+          case LifecycleState.resumed:
+            final lateUntil = operation.lateUntil;
+            if (lateUntil != null && !_now().isBefore(lateUntil)) {
+              // A suspended app's timer may be behind.
+              unawaited(_finishLate(operation: operation));
+            } else if (away) {
+              unawaited(session.listenAgain());
+            }
+            away = false;
+          case LifecycleState.inactive || LifecycleState.detached:
+            break;
+        }
+      }),
+    );
   }
 
   Future<void> _closeLateBinding({
@@ -348,13 +402,40 @@ class PluginAuthenticationBrowserService({
     return result is PluginAuthenticationBrowserFlowFailed ? result : null;
   }
 
-  Future<void> _expire({required _PluginAuthenticationBrowserOperation operation}) async {
+  /// The computer no longer waits, but the page may still be open: its return then only leads the user back to the app.
+  /// Ends when the page closes, with [cancel], with the next sign-in, or after [_lateReturnLimit].
+  void discardReturn({required PluginAuthenticationBrowserOwner owner}) {
+    final operation = _active;
+    if (operation == null || !identical(operation.owner, owner) || operation.lateUntil != null) return;
+    operation.lateUntil = _now().add(_lateReturnLimit);
+    final session = operation.session;
+    // Without a listener or a page of this app, nothing can return.
+    if (session == null || operation.reportDetachedFailure) {
+      unawaited(_finishLate(operation: operation));
+      return;
+    }
+    session.discardReturn();
+    operation.lateTimer = Timer(_lateReturnLimit, () => unawaited(_finishLate(operation: operation)));
+  }
+
+  Future<void> _finishLate({required _PluginAuthenticationBrowserOperation operation}) async {
+    final result = await _finish(operation: operation, result: const PluginAuthenticationBrowserFlowCancelled());
+    if (result case PluginAuthenticationBrowserFlowFailed(:final innerError, :final stackTrace)) {
+      loge("Stopping a sign-in listener failed", innerError, stackTrace);
+    }
+  }
+
+  Future<void> _loseListener({
+    required _PluginAuthenticationBrowserOperation operation,
+    required Object error,
+    required StackTrace stackTrace,
+  }) async {
     if (!identical(_active, operation) || operation.ended.isCompleted) return;
     final result = await _finish(
       operation: operation,
       result: PluginAuthenticationBrowserFlowFailed(
-        innerError: TimeoutException("Authentication browser operation timed out", _operationLifetime),
-        stackTrace: StackTrace.current,
+        innerError: PluginAuthenticationListenerLostException(innerError: error),
+        stackTrace: stackTrace,
         retryableWithActiveListener: false,
       ),
     );
@@ -378,7 +459,8 @@ class PluginAuthenticationBrowserService({
     required _PluginAuthenticationBrowserOperation operation,
     required PluginAuthenticationBrowserFlowResult result,
   }) async {
-    operation.timer?.cancel();
+    operation.stopFollowingLifecycle();
+    operation.lateTimer?.cancel();
     final session = operation.session;
     final closeFailure = session == null ? null : await _closeSession(session: session);
     if (identical(_active, operation)) _active = null;
@@ -410,14 +492,21 @@ class _PluginAuthenticationBrowserOperation({
   required void Function(PluginAuthenticationBrowserFlowFailed failure) onDetachedFailure,
 }) {
   PluginAuthenticationLoopbackSession? session;
-  Timer? timer;
+  final CompositeSubscription _lifecycle = CompositeSubscription();
   final Completer<PluginAuthenticationBrowserFlowResult> ended = Completer();
 
   /// A reopened page's return to the app, which stands in for the first page's.
   final Completer<PluginAuthenticationBrowserResult> reopenedReturn = Completer();
   Future<PluginAuthenticationBrowserFlowResult>? finishing;
   bool reportDetachedFailure = false;
+
+  /// When a page the computer no longer waits for stops leading back to the app; null while the computer waits.
+  DateTime? lateUntil;
+  Timer? lateTimer;
   void Function(PluginAuthenticationBrowserFlowFailed failure) onDetachedFailure = onDetachedFailure;
+
+  void followLifecycle({required StreamSubscription<LifecycleState> subscription}) => _lifecycle.add(subscription);
+  void stopFollowingLifecycle() => unawaited(_lifecycle.cancel());
 }
 
 sealed class _BindingResult();

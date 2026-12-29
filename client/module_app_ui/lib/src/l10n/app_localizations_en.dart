@@ -5595,6 +5595,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpSignInBrowserFailed => 'The sign-in page didn\'t open. Open it again.';
 
   @override
+  String get mcpSignInBrowserLost =>
+      'The sign-in page lost its connection to Sesori. Close it, then open it again below.';
+
+  @override
   String get mcpSignInStepFinish => 'Finish on your computer';
 
   @override

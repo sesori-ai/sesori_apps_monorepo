@@ -76,6 +76,24 @@ void main() {
     verify(() => cubit.openBrowser()).called(1);
   });
 
+  testWidgets("a page that lost the app says to close it and opens again on tap", (tester) async {
+    await pump(tester, state: const McpSignInApproving(browser: McpSignInBrowser.lost));
+
+    expect(
+      find.text("The sign-in page lost its connection to Sesori. Close it, then open it again below."),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key("mcp-sign-in-open-again")));
+    verify(() => cubit.openBrowser()).called(1);
+  });
+
+  testWidgets("a computer that is away while finishing says so and can be cancelled", (tester) async {
+    await pump(tester, state: const McpSignInFinishing(computerAway: true));
+
+    expect(find.text("Your computer isn't connected. Check that it's on and Sesori is running."), findsOneWidget);
+    expect(find.byKey(const Key("mcp-sign-in-cancel")), findsOneWidget);
+  });
+
   testWidgets("connected says what changed and offers Done", (tester) async {
     await pump(tester, state: const McpSignInConnected());
 

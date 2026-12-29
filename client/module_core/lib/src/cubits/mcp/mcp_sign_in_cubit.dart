@@ -8,6 +8,7 @@ import "../../services/mcp_authentication_service.dart";
 import "../../services/mcp_sign_in_service.dart";
 import "../../services/models/mcp_authentication_client_state.dart";
 import "../../services/models/mcp_sign_in_start.dart";
+import "../../services/plugin_authentication_browser_service.dart";
 import "mcp_sign_in_state.dart";
 
 /// Follows the sign-in of [serverKey], in the inventory [inventory] names,
@@ -21,6 +22,7 @@ class McpSignInCubit({
   required final String serverKey,
 }) extends Cubit<McpSignInState> {
   this : super(const McpSignInPreparing()) {
+    _authentication.sheetOpened();
     _subscription = _authentication.states.listen((state) => _onAuthentication(authentication: state));
     unawaited(_begin());
   }
@@ -28,6 +30,10 @@ class McpSignInCubit({
 
   /// The sign-in followed, once its start answered, until it settles.
   McpSignInTracking? _tracking;
+
+  /// The first attempt seen for this sign-in. Another one on the same server, such as one started on another device,
+  /// is neither followed nor cancelled.
+  String? _attemptId;
 
   /// Whether the user cancelled; a start still on its way is then stopped.
   var _cancelled = false;
@@ -44,7 +50,7 @@ class McpSignInCubit({
   bool get canCancel {
     final tracking = _tracking;
     if (tracking == null) return true;
-    final attempt = tracking.attemptIn(state: _authentication.currentState);
+    final attempt = _ownAttempt(authentication: _authentication.currentState, tracking: tracking);
     return attempt?.cancellation != McpAuthenticationCancellation.nativeSettlement;
   }
 
@@ -70,13 +76,23 @@ class McpSignInCubit({
   }
 
   Future<void> _cancelOwn({required McpSignInTracking tracking}) async {
-    if (tracking.attemptIn(state: _authentication.currentState) != null) await _authentication.cancel();
+    final attempt = _ownAttempt(authentication: _authentication.currentState, tracking: tracking);
+    if (attempt != null) await _authentication.cancel();
+  }
+
+  McpAuthenticationAttempt? _ownAttempt({
+    required McpAuthenticationClientState authentication,
+    required McpSignInTracking tracking,
+  }) {
+    final attempt = tracking.attemptIn(state: authentication);
+    return _attemptId == null || attempt?.attemptId == _attemptId ? attempt : null;
   }
 
   Future<void> _begin() async {
     _cancelled = false;
     _opensBrowser = true;
     _tracking = null;
+    _attemptId = null;
     emit(const McpSignInPreparing());
     final start = await _signIns.signIn(inventory: inventory, serverKey: serverKey);
     if (_cancelled) {
@@ -99,6 +115,7 @@ class McpSignInCubit({
   void _onAuthentication({required McpAuthenticationClientState authentication}) {
     final tracking = _tracking;
     if (isClosed || tracking == null) return;
+    _attemptId ??= tracking.attemptIn(state: authentication)?.attemptId;
     final next =
         _ownState(authentication: authentication, tracking: tracking) ?? _otherState(authentication: authentication);
     if (next is McpSignInApproving && next.browser == McpSignInBrowser.closed && _opensBrowser) {
@@ -115,19 +132,30 @@ class McpSignInCubit({
     required McpSignInTracking tracking,
   }) {
     final observation = authentication.observation;
-    if (observation is! McpAuthenticationObserved || tracking.attemptIn(state: authentication) == null) return null;
+    if (observation is! McpAuthenticationObserved) return null;
+    if (_ownAttempt(authentication: authentication, tracking: tracking) == null) return null;
     return switch (observation.state) {
       McpAuthenticationStarting() => const McpSignInPreparing(),
-      McpAuthenticationCallbackChallenge() => McpSignInApproving(
-        browser: switch (authentication.browser) {
-          McpAuthenticationBrowserIdle() => McpSignInBrowser.closed,
-          McpAuthenticationBrowserOpening() => McpSignInBrowser.opening,
-          McpAuthenticationBrowserWaiting() => McpSignInBrowser.open,
-          McpAuthenticationBrowserBlocked() => McpSignInBrowser.blocked,
-          McpAuthenticationBrowserFailed() => McpSignInBrowser.failed,
+      McpAuthenticationCallbackChallenge() => switch (authentication.browser) {
+        McpAuthenticationBrowserReturned(:final computerAway) => McpSignInFinishing(computerAway: computerAway),
+        McpAuthenticationBrowserReturnLost() => const McpSignInFailed(problem: McpSignInProblem.failedOnComputer),
+        McpAuthenticationBrowserIdle() ||
+        McpAuthenticationBrowserOpening() ||
+        McpAuthenticationBrowserWaiting() ||
+        McpAuthenticationBrowserBlocked() ||
+        McpAuthenticationBrowserFailed() => McpSignInApproving(browser: _sheetBrowser(browser: authentication.browser)),
+      },
+      McpAuthenticationSettling() => McpSignInFinishing(
+        computerAway: switch (authentication.browser) {
+          McpAuthenticationBrowserReturned(:final computerAway) => computerAway,
+          McpAuthenticationBrowserIdle() ||
+          McpAuthenticationBrowserOpening() ||
+          McpAuthenticationBrowserWaiting() ||
+          McpAuthenticationBrowserReturnLost() ||
+          McpAuthenticationBrowserBlocked() ||
+          McpAuthenticationBrowserFailed() => false,
         },
       ),
-      McpAuthenticationSettling() => const McpSignInFinishing(),
       McpAuthenticationCompleted() => const McpSignInConnected(),
       McpAuthenticationCancelled() => const McpSignInStopped(reason: McpSignInStopReason.cancelled),
       McpAuthenticationFailed(:final reason) => switch (reason) {
@@ -156,6 +184,10 @@ class McpSignInCubit({
       McpAuthenticationObserved(:final state) when mcpAuthenticationRunning(state: state) => const McpSignInFailed(
         problem: McpSignInProblem.otherSignInRunning,
       ),
+      // The computer no longer knows the sign-in it waited for, such as after its bridge restarted.
+      McpAuthenticationObserved() when _attemptId != null => const McpSignInFailed(
+        problem: McpSignInProblem.failedOnComputer,
+      ),
       // The start may not have reached the computer; a newer read without it means it did not.
       final McpAuthenticationObserved observed
           when authentication.request is McpAuthenticationRequestUncertain && !identical(observed, _observedAtStart) =>
@@ -166,10 +198,23 @@ class McpSignInCubit({
 
   @override
   Future<void> close() async {
+    if (!isClosed) _authentication.sheetClosed();
     await _subscription.cancel();
     await super.close();
   }
 }
+
+McpSignInBrowser _sheetBrowser({required McpAuthenticationBrowserState browser}) => switch (browser) {
+  McpAuthenticationBrowserIdle() => McpSignInBrowser.closed,
+  McpAuthenticationBrowserOpening() => McpSignInBrowser.opening,
+  McpAuthenticationBrowserWaiting() || McpAuthenticationBrowserReturned() => McpSignInBrowser.open,
+  McpAuthenticationBrowserReturnLost() => McpSignInBrowser.failed,
+  McpAuthenticationBrowserBlocked() => McpSignInBrowser.blocked,
+  McpAuthenticationBrowserFailed(:final failure) => switch (failure.innerError) {
+    PluginAuthenticationListenerLostException() => McpSignInBrowser.lost,
+    _ => McpSignInBrowser.failed,
+  },
+};
 
 McpSignInProblem _problem({required McpAuthenticationResponse response}) => switch (response) {
   McpAuthenticationRouteMissing() => McpSignInProblem.bridgeTooOld,

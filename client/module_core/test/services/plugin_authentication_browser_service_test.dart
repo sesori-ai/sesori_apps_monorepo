@@ -5,8 +5,10 @@ import "dart:io";
 import "package:fake_async/fake_async.dart";
 import "package:sesori_dart_core/src/foundation/io/plugin_authentication_loopback_server.dart";
 import "package:sesori_dart_core/src/foundation/platform/plugin_authentication_browser.dart";
+import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
 import "package:sesori_dart_core/src/services/plugin_authentication_browser_service.dart";
+import "package:sesori_dart_core/src/testing/test_helpers.dart";
 import "package:test/test.dart";
 
 typedef _BrowserAction = Future<PluginAuthenticationBrowserResult> Function({
@@ -17,6 +19,17 @@ typedef _BrowserAction = Future<PluginAuthenticationBrowserResult> Function({
 class _FakeLoopbackSession() implements PluginAuthenticationLoopbackSession {
   final Completer<Uri?> callbackCompleter = Completer();
   int closes = 0;
+  int listensAgain = 0;
+  int discards = 0;
+
+  @override
+  void discardReturn() => discards++;
+
+  @override
+  String? get expectedState => null;
+
+  @override
+  Future<void> listenAgain() async => listensAgain++;
 
   @override
   Uri? get bounceUri => null;
@@ -47,15 +60,21 @@ class _DelayedLoopbackServer() extends PluginAuthenticationLoopbackServer {
   final Completer<PluginAuthenticationLoopbackSession> binding = Completer();
 
   @override
-  Future<PluginAuthenticationLoopbackSession> bind({required Uri expectedCallbackUri, required Uri? bounceUri}) =>
-      binding.future;
+  Future<PluginAuthenticationLoopbackSession> bind({
+    required Uri expectedCallbackUri,
+    required String? expectedState,
+    required Uri? bounceUri,
+  }) => binding.future;
 }
 
 class _ImmediateLoopbackServer({required final PluginAuthenticationLoopbackSession session})
     extends PluginAuthenticationLoopbackServer {
   @override
-  Future<PluginAuthenticationLoopbackSession> bind({required Uri expectedCallbackUri, required Uri? bounceUri}) async =>
-      session;
+  Future<PluginAuthenticationLoopbackSession> bind({
+    required Uri expectedCallbackUri,
+    required String? expectedState,
+    required Uri? bounceUri,
+  }) async => session;
 }
 
 class _FakeBrowser({@override required final bool returnsToApp}) implements PluginAuthenticationBrowser {
@@ -124,6 +143,7 @@ void main() {
       final service = PluginAuthenticationBrowserService(
         loopbackServer: _ImmediateLoopbackServer(session: session),
         browser: browser,
+        lifecycleSource: FakeLifecycleSource(),
       );
       final challenge = PluginAuthenticationBrowserChallenge(
         authorizationUri: Uri.parse("https://fixture.example/authorize"),
@@ -177,6 +197,7 @@ void main() {
       final service = PluginAuthenticationBrowserService(
         loopbackServer: _ImmediateLoopbackServer(session: session),
         browser: browser,
+        lifecycleSource: FakeLifecycleSource(),
       );
       final challenge = PluginAuthenticationBrowserChallenge(
         authorizationUri: Uri.parse("https://provider.example/authorize"),
@@ -232,7 +253,11 @@ void main() {
       ..actions.add(
         ({required authorizationUri, required callbackScheme}) async => const PluginAuthenticationBrowserOpened(),
       );
-    final service = PluginAuthenticationBrowserService(loopbackServer: _DelayedLoopbackServer(), browser: browser);
+    final service = PluginAuthenticationBrowserService(
+      loopbackServer: _DelayedLoopbackServer(),
+      browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
+    );
     final challenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://fixture.example/authorize"),
       expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
@@ -276,7 +301,11 @@ void main() {
     }
 
     final browser = _FakeBrowser(returnsToApp: false)..actions.addAll([open, open]);
-    final service = PluginAuthenticationBrowserService(loopbackServer: _DelayedLoopbackServer(), browser: browser);
+    final service = PluginAuthenticationBrowserService(
+      loopbackServer: _DelayedLoopbackServer(),
+      browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
+    );
     final challenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://fixture.example/authorize"),
       expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
@@ -306,6 +335,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: _ImmediateLoopbackServer(session: session),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     final challenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://fixture.example/authorize"),
@@ -348,6 +378,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     addTearDown(() => service.cancel(owner: _owner));
     final phases = <PluginAuthenticationBrowserPhase>[];
@@ -380,6 +411,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     addTearDown(() => service.cancel(owner: _owner));
     final waiting = Completer<void>();
@@ -417,6 +449,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
 
     expect(
@@ -443,6 +476,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     addTearDown(() => service.cancel(owner: _owner));
 
@@ -474,6 +508,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
 
     expect(
@@ -498,7 +533,11 @@ void main() {
     final loopback = _DelayedLoopbackServer();
     final session = _FakeLoopbackSession();
     final browser = _FakeBrowser(returnsToApp: true);
-    final service = PluginAuthenticationBrowserService(loopbackServer: loopback, browser: browser);
+    final service = PluginAuthenticationBrowserService(
+      loopbackServer: loopback,
+      browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
+    );
     final challenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://provider.example/authorize"),
       expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
@@ -539,6 +578,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     addTearDown(() => service.cancel(owner: _owner));
     final challenge = PluginAuthenticationBrowserChallenge(
@@ -582,6 +622,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: PluginAuthenticationLoopbackServer(),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     final challenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://provider.example/authorize"),
@@ -628,6 +669,7 @@ void main() {
     final service = PluginAuthenticationBrowserService(
       loopbackServer: _ImmediateLoopbackServer(session: session),
       browser: browser,
+      lifecycleSource: FakeLifecycleSource(),
     );
     final authentication = service.authenticate(
       owner: _owner,
@@ -649,148 +691,193 @@ void main() {
     browserResult.complete(const PluginAuthenticationBrowserCancelled());
   });
 
-  test("local direct ownership expires and reports its detached failure", () {
-    fakeAsync((async) {
-      final browser = _FakeBrowser(returnsToApp: false)
-        ..actions.add(
-          ({required Uri authorizationUri, required String callbackScheme}) async =>
-              const PluginAuthenticationBrowserOpened(),
-        );
-      final service = PluginAuthenticationBrowserService(loopbackServer: _DelayedLoopbackServer(), browser: browser);
-      final failures = <PluginAuthenticationBrowserFlowFailed>[];
-      PluginAuthenticationBrowserFlowResult? result;
-      service
-          .authenticate(
-            owner: _owner,
-            challenge: PluginAuthenticationBrowserChallenge(
-              authorizationUri: Uri.parse("https://fixture.example/authorize"),
-              expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
-            ),
-            isLocalBridge: true,
-            reuseActiveListener: false,
-            onPhase: (_) {},
-            onDetachedFailure: failures.add,
-          )
-          .then((value) => result = value);
-      async.flushMicrotasks();
-      expect(result, isA<PluginAuthenticationBrowserDirect>());
-      expect(failures, isEmpty);
-      async.elapse(const Duration(minutes: 5));
-      async.flushMicrotasks();
-      expect(failures.single.innerError, isA<TimeoutException>());
-      expect(failures.single.retryableWithActiveListener, isFalse);
-      expect(async.pendingTimers, isEmpty);
-    });
-  });
+  group("while the page is open", () {
+    late _FakeLoopbackSession session;
+    late FakeLifecycleSource lifecycle;
+    late Completer<PluginAuthenticationBrowserResult> page;
+    late PluginAuthenticationBrowserService service;
+    late DateTime now;
 
-  test("single lifetime deadline closes listener while native browser remains pending", () {
-    fakeAsync((async) {
-      final session = _FakeLoopbackSession();
-      final browserResult = Completer<PluginAuthenticationBrowserResult>();
-      final browser = _FakeBrowser(returnsToApp: true)
-        ..actions.add(
-          ({required Uri authorizationUri, required String callbackScheme}) => browserResult.future,
-        );
-      final service = PluginAuthenticationBrowserService(
+    setUp(() {
+      now = DateTime.utc(2026);
+      session = _FakeLoopbackSession();
+      lifecycle = FakeLifecycleSource();
+      page = Completer();
+      service = PluginAuthenticationBrowserService(
         loopbackServer: _ImmediateLoopbackServer(session: session),
-        browser: browser,
+        browser: _FakeBrowser(returnsToApp: true)
+          ..actions.add(({required Uri authorizationUri, required String callbackScheme}) => page.future),
+        lifecycleSource: lifecycle,
+        now: () => now,
       );
-      PluginAuthenticationBrowserFlowResult? result;
-
-      service
-          .authenticate(
-            owner: _owner,
-            challenge: PluginAuthenticationBrowserChallenge(
-              authorizationUri: Uri.parse("https://provider.example/authorize"),
-              expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
-            ),
-            isLocalBridge: false,
-            reuseActiveListener: false,
-            onPhase: (_) {},
-            onDetachedFailure: (_) {},
-          )
-          .then((value) => result = value);
-      async.flushMicrotasks();
-      expect(browser.opens, 1);
-      expect(result, isNull);
-
-      async.elapse(const Duration(minutes: 5));
-      async.flushMicrotasks();
-      expect(result, isA<PluginAuthenticationBrowserFlowFailed>());
-      expect(
-        result,
-        isA<PluginAuthenticationBrowserFlowFailed>().having(
-          (failed) => failed.retryableWithActiveListener,
-          "retryableWithActiveListener",
-          isFalse,
-        ),
-      );
-      expect(session.closes, 1);
     });
-  });
+    tearDown(() => lifecycle.close());
 
-  test("retryable launch failure expires against original deadline and cannot rebind", () {
-    fakeAsync((async) {
-      final session = _FakeLoopbackSession();
-      final browser = _FakeBrowser(returnsToApp: true)
-        ..actions.add(
-          ({required Uri authorizationUri, required String callbackScheme}) async => PluginAuthenticationBrowserFailed(
-            innerError: StateError("synthetic launch failure"),
-            stackTrace: StackTrace.current,
-          ),
-        );
-      final service = PluginAuthenticationBrowserService(
-        loopbackServer: _ImmediateLoopbackServer(session: session),
-        browser: browser,
-      );
-      final challenge = PluginAuthenticationBrowserChallenge(
+    Future<PluginAuthenticationBrowserFlowResult> open() => service.authenticate(
+      owner: _mcpOwner,
+      challenge: PluginAuthenticationBrowserChallenge(
         authorizationUri: Uri.parse("https://provider.example/authorize"),
         expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
-      );
-      PluginAuthenticationBrowserFlowResult? first;
-      final detachedFailures = <PluginAuthenticationBrowserFlowFailed>[];
+      ),
+      isLocalBridge: false,
+      reuseActiveListener: false,
+      onPhase: (_) {},
+      onDetachedFailure: (_) {},
+    );
 
-      service
-          .authenticate(
-            owner: _owner,
-            challenge: challenge,
-            isLocalBridge: false,
-            reuseActiveListener: false,
-            onPhase: (_) {},
-            onDetachedFailure: detachedFailures.add,
-          )
-          .then((value) => first = value);
-      async.flushMicrotasks();
-      expect(first, isA<PluginAuthenticationBrowserFlowFailed>());
-      expect(
-        first,
-        isA<PluginAuthenticationBrowserFlowFailed>().having(
-          (failed) => failed.retryableWithActiveListener,
-          "retryableWithActiveListener",
-          isTrue,
-        ),
-      );
-      expect(session.closes, isZero);
-
-      async.elapse(const Duration(minutes: 5));
-      async.flushMicrotasks();
-      expect(detachedFailures.single.retryableWithActiveListener, isFalse);
-      expect(session.closes, 1);
-
-      PluginAuthenticationBrowserFlowResult? retry;
-      service
-          .authenticate(
-            owner: _owner,
-            challenge: challenge,
-            isLocalBridge: false,
-            reuseActiveListener: true,
-            onPhase: (_) {},
-            onDetachedFailure: detachedFailures.add,
-          )
-          .then((value) => retry = value);
-      async.flushMicrotasks();
-      expect(retry, isA<PluginAuthenticationBrowserFlowFailed>());
-      expect(browser.opens, 1);
+    test("the listener has no time limit of its own", () {
+      fakeAsync((async) {
+        PluginAuthenticationBrowserFlowResult? result;
+        unawaited(open().then((value) => result = value));
+        async.elapse(const Duration(minutes: 30));
+        expect(result, isNull);
+        expect(session.closes, isZero);
+      });
     });
+
+    test("coming back from another app starts the listener again", () async {
+      final result = open();
+      await pumpEventQueue();
+      lifecycle
+        ..emitState(LifecycleState.inactive)
+        ..emitState(LifecycleState.resumed);
+      await pumpEventQueue();
+      expect(session.listensAgain, isZero);
+
+      lifecycle
+        ..emitState(LifecycleState.hidden)
+        ..emitState(LifecycleState.paused)
+        ..emitState(LifecycleState.inactive)
+        ..emitState(LifecycleState.resumed);
+      await pumpEventQueue();
+      expect(session.listensAgain, 1);
+
+      await service.cancel(owner: _mcpOwner);
+      await result;
+      lifecycle
+        ..emitState(LifecycleState.paused)
+        ..emitState(LifecycleState.resumed);
+      await pumpEventQueue();
+      expect(session.listensAgain, 1);
+    });
+
+    test("a lost listener ends the flow at once, before the page closes", () async {
+      final result = open();
+      await pumpEventQueue();
+      session.callbackCompleter.completeError(const SocketException("in use"));
+      expect(
+        await result,
+        isA<PluginAuthenticationBrowserFlowFailed>()
+            .having((failed) => failed.innerError, "innerError", isA<PluginAuthenticationListenerLostException>())
+            .having((failed) => failed.retryableWithActiveListener, "retryable", isFalse),
+      );
+      expect(session.closes, 1);
+    });
+
+    group("and the computer no longer waits", () {
+      late Future<PluginAuthenticationBrowserFlowResult> result;
+
+      Future<void> stopWaiting() async {
+        result = open();
+        await pumpEventQueue();
+        service.discardReturn(owner: _mcpOwner);
+        await pumpEventQueue();
+        expect(session.discards, 1);
+        expect(session.closes, isZero);
+      }
+
+      test("closing the page stops the listener", () async {
+        await stopWaiting();
+        page.complete(const PluginAuthenticationBrowserCancelled());
+        expect(await result, isA<PluginAuthenticationBrowserFlowCancelled>());
+        expect(session.closes, 1);
+      });
+
+      test("the listener stops after 15 minutes", () {
+        fakeAsync((async) {
+          PluginAuthenticationBrowserFlowResult? ended;
+          unawaited(open().then((value) => ended = value));
+          async.flushMicrotasks();
+          service.discardReturn(owner: _mcpOwner);
+          async.elapse(const Duration(minutes: 14, seconds: 59));
+          expect(session.closes, isZero);
+          async.elapse(const Duration(seconds: 1));
+          expect(session.closes, 1);
+          expect(ended, isA<PluginAuthenticationBrowserFlowCancelled>());
+        });
+      });
+
+      test("coming back past the 15 minutes stops the listener, whatever the timer says", () async {
+        await stopWaiting();
+        lifecycle.emitState(LifecycleState.paused);
+        now = now.add(const Duration(minutes: 15));
+        lifecycle.emitState(LifecycleState.resumed);
+        expect(await result, isA<PluginAuthenticationBrowserFlowCancelled>());
+        expect(session.closes, 1);
+        expect(session.listensAgain, isZero);
+      });
+    });
+  });
+
+  test("a new sign-in ends the old page's listener first and never takes its return", () async {
+    final port = await _unusedLoopbackPort();
+    final callback = Uri.parse("http://127.0.0.1:$port/callback");
+    final lifecycle = FakeLifecycleSource();
+    addTearDown(lifecycle.close);
+    final pages = [
+      for (var i = 0; i < 2; i++) Completer<PluginAuthenticationBrowserResult>(),
+    ];
+    final browser = _FakeBrowser(returnsToApp: true);
+    for (final page in pages) {
+      browser.actions.add(({required Uri authorizationUri, required String callbackScheme}) => page.future);
+    }
+    final service = PluginAuthenticationBrowserService(
+      loopbackServer: PluginAuthenticationLoopbackServer(),
+      browser: browser,
+      lifecycleSource: lifecycle,
+    );
+    Future<PluginAuthenticationBrowserFlowResult> open({
+      required PluginAuthenticationBrowserOwner owner,
+      required String state,
+    }) => service.authenticate(
+      owner: owner,
+      challenge: PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://provider.example/authorize?state=$state"),
+        expectedCallbackUri: callback,
+      ),
+      isLocalBridge: false,
+      reuseActiveListener: false,
+      onPhase: (_) {},
+      onDetachedFailure: (_) {},
+    );
+
+    final old = open(owner: _mcpOwner, state: "old-state");
+    await pumpEventQueue();
+    service.discardReturn(owner: _mcpOwner);
+    final next = open(owner: _owner, state: "synthetic-state");
+    expect(await old, isA<PluginAuthenticationBrowserFlowCancelled>());
+    while (browser.opens < 2) {
+      await pumpEventQueue();
+    }
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    final late = await (await client.getUrl(callback.replace(query: "code=old&state=old-state"))).close();
+    expect(late.statusCode, HttpStatus.notFound);
+
+    pages.last.complete(
+      await _completeCallback(callbackUri: callback)(
+        authorizationUri: callback,
+        callbackScheme: pluginAuthenticationCallbackScheme,
+      ),
+    );
+    expect(
+      await next,
+      isA<PluginAuthenticationBrowserCaptured>().having(
+        (captured) => captured.callbackUri.queryParameters["code"],
+        "code",
+        "synthetic-code",
+      ),
+    );
   });
 }

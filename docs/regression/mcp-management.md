@@ -64,9 +64,32 @@ retain inspection when native data is available and grant no session mutation.
 - Native observation, request progress and browser presentation are independent.
   Failed refreshes retain the known challenge. Browser busy retains it for explicit
   retry; matching listener retry uses the exact accepted owner and challenge.
-- Browser callbacks are bound to the native attempt and connection epoch. A
-  disconnect or bridge replacement closes only the matching local owner and fences
-  old responses. Recovered attempts require explicit browser intent. Local direct
+- Browser callbacks are bound to the computer and its native attempt. A dropped
+  connection, also the one after 20 seconds in another app, ends neither the
+  sign-in nor its listener: the app keeps the returned address in memory only and
+  hands it over once, when the same computer is back and the same attempt still
+  waits. Another computer or attempt never gets it. Losing the listener on a drop
+  shows as a dead localhost page after approving.
+- The phone listens until the computer no longer waits, without a limit of its
+  own, and starts the listener again when the app returns from another app. A
+  `localhost` callback listens on 127.0.0.1 and ::1, or on the only one the phone
+  has; a port in use on either ends the start before the page opens. If the
+  listener can't start again, the To-do's sheet says that the page lost its
+  connection to Sesori and offers it again.
+- A page can still be open once the computer gave up (Claude Code ends its own
+  sign-in after five minutes). Its return then only leads back to the sheet, with
+  the reason and Try again; the address is dropped at once. That lasts until the
+  page or the sheet closes, a new sign-in, signing out or another computer, and at
+  most 15 minutes. After that the app can't close the page, so approving on it ends
+  on a dead page; the sheet behind it still offers Try again.
+- A return with another state than the page was opened with gets a 404 and doesn't
+  use the sign-in up, so an old page never answers a new Try again.
+- A To-do's sheet never waits without a word: once the page returned and the
+  computer is away, it says so and offers Cancel, also when the connection
+  drops while the address is being sent. That address is never sent twice: if the
+  computer still waits after the reconnect, the sign-in ends with Try again; a computer that no longer knows
+  the sign-in ends it with Try again.
+- Recovered attempts require explicit browser intent. Local direct
   browser ownership lasts through native settlement. Closing a Cubit does not
   cancel the shared operation; service disposal waits for already-started cleanup.
 - Missing bridge-identity support is an explicit limitation while connected;
@@ -381,6 +404,11 @@ competing flow. Matching retry/cancel protects provider and MCP callback listene
 presentation retains its issued challenge for explicit retry. The transport seam and shared MCP client lifecycle are
 implemented, including request-scoped recovery and explicit browser intent. Visible MCP authentication controls expose
 these intents. The headless owner and final qualification matrix are unchanged.
+
+On a headless iOS simulator, with a made-up OAuth server, sign in from the To-do and from the MCP list, then again with
+the relay cut while the page is open and with the app in the background for 25 seconds and 2 minutes. Each ends back in
+the app with the server signed in. The simulator shares the Mac's ports, so move the harness's own callback listener off
+the port first; otherwise the browser may reach the harness directly.
 
 ## Codex offered connector catalog
 
