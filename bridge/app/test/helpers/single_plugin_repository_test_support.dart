@@ -1,6 +1,5 @@
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
-import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/api/database/daos/catalog_hydrations_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
@@ -23,6 +22,7 @@ import "package:sesori_bridge/src/repositories/scratch_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/worktree_repository.dart";
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/prompt_part_delivery_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 

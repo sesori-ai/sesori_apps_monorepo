@@ -49,7 +49,7 @@ PluginRuntime createRegisteredTestPluginRuntime({
 /// A runtime whose only harness, [api], is enabled and not checked yet. Each
 /// check of its setup takes the next of [checks].
 PluginRuntime createUncheckedTestPluginRuntime({
-  required BridgePluginApi api,
+  required NativeProjectsPluginApi api,
   required List<PluginSetupStatus> checks,
 }) =>
     PluginRuntime(
@@ -77,6 +77,9 @@ class const _CheckedDescriptor({
   this : super(mcpCapabilities: const {}, setupGate: null);
 
   @override
+  PluginProjectOwnership get projectOwnership => PluginProjectOwnership.native;
+
+  @override
   bool get setupChecksLogin => true;
 
   @override
@@ -100,21 +103,24 @@ class const _ApiGenerationFactory({required final BridgePluginApi _api}) impleme
   }) => Stream.value(PluginGenerationStarted(plugin: _ApiPlugin(api: _api)));
 }
 
-class const _ApiPlugin({@override required final BridgePluginApi api}) implements BridgePlugin {
+class _ApiPlugin({@override required final BridgePluginApi api}) implements BridgePlugin {
+  final BehaviorSubject<PluginStatus> _status = BehaviorSubject.seeded(const PluginReady());
+  final BehaviorSubject<PluginWorkState> _workState = BehaviorSubject.seeded(PluginWorkState.idle);
+
   @override
   Future<void> onStarted() async {}
 
   @override
-  PluginStatus get currentStatus => const PluginReady();
+  PluginStatus get currentStatus => _status.value;
 
   @override
-  Stream<PluginStatus> get status => Stream.value(currentStatus);
+  Stream<PluginStatus> get status => _status.stream;
 
   @override
-  PluginWorkState get currentWorkState => PluginWorkState.idle;
+  PluginWorkState get currentWorkState => _workState.value;
 
   @override
-  Stream<PluginWorkState> get workState => Stream.value(currentWorkState);
+  Stream<PluginWorkState> get workState => _workState.stream;
 
   @override
   PluginDiagnostics describe() => PluginDiagnostics(pluginId: api.id, endpoint: null, details: const {});
