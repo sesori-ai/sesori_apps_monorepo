@@ -281,10 +281,10 @@ class PendingPageCubit({
       switch (state) {
         case PageLoading() || PageLoadFailed():
           emit(PageLoadFailed(cause: error));
-        case PageEditing():
-          // The page stays editable; the next reconnect looks again.
+        case PageEditing() || PageReadOnly():
+          // The page stays as it is; the next reconnect looks again.
           logw("Failed to look page ${_source.pageId} up again", error);
-        case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageMissing() || PageUnsupported():
+        case PageSubmitting() || PageSettledHere() || PageMissing() || PageUnsupported():
           break;
       }
     }
