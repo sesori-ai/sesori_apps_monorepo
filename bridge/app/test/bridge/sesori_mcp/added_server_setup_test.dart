@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:clock/clock.dart";
 import "package:drift/drift.dart" show Value;
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
@@ -92,7 +93,12 @@ void main() {
         ),
       );
     }
-    agents = await loadTestSesoriAgents(database: database);
+    // Each agent joins later than the one before, which is the order they show in.
+    var joined = 0;
+    agents = await withClock(
+      Clock(() => DateTime.fromMillisecondsSinceEpoch(joined++)),
+      () => loadTestSesoriAgents(database: database),
+    );
     notices = ScriptedSessionNotices();
     storage = FakeOsSecretStorageApi(available: true);
     servers = AddedMcpServerService(
