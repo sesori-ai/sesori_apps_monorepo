@@ -9,6 +9,9 @@ on:
       - 'bridge/app/npm/**'
       - 'bridge/app/test/tool/installers_test.dart'
       - 'bridge/app/test/tool/npm_wrapper_test.dart'
+      - 'bridge/app/lib/src/api/os_secret_storage_api.dart'
+      - 'bridge/app/test/api/os_secret_storage_reader.dart'
+      - 'bridge/app/test/api/windows_credential_secret_storage_native_test.dart'
       - '.github/scripts/check_windows_installers.ps1'
       - '.github/workflows/windows-installer-ci.yml'
   pull_request:
@@ -76,4 +79,11 @@ jobs:
       - name: Run the install.ps1 tests
         if: ${{ !cancelled() }}
         run: dart test test/tool/installers_test.dart --name 'install\.ps1'
+        working-directory: bridge/app
+
+      # Writes only random test scopes in the runner's Credential Manager and
+      # deletes them afterwards. The release runs it too.
+      - name: Test persistent secrets in Credential Manager
+        if: ${{ !cancelled() }}
+        run: dart test test/api/windows_credential_secret_storage_native_test.dart
         working-directory: bridge/app

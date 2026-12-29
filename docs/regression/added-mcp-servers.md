@@ -55,7 +55,7 @@ are separate: see [MCP management](mcp-management.md).
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Automated. The bridge suites cover the routes, every problem, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page and the sheet. |
-| L2 Routine | Automated on macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. |
+| L2 Routine | Automated. On macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. On Windows: a new process reads a kept and a replaced key, and nothing is left after removal. |
 | L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in from a phone, restart the bridge, and both still work. |
 | L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
 | L5 Full | The same on Windows; on Linux a key is refused and a server without a sign-in works. |
@@ -71,6 +71,7 @@ are separate: see [MCP management](mcp-management.md).
 - `bridge/app/test/bridge/routing/added_mcp_server_handlers_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
+- `bridge/app/test/api/windows_credential_secret_storage_native_test.dart`
 - `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`
 - `client/module_core/test/cubits/add_mcp_server/`
 - `client/module_core/test/cubits/added_mcp_servers/`
