@@ -690,7 +690,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(waveform, findsOneWidget);
-      tester.semantics.tap(record);
+      tester.semantics.tap(find.semantics.byLabel("Stop recording"));
       await tester.pumpAndSettle();
       expect(draft(tester), "Typed spoken");
       expect(find.text("Hold the button while you speak."), findsNothing);
