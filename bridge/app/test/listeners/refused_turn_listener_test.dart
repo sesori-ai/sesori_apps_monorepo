@@ -216,7 +216,7 @@ enum _Login() {
   signedOut,
 }
 
-class _Rig({required SesoriAgentRepository agents}) {
+class _Rig({required final SesoriAgentRepository _agents}) {
   final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
   final _Plugins _plugins = _Plugins();
@@ -226,7 +226,7 @@ class _Rig({required SesoriAgentRepository agents}) {
     events: _events.stream,
     stoppedSessionIds: _stops.stream,
     plugins: _plugins,
-    service: RefusedTurnService(agents: agents, notices: notices, unreachable: unreachable),
+    service: RefusedTurnService(agents: _agents, notices: notices, unreachable: unreachable),
   );
 
   this {
