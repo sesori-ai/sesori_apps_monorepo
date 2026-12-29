@@ -173,7 +173,10 @@ and keep native close/quit behavior safe.
   persists On, performs one stop-and-respawn, accepts only replacement
   prompts from the fresh helper, and then reconnects the app by itself, also when
   the replaced bridge had refused it. An ordinary start declines the replacement prompt at once, so
-  the Take over card appears right away when another bridge is running. Its card says to turn off the service that
+  the Take over card appears right away when another bridge is running. The app then checks again by itself, after
+  seconds at first and later every one to two minutes, for as long as the bridge should be on: it never ends the other
+  bridge, the card stays unchanged during a check, and once the other bridge is gone this one starts without a click and
+  the card leaves. Bridge Off, sign-out, Quit and Take over end the pending check. Its card says to turn off the service that
   starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
   composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the
@@ -292,7 +295,8 @@ versus Off, second launch while visible/hidden, owner crash with stale metadata,
 and whether close occurs during a lifecycle transition. Exercise
 both clean and failed helper teardown before Quit or sign-out. Exercise Take
 Over from local contention and relay displacement, and verify one stop-and-
-respawn rather than a restart war. Quit while desired On, relaunch, and verify
+respawn rather than a restart war. With another bridge running, wait through
+several checks, end it, and verify that this bridge starts by itself. Quit while desired On, relaunch, and verify
 last-On restoration. Kill the helper at different handshake phases and inspect
 the status and rotating log output. For packaged helper resolution, vary
 installed paths containing spaces, an unrelated cwd and a development override;
@@ -374,7 +378,8 @@ verify the actual relocated helper, not merely the presence of its binary.
   operation context, not URI path/query/fragment payloads, including debug-level messages.
 - Window and tray disagree on desired state, status, or active-session count.
 - Takeover, login-required, or crash give-up is rendered as healthy/connected,
-  a takeover starts a restart war, an ordinary start waits minutes before it offers Take over, crash
+  a takeover starts a restart war, a bridge stays off after the other one ended, a check for the other bridge ends it or
+  makes the Take over card flicker, an ordinary start waits minutes before it offers Take over, crash
   diagnostics are inaccessible, Open Logs fails to prepare/open the logs directory, or a
   supervised Full Disk Access warning tells the user to authorize only
   Terminal instead of the process running the bridge.
