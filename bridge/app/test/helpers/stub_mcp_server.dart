@@ -24,8 +24,9 @@ class StubMcpServer._({required final HttpServer _server}) {
   var _lastSession = 0;
   List<String> tools = ["echo"];
 
-  /// Of each tool.
+  /// Of each tool that [inputSchemas] doesn't name.
   Map<String, Object?> inputSchema = {"type": "object"};
+  Map<String, Map<String, Object?>> inputSchemas = {};
   Map<String, Object?>? outputSchema;
 
   /// Of the server and each tool.
@@ -149,7 +150,7 @@ class StubMcpServer._({required final HttpServer _server}) {
                     "name": tool,
                     "description": "Does $tool",
                     "icons": icons,
-                    "inputSchema": inputSchema,
+                    "inputSchema": inputSchemas[tool] ?? inputSchema,
                     "outputSchema": ?outputSchema,
                   },
               ],

@@ -148,6 +148,35 @@ void main() {
     expect(server.count(rpcMethod: "tools/call"), 0);
   });
 
+  for (final (name, odd) in <(String, Map<String, Object?>)>[
+    ("an older draft's limit", {"type": "integer", "minimum": 0, "exclusiveMinimum": true}),
+    ("an unknown type", {"type": "any"}),
+  ]) {
+    test("one tool with $name in its inputs is listed as it is and called, and the others are still checked", () async {
+      final oddInputs = {
+        "type": "object",
+        "properties": {"count": odd},
+      };
+      server
+        ..tools = ["echo", "odd", "last"]
+        ..inputSchema = {
+          "type": "object",
+          "required": ["text"],
+        }
+        ..inputSchemas = {"odd": oddInputs};
+      final client = connect();
+      final tools = await client.listTools();
+      expect([for (final tool in tools) tool.name], ["echo", "odd", "last"]);
+      expect(tools[1].inputSchema, oddInputs);
+
+      expect(await client.callTool(tool: "odd", arguments: const {"count": 1}), isA<AddedMcpCallResult>());
+      for (final tool in ["echo", "last"]) {
+        expect(await client.callTool(tool: tool, arguments: const {}), isA<AddedMcpWrongInputs>());
+      }
+      expect(server.count(rpcMethod: "tools/call"), 1);
+    });
+  }
+
   test("inputs the bridge can't check are the server's to judge", () async {
     server.inputSchema = {
       "type": "object",
