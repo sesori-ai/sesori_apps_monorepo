@@ -23,6 +23,9 @@ class PageDraftRepository() {
 
   void save({required String requestId, required PageDraft draft}) => _drafts[requestId] = draft;
 
+  /// Drops the page's draft, leaving its notes.
+  void removeDraft({required String requestId}) => _drafts.remove(requestId);
+
   /// Drops all that is unsent for the page: its draft and both notes.
   void remove({required String requestId}) {
     _drafts.remove(requestId);

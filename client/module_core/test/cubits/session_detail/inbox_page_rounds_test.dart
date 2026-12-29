@@ -182,7 +182,8 @@ void main() {
       returnAnswers(ApiResponse.success(const PageSubmitResult.accepted()));
       final cubit = await opened()
         ..setChoice(questionId: "when", optionId: "a")
-        ..setNote(note: "More tomorrow");
+        ..setNote(note: "More tomorrow")
+        ..setRefineNote(note: "Shorter");
       await cubit.sendAnswers();
 
       verify(
@@ -190,6 +191,7 @@ void main() {
       ).called(1);
       expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.sendAnswers));
       expect(drafts.get(requestId: "page"), isNull);
+      expect(cubit.refineNote, "Shorter", reason: "it did not go out with the answers");
     });
 
     test("with nothing answered it sends nothing and names the first question", () async {

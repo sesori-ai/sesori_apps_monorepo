@@ -201,12 +201,14 @@ class PendingPageCubit({
     try {
       final result = await request(current);
       // What was sent is no draft anymore, even if the page was closed since.
-      // A refine sends no answers, so they stay for the page's return.
+      // A page sent back returns, so what did not go with it stays for that.
       if (result is PageSubmitAccepted) {
         switch (action) {
           case PageAction.refine:
             _drafts.removeRefineNote(requestId: _source.pageId);
-          case PageAction.submit || PageAction.sendAnswers || PageAction.reject:
+          case PageAction.sendAnswers:
+            _drafts.removeDraft(requestId: _source.pageId);
+          case PageAction.submit || PageAction.reject:
             _drafts.remove(requestId: _source.pageId);
         }
       }
