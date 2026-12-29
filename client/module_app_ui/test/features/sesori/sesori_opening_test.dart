@@ -8,6 +8,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_laid_out_list_view.dart"
     show TranscriptBottomInset;
@@ -24,6 +25,39 @@ class _MockRepository() extends Mock implements SesoriOpeningRepository;
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+
+class _MockConnectionService() extends Mock implements ConnectionService;
+
+class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
+
+class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
+
+/// A page that waits for one reply, whose content a test can change.
+class _LiveSource({required var PendingPage page}) implements QuestionPageSource {
+  final StreamController<void> changed = StreamController.broadcast();
+  int submits = 0;
+
+  @override
+  String get pageId => page.id;
+
+  @override
+  bool get requiresAnswers => false;
+
+  @override
+  Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
+
+  @override
+  Stream<void> get changes => changed.stream;
+
+  @override
+  Future<QuestionPageLookup> lookup() async => QuestionPageLookup.pending(page: page, round: QuestionPageRound.whole);
+
+  @override
+  Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async {
+    submits++;
+    return const PageSubmitResult.accepted();
+  }
+}
 
 const _transcriptText = "THE TRANSCRIPT";
 const _composerText = "THE COMPOSER";
@@ -550,6 +584,7 @@ void main() {
       bool chatInView = true,
       Widget composer = const Text(_composerText),
       bool topBar = false,
+      PendingPageCubit? pageCubit,
     }) async {
       final shown =
           state ??
@@ -581,7 +616,7 @@ void main() {
           inbox: inbox,
           createPageCubit: ({required pageId}) {
             pageCubitsMade.add(pageId);
-            return page;
+            return pageCubit ?? page;
           },
         ),
       );
@@ -1016,6 +1051,41 @@ void main() {
       expect(find.text("That didn't reach Sesori. Tap your answer again."), findsOneWidget);
       await tester.tap(find.byKey(const Key("sesori-opening-card-suggested")));
       verify(() => page.submit()).called(1);
+    });
+
+    testWidgets("a page Sesori changes while it shows says so, not that an answer failed", (tester) async {
+      final connection = _MockConnectionService();
+      when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+      when(() => connection.dataMayBeStale).thenAnswer((_) => const Stream.empty());
+      final source = _LiveSource(page: _pastSessions.page);
+      addTearDown(source.changed.close);
+      final live = PendingPageCubit(
+        source: source,
+        drafts: PageDraftRepository(),
+        filePreviews: _MockFilePreviewRepository(),
+        connectionService: connection,
+        fileReferenceOpener: _MockFileReferenceOpenService(),
+      );
+      await pumpCard(tester, waiting: [_pastSessions], pageCubit: live);
+      expect(find.text("Learn from your past sessions?"), findsOneWidget);
+
+      source
+        ..page = _inboxPage(
+          id: _pastSessions.page.id,
+          sessionId: testConstSession.id,
+          title: "Past sessions",
+          intro: null,
+          question: _single(id: "q-past", title: "Read your recent chats?", body: null, labels: ["Read them", "Skip"]),
+          opening: SesoriOpeningPage.pastSessions,
+        ).page
+        ..changed.add(null);
+      // Sesori's ring never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Read your recent chats?"), findsOneWidget);
+      expect(source.submits, 0);
+      expect(find.text("That didn't reach Sesori. Tap your answer again."), findsNothing);
+      expect(find.text("This page was updated. Your answers are kept; check them."), findsOneWidget);
     });
 
     testWidgets("a page that didn't open says so, and a tap opens it again", (tester) async {

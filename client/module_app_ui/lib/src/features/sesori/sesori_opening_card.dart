@@ -196,8 +196,19 @@ class _SesoriOpeningCardViewState() extends State<SesoriOpeningCardView> {
     final loc = context.loc;
     final pageState = context.watch<PendingPageCubit>().state;
     final (busy, problem) = switch (pageState) {
-      PageEditing(feedback: PageFeedbackNone()) => (false, null),
-      PageEditing() => (false, loc.sesoriOpeningCardSendFailed),
+      PageEditing(:final feedback) => (
+        false,
+        switch (feedback) {
+          PageFeedbackNone() => null,
+          // Sesori changed the question while it shows, or just before the tap.
+          PageFeedbackChanged() => loc.questionPageChanged,
+          PageFeedbackFailed() ||
+          PageFeedbackInvalid() ||
+          PageFeedbackUnknownResult() ||
+          PageFeedbackSecretNotKept() ||
+          PageFeedbackSecretTooLong() => loc.sesoriOpeningCardSendFailed,
+        },
+      ),
       PageLoadFailed() => (false, loc.sesoriOpeningCardLoadFailed),
       PageLoading() ||
       PageSubmitting() ||
