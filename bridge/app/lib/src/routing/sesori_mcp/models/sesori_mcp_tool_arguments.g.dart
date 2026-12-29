@@ -991,7 +991,10 @@ _RequestAddedServerArguments _$RequestAddedServerArgumentsFromJson(Map json) => 
     final val = _RequestAddedServerArguments(
       name: $checkedConvert('name', (v) => v as String),
       address: $checkedConvert('address', (v) => v as String),
-      signIn: $checkedConvert('sign_in', (v) => v as String),
+      signIn: $checkedConvert(
+        'sign_in',
+        (v) => $enumDecode(_$AddedServerSignInArgumentEnumMap, v),
+      ),
       allAgents: $checkedConvert('all_agents', (v) => v as bool?),
       agentIds: $checkedConvert(
         'agent_ids',
@@ -1010,6 +1013,12 @@ _RequestAddedServerArguments _$RequestAddedServerArgumentsFromJson(Map json) => 
     'changeAddress': 'change_address',
   },
 );
+
+const _$AddedServerSignInArgumentEnumMap = {
+  AddedServerSignInArgument.none: 'none',
+  AddedServerSignInArgument.key: 'key',
+  AddedServerSignInArgument.browser: 'browser',
+};
 
 _UpdateAddedServerArguments _$UpdateAddedServerArgumentsFromJson(Map json) => $checkedCreate(
   '_UpdateAddedServerArguments',
