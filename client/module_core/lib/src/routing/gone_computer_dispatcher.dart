@@ -45,6 +45,8 @@ class GoneComputerDispatcher({
   void _leaveGoneComputer() {
     final gone = _selectedComputerService.goneTargetId;
     if (gone == null) return;
+    // A sheet open over the home shows the removed computer's data.
+    _routeDispatcher.dismissPopups();
     _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
     unawaited(_selectedComputerService.leaveGone());
     _left.add(_names[gone]);

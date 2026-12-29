@@ -11,7 +11,7 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   String get homePath => "/shell-home";
 
   @override
-  void dismissPopups() {}
+  void dismissPopups() => _calls.add("dismiss");
 
   @override
   void replaceStack({required RouteStack stack}) => _calls.addAll(stack.paths);
@@ -48,7 +48,7 @@ void main() {
     load.add(const RegisteredBridgesLoaded());
     await pumpEventQueue();
 
-    expect(calls, ["/shell-home", "leave"]);
+    expect(calls, ["dismiss", "/shell-home", "leave"]);
   });
 
   test("names the computer it left by the list before the fresh one, once", () async {
@@ -111,6 +111,6 @@ void main() {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
     load.add(const RegisteredBridgesLoaded());
     await pumpEventQueue();
-    expect(calls, ["/shell-home", "leave"]);
+    expect(calls, ["dismiss", "/shell-home", "leave"]);
   });
 }
