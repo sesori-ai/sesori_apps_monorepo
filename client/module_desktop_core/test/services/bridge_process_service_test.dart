@@ -973,6 +973,7 @@ void main() {
       authSession: authSession,
       executablePathResolver: _FakeBridgeExecutablePathResolver(path: "/repo/bridge"),
       crashBackoffDelays: const <Duration>[Duration(hours: 1)],
+      contentionBackoffDelays: BridgeProcessService.defaultContentionBackoffDelays,
       stableRuntime: const Duration(minutes: 5),
       now: DateTime.now,
       reportWarning: ({required String message, required Object error, required StackTrace stackTrace}) {},

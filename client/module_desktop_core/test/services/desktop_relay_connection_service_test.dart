@@ -95,7 +95,6 @@ void main() {
         () => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
       ).thenAnswer((_) async {
         reconnectCalls++;
-        return true;
       });
 
       await service.recoverFromRefusal();

@@ -56,9 +56,9 @@ void main() {
     );
     when(() => auth.currentState).thenReturn(signedIn);
     when(() => auth.authStateStream).thenAnswer((_) => BehaviorSubject.seeded(signedIn));
-    when(() => executable.resolve()).thenReturn("/app/bridge");
-    when(() => controlChannel.start()).thenAnswer((_) async {});
-    when(() => controlChannel.stop()).thenAnswer((_) async {});
+    when(executable.resolve).thenReturn("/app/bridge");
+    when(controlChannel.start).thenAnswer((_) async {});
+    when(controlChannel.stop).thenAnswer((_) async {});
     when(() => controlChannel.url).thenReturn(Uri.parse("ws://127.0.0.1:41001"));
     when(() => controlChannel.secret).thenReturn("secret");
     when(
@@ -72,8 +72,8 @@ void main() {
     when(() => update.currentState).thenReturn(const DesktopUpdateIdle());
     when(() => update.restartRequests).thenAnswer((_) => const Stream.empty());
     when(() => instance.focusRequests).thenAnswer((_) => const Stream.empty());
-    when(() => launchAtLogin.isEnabled()).thenAnswer((_) async => false);
-    when(() => relay.recoverFromRefusal()).thenAnswer((_) async {});
+    when(launchAtLogin.isEnabled).thenAnswer((_) async => false);
+    when(relay.recoverFromRefusal).thenAnswer((_) async {});
     when(() => tray.commands).thenAnswer((_) => const Stream.empty());
     when(
       () => tray.initialize(menu: any(named: "menu")),
@@ -93,8 +93,8 @@ void main() {
     when(() => repository.exits).thenAnswer((_) => exits.stream);
     when(() => repository.isRunning).thenAnswer((_) => helperRuns);
     when(() => repository.activePid).thenAnswer((_) => helperRuns ? spawns : null);
-    when(() => repository.resolveEnvironment()).thenAnswer((_) async => {});
-    when(() => repository.stopExpected()).thenAnswer((_) async => helperRuns = false);
+    when(repository.resolveEnvironment).thenAnswer((_) async => {});
+    when(repository.stopExpected).thenAnswer((_) async => helperRuns = false);
     when(
       () => repository.spawn(
         executable: any(named: "executable"),
@@ -208,7 +208,7 @@ void main() {
     expect(find.text("Take over"), findsNothing);
     expect(cubit.state.processState, isA<BridgeProcessRunning>());
     expect(cubit.state.statusLabel, "Connected");
-    verify(() => relay.recoverFromRefusal()).called(1);
+    verify(relay.recoverFromRefusal).called(1);
 
     await tester.pump(const Duration(hours: 1));
     expect(spawns, spawnsBefore + 1);

@@ -121,6 +121,7 @@ class BridgeControlCubit._create({
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
   bool _quitAfterActivity = false;
+  BridgeProcessState _lastProcessState = _processService.state;
   bool _launchAtLoginEnabled = false;
   bool _initialized = false;
 
@@ -181,7 +182,8 @@ class BridgeControlCubit._create({
   }
 
   void _onProcessState({required BridgeProcessState processState}) {
-    final BridgeProcessState previous = state.processState;
+    final BridgeProcessState previous = _lastProcessState;
+    _lastProcessState = processState;
     _rebuildMenu();
     // The bridge came up by itself after another one was gone. The app may have
     // stopped at that one's refusal, which it never retries on its own.
