@@ -51,7 +51,7 @@ class UnreachableAgentListener({
           NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final sessionId)):
         _service.noteTurnEnded(sessionId: sessionId);
       case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(:final sessionID, failsHarness: false)):
-        unawaited(_service.tellSignInFailed(sessionId: sessionID, continuesByItself: false));
+        unawaited(_service.tellSignInFailed(sessionId: sessionID, turnEnded: false, continuesByItself: false));
       case NormalizedStatusEvent() ||
           NormalizedMessageEvent() ||
           NormalizedQueuedPromptsEvent() ||

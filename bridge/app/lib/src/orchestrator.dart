@@ -1911,13 +1911,14 @@ class Orchestrator({
         service: unreachableAgentService,
       ),
       refusedTurnListener: RefusedTurnListener(
-        events: sessionEventDispatcher.events,
+        events: sessionEventDispatcher,
         stoppedSessionIds: sessionAbortService.abortStartedSessions,
         plugins: _pluginLifecycleRepository,
         service: RefusedTurnService(
           agents: _sesoriAgents,
           notices: sessionNoticeService,
           unreachable: unreachableAgentService,
+          events: sessionEventDispatcher,
         ),
       ),
       sesoriDeliveryListener: SesoriDeliveryListener(

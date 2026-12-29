@@ -1,11 +1,11 @@
 import "dart:async";
 
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSetupReady;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
-import "../runtime/plugin_runtime.dart";
+import "session_event_dispatcher.dart";
 import "session_notice_service.dart";
 import "unreachable_agent_service.dart";
 
@@ -22,14 +22,14 @@ class RefusedTurnService({
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
   required final UnreachableAgentService _unreachable,
+  required final SessionEventDispatcher _events,
 }) {
   static const String guidance =
       "Your sign-in was refused and works again. That cut off your last turn, so parts of it may already be done. "
       "Check what is done, then continue with what was asked. Before you repeat a command that changes something "
-      "outside this computer, check whether it already ran. Only the interrupted or rejected result of the last tool "
-      "call in that turn came from this, not the user. Earlier denials in that turn and any user instructions since "
-      "still stand, and this grants no permission. Check which sub-agents or background tasks stopped and relaunch "
-      "only those from their worktrees.";
+      "outside this computer, check whether it already ran. Earlier denials and any user instructions since still "
+      "stand, and this grants no permission. Check which sub-agents or background tasks stopped and relaunch only "
+      "those from their worktrees.";
 
   /// Ends [guidance] for an agent. Sesori itself has nobody to ask.
   static const String agentGuidance = "$guidance Don't ask Sesori first.";
@@ -42,15 +42,22 @@ class RefusedTurnService({
   /// a refusal. Refused again, they get none, so it can't loop.
   final Set<String> _continued = {};
 
+  /// The sessions the user stopped, and whether the stopped turn ended. Until
+  /// a new turn begins after that, whatever still arrives belongs to it.
+  final Map<String, bool> _stopped = {};
+
   /// Notes that a turn of [sessionId] runs. A new turn, by a message or a
   /// retry, goes on from a refused one by itself.
   void noteTurnRuns({required String sessionId, required String pluginId}) {
+    if (_stopped[sessionId] == false) return;
+    _stopped.remove(sessionId);
     if (_refused[sessionId]?.ended ?? false) _refused.remove(sessionId);
     _running[sessionId] = pluginId;
   }
 
   void noteTurnEnded({required String sessionId}) {
     _running.remove(sessionId);
+    if (_stopped.containsKey(sessionId)) _stopped[sessionId] = true;
     final refused = _refused[sessionId];
     if (refused == null) {
       _continued.remove(sessionId);
@@ -59,34 +66,26 @@ class RefusedTurnService({
     }
   }
 
-  /// Notes that the user stopped [sessionId], so nothing continues it.
+  /// Notes that the user stopped [sessionId], so nothing continues its turn.
   void noteStopped({required String sessionId}) {
     _running.remove(sessionId);
     _refused.remove(sessionId);
+    _stopped[sessionId] = false;
   }
 
-  /// Notes that the harness of [plugin] refused the sign-in of [sessionId]'s turn.
-  void noteRefused({required String sessionId, required PluginRuntimeSnapshot plugin}) {
-    if (_agents.roleOfSession(sessionId: sessionId) == null) return;
+  /// Notes that the harness [pluginId] refused the sign-in of [sessionId]'s turn.
+  void noteRefused({required String sessionId, required String pluginId}) {
+    if (_stopped.containsKey(sessionId) || _agents.roleOfSession(sessionId: sessionId) == null) return;
     _refused[sessionId] = _RefusedTurn(
-      pluginId: plugin.pluginId,
+      pluginId: pluginId,
       ended: !_running.containsKey(sessionId),
       toldSesori: false,
     );
-    // The harness can have stopped before the refusal reached this service.
-    _noteIfStopped(plugin: plugin);
   }
 
-  /// Acts on what a check of [plugin] found.
-  void observe({required PluginRuntimeSnapshot plugin}) {
-    _noteIfStopped(plugin: plugin);
-    if (plugin.setup is! PluginSetupReady ||
-        plugin.signInCheckDue ||
-        !plugin.startAllowed ||
-        plugin.accessGate != PluginRuntimeAccessGate.enabled) {
-      return;
-    }
-    for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: plugin.pluginId)) {
+  /// Continues what [pluginId] refused, as a check found its login fine.
+  void noteSignedIn({required String pluginId}) {
+    for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: pluginId)) {
       if (turn.isContinuing) continue;
       if (!_continued.add(sessionId)) {
         _refused.remove(sessionId);
@@ -102,27 +101,33 @@ class RefusedTurnService({
       if (entry.value.pluginId == pluginId) entry,
   ];
 
-  /// A confirmed refusal stops the harness, and with it every running turn;
-  /// none of them reports its end.
-  void _noteIfStopped({required PluginRuntimeSnapshot plugin}) {
-    if (plugin.setupSource != PluginSetupSource.authenticationFailure || plugin.startAllowed) return;
+  /// Notes that a check confirmed the refusal. That stops the harness
+  /// [pluginId], and with it every turn still running; none of them reports
+  /// its end.
+  void noteSignedOut({required String pluginId}) {
     final cutOff = [
-      for (final MapEntry(key: sessionId, value: pluginId) in _running.entries)
-        if (pluginId == plugin.pluginId) sessionId,
+      for (final MapEntry(key: sessionId, value: runsOn) in _running.entries)
+        if (runsOn == pluginId) sessionId,
     ];
     for (final sessionId in cutOff) {
       _running.remove(sessionId);
       if (_agents.roleOfSession(sessionId: sessionId) == null) continue;
       _refused.putIfAbsent(
         sessionId,
-        () => _RefusedTurn(pluginId: plugin.pluginId, ended: true, toldSesori: true),
+        () => _RefusedTurn(pluginId: pluginId, ended: true, toldSesori: true),
       );
     }
-    for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: plugin.pluginId)) {
+    for (final MapEntry(key: sessionId, value: turn) in _refusedOf(pluginId: pluginId)) {
       turn.ended = true;
       if (turn.toldSesori) continue;
       turn.toldSesori = true;
-      unawaited(_unreachable.tellSignInFailed(sessionId: sessionId, continuesByItself: true));
+      unawaited(
+        _unreachable.tellSignInFailed(
+          sessionId: sessionId,
+          turnEnded: true,
+          continuesByItself: !_continued.contains(sessionId),
+        ),
+      );
     }
   }
 
@@ -132,6 +137,9 @@ class RefusedTurnService({
         sessionId: sessionId,
         timing: SessionNoticeTiming.afterTurn,
         build: () async {
+          // A message or duty that came first may have started a turn that
+          // is still on its way here.
+          await _events.settled(pluginId: turn.pluginId);
           final member = await _agents.agentForSession(sessionId: sessionId);
           if (member == null || member.pause != null || !identical(_refused[sessionId], turn)) return null;
           return SessionNotice(
