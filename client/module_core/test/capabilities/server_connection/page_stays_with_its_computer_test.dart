@@ -297,6 +297,65 @@ void main() {
     });
   }
 
+  test("a page left open comes back with its answers and can be sent", () async {
+    final page = await openPage();
+    await switchToB();
+    expect(page.state, isA<PageMissing>());
+
+    await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
+    await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
+    await pumpEventQueue();
+    expect(
+      page.state,
+      isA<PageEditing>().having(
+        (state) => state.draft.answers["why"]?.value,
+        "answer",
+        const PageTextAnswer(text: "fixture note"),
+      ),
+    );
+
+    await page.submit();
+    await pumpEventQueue();
+    expect(a.writes, hasLength(1));
+    expect(b.writes, isEmpty);
+  });
+
+  test("a page answered on another device meanwhile shows only on its computer", () async {
+    final page = await openPage();
+    await switchToB();
+    final answered = _page.copyWith(
+      state: const SesoriInboxPageState.answered(
+        answers: [
+          PageAnswer(
+            questionId: "why",
+            value: PageTextAnswer(text: "sent elsewhere"),
+            note: null,
+          ),
+        ],
+        note: null,
+        settledAt: 3,
+      ),
+    );
+    a.answers["/inbox"] = () => _emptyInbox.copyWith(pages: [answered], settledPageCount: 1).toJson();
+    Future<void> switchToA() async {
+      await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
+      await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
+      await pumpEventQueue();
+    }
+
+    final showsSent = isA<PageReadOnly>().having(
+      (state) => state.draft.answers["why"]?.value,
+      "answer",
+      const PageTextAnswer(text: "sent elsewhere"),
+    );
+    await switchToA();
+    expect(page.state, showsSent);
+    await switchToB();
+    expect(page.state, isA<PageMissing>());
+    await switchToA();
+    expect(page.state, showsSent);
+  });
+
   test("answers written on one computer wait there while another has no such page", () async {
     final page = await openPage();
     page.setNote(note: "fixture page note");
