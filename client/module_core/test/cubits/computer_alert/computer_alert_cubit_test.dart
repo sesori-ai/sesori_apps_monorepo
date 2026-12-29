@@ -1,8 +1,17 @@
+import "dart:async";
+
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
+
+class _LeavingSelectedComputerService() extends FakeSelectedComputerService {
+  final StreamController<String?> names = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get leftGone => names.stream;
+}
 
 class const _Locality({@override required final String? localBridgeId}) implements ActiveBridgeLocality {
   @override
@@ -14,19 +23,32 @@ class const _Locality({@override required final String? localBridgeId}) implemen
 
 void main() {
   late MockRegisteredBridgesService registeredBridges;
+  late _LeavingSelectedComputerService selectedComputer;
 
-  setUp(() => registeredBridges = MockRegisteredBridgesService());
+  setUp(() {
+    registeredBridges = MockRegisteredBridgesService();
+    selectedComputer = _LeavingSelectedComputerService();
+    addTearDown(selectedComputer.names.close);
+  });
 
   Future<List<LinkedComputerAlert?>> alertsAfter({
     required List<List<BridgeSummary>> lists,
     required String? localBridgeId,
   }) async {
-    final cubit = LinkedComputerAlertCubit(
+    final cubit = ComputerAlertCubit(
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: _Locality(localBridgeId: localBridgeId),
+      selectedComputerService: selectedComputer,
     );
     final alerts = <LinkedComputerAlert?>[];
-    final subscription = cubit.stream.listen(alerts.add);
+    final subscription = cubit.stream.listen((alert) {
+      switch (alert) {
+        case final LinkedComputerAlert? linked:
+          alerts.add(linked);
+        case RemovedComputerAlert():
+          fail("no computer was left");
+      }
+    });
     for (final bridges in lists) {
       registeredBridges.emitBridges(bridges: bridges);
       await Future<void>.delayed(Duration.zero);
@@ -124,5 +146,20 @@ void main() {
     );
 
     expect(alerts, isEmpty);
+  });
+
+  test("announces the computer the app left, which an emptied list does not withdraw", () async {
+    final cubit = ComputerAlertCubit(
+      registeredBridgesService: registeredBridges,
+      activeBridgeLocality: const _Locality(localBridgeId: null),
+      selectedComputerService: selectedComputer,
+    );
+    addTearDown(cubit.close);
+    selectedComputer.names.add("Studio Mac");
+    await pumpEventQueue();
+    registeredBridges.emitBridges(bridges: const []);
+    await pumpEventQueue();
+
+    expect(cubit.state, isA<RemovedComputerAlert>().having((alert) => alert.name, "name", "Studio Mac"));
   });
 }

@@ -54,6 +54,9 @@ and render above the current route, below the top navigation bar.
   changes, and the desktop's own computer are never announced; when several
   computers appear at once, only the most recently seen one is. Signing out
   dismisses a linked-computer alert still on screen.
+- When the app leaves a computer that was removed from the account on another
+  device, phone and desktop say once "“<name>” was removed from your account.",
+  also when the setup page opens. A removal made in the app itself shows none.
 
 ## Regression Levels
 

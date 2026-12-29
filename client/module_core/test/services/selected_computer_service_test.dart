@@ -1,4 +1,5 @@
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -27,17 +28,22 @@ void main() {
     connection = MockConnectionService();
     registeredBridges = MockRegisteredBridgesService();
     analytics = stubbedProductAnalyticsService();
+    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
+    addTearDown(load.close);
+    when(() => registeredBridges.load).thenAnswer((_) => load.stream);
     when(() => connection.retarget(bridgeId: any(named: "bridgeId"))).thenAnswer((_) async {});
   });
 
   SelectedComputerService build({required String? stored, required String? local}) {
     when(connection.readTargetBridgeId).thenAnswer((_) async => stored);
-    return SelectedComputerService(
+    final service = SelectedComputerService(
       connectionService: connection,
       activeBridgeLocality: _Locality(localBridgeId: local),
       registeredBridgesService: registeredBridges,
       productAnalyticsService: analytics,
     );
+    addTearDown(service.dispose);
+    return service;
   }
 
   ProductAnalyticsEvent reportedEvent() =>
@@ -228,5 +234,107 @@ void main() {
       ),
     );
     expect(await service.targetBridgeId(), "live");
+  });
+
+  group("a target gone from the account's list", () {
+    const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: "gone");
+    const offline = ConnectionStatus.bridgeOffline(config: config);
+
+    bool isGone({required ConnectionStatus status, required List<String> listed, required String? local}) {
+      when(() => connection.currentStatus).thenReturn(status);
+      registeredBridges.emitBridges(bridges: [for (final id in listed) testBridgeSummary(id: id)]);
+      return build(stored: "gone", local: local).goneTargetId == "gone";
+    }
+
+    test("is gone when the app waits on it", () {
+      expect(isGone(status: offline, listed: ["other"], local: "other"), isTrue);
+      expect(isGone(status: offline, listed: [], local: null), isTrue);
+    });
+
+    test("is not gone while the list has it", () {
+      expect(isGone(status: offline, listed: ["other", "gone"], local: null), isFalse);
+    });
+
+    test("is not gone when it is this computer's own bridge", () {
+      expect(isGone(status: offline, listed: ["other"], local: "gone"), isFalse);
+    });
+
+    test("is not gone unless the connection is parked offline on it", () {
+      for (final status in const [
+        ConnectionStatus.connected(
+          config: config,
+          health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
+        ),
+        ConnectionStatus.reconnecting(config: config),
+        ConnectionStatus.connectionLost(config: config),
+        ConnectionStatus.disconnected(),
+        ConnectionStatus.bridgeOffline(
+          config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null),
+        ),
+      ]) {
+        expect(
+          isGone(status: status, listed: ["other"], local: null),
+          isFalse,
+          reason: "$status",
+        );
+      }
+    });
+
+    test("is left for the most recent online computer, without reporting a switch", () async {
+      registeredBridges.emitBridges(
+        bridges: [
+          testBridgeSummary(id: "offline", status: BridgeRegistrationStatus.inactive),
+          testBridgeSummary(id: "online"),
+        ],
+      );
+      when(() => connection.currentStatus).thenReturn(offline);
+      await build(stored: "gone", local: null).leaveGone();
+
+      verify(() => connection.retarget(bridgeId: "online")).called(1);
+      verifyNever(
+        () => analytics.logEvent(
+          event: any(named: "event"),
+          occurredAtUtc: any(named: "occurredAtUtc"),
+        ),
+      );
+    });
+
+    test("is named once by the lists before the one that lacks it", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
+      final service = build(stored: "gone", local: null);
+      final left = <String?>[];
+      service.leftGone.listen(left.add);
+      registeredBridges.emitBridges(
+        bridges: [testBridgeSummary(id: "gone", name: "Studio Mac")],
+      );
+      await pumpEventQueue();
+      await service.leaveGone();
+      await pumpEventQueue();
+      expect(left, isEmpty, reason: "still listed");
+
+      registeredBridges.emitBridges(bridges: const []);
+      await service.leaveGone();
+      await pumpEventQueue();
+      expect(left, ["Studio Mac"]);
+    });
+
+    test("is left without a name when no list named it", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
+      final service = build(stored: "gone", local: null);
+      final left = <String?>[];
+      service.leftGone.listen(left.add);
+
+      await service.leaveGone();
+      await pumpEventQueue();
+
+      expect(left, [null]);
+    });
+
+    test("is forgotten when the account has no other computer", () async {
+      when(() => connection.currentStatus).thenReturn(offline);
+      await build(stored: "gone", local: null).leaveGone();
+
+      verify(() => connection.retarget(bridgeId: null)).called(1);
+    });
   });
 }

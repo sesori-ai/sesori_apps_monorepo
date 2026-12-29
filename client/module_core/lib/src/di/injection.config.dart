@@ -262,6 +262,8 @@ import 'package:sesori_dart_core/src/routing/analytics_route_listener.dart'
     as _i888;
 import 'package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart'
     as _i433;
+import 'package:sesori_dart_core/src/routing/gone_computer_dispatcher.dart'
+    as _i434;
 import 'package:sesori_dart_core/src/routing/notification_open_dispatcher.dart'
     as _i516;
 import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
@@ -1161,6 +1163,7 @@ extension GetItInjectableX on _i174.GetIt {
         registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i433.ComputerSwitchDispatcher>(
       () => _i433.ComputerSwitchDispatcher(
@@ -1244,6 +1247,14 @@ extension GetItInjectableX on _i174.GetIt {
         repository: gh<_i101.BridgeSettingsRepository>(),
         connectionService: gh<_i369.ConnectionService>(),
       ),
+    );
+    gh.lazySingleton<_i434.GoneComputerDispatcher>(
+      () => _i434.GoneComputerDispatcher(
+        registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
+        selectedComputerService: gh<_i370.SelectedComputerService>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i102.ForegroundNotificationDispatcher>(
       () => _i102.ForegroundNotificationDispatcher(

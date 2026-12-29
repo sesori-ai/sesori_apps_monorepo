@@ -17,7 +17,6 @@ import "package:sesori_dart_core/src/routing/app_routes.dart";
 import "package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart";
 import "package:sesori_dart_core/src/routing/notification_open_dispatcher.dart";
 import "package:sesori_dart_core/src/services/models/sesori_computer_state.dart";
-import "package:sesori_dart_core/src/services/selected_computer_service.dart";
 import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
 import "package:sesori_dart_core/src/services/sesori_chat_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -654,7 +653,7 @@ class RecordingRouteDispatcher() implements RouteDispatcher {
 }
 
 class RecordingSelectedComputerService({required final RecordingRouteDispatcher _routeDispatcher})
-    implements SelectedComputerService {
+    extends FakeSelectedComputerService {
   String? target;
   final List<({String bridgeId, ComputerSwitchSource source})> selections = [];
   final List<int> stacksBeforeSelect = [];
@@ -668,18 +667,6 @@ class RecordingSelectedComputerService({required final RecordingRouteDispatcher 
     selections.add((bridgeId: bridgeId, source: source));
     target = bridgeId;
   }
-
-  @override
-  Future<void> ensureInitialTarget({required String? localBridgeId}) async {}
-
-  @override
-  Future<void> followLocalComputer({required String bridgeId}) async {}
-
-  @override
-  Future<String?> leaveRemoved({required String bridgeId, required bool wasCurrent}) async => null;
-
-  @override
-  void forgetPick() {}
 }
 
 class FakeRouteSource() implements RouteSource {

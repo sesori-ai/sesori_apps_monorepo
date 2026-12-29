@@ -50,13 +50,14 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
           ),
         ),
         BlocProvider(
-          create: (_) => LinkedComputerAlertCubit(
+          create: (_) => ComputerAlertCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            selectedComputerService: getIt<SelectedComputerService>(),
           ),
         ),
       ],
-      child: LinkedComputerAlerts(
+      child: ComputerAlerts(
         navigatorKey: null,
         onSwitchComputer: ({required bridgeId, required source}) =>
             unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source)),

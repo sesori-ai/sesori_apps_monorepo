@@ -84,6 +84,7 @@ void main() {
     expect(getIt<ProductAnalyticsService>(), isA<ProductAnalyticsService>());
     expect(getIt<FeedbackPromptConfigSource>(), isA<NoOpFeedbackPromptConfigSource>());
     expect(getIt<FeedbackPromptService>(), isA<FeedbackPromptService>());
+    expect(getIt<GoneComputerDispatcher>(), isA<GoneComputerDispatcher>());
     expect(getIt<VoiceModeConfigSource>(), isA<ChannelVoiceModeConfigSource>());
     expect(getIt<VoiceModeRepository>(), isA<VoiceModeRepository>());
     expect(getIt.isRegistered<DesktopApplicationSupportDirectory>(), isTrue);

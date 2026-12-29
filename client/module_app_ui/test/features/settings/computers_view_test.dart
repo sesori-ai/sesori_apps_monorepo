@@ -91,7 +91,7 @@ void main() {
     WidgetBuilder? localBridgeTurnOffActionBuilder,
     VoidCallback? onConnectComputer,
     Stream<ComputerSwitcherState> updates = const Stream.empty(),
-    RegisteredBridgesLoad load = const RegisteredBridgesLoaded(),
+    RegisteredBridgesLoad load = const RegisteredBridgesLoaded(targetBridgeId: null),
     required bool pointer,
   }) async {
     whenListen(listCubit, const Stream<RegisteredBridgesLoad>.empty(), initialState: load);
