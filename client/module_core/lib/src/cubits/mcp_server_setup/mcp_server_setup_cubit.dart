@@ -1,0 +1,70 @@
+import "dart:async";
+
+import "package:bloc/bloc.dart";
+
+import "../../repositories/added_mcp_servers_repository.dart";
+import "../../repositories/inbox_repository.dart";
+import "../../repositories/models/mcp_server_setup_outcome.dart";
+import "mcp_server_setup_state.dart";
+
+/// The user's answer to one MCP server setup request, while its page is open.
+/// The key is only passed on: neither the state nor this cubit keeps it.
+class McpServerSetupCubit({
+  required final InboxRepository _inbox,
+  required final AddedMcpServersRepository _servers,
+  required final String _todoId,
+}) extends Cubit<McpServerSetupState> {
+  /// Bumped by every answer and by Cancel, so only the running one lands.
+  int _attempt = 0;
+
+  this : super(const McpServerSetupEditing(failure: null));
+
+  /// Has the computer try the server, and add or change it when that worked.
+  Future<void> allow({required String? note, required String? key}) => _answer(
+    sending: const McpServerSetupTrying(),
+    send: () => _inbox.allowSetup(todoId: _todoId, note: note, key: key),
+    failureOf: ({required outcome}) => switch (outcome) {
+      McpServerSetupTryFailed(:final problem) => McpServerSetupRefused(problem: problem),
+      McpServerSetupUnconfirmed() => const McpServerSetupAllowUnconfirmed(),
+    },
+  );
+
+  Future<void> decline({required String? note}) => _answer(
+    sending: const McpServerSetupDeclining(),
+    send: () => _inbox.declineSetup(todoId: _todoId, note: note),
+    failureOf: ({required outcome}) => const McpServerSetupDeclineFailed(),
+  );
+
+  Future<void> _answer({
+    required McpServerSetupState sending,
+    required Future<McpServerSetupOutcome> Function() send,
+    required McpServerSetupFailure Function({required McpServerSetupNotCounted outcome}) failureOf,
+  }) async {
+    if (state is! McpServerSetupEditing) return;
+    final attempt = ++_attempt;
+    emit(sending);
+    final outcome = await send();
+    if (isClosed || attempt != _attempt) return;
+    emit(switch (outcome) {
+      McpServerSetupAnswered() => const McpServerSetupDone(),
+      McpServerSetupNotOpen() => const McpServerSetupClosed(),
+      final McpServerSetupNotCounted outcome => McpServerSetupEditing(failure: failureOf(outcome: outcome)),
+    });
+  }
+
+  /// Stops the try still running, so it changes nothing. When it had just
+  /// ended, the Inbox shows the request as allowed.
+  void cancel() {
+    if (state is! McpServerSetupTrying) return;
+    _attempt++;
+    emit(const McpServerSetupEditing(failure: null));
+    // The bridge runs the try under the request's id.
+    unawaited(_servers.cancelAdd(attemptId: _todoId));
+  }
+
+  @override
+  Future<void> close() async {
+    if (!isClosed) cancel();
+    await super.close();
+  }
+}

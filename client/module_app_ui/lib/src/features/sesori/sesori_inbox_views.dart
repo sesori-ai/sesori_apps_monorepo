@@ -24,6 +24,8 @@ import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
+import "../session_detail/widgets/transcript_motion.dart";
+import "../settings/widgets/added_mcp_server_try.dart";
 import "secret_time_sheet.dart";
 import "sesori_agent_parts.dart";
 import "sesori_inbox_filter_view.dart";
@@ -31,6 +33,7 @@ import "sesori_inbox_item_menu.dart";
 import "sesori_status_view.dart";
 
 part "sesori_approval_views.dart";
+part "sesori_setup_request_views.dart";
 
 /// Links in the lists' Markdown open as on a page, a file through the
 /// [InboxCubit].
@@ -912,8 +915,17 @@ _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations
     tag: loc.questionPageWithdrawnTitle,
     detail: todo.result == null ? _nonBlank(text: reason) : null,
   ),
-  // An approval closes as the user answered it.
-  // Its note says when the answer to another request covered it.
+  // An approval closes as the user answered it, a setup request in the words
+  // of its buttons and with the note they left.
+  (InboxTodoPlacement.approval, SesoriInboxTodoDone(:final note)) when todo.kind is SesoriApprovalMcpServerSetup => (
+    tag: loc.sesoriSetupOutcomeAllowed,
+    detail: _nonBlank(text: note),
+  ),
+  (InboxTodoPlacement.approval, SesoriInboxTodoCantDo(:final note)) when todo.kind is SesoriApprovalMcpServerSetup => (
+    tag: loc.sesoriSetupOutcomeDeclined,
+    detail: _nonBlank(text: note),
+  ),
+  // Another approval's note says when the answer to another request covered it.
   (InboxTodoPlacement.approval, SesoriInboxTodoDone(:final note)) => (
     tag: loc.sesoriApprovalOutcomeApproved,
     detail: _nonBlank(text: note),
@@ -947,6 +959,7 @@ Future<void> showSesoriTodo({
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
   required McpSignInCubitFactory createMcpSignInCubit,
+  required McpServerSetupCubitFactory createMcpServerSetupCubit,
   required IssueReportEditorOpener openIssueReportEditor,
   required SesoriSenderOpener openSender,
 }) {
@@ -957,21 +970,26 @@ Future<void> showSesoriTodo({
     createFilePreviewCubit: createFilePreviewCubit,
     knownClosed: knownClosed,
     createMcpSignInCubit: createMcpSignInCubit,
+    createMcpServerSetupCubit: createMcpServerSetupCubit,
     openIssueReportEditor: openIssueReportEditor,
     openSender: openSender,
   );
   final scrolls = SesoriTodoDetail.scrollsItself(todo: todo);
+  // A setup request to answer is as tall as its fields, and the sheet scrolls it.
+  final isSetup = todo.kind is SesoriInboxApproval && !scrolls;
   return showPregoModal<void>(
     context: context,
     title: _todoTitle(todo: todo, loc: context.loc),
-    bodySize: scrolls ? PregoBottomSheetBodySize.full : PregoBottomSheetBodySize.seventyPercent,
+    bodySize: scrolls
+        ? PregoBottomSheetBodySize.full
+        : (isSetup ? PregoBottomSheetBodySize.natural : PregoBottomSheetBodySize.seventyPercent),
     routeSettings: InboxItemRouteSettings(itemId: todo.id),
     builder: (_) => BlocProvider.value(
       value: cubit,
       // The surface colour, so the answers' fade matches it.
       child: scrolls
           ? Material(color: context.prego.colors.bgSecondary, child: detail)
-          : SingleChildScrollView(child: detail),
+          : (isSetup ? detail : SingleChildScrollView(child: detail)),
     ),
   );
 }
@@ -1019,6 +1037,7 @@ class const SesoriTodoPage({
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
   required final McpSignInCubitFactory createMcpSignInCubit,
+  required final McpServerSetupCubitFactory createMcpServerSetupCubit,
   required final IssueReportEditorOpener openIssueReportEditor,
   required final SesoriSenderOpener openSender,
 }) extends StatelessWidget {
@@ -1030,6 +1049,7 @@ class const SesoriTodoPage({
       createFilePreviewCubit: createFilePreviewCubit,
       knownClosed: knownClosed,
       createMcpSignInCubit: createMcpSignInCubit,
+      createMcpServerSetupCubit: createMcpServerSetupCubit,
       openIssueReportEditor: openIssueReportEditor,
       openSender: openSender,
     );
@@ -1054,6 +1074,7 @@ class const SesoriTodoPage({
 
 /// The title over [todo] in full.
 String _todoTitle({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.kind) {
+  SesoriApprovalMcpServerSetup() => markdownLinePlainText(line: todo.title),
   SesoriInboxApproval() => loc.sesoriApprovalTag,
   SesoriInboxIssueReport() => loc.sesoriIssueReportTag,
   SesoriInboxTodoOrdinary() || SesoriInboxTodoMcpSignIn() || SesoriInboxTodoNotification() => loc.sesoriTodoTitle,
@@ -1093,6 +1114,9 @@ class const SesoriTodoDetail({
   /// Opens the MCP inventory where an MCP sign-in To-do's server signs in.
   required final McpSignInCubitFactory createMcpSignInCubit,
 
+  /// Answers a request to set up an MCP server.
+  required final McpServerSetupCubitFactory createMcpServerSetupCubit,
+
   /// Opens the issue report editor on an agent's report To-do's draft.
   required final IssueReportEditorOpener openIssueReportEditor,
 
@@ -1102,7 +1126,13 @@ class const SesoriTodoDetail({
   /// Whether [todo]'s detail scrolls by itself in the height it gets, as an
   /// approval does to keep its answers in place, rather than taking all the
   /// height it needs.
-  static bool scrollsItself({required SesoriInboxTodo todo}) => todo.kind is SesoriInboxApproval;
+  static bool scrollsItself({required SesoriInboxTodo todo}) => switch (todo.kind) {
+    final SesoriInboxApproval approval => _setupRequest(approval: approval) == null,
+    SesoriInboxTodoOrdinary() ||
+    SesoriInboxTodoMcpSignIn() ||
+    SesoriInboxTodoNotification() ||
+    SesoriInboxIssueReport() => false,
+  };
 
   @override
   State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
@@ -1209,6 +1239,12 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
       createFilePreviewCubit: widget.createFilePreviewCubit,
     );
     if (todo.kind case final SesoriInboxApproval approval) {
+      if (_setupRequest(approval: approval) case final request?) {
+        return BlocProvider(
+          create: (_) => widget.createMcpServerSetupCubit(todoId: todo.id),
+          child: _SetupDetail(todo: todo, request: request, blocked: blocked, knownClosed: widget.knownClosed),
+        );
+      }
       return QuestionPageLinks(
         onTapLink: onTapLink,
         child: _ApprovalDetail(

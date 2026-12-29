@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../session_detail/widgets/transcript_motion.dart";
+import "added_mcp_server_try.dart";
 import "settings_section.dart";
 
 /// The part of the sheet a problem belongs to, which shows it below.
@@ -72,27 +73,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   /// Shows [problem] below its part.
   void _show({required _Problem? problem}) {
     setState(() => _problem = problem);
-    if (problem != null) unawaited(_reveal(target: _parts[problem.part]));
-  }
-
-  /// Scrolls [target] into sight once what appears in it has its full height.
-  Future<void> _reveal({required GlobalKey? target}) async {
-    final duration = context.isReducedMotion ? Duration.zero : transcriptMotionDuration;
-    // The growth starts with the next frame, so it ends a little later.
-    await Future<void>.delayed(duration + const Duration(milliseconds: 50));
-    for (final policy in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      final shown = target?.currentContext;
-      if (shown == null || !shown.mounted) return;
-      await Scrollable.ensureVisible(
-        shown,
-        duration: duration,
-        curve: transcriptMotionCurve,
-        alignmentPolicy: policy,
-      );
-    }
+    if (problem != null) unawaited(revealGrown(context: context, target: _parts[problem.part]));
   }
 
   /// An edit answers the problem shown.
@@ -113,14 +94,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         // Something may have opened over the sheet, which stays then.
         route.isCurrent ? context.popModal() : route.navigator?.removeRoute(route);
       case AddMcpServerTrying():
-        unawaited(_reveal(target: _cancel));
+        unawaited(revealGrown(context: context, target: _cancel));
       case AddMcpServerEditing():
         break;
     }
   }
 
   Widget _part({required _Part part, required Widget? child}) {
-    final prego = context.prego;
     return Column(
       key: _parts[part],
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,17 +110,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           banner: switch (_problem) {
             (part: final shown, :final text) when shown == part => Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
-              child: SizedBox(
-                width: double.infinity,
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    text,
-                    key: Key("add-mcp-server-problem-${part.name}"),
-                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
-                  ),
-                ),
-              ),
+              child: AddedMcpServerProblemText(textKey: Key("add-mcp-server-problem-${part.name}"), text: text),
             ),
             _ => null,
           },
@@ -281,30 +251,10 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           Padding(
             key: _cancel,
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-            child: AnimatedBanner(
-              banner: isTrying
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: PregoSpacing.lg,
-                        children: [
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(loc.settingsMcpServersTrying, textAlign: TextAlign.center, style: note),
-                          ),
-                          PregoButtonsSolid(
-                            key: const Key("add-mcp-server-cancel"),
-                            label: loc.settingsMcpServersCancel,
-                            hierarchy: PregoButtonsSolidHierarchy.secondary,
-                            size: PregoButtonsSolidSize.lg,
-                            fullWidth: true,
-                            onPressed: context.read<AddMcpServerCubit>().cancel,
-                          ),
-                        ],
-                      ),
-                    )
-                  : null,
+            child: AddedMcpServerTryingBanner(
+              isTrying: isTrying,
+              cancelKey: const Key("add-mcp-server-cancel"),
+              onCancel: context.read<AddMcpServerCubit>().cancel,
             ),
           ),
         ],
@@ -315,33 +265,25 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
 
 _Problem _problemOf({required AppLocalizations loc, required AddMcpServerFailure failure}) => switch (failure) {
   AddMcpServerUnconfirmed() => (part: _Part.wholeSheet, text: loc.settingsMcpServersUnconfirmed),
-  AddMcpServerRefused(:final problem, :final name) => switch (problem) {
-    AddedMcpServerProblem.invalidName => (part: _Part.name, text: loc.settingsMcpServersNameMissing),
-    AddedMcpServerProblem.nameTaken => (part: _Part.name, text: loc.settingsMcpServersNameTaken),
-    AddedMcpServerProblem.invalidAddress => (part: _Part.address, text: loc.settingsMcpServersAddressInvalid),
-    AddedMcpServerProblem.invalidKey => (part: _Part.key, text: loc.settingsMcpServersKeyInvalid),
-    AddedMcpServerProblem.keyTooLong => (part: _Part.key, text: loc.settingsMcpServersKeyTooLong),
-    AddedMcpServerProblem.noSecretStore => (part: _Part.key, text: loc.settingsMcpServersNoSecretStore),
-    AddedMcpServerProblem.keyRefused => (part: _Part.key, text: loc.settingsMcpServersKeyNotAccepted(name)),
-    AddedMcpServerProblem.keyNeeded => (part: _Part.signIn, text: loc.settingsMcpServersKeyNeeded(name)),
-    AddedMcpServerProblem.accessRefused => (part: _Part.address, text: loc.settingsMcpServersAccessRefused(name)),
-    AddedMcpServerProblem.unreachable => (part: _Part.address, text: loc.settingsMcpServersUnreachable),
-    AddedMcpServerProblem.timeout => (part: _Part.address, text: loc.settingsMcpServersTimedOut),
-    AddedMcpServerProblem.redirect => (part: _Part.address, text: loc.settingsMcpServersRedirect),
-    AddedMcpServerProblem.notAnMcpServer => (part: _Part.address, text: loc.settingsMcpServersNotAServer),
-    AddedMcpServerProblem.serverError => (part: _Part.address, text: loc.settingsMcpServersServerError),
-    AddedMcpServerProblem.tooLarge => (part: _Part.address, text: loc.settingsMcpServersTooLarge),
-    AddedMcpServerProblem.compressed => (part: _Part.address, text: loc.settingsMcpServersCompressed),
-    AddedMcpServerProblem.cancelled => (part: _Part.wholeSheet, text: loc.settingsMcpServersStopped),
-    // Only a sign-in in the browser answers these, which this sheet has not yet.
-    AddedMcpServerProblem.browserSignInUnavailable ||
-    AddedMcpServerProblem.signInAddressRefused ||
-    AddedMcpServerProblem.signInDeclined ||
-    AddedMcpServerProblem.signInExpired ||
-    AddedMcpServerProblem.signInReturnRefused ||
-    AddedMcpServerProblem.signInRefused ||
-    AddedMcpServerProblem.signInTooLong ||
-    AddedMcpServerProblem.serverChanged ||
-    AddedMcpServerProblem.unknown => (part: _Part.wholeSheet, text: loc.settingsMcpServersNotAdded),
-  },
+  AddMcpServerRefused(:final problem, :final name) => (
+    part: switch (problem) {
+      AddedMcpServerProblem.invalidName || AddedMcpServerProblem.nameTaken => _Part.name,
+      AddedMcpServerProblem.invalidKey ||
+      AddedMcpServerProblem.keyTooLong ||
+      AddedMcpServerProblem.noSecretStore ||
+      AddedMcpServerProblem.keyRefused => _Part.key,
+      AddedMcpServerProblem.keyNeeded => _Part.signIn,
+      AddedMcpServerProblem.invalidAddress ||
+      AddedMcpServerProblem.accessRefused ||
+      AddedMcpServerProblem.unreachable ||
+      AddedMcpServerProblem.timeout ||
+      AddedMcpServerProblem.redirect ||
+      AddedMcpServerProblem.notAnMcpServer ||
+      AddedMcpServerProblem.serverError ||
+      AddedMcpServerProblem.tooLarge ||
+      AddedMcpServerProblem.compressed => _Part.address,
+      AddedMcpServerProblem.cancelled || AddedMcpServerProblem.unknown => _Part.wholeSheet,
+    },
+    text: addedMcpServerProblemText(loc: loc, problem: problem, name: name),
+  ),
 };

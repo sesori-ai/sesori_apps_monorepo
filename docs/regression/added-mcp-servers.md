@@ -40,9 +40,8 @@ are separate: see [MCP management](mcp-management.md).
   Of two requests filed at the same moment, only the later stays open.
 - `POST /todo/approval` answers it with `approve` or `deny`, an optional `note` and, for `approve`, the `key`. Allow
   tries the server and stores it in one step with closing the request. A failed try answers `tryFailed` with one of the
-  problems of adding, stores nothing, and the request stays open. Each Allow carries an `attemptId` the app makes up:
-  `/added-mcp-servers/add/cancel` with it stops that try alone, not one of another device, and a changed address keeps
-  the old address and key. Declining or replacing the request stops all its tries.
+  problems of adding, stores nothing, and the request stays open. `POST /added-mcp-servers/add/cancel` with the To-do's
+  id stops the try, also of a changed address, whose old address and key then stay.
 - One answer counts: a second one, one that comes after the request was replaced, or an Allow whose try was overtaken
   by a decline or a new request answers `alreadySettled` and stores nothing.
 - A request survives a bridge restart and can be answered afterwards.
@@ -50,7 +49,9 @@ are separate: see [MCP management](mcp-management.md).
   again.". The agents, the purpose and the tool settings stay.
 - An allowed request that no longer fits (name taken, chosen agent gone, server removed or changed) closes without a
   change; Sesori is told which of these it was.
-- Sesori gets one notice with the outcome and the note. Agents that got the server get their own notice.
+- Sesori gets one notice with the outcome and the note. When the last try before a decline found that the server asks
+  for a key the request left out, or that the address leads elsewhere, the notice says so and how to ask again; that is
+  forgotten at a bridge restart. Agents that got the server get their own notice.
 - An app that doesn't know the request shows its title and details and "Update the Sesori app to answer this."
 - `GET /sesori` says `supportsAddedMcpServers: true`; it is missing on older bridges.
 
@@ -89,12 +90,27 @@ No released app offers this yet.
 - While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
   the try; Cancel keeps the fields.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
+- A setup request is a card under "Waiting for your approval" with the tag "Setup", its host, who it is for and whether
+  it needs a key. It has no Allow or Decline: its button opens the request, a sheet on phones and narrow windows and the
+  side panel on wide ones.
+- The page shows the why line as Sesori's own, the exact address (old and new for a change), what the server is for, who
+  may use it, that all its tools run without asking, and the optional note. The key field is there only when the server
+  needs a key; a changed address of a server with a key says that it is needed again.
+- The key is hidden and only in that field: not a draft, not logged, not in the cubit's state. It is gone once the page
+  closes or the request is closed. Allow with an empty field says what is missing.
+- While the computer tries, the page shows it with Cancel, and Decline answers "Cancel the try first.". Closing the page
+  stops the try. A failed try keeps the fields and says why; a lost connection says that the server may have been added.
+  Nothing is sent again by itself.
+- A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. The Closed
+  list shows "Allowed" or "Declined" with the note.
+- A request with a connection, sign-in or access this app doesn't know shows its details and "Update the Sesori app to
+  answer this.", without buttons.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated. The bridge suites cover the routes, every problem, Sesori's requests and their answers, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page and the sheet. |
+| L1 Smoke | Automated. The bridge suites cover the routes, every problem, Sesori's requests and their answers, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page, the add sheet and the setup request. |
 | L2 Routine | Automated. On macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. On Windows: a new process reads a kept and a replaced key, and nothing is left after removal. |
 | L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in from a phone, restart the bridge, and both still work. |
 | L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
@@ -103,6 +119,7 @@ No released app offers this yet.
 ## Failure Signals
 
 - A key, token, code or returned address in a log, an answer, a notice, a To-do or the bridge database.
+- The key of a setup request in a field after its page was closed and opened again.
 - A server added or an address changed without the user's Allow, or two notices to Sesori for one answer.
 - A server in the list after a refused or cancelled try, or a key left in the secret store after its server is removed.
 - A working key deleted at bridge start.
@@ -117,4 +134,6 @@ No released app offers this yet.
 - `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`
 - `client/module_core/test/cubits/add_mcp_server/`
 - `client/module_core/test/cubits/added_mcp_servers/`
+- `client/module_core/test/cubits/mcp_server_setup/`
+- `client/module_app_ui/test/features/sesori/sesori_setup_request_views_test.dart`
 - `client/module_app_ui/test/features/settings/mcp_servers_settings_view_test.dart`

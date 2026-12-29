@@ -1,0 +1,30 @@
+import "package:sesori_shared/sesori_shared.dart";
+
+sealed class const McpServerSetupState();
+
+/// The user looks at the request and fills in the fields.
+final class const McpServerSetupEditing({
+  /// Why the last answer did not go through, or null.
+  required final McpServerSetupFailure? failure,
+}) extends McpServerSetupState;
+
+/// The computer tries the server the user allowed, for up to a minute.
+final class const McpServerSetupTrying() extends McpServerSetupState;
+
+final class const McpServerSetupDeclining() extends McpServerSetupState;
+
+/// The user's answer counts.
+final class const McpServerSetupDone() extends McpServerSetupState;
+
+/// The request was answered elsewhere, replaced or withdrawn first.
+final class const McpServerSetupClosed() extends McpServerSetupState;
+
+sealed class const McpServerSetupFailure();
+
+/// The try failed, so nothing was added or changed.
+final class const McpServerSetupRefused({required final AddedMcpServerProblem problem}) extends McpServerSetupFailure;
+
+/// The computer's answer to Allow was lost, so the server may have been added.
+final class const McpServerSetupAllowUnconfirmed() extends McpServerSetupFailure;
+
+final class const McpServerSetupDeclineFailed() extends McpServerSetupFailure;
