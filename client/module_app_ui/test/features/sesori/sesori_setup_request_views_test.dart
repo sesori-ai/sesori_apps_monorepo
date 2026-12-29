@@ -317,6 +317,7 @@ void main() {
         note: any(named: "note"),
       ),
     );
+    expect(find.textContaining("4,000 characters"), findsOneWidget);
     expect(sheet, findsOneWidget);
   });
 
