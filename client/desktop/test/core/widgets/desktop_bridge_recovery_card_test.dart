@@ -134,7 +134,12 @@ void main() {
         accepted: any(named: "accepted"),
       ),
     ).thenAnswer((call) {
-      answers.add(call.namedArguments[#accepted] as bool);
+      switch (call.namedArguments[#accepted]) {
+        case final bool accepted:
+          answers.add(accepted);
+        case final other:
+          fail("Unexpected answer $other");
+      }
       prompts.clear();
       exitWithContention();
     });

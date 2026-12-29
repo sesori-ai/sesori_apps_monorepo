@@ -189,19 +189,25 @@ void main() {
       when(() => connectionService.currentStatus).thenAnswer((_) => status);
       when(() => connectionService.readTargetBridgeId()).thenAnswer((_) async => storedTarget);
       when(() => connectionService.retarget(bridgeId: any(named: "bridgeId"))).thenAnswer((call) async {
-        final bridgeId = call.namedArguments[#bridgeId] as String;
-        storedTarget = bridgeId;
-        followed.add(bridgeId);
+        switch (call.namedArguments[#bridgeId]) {
+          case final String bridgeId:
+            storedTarget = bridgeId;
+            followed.add(bridgeId);
+          case final other:
+            fail("The app was moved to $other");
+        }
       });
       when(
         () => connectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
       ).thenAnswer((_) async {});
+      final registeredBridges = _MockRegisteredBridgesService();
+      when(() => registeredBridges.bridges).thenAnswer((_) => BehaviorSubject.seeded(const <BridgeSummary>[]));
       final orchestrator = DesktopComputerTargetOrchestrator(
         statusTracker: statusTracker,
         selectedComputerService: SelectedComputerService(
           connectionService: connectionService,
           activeBridgeLocality: _MockActiveBridgeLocality(),
-          registeredBridgesService: _MockRegisteredBridgesService(),
+          registeredBridgesService: registeredBridges,
           productAnalyticsService: _MockProductAnalyticsService(),
         ),
         authSession: authSession,
