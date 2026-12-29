@@ -35,6 +35,16 @@ extension PluginManagementLoadResultAccounts on PluginManagementLoadResult {
   HarnessAccountSummary? account({required String pluginId, required String? accountId}) =>
       harnessAccounts(pluginId: pluginId).where((account) => account.id == accountId).firstOrNull;
 
+  /// Whether harness [pluginId] is being stopped.
+  bool isStopping({required String pluginId}) => switch (this) {
+    PluginManagementLoadResultSupported(:final response) => response.plugins.any(
+      (plugin) => plugin.setup.id == pluginId && plugin.runtimeState == PluginRuntimeState.stopping,
+    ),
+    PluginManagementLoadResultLoading() ||
+    PluginManagementLoadResultUnsupported() ||
+    PluginManagementLoadResultFailure() => false,
+  };
+
   /// The email of harness [pluginId]'s computer login, when the harness
   /// keeps one.
   String? computerAccountEmail({required String pluginId}) => switch (this) {

@@ -349,8 +349,22 @@ class PluginRuntime({
   Future<Map<String, PluginSetupStatus>> inspectSetup({
     required Set<String> pluginIds,
     required bool markUnselectedNotInspected,
+  }) => _runSetupCheck(
+    pluginIds: pluginIds,
+    markUnselectedNotInspected: markUnselectedNotInspected,
+    keepsSignedOutWhenUnknown: false,
+  );
+
+  Future<Map<String, PluginSetupStatus>> _runSetupCheck({
+    required Set<String> pluginIds,
+    required bool markUnselectedNotInspected,
+    required bool keepsSignedOutWhenUnknown,
   }) async {
-    final check = _inspectSetup(pluginIds: pluginIds, markUnselectedNotInspected: markUnselectedNotInspected);
+    final check = _inspectSetup(
+      pluginIds: pluginIds,
+      markUnselectedNotInspected: markUnselectedNotInspected,
+      keepsSignedOutWhenUnknown: keepsSignedOutWhenUnknown,
+    );
     final slots = [for (final pluginId in pluginIds) ?_slots[pluginId]];
     for (final slot in slots) {
       slot.setupCheck = check;
@@ -365,18 +379,20 @@ class PluginRuntime({
   }
 
   /// Checks a harness that is waiting for its sign-in again, joining a check
-  /// that already runs.
+  /// that already runs. A check that can't tell, as after a timeout, changes
+  /// nothing about a harness found signed out.
   Future<void> recheckSignIn({required String pluginId}) async {
     final slot = _requireSlot(pluginId);
     if (!_isSignInCheckDue(slot)) return;
-    await (slot.setupCheck ?? inspectSetup(pluginIds: {pluginId}, markUnselectedNotInspected: false));
+    await (slot.setupCheck ??
+        _runSetupCheck(pluginIds: {pluginId}, markUnselectedNotInspected: false, keepsSignedOutWhenUnknown: true));
   }
 
   bool _isSignInCheckDue(_PluginRuntimeSlot slot) =>
       slot.accessGate == PluginRuntimeAccessGate.enabled &&
       (_pendingRefusal(slot) != null ||
           slot.firstCheckSignedOut ||
-          (slot.setup is PluginSetupAuthenticationRequired && !slot.refusedAfterGoodCheck));
+          (slot.setup is PluginSetupAuthenticationRequired && !slot.onlyUserClearsRefusal));
 
   /// The refused sign-in of the running generation no check has judged yet.
   _RefusedSignIn? _pendingRefusal(_PluginRuntimeSlot slot) {
@@ -406,6 +422,7 @@ class PluginRuntime({
   Future<Map<String, PluginSetupStatus>> _inspectSetup({
     required Set<String> pluginIds,
     required bool markUnselectedNotInspected,
+    required bool keepsSignedOutWhenUnknown,
   }) async {
     final selectedIds = Set<String>.unmodifiable(pluginIds);
     final unknownIds = selectedIds.difference(_slots.keys.toSet());
@@ -484,9 +501,16 @@ class PluginRuntime({
           // Only a check that also finds the login missing says more.
           if (setup is! PluginSetupAuthenticationRequired) continue;
         }
+        if (keepsSignedOutWhenUnknown &&
+            setup is PluginSetupUnknown &&
+            slot.setup is PluginSetupAuthenticationRequired) {
+          continue;
+        }
         if (setup is PluginSetupReady) {
-          slot.refusedAfterGoodCheck = false;
-          if (slot.refusedSessionIds.isNotEmpty) slot.goodSignInCheckAt = _clock.now();
+          slot.onlyUserClearsRefusal = false;
+          for (final sessionId in refusal?.sessionIds ?? const <String?>{}) {
+            slot.refusalsClearedAt[sessionId] = _clock.now();
+          }
         }
         // A check that still finds the login or access refused leaves the
         // harness held back by the failure; any other result replaces it.
@@ -2479,23 +2503,26 @@ class PluginRuntime({
     required PluginAuthenticationRequiredException failure,
   }) {
     if (slot.generation != generation || !identical(slot.plugin?.api, api)) return;
-    slot.refusedAfterGoodCheck = _isRefusedAfterGoodCheck(slot: slot, sessionId: sessionId);
-    slot.refusedSessionIds.add(sessionId);
+    slot.onlyUserClearsRefusal =
+        !slot.registration.descriptor.setupChecksLogin || _isRefusedAfterGoodCheck(slot: slot, sessionId: sessionId);
     final canCheck = switch (failure.recovery) {
       PluginAuthenticationRecovery.login =>
-        slot.accessGate == PluginRuntimeAccessGate.enabled && !slot.refusedAfterGoodCheck,
+        slot.accessGate == PluginRuntimeAccessGate.enabled && !slot.onlyUserClearsRefusal,
       PluginAuthenticationRecovery.externalConfiguration => false,
     };
     if (!canCheck) {
       _stopForRefusedSignIn(slot: slot, failure: failure);
       return;
     }
-    if (_pendingRefusal(slot) != null) return;
+    if (_pendingRefusal(slot) case final pending?) {
+      pending.sessionIds.add(sessionId);
+      return;
+    }
     // A check that began before the refusal doesn't judge it.
     slot
       ..setupInspectionRevision += 1
       ..setupCheck = null
-      ..refusedSignIn = (generation: generation, failure: failure);
+      ..refusedSignIn = (generation: generation, sessionIds: {sessionId}, failure: failure);
     Log.i('Plugin "${slot.registration.descriptor.id}" refused a sign-in; checking it before stopping');
     _publishSnapshots();
   }
@@ -2504,14 +2531,9 @@ class PluginRuntime({
   /// soon after a check found the login fine. Another session can be a late
   /// refusal of the same moment.
   bool _isRefusedAfterGoodCheck({required _PluginRuntimeSlot slot, required String? sessionId}) {
-    final goodAt = slot.goodSignInCheckAt;
-    if (goodAt == null) return false;
-    if (_clock.now().difference(goodAt) > _goodSignInCheckTrust) {
-      slot.goodSignInCheckAt = null;
-      slot.refusedSessionIds.clear();
-      return false;
-    }
-    return sessionId == null || slot.refusedSessionIds.contains(sessionId);
+    final now = _clock.now();
+    slot.refusalsClearedAt.removeWhere((_, clearedAt) => now.difference(clearedAt) > _goodSignInCheckTrust);
+    return sessionId == null ? slot.refusalsClearedAt.isNotEmpty : slot.refusalsClearedAt.containsKey(sessionId);
   }
 
   void _stopForRefusedSignIn({
@@ -2694,7 +2716,8 @@ class PluginRuntime({
   }
 }
 
-typedef _RefusedSignIn = ({int generation, PluginAuthenticationRequiredException failure});
+/// The sessions refused at about the same time, null for one the plugin didn't name.
+typedef _RefusedSignIn = ({int generation, Set<String?> sessionIds, PluginAuthenticationRequiredException failure});
 
 typedef _CommandTransition = ({Object owner, Completer<void> completer});
 
@@ -2716,11 +2739,11 @@ class _PluginRuntimeSlot({required final PluginRuntimeRegistration registration}
   /// not answered yet.
   bool firstCheckSignedOut = false;
 
-  /// The sessions refused since the login was last trusted, null for one the
-  /// plugin didn't name.
-  final Set<String?> refusedSessionIds = {};
-  DateTime? goodSignInCheckAt;
-  bool refusedAfterGoodCheck = false;
+  /// When a check found the login fine after each session's refusal.
+  final Map<String?, DateTime> refusalsClearedAt = {};
+
+  /// Whether checking again by itself says nothing about the last refusal.
+  bool onlyUserClearsRefusal = false;
   int? generation;
   PluginRuntimeState state = const PluginRuntimeDisabled();
   PluginWorkState workState = PluginWorkState.unknown;

@@ -450,6 +450,9 @@ class const CodexPluginDescriptor({
   }
 
   @override
+  bool get setupChecksLogin => true;
+
+  @override
   Future<PluginSetupStatus> inspectSetup({
     required PluginConfig config,
     required HostProcessService processes,

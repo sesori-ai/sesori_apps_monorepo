@@ -147,7 +147,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   failure gives the same state as before. Ending the bridge ends the running checks' processes.
 <a id="a-refused-sign-in-is-checked-again"></a>
 
-- A refused sign-in is checked again, for every harness that reports a missing one, because a harness
+- A refused sign-in is checked again, for every harness whose setup check looks at its login, because a harness
   can refuse one turn while its other sessions keep working with the same login. About 3 seconds after a
   refused turn the bridge checks the harness once, however many sessions were refused. Until then no card
   shows, nothing stops, running turns go on and new messages run.
@@ -155,14 +155,19 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   - Still signed out, or the check can't tell: the card shows and the harness stops.
   - Refused again within 5 minutes of a good check, by the same session or by one the harness doesn't
     name: the card shows and the harness stops at once, and no check runs by itself, since the check
-    can't tell (an expired login). Another session refused in that time gets its own check.
+    can't tell (an expired login). Another session refused in that time gets its own check. A setup check
+    that ran for another reason, as on opening the harness settings, doesn't start those 5 minutes again.
+  - The setup check of Copilot, DeepSeek and Hermes doesn't look at the login, so a refusal there shows the
+    card and stops the harness at once, and only the user's own check or sign-in clears it.
 - A harness its first check finds signed out, as at a bridge start, still reads as being checked until a
   second check about 3 seconds later. The bridge start doesn't wait for it; a message does. Only a second
   "signed out" shows the card.
 - A harness found signed out is checked again after about 3 seconds and once more after 30, then left
   alone. Opening one of its chats checks it again. When it is signed in by then, the card goes without a
-  tap and waiting messages are sent. A gateway or cloud provider that refused its credentials isn't
-  checked by itself.
+  tap and what Sesori and its agents have waiting is sent. A message the user sent while the harness was
+  being checked stays listed as not sent, with Retry, and never moves into the message box. A follow-up check
+  that times out or can't tell leaves the card as it is. A gateway or cloud provider that refused its
+  credentials isn't checked by itself.
 - While a harness is being checked, harness settings list it under the enabled ones with "Checking…",
   its chats show "Checking <harness>…" in place of the message box, without a settings button, and
   Sesori's setup and the first screen say "Checking…" instead of offering an install. All move on by

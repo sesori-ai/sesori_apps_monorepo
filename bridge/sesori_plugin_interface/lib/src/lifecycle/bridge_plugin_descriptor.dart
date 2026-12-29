@@ -168,6 +168,11 @@ abstract class const BridgePluginDescriptor() {
   /// default declares none.
   Set<PluginSessionBranching> get sessionBranching => const {};
 
+  /// Whether [inspectSetup] looks at the harness's login. When it only looks at
+  /// the program, a ready result says nothing about a sign-in the harness
+  /// refused, so the bridge doesn't let it clear one by itself.
+  bool get setupChecksLogin => false;
+
   /// Inspects whether this plugin's runtime and authentication are already set
   /// up without installing, starting, or initiating a login flow.
   ///

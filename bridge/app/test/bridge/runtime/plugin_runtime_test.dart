@@ -2908,6 +2908,77 @@ void main() {
       expect(runtime.snapshot.single.state, isA<PluginRuntimeActive>());
     });
 
+    test("is checked again when only an unrelated setup check was good recently", () async {
+      final clock = _SettableClock();
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, clock: clock);
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+
+      clock.time = clock.time.add(const Duration(days: 1));
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      clock.time = clock.time.add(const Duration(seconds: 10));
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(
+        () => runtime.snapshot.single.signInCheckDue || runtime.snapshot.single.state is PluginRuntimeBlocked,
+      );
+
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeActive>());
+      expect(runtime.snapshot.single.signInCheckDue, isTrue);
+    });
+
+    test("stays found signed out when a later check can't tell", () async {
+      final answers = [
+        const PluginSetupAuthenticationRequired(actionHint: "Log in."),
+        const PluginSetupUnknown(actionHint: "The check timed out."),
+        const PluginSetupReady(),
+      ];
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(
+        factory: factory,
+        descriptor: _FakeDescriptor(inspect: () async => answers.removeAt(0)),
+      );
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(() => runtime.snapshot.single.signInCheckDue);
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      expect(runtime.snapshot.single.signInCheckDue, isTrue);
+
+      await runtime.recheckSignIn(pluginId: "one");
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+    });
+
+    test("stops the harness at once when its setup check can't tell a login", () async {
+      final factory = _FakeGenerationFactory(startGate: Future<void>.value());
+      final runtime = _runtime(factory: factory, descriptor: const _FakeDescriptor(setupChecksLogin: false));
+      addTearDown(runtime.dispose);
+      await runtime.startEager(pluginIds: const ["one"]);
+      refuse(factory: factory, sessionId: "s1");
+      await _waitUntil(
+        () => runtime.snapshot.single.signInCheckDue || runtime.snapshot.single.state is PluginRuntimeBlocked,
+      );
+
+      expect(runtime.snapshot.single.state, isA<PluginRuntimeBlocked>());
+      expect(runtime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+      // Checking again by itself would take the working program for a login.
+      expect(runtime.snapshot.single.signInCheckDue, isFalse);
+
+      // The user signed in and taps Check setup.
+      await runtime.inspectSetup(pluginIds: const {"one"}, markUnselectedNotInspected: false);
+      expect(runtime.snapshot.single.setup, isA<PluginSetupReady>());
+      expect(runtime.snapshot.single.startAllowed, isTrue);
+      expect(await runtime.use<int>(pluginId: "one", operation: _TestOperation.use, body: (_) async => 1), 1);
+      expect(factory.plugins, hasLength(2));
+    });
+
     test("needs no check once the harness was turned off", () async {
       final factory = _FakeGenerationFactory(startGate: Future<void>.value());
       final runtime = _runtime(factory: factory, descriptor: _signedOut);
@@ -3343,6 +3414,7 @@ class const _FakeDescriptor({
     required String stateDirectory,
   })?
   upgradeNeeded,
+  @override final bool setupChecksLogin = true,
 }) extends BridgePluginDescriptor {
   @override
   String get id => "one";
