@@ -35,82 +35,98 @@ class const _ApprovalCard({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    final card = Material(
-      key: Key("sesori-approval-${todo.id}"),
-      color: prego.colors.bgSurface3,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PregoRadius.x2l),
-        side: todo.priority == SesoriInboxPriority.urgent
-            ? BorderSide(color: prego.colors.fgPrimary, width: 2)
-            : BorderSide(color: prego.colors.borderSecondary),
-      ),
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(PregoSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ApprovalTags(todo: todo, approval: approval),
-              const SizedBox(height: PregoSpacing.sm),
-              Text(
-                markdownLinePlainText(line: todo.title),
-                style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-              ),
-              const SizedBox(height: PregoSpacing.md),
-              switch (approval) {
-                SesoriApprovalSecretRun(:final command, :final folder) ||
-                SesoriApprovalSecretSave(:final command, :final folder) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _CommandBox(command: command),
-                    const SizedBox(height: PregoSpacing.xs),
-                    Row(
-                      children: [
-                        Icon(TablerRegular.folder, size: PregoIconSize.sm, color: prego.colors.fgTertiary),
-                        const SizedBox(width: PregoSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            loc.sesoriApprovalInFolder(_homeRelative(folder: folder)),
-                            style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: PregoSpacing.lg),
-                    _ApprovalActions(
-                      todo: todo,
-                      send: send,
-                      blocked: null,
-                      alwaysAllowLabel: switch (approval) {
-                        SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllowSecret,
-                        SesoriApprovalSecretSave() ||
-                        SesoriApprovalReplyTokenCommand() ||
-                        SesoriApprovalUnknown() ||
-                        SesoriApprovalMcpServerSetup() => null,
-                      },
-                      onSent: null,
-                    ),
-                  ],
-                ),
-                SesoriApprovalReplyTokenCommand(:final command) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _CommandBox(command: command),
-                    const SizedBox(height: PregoSpacing.lg),
-                    _ApprovalActions(todo: todo, send: send, blocked: null, alwaysAllowLabel: null, onSent: null),
-                  ],
-                ),
-                SesoriApprovalUnknown() || SesoriApprovalMcpServerSetup() => const _ApprovalUnsupported(),
-              },
-            ],
+    return _ApprovalCardFrame(
+      todo: todo,
+      onOpen: onOpen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _ApprovalTags(todo: todo, approval: approval),
+          const SizedBox(height: PregoSpacing.sm),
+          Text(
+            markdownLinePlainText(line: todo.title),
+            style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
           ),
+          const SizedBox(height: PregoSpacing.md),
+          switch (approval) {
+            SesoriApprovalSecretRun(:final command, :final folder) ||
+            SesoriApprovalSecretSave(:final command, :final folder) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CommandBox(command: command),
+                const SizedBox(height: PregoSpacing.xs),
+                Row(
+                  children: [
+                    Icon(TablerRegular.folder, size: PregoIconSize.sm, color: prego.colors.fgTertiary),
+                    const SizedBox(width: PregoSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        loc.sesoriApprovalInFolder(_homeRelative(folder: folder)),
+                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: PregoSpacing.lg),
+                _ApprovalActions(
+                  todo: todo,
+                  send: send,
+                  blocked: null,
+                  alwaysAllowLabel: switch (approval) {
+                    SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllowSecret,
+                    SesoriApprovalSecretSave() ||
+                    SesoriApprovalReplyTokenCommand() ||
+                    SesoriApprovalUnknown() ||
+                    SesoriApprovalMcpServerSetup() => null,
+                  },
+                  onSent: null,
+                ),
+              ],
+            ),
+            SesoriApprovalReplyTokenCommand(:final command) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CommandBox(command: command),
+                const SizedBox(height: PregoSpacing.lg),
+                _ApprovalActions(todo: todo, send: send, blocked: null, alwaysAllowLabel: null, onSent: null),
+              ],
+            ),
+            SesoriApprovalUnknown() || SesoriApprovalMcpServerSetup() => const _ApprovalUnsupported(),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+/// The surface of an open approval's card, which opens it.
+class const _ApprovalCardFrame({
+  required final SesoriInboxTodo todo,
+  required final VoidCallback onOpen,
+  required final Widget child,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return PregoSelectableTapTarget(
+      tappable: true,
+      child: Material(
+        key: Key("sesori-approval-${todo.id}"),
+        color: prego.colors.bgSurface3,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PregoRadius.x2l),
+          side: todo.priority == SesoriInboxPriority.urgent
+              ? BorderSide(color: prego.colors.fgPrimary, width: 2)
+              : BorderSide(color: prego.colors.borderSecondary),
+        ),
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onOpen,
+          child: Padding(padding: const EdgeInsets.all(PregoSpacing.xl), child: child),
         ),
       ),
     );
-    return PregoSelectableTapTarget(tappable: true, child: card);
   }
 }
 
@@ -420,7 +436,8 @@ class const _ApprovalDetail({
                       ],
                     ],
                   ),
-                  // The bridge describes an action this app does not know.
+                  // The bridge describes an action, or a setup request with a part,
+                  // this app does not know.
                   SesoriApprovalUnknown() || SesoriApprovalMcpServerSetup() => QuestionPageMarkdown(
                     data: todo.details,
                     textStyle: null,
@@ -443,7 +460,7 @@ class const _ApprovalDetail({
           ] else if (knownClosed) ...[
             const SizedBox(height: PregoSpacing.lg),
             Text(loc.sesoriTodoKnownClosed, key: const Key("sesori-todo-known-closed"), style: secondaryStyle),
-          ] else if (approval is SesoriApprovalUnknown) ...[
+          ] else if (approval is SesoriApprovalUnknown || approval is SesoriApprovalMcpServerSetup) ...[
             const SizedBox(height: PregoSpacing.lg),
             const _ApprovalUnsupported(),
           ] else if (todo.state is SesoriInboxTodoOpen) ...[

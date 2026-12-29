@@ -853,6 +853,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       createFilePreviewCubit: _createFilePreviewCubit,
       knownClosed: knownClosed,
       createMcpSignInCubit: _createMcpSignInCubit,
+      createMcpServerSetupCubit: _createMcpServerSetupCubit,
       openIssueReportEditor: _openIssueReportEditor,
       openSender: _openSender,
     ),
@@ -874,6 +875,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         inventory: inventory,
         serverKey: serverKey,
       );
+
+  static McpServerSetupCubit _createMcpServerSetupCubit({required String todoId}) => McpServerSetupCubit(
+    inbox: getIt<InboxRepository>(),
+    servers: getIt<AddedMcpServersRepository>(),
+    todoId: todoId,
+  );
 
   static Future<void> _openIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
       showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);

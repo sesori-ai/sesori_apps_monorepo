@@ -14,6 +14,13 @@ McpSignInCubit createDesktopMcpSignInCubit({required McpInventoryRequest invento
       serverKey: serverKey,
     );
 
+/// The desktop shell's [McpServerSetupCubitFactory], for a setup request.
+McpServerSetupCubit createDesktopMcpServerSetupCubit({required String todoId}) => McpServerSetupCubit(
+  inbox: getIt<InboxRepository>(),
+  servers: getIt<AddedMcpServersRepository>(),
+  todoId: todoId,
+);
+
 /// The desktop shell's [IssueReportEditorOpener], for an agent's report To-do.
 Future<void> openDesktopIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
     showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);

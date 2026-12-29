@@ -5,7 +5,9 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../foundation/models/inbox_todo_placement.dart";
+import "../logging/logging.dart";
 import "models/inbox_counts.dart";
+import "models/mcp_server_setup_outcome.dart";
 
 /// A page [InboxRepository.findPage] found, and whether its bridge keeps read
 /// state.
@@ -14,6 +16,11 @@ typedef InboxPageFound = ({SesoriInboxPage page, bool tracksRead});
 /// How many settled items of a kind each load brings: the newest slice with
 /// the inbox, then one more per "Show older".
 const _settledSlice = 20;
+
+const _answerTimeout = Duration(seconds: 30);
+
+/// Above the 50 seconds the bridge tries a server for.
+const _setupTryTimeout = Duration(seconds: 75);
 
 /// The question pages and To-dos Sesori filed for the user on the connected
 /// computer, and how many of them wait, per profile.
@@ -168,7 +175,49 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     required SesoriApprovalDecision decision,
   }) => _api.answerApproval(
     request: AnswerApprovalRequest(todoId: todoId, decision: decision, note: null, key: null),
+    timeout: _answerTimeout,
   );
+
+  /// Allows the open MCP server setup request [todoId], with the [key] the
+  /// server needs, if any: the computer tries the server first. Sent once; the
+  /// key goes nowhere else.
+  Future<McpServerSetupOutcome> allowSetup({
+    required String todoId,
+    required String? note,
+    required String? key,
+  }) => _answerSetup(
+    request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.approve, note: note, key: key),
+    timeout: _setupTryTimeout,
+  );
+
+  /// Declines the open MCP server setup request [todoId].
+  Future<McpServerSetupOutcome> declineSetup({required String todoId, required String? note}) => _answerSetup(
+    request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.deny, note: note, key: null),
+    timeout: _answerTimeout,
+  );
+
+  Future<McpServerSetupOutcome> _answerSetup({
+    required AnswerApprovalRequest request,
+    required Duration timeout,
+  }) async {
+    switch (await _api.answerApproval(request: request, timeout: timeout)) {
+      case SuccessResponse(data: TodoSettleAccepted()):
+        return const McpServerSetupAnswered();
+      case SuccessResponse(data: TodoSettleAlreadySettled()):
+        return const McpServerSetupNotOpen();
+      case SuccessResponse(data: TodoSettleTryFailed(:final problem)):
+        return McpServerSetupTryFailed(problem: problem);
+      case SuccessResponse(data: TodoSettleUnknown()):
+        logw("The bridge answered setup request ${request.todoId} in a way this app doesn't know");
+        return const McpServerSetupUnconfirmed();
+      case ErrorResponse(:final NonSuccessCodeError error):
+        logw("The bridge refused the answer to setup request ${request.todoId}", error);
+        return const McpServerSetupTryFailed(problem: AddedMcpServerProblem.unknown);
+      case ErrorResponse(:final error):
+        logw("The answer to setup request ${request.todoId} was not confirmed", error);
+        return const McpServerSetupUnconfirmed();
+    }
+  }
 
   /// Asks Sesori [question] about the open To-do [todoId], replacing any
   /// earlier question and its answer.

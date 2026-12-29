@@ -206,7 +206,8 @@ the server's page offers "Always allow" and "Off".
 14. `🌿 [added-mcp-servers] Run the checks and retire the plan [step 14/14]`
 
 Steps 1 to 3 can go out in any release: nothing can add a server before step 4. Steps 1, 2, 3, 6, 8, 10 and 12 don't depend
-on the pictures; the others wait for the user's yes to them.
+on the pictures; the others wait for the user's yes to them. Step 6's setup requests (`request_added_server`) go out only
+together with step 7: before it the app can show such a request but not answer it.
 
 ## Checks (full level, headless iOS simulator plus desktop)
 

@@ -136,6 +136,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       createFilePreviewCubit: widget.content.createFilePreviewCubit,
       knownClosed: knownClosed,
       createMcpSignInCubit: createDesktopMcpSignInCubit,
+      createMcpServerSetupCubit: createDesktopMcpServerSetupCubit,
       openIssueReportEditor: openDesktopIssueReportEditor,
       // Sesori's chat is already beside the panel.
       openSender: ({required agent}) {

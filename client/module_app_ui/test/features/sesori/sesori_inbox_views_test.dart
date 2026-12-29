@@ -160,6 +160,7 @@ Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => 
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
     throw UnimplementedError();
+McpServerSetupCubit _noSetup({required String todoId}) => throw UnimplementedError();
 void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
@@ -188,6 +189,7 @@ void main() {
     ExternalLinkOpener openExternalLink = _noLinks,
     bool knownClosed = false,
     McpSignInCubitFactory createMcpSignInCubit = _noMcp,
+    McpServerSetupCubitFactory createMcpServerSetupCubit = _noSetup,
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
@@ -219,6 +221,7 @@ void main() {
               createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
               createMcpSignInCubit: createMcpSignInCubit,
+              createMcpServerSetupCubit: createMcpServerSetupCubit,
               openIssueReportEditor: openIssueReportEditor,
               openSender: openSender,
             ),
