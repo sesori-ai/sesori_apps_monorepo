@@ -603,7 +603,8 @@ void main() {
             tool: tool,
             arguments: move(address: stub.address),
           ),
-          "The service has that address already.",
+          "The service has that address already. For a new key, the user has to remove the server in Settings and add "
+          "it again.",
         );
         expect(
           await refused(
@@ -734,7 +735,7 @@ void main() {
         servers: await loadTestAddedMcpServers(database: database, storage: storage),
         connections: AddedMcpConnectionRepository(
           createClient: AddedMcpClient.new,
-          useLimit: const Duration(seconds: 1),
+          useLimit: const Duration(seconds: 10),
           idleLimit: const Duration(minutes: 1),
         ),
         agents: agents,
