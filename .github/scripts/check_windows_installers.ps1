@@ -71,6 +71,24 @@ function Assert-OnUserPath {
 # What `irm ... | iex` does with the text it downloaded.
 $paste = "Invoke-Expression (Get-Content -Raw -Encoding UTF8 '$installer')"
 
+Write-Host "`n== install.ps1 stops at an error of its own"
+$failing = Join-Path ([IO.Path]::GetTempPath()) 'failing-install.ps1'
+"`$env:PROCESSOR_ARCHITEW6432 = 'none'`n" + (Get-Content -Raw $installer) | Set-Content $failing
+$failingPaste = "Invoke-Expression (Get-Content -Raw '$failing')"
+$ErrorActionPreference = 'Continue'
+# Lines on stdin run one after the other, as typed into a window.
+$window = "$($failingPaste, 'Write-Host the window is still open' | & $shell -NoProfile -Command - 2>&1)"
+$command = "$(& $shell -NoProfile -Command $failingPaste 2>&1)"
+$commandCode = $LASTEXITCODE
+$file = "$(& $shell -NoProfile -ExecutionPolicy Bypass -File $failing 2>&1)"
+$fileCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+$window, $command, $file | ForEach-Object { Write-Host "    $_" }
+Assert-That ($window -match "Unsupported architecture 'none'") 'a window shows the error'
+Assert-That ($window -match 'the window is still open') 'a window stays open'
+Assert-That ($command -match "Unsupported architecture 'none'" -and $commandCode -eq 1) '-Command shows it and ends with 1'
+Assert-That ($file -match "Unsupported architecture 'none'" -and $fileCode -eq 1) '-File shows it and ends with 1'
+
 Use-NewProfile 'install.ps1, pasted into a window'
 $output = Invoke-Session "$paste; sesori-bridge --version"
 Assert-That ((Get-PrintedCommand $output) -eq 'sesori-bridge') 'the box prints sesori-bridge'
