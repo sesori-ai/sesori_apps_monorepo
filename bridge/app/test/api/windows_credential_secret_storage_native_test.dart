@@ -30,8 +30,8 @@ void main() {
       for (final id in await storage.ids()) {
         await storage.delete(id: id);
       }
-      await storage.delete(id: "sentinel");
     });
+    addTearDown(() => storage.delete(id: "sentinel"));
     return storage;
   }
 
@@ -95,16 +95,25 @@ void main() {
     );
     final servers = await loadTestAddedMcpServers(database: database, storage: storage);
     final address = Uri.parse("https://mcp.example.com");
-    String keyId(AddedMcpServer server) => (server.signIn as AddedMcpKeySignIn).keyId;
 
-    Future<Object?> readInNewProcess() async {
+    // Deleted by its own id afterwards, also when listing the ids fails.
+    String storedKeyId(AddedMcpServer server) {
+      if (server.signIn case AddedMcpKeySignIn(:final keyId)) {
+        addTearDown(() => storage.delete(id: keyId));
+        return keyId;
+      }
+      fail("the server was not stored with a key");
+    }
+
+    // Only says whether it matched, so that no failure prints a key.
+    Future<bool> newProcessReads(Map<String, String> expected) async {
       final result = await Process.run(Platform.resolvedExecutable, [
         "--packages=${(await Isolate.packageConfig)?.toFilePath()}",
         "test/api/os_secret_storage_reader.dart",
         scope,
       ]);
-      expect(result.exitCode, 0, reason: "${result.stderr}");
-      return jsonDecode(result.stdout as String);
+      expect(result.exitCode, 0, reason: "the reader process failed");
+      return result.stdout == jsonEncode(expected);
     }
 
     // What Windows itself lists for this scope, without the values.
@@ -125,8 +134,13 @@ void main() {
       access: const AddedMcpAllAgents(),
       toolCount: 1,
     );
-    expect(await readInNewProcess(), {keyId(added): "Bearer made-up-first"});
-    expect(await listedByWindows(), unorderedEquals(["sentinel", keyId(added)]));
+    final firstKeyId = storedKeyId(added);
+    expect(
+      await newProcessReads({firstKeyId: "Bearer made-up-first"}),
+      isTrue,
+      reason: "a new process should read exactly the added key",
+    );
+    expect(await listedByWindows(), unorderedEquals(["sentinel", firstKeyId]));
 
     final changed = await servers.change(
       id: added.id,
@@ -136,10 +150,15 @@ void main() {
       access: const AddedMcpAllAgents(),
       toolCount: 1,
     );
-    expect(await readInNewProcess(), {keyId(changed): "Bearer made-up-second"});
+    final secondKeyId = storedKeyId(changed);
+    expect(
+      await newProcessReads({secondKeyId: "Bearer made-up-second"}),
+      isTrue,
+      reason: "a new process should read exactly the replacement",
+    );
 
     await servers.remove(id: changed.id);
-    expect(await readInNewProcess(), isEmpty);
+    expect(await newProcessReads({}), isTrue, reason: "a new process should read nothing after the removal");
     // Only the store's own check item, which holds no secret.
     expect(await listedByWindows(), ["sentinel"]);
   }, timeout: const Timeout(Duration(minutes: 2)));
