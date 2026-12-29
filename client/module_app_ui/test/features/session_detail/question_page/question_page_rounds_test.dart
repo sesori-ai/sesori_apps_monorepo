@@ -240,6 +240,26 @@ void main() {
     verify(() => cubit.refine(note: "Fewer questions")).called(1);
   });
 
+  testWidgets("the Refine and Reject sheets start from the unsent notes and save what is typed", (tester) async {
+    when(() => cubit.refineNote).thenReturn("Shorter");
+    when(() => cubit.rejectNote).thenReturn("Not now");
+    await pumpScreen(tester, state: editing(draft: one));
+    await tester.tap(find.byKey(_refine));
+    await tester.pumpAndSettle();
+    expect(find.text("Shorter"), findsOneWidget);
+    await tester.enterText(field(_message), "Shorter, please");
+    verify(() => cubit.setRefineNote(note: "Shorter, please")).called(1);
+    await tester.tap(find.byKey(const Key("question-page-refine-cancel")));
+    await tester.pumpAndSettle();
+
+    await openMenu(tester);
+    await tester.tap(find.byKey(const Key("question-page-reject")));
+    await tester.pumpAndSettle();
+    expect(find.text("Not now"), findsOneWidget);
+    await tester.enterText(field(const Key("question-page-reject-note")), "Not this week");
+    verify(() => cubit.setRejectNote(note: "Not this week")).called(1);
+  });
+
   group("a page that changes before the user sends", () {
     const updated = "This page was updated. Your answers are kept; check them.";
 

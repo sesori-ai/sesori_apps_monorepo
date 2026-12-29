@@ -128,6 +128,7 @@ void main() {
   late Map<String, SesoriInbox> inboxes;
   late MockProductAnalyticsService analytics;
   late _MockInboxSectionsStore sectionsStore;
+  late TodoNoteDraftRepository noteDrafts;
   late MockFileReferenceOpenService fileOpener;
   late MockFailureReporter failureReporter;
 
@@ -138,6 +139,7 @@ void main() {
       connectionService: connectionService,
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
+      noteDrafts: noteDrafts,
       fileReferenceOpener: fileOpener,
       failureReporter: failureReporter,
       clock: clock,
@@ -173,6 +175,7 @@ void main() {
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
     sectionsStore = _MockInboxSectionsStore();
+    noteDrafts = TodoNoteDraftRepository();
     fileOpener = MockFileReferenceOpenService();
     failureReporter = MockFailureReporter();
     when(
@@ -813,6 +816,69 @@ void main() {
       expect(await cubit.refine(todoId: "high", note: ""), TodoRefineResult.sent);
       final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
       expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""));
+    });
+
+    test("an unsent note outlives the cubit and a failed send, and goes once Done is taken", () async {
+      TodoSettleResult? taken;
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer((_) async {
+        final result = taken;
+        return result == null ? ApiResponse.error(ApiError.generic()) : ApiResponse.success(result);
+      });
+      final first = createCubit();
+      await pumpEventQueue();
+      first.setTodoNote(todoId: "high", note: "Paid ");
+      expect(await first.markDone(todoId: "high", note: "Paid"), TodoOutcomeResult.failed);
+      await first.close();
+
+      final second = createCubit();
+      await pumpEventQueue();
+      expect(second.todoNote(todoId: "high"), "Paid ");
+      expect(second.todoNote(todoId: "whenever"), isNull);
+      taken = const TodoSettleResult.accepted();
+      final done = second.markDone(todoId: "high", note: "Paid");
+      // Closing the screen while it sends leaves no note behind either.
+      await second.close();
+      await done;
+      expect(noteDrafts.get(todoId: "high"), isNull);
+    });
+
+    test("a sent Refine drops the note it sent, not one a sign-in's request for help left unsent", () async {
+      when(
+        () => inboxRepository.askTodo(
+          todoId: "high",
+          question: any(named: "question"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.setTodoNote(todoId: "high", note: "Which card? ");
+      await cubit.refine(todoId: "high", note: "The sign-in failed");
+      expect(cubit.todoNote(todoId: "high"), "Which card? ");
+      await cubit.refine(todoId: "high", note: "Which card?");
+      expect(cubit.todoNote(todoId: "high"), isNull);
+    });
+
+    test("a To-do closed elsewhere drops its unsent note", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit
+        ..setTodoNote(todoId: "high", note: "Paid")
+        ..setTodoNote(todoId: "whenever", note: "Later");
+      inboxes["main"] = completeInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9)),
+        ],
+      );
+      await cubit.refresh();
+      expect(cubit.todoNote(todoId: "high"), isNull);
+      expect(cubit.todoNote(todoId: "whenever"), "Later");
     });
 
     test("Refine on a To-do settled meanwhile reports it settled, and a failure marks it failed", () async {

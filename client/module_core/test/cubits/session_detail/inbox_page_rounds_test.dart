@@ -259,6 +259,48 @@ void main() {
       expect((cubit.state as PageReadOnly).reason, refused);
     });
 
+    test("unsent refine and reject notes survive closing the page; a sent refine drops only its own", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      returnAnswers(ApiResponse.error(ApiError.generic()));
+      final first = await opened()
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setRefineNote(note: "Shorter")
+        ..setRejectNote(note: "Not now");
+      await first.refine(note: "Shorter");
+      expect(first.refineNote, "Shorter", reason: "a failed send keeps it");
+      await first.close();
+
+      final second = await opened();
+      expect(second.refineNote, "Shorter");
+      expect(second.rejectNote, "Not now");
+      returnAnswers(ApiResponse.success(const PageSubmitResult.accepted()));
+      await second.refine(note: "Shorter");
+      expect(second.refineNote, isNull);
+      expect(second.rejectNote, "Not now");
+      expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
+    });
+
+    test("a page answered elsewhere drops its unsent notes, and takes none after", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      final cubit = await opened()
+        ..setRefineNote(note: "Shorter")
+        ..setRejectNote(note: "Not now");
+      inboxHas(
+        _entry(
+          questions: [whenIsIt],
+          state: const SesoriInboxPageState.answered(answers: [_pickA], note: null, settledAt: 5),
+        ),
+      );
+      inboxChanged();
+      await until<PageReadOnly>(cubit);
+      expect((cubit.refineNote, cubit.rejectNote), (null, null));
+      // The sheet may still be up.
+      cubit
+        ..setRefineNote(note: "Shorter still")
+        ..setRejectNote(note: "Never");
+      expect((cubit.refineNote, cubit.rejectNote), (null, null));
+    });
+
     test("closing the page while answers are on their way leaves none of them behind", () async {
       inboxHas(_entry(questions: [whenIsIt, why]));
       final answer = Completer<ApiResponse<PageSubmitResult>>();

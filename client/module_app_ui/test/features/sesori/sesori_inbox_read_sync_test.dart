@@ -132,6 +132,7 @@ void main() {
       connectionService: connection,
       productAnalyticsService: analytics,
       sectionsStore: sections,
+      noteDrafts: TodoNoteDraftRepository(),
       fileReferenceOpener: _MockFileReferenceOpenService(),
       // No page here is marked for the opening, so nothing is reported.
       failureReporter: _MockFailureReporter(),

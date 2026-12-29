@@ -96,6 +96,20 @@ class PendingPageCubit({
   /// The page's closing "Anything else?" note.
   void setNote({required String? note}) => _edit(questionId: null, change: (draft) => draft.withNote(note: note));
 
+  /// The Refine sheet's message, as last written and not yet sent.
+  String? get refineNote => _drafts.refineNote(requestId: _source.pageId);
+
+  void setRefineNote({required String note}) {
+    if (state is PageEditing) _drafts.saveRefineNote(requestId: _source.pageId, note: note);
+  }
+
+  /// The Reject sheet's note, as last written and not yet sent.
+  String? get rejectNote => _drafts.rejectNote(requestId: _source.pageId);
+
+  void setRejectNote({required String note}) {
+    if (state is PageEditing) _drafts.saveRejectNote(requestId: _source.pageId, note: note);
+  }
+
   /// Whether a submit must answer every required question.
   bool get requiresAnswers => _source.requiresAnswers;
 
@@ -188,7 +202,14 @@ class PendingPageCubit({
       final result = await request(current);
       // What was sent is no draft anymore, even if the page was closed since.
       // A refine sends no answers, so they stay for the page's return.
-      if (result is PageSubmitAccepted && action != PageAction.refine) _drafts.remove(requestId: _source.pageId);
+      if (result is PageSubmitAccepted) {
+        switch (action) {
+          case PageAction.refine:
+            _drafts.removeRefineNote(requestId: _source.pageId);
+          case PageAction.submit || PageAction.sendAnswers || PageAction.reject:
+            _drafts.remove(requestId: _source.pageId);
+        }
+      }
       if (isClosed) return;
       switch (result) {
         case PageSubmitAccepted():

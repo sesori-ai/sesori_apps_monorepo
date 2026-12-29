@@ -1240,7 +1240,7 @@ const _maxNoteLength = 4000;
 
 class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
-  final _note = TextEditingController();
+  late final TextEditingController _note;
   late final AppLifecycleListener _lifecycle;
 
   /// The version of the To-do read here, by when it last changed; null before
@@ -1250,6 +1250,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void initState() {
     super.initState();
+    _note = TextEditingController(text: context.read<InboxCubit>().todoNote(todoId: widget.todo.id));
     _lifecycle = AppLifecycleListener(onResume: _markRead);
   }
 
@@ -1523,6 +1524,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                 child: PregoInputField(
                   key: const Key("sesori-todo-note"),
                   controller: _note,
+                  onChanged: (note) => context.read<InboxCubit>().setTodoNote(todoId: todo.id, note: note),
                   label: loc.sesoriTodoNoteLabel,
                   hintText: loc.sesoriTodoNoteHint,
                   enabled: sending == null,

@@ -1665,6 +1665,14 @@ void main() {
     expect(detail, findsNothing);
   });
 
+  testWidgets("the note starts from the unsent one and saves what is typed", (tester) async {
+    when(() => cubit.todoNote(todoId: "dns")).thenReturn("Added it");
+    await pumpDetail(tester, todo: _dns);
+    expect(find.text("Added it"), findsOneWidget);
+    await tester.enterText(note, "Added it at 9");
+    verify(() => cubit.setTodoNote(todoId: "dns", note: "Added it at 9")).called(1);
+  });
+
   testWidgets("Reject sends the note and closes once sent", (tester) async {
     when(
       () => cubit.reject(

@@ -15,6 +15,7 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
+import "../../repositories/todo_note_draft_repository.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -34,6 +35,7 @@ class InboxCubit({
   required final ConnectionService _connectionService,
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
+  required final TodoNoteDraftRepository _noteDrafts,
   required final FileReferenceOpenService _fileReferenceOpener,
   required final FailureReporter _failureReporter,
   @visibleForTesting final ClockProvider _clock = const ClockProvider(),
@@ -175,6 +177,11 @@ class InboxCubit({
     );
   }
 
+  /// The note written on To-do [todoId] and not yet sent.
+  String? todoNote({required String todoId}) => _noteDrafts.get(todoId: todoId);
+
+  void setTodoNote({required String todoId, required String note}) => _noteDrafts.save(todoId: todoId, note: note);
+
   /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
   /// is none.
   Future<TodoOutcomeResult> markDone({required String todoId, required String note}) {
@@ -245,6 +252,10 @@ class InboxCubit({
       ),
     );
     final response = await send();
+    // Also before the disposal check: a closed To-do's note is no draft anymore.
+    if (response case SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled())) {
+      _noteDrafts.remove(todoId: todoId);
+    }
     // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
     if ((response, analyticsOutcome) case (SuccessResponse(data: TodoSettleAccepted()), final analyticsOutcome?)) {
       _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
@@ -340,6 +351,8 @@ class InboxCubit({
     // Reported before the disposal check: an accepted request counts even when the user left the screen.
     if (response case SuccessResponse(data: TodoSettleAccepted())) {
       _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
+      // A sign-in To-do's request for help sends a text of its own, which leaves the user's note unsent.
+      if (_noteDrafts.get(todoId: todoId)?.trim() == question) _noteDrafts.remove(todoId: todoId);
     }
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
@@ -438,6 +451,9 @@ class InboxCubit({
           },
         };
         _pendingSections.clear();
+        for (final todo in data.todos) {
+          if (_settledAt(state: todo.state) != null) _noteDrafts.remove(todoId: todo.id);
+        }
         final loaded = _loaded(inbox: data, previous: state, storedSections: expandedSections);
         emit(loaded);
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
