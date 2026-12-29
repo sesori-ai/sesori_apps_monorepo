@@ -558,6 +558,7 @@ void main() {
     group("while another bridge is running", () {
       const Duration helperAnswerTime = Duration(seconds: 1);
       late bool otherBridgeRuns;
+      late ControlStartupState startupWithoutOtherBridge;
       late List<Duration> spawnTimes;
       late List<BridgeProcessState> shownStates;
 
@@ -565,6 +566,7 @@ void main() {
       /// other bridge a second after its spawn, like the real one.
       void runScenario({required void Function(FakeAsync async) body}) => fakeAsync((async) {
         otherBridgeRuns = true;
+        startupWithoutOtherBridge = ControlStartupState.ready;
         spawnTimes = <Duration>[];
         shownStates = <BridgeProcessState>[];
         authSession.state = _authenticatedState;
@@ -579,10 +581,10 @@ void main() {
               repository.emitExit(exitCode: BridgeSupervisedExitCode.bridgeContention.code, expected: false);
             } else {
               statusTracker.applyStatus(
-                status: const ControlStatus(
-                  startup: ControlStartupState.ready,
-                  relay: ControlRelayConnectionState.connected,
-                  unhealthyPlugins: [],
+                status: ControlStatus(
+                  startup: startupWithoutOtherBridge,
+                  relay: ControlRelayConnectionState.connecting,
+                  unhealthyPlugins: const [],
                 ),
               );
             }
@@ -624,6 +626,31 @@ void main() {
             async.elapse(const Duration(hours: 1));
 
             expect(shownStates, [isA<BridgeProcessRunning>()]);
+            expect(repository.spawnCalls, 2);
+          },
+        );
+      });
+
+      test("without internet, contention ends once the other bridge is known to be gone", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            startupWithoutOtherBridge = ControlStartupState.waitingForServer;
+            async.elapse(const Duration(seconds: 6));
+
+            expect(shownStates, [isA<BridgeProcessRunning>()]);
+          },
+        );
+      });
+
+      test("a helper still waiting for a token knows nothing about the other bridge yet", () {
+        runScenario(
+          body: (async) {
+            otherBridgeRuns = false;
+            startupWithoutOtherBridge = ControlStartupState.waitingForAuthentication;
+            async.elapse(const Duration(minutes: 10));
+
+            expect(shownStates, isEmpty);
             expect(repository.spawnCalls, 2);
           },
         );

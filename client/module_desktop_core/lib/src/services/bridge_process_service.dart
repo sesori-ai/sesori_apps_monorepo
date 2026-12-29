@@ -106,11 +106,11 @@ class BridgeProcessService.forTesting({
         .map((status) => status.helperOnline)
         .distinct()
         .listen((connected) => _onHelperConnectionChanged(connected: connected));
-    _helperReadySubscription = _statusTracker.statusStream
-        .map((status) => status.startup == ControlStartupState.ready)
+    _noOtherBridgeSubscription = _statusTracker.statusStream
+        .map((status) => _foundNoOtherBridge(startup: status.startup))
         .distinct()
-        .where((ready) => ready)
-        .listen((_) => _onHelperReady());
+        .where((found) => found)
+        .listen((_) => _onNoOtherBridge());
   }
 
   static const List<Duration> defaultCrashBackoffDelays = <Duration>[
@@ -138,7 +138,7 @@ class BridgeProcessService.forTesting({
   late final StreamSubscription<BridgeProcessExit> _exitSubscription;
   late final StreamSubscription<AuthState> _authSubscription;
   late final StreamSubscription<bool> _helperStatusSubscription;
-  late final StreamSubscription<bool> _helperReadySubscription;
+  late final StreamSubscription<bool> _noOtherBridgeSubscription;
 
   Future<void>? _startFuture;
   Future<void>? _stopFuture;
@@ -149,7 +149,8 @@ class BridgeProcessService.forTesting({
   int _contentionCount = 0;
 
   /// Whether the current start is an automatic check for the other bridge. The
-  /// published state stays [BridgeProcessContention] until its helper is ready.
+  /// published state stays [BridgeProcessContention] until its helper found no other
+  /// bridge.
   bool _recheckingContention = false;
 
   /// The state of the current start, also while a check keeps it unpublished.
@@ -772,8 +773,16 @@ class BridgeProcessService.forTesting({
     }
   }
 
-  /// The helper took over this computer, so no other bridge is left.
-  void _onHelperReady() {
+  /// Whether a helper in [startup] is past its check for another bridge. Before
+  /// that check it only waits for this app's token; the server comes after it.
+  static bool _foundNoOtherBridge({required ControlStartupState startup}) => switch (startup) {
+    ControlStartupState.waitingForServer || ControlStartupState.ready => true,
+    ControlStartupState.unknown ||
+    ControlStartupState.starting ||
+    ControlStartupState.waitingForAuthentication => false,
+  };
+
+  void _onNoOtherBridge() {
     _contentionCount = 0;
     if (_recheckingContention) {
       _recheckingContention = false;
@@ -881,7 +890,7 @@ class BridgeProcessService.forTesting({
       }
       await _authSubscription.cancel();
       await _helperStatusSubscription.cancel();
-      await _helperReadySubscription.cancel();
+      await _noOtherBridgeSubscription.cancel();
       await _exitSubscription.cancel();
       await _states.close();
     }
