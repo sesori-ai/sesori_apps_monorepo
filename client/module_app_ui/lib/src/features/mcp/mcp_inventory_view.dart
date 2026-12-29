@@ -104,6 +104,7 @@ class const _InventoryHeader({required final McpActionClientState action}) exten
       McpActionPending() ||
       McpActionReceivedState() => null,
     };
+    final message = actionMessage ?? _status(state: state, loc: loc);
     // This fixed slot changes independently of either reader's scroll area.
     return SizedBox(
       height: MediaQuery.textScalerOf(context).scale(64),
@@ -112,15 +113,17 @@ class const _InventoryHeader({required final McpActionClientState action}) exten
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: AnimatedSwitcher(
-                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
-                layoutBuilder: (current, previous) =>
-                    Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
-                child: Text(
-                  actionMessage ?? _status(state: state, loc: loc),
-                  key: ValueKey(actionMessage ?? _status(state: state, loc: loc)),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+              label: message,
+              // Read once from the label, not again from each fading text.
+              child: ExcludeSemantics(
+                child: AnimatedSwitcher(
+                  duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
+                  // Unkeyed: quick refreshes bring a text back while its last fade
+                  // still runs, and the default transition reuses the text's key.
+                  transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                  layoutBuilder: (current, previous) =>
+                      Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
+                  child: Text(message, key: ValueKey(message), maxLines: 3, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ),

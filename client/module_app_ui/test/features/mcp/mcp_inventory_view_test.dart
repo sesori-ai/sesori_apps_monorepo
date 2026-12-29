@@ -460,4 +460,40 @@ void main() {
     expect(find.text("Server details"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets("refreshes within one fade leave the server sheet closable", (tester) async {
+    await tester.pumpWidget(app(scale: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Fixture server"));
+    await tester.pumpAndSettle();
+    const refreshes = <McpInventoryRefresh>[McpInventoryRefreshing(), McpInventoryRefreshIdle()];
+    for (final refresh in [...refreshes, ...refreshes]) {
+      states.add(_ready(entries: [_server], refresh: refresh));
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.tap(find.bySemanticsLabel("Close"));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text("Server details"), findsNothing);
+    expect(find.text("Fixture server"), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets("the status is read once while its texts fade", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(scale: 1));
+    await tester.pumpAndSettle();
+    for (final refresh in const <McpInventoryRefresh>[McpInventoryRefreshing(), McpInventoryRefreshIdle()]) {
+      states.add(_ready(entries: [_server], refresh: refresh));
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 14));
+    }
+    expect(find.text("Inspect servers and connectors."), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text("Inspect servers and connectors.").last),
+      matchesSemantics(label: "Inspect servers and connectors.", isLiveRegion: true),
+    );
+    expect(find.bySemanticsLabel(RegExp("Refreshing")), findsNothing);
+    semantics.dispose();
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }

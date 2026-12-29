@@ -142,6 +142,9 @@ retain inspection when native data is available and grant no session mutation.
   use a separate presentation layer; closing either returns to the previous view.
 - Refresh feedback occupies a stable header area. Existing inventory remains
   scrollable, with stable target keys and no offset reset during refresh failure.
+- Several refreshes in quick succession only fade the status text; the server sheet
+  and the list still close normally afterwards. A screen reader gets only the
+  current status, never the ones fading out.
 - Archived and sub-agent sessions of a harness with session MCP retain the
   read-only MCP menu entry; session mutations stay hidden.
 - Archived control requests return HTTP 409 with the canonical session ID and
