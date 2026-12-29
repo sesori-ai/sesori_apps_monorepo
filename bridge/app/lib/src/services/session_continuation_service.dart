@@ -121,7 +121,8 @@ class const SessionContinuationService({
     },
   );
 
-  /// Drops a "Continue." waiting on a quota reset, as Stop does.
+  /// Drops a "Continue." waiting on a quota reset, as Stop and a new user
+  /// message do.
   Future<void> cancelPending({required String sessionId}) => _operations.dispatch(
     sessionId: sessionId,
     operation: SessionOperation.cancelQuotaContinuation,

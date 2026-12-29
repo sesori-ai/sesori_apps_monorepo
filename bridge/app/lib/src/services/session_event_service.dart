@@ -141,7 +141,8 @@ class SessionEventService({
     final observed = _eventMapper.sessionInfo(event: source.event);
     if (observed == null) {
       final translated = await _translate(source: source, allowDuringStop: allowDuringStop);
-      if (translated case BridgeSseSessionIdle(:final sessionID)) {
+      if (translated case BridgeSseSessionIdle(:final sessionID)
+          when isCurrentGeneration(pluginId: source.pluginId, generation: source.generation)) {
         Session? session;
         try {
           session = await _sessionRepository.recordSessionCompletion(
@@ -154,7 +155,13 @@ class SessionEventService({
           // Recency persistence must not hide the terminal status from clients.
           Log.w("Failed to persist turn completion for session $sessionID", error, stackTrace);
         }
-        if (!isCurrentGeneration(pluginId: source.pluginId, generation: source.generation)) return const [];
+        if (!isCurrentEvent(
+          pluginId: source.pluginId,
+          generation: source.generation,
+          allowDuringStop: allowDuringStop,
+        )) {
+          return const [];
+        }
         return [
           if (session != null)
             BridgeSseSessionUpdated(info: (await _sessionViews.enrich(session: session)).toJson(), titleChanged: false),

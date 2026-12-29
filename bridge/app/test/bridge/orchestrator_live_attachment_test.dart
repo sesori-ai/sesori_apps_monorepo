@@ -4,6 +4,7 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:http/http.dart" as http;
+import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/foundation/relay_client.dart";
 import "package:sesori_bridge/src/models/bridge_config.dart";
@@ -11,6 +12,7 @@ import "package:sesori_bridge/src/orchestrator.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
 import "package:sesori_bridge/src/routing/routed_request_dispatcher.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
 import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
@@ -407,7 +409,220 @@ void main() {
     );
     expect(harness.deliveredPartIds, isEmpty);
   });
+
+  group("a harness that stops right after a message and its error row", () {
+    const refusal = PluginAuthenticationRequiredException(
+      operation: "test",
+      actionHint: "Log in.",
+      recovery: PluginAuthenticationRecovery.login,
+    );
+    const stoppingRefusal = PluginAuthenticationRequiredException(
+      operation: "test",
+      actionHint: "Set the key.",
+      recovery: PluginAuthenticationRecovery.externalConfiguration,
+    );
+    late _LiveAttachmentHarness harness;
+    late PluginRuntime pluginRuntime;
+    late List<SesoriSseEvent> wire;
+
+    setUp(() async {
+      harness = await _LiveAttachmentHarness.create(
+        setupChecks: List.filled(4, const PluginSetupReady(), growable: true),
+      );
+      addTearDown(harness.close);
+      pluginRuntime = runtimeForLifecycleService(service: harness.lifecycleService);
+      wire = [];
+      final subscription = harness.composition.session.localWireEvents.listen(wire.add);
+      addTearDown(subscription.cancel);
+    });
+
+    Future<List<String>> storedRows() async => [
+      for (final row in await harness.chatHistory.database.chatHistoryDao.getMessages(
+        sessionId: _sessionId,
+        limit: null,
+        before: null,
+      ))
+        row.messageId,
+    ];
+
+    Future<List<String>> storedParts() async => [
+      for (final row in await harness.chatHistory.database.chatHistoryDao.getParts(
+        sessionId: _sessionId,
+        messageIds: null,
+      ))
+        row.partId,
+    ];
+
+    void emitTurn({required String id}) => harness.plugin
+      ..emitEvent(const BridgeSseSessionStatus(sessionID: _backendSessionId, status: PluginSessionStatus.busy()))
+      ..emitEvent(BridgeSseMessageUpdated(info: _userMessage(id: id)))
+      ..emitEvent(
+        BridgeSseMessagePartUpdated(
+          part: _pluginPart(id: "$id-text", text: "Hello", messageId: id),
+        ),
+      )
+      ..emitEvent(BridgeSseMessageUpdated(info: _errorMessage(id: "$id-error")));
+
+    void refuse() => harness.plugin
+      ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId))
+      ..emitError(refusal);
+
+    Future<void> waitUntilStopped() async {
+      await _waitFor(
+        () async =>
+            pluginRuntime.activePluginIds.isEmpty &&
+            pluginRuntime.snapshot.single.transition == PluginRuntimeTransition.none,
+        reason: "the harness to stop",
+      );
+      await pumpEventQueue();
+    }
+
+    /// A second refusal soon after a good check stops the harness at once.
+    Future<void> refuseTwice() async {
+      refuse();
+      await _waitFor(() async => pluginRuntime.snapshot.single.signInCheckDue, reason: "the first refusal");
+      await pluginRuntime.recheckSignIn(pluginId: _pluginId);
+      wire.clear();
+      emitTurn(id: "m1");
+      refuse();
+      await waitUntilStopped();
+      expect(pluginRuntime.snapshot.single.setup, isA<PluginSetupAuthenticationRequired>());
+    }
+
+    Future<void> signInAndRunTurn({required String id}) async {
+      await pluginRuntime.inspectSetup(pluginIds: const {_pluginId}, markUnselectedNotInspected: false);
+      await activateTestPlugin(service: harness.lifecycleService, pluginId: _pluginId);
+      emitTurn(id: id);
+      await _waitFor(() async => (await storedRows()).contains("$id-error"), reason: "the next turn to be stored");
+    }
+
+    Future<List<String>> openChat() async {
+      final result = harness.composition.routedRequestDispatcher.dispatch(
+        request: makeRequest(
+          "POST",
+          "/session/messages",
+          body: jsonEncode(
+            const SessionMessagesRequest(sessionId: _sessionId, limit: null, before: null, storedOnly: false).toJson(),
+          ),
+        ),
+      );
+      if (result is! RoutedRequestAccepted) fail("the chat could not be opened");
+      final response = await result.pendingRequest.completion;
+      final page = MessageWithPartsResponse.fromJson(jsonDecodeMap(response.body ?? fail("missing body")));
+      return [for (final message in page.messages) message.info.id];
+    }
+
+    test("keeps them when a refused sign-in stops it and a message or notice starts it again", () async {
+      await refuseTwice();
+      expect(await storedRows(), ["m1", "m1-error"]);
+      expect(await storedParts(), ["m1-text"]);
+
+      await signInAndRunTurn(id: "m2");
+      expect(await storedRows(), ["m1", "m1-error", "m2", "m2-error"]);
+      expect(await openChat(), ["m1", "m1-error", "m2", "m2-error"]);
+    });
+
+    test("shows them once when the chat is opened first", () async {
+      harness.plugin.messagesResult = [
+        PluginMessageWithParts(
+          info: _userMessage(id: "m1"),
+          parts: [_pluginPart(id: "m1-text", text: "Hello")],
+        ),
+        PluginMessageWithParts(
+          info: _errorMessage(id: "m1-error"),
+          parts: const [],
+        ),
+      ];
+      await refuseTwice();
+      await pluginRuntime.inspectSetup(pluginIds: const {_pluginId}, markUnselectedNotInspected: false);
+
+      expect(await openChat(), ["m1", "m1-error"]);
+      expect(await storedRows(), ["m1", "m1-error"]);
+      expect(await storedParts(), ["m1-text"]);
+    });
+
+    test("lets no waiting start of a turn through", () async {
+      await refuseTwice();
+      expect(wire.whereType<SesoriMessageUpdated>().map((event) => event.info.id), ["m1", "m1-error"]);
+      expect(wire.whereType<SesoriSessionStatus>(), isEmpty);
+    });
+
+    test("still ends another chat's turn whose end was waiting", () async {
+      await _insertRootSession(
+        database: harness.database,
+        sessionId: "ses_neighbour",
+        backendSessionId: "backend-neighbour",
+      );
+      harness.plugin.emitEvent(
+        const BridgeSseSessionStatus(sessionID: "backend-neighbour", status: PluginSessionStatus.busy()),
+      );
+      final interruptions = SessionInterruptionDao(database: harness.database);
+      Future<bool> isRunning() async => await interruptions.readRunning(sessionId: "ses_neighbour") != null;
+      await _waitFor(isRunning, reason: "the turn to run");
+      harness.plugin
+        ..emitEvent(const BridgeSseSessionIdle(sessionID: "backend-neighbour"))
+        ..emitEvent(const BridgeSseSessionSignInFailed(sessionID: _backendSessionId))
+        ..emitError(stoppingRefusal);
+      await waitUntilStopped();
+
+      final statuses = wire.whereType<SesoriSessionStatus>();
+      expect(statuses.map((event) => event.sessionID), everyElement("ses_neighbour"));
+      expect(statuses.map((event) => event.status), [isA<SessionStatusBusy>(), isA<SessionStatusIdle>()]);
+      expect(await isRunning(), isFalse);
+    });
+
+    test("keeps them when the harness is turned off by force", () async {
+      // The runtime has them, and they still wait to be stored.
+      final arrived = pluginRuntime.backendEvents.firstWhere(
+        (sourced) => switch (sourced.event) {
+          BridgeSseMessageUpdated(:final info) => info.id == "m1-error",
+          _ => false,
+        },
+      );
+      emitTurn(id: "m1");
+      await arrived;
+      expect(await storedRows(), isEmpty);
+      final stopped = pluginRuntime.stop(pluginId: _pluginId, intent: PluginStopIntent.force);
+      expect(pluginRuntime.activePluginIds, isEmpty);
+      await stopped;
+      await pumpEventQueue();
+      expect(await storedRows(), ["m1", "m1-error"]);
+
+      await signInAndRunTurn(id: "m2");
+      expect(await storedRows(), ["m1", "m1-error", "m2", "m2-error"]);
+    });
+
+    test("keeps them when the harness's one process crashes", () async {
+      emitTurn(id: "m1");
+      await harness.plugin.closeEvents();
+      await waitUntilStopped();
+      expect(await storedRows(), ["m1", "m1-error"]);
+      expect(await storedParts(), ["m1-text"]);
+    });
+  }, timeout: const Timeout(Duration(seconds: 45)));
 }
+
+PluginMessage _userMessage({required String id}) => PluginMessage.user(
+  id: id,
+  sessionID: _backendSessionId,
+  agent: null,
+  time: null,
+  promptId: null,
+  invocation: null,
+);
+
+PluginMessage _errorMessage({required String id}) => PluginMessage.error(
+  id: id,
+  sessionID: _backendSessionId,
+  agent: null,
+  modelID: null,
+  providerID: null,
+  variant: null,
+  errorName: "AuthenticationError",
+  errorMessage: "Not logged in",
+  kind: PluginErrorKind.failure,
+  time: null,
+);
 
 Future<void> _waitFor(Future<bool> Function() condition, {required String reason}) async {
   for (var attempt = 0; attempt < 200; attempt++) {
@@ -451,6 +666,7 @@ PluginMessagePart _pluginPart({
       };
 
 class _LiveAttachmentHarness({
+  required final AppDatabase database,
   required final FakeBridgePlugin plugin,
   required final PluginLifecycleService lifecycleService,
   required final OrchestratorComposition composition,
@@ -462,9 +678,18 @@ class _LiveAttachmentHarness({
   required final StreamSubscription<SesoriSseEvent> _subscription,
   required final List<String> deliveredPartIds,
 }) {
-  static Future<_LiveAttachmentHarness> create() async {
+  /// With [setupChecks] the plugin runs in the production runtime, which takes
+  /// one of them at each check of its setup.
+  static Future<_LiveAttachmentHarness> create({List<PluginSetupStatus>? setupChecks}) async {
     final plugin = _SourcedPlugin(_pluginId);
-    final lifecycleService = await createPluginLifecycleService(plugins: [plugin]);
+    final PluginRuntime? pluginRuntime;
+    if (setupChecks != null) {
+      pluginRuntime = createUncheckedTestPluginRuntime(api: plugin, checks: setupChecks);
+      await pluginRuntime.inspectSetup(pluginIds: const {_pluginId}, markUnselectedNotInspected: false);
+    } else {
+      pluginRuntime = null;
+    }
+    final lifecycleService = await createPluginLifecycleService(plugins: [plugin], pluginRuntime: pluginRuntime);
     final database = createTestDatabase();
     final chatHistory = createTestChatHistory();
     final httpClient = http.Client();
@@ -531,7 +756,7 @@ class _LiveAttachmentHarness({
       failureReporter: failureReporter,
       composition: composition,
     );
-    await _insertRootSession(database: database);
+    await _insertRootSession(database: database, sessionId: _sessionId, backendSessionId: _backendSessionId);
 
     final running = await startTestOrchestratorSession(session: composition.session);
     await relayServer.nextClient();
@@ -543,6 +768,7 @@ class _LiveAttachmentHarness({
       if (event is SesoriMessagePartUpdated) deliveredPartIds.add(event.part.id);
     });
     final harness = _LiveAttachmentHarness(
+      database: database,
       plugin: plugin,
       lifecycleService: lifecycleService,
       composition: composition,
@@ -600,13 +826,17 @@ class _LiveAttachmentHarness({
   }
 }
 
-Future<void> _insertRootSession({required AppDatabase database}) async {
+Future<void> _insertRootSession({
+  required AppDatabase database,
+  required String sessionId,
+  required String backendSessionId,
+}) async {
   const projectId = "project-live";
   await database.projectsDao.insertProjectsIfMissing(projectIds: [projectId]);
   await database.sessionDao.insertSession(
     fastMode: false,
-    sessionId: _sessionId,
-    backendSessionId: _backendSessionId,
+    sessionId: sessionId,
+    backendSessionId: backendSessionId,
     projectId: projectId,
     isDedicated: false,
     createdAt: 1,

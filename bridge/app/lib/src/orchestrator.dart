@@ -3149,11 +3149,8 @@ class OrchestratorSession._({
           return;
         case NormalizedMessageEvent(:final message):
           if (message is MessageUser && !terminalHandoff && generation != null) {
-            await _sessionContinuationService.observeSupersedingActivity(
-              sessionId: message.sessionID,
-              pluginId: pluginId,
-              generation: generation,
-            );
+            // Not tied to a running harness: the message can outlive its stop.
+            await _sessionContinuationService.cancelPending(sessionId: message.sessionID);
           }
           await _deliverNormalized(
             event: _mapper.buildMessageUpdatedEvent(message: _sessionRepository.stampNotSentRequest(message: message)),

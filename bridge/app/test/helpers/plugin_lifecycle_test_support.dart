@@ -30,8 +30,9 @@ Future<PluginLifecycleService> createSinglePluginLifecycleService({
 
 Future<PluginLifecycleService> createPluginLifecycleService({
   required List<BridgePluginApi> plugins,
+  PluginRuntime? pluginRuntime,
 }) async {
-  final runtime = createTestPluginRuntime(plugins: plugins);
+  final runtime = pluginRuntime ?? createTestPluginRuntime(plugins: plugins);
   final lifecycleRepository = PluginLifecycleRepository(runtime: runtime);
   final settingsRepository = createTestBridgeSettingsRepository();
   final service = PluginLifecycleService(
