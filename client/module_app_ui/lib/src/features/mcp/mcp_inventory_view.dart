@@ -114,6 +114,9 @@ class const _InventoryHeader({required final McpActionClientState action}) exten
               liveRegion: true,
               child: AnimatedSwitcher(
                 duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
+                // Unkeyed: quick refreshes bring a text back while its last fade
+                // still runs, and the default transition reuses the text's key.
+                transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
                 layoutBuilder: (current, previous) =>
                     Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
                 child: Text(
