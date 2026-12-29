@@ -80,15 +80,18 @@ class const PageAnswerTextBuilder() {
   /// written under a question's options counts as its answer; beside a pick it
   /// is only mentioned. A secret question's answer and note are never repeated
   /// nor mentioned; it says the page's title, as does a page with nothing to
-  /// repeat. A page with every question skipped says so.
-  String answeredSummary({required PendingPage page, required List<PageAnswer> answers}) {
+  /// repeat. A page with every question skipped says so, or that the closing
+  /// [note] is all there is.
+  String answeredSummary({required PendingPage page, required List<PageAnswer> answers, required String? note}) {
     final questions = [for (final section in page.sections) ...section.questions];
     final answered = [
       for (final answer in answers)
         if (answer.value != null || _written(answer: answer) != null) answer,
     ];
     final title = markdownQuoted(text: page.title);
-    if (answered.isEmpty) return "You skipped $title.";
+    if (answered.isEmpty) {
+      return (note ?? "").trim().isEmpty ? "You skipped $title." : "You left a note on $title.";
+    }
     if (questions.length > 1) {
       return "You answered ${answered.length == 1 ? "1 question" : "${answered.length} questions"} on $title.";
     }

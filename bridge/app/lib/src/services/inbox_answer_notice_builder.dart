@@ -115,7 +115,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     return SessionNotice(
       summary: [
         if (answeredPages case [(:final page, :final answers)])
-          _text.answeredSummary(page: page.page, answers: answers.answers)
+          _text.answeredSummary(page: page.page, answers: answers.answers, note: answers.note)
         else if (answeredPages.isNotEmpty)
           "You answered ${quotedTitles(titles: [for (final entry in answeredPages) entry.page.page.title])}.",
         if (partlyAnswered.isNotEmpty)

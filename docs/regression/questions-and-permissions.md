@@ -469,7 +469,7 @@ for a sub-agent's page.
   the note's text. A web or email address in the line shows as typed and is no link. A page with several says "You answered 3 questions on “Title”.". About
   four lines of an answer show, then "…" or "and 2 more". A secret question's answer and note never show; it reads
   "You answered “Title”.", as does a page with nothing to repeat. A page submitted with every question skipped reads
-  "You skipped “Title”.". A dismissal adds "You closed “Title”
+  "You skipped “Title”.", or "You left a note on “Title”." when "Anything else?" was filled in. A dismissal adds "You closed “Title”
   without answering." Either line shows a chevron, gives press feedback and has
   button semantics, with no extra screen-reader hint. On Android its text can't
   be selected while it is tappable. Tapping the line slides the same page up

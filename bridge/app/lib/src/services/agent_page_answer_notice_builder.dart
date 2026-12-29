@@ -12,7 +12,7 @@ class const AgentPageAnswerNoticeBuilder({required final PageAnswerTextBuilder _
   /// agent needs nothing else to act on it.
   SessionNotice answered({required PendingPage page, required List<PageAnswer> answers, required String? note}) {
     return SessionNotice(
-      summary: _text.answeredSummary(page: page, answers: answers),
+      summary: _text.answeredSummary(page: page, answers: answers, note: note),
       guidance: [
         if (page.displaySessionId != null) "Sub-agent session ${page.sessionId} sent this page.",
         "The user answered the page ${_text.plainText(text: page.title)}.",

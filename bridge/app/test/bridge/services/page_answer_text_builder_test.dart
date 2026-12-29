@@ -255,10 +255,12 @@ void main() {
   });
 
   group("the user's own line in the chat", () {
-    String summary({required List<PageQuestion> questions, required List<PageAnswer> answers}) => _text.answeredSummary(
-      page: _page(questions: questions),
-      answers: answers,
-    );
+    String summary({required List<PageQuestion> questions, required List<PageAnswer> answers, String? note}) =>
+        _text.answeredSummary(
+          page: _page(questions: questions),
+          answers: answers,
+          note: note,
+        );
     PageQuestion channels({required List<String> labels}) => _question(
       id: "channels",
       title: "Channels",
@@ -374,6 +376,14 @@ void main() {
       expect(summary(questions: [_database], answers: const []), "You skipped “Setup”.");
       expect(summary(questions: [_database], answers: const [skipped]), "You skipped “Setup”.");
       expect(summary(questions: [_database, _name], answers: const [skipped]), "You skipped “Setup”.");
+      expect(summary(questions: [_database], answers: const [], note: " \n"), "You skipped “Setup”.");
+    });
+
+    test("says only that a note was left when nothing else was answered", () {
+      expect(
+        summary(questions: [_database], answers: const [], note: "Ask me on Monday"),
+        "You left a note on “Setup”.",
+      );
     });
 
     test("mentions a note beside several picks, and ignores a blank one", () {
