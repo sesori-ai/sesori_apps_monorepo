@@ -474,10 +474,11 @@ own, because there a session given one breaks the profile's own servers
   The bridge stores each before the user's answer is confirmed (`kept_notices` rows of `sesori_tool_session_records` in
   its owner-only `sesori.db`), sends them per conversation in the order they came, whatever the clock says, once the
   harness is ready, after a bridge restart too, and deletes each once its agent has it. A page whose notice can't be
-  stored stays open, and its submit fails so that the user can send it again. They follow an agent to another harness and go with a deleted
-  session or a retired agent; an archived session's go unsent at the next try. Removing a secret takes the results of its
-  runs that still wait. A stored result holds the masked text only, also when the secret is removed while its command
-  runs. One that can't be read is deleted and reported by its kind and error type, never its text.
+  stored stays open, and its submit fails so that the user can send it again. Kept notices follow an agent to another
+  harness and go with a deleted session or a retired agent; an archived session's go unsent at the next try. Removing a
+  secret takes the results of its runs that still wait. A stored result holds the masked text only, also when the secret
+  is removed while its command runs. One that can't be read is deleted and reported by its kind and error type, never its
+  text.
 - A harness that stops wakes every notice that waits for a turn there, as the end of that turn may never be reported.
 - `message_agent` with `work_item` checks the text with its closing line first, then adds the item to the agent's list
   (the `add_work_item` limits and refusal texts; the agent gets no separate work-change notice), then stores the message
@@ -1243,8 +1244,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge ended, is not
   sent again; the next start deletes the latter and logs its ids and kind.
 - The notice that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
-- A harness that is signed in but fails to start counts as ready, so a kept notice it refused waits for the next kept
-  notice of that session, a harness becoming ready or a bridge restart, like the other stored notices.
+- A harness that is signed in but fails to start counts as ready. A kept notice it surely never got, such as one refused
+  before the send reached it, waits for the next kept notice of that session, a harness becoming ready or a bridge
+  restart. One handed to the harness whose send then failed with a server error or no status is not sent again, as the
+  harness may have it.
 - A kept notice whose turn ends because its agent is moving to another harness can still start a turn in the old
   session before the new one exists.
 - Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode, eligible Hermes and DeepSeek (adapter 0.3.0 and newer) inject the server, as
