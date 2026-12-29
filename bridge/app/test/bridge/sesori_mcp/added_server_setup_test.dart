@@ -481,6 +481,30 @@ void main() {
       await expectNothingStored();
     });
 
+    test("declined after a try that only another request can put right, tells Sesori how", () async {
+      stub.key = "Bearer $key";
+      final keyless = await request(asked());
+      expect(await answer(todo: keyless), const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded));
+      expect(await answer(todo: keyless, decision: "deny"), const TodoSettleAccepted());
+      expect(toldSesori().single, contains("the server asks for a key. Unless their note says otherwise, ask again"));
+      expect(toldSesori().single, isNot(contains("Don't ask again")));
+
+      stub
+        ..key = null
+        ..status = 307;
+      final moved = await request(asked());
+      expect(await answer(todo: moved), const TodoSettleTryFailed(problem: AddedMcpServerProblem.redirect));
+      expect(await answer(todo: moved, decision: "deny"), const TodoSettleAccepted());
+      expect(toldSesori().last, contains("its address leads to a different one."));
+
+      stub.status = 500;
+      final broken = await request(asked());
+      expect(await answer(todo: broken), const TodoSettleTryFailed(problem: AddedMcpServerProblem.serverError));
+      expect(await answer(todo: broken, decision: "deny"), const TodoSettleAccepted());
+      expect(toldSesori().last, contains("Don't ask again by yourself."));
+      await expectNothingStored();
+    });
+
     test("asking again replaces the waiting request, also while the old one is tried", () async {
       final first = await request(asked());
       final other = await request(asked(name: "Mail"));

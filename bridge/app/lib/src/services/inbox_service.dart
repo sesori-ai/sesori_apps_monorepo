@@ -228,6 +228,10 @@ class InboxService({
   /// leaves them to it; a newer request on the same To-do is its own.
   final Set<_ToldItem> _telling = {};
 
+  /// Why the last try of each setup request declined since this start failed,
+  /// for the notice that tells it.
+  final Map<String, AddedMcpServerProblem> _failedSetups = {};
+
   /// What an app that predates approval To-dos is told when it tries to
   /// settle or refine one.
   static const String approvalNeedsAppMessage = "Update the Sesori app to approve or deny this.";
@@ -870,8 +874,10 @@ class InboxService({
   Future<Todo?> settleSetup({required String todoId, required TodoOutcome outcome}) =>
       _todos.settle(id: todoId, outcome: outcome);
 
-  /// Tells everyone concerned that [settleSetup] settled [todo].
-  Future<void> setupSettled({required Todo todo}) async {
+  /// Tells everyone concerned that [settleSetup] settled [todo]. [failedTry] is
+  /// why its last try failed before the user declined it, if it did.
+  Future<void> setupSettled({required Todo todo, required AddedMcpServerProblem? failedTry}) async {
+    if (failedTry != null) _failedSetups[todo.id] = failedTry;
     Log.i("Setup request ${todo.id} was answered");
     await _emitCounts(profileId: todo.profileId);
     await _resolveTodoLinks(todo: todo);
@@ -1728,6 +1734,7 @@ class InboxService({
               ids: [for (final page in pages) page.page.id, for (final todo in todos) todo.id],
             ),
             workItems: await _work.openInboxItems(),
+            failedSetups: _failedSetups,
           );
         },
         onSent: () async {
@@ -1741,6 +1748,9 @@ class InboxService({
             );
           }
           await _todos.markNotified(ids: [for (final todo in todos) todo.id]);
+          for (final todo in todos) {
+            _failedSetups.remove(todo.id);
+          }
         },
       );
       Log.i("Answers for profile $profileId: ${outcome.name}");

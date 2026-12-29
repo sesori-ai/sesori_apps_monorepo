@@ -75,6 +75,9 @@ class AddedMcpSetupService({
   required final SessionNoticeService _notices,
   required final AddedMcpSetupTextBuilder _texts,
 }) {
+  /// Why the last try of each open request failed, as far as this start knows.
+  final Map<String, AddedMcpServerProblem> _failedTries = {};
+
   /// How a tool call names the orchestrator beside the agents' ids.
   static const String sesoriId = "sesori";
 
@@ -254,7 +257,7 @@ class AddedMcpSetupService({
     if (declined == null) return const TodoSettleAlreadySettled();
     // The user may have allowed it on another device, which still tries.
     _servers.cancelAdd(attemptId: todo.id);
-    await _inbox.setupSettled(todo: declined);
+    await _inbox.setupSettled(todo: declined, failedTry: _failedTries.remove(todo.id));
     return const TodoSettleAccepted();
   }
 
@@ -264,6 +267,7 @@ class AddedMcpSetupService({
     required String note,
     required String key,
   }) async {
+    _failedTries.remove(todo.id);
     final (:address, :signIn) = switch (setup.connection) {
       McpServerSetupWeb(:final address, :final signIn) => (address: address, signIn: signIn),
       McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
@@ -340,16 +344,17 @@ class AddedMcpSetupService({
         problem: error.problem.toAddProblem(hasKey: key.isNotEmpty),
       );
     }
-    if (allowed case final allowed?) await _inbox.setupSettled(todo: allowed);
+    if (allowed case final allowed?) await _inbox.setupSettled(todo: allowed, failedTry: null);
     return const TodoSettleAccepted();
   }
 
   /// The try of [todo] failed. Another answer or a new request may have closed
   /// it meanwhile, which counts more.
-  Future<TodoSettleResult> _failed({required Todo todo, required AddedMcpServerProblem problem}) async =>
-      (await _inbox.approval(todoId: todo.id))?.state is TodoOpen
-      ? TodoSettleTryFailed(problem: problem)
-      : const TodoSettleAlreadySettled();
+  Future<TodoSettleResult> _failed({required Todo todo, required AddedMcpServerProblem problem}) async {
+    if ((await _inbox.approval(todoId: todo.id))?.state is! TodoOpen) return const TodoSettleAlreadySettled();
+    _failedTries[todo.id] = problem;
+    return TodoSettleTryFailed(problem: problem);
+  }
 
   /// Withdraws [todo], which can't be carried out as shown any more, and tells
   /// Sesori why, unless another answer closed it first.
