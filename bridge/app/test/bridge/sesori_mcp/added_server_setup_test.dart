@@ -589,6 +589,31 @@ void main() {
         expect(toldSesori().single, contains("the service “Posts” uses the new address now."));
       });
 
+      test("cancelled while it is tried, keeps the old address and its key, and stays open", () async {
+        stub.key = "Bearer old-key";
+        await addDirectly(signIn: AddedMcpServerService.bearerSignIn(typed: "old-key"));
+        moved.key = "Bearer $key";
+        final todo = await request(move(address: moved.address, signIn: "key"));
+        final held = Completer<void>();
+        moved.holdsList = held.future;
+        final answering = answer(todo: todo, key: key);
+        while (moved.count(rpcMethod: "tools/list") == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        servers.cancelAdd(attemptId: todo.id);
+        expect(await answering, const TodoSettleTryFailed(problem: AddedMcpServerProblem.cancelled));
+        held.complete();
+        await pumpEventQueue();
+        final after = await stored();
+        expect(after.address, stub.address);
+        expect(storage.values.values.map(utf8.decode), ["Bearer old-key"]);
+        expect(await servers.listTools(id: after.id), isNotEmpty);
+        expect((await waiting()).single.id, todo.id);
+
+        expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
+        expect((await stored()).address, moved.address);
+      });
+
       test("without an old key doesn't say that it is needed again, and changes nothing when declined", () async {
         await addDirectly();
         final todo = await request(move(address: moved.address, signIn: "key"));
@@ -667,6 +692,7 @@ void main() {
         final server = await addDirectly();
         final todo = await request(move(address: moved.address));
         await servers.change(
+          attemptId: null,
           id: server.id,
           name: null,
           address: "${stub.address}/other",

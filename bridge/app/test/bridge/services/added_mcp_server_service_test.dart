@@ -119,6 +119,7 @@ void main() {
 
   Future<AddedMcpServer> change({required AddedMcpServer server, Uri? address, AddedMcpNewSignIn? signIn}) =>
       service.change(
+        attemptId: null,
         id: server.id,
         name: server.name,
         address: "${address ?? server.address}",
@@ -312,6 +313,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     await service.change(
+      attemptId: null,
       id: server.id,
       name: server.name,
       address: "${server.address}",
@@ -403,6 +405,7 @@ void main() {
       final server = await add(signIn: _keySignIn);
       stub.requests.clear();
       final changed = await service.change(
+        attemptId: null,
         id: server.id,
         name: "posts",
         address: "${server.address}",
