@@ -27,15 +27,21 @@ sealed class KeptNotice with _$KeptNotice {
     required String guidance,
     required SesoriNotice? detail,
 
-    /// The page a `SessionNoticePage` names.
-    required String? pageRequestId,
-
-    /// How many exchanges a `SessionNoticeSideChatMerge` brought.
-    required int? mergedExchangeCount,
+    required KeptNoticeReference? reference,
 
     /// The secret whose removal also takes this notice.
     required String? secretId,
   }) = _KeptNotice;
 
   factory fromJson(Map<String, dynamic> json) => _$KeptNoticeFromJson(json);
+}
+
+/// A `SessionNoticeReference` as [KeptNotice] stores it.
+@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+sealed class KeptNoticeReference with _$KeptNoticeReference {
+  const factory page({required String requestId}) = KeptNoticePage;
+
+  const factory sideChatMerge({required int exchangeCount}) = KeptNoticeSideChatMerge;
+
+  factory fromJson(Map<String, dynamic> json) => _$KeptNoticeReferenceFromJson(json);
 }

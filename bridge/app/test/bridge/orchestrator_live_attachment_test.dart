@@ -704,7 +704,14 @@ void main() {
         await harness.database.customStatement(
           "CREATE TRIGGER refuse BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
         );
-        expect((await submitPage(id: "p1")).status, greaterThanOrEqualTo(500));
+        final log = StringBuffer();
+        final sink = Log.sink;
+        Log.sink = log.writeln;
+        addTearDown(() => Log.sink = sink);
+        expect((await submitPage(id: "p1")).status, 500);
+        Log.sink = sink;
+        expect("$log", allOf(contains("/page/submit: handler failed"), contains("SqliteException(1811)")));
+        expect("$log", allOf(contains("kept_notice_repository.dart"), isNot(contains("answer p1"))));
         final page = await AgentPagesDao(database: harness.database).getPage(id: "p1");
         expect(page?.status, AgentPageStatus.pending);
         await settle();

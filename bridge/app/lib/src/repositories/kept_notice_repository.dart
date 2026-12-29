@@ -48,26 +48,39 @@ class KeptNoticeRepository({
     ];
     // One started meanwhile may not be stored yet.
     _lastOrder = stored.fold(_lastOrder, max) + 1;
-    final reference = notice.reference;
-    await _dao.upsertSessionRecord(
-      row: SesoriToolSessionRecordDto(
-        groupId: _waitingGroupId,
-        sessionId: sessionId,
-        recordKey: "${"$_lastOrder".padLeft(20, "0")}:${kind.name}",
-        valueJson: jsonEncode(
-          KeptNotice(
-            afterTurn: afterTurn,
-            summary: notice.summary,
-            guidance: notice.guidance,
-            detail: notice.detail,
-            pageRequestId: reference is SessionNoticePage ? reference.requestId : null,
-            mergedExchangeCount: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
-            secretId: secretId,
-          ).toJson(),
-        ),
-        updatedAt: _clock.now().millisecondsSinceEpoch,
+    final row = SesoriToolSessionRecordDto(
+      groupId: _waitingGroupId,
+      sessionId: sessionId,
+      recordKey: "${"$_lastOrder".padLeft(20, "0")}:${kind.name}",
+      valueJson: jsonEncode(
+        KeptNotice(
+          afterTurn: afterTurn,
+          summary: notice.summary,
+          guidance: notice.guidance,
+          detail: notice.detail,
+          reference: switch (notice.reference) {
+            SessionNoticePage(:final requestId) => KeptNoticeReference.page(requestId: requestId),
+            SessionNoticeSideChatMerge(:final exchangeCount) => KeptNoticeReference.sideChatMerge(
+              exchangeCount: exchangeCount,
+            ),
+            null => null,
+          },
+          secretId: secretId,
+        ).toJson(),
       ),
+      updatedAt: _clock.now().millisecondsSinceEpoch,
     );
+    try {
+      await _dao.upsertSessionRecord(row: row);
+    } on Object catch (error, stackTrace) {
+      // Its text can quote what is stored, and whoever settles the page logs it.
+      Error.throwWithStackTrace(
+        error is SqliteException
+            ? SqliteException(extendedResultCode: error.extendedResultCode, message: "could not store a notice")
+            : StateError("could not store a notice: ${describe(error: error)}"),
+        stackTrace,
+      );
+    }
   }
 
   /// The sessions with a waiting notice.
@@ -172,10 +185,10 @@ class KeptNoticeRepository({
   static SessionNotice _toNotice({required KeptNotice kept}) => SessionNotice(
     summary: kept.summary,
     guidance: kept.guidance,
-    reference: switch ((kept.pageRequestId, kept.mergedExchangeCount)) {
-      (final requestId?, _) => SessionNoticePage(requestId: requestId),
-      (_, final exchangeCount?) => SessionNoticeSideChatMerge(exchangeCount: exchangeCount),
-      (null, null) => null,
+    reference: switch (kept.reference) {
+      KeptNoticePage(:final requestId) => SessionNoticePage(requestId: requestId),
+      KeptNoticeSideChatMerge(:final exchangeCount) => SessionNoticeSideChatMerge(exchangeCount: exchangeCount),
+      null => null,
     },
     detail: kept.detail,
   );
