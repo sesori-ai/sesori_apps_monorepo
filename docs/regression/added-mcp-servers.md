@@ -25,8 +25,9 @@ are separate: see [MCP management](mcp-management.md).
   a use works again. A 401 always means that. A 403 means it only to a key while connecting or listing the tools. A 403
   to one tool call fails that call alone: the state and the other tools stay. Without a key it is `accessRefused` when
   adding and leaves the state.
-- An agent reads that the server refused the key and that the user has to check or replace it, or that the key has no
-  right for that one call. It is never told to have the user sign in again for a server with a key.
+- An agent reads that the server refused the key and that the user has to check it, or remove the server and add it
+  again with a new one; or that the key has no right for that one call. When a key is needed or gone, it reads that the
+  server has to be removed and added again. It is never told to have the user sign in again for a server with a key.
 - Each key is in the computer's secret store under an id of its own. At bridge start, keys no server names are deleted
   and those in use stay.
 - Without a secret store that opens (Linux; a macOS build that isn't a signed release; a locked keychain), a key is

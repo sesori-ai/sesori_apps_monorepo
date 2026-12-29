@@ -35,6 +35,7 @@ void main() {
   late AppDatabase database;
   late SesoriAgentRepository agents;
   late StubMcpServer stub;
+  late FakeOsSecretStorageApi storage;
   late AddedMcpServerRepository servers;
   late AddedMcpServerService service;
   late AddedToolGroup group;
@@ -84,10 +85,8 @@ void main() {
       );
     }
     agents = await loadTestSesoriAgents(database: database);
-    servers = await loadTestAddedMcpServers(
-      database: database,
-      storage: FakeOsSecretStorageApi(available: true),
-    );
+    storage = FakeOsSecretStorageApi(available: true);
+    servers = await loadTestAddedMcpServers(database: database, storage: storage);
     service = AddedMcpServerService(
       servers: servers,
       connections: AddedMcpConnectionRepository(
@@ -379,8 +378,9 @@ void main() {
     final signedOut = await refusedCall();
     expect(
       signedOut,
-      "Nothing was called. Posts refused the key the user gave Sesori: they have to check or replace it in Settings. "
-      "Tell the user; an agent tells Sesori with message_sesori instead.",
+      "Nothing was called. Posts refused the key the user gave Sesori: they have to check it, or remove the "
+      "server in Settings and add it again with a new one. Tell the user; an agent tells Sesori with message_sesori "
+      "instead.",
     );
 
     final limit = HeldLimit(length: _useLimit);
@@ -407,9 +407,36 @@ void main() {
     stub
       ..key = "another"
       ..keyRefusal = 403;
-    const refused = "Posts refused the key the user gave Sesori: they have to check or replace it in Settings.";
+    const refused =
+        "Posts refused the key the user gave Sesori: they have to check it, or remove the server in Settings and add "
+        "it again with a new one.";
     expect(await refusedCall(), startsWith("Nothing was called. $refused"));
     expect(await list(), contains("Its tools can't be listed now. $refused"));
+  });
+
+  test("a server that now asks for a key, and one whose key is gone, have to be removed and added again", () async {
+    await service.add(
+      attemptId: "open",
+      profileId: "work",
+      name: "Open",
+      address: "${stub.address}",
+      signIn: const AddedMcpNewNoSignIn(),
+      access: const AddedMcpAllAgents(),
+    );
+    stub.key = _key;
+    expect(
+      await refusedCall(server: "Open"),
+      "Nothing was called. Open no longer answers without a key: the user has to remove the server in Settings and add "
+      "it again with one. Tell the user; an agent tells Sesori with message_sesori instead.",
+    );
+
+    await add();
+    storage.values.clear();
+    expect(
+      await refusedCall(),
+      "Nothing was called. The key for Posts is gone from this computer: the user has to remove the server in Settings "
+      "and add it again. Tell the user; an agent tells Sesori with message_sesori instead.",
+    );
   });
 
   test("a server that fails doesn't keep the others out of the list", () async {

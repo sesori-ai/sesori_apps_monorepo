@@ -133,12 +133,15 @@ class const AddedToolTextBuilder() {
       AddedToolAsksEachTime() =>
         "The user wants to be asked before each call of this tool of $name, which Sesori can't do yet. $_tellSomeone",
       AddedToolKeyNeeded() =>
-        "$name no longer answers without a key: the user has to add it again with one in Settings. $_tellSomeone",
+        "$name no longer answers without a key: the user has to remove the server in Settings and add it again with "
+            "one. $_tellSomeone",
       AddedToolKeyRefused() =>
-        "$name refused the key the user gave Sesori: they have to check or replace it in Settings. $_tellSomeone",
+        "$name refused the key the user gave Sesori: they have to check it, or remove the server in Settings and add it "
+            "again with a new one. $_tellSomeone",
       AddedToolKeyHasNoRight() => "$name refused this: the user's key has no right for it. $_tellSomeone",
       AddedToolKeyGone() =>
-        "The key for $name is gone from this computer: the user has to enter it again in Settings. $_tellSomeone",
+        "The key for $name is gone from this computer: the user has to remove the server in Settings and add it again. "
+            "$_tellSomeone",
       AddedToolNoSecretStore() =>
         "Sesori can't read the key for $name, because this computer's secret store isn't open. $_tellSomeone",
       AddedToolServerFailed(problem: AddedMcpHttpStatusProblem(status: 403)) =>
