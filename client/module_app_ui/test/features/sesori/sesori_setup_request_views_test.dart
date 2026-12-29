@@ -9,7 +9,6 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
-import "package:theme_prego/components/badges/prego_tag.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
@@ -147,6 +146,7 @@ void main() {
                     todo: todo,
                     openExternalLink: ({required url, required mode}) async => true,
                     createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+                    knownClosed: false,
                     createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
                     createMcpServerSetupCubit: ({required todoId}) =>
                         McpServerSetupCubit(inbox: inbox, servers: servers, todoId: todoId),
@@ -346,7 +346,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => servers.cancelAdd(attemptId: "setup")).called(1);
     expect(cancelButton, findsNothing);
-    expect(tester.widget<PregoInputField>(keyField).controller?.text, _key);
+    expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
     running.complete(const McpServerSetupAnswered());
     await tester.pumpAndSettle();
   });
@@ -387,8 +387,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(problem).data, contains(text));
         expect(problem.hitTestable(), findsOneWidget, reason: "in sight");
-        expect(tester.widget<PregoInputField>(keyField).controller?.text, _key);
-        expect(tester.widget<PregoInputField>(noteField).controller?.text, "Go");
+        expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
+        expect(tester.widget<PregoInputField>(noteField).controller.text, "Go");
         expect(
           allowed(note: "Go", key: _key),
           1,
@@ -426,7 +426,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(allowButton, findsNothing);
-    expect(() => typed?.addListener(() {}), throwsFlutterError, reason: "the key went with the field");
+    expect(() => typed.addListener(() {}), throwsFlutterError, reason: "the key went with the field");
     expect(find.descendant(of: sheet, matching: find.textContaining("Sesori asked again.")), findsOneWidget);
   });
 
