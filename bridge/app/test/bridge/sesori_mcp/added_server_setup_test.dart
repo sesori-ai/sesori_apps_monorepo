@@ -529,6 +529,25 @@ void main() {
       expect(await answer(todo: second), const TodoSettleAccepted());
     });
 
+    test("allowed again while the last try still runs: Cancel stops both", () async {
+      final todo = await request(asked());
+      final held = Completer<void>();
+      stub.holdsList = held.future;
+      final answers = [answer(todo: todo), answer(todo: todo)];
+      while (stub.count(rpcMethod: "tools/list") < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      servers.cancelAdd(attemptId: todo.id);
+      expect(
+        await Future.wait(answers),
+        everyElement(const TodoSettleTryFailed(problem: AddedMcpServerProblem.cancelled)),
+      );
+      held.complete();
+      await pumpEventQueue();
+      expect((await waiting()).single.id, todo.id);
+      await expectNothingStored();
+    });
+
     test("of two answers at once one wins, whatever they are", () async {
       final todo = await request(asked());
       final results = await Future.wait([answer(todo: todo), answer(todo: todo)]);

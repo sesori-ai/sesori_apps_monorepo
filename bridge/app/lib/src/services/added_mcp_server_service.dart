@@ -36,9 +36,9 @@ class AddedMcpServerService({
     caseSensitive: false,
   );
 
-  /// What stops each add, and each try of a change, that has not ended yet, by
-  /// attempt.
-  final Map<String, Completer<Never>> _adds = {};
+  /// What stops each running [add] or [change], with its attempt id. Two may
+  /// share an id: a setup request allowed again while its last try still runs.
+  final Map<Completer<Never>, String> _tries = {};
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -88,7 +88,8 @@ class AddedMcpServerService({
     required String? purpose,
     required Future<void> Function()? claimRequest,
   }) async {
-    final cancelled = _adds[attemptId] = Completer<Never>()..future.ignore();
+    final cancelled = Completer<Never>()..future.ignore();
+    _tries[cancelled] = attemptId;
     final AddedMcpServer added;
     try {
       final validName = _validName(name: name);
@@ -118,23 +119,30 @@ class AddedMcpServerService({
         await cancelled.future;
       }
     } finally {
-      _adds.remove(attemptId);
+      _tries.remove(cancelled);
     }
     _notifyChanged();
     unawaited(_tellAdded(server: added, tellOrchestrator: claimRequest == null));
     return added;
   }
 
-  /// Stops the add or change [attemptId], so nothing of it stays stored. Does
+  /// Stops each add or change [attemptId], so nothing of it stays stored. Does
   /// nothing when it has ended.
-  void cancelAdd({required String attemptId}) => _adds
-      .remove(attemptId)
-      ?.completeError(
+  void cancelAdd({required String attemptId}) {
+    final cancelled = [
+      for (final MapEntry(:key, :value) in _tries.entries)
+        if (value == attemptId) key,
+    ];
+    for (final stop in cancelled) {
+      _tries.remove(stop);
+      stop.completeError(
         const AddedMcpException(
           problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
           callSent: false,
         ),
       );
+    }
+  }
 
   /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
   /// present one, and [claimRequest] is as for [add]. A key is
@@ -150,35 +158,38 @@ class AddedMcpServerService({
     required AddedMcpAccess? access,
     required Future<void> Function()? claimRequest,
   }) async {
-    final validName = name == null ? null : _validName(name: name);
-    final uri = _validAddress(address: address);
-    if (signIn != null) _checkSignIn(signIn: signIn);
-    final current = await _serverById(id: id);
-    await _servers.checkStorable(
-      id: id,
-      profileId: current.profileId,
-      name: validName ?? current.name,
-      signIn: signIn,
-      access: access,
-    );
+    final cancelled = Completer<Never>()..future.ignore();
+    if (attemptId != null) _tries[cancelled] = attemptId;
+    final AddedMcpServer current;
+    final String? validName;
+    final Uri uri;
     int? toolCount;
-    if (signIn != null || uri != current.address) {
-      final headers = switch ((signIn, current.signIn)) {
-        (final signIn?, _) => _headersOf(signIn: signIn),
-        (null, AddedMcpNoSignIn()) => const <String, String>{},
-        (null, AddedMcpKeySignIn()) => throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.keyNeeded),
-      };
-      final cancelled = Completer<Never>()..future.ignore();
-      if (attemptId != null) _adds[attemptId] = cancelled;
-      try {
+    try {
+      validName = name == null ? null : _validName(name: name);
+      uri = _validAddress(address: address);
+      if (signIn != null) _checkSignIn(signIn: signIn);
+      current = await _serverById(id: id);
+      await _servers.checkStorable(
+        id: id,
+        profileId: current.profileId,
+        name: validName ?? current.name,
+        signIn: signIn,
+        access: access,
+      );
+      if (signIn != null || uri != current.address) {
+        final headers = switch ((signIn, current.signIn)) {
+          (final signIn?, _) => _headersOf(signIn: signIn),
+          (null, AddedMcpNoSignIn()) => const <String, String>{},
+          (null, AddedMcpKeySignIn()) => throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.keyNeeded),
+        };
         final tools = await Future.any([
           _connections.tryServer(address: uri, signInHeaders: headers),
           cancelled.future,
         ]);
         toolCount = tools.length;
-      } finally {
-        _adds.remove(attemptId);
       }
+    } finally {
+      _tries.remove(cancelled);
     }
     final changed = await _servers.change(
       id: id,
@@ -277,7 +288,7 @@ class AddedMcpServerService({
 
   /// Closes every connection. Later uses fail.
   Future<void> dispose() async {
-    for (final attemptId in _adds.keys.toList()) {
+    for (final attemptId in _tries.values.toSet()) {
       cancelAdd(attemptId: attemptId);
     }
     await _connections.dispose();

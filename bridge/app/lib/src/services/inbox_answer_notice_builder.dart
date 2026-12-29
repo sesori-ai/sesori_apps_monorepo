@@ -252,10 +252,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   /// something only a new request can change.
   String? _correction({required AddedMcpServerProblem? failedTry}) => switch (failedTry) {
     AddedMcpServerProblem.keyNeeded =>
-      "It could not be added as asked: the server asks for a key. Unless their note says otherwise, ask again with "
+      "It could not be done as asked: the server asks for a key. Unless their note says otherwise, ask again with "
           "sign_in “key”.",
     AddedMcpServerProblem.redirect =>
-      "It could not be added as asked: its address leads to a different one. Unless their note says otherwise, find "
+      "It could not be done as asked: its address leads to a different one. Unless their note says otherwise, find "
           "the final address and ask again with it.",
     null ||
     AddedMcpServerProblem.invalidName ||
