@@ -53,6 +53,9 @@ class McpAuthenticationService({
   int _observationVersion = 0;
   int _staleVersion = 0;
   int? _readingEpoch;
+
+  /// The connection whose computer last said where its sign-in stands. An observation from before it may be outdated.
+  int? _confirmedEpoch;
   int _mutationVersion = 0;
   _SignInPhase _phase = const _NoSignIn();
 
@@ -210,6 +213,7 @@ class McpAuthenticationService({
 
   Future<void> start({required McpAuthenticationStartRequest request}) async {
     if (currentState.request is McpAuthenticationRequestPending) return;
+    final computer = _connectionService.currentComputer;
     if (_phase is _LatePage) await _endSignIn();
     if (_bridgeId == null) await _managementService.refresh();
     if (currentState.request is McpAuthenticationRequestPending) return;
@@ -240,6 +244,7 @@ class McpAuthenticationService({
       _reset(keepsLatePage: false);
       return;
     }
+    final computer = _connectionService.currentComputer;
     await _mutate(
       kind: McpAuthenticationRequestKind.cancellation,
       send: () async {
@@ -288,6 +293,7 @@ class McpAuthenticationService({
   void _apply({required McpAuthenticationResponse response}) {
     _observationVersion++;
     if (response case McpAuthenticationReceived(result: McpAuthenticationStateResult(:final state))) {
+      _confirmedEpoch = _epoch;
       final nextId = mcpAuthenticationAttempt(state: state)?.attemptId;
       final active = mcpAuthenticationRunning(state: state);
       final phase = _phase;
@@ -324,10 +330,12 @@ class McpAuthenticationService({
     }
   }
 
-  /// Gives the computer the address the page returned with, once: only the computer and attempt the page was for.
+  /// Gives the computer the address the page returned with, once: only the computer and attempt the page was for,
+  /// and only after that computer said on this connection that it still waits.
   Future<void> _handOverCallback() async {
     final held = _phase;
     if (held is! _ReturnHeld || !_current(epoch: _epoch) || held.bridgeId != _bridgeId) return;
+    if (_confirmedEpoch != _epoch) return;
     if (currentState.observation
         case McpAuthenticationObserved(state: McpAuthenticationCallbackChallenge(:final attempt))
         when attempt.attemptId == held.attemptId) {
@@ -341,6 +349,7 @@ class McpAuthenticationService({
             attemptId: held.attemptId,
             callbackUrl: held.callback.toString(),
           ),
+          computer: _connectionService.currentComputer,
         ),
       );
       // After a drop, the next read of the same computer tells whether the address arrived.
