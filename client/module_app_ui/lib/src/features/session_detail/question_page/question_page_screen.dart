@@ -347,6 +347,9 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       sync(field: field, text: draft.answers[id]?.note);
     }
     if (_closingNote case final field?) sync(field: field, text: draft.note);
+    final cubit = context.read<PendingPageCubit>();
+    sync(field: _refineNote, text: cubit.refineNote);
+    sync(field: _rejectNote, text: cubit.rejectNote);
   }
 
   static String? _answerText({required PageAnswer? answer}) => switch (answer?.value) {

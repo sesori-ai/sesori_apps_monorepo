@@ -1285,8 +1285,20 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     super.dispose();
   }
 
+  /// The field shows the unsent note, which goes once it is sent or the To-do
+  /// closes. Typing never needs it: the unsent note follows the field.
+  void _syncNote({required InboxCubit inbox}) {
+    final unsent = inbox.todoNote(todoId: widget.todo.id) ?? "";
+    if (_note.text != unsent) _note.text = unsent;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BlocListener<InboxCubit, InboxState>(
+    listener: (context, _) => _syncNote(inbox: context.read<InboxCubit>()),
+    child: _buildDetail(context: context),
+  );
+
+  Widget _buildDetail({required BuildContext context}) {
     final loc = context.loc;
     final prego = context.prego;
     final state = context.watch<InboxCubit>().state;
@@ -1703,7 +1715,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     switch (await context.read<InboxCubit>().refine(todoId: widget.todo.id, note: note)) {
       // The To-do stays open and shows the request; the note went with it.
       case TodoRefineResult.sent:
-        if (mounted) _note.clear();
+        break;
       // Nothing is left to refine: the To-do shows how it closed.
       case TodoRefineResult.settled:
         _showAlreadyClosed(alerts: alerts, loc: loc);

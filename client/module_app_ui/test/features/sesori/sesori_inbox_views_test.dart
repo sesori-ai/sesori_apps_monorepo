@@ -167,6 +167,9 @@ Future<void> _noIssueReport({required BuildContext context, required IssueReport
 void main() {
   late _MockInboxCubit cubit;
 
+  /// The unsent notes, by To-do id, which the note field follows.
+  late Map<String, String> notes;
+
   Future<void> pump(WidgetTester tester, {required Widget child}) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -261,6 +264,18 @@ void main() {
 
   setUp(() {
     cubit = _MockInboxCubit();
+    notes = {};
+    when(() => cubit.todoNote(todoId: any(named: "todoId"))).thenAnswer(
+      (invocation) => notes[invocation.namedArguments[#todoId]],
+    );
+    when(
+      () => cubit.setTodoNote(
+        todoId: any(named: "todoId"),
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((invocation) {
+      notes[invocation.namedArguments[#todoId] as String] = invocation.namedArguments[#note] as String;
+    });
     when(() => cubit.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     when(
       () => cubit.state,
@@ -1666,7 +1681,7 @@ void main() {
   });
 
   testWidgets("the note starts from the unsent one and saves what is typed", (tester) async {
-    when(() => cubit.todoNote(todoId: "dns")).thenReturn("Added it");
+    notes["dns"] = "Added it";
     await pumpDetail(tester, todo: _dns);
     expect(find.text("Added it"), findsOneWidget);
     await tester.enterText(note, "Added it at 9");
@@ -1766,6 +1781,7 @@ void main() {
       return TodoRefineResult.failed;
     });
     when(() => cubit.refine(todoId: "dns", note: "Which zone?")).thenAnswer((_) async {
+      notes.remove("dns");
       states.add(loaded());
       return TodoRefineResult.sent;
     });
@@ -1783,6 +1799,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(detail, findsOneWidget, reason: "the To-do stays open while Sesori refines it");
     expect(find.text("Which zone?"), findsNothing, reason: "the sent note clears");
+  });
+
+  testWidgets("the open note follows the unsent one: a refresh leaves it, and a new round starts empty", (
+    tester,
+  ) async {
+    final states = StreamController<InboxState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: loaded());
+    await pumpDetail(tester, todo: _dns);
+    await tester.enterText(note, "Added it");
+    states.add(loaded(open: [_dns.copyWith(updatedAt: 7)]));
+    await tester.pumpAndSettle();
+    expect(find.text("Added it"), findsOneWidget);
+
+    // Done on another device, then given back by Sesori.
+    notes.remove("dns");
+    states.add(
+      loaded(
+        open: const [],
+        settled: [_dns.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 8))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+    states.add(loaded(open: [_dns.copyWith(updatedAt: 9)]));
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+    expect(find.text("Added it"), findsNothing);
   });
 
   testWidgets("Refine with no note is allowed, and a To-do sent back without one says so", (tester) async {

@@ -129,6 +129,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late _MockInboxSectionsStore sectionsStore;
   late TodoNoteDraftRepository noteDrafts;
+  late PageDraftRepository pageDrafts;
   late MockFileReferenceOpenService fileOpener;
   late MockFailureReporter failureReporter;
 
@@ -140,6 +141,7 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
       noteDrafts: noteDrafts,
+      pageDrafts: pageDrafts,
       fileReferenceOpener: fileOpener,
       failureReporter: failureReporter,
       clock: clock,
@@ -176,6 +178,7 @@ void main() {
     inboxRepository = _MockInboxRepository();
     sectionsStore = _MockInboxSectionsStore();
     noteDrafts = TodoNoteDraftRepository();
+    pageDrafts = PageDraftRepository();
     fileOpener = MockFileReferenceOpenService();
     failureReporter = MockFailureReporter();
     when(
@@ -847,6 +850,24 @@ void main() {
       expect(noteDrafts.get(todoId: "high"), isNull);
     });
 
+    test("a note written while an earlier Refine was on its way stays", () async {
+      final answer = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.askTodo(
+          todoId: "high",
+          question: any(named: "question"),
+        ),
+      ).thenAnswer((_) => answer.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.setTodoNote(todoId: "high", note: "Which card?");
+      final sending = cubit.refine(todoId: "high", note: "Which card?");
+      cubit.setTodoNote(todoId: "high", note: "And by when?");
+      answer.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+      await sending;
+      expect(cubit.todoNote(todoId: "high"), "And by when?");
+    });
+
     test("a sent Refine drops the note it sent, not one a sign-in's request for help left unsent", () async {
       when(
         () => inboxRepository.askTodo(
@@ -863,7 +884,58 @@ void main() {
       expect(cubit.todoNote(todoId: "high"), isNull);
     });
 
-    test("a To-do closed elsewhere drops its unsent note", () async {
+    test("a page answered elsewhere while closed here drops its unsent notes; one not listed keeps them", () async {
+      final (settled, waiting) = (_answered.page.id, _normalNew.page.id);
+      for (final id in [settled, waiting, "elsewhere"]) {
+        pageDrafts
+          ..saveRefineNote(requestId: id, note: "Shorter")
+          ..saveRejectNote(requestId: id, note: "Too late");
+      }
+      inboxes["main"] = completeInbox(
+        pages: [
+          _answered,
+          _normalNew,
+        ],
+        todos: const [],
+      );
+      createCubit();
+      await pumpEventQueue();
+      expect((pageDrafts.refineNote(requestId: settled), pageDrafts.rejectNote(requestId: settled)), (null, null));
+      for (final id in [waiting, "elsewhere"]) {
+        expect(pageDrafts.refineNote(requestId: id), "Shorter");
+        expect(pageDrafts.rejectNote(requestId: id), "Too late");
+      }
+    });
+
+    test(
+      "a To-do closed elsewhere drops its unsent note, also one only an older slice or a late answer tells of",
+      () async {
+        when(
+          () => inboxRepository.askTodo(
+            todoId: "whenever",
+            question: any(named: "question"),
+          ),
+        ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
+        inboxes["main"] = completeInbox(pages: const [], todos: [_whenever]).copyWith(olderTodos: "cursor");
+        when(() => inboxRepository.loadOlderTodos(profileId: "main", before: "cursor")).thenAnswer(
+          (_) async => ApiResponse.success(SesoriInboxSettledTodos(todos: [_settled], older: null)),
+        );
+        final cubit = createCubit();
+        await pumpEventQueue();
+        cubit
+          ..setTodoNote(todoId: _settled.id, note: "Paid")
+          ..setTodoNote(todoId: "whenever", note: "Later");
+        await cubit.showOlder(section: InboxPagedSection.closedTodos);
+        expect(cubit.todoNote(todoId: _settled.id), isNull);
+
+        final refining = cubit.refine(todoId: "whenever", note: "Later");
+        await cubit.close();
+        await refining;
+        expect(cubit.todoNote(todoId: "whenever"), isNull);
+      },
+    );
+
+    test("a To-do listed as closed elsewhere drops its unsent note", () async {
       final cubit = createCubit();
       await pumpEventQueue();
       cubit

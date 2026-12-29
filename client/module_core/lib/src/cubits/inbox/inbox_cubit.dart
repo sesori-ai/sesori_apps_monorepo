@@ -15,6 +15,7 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
+import "../../repositories/page_draft_repository.dart";
 import "../../repositories/todo_note_draft_repository.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
@@ -36,6 +37,7 @@ class InboxCubit({
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
   required final TodoNoteDraftRepository _noteDrafts,
+  required final PageDraftRepository _pageDrafts,
   required final FileReferenceOpenService _fileReferenceOpener,
   required final FailureReporter _failureReporter,
   @visibleForTesting final ClockProvider _clock = const ClockProvider(),
@@ -134,6 +136,7 @@ class InboxCubit({
       case InboxPagedSection.answeredPages:
         switch (await _inboxRepository.loadOlderPages(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
+            _dropUnsent(pages: data.pages, todos: const []);
             append = (loaded) => loaded.copyWith(
               answeredPages: _newestFirst(
                 items: [...loaded.answeredPages, ...data.pages],
@@ -148,6 +151,7 @@ class InboxCubit({
       case InboxPagedSection.closedTodos:
         switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
+            _dropUnsent(pages: const [], todos: data.todos);
             append = (loaded) => loaded.copyWith(
               settledTodos: _newestFirst(
                 items: [...loaded.settledTodos, ...data.todos],
@@ -354,6 +358,7 @@ class InboxCubit({
       // A sign-in To-do's request for help sends a text of its own, which leaves the user's note unsent.
       if (_noteDrafts.get(todoId: todoId)?.trim() == question) _noteDrafts.remove(todoId: todoId);
     }
+    if (response case SuccessResponse(data: TodoSettleAlreadySettled())) _noteDrafts.remove(todoId: todoId);
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
       SuccessResponse(data: TodoSettleAccepted()) => TodoRefineResult.sent,
@@ -451,15 +456,25 @@ class InboxCubit({
           },
         };
         _pendingSections.clear();
-        for (final todo in data.todos) {
-          if (_settledAt(state: todo.state) != null) _noteDrafts.remove(todoId: todo.id);
-        }
+        _dropUnsent(pages: data.pages, todos: data.todos);
         final loaded = _loaded(inbox: data, previous: state, storedSections: expandedSections);
         emit(loaded);
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
         if (state is! InboxLoaded) emit(const InboxState.loadFailed());
+    }
+  }
+
+  /// Drops what was written here and never sent for the items just loaded that
+  /// are closed, so it isn't there should one come back open. An item that is
+  /// not listed keeps it: it may be another computer's.
+  void _dropUnsent({required List<SesoriInboxPage> pages, required List<SesoriInboxTodo> todos}) {
+    for (final page in pages) {
+      if (_pageSettledAt(state: page.state) != null) _pageDrafts.remove(requestId: page.page.id);
+    }
+    for (final todo in todos) {
+      if (_settledAt(state: todo.state) != null) _noteDrafts.remove(todoId: todo.id);
     }
   }
 

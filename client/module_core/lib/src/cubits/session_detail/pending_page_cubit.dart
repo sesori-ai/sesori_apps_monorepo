@@ -198,18 +198,22 @@ class PendingPageCubit({
     final current = state;
     if (current is! PageEditing) return;
     emit(PageSubmitting(page: current.page, round: current.round, draft: current.draft, action: action));
+    final pageId = _source.pageId;
+    final (sentDraft, sentRefineNote) = (_drafts.get(requestId: pageId), _drafts.refineNote(requestId: pageId));
     try {
       final result = await request(current);
       // What was sent is no draft anymore, even if the page was closed since.
-      // A page sent back returns, so what did not go with it stays for that.
+      // A page sent back returns, so what did not go with it stays for that,
+      // also what the user wrote on the reopened page before the answer came.
+      if (result is PageSubmitAlreadySettled) _drafts.remove(requestId: pageId);
       if (result is PageSubmitAccepted) {
         switch (action) {
           case PageAction.refine:
-            _drafts.removeRefineNote(requestId: _source.pageId);
+            if (_drafts.refineNote(requestId: pageId) == sentRefineNote) _drafts.removeRefineNote(requestId: pageId);
           case PageAction.sendAnswers:
-            _drafts.removeDraft(requestId: _source.pageId);
+            if (identical(_drafts.get(requestId: pageId), sentDraft)) _drafts.removeDraft(requestId: pageId);
           case PageAction.submit || PageAction.reject:
-            _drafts.remove(requestId: _source.pageId);
+            _drafts.remove(requestId: pageId);
         }
       }
       if (isClosed) return;
@@ -363,7 +367,6 @@ class PendingPageCubit({
       if (isClosed) return;
       logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
     }
-    _drafts.remove(requestId: _source.pageId);
     emit(
       PageReadOnly(
         page: from.page,

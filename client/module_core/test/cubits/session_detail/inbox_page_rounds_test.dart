@@ -282,6 +282,58 @@ void main() {
       expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
     });
 
+    test("what the user writes on the reopened page while an earlier send is on its way stays", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      Future<void> send({
+        required Future<void> Function(PendingPageCubit cubit) action,
+        required void Function(PendingPageCubit cubit) thenWrite,
+      }) async {
+        final answer = Completer<ApiResponse<PageSubmitResult>>();
+        when(
+          () => repository.returnPage(
+            pageId: any(named: "pageId"),
+            revision: any(named: "revision"),
+            answers: any(named: "answers"),
+            note: any(named: "note"),
+          ),
+        ).thenAnswer((_) => answer.future);
+        final first = await opened()
+          ..setText(questionId: "why", text: "Rain")
+          ..setRefineNote(note: "Shorter");
+        final sending = action(first);
+        await first.close();
+        thenWrite(await opened());
+        answer.complete(ApiResponse.success(const PageSubmitResult.accepted()));
+        await sending;
+      }
+
+      await send(
+        action: (cubit) => cubit.refine(note: "Shorter"),
+        thenWrite: (cubit) => cubit.setRefineNote(note: "And in English"),
+      );
+      expect(drafts.refineNote(requestId: "page"), "And in English");
+
+      await send(
+        action: (cubit) => cubit.sendAnswers(),
+        thenWrite: (cubit) => cubit.setText(questionId: "why", text: "Snow"),
+      );
+      expect(drafts.get(requestId: "page")?.answers["why"]?.value, const PageTextAnswer(text: "Snow"));
+    });
+
+    test("a send that finds the page settled drops what was unsent, also after the page closed", () async {
+      inboxHas(_entry(questions: [whenIsIt, why]));
+      returnAnswers(ApiResponse.success(const PageSubmitResult.alreadySettled()));
+      final cubit = await opened()
+        ..setText(questionId: "why", text: "Rain")
+        ..setRefineNote(note: "Shorter")
+        ..setRejectNote(note: "Not now");
+      final sending = cubit.refine(note: "Shorter");
+      await cubit.close();
+      await sending;
+      expect(drafts.get(requestId: "page"), isNull);
+      expect((drafts.refineNote(requestId: "page"), drafts.rejectNote(requestId: "page")), (null, null));
+    });
+
     test("a page answered elsewhere drops its unsent notes, and takes none after", () async {
       inboxHas(_entry(questions: [whenIsIt]));
       final cubit = await opened()
