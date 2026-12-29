@@ -77,7 +77,7 @@ void main() {
   test("declines without trying anything", () async {
     answer(Future.value(ApiResponse.success(const TodoSettleResult.accepted())));
     await cubit.decline(note: null);
-    final request = sent().first! as AnswerApprovalRequest;
+    final [request as AnswerApprovalRequest, _] = sent();
     expect((request.decision, request.note, request.key), (SesoriApprovalDecision.deny, null, null));
     expect(cubit.state, isA<McpServerSetupDone>());
   });
@@ -125,7 +125,7 @@ void main() {
 
     cubit.cancel();
     expect(cubit.state, isA<McpServerSetupEditing>().having((it) => it.failure, "failure", isNull));
-    expect((cancelled().single! as CancelAddedMcpServerAddRequest).attemptId, "setup");
+    expect(cancelled(), [const CancelAddedMcpServerAddRequest(attemptId: "setup")]);
     first.complete(ApiResponse.success(const TodoSettleResult.tryFailed(problem: AddedMcpServerProblem.cancelled)));
     await allowing;
     expect(cubit.state, isA<McpServerSetupEditing>().having((it) => it.failure, "failure", isNull));
