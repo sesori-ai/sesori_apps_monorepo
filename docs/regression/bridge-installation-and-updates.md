@@ -79,6 +79,10 @@ client's update steps shown wherever a feature needs a newer bridge.
 - When the terminal that ran `install.sh`, or `npx @sesori/bridge` on macOS and Linux, doesn't know `sesori-bridge`
   yet, the final box prints `~/.local/bin/sesori-bridge`, which works in that window, and says that `sesori-bridge` is
   enough in new ones. On Windows, `npx @sesori/bridge` asks for a new terminal window.
+  When the PATH couldn't be saved, both say so and the box makes no promise about new terminals; on Windows the npm
+  box then prints the full path. The npm bootstrap reports the link only when it made it.
+- A command we print has its line to itself, with any note on the line above: an interactive zsh passes
+  a trailing `# note` on as arguments, and the bridge then stops with a usage error.
 - An interactive standalone `run` on a sufficiently wide terminal identifies the bridge
   with the installer wordmark and current version. It uses the shared color and Unicode
   capability rules plus a compact ASCII fallback, while supervised starts, redirected
@@ -316,6 +320,8 @@ after apply. Use a throwaway machine when mutating an install root.
   its native libraries.
 - An installer selecting a pre-release, a release missing or mis-keying its manifest, or
   an artifact installed without verification.
+- A printed command followed by a note on its line, or an installer reporting a PATH change or
+  link it couldn't make.
 - Auto-update running for a supervised run, npm payload, CI, or opted-out process, or a
   managed install never checking at all.
 - The app offering Internal builds for a bridge that does not update itself, the row

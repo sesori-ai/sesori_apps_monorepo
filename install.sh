@@ -252,55 +252,6 @@ panel_row() {
         "${border}" "${bar}" "${C_RESET}"
 }
 
-# A panel row that highlights a runnable command plus a muted inline comment,
-# e.g. "sesori-bridge   # Start the bridge". Width/padding are computed from the
-# PLAIN text (command + gap + comment) so the colored escapes don't skew the
-# border alignment. ${3} is the border color.
-panel_command_row() {
-    local command="${1}"
-    local comment="${2}"
-    local border="${3:-${C_BRAND}}"
-    local bar="|"
-    [ "${USE_UNICODE}" = true ] && bar="│"
-
-    local gap="   "
-    local inner=$(( PANEL_WIDTH - 2 ))
-    local ellipsis="..."
-    [ "${USE_UNICODE}" = true ] && ellipsis="…"
-
-    # Drop the comment if command + gap + comment overflows; truncate the command
-    # itself only as a last resort, so the right border stays aligned.
-    if [ $(( ${#command} + ${#gap} + ${#comment} )) -gt "${inner}" ]; then
-        comment=""
-    fi
-    if [ "${#command}" -gt "${inner}" ]; then
-        command="${command:0:$(( inner - ${#ellipsis} ))}${ellipsis}"
-    fi
-
-    local plain="${command}"
-    [ -n "${comment}" ] && plain="${command}${gap}${comment}"
-    local pad=$(( inner - ${#plain} ))
-    [ "${pad}" -lt 0 ] && pad=0
-    local spaces
-    spaces="$(printf '%*s' "${pad}" '')"
-
-    if [ -n "${comment}" ]; then
-        printf '  %s%s%s %s%s%s%s %s%s%s\n' \
-            "${border}" "${bar}" "${C_RESET}" \
-            "$(paint "${C_BRAND}${C_BOLD}" "${command}")" \
-            "${gap}" \
-            "$(paint "${C_DIM}" "${comment}")" \
-            "${spaces}" \
-            "${border}" "${bar}" "${C_RESET}"
-    else
-        printf '  %s%s%s %s%s %s%s%s\n' \
-            "${border}" "${bar}" "${C_RESET}" \
-            "$(paint "${C_BRAND}${C_BOLD}" "${command}")" \
-            "${spaces}" \
-            "${border}" "${bar}" "${C_RESET}"
-    fi
-}
-
 # A panel row with an emphasized middle segment: "${1}<bold ${2}>${3}". The
 # prefix and suffix render in the default color; the middle is brand-blue/bold so
 # the phrase that matters stands out. Width is computed
@@ -744,6 +695,19 @@ is_local_bin_in_path() {
     return 1
 }
 
+# Appends ${2} to the shell settings file ${1}, or warns that it can't.
+PATH_SAVED=true
+save_path_line() {
+    local rc_file="${1}"
+    local line="${2}"
+    if ! { mkdir -p "$(dirname "${rc_file}")" && echo "${line}" >> "${rc_file}"; } 2>/dev/null; then
+        PATH_SAVED=false
+        warn "Couldn't add ~/.local/bin to your PATH: ${rc_file} can't be written."
+        hint "You may need to add it to your PATH manually."
+        return 1
+    fi
+}
+
 add_to_path() {
     local bin_dir="${1}"
 
@@ -761,9 +725,8 @@ add_to_path() {
         zsh)  rc_files=("${HOME}/.zshrc" "${HOME}/.zprofile") ;;
         fish)
             local rc_file="${HOME}/.config/fish/config.fish"
-            mkdir -p "$(dirname "${rc_file}")"
             if ! grep -qF 'fish_add_path "$HOME/.local/bin"' "${rc_file}" 2>/dev/null; then
-                echo 'fish_add_path "$HOME/.local/bin"' >> "${rc_file}"
+                save_path_line "${rc_file}" 'fish_add_path "$HOME/.local/bin"' || return 0
                 ok "Added ~/.local/bin to your PATH in ${rc_file}"
             fi
             return 0
@@ -776,7 +739,7 @@ add_to_path() {
     local rc_file
     for rc_file in "${rc_files[@]}"; do
         if ! grep -qF "${export_line}" "${rc_file}" 2>/dev/null; then
-            echo "${export_line}" >> "${rc_file}"
+            save_path_line "${rc_file}" "${export_line}" || return 0
             updated_files+=("${rc_file}")
         fi
     done
@@ -901,7 +864,7 @@ main() {
 # Completion output: a quiet, plain success confirmation followed by a boxed
 # "Next steps" call-to-action. The box is intentionally on the NEXT STEPS (not the
 # success line), so the user's attention lands on what to do next. The runnable
-# command is highlighted; the inline hint is muted.
+# command is highlighted.
 print_completion() {
     local installed_version="${1}"
 
@@ -930,38 +893,24 @@ print_completion() {
         on_path=true
     fi
 
-    # Boxed "Next steps" call-to-action, framed in brand blue. A runnable command
-    # must stay intact (copy/paste-able): if it fits a panel row we keep the boxed
-    # layout, otherwise we print the full, un-truncated command on its own line
-    # below the box rather than ellipsizing it.
+    # Boxed "Next steps" call-to-action, framed in brand blue. The command has its
+    # line to itself: an interactive zsh passes a trailing "# note" on as arguments.
     local command="sesori-bridge"
     # The PATH change only reaches new terminal windows, so print the path that
     # works in this one.
     [ "${on_path}" = true ] || command="~/.local/bin/sesori-bridge"
-    local comment="# Start the bridge"
-    local gap="   "
-    local inner=$(( PANEL_WIDTH - 2 ))
-    local fits_in_box=true
-    if [ $(( ${#command} + ${#gap} + ${#comment} )) -gt "${inner}" ]; then
-        fits_in_box=false
-    fi
 
     panel_top "${C_BRAND}"
     panel_row "Next steps" "${C_BOLD}" "${C_BRAND}"
     panel_row "" "" "${C_BRAND}"
-    if [ "${fits_in_box}" = true ]; then
-        panel_command_row "${command}" "${comment}" "${C_BRAND}"
-    fi
-    if [ "${on_path}" != true ]; then
+    panel_row "Start the bridge" "" "${C_BRAND}"
+    panel_row "${command}" "${C_BRAND}${C_BOLD}" "${C_BRAND}"
+    if [ "${on_path}" != true ] && [ "${PATH_SAVED}" = true ]; then
         panel_row "" "" "${C_BRAND}"
         panel_emphasis_row "In new terminal windows, " "sesori-bridge" " is enough." "${C_BRAND}"
     fi
     panel_bottom "${C_BRAND}"
 
-    if [ "${fits_in_box}" != true ]; then
-        printf '\n'
-        printf '    %s\n' "$(paint "${C_BRAND}${C_BOLD}" "${command}")"
-    fi
     printf '\n'
 }
 

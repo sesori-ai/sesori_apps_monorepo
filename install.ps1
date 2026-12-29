@@ -273,21 +273,6 @@ function Write-PanelRow {
     Write-Line ('  ' + $Border + $bar + $Script:C_RESET + ' ' + $painted + $spaces + ' ' + $Border + $bar + $Script:C_RESET)
 }
 
-# A panel row highlighting a runnable command plus a muted inline comment. Width
-# is computed from the plain text so the colored escapes don't skew alignment.
-function Write-PanelCommandRow {
-    param([string]$Command, [string]$Comment, [string]$Border = $Script:C_BRAND)
-    $bar = if ($Script:UseUnicode) { [char]0x2502 } else { '|' }
-    $gap = '   '
-    $plain = "$Command$gap$Comment"
-    $inner = $Script:PanelWidth - 2
-    $pad = $inner - $plain.Length
-    if ($pad -lt 0) { $pad = 0 }
-    $spaces = ' ' * $pad
-    $painted = (Use-Paint ($Script:C_BRAND + $Script:C_BOLD) $Command) + $gap + (Use-Paint $Script:C_DIM $Comment)
-    Write-Line ('  ' + $Border + $bar + $Script:C_RESET + ' ' + $painted + $spaces + ' ' + $Border + $bar + $Script:C_RESET)
-}
-
 # A panel row with an emphasized middle segment: "<prefix><bold emphasis><suffix>".
 # The prefix/suffix render default-colored; the middle is brand-blue/bold so a
 # hard-requirement phrase (e.g. "new terminal") stands out.
@@ -663,30 +648,17 @@ try {
     Write-Line ((Use-Paint $Script:C_DIM 'Location') + ' ' + (Use-Paint $Script:C_DIM $InstallRoot))
     Write-Line ''
 
-    # A runnable command must stay intact (copy/paste-able): if it fits a panel
-    # row we keep the boxed layout, otherwise we print the full, un-truncated
-    # command on its own line below the box rather than ellipsizing it.
-    $nextCommand = 'sesori-bridge'
-    $nextComment = '# Start the bridge'
-    $gap = '   '
-    $inner = $Script:PanelWidth - 2
-    $fitsInBox = ($nextCommand.Length + $gap.Length + $nextComment.Length) -le $inner
-
+    # The command has its line to itself: cmd.exe passes a trailing "# note" on as arguments.
     Write-PanelTop $Script:C_BRAND
     Write-PanelRow 'Next steps' $Script:C_BOLD $Script:C_BRAND
     Write-PanelRow '' '' $Script:C_BRAND
+    Write-PanelRow 'Start the bridge' '' $Script:C_BRAND
     if (-not $onPath) {
         Write-PanelEmphasisRow 'In a ' 'new terminal' ' window, run:' $Script:C_BRAND
-        if ($fitsInBox) { Write-PanelRow '' '' $Script:C_BRAND }
+        Write-PanelRow '' '' $Script:C_BRAND
     }
-    if ($fitsInBox) {
-        Write-PanelCommandRow $nextCommand $nextComment $Script:C_BRAND
-    }
+    Write-PanelRow 'sesori-bridge' ($Script:C_BRAND + $Script:C_BOLD) $Script:C_BRAND
     Write-PanelBottom $Script:C_BRAND
-    if (-not $fitsInBox) {
-        Write-Line ''
-        Write-Line ('    ' + (Use-Paint ($Script:C_BRAND + $Script:C_BOLD) $nextCommand))
-    }
     Write-Line ''
 
 } finally {

@@ -152,13 +152,14 @@ function writeManagedManifest(installRoot, version) {
   fs.writeFileSync(managedManifestPath(installRoot), JSON.stringify({ version: version }) + os.EOL, "utf8");
 }
 
+// Whether `sesori-bridge` is linked. Windows needs no link, only the PATH entry.
 function createManagedSymlink(installRoot) {
   if (process.platform === "win32") {
-    return;
+    return true;
   }
   var home = process.env.HOME;
   if (!home) {
-    return;
+    return false;
   }
   var binaryPath = managedBinaryPath(installRoot);
   var symlinkDir = path.join(home, ".local", "bin");
@@ -171,9 +172,11 @@ function createManagedSymlink(installRoot) {
     } catch (_) {
     }
     fs.symlinkSync(binaryPath, symlinkPath);
+    return true;
   } catch (error) {
     ui.warn("Failed to create symlink at " + symlinkPath + ".");
     ui.hint("You may need to add " + path.dirname(binaryPath) + " to PATH manually.");
+    return false;
   }
 }
 

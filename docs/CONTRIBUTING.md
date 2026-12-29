@@ -30,10 +30,17 @@ dart pub get
 Common tasks:
 
 ```sh
-make pub-get   # resolve dependencies
-make codegen   # run build_runner (freezed, json_serializable, ...)
-make analyze   # static analysis
-make test      # run unit tests
+# resolve dependencies
+make pub-get
+
+# run build_runner (freezed, json_serializable, ...)
+make codegen
+
+# static analysis
+make analyze
+
+# run unit tests
+make test
 ```
 
 ## Client workspace
@@ -48,12 +55,23 @@ flutter pub get
 Common tasks:
 
 ```sh
-make pub-get              # resolve dependencies
-make codegen              # run build_runner
-make analyze              # static analysis
-make test                 # run tests
-make generate-assets      # regenerate icon-font Dart bindings
-make generate-tokens      # sync Figma design tokens into module_prego
+# resolve dependencies
+make pub-get
+
+# run build_runner
+make codegen
+
+# static analysis
+make analyze
+
+# run tests
+make test
+
+# regenerate icon-font Dart bindings
+make generate-assets
+
+# sync Figma design tokens into module_prego
+make generate-tokens
 ```
 
 ## Shared packages
@@ -65,8 +83,11 @@ make generate-tokens      # sync Figma design tokens into module_prego
 The root `Makefile` manages cross-workspace versioning:
 
 ```sh
-make bump-version TYPE=patch   # bump bridge + mobile versions in lockstep
-make bump-version-check        # preview the bump without writing changes
+# bump bridge + mobile versions in lockstep
+make bump-version TYPE=patch
+
+# preview the bump without writing changes
+make bump-version-check
 ```
 
 ## Code style and architecture

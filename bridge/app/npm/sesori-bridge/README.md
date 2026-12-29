@@ -19,8 +19,11 @@ npx @sesori/bridge
 This installs the managed runtime and prints the next step. The bootstrap only installs — it never starts the bridge, and it forwards no arguments to it. The new PATH entry (macOS/Linux: `~/.local/bin`; Windows: `%LOCALAPPDATA%\sesori\bin`) reaches new terminal windows only. On macOS and Linux, `~/.local/bin/sesori-bridge` works right away in the same window; on Windows, open a new terminal. In new terminal windows, `sesori-bridge` is enough:
 
 ```bash
-sesori-bridge            # start the bridge
-sesori-bridge --version  # check the installed version
+# Start the bridge
+sesori-bridge
+
+# Check the installed version
+sesori-bridge --version
 ```
 
 On Windows, the bootstrap persists the User PATH via a child PowerShell process that cannot refresh the current terminal — a new terminal is required before `sesori-bridge` is available. Alternatively, run the binary directly: `& "$env:LOCALAPPDATA\sesori\bin\sesori-bridge.exe" --version`.
@@ -28,10 +31,12 @@ On Windows, the bootstrap persists the User PATH via a child PowerShell process 
 ### Options
 
 ```bash
-npx @sesori/bridge --force   # -f: reinstall the bundled version, overwriting
-                             #     whatever is installed (even a newer or
-                             #     incomplete/corrupt runtime)
-npx @sesori/bridge --help    # -h: show usage
+# -f: reinstall the bundled version, overwriting whatever is installed
+# (even a newer or incomplete/corrupt runtime)
+npx @sesori/bridge --force
+
+# -h: show usage
+npx @sesori/bridge --help
 ```
 
 By default the bootstrap leaves an already-current or newer healthy runtime in place, and refuses to overwrite a newer-but-incomplete runtime with an older payload. Use `--force` to override all of that and (re)install the bundled version unconditionally — useful for repairing a wedged install.

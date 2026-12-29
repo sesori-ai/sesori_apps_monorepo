@@ -383,7 +383,7 @@ void _expectInstallSummary({
   expect(result.stdout, contains('Sesori Bridge v'));
   expect(result.stdout, contains('installed'));
   expect(result.stdout, contains('Next steps'));
-  expect(result.stdout, contains('# Start the bridge'));
+  expect(result.stdout, contains('Start the bridge'));
   expect(result.stdout, contains('sesori-bridge'));
 }
 
@@ -727,7 +727,7 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
 
       expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
       expect(result.stdout, contains('Next steps'));
-      expect(result.stdout, matches(RegExp(r'~/\.local/bin/sesori-bridge +# Start the bridge')));
+      expect(result.stdout, matches(RegExp(r'Start the bridge +\S\n +\S ~/\.local/bin/sesori-bridge +\S\n')));
       expect(result.stdout, contains('In new terminal windows, sesori-bridge is enough.'));
     });
 
@@ -784,7 +784,7 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       expect(result.stdout, contains('Sesori Bridge v'));
       expect(result.stdout, contains('installed'));
       expect(result.stdout, contains('Next steps'));
-      expect(result.stdout, contains('# Start the bridge'));
+      expect(result.stdout, matches(RegExp(r'Start the bridge +\S\n +\S sesori-bridge +\S\n')));
       expect(result.stdout, isNot(contains('new terminal')));
     });
 
@@ -1201,6 +1201,8 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
       expect(result.stderr, contains('Failed to persist the managed command path'));
       expect(result.stderr, contains('The managed runtime is installed, but you may need to add it to PATH manually.'));
+      expect(result.stdout, contains('~/.local/bin/sesori-bridge'));
+      expect(result.stdout, isNot(contains('In new terminal windows')));
       final directRun = await _runManagedBinary(
         homePath: homeDir.path,
         args: ['status'],
@@ -1209,6 +1211,30 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       expect(directRun.exitCode, equals(0), reason: '${directRun.stdout}\n${directRun.stderr}');
       final recorded = await _readRecordedInvocation(recordPath: recordPath);
       expect(recorded['marker'], equals('payload-runtime'));
+    });
+
+    test('does not report a link it could not make', () async {
+      final wrapperRoot = await _createWrapperFixture();
+      final homeDir = await Directory.systemTemp.createTemp('npm-wrapper-home-');
+      addTearDown(() => homeDir.delete(recursive: true));
+      await _createPlatformPayload(
+        wrapperRoot: wrapperRoot,
+        version: '1.2.3',
+        binaryMarker: 'payload-runtime',
+        libMarker: 'payload-lib',
+      );
+      // A folder in the link's place.
+      await Directory(p.join(homeDir.path, '.local', 'bin', 'sesori-bridge')).create(recursive: true);
+
+      final result = await _runWrapperProcess(
+        packageRoot: wrapperRoot,
+        homePath: homeDir.path,
+        environment: {'SHELL': '/bin/bash'},
+      );
+
+      expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+      expect(result.stderr, contains('Failed to create symlink'));
+      expect(result.stdout, isNot(contains('Linked')));
     });
 
     test('managed runtime stays runnable after the npm package is removed', () async {
@@ -1466,7 +1492,7 @@ process.stdout.write(JSON.stringify({ out: chunks.join("") }));
       expect(out, contains('\u2713'));
       expect(out, contains('\u250c'));
       expect(out, contains('Installing the Sesori Bridge'));
-      expect(out, contains('# Start the bridge'));
+      expect(out, contains('Start the bridge'));
     });
 
     test('suppresses ANSI escapes under NO_COLOR', () async {
