@@ -1,4 +1,10 @@
 #!/bin/bash
+# Plain POSIX, and before anything other shells stop at: they run this first.
+# macOS's sh is a bash that can't read the rest, so its name alone doesn't do.
+if [ -z "${BASH_VERSION:-}" ] || ! (eval ': <(:)') 2>/dev/null; then
+    echo 'Please run this with bash: curl -fsSL https://sesori.com/install.sh | bash' >&2
+    exit 1
+fi
 set -euo pipefail
 
 # Sesori Bridge CLI installer

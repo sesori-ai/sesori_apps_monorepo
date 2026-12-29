@@ -79,8 +79,12 @@ client's update steps shown wherever a feature needs a newer bridge.
 - When the terminal that ran `install.sh`, or `npx @sesori/bridge` on macOS and Linux, doesn't know `sesori-bridge`
   yet, the final box prints `~/.local/bin/sesori-bridge`, which works in that window, and says that `sesori-bridge` is
   enough in new ones. On Windows, `npx @sesori/bridge` asks for a new terminal window.
-  When the PATH couldn't be saved, both say so and the box makes no promise about new terminals; on Windows the npm
-  box then prints the full path. The npm bootstrap reports the link only when it made it.
+  When the PATH couldn't be saved, every installer says so and the box makes no promise about new terminals; on Windows
+  it then prints the full path. The npm bootstrap reports the link only when it made it.
+- `install.sh` run with a shell that can't read it (dash, zsh, macOS's `sh`) stops before anything is downloaded or
+  changed, and names the command to run with bash.
+- `install.ps1` pasted into a PowerShell window leaves it open after an error, so the error can be read; run with
+  `-File` or `-Command` it ends with exit code 1.
 - A command we print has its line to itself, with any note on the line above: an interactive zsh passes
   a trailing `# note` on as arguments, and the bridge then stops with a usage error.
 - An interactive standalone `run` on a sufficiently wide terminal identifies the bridge
@@ -385,6 +389,8 @@ macOS signing are material failures.
 - `client/app/fastlane/build_changelog.rb`, `client/app/fastlane/test_build_changelog.rb`,
   `client/app/{ios,android}/fastlane/Fastfile`
 - `bridge/RELEASING.md`, `bridge/INSTALL.md`, `install.sh`, `install.ps1`, `bridge/app/npm/`
+- `.github/workflows/windows-installer-ci.yml`, `.github/scripts/check_windows_installers.ps1`: both Windows installers
+  on Windows, in Windows PowerShell 5.1 and PowerShell 7
 - `bridge/app/lib/src/foundation/bridge_startup_banner_formatter.dart`
 - `bridge/app/lib/src/updater/` policy, track, lock, repositories, services;
   `bridge/app/bin/bridge.dart` (`update`, `config track`),

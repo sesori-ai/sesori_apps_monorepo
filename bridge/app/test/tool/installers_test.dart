@@ -63,6 +63,27 @@ Future<String> _createExecutable({
 
 void main() {
   group('install.sh', () {
+    for (final shell in ['/bin/sh', '/bin/dash', '/bin/zsh']) {
+      test('$shell asks for bash before it does anything', () async {
+        final libraryPath = await _createInstallShLibrary();
+        await File(libraryPath).writeAsString('echo installing\n', mode: FileMode.append);
+
+        for (final command in ['$shell "$libraryPath"', 'cat "$libraryPath" | $shell']) {
+          final result = await _runBashSnippet(
+            script: command,
+            environment: {'PATH': '/usr/bin:/bin', 'HOME': p.dirname(libraryPath)},
+          );
+          expect(result.exitCode, isNot(0), reason: command);
+          expect(result.stdout, isEmpty, reason: command);
+          expect(
+            result.stderr,
+            'Please run this with bash: curl -fsSL https://sesori.com/install.sh | bash\n',
+            reason: command,
+          );
+        }
+      }, skip: File(shell).existsSync() ? false : '$shell is not installed');
+    }
+
     test('detects macOS and arm64 using uname output', () async {
       final libraryPath = await _createInstallShLibrary();
       final tempDir = await Directory.systemTemp.createTemp('install-sh-detect-');
@@ -877,6 +898,14 @@ Write-Output \$ReleasesApiUrl
       script = await File(_installPs1Path()).readAsString();
     });
 
+    test('is plain ASCII, which Windows PowerShell 5.1 needs to run it as a file', () {
+      expect(script, matches(RegExp(r'^[\x00-\x7f]*$')));
+    });
+
+    test('never exits, which would close the window it was pasted into', () {
+      expect(script, isNot(matches(RegExp(r'^\s*exit\b', multiLine: true))));
+    });
+
     test('supports x64 and arm64 architecture detection paths', () {
       expect(script, contains('function Resolve-OsArchitecture'));
       expect(script, contains(r'$env:PROCESSOR_ARCHITEW6432'));
@@ -946,7 +975,7 @@ Write-Output \$ReleasesApiUrl
       expect(script, contains("Write-PanelEmphasisRow 'In a ' 'new terminal' ' window, run:'"));
       // The command has its line to itself, below its note.
       expect(script, contains("Write-PanelRow 'Start the bridge'"));
-      expect(script, contains("Write-PanelRow 'sesori-bridge'"));
+      expect(script, contains(r'Write-PanelRow $command'));
       expect(script, isNot(contains('# Start the bridge')));
     });
 

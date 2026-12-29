@@ -460,11 +460,9 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
 
       expect(source, contains('function powershellQuote(value)'));
       // The bootstrap forwards no arguments, so the managed fallback command is
-      // just the quoted binary path invoked via PowerShell's call operator.
-      expect(
-        source,
-        contains('managedCommand = "& " + powershellQuote(binaryPath)'),
-      );
+      // just the binary path, quoted and invoked via PowerShell's call operator
+      // when it has to be. windows-installer-ci.yml runs it.
+      expect(source, contains('"& " + powershellQuote(binaryPath)'));
     });
 
     test('falls back to the tagged GitHub release asset when the platform package is missing', () async {

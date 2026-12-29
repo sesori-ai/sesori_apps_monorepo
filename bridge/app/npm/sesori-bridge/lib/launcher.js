@@ -104,6 +104,8 @@ function ensureUnixPathEntry(homeDir, shellPath) {
 
 function ensureWindowsPathEntry(binDir) {
   var command = [
+    // Without it PowerShell goes on after a refused write and reports UPDATED.
+    "$ErrorActionPreference = 'Stop'",
     "$binDir = [System.IO.Path]::GetFullPath('" + binDir.replace(/'/g, "''") + "')",
     "$userPath = [Environment]::GetEnvironmentVariable('PATH', 'User')",
     "$entries = @()",
