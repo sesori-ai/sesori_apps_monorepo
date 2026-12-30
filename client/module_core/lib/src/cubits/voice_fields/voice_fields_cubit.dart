@@ -3,7 +3,6 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
-import "../../foundation/account_ended.dart";
 import "../../foundation/models/voice/voice_field_id.dart";
 import "../../foundation/models/voice/voice_input_state.dart";
 import "../../services/voice_dictation.dart";
@@ -59,19 +58,13 @@ class VoiceFieldsCubit({
 
   /// Has what was said so far for [field] written out.
   void finish({required VoiceFieldId field}) {
-    if (_dictations[field] case final dictation?) _finish(dictation: dictation);
-  }
-
-  void finishAll() {
-    for (final dictation in _dictations.values.toList()) {
-      _finish(dictation: dictation);
+    if (_dictations[field] case final dictation?) {
+      // Still starting, it has no words to keep.
+      unawaited(
+        dictation.state is VoiceInputStarting ? dictation.cancel() : dictation.stopAndTranscribe(limitReached: false),
+      );
     }
   }
-
-  static void _finish({required VoiceDictation dictation}) => unawaited(
-    // Still starting, it has no words to keep.
-    dictation.state is VoiceInputStarting ? dictation.cancel() : dictation.stopAndTranscribe(limitReached: false),
-  );
 
   VoiceDictation _begin({required VoiceFieldId field}) {
     final dictation = _idle ?? _createDictation();

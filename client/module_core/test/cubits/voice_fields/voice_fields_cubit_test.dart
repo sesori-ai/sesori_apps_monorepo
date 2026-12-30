@@ -30,7 +30,7 @@ void main() {
     expect(cubit.state.of(field: _refine), isA<VoiceInputRecording>());
     expect(cubit.state.of(field: _reject), isA<VoiceInputIdle>());
 
-    cubit.finishAll();
+    cubit.finish(field: _refine);
     await pumpEventQueue();
     expect(
       cubit.state.of(field: _refine),

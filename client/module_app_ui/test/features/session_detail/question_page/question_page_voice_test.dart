@@ -67,6 +67,7 @@ void main() {
   late StreamController<PendingPageState> states;
   late FakeAuthSession authSession;
   late MockVoiceTranscriptionService service;
+  late StreamController<VoiceLiveEvent> liveEvents;
 
   /// What the next recordings answer with.
   late Future<String> Function() transcribe;
@@ -85,7 +86,9 @@ void main() {
 
   setUp(() {
     service = MockVoiceTranscriptionService();
-    final session = stubVoiceTranscriptionService(service: service);
+    liveEvents = StreamController<VoiceLiveEvent>.broadcast(sync: true);
+    addTearDown(liveEvents.close);
+    final session = stubVoiceTranscriptionService(service: service, liveEventStream: liveEvents.stream);
     when(() => service.stopAndTranscribe(session: session))
         .thenAnswer((_) => afterRecordingResultOf(transcript: transcribe()));
     transcribe = () async => "and honey";
@@ -341,6 +344,33 @@ void main() {
     );
   });
 
+  testWidgets("words for a question that left the page before it closed go to Anything else? too", (tester) async {
+    final transcript = Completer<String>();
+    transcribe = () => transcript.future;
+    await pumpPage(tester, draft: typed);
+    await (await hold(tester, sign)).up();
+    final left = PageDraft.empty.withNote(note: "Thanks");
+    states.add(
+      _editing(
+        page: _page(questions: [_menu]),
+        draft: left,
+      ),
+    );
+    when(() => cubit.unsentDraft).thenReturn(left);
+    await settle(tester);
+    rebuild(() => showsPage = false);
+    await settle(tester);
+    transcript.complete("and honey");
+    await settle(tester);
+    verify(() => cubit.setNote(note: "Thanks and honey")).called(1);
+    verifyNever(
+      () => cubit.setText(
+        questionId: any(named: "questionId"),
+        text: any(named: "text"),
+      ),
+    );
+  });
+
   testWidgets("words for a page answered elsewhere meanwhile are offered to copy", (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -446,32 +476,22 @@ void main() {
     );
   });
 
-  testWidgets("another window over the desktop app leaves the recording on", (tester) async {
-    await pumpPage(tester, draft: typed, mode: PregoInteractionMode.pointer);
-    await tester.tap(microphone(sign));
-    await tester.pump(const Duration(milliseconds: 300));
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(within(sign, waveform), findsOneWidget);
-    await tester.tap(microphone(sign));
+  testWidgets("a touch the system takes away keeps the words", (tester) async {
+    await pumpPage(tester, draft: typed);
+    final gesture = await hold(tester, sign);
+    await gesture.cancel();
     await settle(tester);
+    expect(textOf(tester, sign), "Bread and honey");
   });
 
   testWidgets("the app leaving the screen finishes the recording into its field", (tester) async {
     await pumpPage(tester, draft: typed);
     final gesture = await hold(tester, sign);
-    await gesture.cancel();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // What the voice service tells a recording then; the finger is still down.
+    liveEvents.add(const VoiceTakenOver());
     await settle(tester);
     expect(textOf(tester, sign), "Bread and honey");
+    await gesture.up();
   });
 
   testWidgets("without a network the recording waits with Retry and Discard, fitting a narrow phone", (tester) async {
