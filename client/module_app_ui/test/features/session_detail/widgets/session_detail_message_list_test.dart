@@ -88,7 +88,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   bool _hasOlderMessages = true;
   bool _isRefreshing = false;
   late List<SessionPromptIndexEntry>? _promptIndex = widget.initialPromptIndex;
-  int? lastCancelledQueuedMessageIndex;
+  String? lastCancelledQueuedPromptId;
 
   late PromptTurnShapes _promptTurnShapes = widget.promptTurnShapes;
   InterruptedTurnView _interruptedTurn = const InterruptedTurnView.absent();
@@ -238,9 +238,9 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
     setState(() => _isRefreshing = refreshing);
   }
 
-  void cancelQueuedMessage(int index) {
-    lastCancelledQueuedMessageIndex = index;
-    setState(() => _queuedMessages = [..._queuedMessages]..removeAt(index));
+  void cancelQueuedMessage({required String promptId}) {
+    lastCancelledQueuedPromptId = promptId;
+    setState(() => _queuedMessages = [..._queuedMessages.where((message) => message.promptId != promptId)]);
   }
 
   void enqueueSubmission(QueuedSessionSubmission submission) {
@@ -365,20 +365,21 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           harnessName: "OpenCode",
           launchHandoff: _launchHandoff,
           launchStartedAt: widget.launchStartedAt ?? widget.launchHandoff?.startedAt,
-          onRetryFailedSend: () {
-            if (_localSend case LocalSendFailed(:final submission)) {
+          onRetryFailedSend: ({required promptId}) {
+            if (_localSend case LocalSendFailed(:final submission) when submission.promptId == promptId) {
               setState(() {
                 retriedFailedSends++;
                 _localSend = LocalSendPhase.sending(submission: submission);
               });
             }
           },
-          onRemoveFailedSend: () => setState(() => _localSend = const LocalSendPhase.idle()),
+          onRemoveFailedSend: ({required promptId}) => setState(() => _localSend = const LocalSendPhase.idle()),
           launchFollowUps: _launchFollowUps,
           onRetryLaunchFollowUp: ({required promptId}) => retriedLaunchFollowUpIds.add(promptId),
           onRemoveLaunchFollowUp: ({required promptId}) => removedLaunchFollowUpIds.add(promptId),
           awaitingBridgeSubmissions: _awaitingBridgeSubmissions,
           queuedMessages: _queuedMessages,
+          lockedPromptIds: const {},
           isLoadingOlderMessages: _isLoadingOlderMessages,
           isRefreshing: _isRefreshing,
           currentPromptId: currentPromptId,
@@ -3374,12 +3375,106 @@ void main() {
 
     harnessKey.harness.beginSending();
     await tester.pump();
-    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false));
+    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false, accepted: false));
     await tester.pumpAndSettle();
     expect(lost, findsOneWidget);
     expect(find.widgetWithText(TextButton, "Retry"), findsNothing);
     expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets("only a message that may have reached the harness says it may not have been sent", (tester) async {
+    for (final (:accepted, :canRetry) in [
+      (accepted: true, canRetry: true),
+      (accepted: true, canRetry: false),
+      (accepted: false, canRetry: true),
+      (accepted: false, canRetry: false),
+    ]) {
+      final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          key: harnessKey,
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: [_textSubmission(promptId: "prm_lost", text: "first")],
+        ),
+      );
+      await tester.pumpAndSettle();
+      harnessKey.harness.beginSending();
+      await tester.pump();
+      harnessKey.harness.failSendingWith(
+        failure: PromptSendFailure.notFound(canRetry: canRetry, accepted: accepted),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("May not have been sent"), accepted ? findsOneWidget : findsNothing);
+      expect(find.text("Couldn’t send"), accepted ? findsNothing : findsOneWidget);
+      expect(find.widgetWithText(TextButton, "Retry"), canRetry ? findsOneWidget : findsNothing);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // The bridge's own rows say what it knows, whatever this app's rows say.
+    for (final (state, label, other) in [
+      (QueuedPromptDispatchState.notSent, "Couldn’t send", "May not have been sent"),
+      (QueuedPromptDispatchState.maybeSent, "May not have been sent", "Couldn’t send"),
+    ]) {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: const [],
+          initialBridgeQueuedPrompts: [
+            QueuedSessionPrompt(
+              id: "prm_lost",
+              text: "first",
+              command: null,
+              commandSource: null,
+              attachmentCount: 0,
+              createdAt: 100,
+              dispatchState: state,
+              handoff: null,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(other), findsNothing);
+      expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets("a send without an answer says it may not have been sent, also a launch follow-up", (tester) async {
+    for (final mayHaveArrived in [true, false]) {
+      for (final followUp in [true, false]) {
+        final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+        final submission = _textSubmission(promptId: "prm_silent", text: "first");
+        final failure = PromptSendFailure.uncertain(mayHaveArrived: mayHaveArrived);
+        await tester.pumpWidget(
+          _SessionDetailMessageListHarness(
+            key: harnessKey,
+            initialMessages: const [],
+            initialStreamingText: const {},
+            initialQueuedMessages: [if (!followUp) submission],
+            launchFollowUps: [if (followUp) LaunchFollowUp.failed(submission: submission, failure: failure)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (!followUp) {
+          harnessKey.harness.beginSending();
+          await tester.pump();
+          harnessKey.harness.failSendingWith(failure: failure);
+          await tester.pumpAndSettle();
+        }
+
+        expect(find.text("May not have been sent"), mayHaveArrived ? findsOneWidget : findsNothing);
+        expect(find.text("Couldn’t send"), mayHaveArrived ? findsNothing : findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
   });
 
   testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
@@ -3990,7 +4085,7 @@ void main() {
     state.setLaunchFollowUps([
       LaunchFollowUp.failed(
         submission: _textSubmission(promptId: "prm_refused", text: "refused"),
-        failure: const PromptSendFailure.uncertain(),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
       ),
     ]);
     await tester.pumpAndSettle();
@@ -4039,7 +4134,12 @@ void main() {
         key: harnessKey,
         initialMessages: [_message(messageId: "user-1", role: "user", text: "first message")],
         initialStreamingText: const {},
-        launchFollowUps: [LaunchFollowUp.failed(submission: submission, failure: const PromptSendFailure.uncertain())],
+        launchFollowUps: [
+          LaunchFollowUp.failed(
+            submission: submission,
+            failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
+          ),
+        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -5732,7 +5832,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, "Cancel"));
     await _pumpListUpdate(tester);
 
-    expect(harnessKey.harness.lastCancelledQueuedMessageIndex, 0);
+    expect(harnessKey.harness.lastCancelledQueuedPromptId, "prompt-1");
     expect(find.text("Queued while reading history"), findsNothing);
     expect(find.widgetWithText(TextButton, "Cancel"), findsNothing);
     expect(find.byKey(_jumpToLatestKey), findsOneWidget);

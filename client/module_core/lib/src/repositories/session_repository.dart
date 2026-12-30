@@ -5,6 +5,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/session_api.dart";
+import "../capabilities/relay/relay_client.dart";
 import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/prompt_send_failure.dart";
@@ -512,11 +513,19 @@ class SessionRepository({
       response: _sendPromptErrorResponse(error: error),
     ),
     NotAuthenticatedError() => const PromptSendFailure.rejected(reason: null),
+    DartHttpClientError(
+      innerError: TimeoutException() || RelayResponseLostException(),
+    ) =>
+      const PromptSendFailure.uncertain(mayHaveArrived: true),
+    // The bridge answers 503 when it never handed the prompt over, almost
+    // always, and any other server error when it doesn't know the outcome.
+    NonSuccessCodeError(errorCode: 503) => const PromptSendFailure.uncertain(mayHaveArrived: false),
+    NonSuccessCodeError(errorCode: >= 500 && < 600) => const PromptSendFailure.uncertain(mayHaveArrived: true),
     NonSuccessCodeError() ||
     DartHttpClientError() ||
     GenericError() ||
     EmptyResponseError() ||
-    JsonParsingError() => const PromptSendFailure.uncertain(),
+    JsonParsingError() => const PromptSendFailure.uncertain(mayHaveArrived: false),
   };
 
   static PromptSendFailure _rejectedSend({required SendPromptErrorResponse? response}) => switch (response?.code) {

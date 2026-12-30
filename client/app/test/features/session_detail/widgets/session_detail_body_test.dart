@@ -1444,7 +1444,7 @@ void main() {
     await tester.tap(cancels.first);
     verify(() => cubit.removeLaunchFollowUp(promptId: "prm_launch")).called(1);
     await tester.tap(cancels.last);
-    verify(() => cubit.cancelQueuedMessage(0)).called(1);
+    verify(() => cubit.cancelQueuedMessage(promptId: "prm_early")).called(1);
   });
 
   testWidgets("a busy session with no messages shows the Working row instead of the empty label", (tester) async {
@@ -2528,12 +2528,58 @@ void main() {
     expect(find.text("Check setup"), findsOneWidget);
     expect(recheckAction.center.dy, settingsAction.center.dy);
     await tester.tap(find.widgetWithText(TextButton, "Cancel"));
-    verify(() => cubit.cancelQueuedMessage(0)).called(1);
+    verify(() => cubit.cancelQueuedMessage(promptId: "local")).called(1);
     await tester.tap(find.byKey(const Key("session_harness_recheck")));
     verify(cubit.checkHarnessSetup).called(1);
     await tester.tap(find.byKey(const Key("session_harness_settings")));
     expect(settingsOpened, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("a message a blocked harness had taken offers no action until a load can tell", (tester) async {
+    const taken = QueuedSessionSubmission.text(
+      missingAttachmentCount: 0,
+      promptId: "taken",
+      text: "Taken prompt",
+      inputMode: ComposerInputMode.typed,
+      attachments: [],
+      agent: null,
+      agentModel: null,
+      fastMode: false,
+    );
+    final waiting = _loadedState(
+      pendingQuestions: const [],
+      pendingPermissions: const [],
+    ).copyWith(queuedMessages: const [taken], takenBackPromptIds: const {"taken"});
+    final held = waiting.copyWith(
+      queuedMessages: const [],
+      takenBackPromptIds: const {},
+      localSend: const LocalSendPhase.failed(
+        submission: taken,
+        failure: PromptSendFailure.notFound(canRetry: true, accepted: true),
+      ),
+    );
+    Future<void> show(SessionDetailState state) async {
+      when(() => cubit.state).thenReturn(state);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_buildApp(cubit: cubit));
+      await tester.pumpAndSettle();
+      expect(find.text("Taken prompt"), findsOneWidget);
+    }
+
+    for (final state in [waiting, held]) {
+      await show(state.copyWith(interaction: authRequired));
+      for (final label in ["Cancel", "Retry", "Remove"]) {
+        expect(find.text(label), findsNothing);
+      }
+    }
+    // Usable again, but nothing said yet what became of it: a Cancel would only
+    // drop this app's copy.
+    await show(waiting);
+    expect(find.text("Cancel"), findsNothing);
+    await show(held);
+    expect(find.text("Retry"), findsOneWidget);
+    expect(find.text("Remove"), findsOneWidget);
   });
 
   testWidgets("a harness that is installing says so and still opens settings", (tester) async {
@@ -2750,7 +2796,20 @@ void main() {
     await tester.tap(cancels.first);
     verify(() => cubit.removeLaunchFollowUp(promptId: "prm_launch")).called(1);
     await tester.tap(cancels.last);
-    verify(() => cubit.cancelQueuedMessage(0)).called(1);
+    verify(() => cubit.cancelQueuedMessage(promptId: "prm_early")).called(1);
+
+    // The harness had already taken this one.
+    states.add(
+      SessionDetailState.harnessUnavailable(
+        session: testSession(),
+        interaction: authRequired,
+        queuedMessages: queuedMessages,
+        takenBackPromptIds: const {"prm_early"},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(last, findsOneWidget);
+    expect(find.text("Cancel"), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -6963,7 +7022,7 @@ void main() {
     expect(tester.getSize(find.widgetWithText(TextButton, "Cancel")).height, 44);
 
     await tester.tap(find.text("Cancel"));
-    verify(() => cubit.cancelQueuedMessage(0)).called(1);
+    verify(() => cubit.cancelQueuedMessage(promptId: "prompt-1")).called(1);
   });
 
   testWidgets("the same inline queued bubble becomes sending in place", (tester) async {
@@ -7788,7 +7847,7 @@ void main() {
     testWidgets("a lost response offers Retry without Remove", (tester) async {
       await pumpFailed(
         tester,
-        failure: const PromptSendFailure.uncertain(),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
         interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
       );
 
@@ -7812,7 +7871,7 @@ void main() {
       expect(find.text("Couldn’t send"), findsOneWidget);
       expect(find.text("Retry"), findsNothing);
       await tester.tap(find.text("Remove"));
-      verify(() => cubit.removeFailedSend()).called(1);
+      verify(() => cubit.removeFailedSend(promptId: "prompt-1")).called(1);
     });
   });
 

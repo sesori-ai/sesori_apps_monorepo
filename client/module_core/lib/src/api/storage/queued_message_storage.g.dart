@@ -50,6 +50,7 @@ _StoredQueuedMessage _$StoredQueuedMessageFromJson(Map json) =>
       attachmentCount: (json['attachmentCount'] as num).toInt(),
       queuedAt: (json['queuedAt'] as num).toInt(),
       firstSentAt: (json['firstSentAt'] as num?)?.toInt(),
+      accepted: json['accepted'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$StoredQueuedMessageToJson(
@@ -66,6 +67,7 @@ Map<String, dynamic> _$StoredQueuedMessageToJson(
   'attachmentCount': instance.attachmentCount,
   'queuedAt': instance.queuedAt,
   'firstSentAt': ?instance.firstSentAt,
+  'accepted': instance.accepted,
 };
 
 const _$CommandSourceEnumMap = {

@@ -58,6 +58,9 @@ class const SessionDetailMessageList({
   required final LocalSendPhase localSend,
   required final List<QueuedSessionSubmission> queuedMessages,
 
+  /// Those of [queuedMessages] that can't be cancelled for now.
+  required final Set<String> lockedPromptIds,
+
   /// The harness name a slow send names, or null until it is known.
   required final String? harnessName,
 
@@ -70,8 +73,8 @@ class const SessionDetailMessageList({
   required final DateTime? launchStartedAt,
 
   /// Null on a read-only surface, which shows the failure without actions.
-  required final VoidCallback? onRetryFailedSend,
-  required final VoidCallback? onRemoveFailedSend,
+  required final void Function({required String promptId})? onRetryFailedSend,
+  required final void Function({required String promptId})? onRemoveFailedSend,
 
   /// Messages sent before the session existed that its launch has not
   /// delivered yet, shown after the ones already accepted.
@@ -135,7 +138,7 @@ class const SessionDetailMessageList({
   /// Loads every message from an unloaded prompt down to the loaded ones, for
   /// a tap on its pin.
   required final Future<LoadThroughOutcome> Function({required String messageId, required int seq}) onLoadThrough,
-  required final ValueChanged<int>? onCancelQueuedMessage,
+  required final void Function({required String promptId})? onCancelQueuedMessage,
   required final bool isLoadingOlderMessages,
 
   /// Whether a refresh is replacing the transcript. One ending asks again for
@@ -1863,6 +1866,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     if (transientSubmission != null) {
       final submission = transientSubmission.submission;
       final onCancelQueuedMessage = widget.onCancelQueuedMessage;
+      // Each action names its message: another may take its place before a tap
+      // on this row lands.
+      final onRetryFailedSend = widget.onRetryFailedSend;
+      final onRemoveFailedSend = widget.onRemoveFailedSend;
       return _revealable(
         createdAtMs: null,
         child: _animatedPromptRow(
@@ -1882,7 +1889,12 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 reservesLine: false,
               ),
               _TransientStage.failed => QueuedMessageBubblePresentation.failed(
-                mayHaveBeenSent: false,
+                // Not merged with the bridge's own notSent rows, which it
+                // knows never reached the harness.
+                mayHaveBeenSent: switch (widget.localSend) {
+                  LocalSendFailed(:final failure) => failure.mayHaveBeenSent,
+                  LocalSendIdle() || LocalSendSending() => false,
+                },
                 reason: switch (widget.localSend) {
                   LocalSendFailed(failure: RejectedPromptSend(:final reason)) => reason,
                   LocalSendFailed(failure: PickUnavailablePromptSend(:final pick, :final name)) => switch (pick) {
@@ -1903,9 +1915,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   // The composer can't pick another command for it.
                   LocalSendFailed(failure: PickUnavailablePromptSend(pick: PromptPick.command)) => null,
                   LocalSendFailed(failure: NotFoundPromptSend(canRetry: false)) => null,
-                  LocalSendIdle() || LocalSendSending() || LocalSendFailed() => widget.onRetryFailedSend,
+                  LocalSendIdle() || LocalSendSending() || LocalSendFailed() =>
+                    onRetryFailedSend == null ? null : () => onRetryFailedSend(promptId: submission.promptId),
                 },
-                onRemove: widget.onRemoveFailedSend,
+                onRemove: onRemoveFailedSend == null ? null : () => onRemoveFailedSend(promptId: submission.promptId),
               ),
               // Accepted but not yet listed, so nothing says it is queued.
               _TransientStage.awaitingBridge => QueuedMessageBubblePresentation.sending(
@@ -1914,10 +1927,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 reservesLine: false,
               ),
               _TransientStage.pending =>
-                onCancelQueuedMessage == null
+                onCancelQueuedMessage == null || widget.lockedPromptIds.contains(submission.promptId)
                     ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                     : QueuedMessageBubblePresentation.pending(
-                        onCancel: () => _cancelQueuedSubmission(submission: submission),
+                        onCancel: () => onCancelQueuedMessage(promptId: submission.promptId),
                         sentAt: _promptSentAt[entryId],
                       ),
             },
@@ -2243,14 +2256,6 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       ),
     ),
   );
-
-  void _cancelQueuedSubmission({required QueuedSessionSubmission submission}) {
-    final onCancelQueuedMessage = widget.onCancelQueuedMessage;
-    if (onCancelQueuedMessage == null) return;
-    final index = widget.queuedMessages.indexWhere((candidate) => identical(candidate, submission));
-    if (index < 0) return;
-    onCancelQueuedMessage(index);
-  }
 
   /// Eases a prompt row's height as it moves between its sending, queued,
   /// and sent renderings, whose status rows differ in height — without this

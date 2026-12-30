@@ -268,7 +268,11 @@ void main() {
 
       expect(repository.retryFollowUp(promptId: "prm_a"), "launch-1");
       expect(begin(), "prm_a", reason: "a retry resends under the same promptId");
-      repository.followUpFailed(launchId: "launch-1", promptId: "prm_a", failure: const PromptSendFailure.uncertain());
+      repository.followUpFailed(
+        launchId: "launch-1",
+        promptId: "prm_a",
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
+      );
 
       expect(repository.cancelFollowUp(promptId: "prm_a"), "launch-1");
       expect(begin(), "prm_b");
@@ -294,7 +298,11 @@ void main() {
       expect(current(), isA<SendingLaunchFollowUp>());
       expect(since(), sent, reason: "beginning to send is not when the user sent it");
 
-      repository.followUpFailed(launchId: "launch-1", promptId: "prm_a", failure: const PromptSendFailure.uncertain());
+      repository.followUpFailed(
+        launchId: "launch-1",
+        promptId: "prm_a",
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
+      );
       repository.retryFollowUp(promptId: "prm_a");
       expect(since().isAfter(sent), isTrue);
     });

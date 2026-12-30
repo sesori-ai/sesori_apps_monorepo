@@ -372,6 +372,8 @@ class SessionDetailLoadedView extends StatelessWidget {
     final canRemoveFailedSend =
         !readOnly &&
         switch (state.localSend) {
+          // The bridge may still list one a blocked harness had accepted.
+          LocalSendFailed(failure: NotFoundPromptSend(accepted: true)) => state.interaction.canInteract,
           LocalSendFailed(:final failure) => failure.provesNotRun,
           LocalSendIdle() || LocalSendSending() => false,
         };
@@ -380,6 +382,7 @@ class SessionDetailLoadedView extends StatelessWidget {
       messages: state.messages,
       localSend: state.localSend,
       queuedMessages: state.queuedMessages,
+      lockedPromptIds: state.takenBackPromptIds,
       harnessName: state.interaction.harnessDisplayName,
       launchHandoff: state.launchHandoff,
       launchStartedAt: context.read<SessionDetailCubit>().launchStartedAt,

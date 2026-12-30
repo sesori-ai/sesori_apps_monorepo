@@ -12,8 +12,8 @@ import "../../logging/logging.dart";
 part "queued_message_storage.freezed.dart";
 part "queued_message_storage.g.dart";
 
-/// Every message sent but not accepted by its computer yet, oldest first, by
-/// session id.
+/// Every message sent that its computer does not have, oldest first, by session
+/// id.
 @Freezed(fromJson: true, toJson: true)
 sealed class StoredQueuedMessages with _$StoredQueuedMessages {
   const factory({required Map<String, List<StoredQueuedMessage>> sessions}) = _StoredQueuedMessages;
@@ -42,6 +42,12 @@ sealed class StoredQueuedMessage with _$StoredQueuedMessage {
     /// When it first left the app, in epoch milliseconds; null while it never
     /// did.
     required int? firstSentAt,
+
+    /// Whether the bridge accepted it before its harness stopped working and
+    /// dropped it.
+    // COMPATIBILITY 2026-12-30 (v2.0.2): Lists stored by older apps lack it.
+    // Require it once no install can upgrade from one of those directly.
+    @Default(false) bool accepted,
   }) = _StoredQueuedMessage;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredQueuedMessageFromJson(json);

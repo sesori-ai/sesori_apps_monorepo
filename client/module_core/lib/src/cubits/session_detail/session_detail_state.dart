@@ -43,6 +43,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default([]) List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
 
+    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
+    /// action until a load could say what became of them.
+    @Default({}) Set<String> takenBackPromptIds,
+
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.
     @Default(PromptTurnShapes()) PromptTurnShapes promptTurnShapes,
@@ -149,7 +153,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     // from [queuedMessages], which only stages sends the bridge has not
     // accepted yet.
     @Default([]) List<QueuedSessionPrompt> bridgeQueuedPrompts,
-    // Those of them the user is removing, until the bridge answers.
+    // Those of [queuedMessages] a blocked harness had accepted. They offer no
+    // action while the block lasts, as the bridge may still list them again.
+    @Default({}) Set<String> takenBackPromptIds,
+    // Those of the bridge's prompts the user is removing, until it answers.
     @Default({}) Set<String> removingBridgePromptIds,
     // Memory-only, bounded previews retained from this surface's submissions.
     required Map<String, List<ComposerAttachment>> bridgePromptAttachments,
@@ -251,6 +258,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default([]) List<LaunchFollowUp> launchFollowUps,
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
 
+    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
+    /// action until a load could say what became of them.
+    @Default({}) Set<String> takenBackPromptIds,
+
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.
     @Default(PromptTurnShapes()) PromptTurnShapes promptTurnShapes,
@@ -270,6 +281,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// Prompts sent before the first load that are still waiting for it, so
     /// a failed load never hides them. Retry sends them once it loads.
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
+
+    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
+    /// action until a load could say what became of them.
+    @Default({}) Set<String> takenBackPromptIds,
 
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.

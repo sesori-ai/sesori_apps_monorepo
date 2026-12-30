@@ -57,6 +57,7 @@ import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
 import "../../services/session_interaction_calculator_test.dart" show managementFixture;
+import "staged_send_actions.dart";
 
 class MockPermissionRepository() extends Mock implements PermissionRepository;
 
@@ -1116,7 +1117,7 @@ void main() {
           // The buffered busy status still lands, but a harness that lost its
           // login runs no turn, so the session reads idle under the block.
           expect((cubit.state as SessionDetailLoaded).sessionStatus, const SessionStatus.idle());
-          cubit.removeFailedSend();
+          cubit.removeShownFailedSend();
           expect(_failedOf(state: cubit.state as SessionDetailLoaded), isNull);
           await cubit.cancelBridgeQueuedPrompt(promptId: "remote-prompt");
           verifyNever(() => mockSessionRepository.cancelQueuedPrompt(sessionId: sessionId, promptId: "remote-prompt"));
@@ -3869,7 +3870,11 @@ void main() {
               "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.",
         ),
       ),
-      ("a lost response", ApiError.dartHttpClient(Exception("timed out")), const PromptSendFailure.uncertain()),
+      (
+        "a lost response",
+        ApiError.dartHttpClient(Exception("timed out")),
+        const PromptSendFailure.uncertain(mayHaveArrived: false),
+      ),
     ]) {
       test("$label marks the failed send ${failure.runtimeType}", () async {
         when(
@@ -3943,7 +3948,7 @@ void main() {
       expect(failed.queuedMessages.map((message) => message.displayText), ["second"]);
       expect(sentTexts, ["first"]);
 
-      cubit.retryFailedSend();
+      cubit.retryShownFailedSend();
       await awaitState(
         cubit: cubit,
         predicate: (state) => state is SessionDetailLoaded && sentTexts.length == 3 && _sendingOf(state: state) == null,

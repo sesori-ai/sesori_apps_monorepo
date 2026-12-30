@@ -78,6 +78,45 @@ sealed class const QueuedSessionSubmission() {
 
   bool get isCommand => command != null;
 
+  QueuedSessionSubmission withPromptId({required String promptId}) => switch (this) {
+    QueuedTextSubmission(
+      :final text,
+      :final inputMode,
+      :final attachments,
+      :final missingAttachmentCount,
+      :final agent,
+      :final agentModel,
+      :final fastMode,
+    ) =>
+      QueuedSessionSubmission.text(
+        promptId: promptId,
+        text: text,
+        inputMode: inputMode,
+        attachments: attachments,
+        missingAttachmentCount: missingAttachmentCount,
+        agent: agent,
+        agentModel: agentModel,
+        fastMode: fastMode,
+      ),
+    QueuedCommandSubmission(
+      :final text,
+      :final command,
+      :final commandSource,
+      :final agent,
+      :final agentModel,
+      :final fastMode,
+    ) =>
+      QueuedSessionSubmission.command(
+        promptId: promptId,
+        text: text,
+        command: command,
+        commandSource: commandSource,
+        agent: agent,
+        agentModel: agentModel,
+        fastMode: fastMode,
+      ),
+  };
+
   QueuedSessionSubmission withSelection({
     required String? agent,
     required AgentModel? agentModel,

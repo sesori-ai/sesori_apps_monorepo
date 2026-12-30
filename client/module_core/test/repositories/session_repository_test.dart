@@ -4,6 +4,7 @@ import "dart:convert";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/prompt_send_failure.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
@@ -54,11 +55,28 @@ void main() {
   for (final (error, failure) in [
     (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null), const PromptSendFailure.rejected(reason: null)),
     (ApiError.notAuthenticated(), const PromptSendFailure.rejected(reason: null)),
-    (ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null), const PromptSendFailure.uncertain()),
-    (ApiError.dartHttpClient(Exception("timed out")), const PromptSendFailure.uncertain()),
-    (ApiError.emptyResponse(), const PromptSendFailure.uncertain()),
+    for (final (code, mayHaveArrived) in [(500, true), (502, true), (503, false)])
+      (
+        ApiError.nonSuccessCode(errorCode: code, rawErrorString: null),
+        PromptSendFailure.uncertain(mayHaveArrived: mayHaveArrived),
+      ),
+    (ApiError.dartHttpClient(TimeoutException("late")), const PromptSendFailure.uncertain(mayHaveArrived: true)),
+    (
+      ApiError.dartHttpClient(const RelayResponseLostException(message: "lost")),
+      const PromptSendFailure.uncertain(mayHaveArrived: true),
+    ),
+    (
+      ApiError.dartHttpClient(Exception("Relay is not connected")),
+      const PromptSendFailure.uncertain(mayHaveArrived: false),
+    ),
+    (
+      ApiError.dartHttpClient(const OtherComputerConnectedException()),
+      const PromptSendFailure.uncertain(mayHaveArrived: false),
+    ),
+    (ApiError.generic(), const PromptSendFailure.uncertain(mayHaveArrived: false)),
+    (ApiError.emptyResponse(), const PromptSendFailure.uncertain(mayHaveArrived: false)),
   ]) {
-    test("classifies a ${error.runtimeType} send failure as ${failure.runtimeType}", () {
+    test("classifies the send failure $error as ${failure.runtimeType}", () {
       expect(SessionRepository.sendFailureFor(error: error), failure);
     });
   }

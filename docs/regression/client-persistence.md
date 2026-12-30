@@ -52,14 +52,17 @@ desktop do not resolve it. No coding plugin participates.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
-- Sent messages the bridge has not accepted are one plaintext string preference
+- Sent messages the bridge has not listed and the chat has not shown yet, also
+  accepted ones, are one plaintext string preference
   (`queued_messages_v1`) under the same rules: per session, each message's prompt
-  id, words, command, picks, attachment count, and when it was sent and first
-  left the app. That last time is stored before the request leaves; when the
-  write fails the message still goes out and its record is removed, so a restart
-  never treats it as unsent. The bridge accepting or listing it, Remove, taking
-  it back into the composer, Stop, the session's deletion while connected and
-  signing out remove it. New Session submissions are not stored.
+  id, words, command, picks, attachment count, whether the bridge had accepted
+  it, and when it was sent and first left the app. That last time is stored before
+  the request leaves; when the write fails the message still goes out and its
+  record is removed, so a restart never treats it as unsent. Being accepted does
+  not remove it, as a harness can still lose it, and neither does a message in the
+  chat that lacks its words. The bridge listing or settling it, the chat showing
+  it, Remove, taking it back into the composer, Stop, the session's deletion while
+  connected and signing out remove it. New Session submissions are not stored.
 - The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
   owned by the core relay capability) that survives logout. Auth enrolls its
   public key with the refresh token before the first signature of each login;

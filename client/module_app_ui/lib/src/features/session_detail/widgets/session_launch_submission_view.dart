@@ -40,9 +40,12 @@ class const SessionLaunchSubmissionView({
   required final List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
   required final List<LaunchFollowUp> launchFollowUps,
   required final List<QueuedSessionSubmission> queuedMessages,
+
+  /// Those of [queuedMessages] that can't be cancelled for now.
+  required final Set<String> lockedPromptIds,
   required final LaunchFollowUpAction? onRetryLaunchFollowUp,
   required final LaunchFollowUpAction? onRemoveLaunchFollowUp,
-  required final ValueChanged<int>? onCancelQueuedMessage,
+  required final void Function({required String promptId})? onCancelQueuedMessage,
 
   /// Whether each of these messages is an invocation card or a bubble.
   required final PromptTurnShapes promptTurnShapes,
@@ -121,15 +124,15 @@ class const SessionLaunchSubmissionView({
             onRemove: onRemoveLaunchFollowUp,
           ),
         ),
-      for (final (index, submission) in queuedMessages.indexed)
+      for (final submission in queuedMessages)
         queued(
           submission: submission,
           // The session screen's list times them from the launch too, so it
           // takes over with their lines as they are.
-          presentation: onCancelQueuedMessage == null
+          presentation: onCancelQueuedMessage == null || lockedPromptIds.contains(submission.promptId)
               ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: sendingSince)
               : QueuedMessageBubblePresentation.pending(
-                  onCancel: () => onCancelQueuedMessage(index),
+                  onCancel: () => onCancelQueuedMessage(promptId: submission.promptId),
                   sentAt: sendingSince,
                 ),
         ),
@@ -213,7 +216,7 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
     // with the options it was refused for, so a stale-options refusal offers
     // only Remove.
     FailedLaunchFollowUp(:final failure) => QueuedMessageBubblePresentation.failed(
-      mayHaveBeenSent: false,
+      mayHaveBeenSent: failure.mayHaveBeenSent,
       reason: switch (failure) {
         RejectedPromptSend(:final reason) => reason,
         OptionsChangedPromptSend() => loc.sessionDetailSendFailedOptionsChanged,

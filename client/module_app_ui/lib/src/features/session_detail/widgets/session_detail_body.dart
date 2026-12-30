@@ -1074,6 +1074,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
+        :final takenBackPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1089,6 +1090,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
+          takenBackPromptIds: takenBackPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: null,
@@ -1127,6 +1129,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
+        :final takenBackPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1150,6 +1153,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
+          takenBackPromptIds: takenBackPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: PregoBrandLogo.displayNameFor(session.pluginId),
@@ -1159,6 +1163,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
+        :final takenBackPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1169,6 +1174,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
+          takenBackPromptIds: takenBackPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: null,
@@ -1220,6 +1226,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     required List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
     required List<LaunchFollowUp> launchFollowUps,
     required List<QueuedSessionSubmission> queuedMessages,
+    required Set<String> takenBackPromptIds,
     required PromptTurnShapes promptTurnShapes,
     required String? harnessName,
     required SessionDetailColumnWidths? columnWidths,
@@ -1248,6 +1255,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
             awaitingBridgeSubmissions: awaitingBridgeSubmissions,
             launchFollowUps: launchFollowUps,
             queuedMessages: queuedMessages,
+            lockedPromptIds: takenBackPromptIds,
             onRetryLaunchFollowUp: cubit.retryLaunchFollowUp,
             onRemoveLaunchFollowUp: cubit.removeLaunchFollowUp,
             onCancelQueuedMessage: cubit.cancelQueuedMessage,
@@ -1314,6 +1322,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       awaitingBridgeSubmissions: loading.awaitingBridgeSubmissions,
       launchFollowUps: loading.launchFollowUps,
       queuedMessages: loading.queuedMessages,
+      lockedPromptIds: loading.takenBackPromptIds,
       onRetryLaunchFollowUp: cubit.retryLaunchFollowUp,
       onRemoveLaunchFollowUp: cubit.removeLaunchFollowUp,
       onCancelQueuedMessage: cubit.cancelQueuedMessage,

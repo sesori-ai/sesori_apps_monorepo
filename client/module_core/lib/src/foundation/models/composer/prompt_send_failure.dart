@@ -17,8 +17,10 @@ sealed class const PromptSendFailure() {
   const factory rejected({required String? reason}) = RejectedPromptSend;
 
   /// A server error, timeout or lost response. The prompt may already have
-  /// been accepted, so only a same-id Retry is safe.
-  const factory uncertain() = UncertainPromptSend;
+  /// been accepted, so only a same-id Retry is safe. It [mayHaveArrived] when no
+  /// answer came or the bridge doesn't know the outcome, and not when nothing
+  /// suggests that it left the app or reached the harness.
+  const factory uncertain({required bool mayHaveArrived}) = UncertainPromptSend;
 
   /// The bridge refused the prompt because the harness no longer offers its
   /// [pick], so the prompt did not run and the user may remove it. The pick is
@@ -38,11 +40,12 @@ sealed class const PromptSendFailure() {
   /// app lets go of the session.
   const factory sessionOpenElsewhere() = SessionOpenElsewherePromptSend;
 
-  /// The prompt was sent before the app closed, and neither the chat nor the
-  /// computer's queue shows it. Not [canRetry] when it lost
-  /// its attachments with the app, or when the bridge may have forgotten its
-  /// id, so that a resend could run it twice.
-  const factory notFound({required bool canRetry}) = NotFoundPromptSend;
+  /// The prompt was sent before the app closed or its harness stopped working,
+  /// and neither the chat nor the computer's queue shows it. Not [canRetry]
+  /// when it lost its attachments with the app, or when the bridge may have
+  /// forgotten its id, so that a resend could run it twice. The bridge had
+  /// [accepted] it when it answers that id without running it again.
+  const factory notFound({required bool canRetry, required bool accepted}) = NotFoundPromptSend;
 
   /// Whether the prompt is known not to have run, so removing it is safe.
   bool get provesNotRun => switch (this) {
@@ -52,6 +55,17 @@ sealed class const PromptSendFailure() {
     SessionOpenElsewherePromptSend() ||
     NotFoundPromptSend() => true,
     UncertainPromptSend() => false,
+  };
+
+  /// Whether the computer may have it although nothing shows it, which the row
+  /// words differently from a prompt that was refused or never went out.
+  bool get mayHaveBeenSent => switch (this) {
+    UncertainPromptSend(:final mayHaveArrived) => mayHaveArrived,
+    NotFoundPromptSend(:final accepted) => accepted,
+    RejectedPromptSend() ||
+    PickUnavailablePromptSend() ||
+    OptionsChangedPromptSend() ||
+    SessionOpenElsewherePromptSend() => false,
   };
 }
 
@@ -63,12 +77,12 @@ final class const RejectedPromptSend({required final String? reason}) extends Pr
   int get hashCode => Object.hash(runtimeType, reason);
 }
 
-final class const UncertainPromptSend() extends PromptSendFailure {
+final class const UncertainPromptSend({required final bool mayHaveArrived}) extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is UncertainPromptSend;
+  bool operator ==(Object other) => other is UncertainPromptSend && other.mayHaveArrived == mayHaveArrived;
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => Object.hash(runtimeType, mayHaveArrived);
 }
 
 final class const PickUnavailablePromptSend({required final PromptPick pick, required final String name})
@@ -96,10 +110,12 @@ final class const SessionOpenElsewherePromptSend() extends PromptSendFailure {
   int get hashCode => runtimeType.hashCode;
 }
 
-final class const NotFoundPromptSend({required final bool canRetry}) extends PromptSendFailure {
+final class const NotFoundPromptSend({required final bool canRetry, required final bool accepted})
+    extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is NotFoundPromptSend && other.canRetry == canRetry;
+  bool operator ==(Object other) =>
+      other is NotFoundPromptSend && other.canRetry == canRetry && other.accepted == accepted;
 
   @override
-  int get hashCode => Object.hash(runtimeType, canRetry);
+  int get hashCode => Object.hash(runtimeType, canRetry, accepted);
 }
