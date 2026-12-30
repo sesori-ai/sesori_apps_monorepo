@@ -3448,11 +3448,11 @@ void main() {
   });
 
   testWidgets("a send without an answer says it may not have been sent, also a launch follow-up", (tester) async {
-    for (final noAnswer in [true, false]) {
+    for (final mayHaveArrived in [true, false]) {
       for (final followUp in [true, false]) {
         final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
         final submission = _textSubmission(promptId: "prm_silent", text: "first");
-        final failure = PromptSendFailure.uncertain(noAnswer: noAnswer);
+        final failure = PromptSendFailure.uncertain(mayHaveArrived: mayHaveArrived);
         await tester.pumpWidget(
           _SessionDetailMessageListHarness(
             key: harnessKey,
@@ -3470,8 +3470,8 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(find.text("May not have been sent"), noAnswer ? findsOneWidget : findsNothing);
-        expect(find.text("Couldn’t send"), noAnswer ? findsNothing : findsOneWidget);
+        expect(find.text("May not have been sent"), mayHaveArrived ? findsOneWidget : findsNothing);
+        expect(find.text("Couldn’t send"), mayHaveArrived ? findsNothing : findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     }
@@ -4085,7 +4085,7 @@ void main() {
     state.setLaunchFollowUps([
       LaunchFollowUp.failed(
         submission: _textSubmission(promptId: "prm_refused", text: "refused"),
-        failure: const PromptSendFailure.uncertain(noAnswer: false),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
       ),
     ]);
     await tester.pumpAndSettle();
@@ -4135,7 +4135,10 @@ void main() {
         initialMessages: [_message(messageId: "user-1", role: "user", text: "first message")],
         initialStreamingText: const {},
         launchFollowUps: [
-          LaunchFollowUp.failed(submission: submission, failure: const PromptSendFailure.uncertain(noAnswer: false)),
+          LaunchFollowUp.failed(
+            submission: submission,
+            failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
+          ),
         ],
       ),
     );

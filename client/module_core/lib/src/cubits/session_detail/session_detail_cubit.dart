@@ -3674,7 +3674,7 @@ class SessionDetailCubit(
       if (!sendingAtStop()) {
         sendSettledElsewhere = !_settleFailedSend(
           sendConnectionGeneration: sendConnectionGeneration,
-          failure: const PromptSendFailure.uncertain(noAnswer: false),
+          failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
         );
         if (!sendSettledElsewhere) unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
       }

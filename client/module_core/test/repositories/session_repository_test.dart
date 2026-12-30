@@ -55,22 +55,26 @@ void main() {
   for (final (error, failure) in [
     (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null), const PromptSendFailure.rejected(reason: null)),
     (ApiError.notAuthenticated(), const PromptSendFailure.rejected(reason: null)),
-    (ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null), const PromptSendFailure.uncertain(noAnswer: false)),
-    (ApiError.dartHttpClient(TimeoutException("late")), const PromptSendFailure.uncertain(noAnswer: true)),
+    for (final (code, mayHaveArrived) in [(500, true), (502, true), (503, false)])
+      (
+        ApiError.nonSuccessCode(errorCode: code, rawErrorString: null),
+        PromptSendFailure.uncertain(mayHaveArrived: mayHaveArrived),
+      ),
+    (ApiError.dartHttpClient(TimeoutException("late")), const PromptSendFailure.uncertain(mayHaveArrived: true)),
     (
       ApiError.dartHttpClient(const RelayResponseLostException(message: "lost")),
-      const PromptSendFailure.uncertain(noAnswer: true),
+      const PromptSendFailure.uncertain(mayHaveArrived: true),
     ),
     (
       ApiError.dartHttpClient(Exception("Relay is not connected")),
-      const PromptSendFailure.uncertain(noAnswer: false),
+      const PromptSendFailure.uncertain(mayHaveArrived: false),
     ),
     (
       ApiError.dartHttpClient(const OtherComputerConnectedException()),
-      const PromptSendFailure.uncertain(noAnswer: false),
+      const PromptSendFailure.uncertain(mayHaveArrived: false),
     ),
-    (ApiError.generic(), const PromptSendFailure.uncertain(noAnswer: false)),
-    (ApiError.emptyResponse(), const PromptSendFailure.uncertain(noAnswer: false)),
+    (ApiError.generic(), const PromptSendFailure.uncertain(mayHaveArrived: false)),
+    (ApiError.emptyResponse(), const PromptSendFailure.uncertain(mayHaveArrived: false)),
   ]) {
     test("classifies the send failure $error as ${failure.runtimeType}", () {
       expect(SessionRepository.sendFailureFor(error: error), failure);

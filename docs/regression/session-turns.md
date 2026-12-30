@@ -66,9 +66,15 @@ defaults and queued client sends coherent.
   not sent, whichever of the block and that listing comes first, and an older one
   lists nothing. The row offers no action, also after the block, until a load
   can tell, as a Cancel would only drop the app's copy of a message that may still
-  run; one behind it stays so until the first is settled. The first load
-  after it that can tell (see below) shows a message neither has with "May not
-  have been sent", Retry and Remove. It is never resent
+  run; one behind it stays so until the first is settled.
+  Known limit: while the read of the bridge's queue keeps failing the row stays
+  that way, and a Stop leaves it in the list too.
+  Known limit: a harness that stops exactly while it takes a message still shows
+  "Couldn’t send", as the bridge answers 503 there too.
+  Known limit: some failures that surely sent nothing show "May not have been
+  sent", as the bridge answers them with another server error.
+  The first load after the block that can tell (see below) shows a message neither
+  has with "May not have been sent", Retry and Remove. It is never resent
   by itself and holds back later ones. Its Retry sends under a new prompt id, as
   the bridge answers the first without running it again; two devices that retry the
   same message use the same new id, so it still runs once, and the row on the
@@ -300,10 +306,13 @@ defaults and queued client sends coherent.
   never left the device, or listed by the bridge as not sent), handed over or
   unknown is "May not have been sent" (accepted and found nowhere, sent without
   an answer because it timed out or the connection was lost while waiting, or
-  listed by the bridge as maybe sent). A server error (5xx) keeps "Couldn’t send",
-  and so does a message from before a restart that was never accepted. A launch's
-  follow-ups use the same wording. A chat that has its id but not its words yet does not count, even when its picture is there: the
-  message stays stored, without Retry and holding back nothing, until they
+  listed by the bridge as maybe sent). A 503 answer is "Couldn’t send", as the
+  bridge almost always gives it when it never handed the message over (harness not
+  running, signed out, bridge shutting down); any other server error (5xx) is "May
+  not have been sent", as the bridge doesn't know the outcome. A message from
+  before a restart that was never accepted is "Couldn’t send". A launch's
+  follow-ups use the same wording. A chat that has its id but not its words yet
+  does not count, even when its picture is there: the message stays stored, without Retry and holding back nothing, until they
   arrive. That holds from the moment its empty message arrives, live or in a load.
   A later message that had failed goes back behind an accepted one found nowhere,
   and shows its failure again once it is first in line; a Stop meanwhile leaves

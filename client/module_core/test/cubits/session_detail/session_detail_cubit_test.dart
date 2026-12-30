@@ -3872,7 +3872,7 @@ void main() {
       (
         "a lost response",
         ApiError.dartHttpClient(Exception("timed out")),
-        const PromptSendFailure.uncertain(noAnswer: false),
+        const PromptSendFailure.uncertain(mayHaveArrived: false),
       ),
     ]) {
       test("$label marks the failed send ${failure.runtimeType}", () async {

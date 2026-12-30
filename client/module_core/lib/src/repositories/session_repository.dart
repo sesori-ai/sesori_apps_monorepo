@@ -516,12 +516,16 @@ class SessionRepository({
     DartHttpClientError(
       innerError: TimeoutException() || RelayResponseLostException(),
     ) =>
-      const PromptSendFailure.uncertain(noAnswer: true),
+      const PromptSendFailure.uncertain(mayHaveArrived: true),
+    // The bridge answers 503 when it never handed the prompt over, almost
+    // always, and any other server error when it doesn't know the outcome.
+    NonSuccessCodeError(errorCode: 503) => const PromptSendFailure.uncertain(mayHaveArrived: false),
+    NonSuccessCodeError(errorCode: >= 500 && < 600) => const PromptSendFailure.uncertain(mayHaveArrived: true),
     NonSuccessCodeError() ||
     DartHttpClientError() ||
     GenericError() ||
     EmptyResponseError() ||
-    JsonParsingError() => const PromptSendFailure.uncertain(noAnswer: false),
+    JsonParsingError() => const PromptSendFailure.uncertain(mayHaveArrived: false),
   };
 
   static PromptSendFailure _rejectedSend({required SendPromptErrorResponse? response}) => switch (response?.code) {

@@ -271,7 +271,7 @@ void main() {
       repository.followUpFailed(
         launchId: "launch-1",
         promptId: "prm_a",
-        failure: const PromptSendFailure.uncertain(noAnswer: false),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
       );
 
       expect(repository.cancelFollowUp(promptId: "prm_a"), "launch-1");
@@ -301,7 +301,7 @@ void main() {
       repository.followUpFailed(
         launchId: "launch-1",
         promptId: "prm_a",
-        failure: const PromptSendFailure.uncertain(noAnswer: false),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
       );
       repository.retryFollowUp(promptId: "prm_a");
       expect(since().isAfter(sent), isTrue);

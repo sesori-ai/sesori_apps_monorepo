@@ -7847,7 +7847,7 @@ void main() {
     testWidgets("a lost response offers Retry without Remove", (tester) async {
       await pumpFailed(
         tester,
-        failure: const PromptSendFailure.uncertain(noAnswer: false),
+        failure: const PromptSendFailure.uncertain(mayHaveArrived: false),
         interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
       );
 

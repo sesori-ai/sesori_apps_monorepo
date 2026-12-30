@@ -269,7 +269,7 @@ class SessionLaunchService({
         }
       } on Object catch (error, stackTrace) {
         logw("Failed to send $context", error, stackTrace);
-        failure = const PromptSendFailure.uncertain(noAnswer: false);
+        failure = const PromptSendFailure.uncertain(mayHaveArrived: false);
       }
       if (!_launchRepository.followUpFailed(launchId: launchId, promptId: submission.promptId, failure: failure)) {
         continue;

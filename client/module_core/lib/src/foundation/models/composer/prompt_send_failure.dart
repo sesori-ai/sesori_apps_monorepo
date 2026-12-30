@@ -17,9 +17,10 @@ sealed class const PromptSendFailure() {
   const factory rejected({required String? reason}) = RejectedPromptSend;
 
   /// A server error, timeout or lost response. The prompt may already have
-  /// been accepted, so only a same-id Retry is safe. With [noAnswer] it was
-  /// handed to the connection and nothing came back.
-  const factory uncertain({required bool noAnswer}) = UncertainPromptSend;
+  /// been accepted, so only a same-id Retry is safe. It [mayHaveArrived] when no
+  /// answer came or the bridge doesn't know the outcome, and not when nothing
+  /// suggests that it left the app or reached the harness.
+  const factory uncertain({required bool mayHaveArrived}) = UncertainPromptSend;
 
   /// The bridge refused the prompt because the harness no longer offers its
   /// [pick], so the prompt did not run and the user may remove it. The pick is
@@ -59,7 +60,7 @@ sealed class const PromptSendFailure() {
   /// Whether the computer may have it although nothing shows it, which the row
   /// words differently from a prompt that was refused or never went out.
   bool get mayHaveBeenSent => switch (this) {
-    UncertainPromptSend(:final noAnswer) => noAnswer,
+    UncertainPromptSend(:final mayHaveArrived) => mayHaveArrived,
     NotFoundPromptSend(:final accepted) => accepted,
     RejectedPromptSend() ||
     PickUnavailablePromptSend() ||
@@ -76,12 +77,12 @@ final class const RejectedPromptSend({required final String? reason}) extends Pr
   int get hashCode => Object.hash(runtimeType, reason);
 }
 
-final class const UncertainPromptSend({required final bool noAnswer}) extends PromptSendFailure {
+final class const UncertainPromptSend({required final bool mayHaveArrived}) extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is UncertainPromptSend && other.noAnswer == noAnswer;
+  bool operator ==(Object other) => other is UncertainPromptSend && other.mayHaveArrived == mayHaveArrived;
 
   @override
-  int get hashCode => Object.hash(runtimeType, noAnswer);
+  int get hashCode => Object.hash(runtimeType, mayHaveArrived);
 }
 
 final class const PickUnavailablePromptSend({required final PromptPick pick, required final String name})
