@@ -58,6 +58,9 @@ class const SessionDetailMessageList({
   required final LocalSendPhase localSend,
   required final List<QueuedSessionSubmission> queuedMessages,
 
+  /// Those of [queuedMessages] that can't be cancelled for now.
+  required final Set<String> lockedPromptIds,
+
   /// The harness name a slow send names, or null until it is known.
   required final String? harnessName,
 
@@ -1914,7 +1917,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 reservesLine: false,
               ),
               _TransientStage.pending =>
-                onCancelQueuedMessage == null
+                onCancelQueuedMessage == null || widget.lockedPromptIds.contains(submission.promptId)
                     ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                     : QueuedMessageBubblePresentation.pending(
                         onCancel: () => _cancelQueuedSubmission(submission: submission),

@@ -189,9 +189,10 @@ class SessionDetailCubit(
   /// neither sends nor calls anything unsent until it ended.
   bool _earlierSendRunning = false;
 
-  /// The [_parkEpoch] when that send ended: a load whose fetch began before it
-  /// can't tell what became of the message.
-  int _earlierSendEndedEpoch = 0;
+  /// The [_parkEpoch] when that send ended, or when a harness block last made
+  /// this screen take messages back: a load whose fetch began before it can't
+  /// tell what became of them.
+  int _confirmableFromEpoch = 0;
   final Set<String> _cancellingBridgePromptIds = {};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
 
@@ -267,9 +268,8 @@ class SessionDetailCubit(
   /// for a later return to go after while the draft still starts with them.
   String _restoredDraftPrefix = "";
 
-  /// The prompts a stop or a harness block returned to the composer, which
-  /// neither may return again: each can capture a prompt the other returns
-  /// while it waits. A launch follow-up among them is the composer's too, so
+  /// The prompts a stop returned to the composer, which neither a later stop
+  /// nor a harness block may take again. A launch follow-up among them is the composer's too, so
   /// no later launch event shows or parks it again.
   final Set<String> _returnedPromptIds = {};
 
@@ -496,7 +496,10 @@ class SessionDetailCubit(
     };
     super.emit(
       _withInterruptedTurn(
-        state: _withPromptTurnShapes(state: shown, namesCommandInvocations: _namesCommandInvocations),
+        state: _withPromptTurnShapes(
+          state: shown.copyWith(takenBackPromptIds: _promptQueue.takenBackPromptIds),
+          namesCommandInvocations: _namesCommandInvocations,
+        ),
       ),
     );
   }
@@ -629,9 +632,10 @@ class SessionDetailCubit(
     final failedAfterStop = <QueuedSessionSubmission>[];
     for (final followUp in followUps) {
       final promptId = followUp.submission.promptId;
-      // A list the launch published before a stop took these back can land
-      // after it; they are the composer's now.
-      if (_returnedPromptIds.contains(promptId)) continue;
+      // A list the launch published before a stop or a harness block took
+      // these back can land after it; they are the composer's or this
+      // screen's queue's now.
+      if (_returnedPromptIds.contains(promptId) || _promptQueue.owedPromptIds.contains(promptId)) continue;
       if (_launchFollowUpsSendingAtStop.contains(promptId)) {
         switch (followUp) {
           case SendingLaunchFollowUp():
@@ -663,10 +667,8 @@ class SessionDetailCubit(
         current,
     });
     // Accepted by a harness a block already shut down: it is dropped with the
-    // rest, so it returns to the composer as they did.
-    if (state case final SessionDetailLoaded latest when adopted && _isHarnessBlock(interaction: latest.interaction)) {
-      emit(_returnUndeliveredToComposer(current: latest));
-    }
+    // rest, so it is taken back as they were.
+    if (state case final SessionDetailLoaded latest when adopted) emit(_takeBackUndelivered(current: latest));
     if (released) _tryDrainQueue();
   }
 
@@ -674,7 +676,7 @@ class SessionDetailCubit(
   /// accepted sends, unless it already did. Returns whether it parked it.
   bool _parkLaunchFollowUp({required QueuedSessionSubmission submission, required DateTime since}) {
     if (!_parkedLaunchPromptIds.add(submission.promptId)) return false;
-    _promptQueue.adoptAccepted(submission: submission, since: since, epoch: ++_parkEpoch);
+    _promptQueue.adoptAccepted(submission: submission, since: since, sentAt: since, epoch: ++_parkEpoch);
     return true;
   }
 
@@ -801,8 +803,11 @@ class SessionDetailCubit(
     switch (current) {
       case SessionDetailLoaded(:final interaction):
         if (!next.canInteract) {
-          final ended = _endTurnInHarnessBlock(current: current.copyWith(interaction: next));
-          emit(_isHarnessBlock(interaction: next) ? _returnUndeliveredToComposer(current: ended) : ended);
+          emit(
+            _takeBackUndelivered(
+              current: _endTurnInHarnessBlock(current: current.copyWith(interaction: next)),
+            ),
+          );
         } else if (!interaction.canInteract) {
           _silentRefresh(trigger: _SessionRefreshTrigger.harnessAvailable);
         } else {
@@ -852,55 +857,89 @@ class SessionDetailCubit(
     return false;
   }
 
-  /// A harness shut down by a block drops the sends it accepted and had not
-  /// shown yet, so Check setup's refresh would find them gone. They go back
-  /// into the composer ahead of its draft instead, as a stop returns queued
-  /// messages, for a resend once it returns. A send the transcript shows
-  /// stays there as a sent message.
-  SessionDetailLoaded _returnUndeliveredToComposer({required SessionDetailLoaded current}) {
+  /// Keeps the sends a blocked harness accepted and has not shown as this
+  /// app's own waiting rows, as the bridge may drop them with the harness. One
+  /// it lists again, or the chat shows, leaves its row to that; the first load
+  /// after the block holds the rest for the user to send again or remove.
+  /// A prompt the bridge says it keeps for the user stays the bridge's.
+  SessionDetailLoaded _takeBackUndelivered({required SessionDetailLoaded current}) {
+    if (!_isHarnessBlock(interaction: current.interaction)) return current;
+    final now = _clock();
     // The launch's follow-ups not yet sending would only reach the blocked
-    // harness, so they come back too, as at a stop. One still sending is
-    // followed as the screen's own: the composer gets it once accepted.
-    final (:withdrawn, sendingPromptIds: _) = _sessionLaunchService.withdrawFollowUps(sessionId: _sessionId);
-    final accepted = {
-      for (final prompt in current.bridgeQueuedPrompts) prompt.id,
-      for (final (:submission, since: _) in _promptQueue.awaitingBridge) submission.promptId,
-      for (final submission in withdrawn) submission.promptId,
+    // harness, so they wait here too. One still sending is followed as the
+    // screen's own.
+    final failures = {
+      for (final followUp in _unsentLaunchFollowUps)
+        if (followUp case FailedLaunchFollowUp(:final submission, :final failure)) submission.promptId: failure,
     };
+    final (:withdrawn, sendingPromptIds: _) = _sessionLaunchService.withdrawFollowUps(sessionId: _sessionId);
     final delivered = {
       for (final message in current.messages)
         if (message.info case MessageUser(:final promptId?) when message.hasRenderableUserContent) promptId,
     };
-    final undelivered = _draftCalculator.uniqueReturned(
-      prompts: [
-        for (final prompt in [
-          ..._unsentQueuedPrompts(),
-          for (final submission in withdrawn) _unsentSubmission(submission: submission),
-        ])
-          if (accepted.contains(prompt.promptId) &&
-              !delivered.contains(prompt.promptId) &&
-              !_returnedPromptIds.contains(prompt.promptId))
-            prompt,
-      ],
-    );
-    _returnedPromptIds.addAll([for (final prompt in undelivered) prompt.promptId]);
+    final bridgeAttachments = _promptQueue.bridgePromptAttachments;
+    final launched = {
+      for (final followUp in _unsentLaunchFollowUps) followUp.submission.promptId: followUp.submission,
+    };
+    final accepted = {
+      for (final prompt in current.bridgeQueuedPrompts)
+        if (prompt.handoff == null && !prompt.dispatchState.waitsForUser)
+          prompt.id: (
+            submission:
+                launched[prompt.id] ??
+                _draftCalculator.bridgePromptSubmission(
+                  prompt: prompt,
+                  attachments: bridgeAttachments[prompt.id] ?? const [],
+                  agent: _agentToSend(state: current),
+                  agentModel: current.selectedAgentModel,
+                  fastMode: current.runsFastMode,
+                ),
+            sentAt: DateTime.fromMillisecondsSinceEpoch(prompt.createdAt),
+          ),
+      for (final entry in _promptQueue.awaitingSentAt) entry.submission.promptId: entry,
+    };
+    final taken = [
+      for (final MapEntry(key: promptId, value: (:submission, :sentAt)) in accepted.entries)
+        if (!delivered.contains(promptId) && !_returnedPromptIds.contains(promptId))
+          RestoredSubmission(submission: submission, queuedAt: sentAt, firstSentAt: sentAt, accepted: true),
+      for (final submission in withdrawn)
+        RestoredSubmission(
+          submission: submission,
+          queuedAt: now,
+          firstSentAt: failures.containsKey(submission.promptId) ? now : null,
+          accepted: false,
+        ),
+    ];
+    final takenIds = {for (final message in taken) message.submission.promptId};
     // An ambiguous stop's return keeps its bridge row, which the block drops.
     final bridgePrompts = [
       for (final prompt in current.bridgeQueuedPrompts)
-        if (!_returnedPromptIds.contains(prompt.id)) prompt,
+        if (!takenIds.contains(prompt.id) && !_returnedPromptIds.contains(prompt.id)) prompt,
     ];
-    if (undelivered.isEmpty && bridgePrompts.length == current.bridgeQueuedPrompts.length) return current;
-    // The launch forgets a follow-up among them too, so its row leaves now and
-    // a send outcome arriving later leaves no copy to show or retry.
-    for (final prompt in undelivered) {
-      _settlePrompt(promptId: prompt.promptId);
+    if (taken.isNotEmpty) {
+      // The launch forgets a follow-up among them, so a send outcome arriving
+      // later leaves no second copy.
+      for (final promptId in takenIds) {
+        _settlePrompt(promptId: promptId);
+      }
+      _unsentLaunchFollowUps = [
+        for (final followUp in _unsentLaunchFollowUps)
+          if (!takenIds.contains(followUp.submission.promptId)) followUp,
+      ];
+      _promptQueue.takeBack([
+        for (final message in taken)
+          (
+            submission: message.submission,
+            failure: message.accepted ? message.notFound(now: now) : failures[message.submission.promptId],
+          ),
+      ]);
+      _storedPromptIds.addAll(takenIds);
+      unawaited(_composerDraftRepository.addTakenBack(sessionId: _sessionId, messages: taken));
+      // Only a load that starts from here on can tell what became of them.
+      _canConfirmRestored = false;
+      _restoredLookup++;
+      _confirmableFromEpoch = ++_parkEpoch;
     }
-    _unsentLaunchFollowUps = [
-      for (final followUp in _unsentLaunchFollowUps)
-        if (!_returnedPromptIds.contains(followUp.submission.promptId)) followUp,
-    ];
-    final restored = undelivered.any((prompt) => prompt.draft != null || prompt.attachments.isNotEmpty);
-    if (restored) _restoreToComposer(unsent: undelivered, stagedCommand: current.stagedCommand);
     final queue = _queueView(bridgePrompts: bridgePrompts);
     return current.copyWith(
       launchFollowUps: _unsentLaunchFollowUps,
@@ -909,8 +948,6 @@ class SessionDetailCubit(
       queuedMessages: queue.queuedMessages,
       awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
       localSend: queue.localSend,
-      stagedCommand: restored ? null : current.stagedCommand,
-      composerRestorations: _composerRestorations,
     );
   }
 
@@ -1099,7 +1136,7 @@ class SessionDetailCubit(
             if (snapshot.isArchived) unawaited(_countArchivedSideChats(sideQuestions: snapshot.sideQuestions));
             if (becameAvailable) {
               _silentRefresh(trigger: _SessionRefreshTrigger.harnessAvailable);
-            } else if (parkEpochAtFetch < _earlierSendEndedEpoch) {
+            } else if (parkEpochAtFetch < _confirmableFromEpoch) {
               _silentRefresh(trigger: _SessionRefreshTrigger.earlierSendEnded);
             } else if (_interaction.canInteract) {
               // A stale-options refresh captures through the plugin runtime.
@@ -2610,12 +2647,14 @@ class SessionDetailCubit(
     _promptQueue.reconcileBridgeQueue(promptIds: {for (final prompt in prompts) prompt.id});
     final queue = _queueView(bridgePrompts: prompts);
     emit(
-      current.copyWith(
-        bridgeQueuedPrompts: prompts,
-        bridgePromptAttachments: queue.bridgePromptAttachments,
-        queuedMessages: queue.queuedMessages,
-        awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
-        localSend: queue.localSend,
+      _takeBackUndelivered(
+        current: current.copyWith(
+          bridgeQueuedPrompts: prompts,
+          bridgePromptAttachments: queue.bridgePromptAttachments,
+          queuedMessages: queue.queuedMessages,
+          awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
+          localSend: queue.localSend,
+        ),
       ),
     );
     // The bridge owning the failed prompt releases the sends waiting behind it.
@@ -3125,20 +3164,26 @@ class SessionDetailCubit(
     unawaited(
       _composerDraftRepository.addQueued(sessionId: _sessionId, submission: submission, queuedAt: _clock()),
     );
-    _emitQueueUpdate(switch (current) {
-      // A prompt authored here is no more the first message's replacement
-      // than one the launch sent, so it must not release the launch bubble.
-      SessionDetailLoaded(launchHandoff: final handoff?) => current.copyWith(
-        launchHandoff: handoff.copyWith(followUpIds: {...handoff.followUpIds, promptId}),
-      ),
-      SessionDetailLoading(launchHandoff: final handoff?) => current.copyWith(
-        launchHandoff: handoff.copyWith(followUpIds: {...handoff.followUpIds, promptId}),
-      ),
-      SessionDetailLoaded() || SessionDetailLoading() => current,
-      SessionDetailHarnessUnavailable() || SessionDetailFailed() => null,
-    });
+    _emitQueueUpdate(_withFollowUp(current: current, promptId: promptId));
     if (_isConnected && current is SessionDetailLoaded) await _drainQueuedMessages();
   }
+
+  /// [current] with [promptId], a prompt authored here, which is no more the
+  /// first message's replacement than one the launch sent, so it must not
+  /// release the launch bubble.
+  static SessionDetailState _withFollowUp({required SessionDetailState current, required String promptId}) =>
+      switch (current) {
+        SessionDetailLoaded(launchHandoff: final handoff?) => current.copyWith(
+          launchHandoff: handoff.copyWith(followUpIds: {...handoff.followUpIds, promptId}),
+        ),
+        SessionDetailLoading(launchHandoff: final handoff?) => current.copyWith(
+          launchHandoff: handoff.copyWith(followUpIds: {...handoff.followUpIds, promptId}),
+        ),
+        SessionDetailLoaded() ||
+        SessionDetailLoading() ||
+        SessionDetailHarnessUnavailable() ||
+        SessionDetailFailed() => current,
+      };
 
   /// Queues what this chat still owed when the app closed. What never left
   /// the app sends like any waiting message; the rest waits until a load can
@@ -3154,7 +3199,7 @@ class SessionDetailCubit(
       } else {
         _promptQueue.enqueueUnconfirmed(
           submission: message.submission,
-          failure: PromptSendFailure.notFound(canRetry: message.canRetry(now: now)),
+          failure: message.notFound(now: now),
         );
       }
     }
@@ -3172,7 +3217,7 @@ class SessionDetailCubit(
     }
     if (isClosed) return;
     _earlierSendRunning = false;
-    _earlierSendEndedEpoch = ++_parkEpoch;
+    _confirmableFromEpoch = ++_parkEpoch;
     final stored = {
       for (final message in _composerDraftRepository.readQueued(sessionId: _sessionId))
         message.submission.promptId: message,
@@ -3184,7 +3229,7 @@ class SessionDetailCubit(
       } else if (message.firstSentAt != null) {
         _promptQueue.markUnconfirmed(
           promptId: item.promptId,
-          failure: PromptSendFailure.notFound(canRetry: message.canRetry(now: _clock())),
+          failure: message.notFound(now: _clock()),
         );
       }
     }
@@ -3303,7 +3348,7 @@ class SessionDetailCubit(
     if (snapshot.bridgeQueuedPrompts != null &&
         !snapshot.awaitingHarnessSync &&
         !_earlierSendRunning &&
-        parkEpochAtFetch >= _earlierSendEndedEpoch) {
+        parkEpochAtFetch >= _confirmableFromEpoch) {
       if (snapshot.olderMessagesCursor case final before? when !_showsAllSinceRestoredSend(snapshot.messages)) {
         unawaited(_lookUpRestored(before: before));
       } else {
@@ -3508,7 +3553,7 @@ class SessionDetailCubit(
           // an authoritative refresh accounts for the prompt, so acceptance
           // outrunning those never blanks the row. A send whose echo already
           // landed was marked settled and is consumed here instead.
-          _promptQueue.parkAccepted(epoch: ++_parkEpoch);
+          _promptQueue.parkAccepted(epoch: ++_parkEpoch, sentAt: _clock());
           _staleOptionsRecoveryAttemptedPromptIds.remove(submission.promptId);
           _feedbackPromptService.recordRequest(sessionId: _sessionId);
           _reportAcceptedSubmission(submission: submission, pluginId: current.session.pluginId);
@@ -3558,9 +3603,9 @@ class SessionDetailCubit(
 
     switch (_latestLoadedState()) {
       // Accepted by a harness a block already shut down: it is dropped with
-      // the rest, so it returns to the composer as they did.
+      // the rest, so it is taken back as they were.
       case final latest? when sendSucceeded && !isClosed && _isHarnessBlock(interaction: latest.interaction):
-        emit(_returnUndeliveredToComposer(current: latest));
+        emit(_takeBackUndelivered(current: latest));
       case final latest:
         _emitQueueUpdate(latest);
     }
@@ -3608,11 +3653,14 @@ class SessionDetailCubit(
       ? _promptQueue.holdFailedSend(failure: failure)
       : _promptQueue.failSend();
 
-  /// Sends the failed head again under its original prompt id. A head refused
-  /// for a gone pick goes with the composer's current selection, which is how
-  /// the user answers that refusal; any other goes unchanged.
+  /// Sends the failed head again, under its original prompt id unless the
+  /// bridge accepted and lost it. A head refused for a gone pick goes with the
+  /// composer's current selection, which is how the user answers that refusal;
+  /// any other goes unchanged.
   void retryFailedSend() {
-    if (_promptQueue.failed == null) return;
+    final failed = _promptQueue.failed;
+    if (failed == null) return;
+    if (failed.failure case NotFoundPromptSend(accepted: true)) return _resendLost(submission: failed.submission);
     final composer = state;
     _promptQueue.retryFailedSend(
       resend: (failed) => switch ((failed.failure, composer)) {
@@ -3625,6 +3673,26 @@ class SessionDetailCubit(
       },
     );
     _emitQueueUpdate();
+    _tryDrainQueue();
+  }
+
+  /// Sends a message the bridge accepted and lost as a new one, in its place.
+  void _resendLost({required QueuedSessionSubmission submission}) {
+    final promptId = resentPromptId(promptId: submission.promptId);
+    final resend = submission.withPromptId(promptId: promptId);
+    _promptQueue.retryFailedSend(resend: (_) => resend);
+    _storedPromptIds
+      ..remove(submission.promptId)
+      ..add(promptId);
+    unawaited(
+      _composerDraftRepository.replaceQueued(
+        sessionId: _sessionId,
+        promptId: submission.promptId,
+        submission: resend,
+        queuedAt: _clock(),
+      ),
+    );
+    _emitQueueUpdate(_withFollowUp(current: state, promptId: promptId));
     _tryDrainQueue();
   }
 
@@ -4164,6 +4232,7 @@ class SessionDetailCubit(
             fastMode: current.runsFastMode,
           ),
           since: null,
+          sentAt: _clock(),
           epoch: ++_parkEpoch,
         );
         _emitQueueUpdate();
@@ -4816,6 +4885,8 @@ class SessionDetailCubit(
       _ => null,
     };
     _ownSendSendingAtStop = ownStillSending;
+    // A harness block during the stop may have made these rows of their own.
+    final staying = _staysThroughStop;
     final unsent = _draftCalculator.uniqueReturned(
       prompts: [
         for (final prompt in [
@@ -4826,6 +4897,7 @@ class SessionDetailCubit(
           if (!delivered.contains(prompt.promptId) &&
               !stillSending.contains(prompt.promptId) &&
               prompt.promptId != ownStillSending &&
+              !staying.contains(prompt.promptId) &&
               !_returnedPromptIds.contains(prompt.promptId))
             prompt,
       ],
@@ -4833,7 +4905,7 @@ class SessionDetailCubit(
     _returnedPromptIds
       ..addAll([for (final prompt in unsent) prompt.promptId])
       ..addAll(returnedFollowUpIds);
-    _promptQueue.clear(keepActive: ownStillSending != null, keep: _staysThroughStop);
+    _promptQueue.clear(keepActive: ownStillSending != null, keep: staying);
     _staleOptionsRecoveryAttemptedPromptIds.clear();
     final restored = unsent.any((prompt) => prompt.draft != null || prompt.attachments.isNotEmpty);
     if (restored) {

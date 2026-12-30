@@ -38,11 +38,12 @@ sealed class const PromptSendFailure() {
   /// app lets go of the session.
   const factory sessionOpenElsewhere() = SessionOpenElsewherePromptSend;
 
-  /// The prompt was sent before the app closed, and neither the chat nor the
-  /// computer's queue shows it. Not [canRetry] when it lost
-  /// its attachments with the app, or when the bridge may have forgotten its
-  /// id, so that a resend could run it twice.
-  const factory notFound({required bool canRetry}) = NotFoundPromptSend;
+  /// The prompt was sent before the app closed or its harness stopped working,
+  /// and neither the chat nor the computer's queue shows it. Not [canRetry]
+  /// when it lost its attachments with the app, or when the bridge may have
+  /// forgotten its id, so that a resend could run it twice. The bridge had
+  /// [accepted] it when it answers that id without running it again.
+  const factory notFound({required bool canRetry, required bool accepted}) = NotFoundPromptSend;
 
   /// Whether the prompt is known not to have run, so removing it is safe.
   bool get provesNotRun => switch (this) {
@@ -96,10 +97,12 @@ final class const SessionOpenElsewherePromptSend() extends PromptSendFailure {
   int get hashCode => runtimeType.hashCode;
 }
 
-final class const NotFoundPromptSend({required final bool canRetry}) extends PromptSendFailure {
+final class const NotFoundPromptSend({required final bool canRetry, required final bool accepted})
+    extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is NotFoundPromptSend && other.canRetry == canRetry;
+  bool operator ==(Object other) =>
+      other is NotFoundPromptSend && other.canRetry == canRetry && other.accepted == accepted;
 
   @override
-  int get hashCode => Object.hash(runtimeType, canRetry);
+  int get hashCode => Object.hash(runtimeType, canRetry, accepted);
 }

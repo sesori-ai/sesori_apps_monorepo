@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:collection/collection.dart";
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -13,7 +14,7 @@ import "../foundation/models/composer/queued_session_submission.dart";
 import "../foundation/models/composer/restored_submission.dart";
 
 /// The words of each session its computer does not have yet: the composer's
-/// draft, and the messages sent but not accepted. A session id is unique across
+/// draft, and the messages it has not accepted or has lost. A session id is unique across
 /// accounts, profiles and computers, so it alone names them.
 @lazySingleton
 class ComposerDraftRepository({
@@ -73,7 +74,7 @@ class ComposerDraftRepository({
     }
   }
 
-  /// The messages of [sessionId] its computer has not accepted, oldest first.
+  /// The messages of [sessionId] its computer does not have, oldest first.
   List<RestoredSubmission> readQueued({required String sessionId}) => [
     for (final message in _queuedMessages.read(sessionId: sessionId))
       RestoredSubmission(
@@ -83,6 +84,7 @@ class ComposerDraftRepository({
           null => null,
           final sentAt => DateTime.fromMillisecondsSinceEpoch(sentAt),
         },
+        accepted: message.accepted,
       ),
   ];
 
@@ -95,7 +97,59 @@ class ComposerDraftRepository({
     sessionId: sessionId,
     messages: [
       ..._queuedMessages.read(sessionId: sessionId),
-      _stored(submission: submission, queuedAt: queuedAt.millisecondsSinceEpoch, firstSentAt: null),
+      _stored(
+        submission: submission,
+        queuedAt: queuedAt.millisecondsSinceEpoch,
+        firstSentAt: null,
+        accepted: false,
+      ),
+    ],
+  );
+
+  /// Keeps messages a blocked harness dropped, ahead of the ones sent after
+  /// them and behind those it dropped before.
+  Future<void> addTakenBack({required String sessionId, required List<RestoredSubmission> messages}) {
+    final promptIds = {for (final message in messages) message.submission.promptId};
+    final others = [
+      for (final message in _queuedMessages.read(sessionId: sessionId))
+        if (!promptIds.contains(message.promptId)) message,
+    ];
+    return _queuedMessages.write(
+      sessionId: sessionId,
+      messages: [
+        ...others.where((message) => message.accepted),
+        for (final RestoredSubmission(:submission, :queuedAt, :firstSentAt, :accepted) in messages)
+          _stored(
+            submission: submission,
+            queuedAt: queuedAt.millisecondsSinceEpoch,
+            firstSentAt: firstSentAt?.millisecondsSinceEpoch,
+            accepted: accepted,
+          ),
+        ...others.whereNot((message) => message.accepted),
+      ],
+    );
+  }
+
+  /// Keeps the message [promptId] as [submission], a new one the user just
+  /// sent in its place.
+  Future<void> replaceQueued({
+    required String sessionId,
+    required String promptId,
+    required QueuedSessionSubmission submission,
+    required DateTime queuedAt,
+  }) => _queuedMessages.write(
+    sessionId: sessionId,
+    messages: [
+      for (final message in _queuedMessages.read(sessionId: sessionId))
+        if (message.promptId == promptId)
+          _stored(
+            submission: submission,
+            queuedAt: queuedAt.millisecondsSinceEpoch,
+            firstSentAt: null,
+            accepted: false,
+          )
+        else
+          message,
     ],
   );
 
@@ -117,6 +171,7 @@ class ComposerDraftRepository({
               submission: submission,
               queuedAt: message.queuedAt,
               firstSentAt: message.firstSentAt ?? sentAt.millisecondsSinceEpoch,
+              accepted: false,
             )
           else
             message,
@@ -156,6 +211,7 @@ class ComposerDraftRepository({
     required QueuedSessionSubmission submission,
     required int queuedAt,
     required int? firstSentAt,
+    required bool accepted,
   }) => StoredQueuedMessage(
     promptId: submission.promptId,
     text: submission.text,
@@ -168,9 +224,10 @@ class ComposerDraftRepository({
     agent: submission.agent,
     agentModel: submission.agentModel,
     fastMode: submission.fastMode,
-    attachmentCount: submission.attachments.length,
+    attachmentCount: submission.attachments.length + submission.missingAttachmentCount,
     queuedAt: queuedAt,
     firstSentAt: firstSentAt,
+    accepted: accepted,
   );
 
   static QueuedSessionSubmission _submission({required StoredQueuedMessage message}) => switch (message.command) {

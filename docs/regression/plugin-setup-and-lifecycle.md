@@ -170,8 +170,6 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   tap and what Sesori and its agents have waiting is sent. A message of the user's
   that wasn't sent waits for Retry. A follow-up check that times out or can't tell leaves the card as it is.
   A gateway or cloud provider that refused its credentials isn't checked by itself.
-  Known limit: a message queued behind a turn whose sign-in is refused can show both in the message box and
-  as a row with Retry, when the stopping harness hands it back to the bridge.
 - While a harness is being checked, harness settings list it under the enabled ones with "Checking…",
   its chats show "Checking <harness>…" in place of the message box, without a settings button, and
   Sesori's setup and the first screen say "Checking…" instead of offering an install. All move on by

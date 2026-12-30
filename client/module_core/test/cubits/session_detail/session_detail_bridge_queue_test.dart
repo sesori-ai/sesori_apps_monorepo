@@ -3720,139 +3720,11 @@ void main() {
         await _awaitCondition(() => !(cubit.state as SessionDetailLoaded).interaction.canInteract);
       }
 
-      test("puts an accepted send the harness never showed back into the composer", () async {
-        final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, supportsPromptAttachments: true);
-        await cubit.sendMessage(
-          text: "Fix the build",
-          command: null,
-          inputMode: ComposerInputMode.typed,
-          attachments: [image],
-        );
-        await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
-
-        await block(cubit);
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "Fix the build"));
-        expect(cubit.restoredAttachments, [image]);
-        final state = cubit.state as SessionDetailLoaded;
-        expect(state.composerRestorations, 1);
-        // Its "Sending to" row leaves as the draft fills.
-        expect(state.awaitingBridgeSubmissions, isEmpty);
-
-        // Check setup's refresh finds the prompt gone and leaves the draft be.
-        snapshots.add(ready);
-        await cubit.checkHarnessSetup();
-        expect((cubit.state as SessionDetailLoaded).interaction.canInteract, isTrue);
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "Fix the build"));
-        expect((cubit.state as SessionDetailLoaded).composerRestorations, 1);
-      });
-
-      test("puts a send the harness accepts only after the block back into the composer", () async {
-        final accepted = Completer<ApiResponse<void>>();
-        when(
-          () => mockSessionRepository.sendMessage(
-            sessionId: _sessionId,
-            promptId: any(named: "promptId"),
-            text: any(named: "text"),
-            attachments: any(named: "attachments"),
-            agent: any(named: "agent"),
-            model: any(named: "model"),
-            variant: any(named: "variant"),
-            fastMode: any(named: "fastMode"),
-            command: any(named: "command"),
-            commandSource: any(named: "commandSource"),
-            computer: any(named: "computer"),
-          ),
-        ).thenAnswer((_) => accepted.future);
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots);
-        final sending = cubit.sendMessage(
-          text: "Fix the build",
-          command: null,
-          inputMode: ComposerInputMode.typed,
-          attachments: const [],
-        );
-        await _awaitCondition(() => (cubit.state as SessionDetailLoaded).localSend is LocalSendSending);
-        cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
-
-        // The block lands while the send is still in flight, so nothing is
-        // accepted yet to return.
-        await block(cubit);
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"));
-
-        accepted.complete(ApiResponse.success(null));
-        await sending;
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "Fix the build\n\nhalf typed"));
-        final state = cubit.state as SessionDetailLoaded;
-        expect(state.awaitingBridgeSubmissions, isEmpty);
-        expect(state.localSend, isA<LocalSendIdle>());
-
-        // Check setup's refresh finds the prompt gone and leaves the draft be.
-        snapshots.add(ready);
-        await cubit.checkHarnessSetup();
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "Fix the build\n\nhalf typed"));
-        expect((cubit.state as SessionDetailLoaded).composerRestorations, 1);
-      });
-
-      test("puts a send accepted after the block behind those it returned, images and all", () async {
-        final held = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
-        final first = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([2]), filename: null);
-        final second = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([3]), filename: null);
-        final secondAccepted = Completer<ApiResponse<void>>();
-        var sends = 0;
-        when(
-          () => mockSessionRepository.sendMessage(
-            sessionId: _sessionId,
-            promptId: any(named: "promptId"),
-            text: any(named: "text"),
-            attachments: any(named: "attachments"),
-            agent: any(named: "agent"),
-            model: any(named: "model"),
-            variant: any(named: "variant"),
-            fastMode: any(named: "fastMode"),
-            command: any(named: "command"),
-            commandSource: any(named: "commandSource"),
-            computer: any(named: "computer"),
-          ),
-        ).thenAnswer((_) => ++sends == 1 ? Future.value(ApiResponse.success(null)) : secondAccepted.future);
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, supportsPromptAttachments: true);
-        await cubit.sendMessage(
-          text: "first",
-          command: null,
-          inputMode: ComposerInputMode.typed,
-          attachments: [first],
-        );
-        await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
-        final sending = cubit.sendMessage(
-          text: "second",
-          command: null,
-          inputMode: ComposerInputMode.typed,
-          attachments: [second],
-        );
-        await _awaitCondition(() => (cubit.state as SessionDetailLoaded).localSend is LocalSendSending);
-        cubit
-          ..saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"))
-          ..trackComposerAttachments(attachments: [held]);
-
-        await block(cubit);
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "first\n\nhalf typed"));
-        expect(cubit.restoredAttachments, [held, first]);
-
-        // Accepted before the composer rebuilds to stage the first return.
-        secondAccepted.complete(ApiResponse.success(null));
-        await sending;
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "first\n\nsecond\n\nhalf typed"));
-        expect(cubit.restoredAttachments, [held, first, second]);
-        expect((cubit.state as SessionDetailLoaded).composerRestorations, 2);
-      });
-
       for (final (outcome, finish) in <(String, void Function(Completer<ApiResponse<bool>>))>[
         ("succeeds", (stop) => stop.complete(ApiResponse.success(true))),
         ("fails ambiguously", (stop) => stop.completeError(StateError("502 after cancellation"))),
       ]) {
-        test("returns a send once when it lands while a stop that then $outcome is in flight", () async {
+        test("keeps a send as one row when it lands while a stop that then $outcome is in flight", () async {
           final stop = Completer<ApiResponse<bool>>();
           when(
             () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
@@ -3861,13 +3733,13 @@ void main() {
           final aborting = cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
 
           await block(cubit);
-          expect(cubit.composerDraft, ComposerDraft.typed(text: "steer it"));
-
           finish(stop);
           await aborting;
 
-          expect(cubit.composerDraft, ComposerDraft.typed(text: "steer it"));
-          expect((cubit.state as SessionDetailLoaded).composerRestorations, 1);
+          expect(cubit.composerDraft, ComposerDraft.typed(text: ""));
+          final state = cubit.state as SessionDetailLoaded;
+          expect(state.queuedMessages.single.promptId, _queuedPrompt.id);
+          expect(state.bridgeQueuedPrompts, isEmpty);
         });
       }
 
@@ -3888,35 +3760,6 @@ void main() {
         // The harness the block shut down dropped it, so its row goes too.
         expect(state.bridgeQueuedPrompts, isEmpty);
         expect(state.queuedMessages, isEmpty);
-      });
-
-      test("puts the sends back ahead of the draft, and the bridge's rows with them", () async {
-        const dispatched = QueuedSessionPrompt(
-          commandSource: null,
-          handoff: null,
-          id: "prm_steering",
-          dispatchState: QueuedPromptDispatchState.dispatched,
-          text: "steered, never echoed",
-          command: null,
-          createdAt: 101,
-        );
-        final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [dispatched]);
-        await cubit.sendMessage(
-          text: "and then",
-          command: null,
-          inputMode: ComposerInputMode.typed,
-          attachments: const [],
-        );
-        await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
-        cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
-
-        await block(cubit);
-
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "steered, never echoed\n\nand then\n\nhalf typed"));
-        final state = cubit.state as SessionDetailLoaded;
-        expect(state.composerRestorations, 1);
-        expect(state.bridgeQueuedPrompts, isEmpty);
-        expect(state.awaitingBridgeSubmissions, isEmpty);
       });
 
       test("leaves a send the transcript shows as its sent message", () async {
@@ -3958,11 +3801,10 @@ void main() {
 
         await block(cubit);
 
-        expect(cubit.composerDraft, ComposerDraft.typed(text: "never shown"));
-        expect((cubit.state as SessionDetailLoaded).composerRestorations, 1);
+        expect((cubit.state as SessionDetailLoaded).queuedMessages.single.text, "never shown");
       });
 
-      test("puts dictated words back as dictated", () async {
+      test("keeps dictated words as dictated", () async {
         final cubit = await createLoadedCubit(managementSnapshots: snapshots);
         await cubit.sendMessage(
           text: "fix the build",
@@ -3974,10 +3816,8 @@ void main() {
 
         await block(cubit);
 
-        expect(
-          cubit.composerDraft,
-          ComposerDraft(text: "fix the build", voiceSpans: [VoiceOriginSpan(start: 0, end: 13)]),
-        );
+        final row = (cubit.state as SessionDetailLoaded).queuedMessages.single;
+        expect((row.text, row.inputMode), ("fix the build", ComposerInputMode.voiceAssisted));
       });
 
       test("restores nothing when every send has been shown", () async {
@@ -4643,7 +4483,7 @@ void main() {
 
           for (final succeeds in [true, false]) {
             test(
-              "returns one the bridge listed while its send was pending with its images, and no row or launch "
+              "keeps one the bridge listed while its send was pending as one row with its images, and no launch "
               "copy is left once the send ${succeeds ? "succeeds" : "fails"}",
               () async {
                 final (:cubit, :repository) = await stopWhileSending(
@@ -4671,11 +4511,11 @@ void main() {
 
                 await block(cubit);
 
-                expect(cubit.composerDraft, ComposerDraft.typed(text: "and then prm_a\n\nhalf typed"));
-                expect(cubit.restoredAttachments, [image]);
                 var state = cubit.state as SessionDetailLoaded;
+                expect(state.queuedMessages.single.promptId, "prm_a");
+                expect(state.queuedMessages.single.attachments, [image]);
                 expect(state.bridgeQueuedPrompts, isEmpty);
-                expect(state.launchFollowUps, isEmpty, reason: "its row leaves as the draft fills");
+                expect(state.launchFollowUps, isEmpty);
 
                 firstSend.complete(succeeds ? ApiResponse.success(null) : ApiResponse.error(ApiError.generic()));
                 for (var i = 0; i < 10; i++) {
@@ -4685,33 +4525,100 @@ void main() {
                 state = cubit.state as SessionDetailLoaded;
                 expect(state.awaitingBridgeSubmissions, isEmpty);
                 expect(state.launchFollowUps, isEmpty);
-                expect(state.composerRestorations, 1);
-                expect(cubit.composerDraft, ComposerDraft.typed(text: "and then prm_a\n\nhalf typed"));
+                expect(state.queuedMessages.single.promptId, "prm_a");
+                expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"));
                 expect(repository.retryFollowUp(promptId: "prm_a"), isNull, reason: "the launch no longer holds it");
                 expect(await repository.watchForSession(sessionId: _sessionId).first, isEmpty);
               },
             );
           }
 
-          test("returns one the launch's send delivers only after the block landed", () async {
+          test("a list the launch published before the block never shows one twice", () async {
+            final (:cubit, :repository) = await stopWhileSending(
+              queuedBehind: const [],
+              managementSnapshots: snapshots,
+            );
+            final shown = <SessionDetailState>[];
+            final subscription = cubit.stream.listen(shown.add);
+            addTearDown(subscription.cancel);
+
+            final blocked = block(cubit);
+            repository.addFollowUp(
+              launchId: "launch-1",
+              submission: followUp(promptId: "prm_b"),
+            );
+            await blocked;
+            await pumpEventQueue();
+
+            for (final state in shown.whereType<SessionDetailLoaded>()) {
+              final own = {for (final item in state.queuedMessages) item.promptId};
+              expect(own.intersection({for (final item in state.launchFollowUps) item.submission.promptId}), isEmpty);
+            }
+            expect((cubit.state as SessionDetailLoaded).queuedMessages.single.promptId, "prm_b");
+          });
+
+          test("a lost message sent again is still no replacement for the launch's first one", () async {
+            final cubit = await createLoadedCubit(
+              sessionLaunchRepository: launchedRepository(),
+              managementSnapshots: snapshots,
+            );
+            when(
+              () => mockSessionRepository.sendMessage(
+                sessionId: _sessionId,
+                promptId: any(named: "promptId"),
+                text: any(named: "text"),
+                attachments: any(named: "attachments"),
+                agent: any(named: "agent"),
+                model: any(named: "model"),
+                variant: any(named: "variant"),
+                fastMode: any(named: "fastMode"),
+                command: any(named: "command"),
+                commandSource: any(named: "commandSource"),
+                computer: any(named: "computer"),
+              ),
+            ).thenAnswer((_) async => ApiResponse.success(null));
+            await cubit.sendMessage(
+              text: "and then",
+              command: null,
+              inputMode: ComposerInputMode.typed,
+              attachments: const [],
+            );
+            await block(cubit);
+            snapshots.add(
+              managementFixture(
+                pluginId: "plugin-1",
+                setup: PluginSetupState.ready,
+                runtime: PluginRuntimeState.active,
+              ),
+            );
+            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).localSend is LocalSendFailed);
+
+            cubit.retryFailedSend();
+            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
+            final state = cubit.state as SessionDetailLoaded;
+            final resent = state.awaitingBridgeSubmissions.single.submission.promptId;
+            expect(state.launchHandoff?.followUpIds, contains(resent));
+          });
+
+          test("keeps one the launch's send delivers only after the block landed", () async {
             final (:cubit, repository: _) = await stopWhileSending(
               queuedBehind: const [],
               managementSnapshots: snapshots,
             );
 
             await block(cubit);
-            expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"), reason: "nothing accepted yet");
+            expect((cubit.state as SessionDetailLoaded).queuedMessages, isEmpty, reason: "nothing accepted yet");
 
             firstSend.complete(ApiResponse.success(null));
-            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).composerRestorations == 1);
+            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).queuedMessages.isNotEmpty);
 
-            expect(cubit.composerDraft, ComposerDraft.typed(text: "and then prm_a\n\nhalf typed"));
+            expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"));
             final state = cubit.state as SessionDetailLoaded;
             expect(state.awaitingBridgeSubmissions, isEmpty, reason: "the harness the block shut down dropped it");
             expect(state.launchFollowUps, isEmpty);
           });
 
-          test("returns one queued behind the launch's send with its images, and it never sends", () async {
+          test("keeps one queued behind the launch's send with its images, and it waits for the harness", () async {
             final (:cubit, :repository) = await stopWhileSending(
               queuedBehind: [
                 LaunchFollowUp.queued(
@@ -4724,8 +4631,7 @@ void main() {
 
             await block(cubit);
 
-            expect(cubit.composerDraft, ComposerDraft.typed(text: "and then prm_b\n\nhalf typed"));
-            expect(cubit.restoredAttachments, [image]);
+            expect((cubit.state as SessionDetailLoaded).queuedMessages.single.attachments, [image]);
             expect(
               [
                 for (final followUp in (cubit.state as SessionDetailLoaded).launchFollowUps)
@@ -4736,16 +4642,16 @@ void main() {
             );
 
             firstSend.complete(ApiResponse.success(null));
-            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).composerRestorations == 2);
+            await _awaitCondition(() => (cubit.state as SessionDetailLoaded).queuedMessages.length == 2);
             for (var i = 0; i < 10; i++) {
               await Future<void>.delayed(Duration.zero);
             }
 
             expect(
-              cubit.composerDraft,
-              ComposerDraft.typed(text: "and then prm_b\n\nand then prm_a\n\nhalf typed"),
-              reason: "accepted later, it comes back after what the block returned",
+              [for (final item in (cubit.state as SessionDetailLoaded).queuedMessages) item.promptId],
+              ["prm_a", "prm_b"],
             );
+            expect(cubit.composerDraft, ComposerDraft.typed(text: "half typed"));
             expect(sentPromptIds, ["prm_a"]);
             expect((cubit.state as SessionDetailLoaded).launchFollowUps, isEmpty);
             expect(await repository.watchForSession(sessionId: _sessionId).first, isEmpty);

@@ -138,7 +138,7 @@ QueuedSessionSubmission _imageSubmission({required String promptId, required Lis
 
 void main() {
   test("an unconfirmed message holds back later ones until it fails and is retried", () {
-    const failure = PromptSendFailure.notFound(canRetry: true);
+    const failure = PromptSendFailure.notFound(canRetry: true, accepted: false);
     const later = QueuedSessionSubmission.text(
       missingAttachmentCount: 0,
       promptId: "prompt-2",
@@ -183,7 +183,7 @@ void main() {
           final submission = _imageSubmission(promptId: "image-prompt", byteLengths: [10, 20]);
           queue.enqueue(submission);
           queue.beginSend();
-          if (accepted) queue.parkAccepted(epoch: 1);
+          if (accepted) queue.parkAccepted(epoch: 1, sentAt: DateTime(2026));
 
           queue.reconcileBridgeQueue(promptIds: {submission.promptId});
 
@@ -225,7 +225,7 @@ void main() {
         final submission = _imageSubmission(promptId: "image-$i", byteLengths: [halfBudget - 1, 1]);
         queue.enqueue(submission);
         queue.beginSend();
-        queue.parkAccepted(epoch: i);
+        queue.parkAccepted(epoch: i, sentAt: DateTime(2026));
         promptIds.add(submission.promptId);
         queue.reconcileBridgeQueue(promptIds: promptIds);
         final retainedBytes = queue.bridgePromptAttachments.values
@@ -358,7 +358,7 @@ void main() {
       final resent = queue.beginSend();
       expect(resent, same(first));
       expect(resent?.promptId, first?.promptId);
-      queue.parkAccepted(epoch: 1);
+      queue.parkAccepted(epoch: 1, sentAt: DateTime(2026));
       expect(queue.beginSend()?.displayText, "existing");
     });
 
@@ -442,7 +442,7 @@ void main() {
       expect(queue.items.map((e) => e.displayText), ["msg1", "msg2"]);
 
       expect(queue.beginSend()?.displayText, "msg1");
-      queue.parkAccepted(epoch: 1);
+      queue.parkAccepted(epoch: 1, sentAt: DateTime(2026));
       expect(queue.items.map((e) => e.displayText), ["msg2"]);
       expect(queue.active, isNull);
     });

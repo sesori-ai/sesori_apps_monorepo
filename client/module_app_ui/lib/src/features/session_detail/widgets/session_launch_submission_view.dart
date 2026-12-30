@@ -40,6 +40,9 @@ class const SessionLaunchSubmissionView({
   required final List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
   required final List<LaunchFollowUp> launchFollowUps,
   required final List<QueuedSessionSubmission> queuedMessages,
+
+  /// Those of [queuedMessages] that can't be cancelled for now.
+  required final Set<String> lockedPromptIds,
   required final LaunchFollowUpAction? onRetryLaunchFollowUp,
   required final LaunchFollowUpAction? onRemoveLaunchFollowUp,
   required final ValueChanged<int>? onCancelQueuedMessage,
@@ -126,7 +129,7 @@ class const SessionLaunchSubmissionView({
           submission: submission,
           // The session screen's list times them from the launch too, so it
           // takes over with their lines as they are.
-          presentation: onCancelQueuedMessage == null
+          presentation: onCancelQueuedMessage == null || lockedPromptIds.contains(submission.promptId)
               ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: sendingSince)
               : QueuedMessageBubblePresentation.pending(
                   onCancel: () => onCancelQueuedMessage(index),

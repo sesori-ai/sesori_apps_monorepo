@@ -4,11 +4,13 @@ import "dart:typed_data";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/src/foundation/identity/prompt_id.dart";
 import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
+import "../../services/session_interaction_calculator_test.dart" show managementFixture;
 
 const _sessionId = "session-1";
 const _connected = ConnectionStatus.connected(
@@ -41,12 +43,16 @@ void main() {
     List<QueuedSessionPrompt>? bridgeQueue = const [],
     int? olderCursor,
     Map<int, SessionMessagePage> olderPages = const {},
+    bool blocked = false,
+    bool awaitingHarnessSync = false,
   }) async {
     final app = _App(online: online, messages: messages, bridgeQueue: bridgeQueue)
+      ..awaitingHarnessSync = awaitingHarnessSync
       ..olderCursor = olderCursor
       ..olderPages = olderPages;
     final drafts = composerDraftRepositoryOver(persister: persister);
     await drafts.load();
+    if (blocked) app.harness.add(_harnessBlocked);
     app.open(drafts: drafts, clock: clock);
     addTearDown(app.close);
     await pumpEventQueue();
@@ -136,7 +142,7 @@ void main() {
       final promptId = await closeWhileSending(text: "hello");
       final app = await open(online: true);
 
-      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
       expect(app.failure?.provesNotRun, isTrue);
       expect(app.sent, isEmpty);
 
@@ -182,7 +188,7 @@ void main() {
           },
         );
 
-        expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
       });
 
       test("stays waiting when an older page can't be loaded, also through Stop", () async {
@@ -248,7 +254,7 @@ void main() {
     expect(app.loaded.localSend, isA<LocalSendFailed>());
 
     final reopened = await open(online: true);
-    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true));
+    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
     expect(reopened.sent, isEmpty);
   });
 
@@ -258,7 +264,7 @@ void main() {
 
     final app = await open(online: true);
     expect(app.sent, isEmpty);
-    expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+    expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
     expect(app.waitingTexts, ["two"]);
 
     app.cubit.retryFailedSend();
@@ -271,12 +277,12 @@ void main() {
   test("30 days after its first send a message offers no Retry", () async {
     await closeWhileSending(text: "hello");
     clock.now = clock.now.add(const Duration(days: 29, hours: 23));
-    expect((await open(online: true)).failure, const PromptSendFailure.notFound(canRetry: true));
+    expect((await open(online: true)).failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
 
     clock.now = clock.now.add(const Duration(hours: 1));
     expect(
       (await open(online: true)).failure,
-      const PromptSendFailure.notFound(canRetry: false),
+      const PromptSendFailure.notFound(canRetry: false, accepted: false),
     );
   });
 
@@ -295,7 +301,7 @@ void main() {
 
     final reopened = await open(online: true, bridgeQueue: [_queued(promptId: app.sent.single.promptId)]);
     expect(reopened.sent, isEmpty);
-    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false));
+    expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false, accepted: false));
 
     final offline = (await open(online: false)).waiting.last;
     expect(offline.missingAttachmentCount, 1);
@@ -340,7 +346,7 @@ void main() {
       final app = await open(online: true);
       await app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
       await pumpEventQueue();
-      expect(app.failure, const PromptSendFailure.notFound(canRetry: false));
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: false, accepted: false));
       expect(app.cubit.composerDraft.text, isEmpty);
 
       app.cubit.removeFailedSend();
@@ -410,7 +416,7 @@ void main() {
       answers.first.complete(ApiResponse.error(ApiError.generic()));
       await pumpEventQueue();
 
-      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
       expect(app.waitingTexts, ["two"]);
       expect(app.sent, isEmpty);
     });
@@ -424,7 +430,7 @@ void main() {
       app.open(drafts: left.drafts, clock: clock);
       addTearDown(app.close);
       await pumpEventQueue();
-      expect(app.failure, const PromptSendFailure.notFound(canRetry: true));
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
       expect(app.sent, isEmpty);
       expect([for (final sent in left.sent) sent.text], ["one"]);
 
@@ -518,16 +524,359 @@ void main() {
       expect(reopened.waitingTexts, isEmpty);
     });
   });
+
+  // A harness that loses its sign-in is shut down, and the messages it took
+  // and has not shown go with it. A bridge of v2.0.0 or later hands them back
+  // as rows of its queue; an older one drops them.
+  group("a message the harness took before it was blocked", () {
+    const dispatched = QueuedPromptDispatchState.dispatched;
+    const notSent = QueuedPromptDispatchState.notSent;
+
+    /// Sends [text], which the bridge accepts. Returns its prompt id.
+    Future<String> accept(_App app, {String text = "hello", List<ComposerAttachment> attachments = const []}) async {
+      await app.send(text: text, attachments: attachments);
+      await pumpEventQueue();
+      return app.sent.last.promptId;
+    }
+
+    /// Fails when any state [app] showed had a message twice, or when one ever
+    /// reached the message box.
+    void expectOnePlace(_App app, {String box = ""}) {
+      for (final state in app.shown.whereType<SessionDetailLoaded>()) {
+        final rows = [
+          for (final prompt in state.bridgeQueuedPrompts) prompt.id,
+          for (final submission in state.queuedMessages) submission.promptId,
+          for (final (:submission, since: _) in state.awaitingBridgeSubmissions) submission.promptId,
+          ...switch (state.localSend) {
+            LocalSendFailed(:final submission) || LocalSendSending(:final submission) => [submission.promptId],
+            LocalSendIdle() => const <String>[],
+          },
+          for (final message in state.messages)
+            if (message.info case MessageUser(:final promptId?)) promptId,
+        ];
+        expect(rows.toSet(), hasLength(rows.length), reason: "$rows");
+        expect(state.composerRestorations, 0);
+      }
+      expect(app.cubit.composerDraft.text, box);
+    }
+
+    for (final order in [
+      ["listed", "block", "handed back"],
+      ["listed", "handed back", "block"],
+      ["block", "listed", "handed back"],
+      ["block", "handed back"],
+    ]) {
+      test("is only the row the bridge hands back: ${order.join(", ")}", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        for (final step in order) {
+          await switch (step) {
+            "listed" => app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched)]),
+            "handed back" => app.bridgeLists([_queued(promptId: promptId, dispatchState: notSent)]),
+            _ => app.blockHarness(),
+          };
+        }
+        expect(app.loaded.bridgeQueuedPrompts.single.dispatchState, notSent);
+        expect(app.waitingTexts, isEmpty);
+        expect(persister.strings, isEmpty);
+
+        await app.unblockHarness();
+        expect(app.loaded.bridgeQueuedPrompts.single.id, promptId);
+        expect(app.sent, hasLength(1));
+        expectOnePlace(app);
+      });
+    }
+
+    for (final order in [
+      ["listed", "block", "dropped"],
+      ["block", "listed", "dropped"],
+      ["listed", "block"],
+      ["block"],
+    ]) {
+      test("is this app's own row when the bridge drops it: ${order.join(", ")}", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        for (final step in order) {
+          await switch (step) {
+            "listed" => app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched)]),
+            "dropped" => app.bridgeLists(const []),
+            _ => app.blockHarness(),
+          };
+        }
+        expect(app.waiting.single.promptId, promptId);
+        app.bridgeQueue = const [];
+
+        await app.unblockHarness();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+        expect(app.sent, hasLength(1));
+
+        // The bridge answers the first id without running it again.
+        app.cubit.retryFailedSend();
+        await pumpEventQueue();
+        expect([for (final sent in app.sent) sent.text], ["hello", "hello"]);
+        expect(app.sent.last.promptId, resentPromptId(promptId: promptId));
+        expect(persister.strings, isEmpty);
+        expectOnePlace(app);
+      });
+    }
+
+    test("is still there after the chat was closed, on the same computer, and goes out once", () async {
+      final before = await open(online: true);
+      final promptId = await accept(before);
+      await before.blockHarness();
+      await before.cubit.close();
+
+      final blocked = await open(online: true, blocked: true);
+      expect(blocked.unsentPromptIds, [promptId]);
+      expect(blocked.sent, isEmpty);
+
+      final app = await open(online: true);
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+      app.cubit.retryFailedSend();
+      await pumpEventQueue();
+      expect(app.sent.single.promptId, resentPromptId(promptId: promptId));
+
+      final after = await open(online: true);
+      expect(after.unsentPromptIds, isEmpty);
+      expect(persister.strings, isEmpty);
+    });
+
+    test("tells the screen which rows it can't act on, also while history is unavailable", () async {
+      final before = await open(online: true);
+      final promptId = await accept(before);
+      await before.blockHarness();
+      await before.send(text: "never sent");
+      expect(before.loaded.takenBackPromptIds, {promptId});
+
+      final app = await open(online: true, blocked: true, awaitingHarnessSync: true);
+      expect(app.cubit.state, isA<SessionDetailHarnessUnavailable>());
+      expect(app.cubit.state.takenBackPromptIds, {promptId});
+    });
+
+    test("is dropped after a restart when the bridge lists it or the chat shows it", () async {
+      final before = await open(online: true);
+      final promptId = await accept(before);
+      await before.blockHarness();
+      final stored = {...persister.strings};
+
+      final listed = await open(
+        online: true,
+        bridgeQueue: [_queued(promptId: promptId, dispatchState: notSent)],
+      );
+      expect(listed.unsentPromptIds, isEmpty);
+      expect(persister.strings, isEmpty);
+
+      persister.strings.addAll(stored);
+      final delivered = await open(online: true, messages: [_delivered(promptId: promptId)]);
+      expect(delivered.unsentPromptIds, isEmpty);
+      expect(persister.strings, isEmpty);
+      expectOnePlace(listed);
+      expectOnePlace(delivered);
+    });
+
+    test("a Retry whose answer never came keeps the new id", () async {
+      final before = await open(online: true);
+      final promptId = await accept(before);
+      await before.blockHarness();
+      await before.unblockHarness();
+      before.answer = () => Completer<ApiResponse<void>>().future;
+      before.cubit.retryFailedSend();
+      await pumpEventQueue();
+
+      final app = await open(online: true);
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
+      app.cubit.retryFailedSend();
+      await pumpEventQueue();
+      expect(app.sent.single.promptId, resentPromptId(promptId: promptId));
+    });
+
+    test("holds back what was sent after it, in order", () async {
+      final app = await open(online: true);
+      await accept(app, text: "one");
+      final answer = Completer<ApiResponse<void>>();
+      app.answer = () => answer.future;
+      unawaited(app.send(text: "two"));
+      await pumpEventQueue();
+      await app.send(text: "three");
+      await app.blockHarness();
+      answer.complete(ApiResponse.success(null));
+      await pumpEventQueue();
+      expect(app.waitingTexts, ["one", "two", "three"]);
+
+      await app.unblockHarness();
+      expect(app.failure, isA<NotFoundPromptSend>());
+      expect(app.waitingTexts, ["two", "three"]);
+      expect([for (final sent in app.sent) sent.text], ["one", "two"]);
+      expect((await open(online: true)).waitingTexts, ["two", "three"]);
+      expectOnePlace(app);
+    });
+
+    test("keeps its picture while the app runs, and says it is gone after a restart", () async {
+      final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+      final app = await open(online: true);
+      final promptId = await accept(app, text: "look", attachments: [image]);
+      await app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched, attachmentCount: 1)]);
+      await app.blockHarness();
+      expect(app.waiting.single.attachments, [image]);
+      expect(app.waiting.single.missingAttachmentCount, 0);
+
+      final reopened = await open(online: true);
+      expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false, accepted: true));
+      expect(reopened.sent, isEmpty);
+    });
+
+    test("one listed with a picture this device never had says so, also after a restart", () async {
+      final app = await open(online: true);
+      const promptId = "prm_elsewhere";
+      await app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched, attachmentCount: 1)]);
+      await app.blockHarness();
+      expect(app.waiting.single.missingAttachmentCount, 1);
+
+      final reopened = await open(online: true);
+      expect(reopened.failure, const PromptSendFailure.notFound(canRetry: false, accepted: true));
+    });
+
+    test("one the chat shows is not taken back when the bridge still lists it", () async {
+      final app = await open(online: true, messages: [_delivered(promptId: "prm_shown")]);
+      await app.bridgeLists([_queued(promptId: "prm_shown", dispatchState: dispatched)]);
+      await app.blockHarness();
+      expect(app.waiting, isEmpty);
+    });
+
+    test("one another device sent keeps its command, and its words as dictated", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([
+        _queued(promptId: "prm_command", dispatchState: dispatched).copyWith(command: "review", text: "main"),
+        _queued(promptId: "prm_dictated", dispatchState: dispatched).copyWith(text: wrapDictatedText(text: "fix it")),
+      ]);
+      await app.blockHarness();
+      expect([for (final row in app.waiting) row.displayText], ["/review main", wrapDictatedText(text: "fix it")]);
+      expect(app.waiting.last.text, "fix it");
+    });
+
+    test("one the bridge moved between sessions stays the bridge's", () async {
+      final app = await open(online: true);
+      const handoff = MessageHandoff.unknown();
+      await app.bridgeLists([_queued(promptId: "prm_handoff", dispatchState: dispatched, handoff: handoff)]);
+      await app.blockHarness();
+      expect(app.loaded.bridgeQueuedPrompts.single.id, "prm_handoff");
+      expect(app.waiting, isEmpty);
+    });
+
+    group("is neither lost nor moved into the message box when", () {
+      test("the chat is closed while the bridge's queue is still being read", () async {
+        final before = await open(online: true);
+        final promptId = await accept(before);
+        await before.blockHarness();
+        before.loadGate = Completer<void>();
+        await before.unblockHarness();
+        await before.cubit.close();
+
+        final app = await open(online: true);
+        expect(app.unsentPromptIds, [promptId]);
+        expect(app.cubit.composerDraft.text, isEmpty);
+      });
+
+      test("the harness is back before a read that then fails", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        await app.blockHarness();
+        app.bridgeQueue = null;
+        await app.unblockHarness();
+        expect(app.failure, isNull);
+        expect(app.waiting.single.promptId, promptId);
+        expect(app.sent, hasLength(1));
+
+        app.bridgeQueue = [_queued(promptId: promptId, dispatchState: notSent)];
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.unsentPromptIds, isEmpty);
+        expectOnePlace(app);
+      });
+
+      test("an empty answer read before the block lands after the bridge listed it", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        await app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched)]);
+        await app.blockHarness();
+        app.bridgeQueue = const [];
+        final late = app.loadGate = Completer<void>();
+        await app.unblockHarness();
+        await app.blockHarness();
+        await app.bridgeLists([_queued(promptId: promptId, dispatchState: notSent)]);
+        app.bridgeQueue = const [];
+        late.complete();
+        await pumpEventQueue();
+
+        expect(app.loaded.bridgeQueuedPrompts.single.id, promptId);
+        expect(app.unsentPromptIds, isEmpty);
+        expectOnePlace(app);
+      });
+
+      test("an empty answer read before it was accepted lands while the next one is typed", () async {
+        final app = await open(online: true);
+        await accept(app, text: "one");
+        await app.blockHarness();
+        final late = app.loadGate = Completer<void>();
+        await app.unblockHarness();
+        await app.blockHarness();
+        app.cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "next"));
+        late.complete();
+        await pumpEventQueue();
+
+        expect(app.unsentTexts, ["one"]);
+        expectOnePlace(app, box: "next");
+      });
+    });
+
+    for (final listedMeanwhile in [false, true]) {
+      test("a queue read before the block does not bring back a row the bridge then drops, "
+          "${listedMeanwhile ? "also one listed meanwhile" : "not listed yet"}", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        app.bridgeQueue = [_queued(promptId: promptId, dispatchState: dispatched)];
+        final late = app.loadGate = Completer<void>();
+        app.status.add(_offline);
+        await pumpEventQueue();
+        app.goOnline();
+        await pumpEventQueue();
+        if (listedMeanwhile) {
+          await app.bridgeLists([_queued(promptId: promptId, dispatchState: dispatched)]);
+        }
+        await app.blockHarness();
+        late.complete();
+        await pumpEventQueue();
+        expect(app.waiting.single.promptId, promptId);
+        expect(app.failure, isNull, reason: "that answer can't tell what the block dropped");
+        expect(app.loaded.bridgeQueuedPrompts, isEmpty);
+        await app.bridgeLists(const []);
+        expect(app.waiting.single.promptId, promptId);
+        expectOnePlace(app);
+      });
+    }
+  });
+
+  test("two devices that resend the same lost message use the same new id", () {
+    const promptId = "prm_00000000000000000000000000000fff";
+    expect(resentPromptId(promptId: promptId), "prm_00000000000000000000000000001000");
+    expect(
+      resentPromptId(promptId: "prm_ffffffffffffffffffffffffffffffff"),
+      "prm_00000000000000000000000000000000",
+    );
+  });
 }
 
 /// One run of the app with the chat open.
 class _App({
   required bool online,
-  required final List<MessageWithParts> messages,
-  required final List<QueuedSessionPrompt>? bridgeQueue,
+  required var List<MessageWithParts> messages,
+  required var List<QueuedSessionPrompt>? bridgeQueue,
 }) {
   final MockSessionRepository _repository = MockSessionRepository();
   final BehaviorSubject<ConnectionStatus> status = BehaviorSubject.seeded(online ? _connected : _offline);
+  final StreamController<SesoriSessionEvent> events = StreamController.broadcast();
+  final BehaviorSubject<PluginManagementLoadResult> harness = BehaviorSubject.seeded(_harnessReady);
+  final List<SessionDetailState> shown = [];
   final List<({String promptId, String text})> sent = [];
   Future<ApiResponse<void>> Function() answer = () async => ApiResponse.success(null);
   bool isOnline = online;
@@ -536,6 +885,9 @@ class _App({
   /// are asked for with. One that is missing can't be loaded.
   int? olderCursor;
   Map<int, SessionMessagePage> olderPages = const {};
+
+  /// Whether the bridge's stored history is behind the harness.
+  bool awaitingHarnessSync = false;
 
   /// Holds each stop that starts while it is set.
   Completer<void>? stopGate;
@@ -564,6 +916,14 @@ class _App({
 
   List<String> get waitingTexts => [for (final submission in waiting) submission.text];
 
+  /// The app's own copies, whether waiting or held for the user.
+  List<QueuedSessionSubmission> get _unsent => [
+    if (loaded.localSend case LocalSendFailed(:final submission)) submission,
+    ...waiting,
+  ];
+  List<String> get unsentPromptIds => [for (final submission in _unsent) submission.promptId];
+  List<String> get unsentTexts => [for (final submission in _unsent) submission.text];
+
   PromptSendFailure? get failure => switch (loaded.localSend) {
     LocalSendFailed(:final failure) => failure,
     LocalSendIdle() || LocalSendSending() => null,
@@ -579,6 +939,28 @@ class _App({
   Future<void> close() async {
     await cubit.close();
     await status.close();
+    await events.close();
+    await harness.close();
+  }
+
+  Future<void> blockHarness() async {
+    harness.add(_harnessBlocked);
+    await pumpEventQueue();
+  }
+
+  Future<void> unblockHarness() async {
+    harness.add(_harnessReady);
+    await pumpEventQueue();
+  }
+
+  /// The bridge's queue changes and it says so.
+  Future<void> bridgeLists(List<QueuedSessionPrompt> prompts) async {
+    bridgeQueue = prompts;
+    if (SesoriSseEvent.sessionQueuedPrompts(sessionID: _sessionId, prompts: prompts)
+        case final SesoriSessionEvent event) {
+      events.add(event);
+    }
+    await pumpEventQueue();
   }
 
   void open({required ComposerDraftRepository drafts, required ClockProvider clock}) {
@@ -614,10 +996,12 @@ class _App({
       return ApiResponse.success(true);
     });
     final connection = MockConnectionService();
-    when(() => connection.sessionEvents(_sessionId)).thenAnswer((_) => const Stream.empty());
+    when(() => connection.sessionEvents(_sessionId)).thenAnswer((_) => events.stream);
     when(() => connection.events).thenAnswer((_) => const Stream.empty());
     when(() => connection.status).thenAnswer((_) => status);
     when(() => connection.currentStatus).thenAnswer((_) => status.value);
+    final plugins = stubbedPluginManagementService();
+    when(() => plugins.snapshots).thenAnswer((_) => harness);
     final loadService = MockSessionDetailLoadService();
     when(
       () => loadService.loadMetadata(sessionId: any(named: "sessionId")),
@@ -630,7 +1014,12 @@ class _App({
       await loadGate?.future;
       return isOnline
           ? SessionDetailLoadResult.loaded(
-              snapshot: _snapshot(messages: messages, bridgeQueue: bridgeQueue, olderCursor: olderCursor),
+              snapshot: _snapshot(
+                messages: messages,
+                bridgeQueue: bridgeQueue,
+                olderCursor: olderCursor,
+                awaitingHarnessSync: awaitingHarnessSync,
+              ),
             )
           : const SessionDetailLoadResult.waitingForConnection();
     }
@@ -648,6 +1037,12 @@ class _App({
       ),
     ).thenAnswer(load);
     when(
+      () => loadService.loadWithoutHarness(
+        session: any(named: "session"),
+        projectId: any(named: "projectId"),
+      ),
+    ).thenAnswer(load);
+    when(
       () => loadService.loadOlderMessages(
         sessionId: any(named: "sessionId"),
         before: any(named: "before"),
@@ -659,7 +1054,7 @@ class _App({
     ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
     cubit = SessionDetailCubit(
       connection,
-      pluginManagementService: stubbedPluginManagementService(),
+      pluginManagementService: plugins,
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: _repository),
@@ -684,13 +1079,26 @@ class _App({
       sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
       clock: clock,
     );
+    cubit.stream.listen(shown.add);
   }
 }
+
+final _harnessReady = managementFixture(
+  pluginId: "plugin-1",
+  setup: PluginSetupState.ready,
+  runtime: PluginRuntimeState.active,
+);
+final _harnessBlocked = managementFixture(
+  pluginId: "plugin-1",
+  setup: PluginSetupState.authenticationRequired,
+  runtime: PluginRuntimeState.stopping,
+);
 
 SessionDetailSnapshot _snapshot({
   required List<MessageWithParts> messages,
   required List<QueuedSessionPrompt>? bridgeQueue,
   required int? olderCursor,
+  required bool awaitingHarnessSync,
 }) => SessionDetailSnapshot(
   areOptionsStale: false,
   pluginId: "claude",
@@ -701,7 +1109,7 @@ SessionDetailSnapshot _snapshot({
   messages: messages,
   olderMessagesCursor: olderCursor,
   userMessagesBefore: null,
-  awaitingHarnessSync: false,
+  awaitingHarnessSync: awaitingHarnessSync,
   pendingQuestions: const [],
   pendingPermissions: const [],
   editsAutoAccepted: false,
@@ -727,13 +1135,19 @@ SessionDetailSnapshot _snapshot({
   supportsRewind: false,
 );
 
-QueuedSessionPrompt _queued({required String promptId}) => QueuedSessionPrompt(
+QueuedSessionPrompt _queued({
+  required String promptId,
+  QueuedPromptDispatchState dispatchState = QueuedPromptDispatchState.queued,
+  int attachmentCount = 0,
+  MessageHandoff? handoff,
+}) => QueuedSessionPrompt(
+  dispatchState: dispatchState,
   commandSource: null,
-  handoff: null,
+  handoff: handoff,
   id: promptId,
   text: "hello",
   command: null,
-  attachmentCount: 0,
+  attachmentCount: attachmentCount,
   createdAt: 100,
 );
 

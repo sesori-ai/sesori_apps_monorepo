@@ -379,6 +379,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           onRemoveLaunchFollowUp: ({required promptId}) => removedLaunchFollowUpIds.add(promptId),
           awaitingBridgeSubmissions: _awaitingBridgeSubmissions,
           queuedMessages: _queuedMessages,
+          lockedPromptIds: const {},
           isLoadingOlderMessages: _isLoadingOlderMessages,
           isRefreshing: _isRefreshing,
           currentPromptId: currentPromptId,
@@ -3374,7 +3375,7 @@ void main() {
 
     harnessKey.harness.beginSending();
     await tester.pump();
-    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false));
+    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.notFound(canRetry: false, accepted: false));
     await tester.pumpAndSettle();
     expect(lost, findsOneWidget);
     expect(find.widgetWithText(TextButton, "Retry"), findsNothing);

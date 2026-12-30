@@ -54,20 +54,26 @@ defaults and queued client sends coherent.
   since its release and cancel controls are hidden; the draft and staged
   attachments stay for when the composer returns.
   A turn the block cuts off (a gateway or login failure mid-turn) ends with it:
-  its Working or Retrying row stops. The harness it shuts down drops the sends it
-  accepted and had not shown yet, such as a follow-up still "Sending to" it, so
-  as the block lands each of those leaves its row and goes back into the hidden
-  composer, oldest first with a blank line between each, ahead of the draft, as
-  a stop returns queued messages: dictated words stay dictated, and the images
-  this screen still holds come back after the composer's own. A composer
-  restored this way returns after Check setup holding them, and the refresh
-  does not put them back again. A send still in flight as the block lands goes
-  back the same way once the shut-down harness accepts it, after the ones
-  already returned and ahead of the draft, its images after theirs, even when
-  it lands before the composer has shown them. A Stop pressed before the block
-  lands and answered after it returns each message once, whichever path takes
-  it first. A send the transcript shows stays there as its sent message and is
-  not restored.
+  its Working or Retrying row stops. An unsent message is in one place, a row in
+  the chat, and never also in the composer. The harness it shuts down drops the
+  sends it accepted and had not shown yet, such as a follow-up still "Sending to"
+  it, so as the block lands the app keeps each as its own waiting row, oldest first,
+  ahead of what was sent after it, and stores it
+  ([client persistence](client-persistence.md)): it survives closing the chat,
+  another computer and an app restart. The composer and its draft don't change.
+  Its row goes once the bridge lists that prompt id or the transcript shows it: a
+  bridge of v2.0.0 or later lists it as not sent, whichever of the block and that
+  listing comes first, and an older one lists nothing. While the block lasts the
+  row offers no action. The first load after it that can tell (see below) shows a
+  message neither has with "Couldn’t send", Retry and Remove. It is never resent
+  by itself and holds back later ones. Its Retry sends under a new prompt id, as
+  the bridge answers the first without running it again; two devices that retry the
+  same message use the same new id, so it still runs once. A send still in
+  flight as the block lands becomes such a row once accepted. A Stop pressed
+  before the block lands and answered after it leaves these rows in the list. A
+  send the transcript shows stays there as its sent message.
+  Known limit: with a bridge older than v2.0.0, a message accepted before the chat
+  closed is lost when the harness is blocked while the chat is closed.
   Open response dialogs close without answering when availability changes.
 - Disconnects, background/resume reconnects, and the management snapshot refresh
   that follows preserve a loaded chat's last known availability. A usable chat
@@ -102,9 +108,7 @@ defaults and queued client sends coherent.
   archives the session.
 - Pending local sends stop draining while blocked; users can still cancel those
   local-only entries, but cannot cancel a bridge-owned prompt until interaction is
-  usable. Existing queue behavior otherwise stays unchanged. Beyond returning the
-  sends a block drops, availability gating adds no failed-send recovery,
-  persistence, attachment retention or retry redesign.
+  usable, nor a message the blocked harness had accepted.
 
 - A prompt send targets one session with optional agent, model, and variant.
   Prompt and slash-command sends complete on acceptance — durably enqueued by
@@ -1135,7 +1139,8 @@ defaults and queued client sends coherent.
   arguments, reason, and removal action.
 - Read-only, archived, and harness-blocked views retain inline pending bubbles
   even without a composer. Remote cancellation is disabled there; local queued
-  submissions remain removable while blocked, but not on read-only routes.
+  submissions remain removable while blocked, except those the harness had
+  accepted, but not on read-only routes.
   A turn started on one client is visible to every other client of that bridge.
 - Outgoing message bubbles use the neutral raised surface, 12px corners and
   10px padding, aligned right and sized against the available transcript width

@@ -52,10 +52,11 @@ desktop do not resolve it. No coding plugin participates.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
-- Sent messages the bridge has not accepted are one plaintext string preference
+- Sent messages the bridge has not accepted, or that a blocked harness had
+  accepted and not shown, are one plaintext string preference
   (`queued_messages_v1`) under the same rules: per session, each message's prompt
-  id, words, command, picks, attachment count, and when it was sent and first
-  left the app. That last time is stored before the request leaves; when the
+  id, words, command, picks, attachment count, whether the bridge had accepted
+  it, and when it was sent and first left the app. That last time is stored before the request leaves; when the
   write fails the message still goes out and its record is removed, so a restart
   never treats it as unsent. The bridge accepting or listing it, Remove, taking
   it back into the composer, Stop, the session's deletion while connected and

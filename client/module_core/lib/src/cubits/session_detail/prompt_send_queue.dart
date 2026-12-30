@@ -98,6 +98,19 @@ class PromptSendQueue() {
     _items.addLast(submission);
   }
 
+  /// Takes back submissions a blocked harness dropped, ahead of the ones queued
+  /// after them and behind those it dropped before. One with a failure must not
+  /// send by itself; see [holdUnconfirmedHead].
+  void takeBack(List<({QueuedSessionSubmission submission, PromptSendFailure? failure})> taken) {
+    final later = _items.skipWhile((item) => isUnconfirmed(promptId: item.promptId)).toList();
+    _items.removeWhere(later.contains);
+    for (final (:submission, :failure) in taken) {
+      if (failure != null) _unconfirmed[submission.promptId] = failure;
+      _items.addLast(submission);
+    }
+    _items.addAll(later);
+  }
+
   /// Keeps a waiting submission from sending by itself, as an earlier opening
   /// of this chat sent it already.
   void markUnconfirmed({required String promptId, required PromptSendFailure failure}) =>
@@ -105,6 +118,13 @@ class PromptSendQueue() {
 
   /// Whether [promptId] waits for [holdUnconfirmedHead].
   bool isUnconfirmed({required String promptId}) => _unconfirmed.containsKey(promptId);
+
+  /// The waiting submissions the bridge accepted, whose harness may still hand
+  /// them back to it.
+  Set<String> get takenBackPromptIds => {
+    for (final item in _items)
+      if (_unconfirmed[item.promptId] case NotFoundPromptSend(accepted: true)) item.promptId,
+  };
 
   /// Moves a head added by [enqueueUnconfirmed] into the failed slot, once the
   /// chat and the bridge queue turned out not to have it. Returns whether it
@@ -146,12 +166,14 @@ class PromptSendQueue() {
   /// [epoch] is the caller's monotonic park counter; a snapshot whose fetch
   /// began after this park is authoritative for the prompt and may settle it
   /// via [settleAwaitingAbsent].
-  void parkAccepted({required int epoch}) {
+  ///
+  /// [sentAt] is about when it was sent, for [awaitingSentAt].
+  void parkAccepted({required int epoch, required DateTime sentAt}) {
     final active = _active;
     _active = null;
     if (active == null) return;
     if (_settledElsewhere.remove(active.promptId)) return;
-    _awaitingBridge.add((submission: active, since: null, epoch: epoch));
+    _awaitingBridge.add((submission: active, since: null, sentAt: sentAt, epoch: epoch));
   }
 
   /// Parks a submission another owner sent and the bridge accepted, exactly as
@@ -159,9 +181,20 @@ class PromptSendQueue() {
   /// submissions not yet settled, so there is no mark to consume here.
   /// [since] is when a launch follow-up was sent, or null for a send from
   /// this screen, such as an edit's, as [parkAccepted] parks one.
-  void adoptAccepted({required QueuedSessionSubmission submission, required DateTime? since, required int epoch}) {
-    _awaitingBridge.add((submission: submission, since: since, epoch: epoch));
+  void adoptAccepted({
+    required QueuedSessionSubmission submission,
+    required DateTime? since,
+    required DateTime sentAt,
+    required int epoch,
+  }) {
+    _awaitingBridge.add((submission: submission, since: since, sentAt: sentAt, epoch: epoch));
   }
+
+  /// The accepted submissions of [awaitingBridge], each with about when it was
+  /// sent.
+  List<({QueuedSessionSubmission submission, DateTime sentAt})> get awaitingSentAt => [
+    for (final entry in _awaitingBridge) (submission: entry.submission, sentAt: entry.sentAt),
+  ];
 
   /// Accepted submissions whose bridge-side representation has not arrived
   /// yet, oldest first.
@@ -179,7 +212,7 @@ class PromptSendQueue() {
     );
   }
 
-  final List<({QueuedSessionSubmission submission, DateTime? since, int epoch})> _awaitingBridge = [];
+  final List<({QueuedSessionSubmission submission, DateTime? since, DateTime sentAt, int epoch})> _awaitingBridge = [];
 
   /// Restores the active submission at the head after a failed send.
   ///
@@ -218,10 +251,10 @@ class PromptSendQueue() {
     return true;
   }
 
-  /// Puts the failed submission back at the head, so its resend carries the
-  /// same prompt id and the bridge's dedup can never run it twice. [resend]
-  /// picks what goes back: the held submission, or it with other options,
-  /// never another id.
+  /// Puts the failed submission back at the head. [resend] picks what goes
+  /// back: the held submission or it with other options, under the same prompt
+  /// id, so the bridge's dedup can never run it twice. Only one the bridge
+  /// accepted and lost goes under another; see [resentPromptId].
   void retryFailedSend({required QueuedSessionSubmission Function(LocalSendFailed failed) resend}) {
     final failed = _failed;
     if (failed == null) return;
