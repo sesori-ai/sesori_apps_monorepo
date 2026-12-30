@@ -2002,11 +2002,11 @@ void main() {
       }
 
       // As Codex sends it, the same in 0.179.0 and 0.180.0.
-      PluginQuotaReset resetAfter({
+      void update({
         required Object? reachedType,
         required (Object, Object?) primary,
         required (int, int?)? secondary,
-        Object? primaryMinutes = 300,
+        required Object? primaryMinutes,
       }) {
         mapper.mapParsed(
           notification: CodexServerNotification(
@@ -2029,8 +2029,48 @@ void main() {
             },
           ),
         );
+      }
+
+      PluginQuotaReset resetAfter({
+        required Object? reachedType,
+        required (Object, Object?) primary,
+        required (int, int?)? secondary,
+        Object? primaryMinutes = 300,
+      }) {
+        update(reachedType: reachedType, primary: primary, secondary: secondary, primaryMinutes: primaryMinutes);
         return refuse();
       }
+
+      // As for used-up credits: Codex sends the same error, but no update.
+      test("doesn't get the reset of a refused turn before it", () {
+        expect(
+          resetAfter(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null),
+          isA<PluginQuotaResetKnown>(),
+        );
+        expect(refuse(), isA<PluginQuotaResetUnknown>());
+      });
+
+      for (final status in ["completed", "interrupted", "failed"]) {
+        test("doesn't get the reset of a turn before it that ended $status", () {
+          update(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null, primaryMinutes: 300);
+          mapper.mapParsed(
+            notification: CodexServerNotification(
+              method: "turn/completed",
+              params: {
+                "threadId": "t-other",
+                "turn": {"id": "u-other", "status": status},
+              },
+            ),
+          );
+          expect(refuse(), isA<PluginQuotaResetUnknown>());
+        });
+      }
+
+      test("doesn't get the reset of a turn before it that was cut off", () {
+        update(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null, primaryMinutes: 300);
+        mapper.endFailedTurn(threadId: "t-other", turnId: "u-other");
+        expect(refuse(), isA<PluginQuotaResetUnknown>());
+      });
 
       for (final odd in [99999999999999, soon * 1000, -1]) {
         test("is told without a reset of $odd", () {
@@ -2046,10 +2086,7 @@ void main() {
         ("share", ("all", soon)),
       ]) {
         test("doesn't get the reset of the update before a damaged one: $name", () {
-          expect(
-            resetAfter(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null),
-            isA<PluginQuotaResetKnown>(),
-          );
+          update(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null, primaryMinutes: 300);
           // The plugin catches and logs what one notification throws.
           expect(
             () => resetAfter(reachedType: "rate_limit_reached", primary: primary, secondary: null),

@@ -100,9 +100,10 @@ class CodexEventMapper({
   /// `turn/completed` arrives.
   final Map<String, String> _turnsWithFailedRow = {};
 
-  /// The last rate-limit update. A turn refused for usage sends its own right
-  /// before it fails.
-  CodexRateLimitSnapshotDto? _lastRateLimits;
+  /// The last rate-limit update, until the next turn ends. A turn refused for a
+  /// used-up window sends its own right before it fails; one refused for used-up
+  /// credits sends none, and must not get an earlier turn's.
+  CodexRateLimitSnapshotDto? _pendingRateLimits;
 
   /// Records the model codex resolved for [threadId] so subsequent
   /// live-streamed assistant messages are stamped with the model actually in
@@ -268,6 +269,8 @@ class CodexEventMapper({
         ];
 
       case "turn/completed":
+        final rateLimits = _pendingRateLimits;
+        _pendingRateLimits = null;
         final threadId = _optionalString(map: params, key: "threadId");
         if (threadId == null) return const [];
         final turn = _asMap(value: params["turn"]);
@@ -299,7 +302,7 @@ class CodexEventMapper({
               interruption: PluginQuotaInterruption(
                 errorMessageId: turnId,
                 observedAt: now,
-                reset: const CodexQuotaResetMapper().map(lastSnapshot: _lastRateLimits, observedAt: now),
+                reset: const CodexQuotaResetMapper().map(lastSnapshot: rateLimits, observedAt: now),
                 limitedModel: null,
               ),
             ),
@@ -370,9 +373,9 @@ class CodexEventMapper({
       // Sent after each turn, once per metered bucket.
       case "account/rateLimits/updated":
         // A damaged update fails to decode; the one before it is outdated either way.
-        _lastRateLimits = null;
+        _pendingRateLimits = null;
         final snapshot = CodexRateLimitsUpdatedDto.fromJson(params).rateLimits;
-        _lastRateLimits = snapshot;
+        _pendingRateLimits = snapshot;
         if (snapshot.rateLimitReachedType == CodexRateLimitReachedType.unknown) {
           final type = _asMap(value: params["rateLimits"])?["rateLimitReachedType"];
           Log.e("[codex] account/rateLimits/updated has an unknown reached type: $type");
@@ -510,6 +513,7 @@ class CodexEventMapper({
   /// exited: a final snapshot of each reply it was streaming, then its failed
   /// row.
   List<BridgeSseEvent> endFailedTurn({required String threadId, required String turnId}) {
+    _pendingRateLimits = null;
     final shownTurnId = _turnsWithFailedRow.remove(threadId);
     final events = shownTurnId == turnId
         ? const <BridgeSseEvent>[]
