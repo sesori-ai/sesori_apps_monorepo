@@ -669,7 +669,7 @@ void main() {
         },
       );
 
-      Future<void> ownTurnCompleted({String id = turnId}) => emit(
+      Future<void> ownTurnCompleted({required String id}) => emit(
         method: GrokSessionProtocol.notificationMethod,
         params: {
           "update": {
@@ -731,6 +731,21 @@ void main() {
         return events;
       }
 
+      List<String> replies({required List<BridgeSseEvent> events}) {
+        final replies = <String, String>{};
+        for (final event in events) {
+          switch (event) {
+            case BridgeSseMessagePartUpdated(:final PluginMessagePartText part):
+              replies[part.id] = part.text;
+            case BridgeSseMessagePartDelta(:final partID, :final delta):
+              replies.update(partID, (text) => text + delta, ifAbsent: () => delta);
+            default:
+              break;
+          }
+        }
+        return replies.values.toList();
+      }
+
       test("after its sub-agent ends keeps the root busy without an idle gap", () async {
         await connect();
         final events = recordEvents();
@@ -742,7 +757,7 @@ void main() {
         await childFinished();
         expect(await rootStatus(), const PluginSessionStatus.busy());
 
-        await ownTurnCompleted();
+        await ownTurnCompleted(id: turnId);
         await queue(runningPromptId: null);
         expect(await rootStatus(), const PluginSessionStatus.idle());
         expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
@@ -766,7 +781,7 @@ void main() {
         await sendMeanwhile();
         expect(fake.written.where((frame) => frame["method"] == AcpMethods.sessionPrompt), hasLength(1));
 
-        await ownTurnCompleted();
+        await ownTurnCompleted(id: turnId);
         await queue(runningPromptId: null);
         await endPrompt(prompt: await waitForFrame(method: AcpMethods.sessionPrompt));
         expect(await rootStatus(), const PluginSessionStatus.idle());
@@ -774,7 +789,7 @@ void main() {
 
       test("ends at its completion without a later queue change", () async {
         await startOwnTurn();
-        await ownTurnCompleted();
+        await ownTurnCompleted(id: turnId);
         expect(await rootStatus(), const PluginSessionStatus.idle());
       });
 
@@ -795,9 +810,31 @@ void main() {
         expect(await rootStatus(), const PluginSessionStatus.idle());
       });
 
+      test("goes on through an empty queue, cancelled by a message that waits for its completion", () async {
+        final events = recordEvents();
+        await startOwnTurn();
+        events.clear();
+        await text(delta: "one ");
+        await queue(runningPromptId: null);
+        expect(await rootStatus(), const PluginSessionStatus.busy());
+        await text(delta: "reply");
+        await queue(runningPromptId: "remote-turn-$turnId");
+        expect(await rootStatus(), const PluginSessionStatus.busy());
+
+        await sendMeanwhile();
+        expect(fake.written.where((frame) => frame["method"] == AcpMethods.sessionCancel), hasLength(1));
+        expect(fake.written.where((frame) => frame["method"] == AcpMethods.sessionPrompt), hasLength(1));
+        expect(events.whereType<BridgeSseSessionIdle>(), isEmpty);
+        expect(replies(events: events).where((text) => text != "Meanwhile"), ["one reply"]);
+
+        await ownTurnCompleted(id: turnId);
+        await endPrompt(prompt: await waitForFrame(method: AcpMethods.sessionPrompt));
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+      });
+
       test("doesn't open again when its start is repeated after it ended", () async {
         await startOwnTurn();
-        await ownTurnCompleted();
+        await ownTurnCompleted(id: turnId);
         await queue(runningPromptId: null);
         await queue(runningPromptId: "remote-turn-$turnId");
         expect(await rootStatus(), const PluginSessionStatus.idle());
@@ -806,7 +843,7 @@ void main() {
       test("doesn't open when its start arrives after its completion", () async {
         await connect();
         await endPrompt(prompt: await startPrompt(sessionId: "root"));
-        await ownTurnCompleted();
+        await ownTurnCompleted(id: turnId);
         await queue(runningPromptId: "remote-turn-$turnId");
         expect(await rootStatus(), const PluginSessionStatus.idle());
       });
@@ -818,7 +855,7 @@ void main() {
           await startOwnTurn();
           events.clear();
           await text(delta: "first");
-          if (firstCompletes) await ownTurnCompleted();
+          if (firstCompletes) await ownTurnCompleted(id: turnId);
           await queue(runningPromptId: "remote-turn-$secondTurnId");
           expect(await rootStatus(), const PluginSessionStatus.busy());
           await text(delta: "second");
@@ -826,14 +863,7 @@ void main() {
           await queue(runningPromptId: null);
           expect(await rootStatus(), const PluginSessionStatus.idle());
 
-          final replies = <String, String>{
-            for (final event in events)
-              if (event case BridgeSseMessagePartUpdated(:final PluginMessagePartText part)) part.id: part.text,
-          };
-          for (final event in events.whereType<BridgeSseMessagePartDelta>()) {
-            replies.update(event.partID, (text) => text.isEmpty ? event.delta : text, ifAbsent: () => event.delta);
-          }
-          expect(replies.values, ["first", "second"]);
+          expect(replies(events: events), ["first", "second"]);
         });
       }
 

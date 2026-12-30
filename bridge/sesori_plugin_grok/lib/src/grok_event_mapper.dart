@@ -154,7 +154,8 @@ class GrokEventMapper({
 
   /// A manual `/compact` and a turn Grok 2 starts on its own begin when the
   /// queue names them. That turn ends at its `turn_completed`, or here once the
-  /// queue names another turn or none.
+  /// queue names another turn. An empty queue doesn't end it: Grok can empty the
+  /// queue and name the same turn again.
   List<BridgeSseEvent> _mapQueueChanged({required AcpNotification notification}) {
     final GrokQueueChangedDto queue;
     try {
@@ -175,7 +176,8 @@ class GrokEventMapper({
       return const [];
     }
     final ended = [
-      for (final holdId in previous) ..._releaseRootTurn(rootSessionId: queue.sessionId, holdId: holdId),
+      if (running != null)
+        for (final holdId in previous) ..._releaseRootTurn(rootSessionId: queue.sessionId, holdId: holdId),
     ];
     if (!GrokSessionProtocol.isCompactCommand(text: queue.runningText)) return ended;
     return [
