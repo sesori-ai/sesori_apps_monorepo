@@ -356,9 +356,14 @@ See [operations](../desktop/linux-repositories.md).
 
 ### Native Linux desktop sessions
 
-Run `Desktop Native Qualification` in manual `linux-session` mode with explicit
-`previous_packaging_run` and `packaging_run` inputs selecting retained signed producers.
-Its reusable `desktop-linux-session.yml` uses disposable native Ubuntu 24.04 x64
+`Submit Release` runs this test on its own stable packages before it publishes them, so nothing
+has to be started beforehand. A failed test holds back only Linux; "Re-run failed jobs" repeats
+it. A stable `Desktop Linux Release` dispatch for another run tests that run's packages first.
+To test other builds, run `Desktop Native Qualification` in manual `linux-session` mode with
+`packaging_run`. The older build comes from the newest retained release run on `main` that
+published its Linux packages, started earlier, has a lower package version and verifies;
+`previous_packaging_run` overrides it and may also name a test build.
+The reusable `desktop-linux-session.yml` uses disposable native Ubuntu 24.04 x64
 GNOME/Wayland without a tray host and ARM64 KDE/X11 with StatusNotifier. Automatic
 PR tooling/SDK checks do not download these finite-retention inputs.
 Both use real GNOME Keyring Secret Service;
@@ -381,8 +386,8 @@ Encrypted fixture values must survive replacement; login registration
 must create/read/remove correctly. Inspect the captured anonymous windows before accepting
 native UI evidence. A window PID or passing mocked driver test is not a rendered-app pass.
 Public internal release objects roll away; QA binds to retained successful main producer
-runs instead. Expired artifacts require an explicitly selected new increasing pair, not
-changed release retention, a silently substituted version or same-version fallback.
+runs instead. The log names both runs. When no older retained run verifies, the test fails: it
+never changes release retention or falls back to the same version.
 Separately compiled signed builds from the same source may verify increasing package
 versions and persistence; report that source did not change and do not claim code/schema
 migration coverage from that case.

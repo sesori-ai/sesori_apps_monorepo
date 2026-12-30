@@ -1,10 +1,9 @@
-"""Native, disposable Actions desktops. No account credentials or publishing.
-
-`admit` is the stable Linux gate: it requires a passing session run of the exact release source."""
+"""Native, disposable Actions desktops. No account credentials or publishing."""
 
 import argparse
 from contextlib import suppress
 import csv
+from datetime import datetime, timedelta
 from enum import StrEnum
 import io
 import json
@@ -12,15 +11,16 @@ import os
 from pathlib import Path
 import platform
 import pwd
+import shutil
 import signal
 import subprocess
 import tempfile
 import time
 
-from build_linux_repository import Channel, verify_release
+from build_linux_repository import verify_release
 from github_release_assets import github
 from prepare_desktop_release import read_json, require
-from publish_desktop_linux import MANIFEST, TRUSTED_PRIMARY_FINGERPRINT, prepare as prepare_signed
+from publish_desktop_linux import Channel, MANIFEST, TRUSTED_PRIMARY_FINGERPRINT, prepare as prepare_signed
 from publish_linux_repository import REPOSITORY, version_order
 
 
@@ -37,9 +37,13 @@ LOGIN_REGISTRATION = ("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Seso
 HIDDEN_LAUNCH = ["/opt/sesori-desktop/sesori_desktop", "--hidden"]
 
 
-# One evidence artifact per session matrix row; each row's login installs the current producer.
-SESSION_ARTIFACTS = ("desktop-linux-session-x64-gnome-wayland", "desktop-linux-session-arm64-kde-x11")
-SESSION_WORKFLOW = ".github/workflows/desktop-qualification.yml"
+# The workflows whose Linux packages reach users, and their jobs that hand them out.
+PUBLICATION_JOBS = {
+    ".github/workflows/release-all-platforms.yml": "Attach Linux desktop internal previews / publish",
+    ".github/workflows/submit-release.yml": "Attach Linux desktop packages to the approved release / publish",
+}
+PACKAGE_RETENTION = timedelta(days=14)
+PRODUCER_ARTIFACTS = {f"desktop-linux-{kind}-{arch}" for kind in ("packages", "evidence") for arch in ("x64", "arm64")}
 
 
 class MouseButton(StrEnum):
@@ -79,55 +83,85 @@ def stop_process(*, process: subprocess.Popen) -> None:
         process.wait(timeout=10)
 
 
-def prepare(*, inputs: Path, output: Path, previous: int, current: int, tooling_sha: str) -> None:
-    output.mkdir(parents=True)
-    releases = {}
-    for label, run_id in (("previous", previous), ("current", current)):
-        root = inputs / label
-        producer = github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{run_id}"])
-        (root / "run.json").write_text(producer)
-        identity = read_json(root / "desktop-linux-evidence-x64/desktop-bundle/bundle/bridge/desktop-bundle.json")
-        # Reuse the publisher's non-publishing preparation: original signed bytes,
-        # trusted main producer, compiled identity and native package evidence.
-        releases[label] = prepare_signed(
-            root=root, output=output / label, source_sha=identity["sourceSha"], tooling_sha=tooling_sha,
-            channel=Channel.INTERNAL, repository=REPOSITORY, run_id=run_id, current_run_id=None,
-            version=identity["version"], build_number=identity["buildNumber"])
-        verify_release(root=output / label, channel=Channel.INTERNAL, fingerprint=TRUSTED_PRIMARY_FINGERPRINT)
-    versions = [version_order(version=f"{releases[label]['version']}-{releases[label]['buildNumber']}")
-                for label in ("previous", "current")]
-    require(versions[0] < versions[1], "Select a genuine increasing package upgrade")
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as target:
-        for label, release in releases.items():
-            target.write(f"{label}_source={release['sourceSha']}\n")
+def package_order(*, release: dict):
+    return version_order(version=f"{release['version']}-{release['buildNumber']}")
 
 
-def admit(*, source_sha: str, downloads: Path) -> int:
-    """Return the passing main session run whose current producer was built from source_sha."""
-    candidates = None
-    for name in SESSION_ARTIFACTS:
-        listing = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/artifacts?name={name}&per_page=100"]))
-        runs = {artifact["workflow_run"]["id"] for artifact in listing["artifacts"]
-                if not artifact["expired"] and artifact["workflow_run"]["head_branch"] == "main"}
-        candidates = runs if candidates is None else candidates & runs
-    for run_id in sorted(candidates, reverse=True):
-        run_info = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{run_id}"]))
-        if run_info["conclusion"] != "success" or run_info["path"] != SESSION_WORKFLOW:
+def bundle_identity(*, root: Path) -> dict:
+    return read_json(root / "desktop-linux-evidence-x64/desktop-bundle/bundle/bridge/desktop-bundle.json")
+
+
+def prepare_producer(*, root: Path, output: Path, run_id: int, current_run_id: int | None, tooling_sha: str) -> dict:
+    (root / "run.json").write_text(github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{run_id}"]))
+    identity = bundle_identity(root=root)
+    defines = (root / "desktop-linux-evidence-x64/desktop-bundle/dart-defines.env").read_text().splitlines()
+    channel = Channel(dict(line.split("=", 1) for line in defines)["SESORI_DESKTOP_RELEASE_CHANNEL"])
+    # Reuse the publisher's non-publishing preparation: original signed bytes,
+    # trusted main producer, compiled identity and native package evidence.
+    release = prepare_signed(
+        root=root, output=output, source_sha=identity["sourceSha"], tooling_sha=tooling_sha,
+        channel=channel, repository=REPOSITORY, run_id=run_id, current_run_id=current_run_id,
+        version=identity["version"], build_number=identity["buildNumber"])
+    verify_release(root=output, channel=channel, fingerprint=TRUSTED_PRIMARY_FINGERPRINT)
+    return release
+
+
+def prepare_newest_older(*, root: Path, output: Path, current: int, current_release: dict, tooling_sha: str) -> dict:
+    """Download and verify the newest published, retained Linux packages older than the current run and its version."""
+    started = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{current}"]))["created_at"]
+    oldest = (datetime.fromisoformat(started) - PACKAGE_RETENTION).strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = github(arguments=[
+        "api", "--paginate", "--jq", ".workflow_runs[] | {id, path}",
+        f"repos/{REPOSITORY}/actions/runs?status=success&branch=main&event=workflow_dispatch"
+        f"&created={oldest}..{started}&per_page=100"])
+    for run_info in map(json.loads, runs.splitlines()):
+        run_id = run_info["id"]
+        publication = PUBLICATION_JOBS.get(run_info["path"])
+        if run_id == current or publication is None:
             continue
-        target = downloads / str(run_id)
-        github(arguments=["run", "download", str(run_id), "--repo", REPOSITORY, "--dir", str(target),
-                          *(argument for name in SESSION_ARTIFACTS for argument in ("--name", name))])
-        if all(read_json(target / name / "login/result.json")["identity"]["sourceSha"] == source_sha
-               for name in SESSION_ARTIFACTS):
-            return run_id
-    raise ValueError(
-        f"No passing linux-session run on main covers source {source_sha}; stable Linux publication needs one.\n"
-        "Dispatch it with packaging_run = an internal Linux packaging run of this exact source whose artifacts"
-        " are still retained: the Release All Platforms run that built it, or a fresh desktop-qualification.yml"
-        f" run with mode=linux-packaging channel=internal source_sha={source_sha}:\n"
-        "  gh workflow run desktop-qualification.yml --ref main -f mode=linux-session"
-        " -f packaging_run=<that run> -f previous_packaging_run=<older retained internal Linux packaging run>\n"
-        "Once it passes, rerun this job.")
+        # All attempts: a retry of another job must not hide a publication that already happened.
+        published = github(arguments=[
+            "api", "--paginate", "--jq", '.jobs[] | select(.conclusion == "success") | .name',
+            f"repos/{REPOSITORY}/actions/runs/{run_id}/jobs?filter=all&per_page=100"])
+        if publication not in published.splitlines():
+            continue
+        artifacts = json.loads(github(arguments=[
+            "api", f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100"]))["artifacts"]
+        if not PRODUCER_ARTIFACTS <= {artifact["name"] for artifact in artifacts if not artifact["expired"]}:
+            continue
+        for stale in (root, output):
+            shutil.rmtree(stale, ignore_errors=True)
+        download = ["run", "download", str(run_id), "--repo", REPOSITORY, "--dir", str(root), "--pattern"]
+        try:
+            github(arguments=[*download, "desktop-linux-evidence-*"])
+            if package_order(release=bundle_identity(root=root)) >= package_order(release=current_release):
+                print(f"Skipped run {run_id}: its packages are not older than the current ones")
+                continue
+            github(arguments=[*download, "desktop-linux-packages-*"])
+            return prepare_producer(root=root, output=output, run_id=run_id, current_run_id=None, tooling_sha=tooling_sha)
+        except (FileNotFoundError, KeyError, ValueError) as error:
+            print(f"Skipped run {run_id}: {error!r}")
+    raise ValueError(f"No retained Linux packaging run older than run {current} passes the checks")
+
+
+def prepare(*, inputs: Path, output: Path, previous: int | None, current: int, tooling_sha: str) -> None:
+    output.mkdir(parents=True)
+    current_release = prepare_producer(root=inputs / "current", output=output / "current", run_id=current,
+                                       current_run_id=int(os.environ["GITHUB_RUN_ID"]), tooling_sha=tooling_sha)
+    if previous is None:
+        previous_release = prepare_newest_older(root=inputs / "previous", output=output / "previous", current=current,
+                                                current_release=current_release, tooling_sha=tooling_sha)
+    else:
+        previous_release = prepare_producer(root=inputs / "previous", output=output / "previous", run_id=previous,
+                                            current_run_id=None, tooling_sha=tooling_sha)
+    require(package_order(release=previous_release) < package_order(release=current_release),
+            "Select a genuine increasing package upgrade")
+    for label, release in (("previous", previous_release), ("current", current_release)):
+        print(f"{label}: run {release['packagingRun']}, {release['channel']} {release['version']}-"
+              f"{release['buildNumber']}, source {release['sourceSha']}")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as target:
+        target.write(f"previous_source={previous_release['sourceSha']}\n")
+        target.write(f"current_source={current_release['sourceSha']}\n")
 
 
 def quit_text_point(*, tsv: str, origin_x: int, origin_y: int) -> tuple[int, int] | None:
@@ -539,7 +573,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     preparation = commands.add_parser("prepare")
-    preparation.add_argument("--previous", type=int, required=True)
+    preparation.add_argument("--previous", type=int, help="Default: newest older retained run that verifies")
     preparation.add_argument("--current", type=int, required=True)
     preparation.add_argument("--inputs", type=Path, required=True)
     preparation.add_argument("--output", type=Path, required=True)
@@ -555,14 +589,8 @@ def main() -> None:
     session_login.add_argument("--output", type=Path, required=True)
     session_login.add_argument("--desktop", type=Desktop, choices=list(Desktop), required=True)
     session_login.add_argument("--architecture", choices=("x64", "arm64"), required=True)
-    admission = commands.add_parser("admit")
-    admission.add_argument("--source-sha", required=True)
-    admission.add_argument("--downloads", type=Path, required=True)
     args = parser.parse_args()
-    if args.command == "admit":
-        run_id = admit(source_sha=args.source_sha, downloads=args.downloads.resolve())
-        print(f"Linux session run {run_id} qualified source {args.source_sha}.")
-    elif args.command == "prepare":
+    if args.command == "prepare":
         prepare(inputs=args.inputs.resolve(), output=args.output.resolve(), previous=args.previous,
                 current=args.current, tooling_sha=args.tooling_sha)
     elif args.command == "login":

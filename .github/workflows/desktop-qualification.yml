@@ -65,7 +65,7 @@ on:
         description: 'Current signed producer (macOS GUI/upgrades; Linux sessions/authenticated replacement/debug)'
         type: string
       previous_packaging_run:
-        description: 'Older signed producer (macOS upgrades; Linux sessions/authenticated replacement)'
+        description: 'Older signed producer (macOS upgrades; Linux authenticated replacement; Linux sessions, blank = picked)'
         type: string
   pull_request:
     paths:

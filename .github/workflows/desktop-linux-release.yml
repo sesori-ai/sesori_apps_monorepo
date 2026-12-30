@@ -50,7 +50,20 @@ permissions:
   actions: read
 
 jobs:
+  # Stable packages always pass the native session test before they are published. A caller that publishes
+  # its own run's packages tested them in that run; packages of another run are tested here.
+  session:
+    if: inputs.channel == 'stable' && inputs.packaging_run != github.run_id
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/desktop-linux-session.yml
+    with:
+      current_run: ${{ inputs.packaging_run }}
+
   publish:
+    needs: session
+    if: ${{ !cancelled() && (needs.session.result == 'success' || needs.session.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -63,15 +76,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
-      # Packaging fixtures never start a desktop session; v1.13.0-v1.16.0 shipped without one.
-      - name: Require a passing native Linux session of this exact source
-        if: inputs.channel == 'stable'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          python .github/scripts/qualify_desktop_linux_session.py admit \
-            --source-sha "$SOURCE_SHA" --downloads build/linux-session-admission
       - name: Select existing native producer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,6 +108,8 @@ jobs:
 
   repositories:
     needs: publish
+    # The skipped session job would otherwise skip this one too.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: read
       actions: read

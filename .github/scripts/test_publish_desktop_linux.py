@@ -301,7 +301,7 @@ class LinuxWorkflowTest(unittest.TestCase):
                          "build_number: ${{ needs.resolve.outputs.build_number }}", "secrets: inherit"):
             self.assertIn(expected, build)
         publish = workflow.split("  publish-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
-        for expected in ("needs: [resolve, build-desktop-linux, release]", "needs.release.result == 'success'",
+        for expected in ("needs: [resolve, build-desktop-linux, test-desktop-linux, release]", "needs.release.result == 'success'",
                          "uses: ./.github/workflows/desktop-linux-release.yml", "channel: stable",
                          "packaging_run: ${{ github.run_id }}", "id-token: write", "secrets: inherit"):
             self.assertIn(expected, publish)
