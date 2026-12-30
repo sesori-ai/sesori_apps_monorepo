@@ -64,25 +64,33 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     build: build,
     onSent: onSent,
     onNotTaken: null,
-    onUnclear: null,
+    isStored: false,
   );
 
   @override
-  Future<SessionNoticeOutcome> deliverStored({
+  Stream<SessionNoticeOutcome> deliverStored({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-    required void Function() onUnclear,
-  }) => _deliverOnce(
-    sessionId: sessionId,
-    timing: timing,
-    build: build,
-    onSent: onSent,
-    onNotTaken: onNotTaken,
-    onUnclear: onUnclear,
-  );
+  }) {
+    final outcomes = StreamController<SessionNoticeOutcome>();
+    unawaited(
+      _deliverOnce(
+        sessionId: sessionId,
+        timing: timing,
+        build: build,
+        onSent: onSent,
+        onNotTaken: onNotTaken,
+        isStored: true,
+      ).then((outcome) {
+        outcomes.add(outcome);
+        unawaited(outcomes.close());
+      }),
+    );
+    return outcomes.stream;
+  }
 
   @override
   void retryFailed() {}
@@ -93,7 +101,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
-    required void Function()? onUnclear,
+    required bool isStored,
   }) async {
     if (turnEnds case final ends?) {
       waiting++;
@@ -111,7 +119,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
           build: build,
           onSent: onSent,
           onNotTaken: onNotTaken,
-          onUnclear: onUnclear,
+          isStored: isStored,
         ),
       );
     }
@@ -121,7 +129,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       build: build,
       onSent: onSent,
       onNotTaken: onNotTaken,
-      onUnclear: onUnclear,
+      isStored: isStored,
     );
   }
 
@@ -131,7 +139,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
-    required void Function()? onUnclear,
+    required bool isStored,
   }) async {
     final previous = _lane;
     final done = Completer<void>();
@@ -164,10 +172,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       case final reach:
         if (reach == PluginSesoriPromptReach.uncertain) {
           // As the real one ends a stored notice.
-          if (onUnclear != null) {
-            onUnclear();
-            return SessionNoticeOutcome.unclear;
-          }
+          if (isStored) return SessionNoticeOutcome.unclear;
         } else {
           await onNotTaken?.call();
         }
@@ -177,7 +182,7 @@ class ScriptedSessionNotices() implements SessionNoticeService {
           build: build,
           onSent: onSent,
           onNotTaken: onNotTaken,
-          onUnclear: onUnclear,
+          isStored: isStored,
         );
     }
   }

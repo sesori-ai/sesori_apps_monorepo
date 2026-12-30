@@ -301,14 +301,15 @@ void main() {
   });
 
   group("a stored notice whose send throws", () {
-    Future<SessionNoticeOutcome> deliver({required List<String> notTaken}) => service.deliverStored(
-      sessionId: "s1",
-      timing: SessionNoticeTiming.derived,
-      build: () async => _notice,
-      onSent: () async {},
-      onNotTaken: () async => notTaken.add("s1"),
-      onUnclear: () {},
-    );
+    Future<SessionNoticeOutcome> deliver({required List<String> notTaken}) => service
+        .deliverStored(
+          sessionId: "s1",
+          timing: SessionNoticeTiming.derived,
+          build: () async => _notice,
+          onSent: () async {},
+          onNotTaken: () async => notTaken.add("s1"),
+        )
+        .single;
 
     for (final (statusCode, name) in [(null, "a timeout"), (503, "a stopping harness")]) {
       test("ends unclear when its harness may have it: $name", () async {
@@ -338,6 +339,33 @@ void main() {
       expect(notTaken, ["s1"]);
     });
   });
+
+  for (final (what, end) in [
+    ("the turn ends", () async => events.idle(sessionId: "s1")),
+    ("the bridge shuts down", () => events.close()),
+  ]) {
+    test("a stored notice nobody can confirm has its one outcome at once, and is over once $what", () async {
+      sessions.quietnessOf["s1"] = SessionQuietness.working;
+      prompts.reaches.add(Future.value(PluginSesoriPromptReach.uncertain));
+      final seen = <Object>[];
+      final subscription = service
+          .deliverStored(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () async => _notice,
+            onSent: () async {},
+            onNotTaken: () async {},
+          )
+          .listen(seen.add, onError: seen.add, onDone: () => seen.add("closed"));
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(seen, [SessionNoticeOutcome.unclear]);
+
+      await end();
+      await pumpEventQueue();
+      expect(seen, [SessionNoticeOutcome.unclear, "closed"]);
+    });
+  }
 
   group("a lost answer that Sesori is told about", () {
     late AppDatabase db;

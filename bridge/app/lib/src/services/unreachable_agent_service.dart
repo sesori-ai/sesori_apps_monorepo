@@ -134,21 +134,22 @@ class UnreachableAgentService({
       };
       // Itself in no store: one that ends unclear is neither sent nor told of
       // again before the next start.
-      final outcome = await _notices.deliverStored(
-        sessionId: orchestrator.sessionId,
-        timing: SessionNoticeTiming.derived,
-        build: () async => SessionNotice(
-          summary: "$who may not have received a message",
-          guidance:
-              "Nobody knows whether $received received this, and it isn't sent again: "
-              '"${notice.summary}". $next',
-          reference: null,
-          detail: null,
-        ),
-        onSent: () async {},
-        onNotTaken: () async {},
-        onUnclear: () {},
-      );
+      final outcome = await _notices
+          .deliverStored(
+            sessionId: orchestrator.sessionId,
+            timing: SessionNoticeTiming.derived,
+            build: () async => SessionNotice(
+              summary: "$who may not have received a message",
+              guidance:
+                  "Nobody knows whether $received received this, and it isn't sent again: "
+                  '"${notice.summary}". $next',
+              reference: null,
+              detail: null,
+            ),
+            onSent: () async {},
+            onNotTaken: () async {},
+          )
+          .last;
       Log.i("Notice that ${member.id} may have missed ${notice.waitingAs}: ${outcome.name}");
       switch (outcome) {
         case SessionNoticeOutcome.sent:

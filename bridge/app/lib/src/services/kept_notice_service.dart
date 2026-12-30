@@ -134,7 +134,7 @@ class KeptNoticeService({
     final delivery = _Delivery(sessionId: sessionId);
     _underWay.add(delivery);
     _changeOpen(line: line, by: 1);
-    final outcome = await _notices.deliverStored(
+    final outcomes = _notices.deliverStored(
       sessionId: sessionId,
       timing: timing,
       build: () async {
@@ -151,21 +151,25 @@ class KeptNoticeService({
         if (delivery.key case final key?) await _kept.confirm(key: key);
       },
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
-      // It keeps the key, so nothing sends or gives back that notice again.
-      onUnclear: () {
-        if (delivery.key case final key?) unawaited(_endUnclear(key: key));
-      },
     );
+    SessionNoticeOutcome? ended;
+    await for (final outcome in outcomes) {
+      ended = outcome;
+      // Told while the delivery still waits for its turn to end. It keeps the
+      // key, so nothing sends or gives back that notice again.
+      if (outcome != SessionNoticeOutcome.unclear) continue;
+      if (delivery.key case final key?) unawaited(_endUnclear(key: key));
+    }
     if (delivery.key == null) _changeOpen(line: line, by: -1);
     _underWay.remove(delivery);
-    switch (outcome) {
+    switch (ended) {
       // It may have taken the notice of a delivery that was refused.
       case SessionNoticeOutcome.sent || SessionNoticeOutcome.unclear:
         await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:
         await _forget(sessionId: sessionId);
-      case SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.dropped:
+      case SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.dropped || null:
         break;
     }
   }
