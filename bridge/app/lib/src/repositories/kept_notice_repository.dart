@@ -96,7 +96,7 @@ class KeptNoticeRepository({
 
   /// Takes the oldest waiting notice of [sessionId] with that [afterTurn] for
   /// its send. Null when there is none.
-  Future<({String key, SessionNotice notice})?> give({required String sessionId, required bool afterTurn}) async {
+  Future<({String key, NamedSessionNotice notice})?> give({required String sessionId, required bool afterTurn}) async {
     for (final (:key, :notice) in await _ofSession(groupId: _waitingGroupId, sessionId: sessionId)) {
       if (notice.afterTurn != afterTurn) continue;
       final given = await _dao.regroupSessionRecord(
@@ -105,7 +105,7 @@ class KeptNoticeRepository({
         recordKey: key,
         to: _givenGroupId,
       );
-      if (given != null) return (key: key, notice: _toNotice(kept: notice));
+      if (given != null) return (key: key, notice: _toNotice(key: key, kept: notice));
     }
     return null;
   }
@@ -119,15 +119,17 @@ class KeptNoticeRepository({
     to: _waitingGroupId,
   ))?.sessionId;
 
-  /// Deletes the notice [key], which its agent read.
+  /// Deletes the given notice [key]: its agent read it, or Sesori was told
+  /// that nobody knows.
   Future<void> confirm({required String key}) => _dao.deleteSessionRecordByKey(groupId: _givenGroupId, recordKey: key);
 
-  /// Deletes every given notice, and returns their keys, which name their
-  /// kinds, and sessions.
-  Future<List<({String key, String sessionId})>> removeGiven() async => [
+  /// The given notice [key], or every one when null, with the sessions they
+  /// are for now. A key names its notice's kind.
+  Future<List<({String key, String sessionId, NamedSessionNotice notice})>> given({required String? key}) async => [
     for (final row in await _dao.listSessionRecords(groupId: _givenGroupId))
-      if (await _dao.deleteSessionRecord(groupId: row.groupId, sessionId: row.sessionId, recordKey: row.recordKey))
-        (key: row.recordKey, sessionId: row.sessionId),
+      if (key == null || row.recordKey == key)
+        if (await _read(row: row) case final kept?)
+          (key: row.recordKey, sessionId: row.sessionId, notice: _toNotice(key: row.recordKey, kept: kept)),
   ];
 
   // Both in a transaction, so none slips from one group into the other
@@ -182,7 +184,7 @@ class KeptNoticeRepository({
   Future<void> _remove({required SesoriToolSessionRecordDto row}) =>
       _dao.deleteSessionRecord(groupId: row.groupId, sessionId: row.sessionId, recordKey: row.recordKey);
 
-  static SessionNotice _toNotice({required KeptNotice kept}) => SessionNotice(
+  static NamedSessionNotice _toNotice({required String key, required KeptNotice kept}) => NamedSessionNotice(
     summary: kept.summary,
     guidance: kept.guidance,
     reference: switch (kept.reference) {
@@ -191,5 +193,6 @@ class KeptNoticeRepository({
       null => null,
     },
     detail: kept.detail,
+    waitingAs: "notice ${int.parse(key.split(":").first)} from Sesori",
   );
 }

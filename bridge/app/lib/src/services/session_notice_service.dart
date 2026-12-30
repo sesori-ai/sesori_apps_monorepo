@@ -99,30 +99,42 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: null,
+    stored: null,
     isOpeningNotice: false,
   );
 
   /// [deliver] for a stored notice that must never go out twice.
   /// [onNotTaken] runs, on the lane when it can, each time the harness surely
   /// has nothing of the notice [build] made last, which then goes out again.
-  /// When nobody knows, the delivery ends as [SessionNoticeOutcome.unclear].
-  Future<SessionNoticeOutcome> deliverStored({
+  ///
+  /// The stream has the one outcome, and closes once the delivery is over.
+  /// [SessionNoticeOutcome.unclear] comes as soon as nobody knows, ahead of
+  /// the end of the turn that lost the notice. It has no errors, and the
+  /// delivery goes on whether or not anyone listens.
+  Stream<SessionNoticeOutcome> deliverStored({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-  }) => _deliver(
-    sessionId: sessionId,
-    timing: timing,
-    build: () async => switch (await build()) {
-      final notice? => SessionNoticeSend(notice: notice),
-      null => const SessionNoticeNothing(),
-    },
-    onSent: onSent,
-    onNotTaken: onNotTaken,
-    isOpeningNotice: false,
-  );
+  }) {
+    final stored = _StoredDelivery();
+    unawaited(
+      _deliver(
+        sessionId: sessionId,
+        timing: timing,
+        build: () async => switch (await build()) {
+          final notice? => SessionNoticeSend(notice: notice),
+          null => const SessionNoticeNothing(),
+        },
+        onSent: onSent,
+        onNotTaken: onNotTaken,
+        stored: stored,
+        isOpeningNotice: false,
+      ).then(stored.end),
+    );
+    return stored.outcomes;
+  }
 
   /// Tries every notice again whose harness failed before its agent read it,
   /// as once a harness is ready.
@@ -152,6 +164,7 @@ class SessionNoticeService({
     build: build,
     onSent: onSent,
     onNotTaken: null,
+    stored: null,
     isOpeningNotice: isOpeningNotice,
   );
 
@@ -161,6 +174,7 @@ class SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
+    required _StoredDelivery? stored,
     required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
@@ -295,8 +309,9 @@ class SessionNoticeService({
                 await idle.future;
               // A stored one never goes out twice. The notices behind it go
               // on, but not into the turn that lost it.
-              case PluginSesoriPromptReach.uncertain when onNotTaken != null:
+              case PluginSesoriPromptReach.uncertain when stored != null:
                 Log.w("Nobody knows whether session $sessionId's agent got a notice; it is not sent again");
+                stored.noteUnclear();
                 await _turnEnd(sessionId: sessionId, idle: idle);
                 return SessionNoticeOutcome.unclear;
               // Only once a turn the agent replied in ends without an error,
@@ -508,9 +523,22 @@ class SessionNoticeService({
       await onNotTaken?.call();
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
       final cause = error is SessionPromptRefusedException ? error.cause : null;
-      if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) await onNotTaken?.call();
+      if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) {
+        await onNotTaken?.call();
+      } else if (onNotTaken != null) {
+        final status = error is PluginOperationException ? " (status ${error.statusCode})" : "";
+        // Without the error's text, which could hold what the notice carried.
+        Log.w(
+          "Session $sessionId's harness may have a notice whose send failed: ${error.runtimeType}$status",
+          null,
+          stackTrace,
+        );
+        _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
+        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+        return _Unconfirmed(reachesAgent: Future.value(PluginSesoriPromptReach.uncertain));
+      }
       if (error is PluginOperationException &&
           error.statusCode == 503 &&
           _plugins.isStopping(pluginId: session.pluginId)) {
@@ -759,6 +787,27 @@ final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 /// A question, permission or form waits on the user: check again once it is
 /// answered or the session goes idle.
 final class const _AwaitingUser() extends _Attempt;
+
+/// What a [SessionNoticeService.deliverStored] tells of its one notice.
+final class _StoredDelivery() {
+  final StreamController<SessionNoticeOutcome> _outcomes = StreamController();
+  bool _isUnclear = false;
+
+  Stream<SessionNoticeOutcome> get outcomes => _outcomes.stream;
+
+  /// Nobody knows whether the agent got the notice, which nothing changes any
+  /// more, not even a shutdown before the turn ends.
+  void noteUnclear() {
+    _isUnclear = true;
+    _outcomes.add(SessionNoticeOutcome.unclear);
+  }
+
+  void end(SessionNoticeOutcome outcome) {
+    if (!_isUnclear) _outcomes.add(outcome);
+    // Without a listener it never completes.
+    unawaited(_outcomes.close());
+  }
+}
 
 /// A delivery's place in its session's line; [wake] makes it try again now.
 final class _Place({required final bool isOpeningNotice, required final void Function() wake}) {

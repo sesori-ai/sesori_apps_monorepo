@@ -6,6 +6,9 @@ import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/kept_notice_repository.dart";
+import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
@@ -15,10 +18,12 @@ import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
@@ -37,7 +42,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeSsePermissionReplied,
         BridgeSseSessionError,
         BridgeSseSessionIdle,
+        Log,
         PluginBusyPromptHandling,
+        PluginOperationException,
         PluginPromptDeferredException,
         PluginRefusalException,
         PluginSesoriPromptReach;
@@ -47,6 +54,7 @@ import "package:test/test.dart";
 import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../../helpers/test_helpers.dart";
 
 const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
@@ -289,6 +297,194 @@ void main() {
         ..noteSignedIn(pluginId: "claude");
       await turnEnds();
       expect(sent(), ["first", "second", continuing]);
+    });
+  });
+
+  group("a stored notice whose send throws", () {
+    Future<SessionNoticeOutcome> deliver({required List<String> notTaken}) => service
+        .deliverStored(
+          sessionId: "s1",
+          timing: SessionNoticeTiming.derived,
+          build: () async => _notice,
+          onSent: () async {},
+          onNotTaken: () async => notTaken.add("s1"),
+        )
+        .single;
+
+    for (final (statusCode, name) in [(null, "a timeout"), (503, "a stopping harness")]) {
+      test("ends unclear when its harness may have it: $name", () async {
+        sessions.mayHave = true;
+        plugins.stopping = statusCode == 503;
+        prompts.failures.add(
+          PluginOperationException(operation: "sendPrompt", statusCode: statusCode, message: "answer in it"),
+        );
+        final notTaken = <String>[];
+        final log = StringBuffer();
+        final sink = Log.sink;
+        Log.sink = log.writeln;
+        addTearDown(() => Log.sink = sink);
+        expect(await deliver(notTaken: notTaken), SessionNoticeOutcome.unclear);
+        expect(notTaken, isEmpty);
+        expect(prompts.attempts, 1);
+        // Where it failed and how, never its text.
+        expect("$log", allOf(contains("(status $statusCode)"), contains("_Prompts.sendPromptAlreadyReserved")));
+        expect("$log", isNot(contains("answer in it")));
+      });
+    }
+
+    test("before it reached the harness is dropped and given back, as before", () async {
+      prompts.failures.add(const PluginOperationException(operation: "sendPrompt", statusCode: null));
+      final notTaken = <String>[];
+      expect(await deliver(notTaken: notTaken), SessionNoticeOutcome.dropped);
+      expect(notTaken, ["s1"]);
+    });
+  });
+
+  for (final (what, end) in [
+    ("the turn ends", () async => events.idle(sessionId: "s1")),
+    ("the bridge shuts down", () => events.close()),
+  ]) {
+    test("a stored notice nobody can confirm has its one outcome at once, and is over once $what", () async {
+      sessions.quietnessOf["s1"] = SessionQuietness.working;
+      prompts.reaches.add(Future.value(PluginSesoriPromptReach.uncertain));
+      final seen = <Object>[];
+      final subscription = service
+          .deliverStored(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            build: () async => _notice,
+            onSent: () async {},
+            onNotTaken: () async {},
+          )
+          .listen(seen.add, onError: seen.add, onDone: () => seen.add("closed"));
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(seen, [SessionNoticeOutcome.unclear]);
+
+      await end();
+      await pumpEventQueue();
+      expect(seen, [SessionNoticeOutcome.unclear, "closed"]);
+    });
+  }
+
+  group("a lost answer that Sesori is told about", () {
+    late AppDatabase db;
+    late SesoriAgentRepository roster;
+    late UnreachableAgentService unreachable;
+
+    /// The services of one bridge run.
+    KeptNoticeService start() {
+      final dao = SesoriToolRecordDao(database: db);
+      return KeptNoticeService(
+        notices: service,
+        kept: KeptNoticeRepository(dao: dao, clock: const Clock(), failureReporter: FakeFailureReporter()),
+        unreachable: unreachable = UnreachableAgentService(
+          agents: roster,
+          messages: SesoriMessageRepository(dao: dao, clock: const Clock()),
+          work: WorkListRepository(dao: dao),
+          sessions: sessions,
+          plugins: plugins,
+          notices: service,
+        ),
+      );
+    }
+
+    Future<void> addMembers({required Map<String, SesoriAgentRole> roles}) async {
+      db = createTestDatabase();
+      addTearDown(db.close);
+      final profile = await (await loadTestSesoriProfiles(
+        database: db,
+      )).createProfile(name: "A", orchestratorPluginId: "claude", orchestratorAccountId: null);
+      roster = await loadTestSesoriAgents(database: db);
+      for (final MapEntry(key: sessionId, value: role) in roles.entries) {
+        sessions.known.add(sessionId);
+        await insertTestSession(
+          db: db,
+          sessionId: sessionId,
+          backendSessionId: "backend-$sessionId",
+          pluginId: "claude",
+          projectId: "/fixture",
+          isDedicated: false,
+          createdAt: 1,
+          worktreePath: null,
+          baseBranch: null,
+          baseCommit: null,
+          agent: null,
+          agentModel: null,
+        );
+        await roster.addAgent(
+          profileId: profile.id,
+          role: role,
+          name: role == SesoriAgentRole.agent ? "SEO" : "Sesori",
+          label: null,
+          sessionId: sessionId,
+          pluginId: "claude",
+        );
+      }
+    }
+
+    Future<void> answer({required KeptNoticeService kept, required String text}) async {
+      await kept.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.page,
+        notice: SessionNotice(summary: text, guidance: "", reference: null, detail: null),
+        secretId: null,
+      );
+      await pumpEventQueue();
+    }
+
+    List<String?> sent() => [for (final prompt in prompts.sent) parseSessionNotice(text: prompt.text)?.summary];
+
+    test("is told while its turn still runs, and the answers behind it wait for the turn's end", () async {
+      await addMembers(roles: {"sesori": SesoriAgentRole.orchestrator, "s1": SesoriAgentRole.agent});
+      sessions.quietnessOf["s1"] = SessionQuietness.working;
+      final reached = service.noticeReaches.listen((reach) {
+        if (reach is SessionNoticeBlocked) unreachable.noteBlocked(blocked: reach);
+      });
+      addTearDown(reached.cancel);
+      final reaches = Completer<PluginSesoriPromptReach>();
+      prompts.reaches.add(reaches.future);
+      final kept = start();
+      await answer(kept: kept, text: "first");
+      await answer(kept: kept, text: "second");
+
+      reaches.complete(PluginSesoriPromptReach.uncertain);
+      await pumpEventQueue();
+      expect(sent(), ["first", "SEO may not have received a message"]);
+
+      sessions.quietnessOf.clear();
+      expect(await unreachable.tell(sessionId: "s1"), isFalse);
+      expect(sent(), hasLength(2), reason: "the 10-minute note has nothing more to say");
+
+      events.idle(sessionId: "s1");
+      await pumpEventQueue();
+      await kept.resumePending();
+      await pumpEventQueue();
+      expect(sent(), ["first", "SEO may not have received a message", "second"]);
+    });
+
+    test("whose notice is lost too is told again at the next start, and never in the same run", () async {
+      await addMembers(roles: {"s1": SesoriAgentRole.orchestrator});
+      prompts.reaches
+        ..add(Future.value(PluginSesoriPromptReach.uncertain))
+        ..add(Future.value(PluginSesoriPromptReach.uncertain));
+      final kept = start();
+      await answer(kept: kept, text: "answer");
+      for (var turn = 0; turn < 4; turn++) {
+        events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1");
+        await kept.resumePending();
+        await pumpEventQueue();
+      }
+      expect(sent(), ["answer", "Sesori may not have received a message"]);
+
+      for (var bridge = 0; bridge < 2; bridge++) {
+        await start().resumePending();
+        await pumpEventQueue();
+      }
+      expect(sent().skip(2), ["Sesori may not have received a message"], reason: "it arrived this time");
     });
   });
 
@@ -1756,10 +1952,17 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 }
 
 final class _Sessions() implements SessionRepository {
-  @override
-  bool mayHavePrompt({required String sessionId, required String promptId}) => false;
+  /// Whether a harness may have what a failed send carried.
+  bool mayHave = false;
 
+  @override
+  bool mayHavePrompt({required String sessionId, required String promptId}) => mayHave;
+
+  final Set<String> known = {"s1"};
   SessionQuietness quietness = SessionQuietness.quiet;
+
+  /// How quiet single sessions are, when not as [quietness].
+  final Map<String, SessionQuietness> quietnessOf = {};
   bool archived = false;
   bool deleted = false;
   SessionPromptDefaults? promptDefaults;
@@ -1770,7 +1973,7 @@ final class _Sessions() implements SessionRepository {
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async {
     if (catalogFailure case final failure?) throw failure;
-    return sessionId != "s1" || deleted
+    return !known.contains(sessionId) || deleted
         ? null
         : Session(
             id: sessionId,
@@ -1794,7 +1997,8 @@ final class _Sessions() implements SessionRepository {
   }
 
   @override
-  Future<SessionQuietness> getSessionQuietness({required String sessionId}) async => quietness;
+  Future<SessionQuietness> getSessionQuietness({required String sessionId}) async =>
+      quietnessOf[sessionId] ?? quietness;
 
   @override
   Future<SessionFamilyScope> resolveSessionFamily({
@@ -1968,12 +2172,19 @@ final class _Plugins() implements PluginLifecycleService {
   Stream<String> get stoppedPluginIds => stops.stream;
 
   @override
-  bool isStopping({required String pluginId}) => false;
+  bool isStopping({required String pluginId}) => stopping;
+  bool stopping = false;
 
   PluginBusyPromptHandling handling = PluginBusyPromptHandling.steer;
 
   @override
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) => handling;
+
+  @override
+  HarnessStartBlocker? startBlocker({required String pluginId}) => null;
+
+  @override
+  String displayName({required String pluginId}) => "Claude Code";
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

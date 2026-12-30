@@ -501,7 +501,7 @@ own, because there a session given one breaks the profile's own servers
   and the mark may send it once more.
 - When nothing reached an agent for 10 minutes since its harness refused a notice, or took one without confirming it,
   its orchestrator gets one plain notice, "Sesori can't reach <agent>". It names what waits by id and kind (a message
-  from Sesori, a work item its duty added or the change to it, a PR report with its number), never a message's text.
+  from Sesori, a work item its duty added or the change to it, a PR report or a stored notice with its number), never a message's text.
   Messages, work-list changes and duty items are read when the notice goes out, so one completed, deleted or sent
   meanwhile is not named. A PR report queued behind a failed notice is not named. When the harness can't start (signed
   out, not installed, outdated, turned off, failed, or an old process still running) it gives that reason and says not
@@ -513,6 +513,19 @@ own, because there a session given one breaks the profile's own servers
   it ends well after a failure, or it moves. A restart does not tell it again while anything it was told about still
   waits; once all of that is done or deleted, the next outage is told; the 10 minutes are in memory and start over. A told notice that is dropped is
   tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
+- When nobody knows whether an agent got a stored notice, such as the answer to a page or a secret run's result, its
+  orchestrator gets one at once per lost notice, also while the agent's turn still runs: "<agent> may not have received
+  a message". It quotes the line the user
+  saw, never the rest, which can hold what a command with a secret printed, and asks Sesori to check with the agent. The
+  same goes for Sesori's own chat ("Sesori may not have received a message") and, once, for notices on their way when the
+  bridge was killed. Losing this notice tells nothing more. Known limits:
+  - It isn't stored itself. The lost notice stays stored until this one surely reached Sesori. When it was refused, met
+    an inactive session or may be lost itself, each next bridge start tells it once more, in the session Sesori has by
+    then. So Sesori can hear of one loss twice, also after a crash right after the send. Without a Sesori, or once the
+    agent is retired, the lost notice is just deleted.
+  - In Sesori's own chat it waits for the end of the turn that lost the notice.
+  - The 10-minute note leaves out what surely reached Sesori this way, but can name it too when it went out first.
+  - For a page with several questions the line says how many were answered, not the answers.
 - When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice, "<agent>'s
   sign-in or API key was refused", asking it to tell the user. On Claude Code's own login it comes only once a check
   confirms the refusal, and says that the agent is told to continue by itself, see
@@ -1288,8 +1301,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   harness surely has none of it: the send was refused, a Stop dropped it, or the harness failed before its agent read it.
   That last one goes out again when a harness becomes ready, in the agent's new session if it moved meanwhile. One whose
   send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge was killed or crashed, is not
-  sent again, and the ones behind it go on once the running turn ends; the next start deletes it and logs its ids and
-  kind.
+  sent again, and the ones behind it go on once the running turn ends. Sesori is told instead, see "may not have
+  received a message" above.
 - The notice that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
 - A harness that is signed in but fails to start counts as ready. A kept notice it surely never got, such as one refused
   before the send reached it, waits for the next kept notice of that session, a harness becoming ready or a bridge

@@ -1145,9 +1145,19 @@ class Orchestrator({
       mutations: sessionMutationDispatcher,
       aborts: sessionAbortService,
     );
+    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
+    final unreachableAgentService = UnreachableAgentService(
+      agents: _sesoriAgents,
+      messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+      work: workListRepository,
+      sessions: sessionRepository,
+      plugins: _pluginLifecycleService,
+      notices: sessionNoticeService,
+    );
     final keptNoticeService = KeptNoticeService(
       notices: sessionNoticeService,
       kept: KeptNoticeRepository(dao: sesoriToolRecordDao, clock: clock, failureReporter: _failureReporter),
+      unreachable: unreachableAgentService,
     );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,
@@ -1217,7 +1227,6 @@ class Orchestrator({
       replyTokens: ReplyTokenApi(commandExecutor: commandExecutor),
     );
     const pullRequestReports = PullRequestReportBuilder(activity: pullRequestActivity, readiness: pullRequestReadiness);
-    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final pullRequestWatchService = PullRequestWatchService(
       snapshots: PullRequestSnapshotRepository(api: ghCliApi),
       actions: pullRequestActions,
@@ -1863,14 +1872,6 @@ class Orchestrator({
     );
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router, drainTimeout: _requestDrainTimeout);
 
-    final unreachableAgentService = UnreachableAgentService(
-      agents: _sesoriAgents,
-      messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
-      work: workListRepository,
-      sessions: sessionRepository,
-      plugins: _pluginLifecycleService,
-      notices: sessionNoticeService,
-    );
     final session = OrchestratorSession._(
       harnessAccountsListener: HarnessAccountsListener(
         harnessAccountService: harnessAccountService,
@@ -2838,6 +2839,9 @@ class OrchestratorSession._({
     await attempt(_pluginEventListener.dispose);
     Log.v("[shutdown] interrupted turns stored (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(() => Future.wait(_pluginEventProcessingTails.values));
+    // Before the event stream closes: that ends a stored notice's wait for its
+    // turn's end, and the next one stored would then still be sent during the
+    // shutdown.
     _sessionOperationDispatcher.beginShutdown();
     await attempt(_sessionOperationDispatcher.dispose);
     Log.v("[shutdown] session operations drained (+${teardownSw.elapsedMilliseconds}ms)");
