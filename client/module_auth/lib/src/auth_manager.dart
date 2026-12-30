@@ -176,7 +176,6 @@ class AuthManager(
         deviceName: descriptor.device.name,
       );
       final flow = SavedOAuthFlow(provider: provider, handoff: handoff);
-      _startedOAuthFlow = (sessionToken: sessionToken, flow: flow);
       await _mutationLock.run(
         action: () async {
           _throwIfGenerationSuperseded(generation: generation);
@@ -191,6 +190,7 @@ class AuthManager(
           if (!_ownsOAuthSession(generation: generation, sessionToken: sessionToken)) {
             throw const _AuthFlowSuperseded();
           }
+          _startedOAuthFlow = (sessionToken: sessionToken, flow: flow);
         },
       );
       _throwIfGenerationSuperseded(generation: generation);

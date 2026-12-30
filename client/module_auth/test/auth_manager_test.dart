@@ -1109,6 +1109,37 @@ void main() {
         expect(waits.single, lessThanOrEqualTo(const Duration(milliseconds: 300)));
       });
 
+      test("stays its own when the start of an earlier one answers late", () async {
+        http.Response started({required String provider}) => http.Response(
+          jsonEncode({"authUrl": "https://auth.example.com/$provider", "state": "s", "expiresIn": 300}),
+          200,
+        );
+        final lateAnswer = Completer<http.Response>();
+        for (final (provider, answer) in [
+          ("google", () => lateAnswer.future),
+          ("github", () async => started(provider: "github")),
+        ]) {
+          when(
+            () => mockHttpClient.post(
+              Uri.parse("$authBaseUrl/auth/$provider/init"),
+              headers: any(named: "headers"),
+              body: any(named: "body"),
+            ),
+          ).thenAnswer((_) => answer());
+        }
+        answerStatus(() async => http.Response(jsonEncode({"status": "denied"}), 200));
+        authManager = newRun();
+
+        final superseded = expectLater(authManager.startOAuthFlow(provider: AuthProvider.google), throwsA(anything));
+        await authManager.startOAuthFlow(provider: AuthProvider.github);
+        lateAnswer.complete(started(provider: "google"));
+        await superseded;
+
+        expect((await newRun().savedOAuthFlow())?.provider, AuthProvider.github);
+        await expectLater(authManager.pollForResult(), throwsA(isA<OAuthFlowDenied>()));
+        expect(secrets._values, isEmpty);
+      });
+
       test("already over at start is cleared, but not one started meanwhile", () async {
         await save(sessionToken: "over", validFor: const Duration(seconds: -1));
         expect(await newRun().savedOAuthFlow(), isNull);
