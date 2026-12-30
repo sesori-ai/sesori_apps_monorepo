@@ -2777,9 +2777,16 @@ abstract class AcpPlugin({
   void _onChildSessionsChanged(AcpChildSessionTrackerChange change) {
     final rootSessionId = change.rootSessionId;
     final rootState = _turnStates[rootSessionId];
+    if (childSessionTracker.hasRootHold(sessionId: rootSessionId) &&
+        _sessionStatuses[rootSessionId] == const PluginSessionStatus.idle()) {
+      // The backend started a turn of its own after the root went idle.
+      _sessionStatuses[rootSessionId] = const PluginSessionStatus.busy();
+      _eventBuffer.add(
+        BridgeSseSessionStatus(sessionID: rootSessionId, status: const PluginSessionStatus.busy()),
+      );
+    }
     final releasesDeferredIdle =
-        rootState != null &&
-        rootState.pending == 0 &&
+        (rootState?.pending ?? 0) == 0 &&
         _sessionStatuses[rootSessionId] == const PluginSessionStatus.busy() &&
         !childSessionTracker.hasActiveWorkForRoot(sessionId: rootSessionId);
     if (releasesDeferredIdle) {

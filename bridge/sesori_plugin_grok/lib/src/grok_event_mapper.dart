@@ -152,7 +152,11 @@ class GrokEventMapper({
     };
   }
 
-  /// A manual `/compact` starts when Grok runs it from its queue.
+  /// The hold of the one turn a session's queue can name as Grok's own.
+  static const String _queuedTurnHoldId = "queued-autonomous-turn";
+
+  /// A manual `/compact` and a turn Grok 2 starts on its own begin when the
+  /// queue names them, and that turn ends when the queue no longer does.
   List<BridgeSseEvent> _mapQueueChanged({required AcpNotification notification}) {
     final GrokQueueChangedDto queue;
     try {
@@ -161,18 +165,29 @@ class GrokEventMapper({
       Log.w("[grok] ignored malformed queue notification", error, stackTrace);
       return const [];
     }
-    if (!GrokSessionProtocol.isCompactCommand(text: queue.runningText)) return const [];
-    return _compactionRow(
-      sessionId: queue.sessionId,
-      // The queue entry carries no time.
-      compaction: compactionTracker.start(
+    if (queue.runningPromptId?.startsWith(GrokSessionProtocol.queuedAutonomousTurnPrefix) ?? false) {
+      childSessions.holdRoot(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId);
+      return const [];
+    }
+    // No prompt settles this turn, so its streamed text is finalized here.
+    final ended = childSessions.releaseRootHold(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId)
+        ? finalizeTurn(sessionId: queue.sessionId)
+        : const <BridgeSseEvent>[];
+    if (!GrokSessionProtocol.isCompactCommand(text: queue.runningText)) return ended;
+    return [
+      ...ended,
+      ..._compactionRow(
         sessionId: queue.sessionId,
-        key: queue.runningPromptId,
-        startedAtMs: null,
-        trigger: .manual,
+        // The queue entry carries no time.
+        compaction: compactionTracker.start(
+          sessionId: queue.sessionId,
+          key: queue.runningPromptId,
+          startedAtMs: null,
+          trigger: .manual,
+        ),
+        state: const .running(summary: null),
       ),
-      state: const .running(summary: null),
-    );
+    ];
   }
 
   /// A completion with no recorded start keeps only the session event.

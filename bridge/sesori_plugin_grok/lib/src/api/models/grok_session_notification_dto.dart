@@ -45,6 +45,11 @@ abstract final class GrokSessionProtocol() {
   static const String defaultSubagentType = "general-purpose";
   static const String autonomousTurnPromptPrefix = "subagent-completed-";
 
+  /// How the queue of Grok 2 names a running turn Grok started on its own, for
+  /// example after a background sub-agent ended (verified 2.0.25). Its
+  /// `turn_completed` has another id, and `will_wake` doesn't announce it.
+  static const String queuedAutonomousTurnPrefix = "remote-turn-";
+
   /// Exact typed classifier for the generic tool call replaced by Grok's
   /// lifecycle-owned subtask tile.
   static bool isSpawnSubagentUpdate({required Map<String, dynamic> update}) {

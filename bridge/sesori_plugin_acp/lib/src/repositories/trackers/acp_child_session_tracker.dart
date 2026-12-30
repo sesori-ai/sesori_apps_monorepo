@@ -198,6 +198,16 @@ final class AcpChildSessionTracker() {
     return events;
   }
 
+  /// Holds [rootSessionId] for a turn the backend started on its own. Repeating
+  /// a current hold, or holding a deleted session, is a no-op.
+  void holdRoot({required String rootSessionId, required String holdId}) {
+    if (_deletedSessionIds.contains(rootSessionId)) return;
+    final holds = _rootHolds[rootSessionId] ??= {};
+    if (holds.containsKey(holdId)) return;
+    holds[holdId] = rootSessionId;
+    _notify(rootSessionId: rootSessionId);
+  }
+
   /// Releases one opaque settlement hold. Unknown and duplicate releases are
   /// no-ops, preserving one transition per observed backend lifecycle fact.
   bool releaseRootHold({required String rootSessionId, required String holdId}) {
