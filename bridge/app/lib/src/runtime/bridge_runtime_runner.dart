@@ -392,6 +392,7 @@ class const BridgeRuntimeRunner._() {
         ),
         browserLauncher: openOAuthBrowser,
         browserOpenability: detectBrowserOpenability,
+        startAborted: startAbortController.signal,
       ),
       loadTokens: () => loadTokens(dataDirectory: options.dataDirectory),
       saveTokens: (data) => saveTokens(

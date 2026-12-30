@@ -11,6 +11,8 @@ import 'package:sesori_bridge/src/auth/login_email_api.dart';
 import 'package:sesori_bridge/src/auth/login_email_repository.dart';
 import 'package:sesori_bridge/src/auth/login_oauth_service.dart';
 import 'package:sesori_bridge/src/foundation/abortable_request.dart';
+import 'package:sesori_plugin_interface/sesori_plugin_interface.dart'
+    show PluginStartAbortedException, StartAbortController, StartAbortSignal;
 import 'package:sesori_shared/sesori_shared.dart';
 import 'package:test/test.dart';
 
@@ -336,6 +338,100 @@ void main() {
         );
       });
 
+      test('a dropped connection and a server error while waiting are tried again', () async {
+        final authServer = await _OAuthLongPollTestServer.start(
+          failsFirst: true,
+          statusResponses: [const AuthSessionStatusResponse.denied()],
+        );
+        addTearDown(authServer.close);
+        final waits = <Duration>[];
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          delay: (wait) async => waits.add(wait),
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.denied)),
+        );
+        expect(authServer.statusRequests, hasLength(3));
+        // Two seconds each, but never past the sign-in's own two seconds here.
+        expect(waits, everyElement(lessThan(const Duration(seconds: 2))));
+        expect(waits, hasLength(2));
+      });
+
+      test('Ctrl+C while waiting to try again ends the sign-in without another request', () async {
+        final authServer = await _OAuthLongPollTestServer.start(failsFirst: true, statusResponses: []);
+        addTearDown(authServer.close);
+        final abort = StartAbortController();
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          startAborted: abort.signal,
+          delay: (_) {
+            abort.abort();
+            return Completer<void>().future;
+          },
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<PluginStartAbortedException>()),
+        );
+        expect(authServer.statusRequests, hasLength(1));
+      });
+
+      test('Ctrl+C while the server holds a request ends the sign-in', () async {
+        final hold = Completer<void>();
+        final authServer = await _OAuthLongPollTestServer.start(statusResponses: [], statusHold: hold.future);
+        addTearDown(authServer.close);
+        addTearDown(hold.complete);
+        final abort = StartAbortController();
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async => Timer(const Duration(milliseconds: 20), abort.abort),
+          startAborted: abort.signal,
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<PluginStartAbortedException>()),
+        );
+      });
+
+      test('opening the browser counts against the time the server gives', () async {
+        final authServer = await _OAuthLongPollTestServer.start(statusResponses: []);
+        addTearDown(authServer.close);
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) => Completer<void>().future,
+          pollTimeout: const Duration(milliseconds: 50),
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
+        );
+        expect(authServer.statusRequests, isEmpty);
+      });
+
+      test('waits as long as the server says the sign-in is valid', () async {
+        final authServer = await _OAuthLongPollTestServer.start(expiresIn: 0, statusResponses: []);
+        addTearDown(authServer.close);
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          pollTimeout: null,
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
+        );
+        expect(authServer.statusRequests, isEmpty);
+      });
+
       test('pending status times out', () async {
         final authServer = await _OAuthLongPollTestServer.start(
           statusResponses: [const AuthSessionStatusResponse.pending()],
@@ -576,9 +672,10 @@ LoginOAuthService _createOAuthService({
   required _OAuthLongPollTestServer authServer,
   required Future<void> Function({required String url}) browserLauncher,
   BrowserOpenability Function() browserOpenability = _alwaysOpenableBrowser,
-  Duration pollTimeout = const Duration(seconds: 2),
+  Duration? pollTimeout = const Duration(seconds: 2),
   Duration pollInterval = Duration.zero,
   Future<void> Function(Duration duration)? delay,
+  StartAbortSignal? startAborted,
 }) {
   return LoginOAuthService(
     api: AuthApi(
@@ -591,6 +688,7 @@ LoginOAuthService _createOAuthService({
     device: DeviceInfo(name: 'Test Mac', osVersion: 'macOS 14.5', appVersion: '1.2.0'),
     browserLauncher: browserLauncher,
     browserOpenability: browserOpenability,
+    startAborted: startAborted ?? StartAbortSignal.never,
     pollTimeout: pollTimeout,
     pollInterval: pollInterval,
     delay: delay,
@@ -681,6 +779,8 @@ class _OAuthLongPollTestServer._({
   required final String authUrl,
   required List<AuthSessionStatusResponse> statusResponses,
   required final Future<void>? _statusHold,
+  required final int _expiresIn,
+  required final bool _failsFirst,
 }) {
   final List<AuthSessionStatusResponse> _statusResponses = List.of(statusResponses);
   final http.Client client = http.Client();
@@ -697,6 +797,8 @@ class _OAuthLongPollTestServer._({
     String authUrl = 'https://example.com/github-login',
     required List<AuthSessionStatusResponse> statusResponses,
     Future<void>? statusHold,
+    int expiresIn = 120,
+    bool failsFirst = false,
   }) async {
     final server = await HttpServer.bind('127.0.0.1', 0);
     return _OAuthLongPollTestServer._(
@@ -704,6 +806,8 @@ class _OAuthLongPollTestServer._({
       authUrl: authUrl,
       statusResponses: statusResponses,
       statusHold: statusHold,
+      expiresIn: expiresIn,
+      failsFirst: failsFirst,
     );
   }
 
@@ -721,13 +825,22 @@ class _OAuthLongPollTestServer._({
             'authUrl': authUrl,
             'state': 'oauth-state',
             'userCode': 'ABCD',
-            'expiresIn': 120,
+            'expiresIn': _expiresIn,
           }),
         );
         await request.response.close();
       } else if (request.uri.path == '/auth/session/status' && request.method == 'GET') {
         statusRequests.add(await _recordRequest(request));
         await _statusHold;
+        if (_failsFirst && statusRequests.length == 1) {
+          (await request.response.detachSocket(writeHeaders: false)).destroy();
+          return;
+        }
+        if (_failsFirst && statusRequests.length == 2) {
+          request.response.statusCode = 502;
+          await request.response.close();
+          return;
+        }
         final status = _statusResponses.isEmpty
             ? const AuthSessionStatusResponse.pending()
             : _statusResponses.removeAt(0);
