@@ -6,6 +6,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/features/login/login_waiting_line.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class MockLoginCubit() extends Mock implements LoginCubit;
@@ -65,6 +66,17 @@ void main() {
 
     for (final label in ["Open the page again", "Cancel"]) {
       expect(tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse, reason: label);
+      final button = find.ancestor(of: find.text(label), matching: find.byType(PregoButtonsSolid));
+      final clip = find.descendant(of: button, matching: find.byType(ClipRRect)).first;
+      final shape = tester
+          .widget<ClipRRect>(clip)
+          .borderRadius
+          .resolve(TextDirection.ltr)
+          .toRRect(tester.getRect(clip));
+      final words = tester.getRect(find.text(label));
+      for (final corner in [words.topLeft, words.topRight, words.bottomLeft, words.bottomRight - const Offset(1, 0)]) {
+        expect(shape.contains(corner), isTrue, reason: "$label is cut at $corner");
+      }
     }
     expect(tester.takeException(), isNull);
   });

@@ -876,7 +876,14 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
   bool get _pointer => PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
 
   /// A pill under a finger, a rounded rectangle under a pointer.
-  BorderRadius get _shape => BorderRadius.circular(_pointer ? widget.pointerRadius : PregoRadius.full);
+  ///
+  /// A wrapping link keeps the rounding of its one-line height: its narrow
+  /// insets would let the ends of a taller pill cut into the words.
+  BorderRadius get _shape {
+    if (_pointer) return BorderRadius.circular(widget.pointerRadius);
+    final wrappingLink = widget.labelWraps && widget.hierarchy == PregoButtonsSolidHierarchy.link;
+    return BorderRadius.circular(wrappingLink ? PregoRadius.x4l : PregoRadius.full);
+  }
 
   EdgeInsetsDirectional _resolvePadding() => _pointer ? _pointerPadding() : _touchPadding();
 
