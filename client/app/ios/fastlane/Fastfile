@@ -446,12 +446,12 @@ platform :ios do
     # The changelog makes fastlane wait until App Store Connect lists the build.
     # A binary rejected at processing (e.g. ITMS-90683) is never listed, so bound
     # that wait (it starts after the upload) and fail red instead of running into
-    # the job timeout. Successful builds were listed within 19 min.
+    # the job timeout. The slowest accepted build so far was listed after 26 min.
     begin
       upload_to_testflight(
         api_key: api_key,
         skip_waiting_for_build_processing: true,
-        wait_processing_timeout_duration: 25 * 60,
+        wait_processing_timeout_duration: 40 * 60,
         changelog: SesoriBuildChangelog.generate(
           repo_path: File.expand_path("../../../..", __dir__),
           target: ENV.fetch("GITHUB_SHA", "HEAD"),
