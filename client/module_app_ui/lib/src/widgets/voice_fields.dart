@@ -74,6 +74,11 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
   /// Above every navigator, because a field can be gone by the time its words come.
   ({OverlayState overlay, AppLocalizations loc})? _app;
 
+  /// Takes the hint to retry or discard away once the user does.
+  VoidCallback? _dropRetryHint;
+
+  bool _hasCard = false;
+
   /// The fields on screen, which show a failed recording themselves.
   final Map<VoiceFieldId, BuildContext> _shown = {};
 
@@ -145,7 +150,8 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
       duration: context.isReducedMotion ? Duration.zero : _scrollDuration,
       curve: Curves.easeOutCubic,
     );
-    PregoPopupAlertPresenter.of(context).show(title: reason);
+    final alerts = PregoPopupAlertPresenter.of(context)..show(title: reason);
+    _dropRetryHint = () => alerts.dismissTitled(title: loc.voiceRetryFirst);
     return true;
   }
 
@@ -174,6 +180,9 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
         _cubit.acknowledgeOutcome(field: field);
       case VoiceInputStartFailed() || VoiceInputTranscriptionFailed():
         _cubit.acknowledgeOutcome(field: field);
+      case VoiceInputRetrying() || VoiceInputDiscarding():
+        _dropRetryHint?.call();
+        _dropRetryHint = null;
       case VoiceInputIdle() ||
           VoiceInputRetryPending() ||
           VoiceInputStarting() ||
@@ -181,9 +190,7 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
           VoiceInputLiveRecording() ||
           VoiceInputTranscribing() ||
           VoiceInputLiveFinishing() ||
-          VoiceInputRetrying() ||
           VoiceInputRetryCancelling() ||
-          VoiceInputDiscarding() ||
           VoiceInputCancelling():
         break;
     }
@@ -201,6 +208,8 @@ class const _HomelessFrame({required final VoiceFields fields, required final Wi
     child: child,
     builder: (context, child) {
       final card = _buildCard(context: context);
+      if (card != null && !fields._hasCard) WidgetsBinding.instance.addPostFrameCallback((_) => _showCursor());
+      fields._hasCard = card != null;
       return Column(
         children: [
           if (card != null)
@@ -233,6 +242,12 @@ class const _HomelessFrame({required final VoiceFields fields, required final Wi
       );
     },
   );
+
+  /// The card took room from the text the user is typing.
+  static void _showCursor() {
+    final text = primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+    if (text != null) text.bringIntoView(text.textEditingValue.selection.extent);
+  }
 
   PregoPopupAlertsNotifications? _buildCard({required BuildContext context}) {
     final loc = context.loc;

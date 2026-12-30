@@ -707,6 +707,77 @@ void main() {
     expect(find.text("Recording saved"), findsNothing);
   });
 
+  group("the hint to retry or discard", () {
+    final hint = find.text("Retry or discard your recording first.");
+
+    Future<void> submitTooSoon(WidgetTester tester) async {
+      transcribe = () async => throw VoiceTranscriptionError.networkError(innerError: null);
+      await pumpPage(tester, draft: typed);
+      await (await hold(tester, sign)).up();
+      await settle(tester);
+      await tester.tap(find.byKey(const Key("question-page-submit")));
+      await settle(tester);
+      expect(hint, findsOneWidget);
+    }
+
+    testWidgets("goes by itself, and the recording stays", (tester) async {
+      await submitTooSoon(tester);
+      await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+      await settle(tester);
+      expect(hint, findsNothing);
+      expect(find.text("Recording saved"), findsOneWidget);
+    });
+
+    for (final action in ["Retry", "Discard"]) {
+      testWidgets("goes at once on $action", (tester) async {
+        await submitTooSoon(tester);
+        when(() => service.retry(session: any(named: "session"))).thenAnswer((_) => Completer<String>().future);
+        when(() => service.discard(session: any(named: "session"))).thenAnswer((_) async {});
+        await tester.tap(find.text(action));
+        await settle(tester);
+        expect(hint, findsNothing);
+      });
+    }
+  });
+
+  testWidgets("the cursor stays in view when the card takes room from the page", (tester) async {
+    final transcript = Completer<String>();
+    transcribe = () => transcript.future;
+    await pumpPage(tester, draft: typed, size: const Size(393, 760));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await (await hold(tester, sign)).up();
+    // The question leaves before its words fail, and the user types elsewhere.
+    states.add(
+      _editing(
+        page: _page(questions: [_payment, _menu]),
+        draft: PageDraft.empty,
+      ),
+    );
+    await settle(tester);
+    final box = within(menu, find.byType(EditableText));
+    final page = tester.getRect(find.byType(QuestionPageScreen));
+    Rect cursor() {
+      final editable = tester.state<EditableTextState>(box).renderEditable;
+      return editable.getLocalRectForCaret(const TextPosition(offset: 0)).shift(editable.localToGlobal(Offset.zero));
+    }
+
+    double barTop() => tester.getTopLeft(find.byKey(const Key("question-page-submit"))).dy;
+    // Right above the bar, where the moving page would push it out of view.
+    await tester.drag(find.byType(CustomScrollView), Offset(0, barTop() - cursor().bottom - 24));
+    await settle(tester);
+    await tester.showKeyboard(box);
+    await settle(tester);
+    final before = cursor();
+    expect(before.bottom, inInclusiveRange(barTop() - 60, barTop()));
+
+    transcript.completeError(VoiceTranscriptionError.networkError(innerError: null));
+    await settle(tester);
+    expect(find.text("Recording saved"), findsOneWidget);
+    expect(tester.getRect(find.byType(QuestionPageScreen)).top, greaterThan(page.top));
+    expect(cursor().bottom, lessThan(barTop()));
+    await letAlertsGo(tester);
+  });
+
   testWidgets("a recording saved for a question that left the page can still be retried", (tester) async {
     transcribe = () async => throw VoiceTranscriptionError.networkError(innerError: null);
     await pumpPage(tester, draft: typed);
