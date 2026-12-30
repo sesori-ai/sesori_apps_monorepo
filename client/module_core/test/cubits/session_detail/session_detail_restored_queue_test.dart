@@ -11,6 +11,7 @@ import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
 import "../../services/session_interaction_calculator_test.dart" show managementFixture;
+import "staged_send_actions.dart";
 
 const _sessionId = "session-1";
 const _connected = ConnectionStatus.connected(
@@ -147,7 +148,7 @@ void main() {
       expect(app.failure?.provesNotRun, isTrue);
       expect(app.sent, isEmpty);
 
-      app.cubit.retryFailedSend();
+      app.cubit.retryShownFailedSend();
       await pumpEventQueue();
       expect(app.sent.single.promptId, promptId);
       await app.showSent();
@@ -241,7 +242,7 @@ void main() {
       expect(reopened.waitingTexts, ["two"]);
       expect(reopened.sent, isEmpty);
 
-      reopened.cubit.removeFailedSend();
+      reopened.cubit.removeShownFailedSend();
       await pumpEventQueue();
       expect(reopened.sent.single.text, "two");
       await reopened.showSent();
@@ -270,7 +271,7 @@ void main() {
     expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
     expect(app.waitingTexts, ["two"]);
 
-    app.cubit.retryFailedSend();
+    app.cubit.retryShownFailedSend();
     await pumpEventQueue();
     expect([for (final sent in app.sent) sent.text], ["one"]);
     expect(app.failure, isA<NotFoundPromptSend>());
@@ -313,7 +314,7 @@ void main() {
   test("a waiting message taken back into the composer is forgotten", () async {
     await sendOfflineAndClose(texts: ["hello"]);
     final app = await open(online: false);
-    app.cubit.cancelQueuedMessage(0);
+    app.cubit.cancelShownMessage(index: 0);
     await pumpEventQueue();
 
     expect(persister.strings, isEmpty);
@@ -352,7 +353,7 @@ void main() {
       expect(app.failure, const PromptSendFailure.notFound(canRetry: false, accepted: false));
       expect(app.cubit.composerDraft.text, isEmpty);
 
-      app.cubit.removeFailedSend();
+      app.cubit.removeShownFailedSend();
       await pumpEventQueue();
       expect(persister.strings, isEmpty);
     });
@@ -442,13 +443,13 @@ void main() {
       expect(app.sent, isEmpty);
       expect([for (final sent in left.sent) sent.text], ["one"]);
 
-      app.cubit.retryFailedSend();
+      app.cubit.retryShownFailedSend();
       await pumpEventQueue();
       expect(app.sent.first.promptId, promptId);
     });
 
     for (final (name, act) in [
-      ("Remove", (_App app) async => app.cubit.cancelQueuedMessage(1)),
+      ("Remove", (_App app) async => app.cubit.cancelShownMessage(index: 1)),
       ("Stop", (_App app) => app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop)),
     ]) {
       test("$name also keeps the closed screen from sending the message behind it", () async {
@@ -622,7 +623,7 @@ void main() {
         expect(app.sent, hasLength(1));
 
         // The bridge answers the first id without running it again.
-        app.cubit.retryFailedSend();
+        app.cubit.retryShownFailedSend();
         await pumpEventQueue();
         expect([for (final sent in app.sent) sent.text], ["hello", "hello"]);
         expect(app.sent.last.promptId, resentPromptId(promptId: promptId));
@@ -644,7 +645,7 @@ void main() {
 
       final app = await open(online: true);
       expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
-      app.cubit.retryFailedSend();
+      app.cubit.retryShownFailedSend();
       await pumpEventQueue();
       expect(app.sent.single.promptId, resentPromptId(promptId: promptId));
 
@@ -692,12 +693,12 @@ void main() {
       await before.blockHarness();
       await before.unblockHarness();
       before.answer = () => Completer<ApiResponse<void>>().future;
-      before.cubit.retryFailedSend();
+      before.cubit.retryShownFailedSend();
       await pumpEventQueue();
 
       final app = await open(online: true);
       expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: false));
-      app.cubit.retryFailedSend();
+      app.cubit.retryShownFailedSend();
       await pumpEventQueue();
       expect(app.sent.single.promptId, resentPromptId(promptId: promptId));
     });
@@ -1016,7 +1017,7 @@ void main() {
       app.events.add(SesoriMessageUpdated(info: whole.info));
       await pumpEventQueue();
       expect(app.failure, isNull);
-      app.cubit.retryFailedSend();
+      app.cubit.retryFailedSend(promptId: promptId);
       await pumpEventQueue();
       expect([for (final sent in app.sent) sent.text], ["hello", "next"], reason: "the next one goes, once");
       expect(app.unsentTexts, contains("hello"));
@@ -1055,12 +1056,12 @@ void main() {
         expect(app.waitingTexts, ["two"]);
 
         app.answer = () async => ApiResponse.success(null);
-        app.cubit.retryFailedSend();
+        app.cubit.retryShownFailedSend();
         await pumpEventQueue();
         expect([for (final sent in app.sent) sent.text], ["one", "two", "one"]);
         expect(app.failure, refused, reason: "at the head again");
 
-        app.cubit.retryFailedSend();
+        app.cubit.retryShownFailedSend();
         await pumpEventQueue();
         expect([for (final sent in app.sent) sent.text], ["one", "two", "one", "two"]);
         expectOnePlace(app);
@@ -1086,6 +1087,32 @@ void main() {
       expect(persister.strings["queued_messages_v1"], contains("two"));
       expect([for (final sent in app.sent) sent.text], ["one", "two"], reason: "nothing went out by itself");
     });
+
+    for (final (name, press) in [
+      ("Retry", (_App app, String promptId) => app.cubit.retryFailedSend(promptId: promptId)),
+      ("Remove", (_App app, String promptId) => app.cubit.removeFailedSend(promptId: promptId)),
+    ]) {
+      test("$name pressed on a row whose message just arrived leaves the next one alone", () async {
+        final app = await open(online: true);
+        final promptIds = [await accept(app, text: "one"), await accept(app, text: "two")];
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.cubit.failedPromptId, promptIds.first);
+
+        final arrived = _delivered(promptId: promptIds.first);
+        app.events
+          ..add(SesoriMessageUpdated(info: arrived.info))
+          ..add(SesoriMessagePartUpdated(part: arrived.parts.single));
+        await pumpEventQueue();
+        expect(app.cubit.failedPromptId, promptIds.last);
+
+        press(app, promptIds.first);
+        await pumpEventQueue();
+        expect([for (final sent in app.sent) sent.text], ["one", "two"]);
+        expect(app.cubit.failedPromptId, promptIds.last);
+        expect(persister.strings["queued_messages_v1"], contains("two"));
+      });
+    }
 
     group("goes when another device sent it again,", () {
       /// Holds the lost message, with one waiting behind it.
@@ -1167,8 +1194,8 @@ void main() {
         expect(app.loaded.interaction.canInteract, isTrue);
         expect(app.loaded.takenBackPromptIds, promptIds);
         app.cubit
-          ..cancelQueuedMessage(1)
-          ..cancelQueuedMessage(0);
+          ..cancelShownMessage(index: 1)
+          ..cancelShownMessage(index: 0);
         await pumpEventQueue();
         expect(app.unsentPromptIds, promptIds);
         expect(persister.strings["queued_messages_v1"], allOf(contains("one"), contains("two")));
@@ -1179,7 +1206,7 @@ void main() {
         expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
         expect(app.loaded.takenBackPromptIds, {promptIds.last}, reason: "until the first is settled");
 
-        app.cubit.removeFailedSend();
+        app.cubit.removeShownFailedSend();
         await pumpEventQueue();
         expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
         expect(app.unsentPromptIds, [promptIds.last]);
@@ -1192,7 +1219,7 @@ void main() {
         await app.blockHarness();
         app.bridgeQueue = null;
         await app.unblockHarness();
-        app.cubit.cancelQueuedMessage(0);
+        app.cubit.cancelShownMessage(index: 0);
         await pumpEventQueue();
         expect(app.unsentPromptIds, [promptId]);
 

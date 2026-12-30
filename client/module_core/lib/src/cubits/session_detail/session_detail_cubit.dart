@@ -3297,9 +3297,9 @@ class SessionDetailCubit(
   /// Also before the first load, where the launch-seeded composer queues.
   /// Refuses an accepted one that no load accounted for yet, as it may still
   /// run; its row offers no Cancel.
-  void cancelQueuedMessage(int index) {
-    if (_promptQueue.takenBackPromptIds.contains(_promptQueue.items.elementAtOrNull(index)?.promptId)) return;
-    final removed = _promptQueue.cancel(index);
+  void cancelQueuedMessage({required String promptId}) {
+    if (_promptQueue.takenBackPromptIds.contains(promptId)) return;
+    final removed = _promptQueue.cancel(_promptQueue.items.indexWhere((item) => item.promptId == promptId));
     if (removed != null) {
       _staleOptionsRecoveryAttemptedPromptIds.remove(removed.promptId);
       _emitQueueUpdate();
@@ -3742,10 +3742,11 @@ class SessionDetailCubit(
   /// Sends the failed head again, under its original prompt id unless the
   /// bridge accepted and lost it. A head refused for a gone pick goes with the
   /// composer's current selection, which is how the user answers that refusal;
-  /// any other goes unchanged.
-  void retryFailedSend() {
+  /// any other goes unchanged. Does nothing when [promptId] is no longer the
+  /// failed head: its row was pressed just as the message settled.
+  void retryFailedSend({required String promptId}) {
     final failed = _promptQueue.failed;
-    if (failed == null) return;
+    if (failed == null || failed.submission.promptId != promptId) return;
     if (failed.failure case NotFoundPromptSend(accepted: true)) return _resendLost(submission: failed.submission);
     final composer = state;
     _promptQueue.retryFailedSend(
@@ -3782,8 +3783,10 @@ class SessionDetailCubit(
     _tryDrainQueue();
   }
 
-  /// Drops the failed head so the submissions behind it can send.
-  void removeFailedSend() {
+  /// Drops the failed head so the submissions behind it can send. Like
+  /// [retryFailedSend], does nothing when [promptId] is no longer that head.
+  void removeFailedSend({required String promptId}) {
+    if (_promptQueue.failed?.submission.promptId != promptId) return;
     final removed = _promptQueue.removeFailedSend();
     if (removed == null) return;
     _staleOptionsRecoveryAttemptedPromptIds.remove(removed.promptId);

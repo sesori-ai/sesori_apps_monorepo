@@ -43,6 +43,7 @@ import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
 import "../../services/session_interaction_calculator_test.dart" show managementFixture;
+import "staged_send_actions.dart";
 
 const _sessionId = "session-1";
 
@@ -738,7 +739,7 @@ void main() {
         expect(feedbackPromptService.failedSessions, [_sessionId]);
 
         cubit.selectModel(providerID: "anthropic", modelID: "opus", variant: null);
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await _awaitCondition(() => sentModels.length == 2);
         await Future<void>.delayed(Duration.zero);
 
@@ -859,7 +860,7 @@ void main() {
             const PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: "Retired"),
           );
 
-          cubit.retryFailedSend();
+          cubit.retryShownFailedSend();
           await _awaitCondition(() => sent.length == 2);
           await Future<void>.delayed(Duration.zero);
 
@@ -925,7 +926,7 @@ void main() {
           attachments: const [],
         );
         await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await _awaitCondition(() => sendCount == 2 && _failedOf(state: _loadedState(cubit)) != null);
         await Future<void>.delayed(Duration.zero);
 
@@ -1029,7 +1030,7 @@ void main() {
         expect(_failedOf(state: _loadedState(cubit))?.attachments, [attachment]);
         expect(_loadedState(cubit).selectedAgent, "Agent");
 
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await _awaitCondition(() => sendCount == 2);
         await Future<void>.delayed(Duration.zero);
 
@@ -1144,7 +1145,7 @@ void main() {
       );
       expect(sentCommands, ["review"], reason: "later prompts must not overtake the rejected command");
 
-      cubit.removeFailedSend();
+      cubit.removeShownFailedSend();
       await awaitState(
         cubit: cubit,
         predicate: (candidate) =>
@@ -1246,7 +1247,7 @@ void main() {
       );
       expect(sentCommands, ["review"], reason: "later prompts must not overtake the rejected command");
 
-      cubit.removeFailedSend();
+      cubit.removeShownFailedSend();
       await awaitState(
         cubit: cubit,
         predicate: (candidate) =>
@@ -1345,7 +1346,7 @@ void main() {
         const PromptSendFailure.pickUnavailable(pick: PromptPick.agent, name: "Default"),
       );
 
-      cubit.retryFailedSend();
+      cubit.retryShownFailedSend();
       await _awaitCondition(() => sendCount == 2);
 
       verify(
@@ -1380,6 +1381,7 @@ void main() {
         return refresh.future;
       });
       final sent = <String>[];
+      final promptIds = <String>[];
       when(
         () => mockSessionRepository.sendMessage(
           sessionId: _sessionId,
@@ -1396,6 +1398,7 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         sent.add(invocation.namedArguments[#text] as String);
+        promptIds.add(invocation.namedArguments[#promptId] as String);
         return sent.length == 1 ? ApiResponse.error(_staleOptionsError()) : ApiResponse.success(null);
       });
       final cubit = await createLoadedCubit(
@@ -1409,7 +1412,7 @@ void main() {
       }
       await _awaitCondition(() => refreshing);
 
-      cubit.cancelQueuedMessage(0);
+      cubit.cancelQueuedMessage(promptId: promptIds.single);
       refresh.complete(_freshClaudeOptions());
       await _awaitCondition(() => sent.length == 2);
 
@@ -1452,7 +1455,7 @@ void main() {
         );
         expect(_failedOf(state: _loadedState(cubit)), isNotNull);
 
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await pumpEventQueue();
 
         expect(sentAgents, [storedAgent, storedAgent]);
@@ -1638,7 +1641,7 @@ void main() {
           modelID: "opus",
           variant: const SessionVariant(id: "max"),
         );
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await _awaitCondition(() => sent.length == 2);
         await Future<void>.delayed(Duration.zero);
         expect(sent.last, (text: "hello", model: "opus", variant: "max"));
@@ -1687,7 +1690,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(sent, hasLength(1), reason: "a later message must not overtake the held one");
 
-        cubit.retryFailedSend();
+        cubit.retryShownFailedSend();
         await _awaitCondition(() => _failedOf(state: _loadedState(cubit))?.text == "later");
         expect(sent, [
           (text: "hello", model: "opus", variant: "high"),
@@ -4594,7 +4597,7 @@ void main() {
             );
             await _awaitCondition(() => (cubit.state as SessionDetailLoaded).localSend is LocalSendFailed);
 
-            cubit.retryFailedSend();
+            cubit.retryShownFailedSend();
             await _awaitCondition(() => (cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions.isNotEmpty);
             final state = cubit.state as SessionDetailLoaded;
             final resent = state.awaitingBridgeSubmissions.single.submission.promptId;
@@ -5298,7 +5301,7 @@ void main() {
           expect(blocked.queuedMessages.map((submission) => submission.text), ["early"]);
           expect(blocked.launchFollowUps.map((followUp) => followUp.submission.promptId), ["prm_a"]);
 
-          cubit.cancelQueuedMessage(0);
+          cubit.cancelShownMessage(index: 0);
           expect((cubit.state as SessionDetailHarnessUnavailable).queuedMessages, isEmpty);
         });
       });

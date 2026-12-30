@@ -88,7 +88,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   bool _hasOlderMessages = true;
   bool _isRefreshing = false;
   late List<SessionPromptIndexEntry>? _promptIndex = widget.initialPromptIndex;
-  int? lastCancelledQueuedMessageIndex;
+  String? lastCancelledQueuedPromptId;
 
   late PromptTurnShapes _promptTurnShapes = widget.promptTurnShapes;
   InterruptedTurnView _interruptedTurn = const InterruptedTurnView.absent();
@@ -238,9 +238,9 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
     setState(() => _isRefreshing = refreshing);
   }
 
-  void cancelQueuedMessage(int index) {
-    lastCancelledQueuedMessageIndex = index;
-    setState(() => _queuedMessages = [..._queuedMessages]..removeAt(index));
+  void cancelQueuedMessage({required String promptId}) {
+    lastCancelledQueuedPromptId = promptId;
+    setState(() => _queuedMessages = [..._queuedMessages.where((message) => message.promptId != promptId)]);
   }
 
   void enqueueSubmission(QueuedSessionSubmission submission) {
@@ -365,15 +365,15 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           harnessName: "OpenCode",
           launchHandoff: _launchHandoff,
           launchStartedAt: widget.launchStartedAt ?? widget.launchHandoff?.startedAt,
-          onRetryFailedSend: () {
-            if (_localSend case LocalSendFailed(:final submission)) {
+          onRetryFailedSend: ({required promptId}) {
+            if (_localSend case LocalSendFailed(:final submission) when submission.promptId == promptId) {
               setState(() {
                 retriedFailedSends++;
                 _localSend = LocalSendPhase.sending(submission: submission);
               });
             }
           },
-          onRemoveFailedSend: () => setState(() => _localSend = const LocalSendPhase.idle()),
+          onRemoveFailedSend: ({required promptId}) => setState(() => _localSend = const LocalSendPhase.idle()),
           launchFollowUps: _launchFollowUps,
           onRetryLaunchFollowUp: ({required promptId}) => retriedLaunchFollowUpIds.add(promptId),
           onRemoveLaunchFollowUp: ({required promptId}) => removedLaunchFollowUpIds.add(promptId),
@@ -5832,7 +5832,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, "Cancel"));
     await _pumpListUpdate(tester);
 
-    expect(harnessKey.harness.lastCancelledQueuedMessageIndex, 0);
+    expect(harnessKey.harness.lastCancelledQueuedPromptId, "prompt-1");
     expect(find.text("Queued while reading history"), findsNothing);
     expect(find.widgetWithText(TextButton, "Cancel"), findsNothing);
     expect(find.byKey(_jumpToLatestKey), findsOneWidget);

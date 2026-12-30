@@ -27,6 +27,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
+import "staged_send_actions.dart";
 
 const _sessionId = "session-1";
 
@@ -772,7 +773,7 @@ void main() {
         ],
       );
       expect(sendCalls, 1);
-      expect(_failedOf(state: cubit.state as SessionDetailLoaded), isNotNull);
+      final failedPromptId = cubit.failedPromptId;
 
       unawaited(cubit.reload());
       await _awaitCondition(() => refreshes.length == 1);
@@ -783,7 +784,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       // Retry while offline stages the image again without sending it.
-      cubit.retryFailedSend();
+      cubit.retryFailedSend(promptId: failedPromptId);
       expect(cubit.state, isA<SessionDetailLoading>());
 
       connectionStatus.add(connectedStatus);
@@ -1113,7 +1114,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       // Retry while offline stages the image again without sending it.
-      cubit.retryFailedSend();
+      cubit.retryShownFailedSend();
       connectionStatus.add(connectedStatus);
 
       refreshes.first.complete(
@@ -1149,7 +1150,7 @@ void main() {
       expect(sendCalls, 1);
       expect((cubit.state as SessionDetailLoaded).queuedMessages, hasLength(2));
 
-      cubit.cancelQueuedMessage(0);
+      cubit.cancelShownMessage(index: 0);
       await _awaitCondition(() => sendCalls == 2);
       expect((cubit.state as SessionDetailLoaded).queuedMessages, isEmpty);
     });
@@ -2653,9 +2654,4 @@ Future<void> _awaitStreamingText(SessionDetailCubit cubit, {required String part
 QueuedSessionSubmission? _sendingOf({required SessionDetailLoaded state}) => switch (state.localSend) {
   LocalSendSending(:final submission) => submission,
   LocalSendIdle() || LocalSendFailed() => null,
-};
-
-QueuedSessionSubmission? _failedOf({required SessionDetailLoaded state}) => switch (state.localSend) {
-  LocalSendFailed(:final submission) => submission,
-  LocalSendIdle() || LocalSendSending() => null,
 };

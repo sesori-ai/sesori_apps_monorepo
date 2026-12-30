@@ -69,6 +69,7 @@ defaults and queued client sends coherent.
   run; one behind it stays so until the first is settled.
   Known limit: while the read of the bridge's queue keeps failing the row stays
   that way, and a Stop leaves it in the list too.
+  Retry, Remove or Cancel on a row whose message was settled meanwhile does nothing.
   Known limit: a harness that stops exactly while it takes a message still shows
   "Couldn’t send", as the bridge answers 503 there too.
   Known limit: some failures that surely sent nothing show "May not have been
