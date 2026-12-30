@@ -7,6 +7,7 @@ import "package:test/test.dart";
 
 final _taken = <String>[];
 final _surface = VoiceSurface(
+  item: "page",
   take: ({required field, required words}) {
     _taken.add(words);
     return true;
@@ -68,7 +69,7 @@ void main() {
     _taken.clear();
     cubit.deliver(field: _refine, words: "Shorter");
     expect(_taken, ["Shorter"]);
-    final closed = VoiceSurface(take: ({required field, required words}) => fail("closed"))..close();
+    final closed = VoiceSurface(item: "page", take: ({required field, required words}) => fail("closed"))..close();
     final VoiceFieldId late = (surface: closed, kind: VoiceFieldKind.note, id: "page");
     cubit
       ..deliver(field: late, words: "Late")
@@ -85,7 +86,7 @@ void main() {
     test("$description ends every dictation without its words", () async {
       await cubit.startRecording(field: _refine);
       await cubit.startRecording(field: _reject);
-      final closed = VoiceSurface(take: ({required field, required words}) => fail("closed"))..close();
+      final closed = VoiceSurface(item: "page", take: ({required field, required words}) => fail("closed"))..close();
       cubit.deliver(field: (surface: closed, kind: VoiceFieldKind.note, id: "page"), words: "Late");
       authSession.emit(ended);
       await pumpEventQueue();

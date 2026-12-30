@@ -13,10 +13,14 @@ enum VoiceFieldKind() {
 }
 
 /// What some spoken texts are sent with, such as a question page: one opening of
-/// it, in one round. Its words go nowhere else, so opening it again, or a new
-/// round of it, needs a new one.
+/// [item], in one round. Its words go nowhere else, so opening it again, or a
+/// new round of it, needs a new one.
 final class VoiceSurface({
-  /// Puts words spoken for a field in, or says that nothing here takes them.
+  /// The id of the page or To-do, which another opening of it shares.
+  required final String item,
+
+  /// Puts words spoken for a field in, also once its screen has closed, or says
+  /// that nothing here takes them.
   required final bool Function({required VoiceFieldId field, required String words}) _take,
 }) {
   bool _isOpen = true;

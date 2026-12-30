@@ -206,12 +206,17 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   written out, and "Retry or discard your recording first." while a saved recording waits in a field.
 - Speaking into another field finishes the first one into its own field, as does closing a sheet or leaving the app.
   Another window over the desktop app does not stop it.
-- Words go only into the page they were spoken on, while it stays open and in the same round. Those for a question that
-  left it go to "Anything else?", as do those for a choice's note once the question takes text. Words that come after the
-  page closed, settled or began a new round are offered with "Copy text", which stays until the user copies or closes it,
-  whatever alerts come meanwhile. Signing out drops what is being said, saved recordings and offered words.
+- Words go only into the page they were spoken on, in the same round. Those for a question that left it go to "Anything
+  else?", as do those for a choice's note once the question takes text. After the user leaves a page that still waits,
+  its words go into its unsent text. Words that come after it settled or began a new round are offered with "Copy text",
+  which stays until the user copies or closes it, whatever alerts come meanwhile. Signing out drops what is being said,
+  saved recordings and offered words.
+- Accepted limitation (owner, 2026-12-30): a page left and opened again before its words are in, saved recordings
+  included, offers them with "Copy text" although it is open. The open page has its own copy of the unsent text, and
+  merging into it is not worth the code.
 - Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
-  gone, as in a closed Refine sheet, the same two stay on top of the app, and the page still can't be sent. The server's
+  gone, as in a closed Refine sheet, "Recording saved" shows the same two above the app, which moves down for it, so it
+  covers no button or field. The page it is for still can't be sent. The server's
   limit says "Too many recordings in a short time. Wait a minute, then try again."
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any

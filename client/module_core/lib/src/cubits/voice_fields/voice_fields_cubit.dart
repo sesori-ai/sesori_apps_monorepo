@@ -3,10 +3,10 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
-import "../../foundation/models/voice/voice_field_id.dart";
 import "../../foundation/models/voice/voice_input_state.dart";
 import "../../services/voice_dictation.dart";
 import "../../services/voice_transcription_service.dart";
+import "voice_field_id.dart";
 import "voice_fields_state.dart";
 
 /// Keeps the dictations of the app's text fields above the screens that show
@@ -81,6 +81,20 @@ class VoiceFieldsCubit({
       _emitAll();
     });
     return dictation;
+  }
+
+  /// [surface] opened. An earlier opening of the same item takes no more words:
+  /// it would write into a draft that this one has already read.
+  void open({required VoiceSurface surface}) {
+    for (final field in _dictations.keys) {
+      if (field.surface != surface && field.surface.item == surface.item) field.surface.close();
+    }
+  }
+
+  /// Completes once nothing said for [surface] is still on its way or saved.
+  Future<void> wordsIn({required VoiceSurface surface}) async {
+    bool isDone(VoiceFieldsState state) => state.dictations.keys.every((field) => field.surface != surface);
+    if (!isDone(state)) await stream.firstWhere(isDone, orElse: () => state);
   }
 
   /// Puts [words] into [field], or keeps them for the user to copy once it is gone.

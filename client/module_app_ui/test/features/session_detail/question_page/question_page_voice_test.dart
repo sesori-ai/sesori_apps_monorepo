@@ -6,6 +6,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/widgets/voice_text_field.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -16,6 +17,41 @@ import "package:theme_prego/module_prego.dart";
 import "../../../support/image_actions_fixture.dart";
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+
+class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
+
+class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
+
+/// A page on the bridge, which another device can answer or bring back.
+class _Source({required var QuestionPageLookup onBridge}) implements QuestionPageSource {
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  void change({required QuestionPageLookup to}) {
+    onBridge = to;
+    _changes.add(null);
+  }
+
+  @override
+  String get pageId => "page";
+
+  @override
+  OnlyComputer get computer => throw UnimplementedError();
+
+  @override
+  bool get requiresAnswers => false;
+
+  @override
+  Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<QuestionPageLookup> lookup() async => onBridge;
+
+  @override
+  Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) => throw UnimplementedError();
+}
 
 PageQuestion _question({required String id, required String title, required PageQuestionKind kind}) => PageQuestion(
   id: id,
@@ -142,6 +178,7 @@ void main() {
     PregoInteractionMode mode = PregoInteractionMode.touch,
     Size size = const Size(375, 1500),
     double textScale = 1,
+    PendingPageCubit Function()? createCubit,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -184,9 +221,9 @@ void main() {
             child: StatefulBuilder(
               builder: (context, setState) {
                 rebuild = setState;
-                return showsPage
-                    ? QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {})
-                    : const Scaffold();
+                if (!showsPage) return const Scaffold();
+                final screen = QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {});
+                return createCubit == null ? screen : BlocProvider(create: (_) => createCubit(), child: screen);
               },
             ),
           ),
@@ -403,19 +440,147 @@ void main() {
     expect(textOf(tester, menu), "Soup");
   });
 
-  testWidgets("closing the page while the user speaks offers the words to copy", (tester) async {
-    await pumpPage(tester, draft: typed);
-    final gesture = await hold(tester, sign);
-    rebuild(() => showsPage = false);
-    await settle(tester);
-    await gesture.up();
-    await settle(tester);
-    expect(find.text("Copy text"), findsOneWidget);
-    // Not into a page that opens again: it can be another round by then.
-    rebuild(() => showsPage = true);
-    await settle(tester);
-    expect(textOf(tester, sign), "Bread");
-    expect(tester.takeException(), isNull);
+  group("after the user left the page,", () {
+    late _Source source;
+    late PageDraftRepository drafts;
+    late List<PendingPageCubit> opened;
+    late Completer<String> transcript;
+    final waiting = QuestionPageLookup.pending(page: page, round: QuestionPageRound.whole);
+
+    setUp(() {
+      source = _Source(onBridge: waiting);
+      drafts = PageDraftRepository(authSession: authSession)..save(requestId: "page", draft: typed);
+      opened = [];
+    });
+
+    PendingPageCubit create() {
+      final connection = MockConnectionService();
+      when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+      final cubit = PendingPageCubit(
+        source: source,
+        drafts: drafts,
+        filePreviews: _MockFilePreviewRepository(),
+        connectionService: connection,
+        fileReferenceOpener: _MockFileReferenceOpenService(),
+      );
+      opened.add(cubit);
+      return cubit;
+    }
+
+    /// Also what a cubit closing waits for outside the test's fake time.
+    Future<void> settleAll(WidgetTester tester) async {
+      await tester.runAsync(pumpEventQueue);
+      await settle(tester);
+    }
+
+    Future<void> leaveWhileSpeaking(WidgetTester tester) async {
+      transcript = Completer<String>();
+      transcribe = () => transcript.future;
+      await pumpPage(tester, draft: typed, createCubit: create);
+      await settle(tester);
+      final gesture = await hold(tester, sign);
+      rebuild(() => showsPage = false);
+      await settle(tester);
+      await gesture.up();
+      await settleAll(tester);
+    }
+
+    testWidgets("words go into its draft while it still waits", (tester) async {
+      await pumpPage(tester, draft: typed, createCubit: create);
+      await settleAll(tester);
+      opened.single.setSecretKey(questionId: "key", key: "fixture");
+      await leaveWhileSpeaking(tester);
+      final state = opened.single.state;
+      expect(state is PageEditing && !state.draft.answers.containsKey("key"), isTrue);
+      transcript.complete("and honey");
+      await settleAll(tester);
+      expect(
+        drafts.get(requestId: "page")?.answers,
+        typed.withText(questionId: "sign", text: "Bread and honey").answers,
+      );
+      expect(find.text("Copy text"), findsNothing);
+      expect(opened.single.isClosed, isTrue);
+
+      rebuild(() => showsPage = true);
+      await settleAll(tester);
+      expect(textOf(tester, sign), "Bread and honey");
+    });
+
+    testWidgets("a saved recording's words do too", (tester) async {
+      await leaveWhileSpeaking(tester);
+      transcript.completeError(VoiceTranscriptionError.networkError(innerError: null));
+      await settleAll(tester);
+      expect(find.text("Recording saved"), findsOneWidget);
+      when(() => service.retry(session: any(named: "session"))).thenAnswer((_) async => "and honey");
+      await tester.tap(find.text("Retry"));
+      await settleAll(tester);
+      expect(
+        drafts.get(requestId: "page")?.answers,
+        typed.withText(questionId: "sign", text: "Bread and honey").answers,
+      );
+      expect(find.text("Copy text"), findsNothing);
+      await letAlertsGo(tester);
+    });
+
+    testWidgets("words for a question that left it go to Anything else?", (tester) async {
+      await leaveWhileSpeaking(tester);
+      source.change(
+        to: QuestionPageLookup.pending(
+          page: _page(questions: [_menu]),
+          round: QuestionPageRound.whole,
+        ),
+      );
+      await settleAll(tester);
+      transcript.complete("and honey");
+      await settleAll(tester);
+      expect(drafts.get(requestId: "page")?.note, "and honey");
+    });
+
+    final answered = QuestionPageLookup.answered(
+      page: page,
+      answers: const [],
+      note: null,
+      sentEarlier: const [],
+      followUp: null,
+    );
+    for (final (what, changes) in [
+      ("answered elsewhere", [answered]),
+      ("answered elsewhere and back", [answered, waiting]),
+    ]) {
+      testWidgets("words are offered to copy when it was $what", (tester) async {
+        await leaveWhileSpeaking(tester);
+        for (final change in changes) {
+          source.change(to: change);
+          await settleAll(tester);
+        }
+        transcript.complete("and honey");
+        await settleAll(tester);
+        expect(find.text("Copy text"), findsOneWidget);
+        expect(drafts.get(requestId: "page"), isNull);
+      });
+    }
+
+    testWidgets("words are offered to copy when it is open again", (tester) async {
+      await leaveWhileSpeaking(tester);
+      rebuild(() => showsPage = true);
+      await settleAll(tester);
+      transcript.complete("and honey");
+      await settleAll(tester);
+      expect(textOf(tester, sign), "Bread");
+      expect(drafts.get(requestId: "page"), typed);
+      expect(find.text("Copy text"), findsOneWidget);
+    });
+
+    testWidgets("signing out drops the words", (tester) async {
+      await leaveWhileSpeaking(tester);
+      authSession.emit(const AuthState.unauthenticated());
+      await settleAll(tester);
+      transcript.complete("and honey");
+      await settleAll(tester);
+      expect(drafts.get(requestId: "page"), isNull);
+      expect(find.text("Copy text"), findsNothing);
+      expect(opened.single.isClosed, isTrue);
+    });
   });
 
   testWidgets("words for a page that settled and then closed are offered to copy", (tester) async {
@@ -522,7 +687,15 @@ void main() {
     await settle(tester);
     verifyNever(() => cubit.submit());
     verifyNever(() => cubit.sendAnswers());
-    expect(find.text("Retry or discard your recording first."), findsOneWidget);
+    // The card pushes the page down, and the reason shows below it.
+    final card = tester.getRect(
+      find.ancestor(of: find.text("Recording saved"), matching: find.byType(PregoPopupAlertsNotifications)),
+    );
+    expect(tester.getRect(find.byType(QuestionPageScreen)).top, greaterThanOrEqualTo(card.bottom));
+    expect(
+      tester.getRect(find.text("Retry or discard your recording first.")).top,
+      greaterThanOrEqualTo(card.bottom),
+    );
     await letAlertsGo(tester);
 
     when(

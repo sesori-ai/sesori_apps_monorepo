@@ -1,5 +1,5 @@
-import "../../foundation/models/voice/voice_field_id.dart";
 import "../../foundation/models/voice/voice_input_state.dart";
+import "voice_field_id.dart";
 
 /// The dictations of the app's text fields, each from its start until its words
 /// are in or it is dropped.

@@ -8,6 +8,7 @@ import "package:theme_prego/module_prego.dart";
 import "../extensions/build_context_x.dart";
 import "../l10n/app_localizations.dart";
 import "../utils/copy_text_to_clipboard.dart";
+import "top_bar_leading_clearance.dart";
 import "voice_field_input.dart";
 
 /// Gives the text fields in [child] voice input that outlives their screens.
@@ -49,7 +50,10 @@ class _VoiceFieldsHostState() extends State<_VoiceFieldsHost> {
   @override
   Widget build(BuildContext context) => BlocListener<VoiceFieldsCubit, VoiceFieldsState>(
     listener: (context, state) => _fields.follow(state: state),
-    child: _VoiceFieldsProvider(fields: _fields, child: widget.child),
+    child: _HomelessFrame(
+      fields: _fields,
+      child: _VoiceFieldsProvider(fields: _fields, child: widget.child),
+    ),
   );
 }
 
@@ -68,26 +72,20 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
   Map<VoiceFieldId, VoiceInputState> _followed = const {};
 
   /// Above every navigator, because a field can be gone by the time its words come.
-  ({OverlayState overlay, OverlayEntry card, AppLocalizations loc})? _app;
+  ({OverlayState overlay, AppLocalizations loc})? _app;
 
   /// The fields on screen, which show a failed recording themselves.
   final Map<VoiceFieldId, BuildContext> _shown = {};
 
   /// Before a field in [context] starts recording.
-  void begin({required BuildContext context}) {
-    final overlay = Overlay.of(context, rootOverlay: true);
-    if (_app?.overlay == overlay) return;
-    _app?.card.remove();
-    final card = OverlayEntry(builder: (_) => _HomelessCard(fields: this));
-    _app = (overlay: overlay, card: card, loc: context.loc);
-    overlay.insert(card);
-  }
+  void begin({required BuildContext context}) =>
+      _app = (overlay: Overlay.of(context, rootOverlay: true), loc: context.loc);
 
-  @override
-  void dispose() {
-    _app?.card.remove();
-    super.dispose();
-  }
+  /// [surface] opened: words said for its item before go to the user instead.
+  void open({required VoiceSurface surface}) => _cubit.open(surface: surface);
+
+  /// Completes once nothing said for [surface] is still on its way or saved.
+  Future<void> wordsIn({required VoiceSurface surface}) => _cubit.wordsIn(surface: surface);
 
   void show({required BuildContext context, required VoiceFieldId field}) {
     _shown[field] = context;
@@ -104,7 +102,7 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
 
   /// Fields come and go while the tree is built.
   void _notifyLater() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (_app?.card.mounted ?? false) notifyListeners();
+    if (hasListeners) notifyListeners();
   });
 
   /// Whether words for a field of [surface] are still being spoken or written
@@ -163,7 +161,7 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
   }
 
   void _onState({required VoiceFieldId field, required VoiceInputState state}) {
-    if (_app case (:final overlay, :final loc, card: _)) {
+    if (_app case (:final overlay, :final loc)) {
       final notice = voiceNotice(loc: loc, state: state);
       if (notice != null) {
         PregoPopupAlertPresenter.fromOverlayState(overlay).show(title: notice.message, variant: notice.variant);
@@ -192,65 +190,88 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
   }
 }
 
-/// What was said for a field that is not on screen: words nothing takes any
-/// more, or a saved recording with its Retry and Discard. It stays until the
-/// user decides, whatever alerts come and go meanwhile.
-class const _HomelessCard({required final VoiceFields fields}) extends StatelessWidget {
+/// Shows what was said for a field that is not on screen above the app: words
+/// nothing takes any more, or a saved recording with its Retry and Discard. It
+/// stays until the user decides, whatever alerts come and go meanwhile, and the
+/// app gives way to it, so it covers no button and no field.
+class const _HomelessFrame({required final VoiceFields fields, required final Widget child}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: fields,
-    builder: (context, _) {
-      final loc = context.loc;
-      final cubit = context.watch<VoiceFieldsCubit>();
-      final saved = cubit.state.dictations.entries
-          .where((entry) => entry.value is VoiceInputRetryPending && !fields._shown.containsKey(entry.key))
-          .firstOrNull;
-      final PregoPopupAlertsNotifications card;
-      if (cubit.state.homelessWords.firstOrNull case final words?) {
-        card = PregoPopupAlertsNotifications(
-          title: loc.voiceTooLateTitle,
-          variant: PregoPopupAlertsNotificationsVariant.warning,
-          primaryAction: PregoPopupAlertsNotificationsAction(
-            label: loc.voiceTooLateCopy,
-            onPressed: () => unawaited(_copy(context: context, words: words)),
+    child: child,
+    builder: (context, child) {
+      final card = _buildCard(context: context);
+      return Column(
+        children: [
+          if (card != null)
+            ColoredBox(
+              color: context.prego.colors.bgSurface1,
+              child: SafeArea(
+                bottom: false,
+                child: TopBarLeadingClearance.clear(
+                  context: context,
+                  child: Padding(
+                    padding: const EdgeInsets.all(PregoSpacing.xl),
+                    child: Center(
+                      heightFactor: 1,
+                      child: Semantics(liveRegion: true, child: card),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            // Keeps the app's state as the card comes and goes.
+            key: const ValueKey("app"),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: card != null,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
-          onClose: () => cubit.dropHomelessWords(words: words),
-        );
-      } else if (saved != null) {
-        card = PregoPopupAlertsNotifications(
-          title: loc.voiceRecordingSaved,
-          variant: PregoPopupAlertsNotificationsVariant.error,
-          primaryAction: PregoPopupAlertsNotificationsAction(
-            label: loc.voiceRetry,
-            onPressed: () => unawaited(cubit.retry(field: saved.key)),
-          ),
-          secondaryAction: PregoPopupAlertsNotificationsAction(
-            label: loc.voiceDiscard,
-            onPressed: () => unawaited(cubit.discard(field: saved.key)),
-          ),
-        );
-      } else {
-        return const SizedBox.shrink();
-      }
-      return PregoTopBarInsetBuilder(
-        builder: (context, topInset, child) => Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, topInset + PregoSpacing.xl, PregoSpacing.xl, 0),
-          child: child,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Semantics(liveRegion: true, child: card),
-        ),
+        ],
       );
     },
   );
 
-  static Future<void> _copy({required BuildContext context, required String words}) async {
-    final cubit = context.read<VoiceFieldsCubit>();
-    final alerts = PregoPopupAlertPresenter.of(context);
-    final copied = context.loc.sessionDetailMessageCopied;
+  PregoPopupAlertsNotifications? _buildCard({required BuildContext context}) {
+    final loc = context.loc;
+    final cubit = context.watch<VoiceFieldsCubit>();
+    if (cubit.state.homelessWords.firstOrNull case final words?) {
+      return PregoPopupAlertsNotifications(
+        title: loc.voiceTooLateTitle,
+        variant: PregoPopupAlertsNotificationsVariant.warning,
+        primaryAction: PregoPopupAlertsNotificationsAction(
+          label: loc.voiceTooLateCopy,
+          onPressed: () => unawaited(_copy(cubit: cubit, words: words)),
+        ),
+        onClose: () => cubit.dropHomelessWords(words: words),
+      );
+    }
+    final saved = cubit.state.dictations.entries
+        .where((entry) => entry.value is VoiceInputRetryPending && !fields._shown.containsKey(entry.key))
+        .firstOrNull;
+    if (saved == null) return null;
+    return PregoPopupAlertsNotifications(
+      title: loc.voiceRecordingSaved,
+      variant: PregoPopupAlertsNotificationsVariant.error,
+      primaryAction: PregoPopupAlertsNotificationsAction(
+        label: loc.voiceRetry,
+        onPressed: () => unawaited(cubit.retry(field: saved.key)),
+      ),
+      secondaryAction: PregoPopupAlertsNotificationsAction(
+        label: loc.voiceDiscard,
+        onPressed: () => unawaited(cubit.discard(field: saved.key)),
+      ),
+    );
+  }
+
+  Future<void> _copy({required VoiceFieldsCubit cubit, required String words}) async {
     if (!await copyTextToClipboard(text: words, operation: "spoken words")) return;
     cubit.dropHomelessWords(words: words);
-    alerts.show(title: copied, variant: PregoPopupAlertsNotificationsVariant.success);
+    if (fields._app case (:final overlay, :final loc)) {
+      PregoPopupAlertPresenter.fromOverlayState(overlay)
+          .show(title: loc.sessionDetailMessageCopied, variant: PregoPopupAlertsNotificationsVariant.success);
+    }
   }
 }

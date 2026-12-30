@@ -22,6 +22,8 @@ import "pending_page_state.dart";
 /// One open question page, from its [QuestionPageSource]. The lookup decides
 /// whether it opens for editing or read-only; unsent picks live in
 /// [PageDraftRepository] until the page settles, so closing and reopening
+/// keeps them. Secrets the user typed stay only in this cubit's state while
+/// the page is open, and leave it once the page settles or closes.
 /// keeps them. Secrets the user typed stay only in this cubit while the page
 /// is open, and leave it once the page settles.
 ///
@@ -58,6 +60,7 @@ class PendingPageCubit({
   /// settled elsewhere, says nothing newer, so it is dropped when it lands.
   int _latestLookup = 0;
   final Map<String, Future<FilePreviewImageContent?>> _images = {};
+  Future<void>? _wordsIn;
 
   /// What the page showed when the app left its computer, until a lookup finds
   /// it there again.
@@ -636,8 +639,25 @@ class PendingPageCubit({
     );
   }
 
+  /// Follows the page also after it closed, until [wordsIn]: words spoken on it
+  /// go into its draft only if it still waits then.
+  void outliveUntil({required Future<void> wordsIn}) => _wordsIn = wordsIn;
+
   @override
   Future<void> close() async {
+    if (_wordsIn case final wordsIn?) {
+      if (state case final PageEditing current) {
+        emit(
+          PageEditing(
+            page: current.page,
+            round: current.round,
+            draft: current.draft.withoutSecretValues(),
+            feedback: current.feedback,
+          ),
+        );
+      }
+      await wordsIn;
+    }
     await _settlements.cancel();
     await _computers.cancel();
     await _changes.cancel();

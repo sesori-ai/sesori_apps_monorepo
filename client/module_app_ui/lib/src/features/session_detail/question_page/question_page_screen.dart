@@ -301,8 +301,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// they send from there is about this version.
   PendingPage? _actedOn;
 
-  /// Takes the words spoken here, until the page closes or its round ends.
-  late VoiceSurface _voiceSurface = VoiceSurface(take: _addWords);
+  late final PendingPageCubit _cubit = context.read<PendingPageCubit>();
+  late final VoiceFields? _voiceFields;
+
+  /// Takes the words spoken here, until the page's round ends.
+  VoiceSurface? _voiceSurface;
 
   /// The last title the page had, so it stays in the header once the page
   /// goes missing.
@@ -311,14 +314,18 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   @override
   void initState() {
     super.initState();
-    final cubit = context.read<PendingPageCubit>();
-    _refineNote = TextEditingController(text: cubit.refineNote);
-    _rejectNote = TextEditingController(text: cubit.rejectNote);
+    _voiceFields = VoiceFieldsScope.maybeRead(context);
+    _refineNote = TextEditingController(text: _cubit.refineNote);
+    _rejectNote = TextEditingController(text: _cubit.rejectNote);
+    // Until the cubit closes, which can be after this screen did.
+    _cubit.stream.listen((state) => _endVoiceRound(state: state));
   }
 
   @override
   void dispose() {
-    _voiceSurface.close();
+    if ((_voiceSurface, _voiceFields) case (final surface?, final fields?)) {
+      _cubit.outliveUntil(wordsIn: fields.wordsIn(surface: surface));
+    }
     _scroll.dispose();
     _refineNote.dispose();
     _rejectNote.dispose();
@@ -370,44 +377,75 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     null => null,
   };
 
+  VoiceSurface _surfaceOf({required PendingPage page}) {
+    if (_voiceSurface case final surface?) return surface;
+    final surface = VoiceSurface(item: page.id, take: _addWords);
+    _voiceFields?.open(surface: surface);
+    return _voiceSurface = surface;
+  }
+
+  /// Whatever the page says after it settled is a new round, also when it
+  /// comes back here.
+  void _endVoiceRound({required PendingPageState state}) {
+    if (state is! PageReadOnly && state is! PageSettledHere && state is! PageMissing) return;
+    _voiceSurface?.close();
+    _voiceSurface = null;
+  }
+
   /// Puts [words] spoken for [field] in at its cursor, or into "Anything else?"
-  /// once an update took its box off the page.
+  /// once an update took its box off the page. After the screen closed they go
+  /// to the end of the unsent text.
   bool _addWords({required VoiceFieldId field, required String words}) {
-    final cubit = context.read<PendingPageCubit>();
+    final cubit = _cubit;
     final state = cubit.state;
     if (state is! PageEditing) return false;
     final PageEditing(:page, :draft) = state;
     final id = field.id;
     final question = page.sections.expand((section) => section.questions).where((q) => q.id == id).firstOrNull;
-    final (controller, save) = switch ((field.kind, question?.kind)) {
+    final (controller, text, save) = switch ((field.kind, question?.kind)) {
       (VoiceFieldKind.answer, PageTextInput()) => (
-        _field(
-          fields: _answerFields,
-          questionId: id,
-          text: _answerText(answer: draft.answers[id]),
-        ),
+        _answerFields[id],
+        _answerText(answer: draft.answers[id]),
         (String text) => cubit.setText(questionId: id, text: text),
       ),
       (VoiceFieldKind.questionNote, PageSingleChoice() || PageMultipleChoice()) => (
-        _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
+        _noteFields[id],
+        draft.answers[id]?.note,
         (String text) => cubit.setQuestionNote(questionId: id, note: text),
       ),
-      (VoiceFieldKind.refineNote, _) => (_refineNote, (String text) => cubit.setRefineNote(note: text)),
-      (VoiceFieldKind.rejectNote, _) => (_rejectNote, (String text) => cubit.setRejectNote(note: text)),
+      (VoiceFieldKind.refineNote, _) => (
+        _refineNote,
+        cubit.refineNote,
+        (String text) => cubit.setRefineNote(note: text),
+      ),
+      (VoiceFieldKind.rejectNote, _) => (
+        _rejectNote,
+        cubit.rejectNote,
+        (String text) => cubit.setRejectNote(note: text),
+      ),
       (VoiceFieldKind.answer || VoiceFieldKind.questionNote || VoiceFieldKind.note, _) => (
-        _closingNote ??= TextEditingController(text: draft.note),
+        _closingNote,
+        draft.note,
         (String text) => cubit.setNote(note: text),
       ),
     };
-    controller.value = insertSpokenWords(value: controller.value, words: words, maxLength: null);
+    final box = mounted ? controller : null;
+    final value = insertSpokenWords(
+      value: box?.value ?? TextEditingValue(text: text ?? ""),
+      words: words,
+      maxLength: null,
+    );
+    box?.value = value;
     // Text set from here never reaches the field's own onChanged.
-    save(controller.text);
+    save(value.text);
     return true;
   }
 
   /// Whether the user still speaks into a field of the page, which says so.
-  bool _isSpeaking() =>
-      VoiceFieldsScope.maybeRead(context)?.holdsBack(context: context, surface: _voiceSurface) ?? false;
+  bool _isSpeaking() => switch ((_voiceSurface, _voiceFields)) {
+    (final surface?, final fields?) => fields.holdsBack(context: context, surface: surface),
+    _ => false,
+  };
 
   /// Runs [action] for a tap on a button of the bar, which showed [page].
   Future<void> _act({required PendingPage page, required Future<void> Function() action}) async {
@@ -446,7 +484,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           topInset: topInset,
           note: _refineNote,
           onNoteChanged: (note) => cubit.setRefineNote(note: note),
-          voiceField: (surface: _voiceSurface, kind: VoiceFieldKind.refineNote, id: page.id),
+          voiceField: (surface: _surfaceOf(page: page), kind: VoiceFieldKind.refineNote, id: page.id),
           answers: PageDraft.answerableIn(page: page) - left,
           losesSecrets: kept.answers.length < draft.answers.length,
         ),
@@ -485,7 +523,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           topInset: topInset,
           note: _rejectNote,
           onNoteChanged: (note) => cubit.setRejectNote(note: note),
-          voiceField: (surface: _voiceSurface, kind: VoiceFieldKind.rejectNote, id: page.id),
+          voiceField: (surface: _surfaceOf(page: page), kind: VoiceFieldKind.rejectNote, id: page.id),
           title: hasInput ? loc.questionPageRejectConfirmTitle : loc.questionPageRejectTitle,
         ),
       );
@@ -613,11 +651,6 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                 (now.readOnly && before.draft != now.draft))) {
           _syncFields(draft: now.draft);
         }
-        // Whatever it says next is a new round, also when it comes back here.
-        if (current is PageReadOnly || current is PageSettledHere || current is PageMissing) {
-          _voiceSurface.close();
-          _voiceSurface = VoiceSurface(take: _addWords);
-        }
         return current is PageSettledHere ||
             (previous is PageSubmitting && current is PageEditing && current.feedback is PageFeedbackInvalid);
       },
@@ -714,7 +747,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                               noteField: (id) =>
                                   _field(fields: _noteFields, questionId: id, text: draft.answers[id]?.note),
                               closingNote: _closingNote ??= TextEditingController(text: draft.note),
-                              voiceSurface: _voiceSurface,
+                              voiceSurface: _surfaceOf(page: page),
                               onSubmit: () => _act(page: page, action: _submit),
                               onRefine: () => _act(page: page, action: _refine),
                             ),
