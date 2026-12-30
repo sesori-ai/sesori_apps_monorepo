@@ -1437,7 +1437,7 @@ class ChatHistoryService({
             message.copyWith(
               info: switch (message.info) {
                 final MessageUser user => user.copyWith(promptId: user.promptId ?? promptIds[user.id]),
-                final info => info,
+                final info && (MessageAssistant() || MessageError()) => info,
               },
               parts: [for (final part in message.parts) await withSesoriMessageText(part: part)],
             ),
