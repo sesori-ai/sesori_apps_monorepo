@@ -1,279 +1,68 @@
-# VM Setup Guide: OpenCode + Sesori Bridge
+# Run Sesori on a headless Linux server
 
-This guide's backend and resource examples are for OpenCode. For Antigravity on
-Linux x64/arm64, see the [Antigravity guide](ANTIGRAVITY.md): managed
-installation needs no extra system packages, and personal Google login runs from a
-connected client by pasting the sign-in code. The bridge needs no local browser;
-these OpenCode resource estimates are not Antigravity sizing claims.
+This guide prepares a new server. The steps for the Bridge itself, with the systemd service, are on
+[docs.sesori.com](https://docs.sesori.com/setup/set-up-the-bridge) under "On a Linux server". For Antigravity, see
+also the [Antigravity guide](ANTIGRAVITY.md).
 
-## 1. Create a fresh Linux VM
+## 1. Create your own user
 
-- Recommended: Debian or Ubuntu
-- Minimum: 1 vCPU, 512 MB RAM (works with swap, but tight)
-- SSH into the machine as root
-
----
-
-## 2. Update system
+Debian or Ubuntu works well. Don't run Sesori as root: its agents could then change everything on the machine. As root,
+create a normal user that may use `sudo`, then log in as that user for everything below:
 
 ```bash
 apt update && apt upgrade -y
+apt install -y git curl sudo
+adduser YOUR_USER
+usermod -aG sudo YOUR_USER
 ```
 
----
+## 2. Add swap on a small server
 
-## 3. Install Git
+With 512 MB of memory, swap prevents crashes:
 
 ```bash
-apt install git -y
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
----
+## 3. Install the Bridge and keep it running
 
-## 4. Install OpenCode
+As your user and without `sudo`, install the Bridge and sign in once:
 
-```bash
-curl -fsSL https://opencode.ai/install | bash
-```
-
-Verify:
-
-```bash
-command -v opencode
-```
-
-Expected path example:
-
-```
-/root/.opencode/bin/opencode
-```
-
----
-
-## 4.5. Login OpenCode
-
-At least one provider needs to be logged in for it to work.
-
-```bash
-opencode auth login
-```
-
----
-
-## 5. Install Sesori Bridge
 ```bash
 curl -fsSL https://sesori.com/install | bash
-````
+sesori-bridge
+```
 
-Verify:
+Stop it with `Ctrl+C`, then create the
+[systemd service](https://docs.sesori.com/setup/set-up-the-bridge). Its `User=` line names your user, and `ExecStart=`
+the path in your home folder. Only creating and starting the service needs `sudo`. You don't need a service for
+OpenCode: the Bridge starts it.
+
+## Update
+
+The Bridge installs an update when it starts. The service keeps the running version until you choose **Restart to
+update** in the app or restart it yourself:
 
 ```bash
-command -v sesori-bridge
+sudo systemctl restart sesori-bridge
 ```
 
-Expected path example:
-
-```
-/root/.local/bin/sesori-bridge
-```
-
----
-
-## 5.5 Login Sesori Bridge
-
-Run `sesori-bridge` once and login. After this, stop it.
-
----
-
-## 6. (Recommended) Add Swap (for 512MB VMs)
+## Look at the logs
 
 ```bash
-fallocate -l 2G /swapfile
-chmod 600 /swapfile
-mkswap /swapfile
-swapon /swapfile
-echo '/swapfile none swap sw 0 0' >> /etc/fstab
-```
-
-Optional tuning:
-
-```bash
-sysctl vm.swappiness=10
-echo 'vm.swappiness=10' >> /etc/sysctl.conf
-```
-
----
-
-## 7. Setup OpenCode systemd service
-
-```bash
-nano /etc/systemd/system/opencode.service
-```
-
-```ini
-[Unit]
-Description=OpenCode Server
-After=network.target
-
-[Service]
-ExecStart=/root/.opencode/bin/opencode serve --port 9921
-Restart=always
-RestartSec=3
-User=root
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Enable + start:
-
-```bash
-systemctl daemon-reload
-systemctl enable --now opencode
-```
-
----
-
-## 8. Setup Sesori Bridge systemd service
-
-```bash
-nano /etc/systemd/system/sesori-bridge.service
-```
-
-```ini
-[Unit]
-Description=Sesori Bridge
-After=opencode.service
-Requires=opencode.service
-
-[Service]
-ExecStart=/root/.local/bin/sesori-bridge --opencode-no-auto-start --opencode-port 9921 --log-level debug
-Restart=always
-RestartSec=3
-# Under systemd's default OOM policy (stop), an OOM kill of one session's child process (a browser, say) stops the whole bridge.
-OOMPolicy=continue
-User=root
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Enable + start:
-
-```bash
-systemctl daemon-reload
-systemctl enable --now sesori-bridge
-```
-
-> **Process ownership note:** because this unit passes `--opencode-no-auto-start`, the OpenCode plugin does **not** spawn or manage the OpenCode process. Systemd owns OpenCode via the `opencode.service` unit above, and the bridge attaches to it on `--opencode-port 9921`.
->
-> **Switching to plugin-owned OpenCode:** dropping `--opencode-no-auto-start` alone is **not** enough in this setup. With an explicit `--opencode-port`, the plugin runs in managed mode and pre-probes that port as bindable, so it will fail to start because `opencode.service` is already listening on `9921`. To hand OpenCode ownership to the plugin: (1) stop and disable the standalone server with `systemctl disable --now opencode`, (2) remove the `After=opencode.service` and `Requires=opencode.service` lines from `sesori-bridge.service`, and (3) remove `--opencode-no-auto-start` from `ExecStart` (keep `--opencode-port 9921` for a fixed port, or drop it to let the plugin pick a free one). The plugin then spawns OpenCode itself, writes the ownership file under `~/.local/share/sesori/runtime/`, and handles restarts/cleanup.
-
----
-
-## 9. Verify services
-
-```bash
-systemctl status opencode --no-pager
 systemctl status sesori-bridge --no-pager
-```
-
----
-
-## Updating
-
-### Sesori Bridge
-
-The bridge auto-updates, but only **at process startup**. While running it polls for new releases every 4 hours and logs `A new bridge version (vX.Y.Z) is available. Restart to update.` — it never swaps the binary mid-run. A long-running systemd service therefore stays on its current version until it restarts.
-
-To force an update, restart the service:
-
-```bash
-systemctl restart sesori-bridge
-```
-
-On startup the bridge checks GitHub releases, downloads and installs the newest version into `~/.local/share/sesori/bin/`, and relaunches. With `Restart=always` in the unit, the service ends up running the new binary.
-
-If the startup check is not picking up the update, re-run the installer and restart:
-
-```bash
-curl -fsSL https://sesori.com/install | bash
-systemctl restart sesori-bridge
-```
-
-Verify via the logs — you should see `Updating to vX.Y.Z...`, or a clean start on the current version:
-
-```bash
-journalctl -u sesori-bridge -n 50
-```
-
-Note: the startup update check is skipped when `SESORI_NO_UPDATE` is set or a CI environment variable (`CI`, `GITHUB_ACTIONS`, ...) is present in the service environment. The stock unit above has neither, so updates apply by default.
-
-### OpenCode
-
-OpenCode does not auto-update in this setup. Update it manually, then restart its service:
-
-```bash
-opencode upgrade
-systemctl restart opencode
-```
-
----
-
-## Logs and Debugging
-
-### Follow OpenCode logs
-
-```bash
-journalctl -u opencode -f
-```
-
-### Follow Sesori logs
-
-```bash
-journalctl -u sesori-bridge -f
-```
-
-### View recent logs (non-streaming)
-
-```bash
-journalctl -u opencode -n 100
 journalctl -u sesori-bridge -n 100
 ```
 
-### Check if services are restarting/crashing
+Technical details are in `~/.local/share/sesori/logs/bridge.log`. If the system ends processes because memory runs out,
+`sudo dmesg -T | grep -i oom` shows it.
 
-```bash
-systemctl status opencode
-systemctl status sesori-bridge
-```
+## If your service runs as root
 
-Look for:
-
-- `Active: active (running)` → healthy
-- `Restarting` or `failed` → issue
-
----
-
-## Notes / Gotchas
-
-- OpenCode binds to `127.0.0.1:9921` by default (local only)
-- Sesori connects to OpenCode via that port
-- If either binary path differs, update `ExecStart`
-- On low-memory machines, expect slower performance due to swap
-- If processes are killed, check:
-
-```bash
-dmesg -T | grep -i oom
-```
-
----
-
-## Summary
-
-- OpenCode runs as a systemd service on port 9921
-- Sesori Bridge depends on it and connects to that port (`--opencode-no-auto-start` means the plugin does not manage the OpenCode process)
-- Both auto-start on boot
-- Bridge updates apply on service restart; OpenCode updates via `opencode upgrade`
-- Logs are accessible via `journalctl`
-- Swap prevents crashes on low-memory instances
+An earlier version of this guide used `User=root`. Such a service keeps working. Its sign-ins, files and AI sessions
+belong to root, so to go on with one of its sessions in a terminal, use the root account there too. Under another
+account the list of sessions looks empty, but nothing is lost.
