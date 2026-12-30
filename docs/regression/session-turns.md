@@ -61,19 +61,19 @@ defaults and queued client sends coherent.
   ahead of what was sent after it, and stores it
   ([client persistence](client-persistence.md)): it survives closing the chat,
   another computer and an app restart. The composer and its draft don't change.
-  Its row goes once the bridge lists that prompt id or the transcript shows it: a
+  Its row goes once the bridge lists that prompt id or the transcript shows its
+  words or picture: a
   bridge of v2.0.0 or later lists it as not sent, whichever of the block and that
   listing comes first, and an older one lists nothing. While the block lasts the
   row offers no action. The first load after it that can tell (see below) shows a
   message neither has with "Couldn’t send", Retry and Remove. It is never resent
   by itself and holds back later ones. Its Retry sends under a new prompt id, as
   the bridge answers the first without running it again; two devices that retry the
-  same message use the same new id, so it still runs once. A send still in
+  same message use the same new id, so it still runs once, and the row on the other
+  device goes once the bridge lists the resent message or the chat shows it. A send still in
   flight as the block lands becomes such a row once accepted. A Stop pressed
   before the block lands and answered after it leaves these rows in the list. A
   send the transcript shows stays there as its sent message.
-  Known limit: with a bridge older than v2.0.0, a message accepted before the chat
-  closed is lost when the harness is blocked while the chat is closed.
   Open response dialogs close without answering when availability changes.
 - Disconnects, background/resume reconnects, and the management snapshot refresh
   that follows preserve a loaded chat's last known availability. A usable chat
@@ -265,7 +265,7 @@ defaults and queued client sends coherent.
   ([session edit and fork](session-edit-and-fork.md)). Editing the first
   message moves the same session onto a new harness session; clients see one
   continuous session.
-- Messages the bridge has not accepted survive closing the app, in order, with
+- Messages the bridge has not listed and the chat has not shown survive closing the app, in order, with
   their prompt id and picks ([client persistence](client-persistence.md)). One
   that never left the app and is at most a day old shows as waiting and goes out
   by itself once the chat loaded. Any other (failed, on its way when the app
@@ -282,9 +282,15 @@ defaults and queued client sends coherent.
   stored: a message that had some says how many couldn't be brought back, while
   it waits and under "Couldn’t send", and offers only Remove. A chat left
   mid-send and reopened in the same run shows its messages as waiting and sends
-  nothing until the earlier send ended; then accepted ones go and the rest are
-  looked up. A Stop while a message is still being recorded as sent keeps it
+  nothing until the earlier send ended; then they are all looked up. A Stop while a message is still being recorded as sent keeps it
   from leaving and returns it to the composer.
+  An accepted message follows the same rule: a load that can tell and has it
+  nowhere shows "Couldn’t send" instead of dropping it. A chat that has its id
+  but no words or picture yet does not count: the message keeps waiting, without
+  Retry, until they arrive or it is cancelled. A message without words whose
+  pictures are gone has nothing left to keep, so any sign of its id is enough.
+  Known limit: a command that finished without a message in the chat, whose
+  listing and settlement both missed this device, also shows "Couldn’t send".
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
   Retry and Remove; later local sends wait behind it. When the harness refused

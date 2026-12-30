@@ -6,15 +6,14 @@ part of 'composer_draft_storage.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_StoredComposerDrafts _$StoredComposerDraftsFromJson(Map json) =>
-    _StoredComposerDrafts(
-      drafts: (json['drafts'] as Map).map(
-        (k, e) => MapEntry(
-          k as String,
-          StoredComposerDraft.fromJson(Map<String, dynamic>.from(e as Map)),
-        ),
-      ),
-    );
+_StoredComposerDrafts _$StoredComposerDraftsFromJson(Map json) => _StoredComposerDrafts(
+  drafts: (json['drafts'] as Map).map(
+    (k, e) => MapEntry(
+      k as String,
+      StoredComposerDraft.fromJson(Map<String, dynamic>.from(e as Map)),
+    ),
+  ),
+);
 
 Map<String, dynamic> _$StoredComposerDraftsToJson(
   _StoredComposerDrafts instance,
@@ -22,16 +21,14 @@ Map<String, dynamic> _$StoredComposerDraftsToJson(
   'drafts': instance.drafts.map((k, e) => MapEntry(k, e.toJson())),
 };
 
-_StoredComposerDraft _$StoredComposerDraftFromJson(Map json) =>
-    _StoredComposerDraft(
-      text: json['text'] as String,
-      voiceSpans: (json['voiceSpans'] as List<dynamic>)
-          .map(
-            (e) =>
-                StoredVoiceSpan.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-    );
+_StoredComposerDraft _$StoredComposerDraftFromJson(Map json) => _StoredComposerDraft(
+  text: json['text'] as String,
+  voiceSpans: (json['voiceSpans'] as List<dynamic>)
+      .map(
+        (e) => StoredVoiceSpan.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+);
 
 Map<String, dynamic> _$StoredComposerDraftToJson(
   _StoredComposerDraft instance,
@@ -45,5 +42,7 @@ _StoredVoiceSpan _$StoredVoiceSpanFromJson(Map json) => _StoredVoiceSpan(
   end: (json['end'] as num).toInt(),
 );
 
-Map<String, dynamic> _$StoredVoiceSpanToJson(_StoredVoiceSpan instance) =>
-    <String, dynamic>{'start': instance.start, 'end': instance.end};
+Map<String, dynamic> _$StoredVoiceSpanToJson(_StoredVoiceSpan instance) => <String, dynamic>{
+  'start': instance.start,
+  'end': instance.end,
+};

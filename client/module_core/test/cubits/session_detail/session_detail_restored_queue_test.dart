@@ -92,8 +92,9 @@ void main() {
     await pumpEventQueue();
     expect([for (final sent in app.sent) sent.text], ["one", "two"]);
     expect([for (final sent in app.sent) sent.promptId], promptIds);
+    await app.showSent();
 
-    final reopened = await open(online: true);
+    final reopened = await open(online: true, messages: app.messages);
     expect(reopened.sent, isEmpty);
     expect(reopened.waitingTexts, isEmpty);
     expect(persister.strings, isEmpty);
@@ -149,6 +150,7 @@ void main() {
       app.cubit.retryFailedSend();
       await pumpEventQueue();
       expect(app.sent.single.promptId, promptId);
+      await app.showSent();
       expect(persister.strings, isEmpty);
     });
 
@@ -242,6 +244,7 @@ void main() {
       reopened.cubit.removeFailedSend();
       await pumpEventQueue();
       expect(reopened.sent.single.text, "two");
+      await reopened.showSent();
       expect(persister.strings, isEmpty);
     });
   });
@@ -365,6 +368,8 @@ void main() {
     response.complete(ApiResponse.success(null));
     await pumpEventQueue();
 
+    final reopened = await open(online: true, messages: [_delivered(promptId: app.sent.single.promptId)]);
+    expect(reopened.unsentPromptIds, isEmpty);
     expect(persister.strings, isEmpty);
   });
 
@@ -398,6 +403,9 @@ void main() {
 
     test("shows both as waiting and sends neither again once they are accepted", () async {
       final app = await reopen();
+      app.messages = [
+        for (final submission in app.waiting) _delivered(promptId: submission.promptId),
+      ];
       answers.first.complete(ApiResponse.success(null));
       await pumpEventQueue();
       expect(app.failure, isNull);
@@ -552,7 +560,7 @@ void main() {
             LocalSendIdle() => const <String>[],
           },
           for (final message in state.messages)
-            if (message.info case MessageUser(:final promptId?)) promptId,
+            if (message.info case MessageUser(:final promptId?) when message.hasRenderableUserContent) promptId,
         ];
         expect(rows.toSet(), hasLength(rows.length), reason: "$rows");
         expect(state.composerRestorations, 0);
@@ -615,6 +623,7 @@ void main() {
         await pumpEventQueue();
         expect([for (final sent in app.sent) sent.text], ["hello", "hello"]);
         expect(app.sent.last.promptId, resentPromptId(promptId: promptId));
+        await app.showSent(onlyLast: true);
         expect(persister.strings, isEmpty);
         expectOnePlace(app);
       });
@@ -636,7 +645,7 @@ void main() {
       await pumpEventQueue();
       expect(app.sent.single.promptId, resentPromptId(promptId: promptId));
 
-      final after = await open(online: true);
+      final after = await open(online: true, messages: [_delivered(promptId: app.sent.single.promptId)]);
       expect(after.unsentPromptIds, isEmpty);
       expect(persister.strings, isEmpty);
     });
@@ -761,6 +770,147 @@ void main() {
       await app.blockHarness();
       expect(app.loaded.bridgeQueuedPrompts.single.id, "prm_handoff");
       expect(app.waiting, isEmpty);
+    });
+
+    group("keeps its words until the chat shows them or the bridge lists it:", () {
+      test("accepted only after the harness was blocked and back", () async {
+        final app = await open(online: true);
+        final answer = Completer<ApiResponse<void>>();
+        app.answer = () => answer.future;
+        unawaited(app.send(text: "hello"));
+        await pumpEventQueue();
+        await app.blockHarness();
+        await app.unblockHarness();
+        answer.complete(ApiResponse.success(null));
+        await pumpEventQueue();
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+
+        final reopened = await open(online: true);
+        expect(reopened.unsentTexts, ["hello"]);
+        expect(reopened.sent, isEmpty);
+        expectOnePlace(app);
+      });
+
+      test("accepted, then the app closes before the bridge listed it", () async {
+        final promptId = await accept(await open(online: true));
+        final app = await open(online: true);
+        expect(app.unsentPromptIds, [promptId]);
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+
+        final shown = await open(online: true, messages: [_delivered(promptId: promptId)]);
+        expect(shown.unsentPromptIds, isEmpty);
+        expect(persister.strings, isEmpty);
+      });
+
+      test("a load whose queue read failed says nothing about it", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        app.bridgeQueue = null;
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.loaded.awaitingBridgeSubmissions.single.submission.promptId, promptId);
+        expect(persister.strings, isNotEmpty);
+      });
+
+      test("the chat has its id without words, on the newest or an older page", () async {
+        final before = await open(online: true);
+        final promptId = await accept(before);
+        await before.blockHarness();
+        final stored = {...persister.strings};
+        final empty = _delivered(promptId: promptId).copyWith(parts: const []);
+
+        for (final reopen in [
+          () => open(online: true, messages: [empty]),
+          () => open(
+            online: true,
+            messages: [_reply(at: clock.now.add(const Duration(hours: 1)))],
+            olderCursor: 90,
+            olderPages: {
+              90: (messages: [empty], olderMessagesCursor: null, userMessagesBefore: null),
+            },
+          ),
+        ]) {
+          final app = await reopen();
+          expect(app.waiting.single.text, "hello");
+          expect(app.failure, isNull, reason: "the harness has it, so it offers no Retry");
+          expect(persister.strings, isNotEmpty);
+
+          app.messages = [_delivered(promptId: promptId)];
+          await app.cubit.reload();
+          await pumpEventQueue();
+          expect(app.unsentPromptIds, isEmpty);
+          expect(persister.strings, isEmpty);
+          persister.strings.addAll(stored);
+        }
+      });
+
+      test("one accepted after signing out stays forgotten", () async {
+        final app = await open(online: true);
+        final answer = Completer<ApiResponse<void>>();
+        app.answer = () => answer.future;
+        unawaited(app.send(text: "hello"));
+        await pumpEventQueue();
+        await app.drafts.removeQueued(sessionId: _sessionId, promptIds: {app.sent.single.promptId});
+        answer.complete(ApiResponse.success(null));
+        await pumpEventQueue();
+        expect(persister.strings, isEmpty);
+      });
+
+      test("a picture-only one whose picture is gone goes with any sign of its id", () async {
+        final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+        final before = await open(online: true);
+        final promptId = await accept(before, text: "", attachments: [image]);
+        final empty = _delivered(promptId: promptId).copyWith(parts: const []);
+        before.messages = [empty];
+        await before.cubit.reload();
+        await pumpEventQueue();
+        expect(before.loaded.awaitingBridgeSubmissions.single.submission.attachments, [image]);
+
+        final app = await open(online: true, messages: [empty]);
+        expect(app.unsentPromptIds, isEmpty);
+        expect(persister.strings, isEmpty);
+      });
+    });
+
+    group("goes when another device sent it again,", () {
+      /// Holds the lost message, with one waiting behind it.
+      Future<(_App, String)> lost() async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        await app.blockHarness();
+        await app.unblockHarness();
+        expect(app.failure, isA<NotFoundPromptSend>());
+        await app.send(text: "next");
+        expect(app.waitingTexts, ["next"]);
+        return (app, promptId);
+      }
+
+      for (final times in [1, 2]) {
+        test("$times time(s), and the bridge lists that", () async {
+          final (app, promptId) = await lost();
+          var resent = promptId;
+          for (var i = 0; i < times; i++) {
+            resent = resentPromptId(promptId: resent);
+          }
+          await app.bridgeLists([_queued(promptId: resent)]);
+          expect(app.unsentPromptIds, isEmpty);
+          expect([for (final sent in app.sent) sent.text], ["hello", "next"]);
+        });
+
+        test("$times time(s), and the chat shows that after a restart", () async {
+          final (_, promptId) = await lost();
+          var resent = promptId;
+          for (var i = 0; i < times; i++) {
+            resent = resentPromptId(promptId: resent);
+          }
+          final app = await open(online: true, messages: [_delivered(promptId: resent)]);
+          expect(app.failure, isNull);
+          expect(app.waitingTexts, ["DEBUG"]);
+          expect([for (final sent in app.sent) sent.text], ["next"]);
+        });
+      }
     });
 
     group("is neither lost nor moved into the message box when", () {
@@ -950,6 +1100,20 @@ class _App({
 
   Future<void> unblockHarness() async {
     harness.add(_harnessReady);
+    await pumpEventQueue();
+  }
+
+  /// The chat shows every message sent so far, or only the last one.
+  Future<void> showSent({bool onlyLast = false}) async {
+    messages = [
+      for (final (:promptId, text: _) in onlyLast ? [sent.last] : sent) _delivered(promptId: promptId),
+    ];
+    for (final message in messages) {
+      events.add(SesoriMessageUpdated(info: message.info));
+      for (final part in message.parts) {
+        events.add(SesoriMessagePartUpdated(part: part));
+      }
+    }
     await pumpEventQueue();
   }
 
@@ -1155,14 +1319,14 @@ MessageWithParts _delivered({required String promptId}) => MessageWithParts(
   info: Message.user(
     invocation: null,
     handoff: null,
-    id: "message-1",
+    id: "message-$promptId",
     sessionID: _sessionId,
     agent: null,
     time: const MessageTime(created: 200, completed: null),
     promptId: promptId,
   ),
-  parts: const [
-    MessagePart.text(id: "part-1", sessionID: _sessionId, messageID: "message-1", text: "hello"),
+  parts: [
+    MessagePart.text(id: "part-$promptId", sessionID: _sessionId, messageID: "message-$promptId", text: "hello"),
   ],
 );
 
