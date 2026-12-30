@@ -6,6 +6,7 @@ import "../repositories/kept_notice_repository.dart";
 import "../repositories/models/kept_notice.dart";
 import "../repositories/models/session_notice.dart";
 import "session_notice_service.dart";
+import "unreachable_agent_service.dart";
 
 /// Sends notices that must reach their agent and are kept nowhere else, such
 /// as the answer to a page. Each is stored until it was sent: one its harness
@@ -14,10 +15,12 @@ import "session_notice_service.dart";
 /// (`SesoriDeliveryListener`).
 ///
 /// None goes out twice. One its harness may have, but never confirmed before
-/// the bridge ended or the send failed, is not sent again.
+/// the bridge ended or the send failed, is not sent again: Sesori is told of
+/// it instead. It stays stored until then, so a restart in between tells it.
 class KeptNoticeService({
   required final SessionNoticeService _notices,
   required final KeptNoticeRepository _kept,
+  required final UnreachableAgentService _unreachable,
 }) {
   /// The deliveries under way that hold no notice, per session and timing. A
   /// delivery is bound to none: right before its send it takes the oldest
@@ -28,7 +31,7 @@ class KeptNoticeService({
   final Set<_Delivery> _underWay = {};
 
   /// Done before the first send, so what it finds is from an earlier bridge.
-  late final Future<void> _leftoversRemoved = _removeLeftovers();
+  late final Future<void> _leftoversFound = _endUnclear(key: null);
 
   /// Stores [notice] and starts sending it into [sessionId]. Completes once it
   /// is stored. [secretId] names the secret it can tell something about:
@@ -73,7 +76,7 @@ class KeptNoticeService({
   Future<void> resumePending() async {
     _notices.retryFailed();
     try {
-      await _leftoversRemoved;
+      await _leftoversFound;
       for (final sessionId in await _kept.sessionIds()) {
         await resume(sessionId: sessionId);
       }
@@ -137,7 +140,7 @@ class KeptNoticeService({
       build: () async {
         // Its harness may have the last one: it must not go out again.
         if (delivery.key != null) return null;
-        await _leftoversRemoved;
+        await _leftoversFound;
         final given = await _kept.give(sessionId: sessionId, afterTurn: timing == SessionNoticeTiming.afterTurn);
         if (given == null) return null;
         delivery.key = given.key;
@@ -153,7 +156,10 @@ class KeptNoticeService({
     _underWay.remove(delivery);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
-      case SessionNoticeOutcome.sent || SessionNoticeOutcome.unclear:
+      case SessionNoticeOutcome.sent:
+        await resume(sessionId: sessionId);
+      case SessionNoticeOutcome.unclear:
+        if (delivery.key case final key?) await _endUnclear(key: key);
         await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:
@@ -191,13 +197,29 @@ class KeptNoticeService({
     }
   }
 
-  Future<void> _removeLeftovers() async {
+  /// Starts telling Sesori about the given notice [key], or about each one
+  /// when null, as nobody knows whether its agent has it.
+  Future<void> _endUnclear({required String? key}) async {
     try {
-      for (final (:key, :sessionId) in await _kept.removeGiven()) {
-        Log.w("Notice $key for session $sessionId was on its way when the bridge ended, and is not sent again");
+      for (final (:key, :sessionId, :notice) in await _kept.given(key: key)) {
+        Log.w("Notice $key for session $sessionId may not have arrived, and is not sent again");
+        unawaited(_tellUnclear(key: key, sessionId: sessionId, notice: notice));
       }
     } on Object catch (error, stackTrace) {
-      _logFailure(what: "delete the notices an earlier bridge sent", error: error, stackTrace: stackTrace);
+      _logFailure(what: "read the unclear notices", error: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _tellUnclear({
+    required String key,
+    required String sessionId,
+    required NamedSessionNotice notice,
+  }) async {
+    if (!await _unreachable.tellUnclear(sessionId: sessionId, notice: notice)) return;
+    try {
+      await _kept.confirm(key: key);
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "delete the unclear notice $key", error: error, stackTrace: stackTrace);
     }
   }
 

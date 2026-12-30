@@ -24,7 +24,8 @@ import "session_notice_service.dart";
 ///
 /// An agent whose turn failed for a missing sign-in is told about once, right
 /// away or when a check confirmed it (`RefusedTurnService`), and again only
-/// once a turn went without that failure or the bridge restarted.
+/// once a turn went without that failure or the bridge restarted. A stored
+/// notice that nobody knows to have arrived is told at once ([tellUnclear]).
 class UnreachableAgentService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
@@ -110,6 +111,53 @@ class UnreachableAgentService({
         null,
         stackTrace,
       );
+    }
+  }
+
+  /// Tells Sesori that nobody knows whether the agent of [sessionId], or
+  /// Sesori itself, got [notice]. It quotes only the line the user saw: the
+  /// rest can hold what a command with a secret printed. False when Sesori
+  /// couldn't be told. Never throws.
+  Future<bool> tellUnclear({required String sessionId, required NamedSessionNotice notice}) async {
+    try {
+      final member = await _agents.agentForSession(sessionId: sessionId);
+      final orchestrator = member == null ? null : await _agents.orchestratorOf(profileId: member.profileId);
+      if (member == null || orchestrator == null) return true;
+      final SesoriAgent(:id, :name) = member;
+      final (who, received, next) = switch (member.role) {
+        SesoriAgentRole.orchestrator => ("Sesori", "you", "If you don't have it, act on it now."),
+        SesoriAgentRole.agent => (
+          name,
+          "$name (agent_id: $id)",
+          "Ask $name whether it has it, and pass it on if not.",
+        ),
+      };
+      // Not a stored notice itself, so losing this one tells nothing more.
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () => SessionNotice(
+          summary: "$who may not have received a message",
+          guidance:
+              "Nobody knows whether $received received this, and it isn't sent again: "
+              '"${notice.summary}". $next',
+          reference: null,
+          detail: null,
+        ),
+        onSent: null,
+      );
+      Log.i("Notice that ${member.id} may have missed ${notice.waitingAs}: ${outcome.name}");
+      if (outcome == SessionNoticeOutcome.dropped) return false;
+      _stretches[sessionId]?.waiting.remove(notice.waitingAs);
+      return true;
+    } on Object catch (error, stackTrace) {
+      // Only the error's type, as below.
+      Log.w(
+        "Could not tell Sesori about an unclear notice for session $sessionId: ${error.runtimeType}",
+        null,
+        stackTrace,
+      );
+      return false;
     }
   }
 

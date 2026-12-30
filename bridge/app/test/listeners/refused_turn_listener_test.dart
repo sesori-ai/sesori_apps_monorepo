@@ -28,6 +28,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriMessageDirection, SessionStatus;
 import "package:test/test.dart";
 
+import "../helpers/kept_notice_test_support.dart";
 import "../helpers/scripted_session_notices.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/test_database.dart";
@@ -98,6 +99,7 @@ void main() {
         clock: const Clock(),
         failureReporter: FakeFailureReporter(),
       ),
+      unreachable: const NoUnreachableAgents(),
     );
     messages = SesoriMessageRepository(
       dao: SesoriToolRecordDao(database: db),

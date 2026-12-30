@@ -510,7 +510,15 @@ class SessionNoticeService({
       return const _Waiting(atMost: null);
     } on Object catch (error) {
       final cause = error is SessionPromptRefusedException ? error.cause : null;
-      if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) await onNotTaken?.call();
+      if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) {
+        await onNotTaken?.call();
+      } else if (onNotTaken != null) {
+        // Only the error's type: its text could hold what the notice carried.
+        Log.w("Session $sessionId's harness may have a notice whose send failed: ${error.runtimeType}");
+        _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
+        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+        return _Unconfirmed(reachesAgent: Future.value(PluginSesoriPromptReach.uncertain));
+      }
       if (error is PluginOperationException &&
           error.statusCode == 503 &&
           _plugins.isStopping(pluginId: session.pluginId)) {

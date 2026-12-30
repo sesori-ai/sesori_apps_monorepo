@@ -4,16 +4,26 @@ import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/kept_notice_repository.dart";
+import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
+import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../../helpers/test_helpers.dart";
 
@@ -22,6 +32,9 @@ void main() {
   late ScriptedSessionNotices notices;
   late _Reports reports;
   late KeptNoticeService service;
+  late SesoriAgentRepository agents;
+  late UnreachableAgentService unreachable;
+  late String profileId;
 
   Clock clock = const Clock();
 
@@ -31,6 +44,17 @@ void main() {
       dao: SesoriToolRecordDao(database: db),
       clock: clock,
       failureReporter: reports,
+    ),
+    unreachable: unreachable = UnreachableAgentService(
+      agents: agents,
+      messages: SesoriMessageRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
+      work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+      sessions: _Sessions(),
+      plugins: _Plugins(),
+      notices: notices,
     ),
   );
 
@@ -53,6 +77,13 @@ void main() {
     db = createTestDatabase();
     addTearDown(db.close);
     reports = _Reports();
+    final profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
+    profileId = (await profiles.createProfile(
+      name: "A",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    )).id;
     service = start();
     await addSession(id: "ses-a");
     await addSession(id: "ses-b");
@@ -277,6 +308,144 @@ void main() {
     expect(log, allOf(contains("ses-a"), contains(":page"), isNot(contains("answer"))));
   });
 
+  group("one nobody knows to have arrived", () {
+    late SesoriAgent seo;
+
+    Future<SesoriAgent> addMember({required String sessionId, required String name, required SesoriAgentRole role}) =>
+        agents.addAgent(
+          profileId: profileId,
+          role: role,
+          name: name,
+          label: null,
+          sessionId: sessionId,
+          pluginId: "claude",
+        );
+
+    setUp(() async {
+      await addSession(id: "sesori");
+      await addMember(sessionId: "sesori", name: "Sesori", role: SesoriAgentRole.orchestrator);
+      seo = await addMember(sessionId: "ses-a", name: "SEO", role: SesoriAgentRole.agent);
+    });
+
+    void nextIsUnclear() => notices.reaches.add(Future.value(PluginSesoriPromptReach.uncertain));
+
+    List<SessionNotice> toSesori() => [
+      for (final sent in notices.sent)
+        if (sent.notice.summary.endsWith("may not have received a message")) sent.notice,
+    ];
+
+    String aboutSeo({required String line}) =>
+        "Nobody knows whether SEO (agent_id: ${seo.id}) received this, and it isn't sent again: \"$line\". Ask SEO "
+        "whether it has it, and pass it on if not.";
+
+    test("is told to Sesori at once, by the line the user saw alone", () async {
+      nextIsUnclear();
+      await service.deliver(
+        sessionId: "ses-a",
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.secretRun,
+        notice: const SessionNotice(
+          summary: "Your command with “API key” succeeded.",
+          guidance: "stdout: hunter2",
+          reference: null,
+          detail: null,
+        ),
+        secretId: "sec-1",
+      );
+      await pumpEventQueue();
+
+      expect([for (final sent in notices.sent) sent.sessionId], ["ses-a", "sesori"]);
+      final notice = toSesori().single;
+      expect(notice.summary, "SEO may not have received a message");
+      expect(notice.guidance, aboutSeo(line: "Your command with “API key” succeeded."));
+      expect("${notice.summary}${notice.guidance}", isNot(contains("hunter2")));
+      expect(await stored(), 0);
+    });
+
+    test("in Sesori's own chat is told there", () async {
+      nextIsUnclear();
+      await tell(text: "You picked “Blue”.", sessionId: "sesori");
+      await pumpEventQueue();
+
+      expect([for (final sent in notices.sent) sent.sessionId], ["sesori", "sesori"]);
+      final notice = toSesori().single;
+      expect(notice.summary, "Sesori may not have received a message");
+      expect(
+        notice.guidance,
+        "Nobody knows whether you received this, and it isn't sent again: \"You picked “Blue”.\". If you don't have "
+        "it, act on it now.",
+      );
+    });
+
+    test("two in a row are told one by one", () async {
+      nextIsUnclear();
+      await tell(text: "first");
+      await pumpEventQueue();
+      nextIsUnclear();
+      await tell(text: "second");
+      await pumpEventQueue();
+
+      expect([for (final notice in toSesori()) notice.guidance], [aboutSeo(line: "first"), aboutSeo(line: "second")]);
+    });
+
+    test("is told once after a restart", () async {
+      notices.reaches.add(Completer<PluginSesoriPromptReach>().future);
+      await tell(text: "answer");
+      await pumpEventQueue();
+
+      service = start();
+      await Future.wait([service.resumePending(), service.resumePending()]);
+      await pumpEventQueue();
+      expect([for (final sent in notices.sent) sent.notice.guidance], [aboutSeo(line: "answer")]);
+
+      service = start();
+      await service.resumePending();
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+    });
+
+    test("that Sesori's harness refused to hear of is told at the next start", () async {
+      final reach = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(reach.future);
+      await tell(text: "answer");
+      await pumpEventQueue();
+      notices.mode = ScriptedNoticeMode.drop;
+      reach.complete(PluginSesoriPromptReach.uncertain);
+      await pumpEventQueue();
+      expect(toSesori(), isEmpty);
+
+      service = start();
+      await service.resumePending();
+      await pumpEventQueue();
+      expect(toSesori().single.guidance, aboutSeo(line: "answer"));
+    });
+
+    test("once told, is left out of the 10-minute note, and another one is not", () async {
+      final reach = Completer<PluginSesoriPromptReach>();
+      notices.reaches
+        ..add(reach.future)
+        ..add(Completer<PluginSesoriPromptReach>().future);
+      await tell(text: "first");
+      await pumpEventQueue();
+      SessionNotice sentNotice() => notices.sent.last.notice;
+      unreachable.noteBlocked(
+        blocked: SessionNoticeBlocked(sessionId: "ses-a", notice: sentNotice(), byOldProcess: false),
+      );
+      await tell(text: "second");
+      await pumpEventQueue();
+      final second = sentNotice() as NamedSessionNotice;
+      unreachable.noteBlocked(
+        blocked: SessionNoticeBlocked(sessionId: "ses-a", notice: second, byOldProcess: false),
+      );
+      reach.complete(PluginSesoriPromptReach.uncertain);
+      await pumpEventQueue();
+      expect(toSesori(), hasLength(1));
+
+      await unreachable.tell(sessionId: "ses-a");
+      expect(sentNotice().guidance, contains("Unsent: ${second.waitingAs}."));
+    });
+  });
+
   test("a failed store logs SQLite's code and where it failed, not the notice", () async {
     await db.customStatement(
       "CREATE TRIGGER refuse BEFORE INSERT ON sesori_tool_session_records BEGIN SELECT RAISE(ABORT, 'full'); END",
@@ -347,6 +516,25 @@ void main() {
 
     expect(told(), ["unknown chat"]);
   });
+}
+
+class _Sessions() implements SessionRepository {
+  @override
+  Future<SessionQuietness> getSessionQuietness({required String sessionId}) async => SessionQuietness.quiet;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Plugins() implements PluginLifecycleService {
+  @override
+  HarnessStartBlocker? startBlocker({required String pluginId}) => null;
+
+  @override
+  String displayName({required String pluginId}) => "Claude Code";
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Reports() extends FakeFailureReporter {
