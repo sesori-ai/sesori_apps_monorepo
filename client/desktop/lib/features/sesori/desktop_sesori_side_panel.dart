@@ -241,10 +241,15 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         selected == DesktopSidePanelTab.pullRequests;
     return MultiBlocListener(
       listeners: [
-        // A To-do left open from another profile would act on it: back to the list.
+        // An agent or a To-do left open from another profile or computer would
+        // act on it: back to the lists.
         BlocListener<InboxCubit, InboxState>(
           listenWhen: (_, current) => current is InboxLoading,
-          listener: (_, _) => _inboxNavigator.currentState?.popUntil((route) => route.isFirst),
+          listener: (_, _) {
+            for (final navigator in [_agentsNavigator, _inboxNavigator]) {
+              navigator.currentState?.popUntil((route) => route.isFirst);
+            }
+          },
         ),
         BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
           listener: (_, state) {

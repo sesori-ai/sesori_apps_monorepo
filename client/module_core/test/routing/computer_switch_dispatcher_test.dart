@@ -14,6 +14,12 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   void dismissPopups() {}
 
   @override
+  void returnHome() {
+    _calls.add("home");
+    stacks.add(RouteStack(paths: [homePath]));
+  }
+
+  @override
   void replaceStack({required RouteStack stack}) {
     _calls.add("navigate");
     stacks.add(stack);
@@ -34,7 +40,7 @@ void main() {
       routeDispatcher: routes,
     ).switchTo(bridgeId: "br_b", source: ComputerSwitchSource.menu);
 
-    expect(calls, ["navigate", "select"]);
+    expect(calls, ["home", "select"]);
     expect(routes.stacks.single.paths, ["/shell-home"]);
   });
 }

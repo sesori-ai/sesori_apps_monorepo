@@ -11,5 +11,10 @@ abstract interface class RouteDispatcher() {
   /// Implementations order this with [replaceStack] after navigator readiness.
   void dismissPopups();
 
+  /// Closes everything open over the routed pages, popups and pushed pages
+  /// alike, without asking them, then lands on the home. For when the app moves
+  /// to another computer, where nothing that was open still applies.
+  void returnHome();
+
   void replaceStack({required RouteStack stack});
 }
