@@ -104,6 +104,7 @@ You need a plan or account for the tool you pick; OpenCode has free models. Seso
 | **Check-ins** | Sesori keeps work moving on its own, within a daily limit you set. |
 | **Pull requests** | Agents watch their pull requests and handle reviews and failing checks. |
 | **Any AI tool** | Give each agent a different one, and switch without losing its work list, duties or skills. |
+| **Your other tools** | Add an MCP server once, and all your agents can use it. |
 | **Profiles** | Separate Sesoris on one computer, each with its own agents and Inbox. |
 | **End-to-end encrypted** | The relay between your phone and your computer can't read your messages. |
 
