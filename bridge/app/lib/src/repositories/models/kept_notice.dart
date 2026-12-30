@@ -14,6 +14,7 @@ enum KeptNoticeKind() {
   sideChatMerge,
   agentChange,
   dutyScript,
+  agentOutage,
 }
 
 /// A `SessionNotice` as `KeptNoticeRepository` stores it until it is sent. It

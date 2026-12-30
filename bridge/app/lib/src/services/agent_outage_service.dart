@@ -1,0 +1,305 @@
+import "dart:async";
+
+import "package:clock/clock.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotificationKind;
+
+import "../push/push_dispatcher.dart";
+import "../push/push_send_outcome.dart";
+import "../repositories/agent_outage_repository.dart";
+import "../repositories/models/agent_outage.dart";
+import "../repositories/models/kept_notice.dart";
+import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_notice.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_repository.dart";
+import "agent_outage_text_builder.dart";
+import "harness_account_service.dart";
+import "kept_notice_service.dart";
+import "plugin_lifecycle_service.dart";
+import "session_notice_service.dart";
+import "session_view_service.dart";
+
+/// Tells Sesori once when one of its agents can't work, because its account's
+/// allowance is used up or its last turn failed, and once when a turn ends
+/// well again. The outage is stored, so a restart does not tell it again, and
+/// ends without a word once the agent is moved to another login ([forget]).
+/// Sesori's own used-up allowance goes to the user's phone instead.
+///
+/// Each session is judged by itself, [settleAfter] its last error or end: an
+/// agent that works again by then is in no outage. Until then nothing is
+/// stored. A turn the user stopped, or one that failed for a missing sign-in,
+/// which `UnreachableAgentService` tells, says nothing.
+class AgentOutageService({
+  required final SesoriAgentRepository _agents,
+  required final AgentOutageRepository _outages,
+  required final SessionRepository _sessions,
+  required final SessionViewService _views,
+  required final HarnessAccountService _accounts,
+  required final PluginLifecycleService _plugins,
+  required final KeptNoticeService _notices,
+  required final PushDispatcher _push,
+  required final AgentOutageTextBuilder _texts,
+}) {
+  static const Duration settleAfter = Duration(minutes: 1);
+
+  /// What the turns of Sesori's and its agents' sessions showed since the bridge started.
+  final Map<String, _Watch> _watches = {};
+
+  /// One write after the other, so a [settle] never brings back what [forget] deletes.
+  Future<void> _lastWrite = Future.value();
+
+  _Watch? _watchOf({required String sessionId}) =>
+      _agents.isPivotSession(sessionId: sessionId) ? _watches.putIfAbsent(sessionId, _Watch.new) : null;
+
+  /// Notes that [sessionId] works, in a new turn when the last one ended.
+  void noteTurnRuns({required String sessionId}) {
+    final watch = _watchOf(sessionId: sessionId);
+    if (watch == null || watch.runs) return;
+    watch
+      ..runs = true
+      ..isIgnored = false
+      ..replied = false
+      ..failure = null;
+  }
+
+  /// Notes a reply of [sessionId]'s own agent.
+  void noteReply({required String sessionId}) => _watchOf(sessionId: sessionId)?.replied = true;
+
+  /// Notes that the turn of [sessionId] was stopped and is not to be judged:
+  /// the running one, or a failed one that just ended. An earlier turn's
+  /// result stays.
+  void noteStop({required String sessionId}) {
+    final watch = _watchOf(sessionId: sessionId);
+    if (watch == null) return;
+    if (!watch.runs && !watch.isIgnored && watch.finished?.failure != null) watch.finished = null;
+    watch
+      ..isIgnored = true
+      ..failure = null;
+  }
+
+  /// Notes that the turn of [sessionId] failed for a missing sign-in.
+  void noteSignInFailure({required String sessionId}) {
+    noteStop(sessionId: sessionId);
+    _watchOf(sessionId: sessionId)?.finished = null;
+  }
+
+  /// Notes that the turn of [sessionId] ended. A harness may report one end
+  /// twice, or its failure only after it. True when [settle] is due.
+  bool noteTurnEnded({required String sessionId}) {
+    final watch = _watchOf(sessionId: sessionId);
+    if (watch == null) return false;
+    watch.runs = false;
+    if (!watch.isIgnored && watch.replied) {
+      // Otherwise the [settle] of an earlier good turn is still to come.
+      final isFirst = watch.finished == null || watch.finished?.failure != null;
+      watch
+        ..replied = false
+        ..failure = null
+        ..finished = (failure: null);
+      return isFirst;
+    }
+    if (watch.failure case final failure?) watch.finished = (failure: failure);
+    return watch.finished?.failure != null;
+  }
+
+  /// Notes that the turn of [sessionId] reported [failure], which a harness
+  /// may still retry while the turn runs. True when [settle] is due.
+  bool noteFailure({required String sessionId, required AgentOutage failure}) {
+    final watch = _watchOf(sessionId: sessionId);
+    if (watch == null || watch.isIgnored) return false;
+    // The used-up allowance says more than the plain error beside it.
+    final known = watch.failure is AgentOutageUsedUp ? watch.failure : failure;
+    watch
+      ..failure = known
+      ..replied = false;
+    if (watch.runs) return false;
+    watch.finished = (failure: known);
+    return true;
+  }
+
+  /// Judges how the last finished turn of [sessionId] went and tells what
+  /// changed. After a failed one, a turn that runs decides at its end instead.
+  /// [isCurrent] is asked once the writes before this one are done: false when
+  /// a later [settle] is due by then. Never throws.
+  Future<void> settle({required String sessionId, required bool Function() isCurrent}) => _write(
+    sessionId: sessionId,
+    body: () async {
+      final watch = _watches[sessionId];
+      final finished = watch?.finished;
+      if (watch == null || finished == null || !isCurrent()) return;
+      final failure = finished.failure;
+      if (failure != null && watch.runs) return;
+      watch.finished = null;
+      final agent = await _agents.agentForSession(sessionId: sessionId);
+      if (agent == null || agent.pause != null) return;
+      await (failure == null ? _endOutage(agent: agent) : _startOutage(agent: agent, outage: failure));
+    },
+  );
+
+  /// Ends the outage of [sessionId] without a word: its agent was moved to
+  /// another login. Never throws.
+  Future<void> forget({required String sessionId}) {
+    _watches.remove(sessionId);
+    return _write(
+      sessionId: sessionId,
+      body: () => _outages.remove(sessionId: sessionId),
+    );
+  }
+
+  Future<void> _write({required String sessionId, required Future<void> Function() body}) =>
+      _lastWrite = _lastWrite.then((_) async {
+        try {
+          await body();
+        } on Object catch (error, stackTrace) {
+          Log.w("Could not update the outage of session $sessionId", error, stackTrace);
+        }
+      });
+
+  Future<void> _startOutage({required SesoriAgent agent, required AgentOutage outage}) async {
+    final known = await _outages.read(sessionId: agent.sessionId);
+    final saysMore = known is AgentOutageFailed && outage is AgentOutageUsedUp;
+    if (known != null && _isCurrent(outage: known) && !saysMore) return;
+    // The allowance may have come back while this waited.
+    if (!_isCurrent(outage: outage)) return;
+    switch (agent.role) {
+      case SesoriAgentRole.orchestrator:
+        // After a push that failed, the next failed turn tries it again.
+        if (outage is! AgentOutageUsedUp || !await _notifyPhone(sesori: agent, outage: outage)) return;
+        await _outages.write(sessionId: agent.sessionId, outage: outage);
+      case SesoriAgentRole.agent:
+        final notice = await _outageNotice(agent: agent, outage: outage);
+        await _outages.write(sessionId: agent.sessionId, outage: outage);
+        await _tell(agent: agent, notice: notice);
+    }
+  }
+
+  Future<void> _endOutage({required SesoriAgent agent}) async {
+    if (await _outages.read(sessionId: agent.sessionId) == null) return;
+    await _outages.remove(sessionId: agent.sessionId);
+    switch (agent.role) {
+      case SesoriAgentRole.orchestrator:
+        break;
+      case SesoriAgentRole.agent:
+        await _tell(
+          agent: agent,
+          notice: _texts.worksAgain(agent: agent),
+        );
+    }
+  }
+
+  /// Whether the reset of [outage], if it has one, is still to come.
+  static bool _isCurrent({required AgentOutage outage}) => switch (outage) {
+    AgentOutageUsedUp(:final resetAt?) => clock.now().isBefore(resetAt),
+    AgentOutageUsedUp() || AgentOutageFailed() => true,
+  };
+
+  Future<SessionNotice> _outageNotice({required SesoriAgent agent, required AgentOutage outage}) async {
+    final harness = _plugins.displayName(pluginId: agent.pluginId);
+    final account = await _accountName(agent: agent);
+    return switch (outage) {
+      AgentOutageFailed() => _texts.failed(agent: agent, harness: harness, account: account),
+      AgentOutageUsedUp(:final resetAt) => _texts.usedUp(
+        agent: agent,
+        harness: harness,
+        account: account,
+        resetAt: resetAt,
+        end: _endOf(sessionId: agent.sessionId, resetAt: resetAt),
+        canMove: await _canMove(pluginId: agent.pluginId),
+        now: clock.now(),
+      ),
+    };
+  }
+
+  Future<void> _tell({required SesoriAgent agent, required SessionNotice notice}) async {
+    final orchestrator = await _agents.orchestratorOf(profileId: agent.profileId);
+    if (orchestrator == null) return;
+    await _notices.deliver(
+      sessionId: orchestrator.sessionId,
+      timing: SessionNoticeTiming.derived,
+      kind: KeptNoticeKind.agentOutage,
+      notice: notice,
+      secretId: null,
+    );
+  }
+
+  /// False when the push could not be sent.
+  Future<bool> _notifyPhone({required SesoriAgent sesori, required AgentOutageUsedUp outage}) async {
+    final (:title, :body) = _texts.sesoriUsedUp(
+      resetAt: outage.resetAt,
+      end: _endOf(sessionId: sesori.sessionId, resetAt: outage.resetAt),
+      now: clock.now(),
+    );
+    final outcome = await _push.sendAgentNotification(
+      todoId: "usage-${sesori.id}",
+      kind: SesoriNotificationKind.urgent,
+      agentId: null,
+      senderName: "Sesori",
+      title: title,
+      body: body,
+    );
+    return outcome is! PushNotDelivered || outcome.reason != PushUndeliveredReason.pushError;
+  }
+
+  Future<String> _accountName({required SesoriAgent agent}) async {
+    final accountId = (await _sessions.getCatalogSession(sessionId: agent.sessionId))?.accountId;
+    final accounts = await _accounts.accountsOf(pluginId: agent.pluginId);
+    final account = accounts.where((account) => account.id == accountId).firstOrNull;
+    return account == null ? "the computer's own login" : "the account “${account.label}”";
+  }
+
+  /// Whether an agent on [pluginId] has another login or harness to go to.
+  Future<bool> _canMove({required String pluginId}) async =>
+      // Beside an added account there is always the computer's own login.
+      (await _accounts.accountsOf(pluginId: pluginId)).isNotEmpty ||
+      _plugins.metadataSnapshot.any(
+        (harness) => harness.id != pluginId && _plugins.startBlocker(pluginId: harness.id) == null,
+      );
+
+  AgentOutageEnd _endOf({required String sessionId, required DateTime? resetAt}) {
+    if (resetAt == null) return AgentOutageEnd.resetUnknown;
+    return _views.continuesAfterQuota(sessionId: sessionId, enabled: false)
+        ? AgentOutageEnd.continuesByItself
+        : AgentOutageEnd.continuingIsOff;
+  }
+
+  /// What list_agents says of [agent]'s login, and of its outage if any.
+  Future<({String account, String? outage})> statusOf({required SesoriAgent agent}) async {
+    final outage = await _outages.read(sessionId: agent.sessionId);
+    return (
+      account: await _accountName(agent: agent),
+      outage: outage != null && _isCurrent(outage: outage) ? _texts.status(outage: outage, now: clock.now()) : null,
+    );
+  }
+
+  /// What becomes of a message to [agent] while it is out of usage; null when
+  /// it is not known to be.
+  Future<String?> messageWaits({required SesoriAgent agent}) async {
+    final outage = await _outages.read(sessionId: agent.sessionId);
+    if (outage is! AgentOutageUsedUp || !_isCurrent(outage: outage)) return null;
+    return _texts.messageWaits(
+      name: agent.name,
+      resetAt: outage.resetAt,
+      end: _endOf(sessionId: agent.sessionId, resetAt: outage.resetAt),
+      now: clock.now(),
+    );
+  }
+}
+
+/// What the turns of one session showed and [AgentOutageService.settle] has not judged yet.
+final class _Watch() {
+  bool runs = false;
+
+  /// The user stopped the last turn, or its failure is told elsewhere.
+  bool isIgnored = false;
+
+  /// Whether the agent replied since the last turn's last error.
+  bool replied = false;
+
+  /// How the last turn failed so far.
+  AgentOutage? failure;
+
+  /// How the last turn that was not stopped ended, well without a failure,
+  /// until [AgentOutageService.settle] judges it.
+  ({AgentOutage? failure})? finished;
+}

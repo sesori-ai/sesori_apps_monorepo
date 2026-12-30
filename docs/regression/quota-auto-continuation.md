@@ -34,12 +34,14 @@ lists the rows that stayed unexecuted.
   successful response never report a terminal quota interruption.
 - Pi's approximate retry minutes are anchored to the original error timestamp.
   Missing timestamps, absent resets, zero or malformed durations remain unknown.
+- Codex reports a failed turn whose `codexErrorInfo` is `usageLimitExceeded`, always with an unknown reset, so it
+  never schedules a continuation, and its chats show no continuation card. Rate and spend limits do not report.
 - Stop/cancellation and process exit discard unsettled candidates. Each settled
   candidate is emitted at most once. History reads do not emit quota events.
 - Core session-ID translation preserves the error identity. Internal quota
   events are never serialized as client SSE messages.
-- Unverified harnesses advertise unavailable reporting. Generic 429s, billing,
-  authentication and connection-reset text cannot infer a quota reset.
+- Harnesses other than Claude Code and Pi advertise unavailable reporting, Codex too, since it has no reset time.
+  Generic 429s, billing, authentication and connection-reset text cannot infer a quota reset.
 - Claude/Pi named-session readiness distinguishes idle from native retries,
   queued work and pending input. A recognized nonresident persisted session is
   idle without spawning a process; an unknown session is not evidence of idle.

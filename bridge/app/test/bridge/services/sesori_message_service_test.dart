@@ -24,6 +24,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/agent_outage_test_support.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -126,7 +127,7 @@ void main() {
       ),
       holds: SesoriMessageHoldTracker(),
     );
-    group = MessageToolGroup(messages: service);
+    group = MessageToolGroup(messages: service, outages: NoAgentOutages());
 
     for (final (name, sessionId, agentName, agentSessionId) in [
       ("A", "orchestrator-a", "SEO", "seo"),

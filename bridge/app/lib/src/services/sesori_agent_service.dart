@@ -32,6 +32,7 @@ import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/sesori_message_hold_tracker.dart";
 import "added_tool_service.dart";
+import "agent_outage_service.dart";
 import "harness_account_service.dart";
 import "harness_handoff_service.dart";
 import "inbox_service.dart";
@@ -231,6 +232,7 @@ class SesoriAgentService({
   required final ProjectMutationService _projects,
   required final SessionNoticeService _notices,
   required final KeptNoticeService _keptNotices,
+  required final AgentOutageService _outages,
   required final SesoriMessageService _messages,
   required final WorkListService _work,
   required final AddedToolService _addedTools,
@@ -976,6 +978,7 @@ class SesoriAgentService({
     _agents.publishSessionMove(agent: agent, sessionId: session.id);
     _secrets.publishReceiverMove(from: agent.sessionId, to: session.id);
     _secretRuns.sessionMoved(from: agent.sessionId, to: session.id);
+    await _outages.forget(sessionId: session.id);
     // The notices kept for the agent moved with its session's records.
     unawaited(_keptNotices.resumePending());
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
@@ -1203,6 +1206,7 @@ class SesoriAgentService({
               : null,
         ) ??
         (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
+    await _outages.forget(sessionId: agent.sessionId);
     // Settings and the agent page on other devices show the account too.
     _sessionMutations.accountUpdated(session: updated);
     return updated;

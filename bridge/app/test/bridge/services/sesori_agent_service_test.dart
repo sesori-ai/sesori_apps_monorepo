@@ -112,6 +112,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/added_mcp_test_support.dart";
+import "../../helpers/agent_outage_test_support.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
@@ -151,6 +152,7 @@ void main() {
   late WorkListService work;
   late AddedMcpServerRepository addedServers;
   late SesoriAgentService service;
+  late NoAgentOutages outages;
   late KeptNoticeService keptNotices;
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
@@ -357,7 +359,9 @@ void main() {
     );
     secretRuns = _SecretRuns();
     addedServers = await loadTestAddedMcpServers(database: db);
+    outages = NoAgentOutages();
     service = SesoriAgentService(
+      outages: outages,
       agents: agents,
       duties: duties,
       dutyStates: dutyStates,
@@ -447,7 +451,12 @@ void main() {
       messageHolds: messageHolds,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
-    tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
+    tools = AgentToolGroup(
+      agents: service,
+      outsideSessions: outsideSessions,
+      worktrees: _UnusedAgentWorktreeService(),
+      outages: outages,
+    );
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
       final profile = await profiles.createProfile(
@@ -548,13 +557,13 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      "- SEO (id: ${agent.id})\n  label: site\n  harness: fake\n  running",
+      "- SEO (id: ${agent.id})\n  label: site\n  harness: fake\n  running\n  account: the computer's own login",
     );
   });
 
   test("list_agents names the messages to an agent that have waited longer than a minute", () async {
     final agent = await createAgent(name: "SEO");
-    final line = "- SEO (id: ${agent.id})\n  harness: fake\n  running";
+    final line = "- SEO (id: ${agent.id})\n  harness: fake\n  running\n  account: the computer's own login";
     Future<void> storeUnsent({required SesoriMessageDirection direction, required DateTime at}) =>
         SesoriMessageRepository(
           dao: SesoriToolRecordDao(database: db),
@@ -672,10 +681,12 @@ void main() {
       expect(atRelease.single.stopped, [agent.sessionId]);
       expect(atRelease.single.account, isNull);
       expect(await accountOf(sessionId: agent.sessionId), "work");
+      expect(outages.forgotten, [agent.sessionId]);
 
       // The account it is on already changes nothing.
       await service.setAccountForUser(agentId: agent.id, accountId: "work");
       expect(plugin.releasedSessions, hasLength(1));
+      expect(outages.forgotten, hasLength(1));
     });
 
     test("switching the orchestrator also keeps the account for its profile", () async {
@@ -1916,6 +1927,7 @@ void main() {
       final moved = await agents.agentById(agentId: agent.id);
       if (moved == null) fail("the agent left the roster");
       expect(moved.pluginId, "other");
+      expect(outages.forgotten, [moved.sessionId]);
       expect(notices.delivered, hasLength(delivered));
       expect(await agents.pendingOpeningNotice(agentId: agent.id), isNotNull);
 
@@ -2510,7 +2522,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by itself (Blocked on review)"),
+      endsWith("  paused by itself (Blocked on review)\n  account: the computer's own login"),
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -2593,7 +2605,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by Sesori (Waiting on the launch)"),
+      endsWith("  paused by Sesori (Waiting on the launch)\n  account: the computer's own login"),
     );
     expect(
       await refused(
@@ -2636,7 +2648,7 @@ void main() {
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
-      endsWith("  paused by the user"),
+      endsWith("  paused by the user\n  account: the computer's own login"),
     );
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
