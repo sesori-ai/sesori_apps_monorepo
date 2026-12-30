@@ -305,6 +305,23 @@ void main() {
     });
   });
 
+  test("a cancel that is still cleaning up leaves the next recording alone", () async {
+    final released = Completer<void>();
+    when(wakeLockLease.release).thenAnswer((_) => released.future);
+    final paths = ["${tempDirectory.path}/cancelled.m4a", recordingPath];
+    when(() => fileProvider.createRecordingPath()).thenAnswer((_) async => paths.removeAt(0));
+    final session = capture.createSession();
+    await session.start();
+    final cancelled = session.cancel();
+    await capture.microphoneFree;
+
+    await session.start();
+    await File(recordingPath).writeAsBytes([1]);
+    released.complete();
+    await cancelled;
+    expect((await session.stop()).path, recordingPath);
+  });
+
   test("prewarm checks permission without prompting and disposes its recorder", () async {
     await capture.prewarm();
 

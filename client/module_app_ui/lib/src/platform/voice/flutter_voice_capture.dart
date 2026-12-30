@@ -452,10 +452,10 @@ final class _FlutterVoiceCaptureSession({
     }
     _captureMode = const _CaptureIdle();
     if (mode is _CaptureStreamingPcm) mode.pcmCapture.end();
-    await releaseOperation();
-
+    // The next recording can start from here on, and has a path of its own.
     final path = _currentPath;
     _currentPath = null;
+    await releaseOperation();
     if (path != null) await _deletePath(path: path);
   }
 
