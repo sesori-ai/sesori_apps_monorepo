@@ -12,8 +12,6 @@ class AcceptedPromptsRepository({required final AcceptedPromptsDao _dao}) {
     return _dao.hasRow(sessionId: sessionId, promptId: promptId);
   }
 
-  Future<List<String>> promptIds({required String sessionId}) => _dao.getPromptIds(sessionId: sessionId);
-
   Future<void> recordAccepted({required String sessionId, required String promptId}) async {
     final now = clock.now();
     await _dao.insertRow(

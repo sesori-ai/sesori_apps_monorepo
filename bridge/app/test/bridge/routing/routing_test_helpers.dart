@@ -400,12 +400,6 @@ class FakeSessionRepository({
   Future<String?> historyMessageId({required String sessionId, required String promptId}) async => null;
 
   @override
-  Future<Map<String, String>> promptIdsByHistoryMessageId({
-    required String sessionId,
-    required List<String> promptIds,
-  }) async => const {};
-
-  @override
   bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) => true;
 
   @override

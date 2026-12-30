@@ -58,6 +58,7 @@ void main() {
         runtime: pluginRuntime,
         sessionDao: sessionDao,
         projectsDao: database.projectsDao,
+        acceptedPromptsDao: AcceptedPromptsDao(database: database),
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",

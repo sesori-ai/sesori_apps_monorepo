@@ -654,6 +654,7 @@ void main() {
   });
 
   group("a harness whose history proves what it has", () {
+    late SessionRepository sessions;
     late _HoldingPlugin harness;
     late TestPluginRuntime harnessRuntime;
 
@@ -688,15 +689,15 @@ void main() {
     setUp(() {
       harness = _HoldingPlugin();
       history = createTestChatHistory(
-        sessionRepository: singlePluginSessionRepository(
+        sessionRepository: sessions = singlePluginSessionRepository(
           plugin: harness,
           sessionDao: db.sessionDao,
           projectsDao: db.projectsDao,
           unseenCalculator: const SessionUnseenCalculator(),
+          acceptedPromptsDao: AcceptedPromptsDao(database: db),
           runtime: harnessRuntime = createTestPluginRuntime(plugins: [harness])
             ..historyProvingPluginIds.add(harness.id),
         ),
-        acceptedPrompts: AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: db)),
       );
       bridge = next();
     });
@@ -722,6 +723,14 @@ void main() {
       await kill();
 
       expect(await servedPromptIds(), {"typed-in-the-harness": null, "history-p1": "p1"});
+      // The usage limit's continuation reads the harness's snapshot without the stored chat.
+      expect(
+        [
+          for (final message in (await sessions.getSessionMessages(sessionId: "s1")).messages)
+            if (message.info case MessageUser(:final promptId)) promptId,
+        ],
+        [null, "p1"],
+      );
       expect(await bridge.queue(), {"p2": QueuedPromptDispatchState.maybeSent});
     });
 

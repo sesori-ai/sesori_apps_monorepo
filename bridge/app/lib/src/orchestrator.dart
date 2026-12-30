@@ -582,6 +582,7 @@ class Orchestrator({
       runtime: _pluginRuntime,
       sessionDao: _database.sessionDao,
       projectsDao: _database.projectsDao,
+      acceptedPromptsDao: AcceptedPromptsDao(database: _database),
       unseenCalculator: unseenCalculator,
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       aggregateSourceDeadline: aggregateSourceDeadline,
@@ -911,7 +912,6 @@ class Orchestrator({
       readyPluginIds: _pluginLifecycleService.readyPluginIds,
       catalogImportService: catalogImportService,
     );
-    final acceptedPromptsRepository = AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: _database));
     final chatHistoryService = ChatHistoryService(
       chatHistoryRepository: ChatHistoryRepository(
         chatHistoryDao: _chatHistoryDatabase.chatHistoryDao,
@@ -926,7 +926,6 @@ class Orchestrator({
       sessionOptions: sessionOptionsService,
       sesoriAgents: _sesoriAgents,
       sesoriMessages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
-      acceptedPrompts: acceptedPromptsRepository,
     );
     final streamingTextTracker = StreamingTextTracker();
     final voiceSummaryService = VoiceSummaryService(
@@ -951,7 +950,9 @@ class Orchestrator({
       views: sessionViews,
       mutations: sessionMutationDispatcher,
       sessionRepository: sessionRepository,
-      acceptedPromptsRepository: acceptedPromptsRepository,
+      acceptedPromptsRepository: AcceptedPromptsRepository(
+        dao: AcceptedPromptsDao(database: _database),
+      ),
       dispatcher: sessionOperationDispatcher,
       archivedSessionValidator: archivedSessionValidator,
       sessionOptionsService: sessionOptionsService,

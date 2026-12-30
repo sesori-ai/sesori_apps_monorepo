@@ -5,6 +5,7 @@ import "dart:math" show min;
 
 import "package:args/args.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/projects_table.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart";
@@ -434,6 +435,7 @@ class const _LiveListBenchmark({required final _BenchmarkConfiguration _configur
       runtime: createBenchmarkPluginRuntime(plugins: plugins.values),
       sessionDao: database.sessionDao,
       projectsDao: database.projectsDao,
+      acceptedPromptsDao: AcceptedPromptsDao(database: database),
       unseenCalculator: const SessionUnseenCalculator(),
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",

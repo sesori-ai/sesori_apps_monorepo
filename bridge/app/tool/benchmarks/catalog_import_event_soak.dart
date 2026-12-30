@@ -8,6 +8,7 @@ import "package:clock/clock.dart";
 import "package:cryptography/cryptography.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/bridge_settings_api.dart";
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_agent_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
@@ -181,6 +182,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
         runtime: runtime,
         sessionDao: database.sessionDao,
         projectsDao: database.projectsDao,
+        acceptedPromptsDao: AcceptedPromptsDao(database: database),
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",

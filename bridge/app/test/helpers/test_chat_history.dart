@@ -6,7 +6,6 @@ import "package:sesori_bridge/src/api/archived_session_storage.dart";
 import "package:sesori_bridge/src/api/attachment_spill_storage.dart";
 import "package:sesori_bridge/src/api/database/history/chat_history_database.dart";
 import "package:sesori_bridge/src/auth/bridge_id_provider.dart";
-import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/attachment_thumbnail_builder.dart";
 import "package:sesori_bridge/src/repositories/chat_history_repository.dart";
 import "package:sesori_bridge/src/repositories/models/history_window.dart";
@@ -52,7 +51,6 @@ TestChatHistory createTestChatHistory({
   SessionOptionsService? sessionOptions,
   SesoriAgentRepository sesoriAgents = const FakeSesoriAgents(),
   SesoriMessageRepository sesoriMessages = const FakeSesoriMessages(),
-  AcceptedPromptsRepository acceptedPrompts = const NoAcceptedPrompts(),
 }) {
   final directory = Directory.systemTemp.createTempSync("sesori_chat_history_test");
   final database = ChatHistoryDatabase(NativeDatabase.memory());
@@ -86,7 +84,6 @@ TestChatHistory createTestChatHistory({
       sessionOptions: sessionOptions ?? FakeSessionOptionsService(),
       sesoriAgents: sesoriAgents,
       sesoriMessages: sesoriMessages,
-      acceptedPrompts: acceptedPrompts,
     ),
     directory: directory,
   );
@@ -94,15 +91,6 @@ TestChatHistory createTestChatHistory({
 
 AttachmentStorageScope testAttachmentStorageScope({required String sessionId}) =>
     AttachmentStorageScope(pluginId: "opencode", backendSessionId: sessionId);
-
-/// For sessions no prompt was accepted for.
-class const NoAcceptedPrompts() implements AcceptedPromptsRepository {
-  @override
-  Future<List<String>> promptIds({required String sessionId}) async => const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class TestChatHistoryRepository({
   required super.chatHistoryDao,
@@ -146,7 +134,6 @@ class TestChatHistoryService({
   required super.sessionOptions,
   required super.sesoriAgents,
   required super.sesoriMessages,
-  required super.acceptedPrompts,
 }) extends ChatHistoryService {
   @override
   Future<SessionMessagesPage> getSessionMessages({

@@ -1,6 +1,7 @@
 import "dart:convert";
 
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
@@ -812,6 +813,7 @@ class _ThrowingUpdateSessionRepository({
         runtime: createTestPluginRuntime(plugins: [plugin]),
         sessionDao: database.sessionDao,
         projectsDao: database.projectsDao,
+        acceptedPromptsDao: AcceptedPromptsDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
           scratchRootRealPath: "/scratch",

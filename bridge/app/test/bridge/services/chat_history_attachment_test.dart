@@ -184,7 +184,6 @@ void main() {
     final service = ChatHistoryService(
       sesoriAgents: const FakeSesoriAgents(),
       sesoriMessages: const FakeSesoriMessages(),
-      acceptedPrompts: const NoAcceptedPrompts(),
       chatHistoryRepository: repository,
       sessionRepository: _PresentSessionRepository(),
       attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),

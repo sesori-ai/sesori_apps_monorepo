@@ -23,6 +23,7 @@ import "package:claude_plugin/claude_plugin.dart";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/bridge_settings_api.dart";
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_agent_dao.dart";
@@ -170,6 +171,7 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
       runtime: runtime,
       sessionDao: database.sessionDao,
       projectsDao: database.projectsDao,
+      acceptedPromptsDao: AcceptedPromptsDao(database: database),
       unseenCalculator: const SessionUnseenCalculator(),
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
