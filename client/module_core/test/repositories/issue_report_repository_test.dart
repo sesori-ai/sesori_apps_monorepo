@@ -16,6 +16,7 @@ const _request = IssueReportSubmitRequest(
   source: IssueReportSource.settings,
   platform: DevicePlatform.ios,
   contactAllowed: false,
+  contactEmail: null,
   versions: null,
   excerpt: null,
 );

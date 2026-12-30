@@ -61,12 +61,14 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
   late final _title = TextEditingController(text: _initial.title);
   late final _description = TextEditingController(text: _initial.description);
   late final _excerpt = TextEditingController(text: _initial.excerpt);
+  late final _contactEmail = TextEditingController(text: _initial.contactEmail);
 
   @override
   void dispose() {
     _title.dispose();
     _description.dispose();
     _excerpt.dispose();
+    _contactEmail.dispose();
     super.dispose();
   }
 
@@ -78,7 +80,11 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
 
   Future<void> _confirm({required IssueReportSubmitRequest request}) async {
     final cubit = context.read<IssueReportCubit>();
-    final confirmed = await showIssueReportConfirmation(context: context, request: request);
+    final confirmed = await showIssueReportConfirmation(
+      context: context,
+      request: request,
+      accountHasNoEmail: cubit.state.accountHasNoEmail,
+    );
     if (confirmed) {
       await cubit.send();
     } else {
@@ -118,6 +124,7 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
                           title: _title,
                           description: _description,
                           excerpt: _excerpt,
+                          contactEmail: _contactEmail,
                           onSend: _send,
                         ),
                       ),
@@ -134,6 +141,7 @@ class const _EditorFields({
   required final TextEditingController title,
   required final TextEditingController description,
   required final TextEditingController excerpt,
+  required final TextEditingController contactEmail,
   required final VoidCallback onSend,
 }) extends StatelessWidget {
   @override
@@ -235,6 +243,40 @@ class const _EditorFields({
               onChanged: editable ? (allowed) => cubit.setContactAllowed(allowed: allowed) : null,
             ),
           ],
+        ),
+        PregoAnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: state.asksForContactEmail
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: PregoSpacing.sm,
+                    children: [
+                      PregoInputField(
+                        key: const Key("issue-report-contact-email"),
+                        controller: contactEmail,
+                        label: loc.issueReportContactEmailLabel,
+                        enabled: editable,
+                        autocorrect: false,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        onChanged: (value) => cubit.updateContactEmail(email: value),
+                        validator: (value) {
+                          final email = (value ?? "").trim();
+                          return email.isEmpty || isIssueReportContactEmail(email: email) ? null : loc.emailInvalid;
+                        },
+                      ),
+                      Text(
+                        loc.issueReportContactEmailHelp,
+                        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: PregoSpacing.lg),
         Text(

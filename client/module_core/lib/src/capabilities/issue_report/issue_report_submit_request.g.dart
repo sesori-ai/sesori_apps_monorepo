@@ -13,6 +13,7 @@ _IssueReportSubmitRequest _$IssueReportSubmitRequestFromJson(Map json) => _Issue
   source: $enumDecode(_$IssueReportSourceEnumMap, json['source']),
   platform: $enumDecode(_$DevicePlatformEnumMap, json['platform']),
   contactAllowed: json['contactAllowed'] as bool,
+  contactEmail: json['contactEmail'] as String?,
   versions: json['versions'] == null
       ? null
       : IssueReportVersionsAttachment.fromJson(
@@ -30,6 +31,7 @@ Map<String, dynamic> _$IssueReportSubmitRequestToJson(
   'source': _$IssueReportSourceEnumMap[instance.source]!,
   'platform': _$DevicePlatformEnumMap[instance.platform]!,
   'contactAllowed': instance.contactAllowed,
+  'contactEmail': ?instance.contactEmail,
   'versions': ?instance.versions?.toJson(),
   'excerpt': ?instance.excerpt,
 };

@@ -24,6 +24,7 @@ IssueReportSubmitRequest _request({required String submissionId}) => IssueReport
   source: IssueReportSource.settings,
   platform: DevicePlatform.ios,
   contactAllowed: true,
+  contactEmail: null,
   versions: _versions,
   excerpt: null,
 );
@@ -41,6 +42,7 @@ void main() {
     service = _MockIssueReportService();
     doneCalls = 0;
     when(() => service.readVersions(origin: any(named: "origin"))).thenAnswer((_) async => _versions);
+    when(service.accountHasNoEmail).thenAnswer((_) async => false);
     when(
       () => service.prepare(
         origin: any(named: "origin"),
@@ -50,6 +52,7 @@ void main() {
         excerpt: any(named: "excerpt"),
         includeVersions: any(named: "includeVersions"),
         contactAllowed: any(named: "contactAllowed"),
+        contactEmail: any(named: "contactEmail"),
       ),
     ).thenAnswer((invocation) async => _request(submissionId: invocation.namedArguments[#submissionId] as String));
   });
@@ -194,6 +197,77 @@ void main() {
     });
   }
 
+  group("an account without an address", () {
+    const field = Key("issue-report-contact-email");
+    late List<String?> typed;
+
+    setUp(() {
+      typed = [];
+      when(service.accountHasNoEmail).thenAnswer((_) async => true);
+      when(
+        () => service.prepare(
+          origin: any(named: "origin"),
+          submissionId: any(named: "submissionId"),
+          title: any(named: "title"),
+          description: any(named: "description"),
+          excerpt: any(named: "excerpt"),
+          includeVersions: any(named: "includeVersions"),
+          contactAllowed: any(named: "contactAllowed"),
+          contactEmail: any(named: "contactEmail"),
+        ),
+      ).thenAnswer((invocation) async {
+        final email = switch (invocation.namedArguments[#contactEmail]) {
+          final String email when email.isNotEmpty => email,
+          _ => null,
+        };
+        typed.add(email);
+        return _request(submissionId: "isr_1").copyWith(contactEmail: email);
+      });
+    });
+
+    testWidgets("is asked for one once contact is ticked, and sees it on the confirmation", (tester) async {
+      await pumpEditor(tester: tester);
+      expect(find.byKey(field), findsNothing);
+      await tester.tap(find.byKey(const Key("issue-report-contact")));
+      await tester.pumpAndSettle();
+      expect(find.text("Your email address"), findsOneWidget);
+      expect(
+        find.text("Your account has no email address, so we can only answer if you add one here."),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byKey(field), "maya@example");
+      await fillAndSend(tester: tester);
+      expect(find.text("Please enter a valid email"), findsOneWidget);
+      expect(typed, isEmpty, reason: "nothing was prepared");
+      expect(find.text("maya@example"), findsOneWidget);
+      expect(find.text("The list went empty."), findsOneWidget);
+
+      await tester.enterText(find.byKey(field), "maya@example.com");
+      await fillAndSend(tester: tester);
+      expect(typed, ["maya@example.com"]);
+      expect(find.text("You may email me at maya@example.com"), findsOneWidget);
+    });
+
+    testWidgets("may leave it empty, and a hidden mistyped one holds nothing up", (tester) async {
+      await pumpEditor(tester: tester);
+      await tester.tap(find.byKey(const Key("issue-report-contact")));
+      await tester.pumpAndSettle();
+      await fillAndSend(tester: tester);
+      expect(find.text("No email address given"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("issue-report-confirm-back")));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(field), "maya");
+      await tester.tap(find.byKey(const Key("issue-report-contact")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(field), findsNothing);
+      await fillAndSend(tester: tester);
+      expect(find.byKey(const Key("issue-report-confirmation")), findsOneWidget);
+      expect(typed, hasLength(2));
+    });
+  });
+
   testWidgets("the confirmation lists the excerpt and the denied contact when present", (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -206,6 +280,7 @@ void main() {
               request: _request(
                 submissionId: "isr_1",
               ).copyWith(excerpt: "Error: <secret> rejected", contactAllowed: false, versions: null),
+              accountHasNoEmail: true,
               onSend: () {},
               onBack: () {},
             ),

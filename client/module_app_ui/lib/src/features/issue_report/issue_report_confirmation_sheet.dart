@@ -12,6 +12,7 @@ import "issue_report_versions_preview.dart";
 Future<bool> showIssueReportConfirmation({
   required BuildContext context,
   required IssueReportSubmitRequest request,
+  required bool accountHasNoEmail,
 }) async {
   final confirmed = await showPregoModal<bool>(
     context: context,
@@ -20,6 +21,7 @@ Future<bool> showIssueReportConfirmation({
     builder: (sheetContext) => SingleChildScrollView(
       child: IssueReportConfirmation(
         request: request,
+        accountHasNoEmail: accountHasNoEmail,
         onSend: () => sheetContext.popModal(true),
         onBack: () => sheetContext.popModal(false),
       ),
@@ -33,6 +35,7 @@ Future<bool> showIssueReportConfirmation({
 class const IssueReportConfirmation({
   super.key,
   required final IssueReportSubmitRequest request,
+  required final bool accountHasNoEmail,
   required final VoidCallback onSend,
   required final VoidCallback onBack,
 }) extends StatelessWidget {
@@ -96,7 +99,12 @@ class const IssueReportConfirmation({
                 field(
                   heading: loc.issueReportConfirmContact,
                   child: Text(
-                    request.contactAllowed ? loc.issueReportConfirmContactAllowed : loc.issueReportConfirmContactDenied,
+                    switch ((request.contactAllowed, request.contactEmail)) {
+                      (false, _) => loc.issueReportConfirmContactDenied,
+                      (true, final email?) => loc.issueReportConfirmContactAllowedAt(email),
+                      (true, null) =>
+                        accountHasNoEmail ? loc.issueReportConfirmContactNoEmail : loc.issueReportConfirmContactAllowed,
+                    },
                     style: bodyStyle,
                   ),
                 ),

@@ -10,6 +10,16 @@ part "issue_report_submit_request.g.dart";
 const issueReportTitleMaxLength = 200;
 const issueReportDescriptionMaxLength = 8000;
 const issueReportExcerptMaxLength = 16000;
+const issueReportContactEmailMaxLength = 254;
+
+/// The auth server's rule for a contact address. It refuses the whole report
+/// for one that breaks it, so the editor checks the same rule first.
+final RegExp _contactEmail = RegExp(
+  r"^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$",
+);
+
+bool isIssueReportContactEmail({required String email}) =>
+    email.length <= issueReportContactEmailMaxLength && _contactEmail.hasMatch(email);
 
 /// The auth server's limit on each versions field.
 const issueReportVersionMaxLength = 100;
@@ -27,6 +37,10 @@ sealed class IssueReportSubmitRequest with _$IssueReportSubmitRequest {
     required IssueReportSource source,
     required DevicePlatform platform,
     required bool contactAllowed,
+
+    /// What the user typed because their account has no address. It stays with
+    /// the report on the auth server, and out of its GitHub copy and all logs.
+    required String? contactEmail,
     required IssueReportVersionsAttachment? versions,
     required String? excerpt,
   }) = _IssueReportSubmitRequest;

@@ -25,10 +25,19 @@ sealed class IssueReportState with _$IssueReportState {
     /// Whether the team may email the user about this report.
     required bool contactAllowed,
 
+    /// Whether the auth server said the account has no address, so the editor
+    /// asks for one beside the permission.
+    required bool accountHasNoEmail,
+    required String contactEmail,
+
     /// The versions attachment's preview; null until read.
     required IssueReportVersionsAttachment? versions,
     required IssueReportSendStatus send,
   }) = _IssueReportState;
+}
+
+extension IssueReportStateContact on IssueReportState {
+  bool get asksForContactEmail => contactAllowed && accountHasNoEmail;
 }
 
 /// Where sending the report stands.

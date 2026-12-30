@@ -6961,6 +6961,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueReportContact => 'You may email me about this report';
 
   @override
+  String get issueReportContactEmailLabel => 'Your email address';
+
+  @override
+  String get issueReportContactEmailHelp =>
+      'Your account has no email address, so we can only answer if you add one here.';
+
+  @override
   String get issueReportAccountNote => 'Your report goes to the Sesori team with your account.';
 
   @override
@@ -6981,6 +6988,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get issueReportConfirmContactAllowed => 'You may email me';
+
+  @override
+  String issueReportConfirmContactAllowedAt(String email) {
+    return 'You may email me at $email';
+  }
+
+  @override
+  String get issueReportConfirmContactNoEmail => 'No email address given';
 
   @override
   String get issueReportConfirmContactDenied => 'Don\'t email me';
