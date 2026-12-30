@@ -731,10 +731,15 @@ reconnect or restart.
   continuing", below the "Not logged in" line; its message is not sent again, as the harness has it in its history.
   - The notice tells it to check what is already done, and what may have changed something outside the computer,
     before it continues. An agent's ends with "Don't ask Sesori first."; Sesori's own doesn't.
-  - An answer to a page that the user gave meanwhile, or another stored notice, goes on with the turn alone: while one
-    waits for that session or is on its way, there is no "Sign-in works again" notice.
-    One the harness surely never read goes out again once the refused turn ended. One nobody knows about is not sent
-    again: the next waiting answer goes on with the turn, or the notice when there is none.
+  - What already waits for that session goes on with the turn alone, so while something waits or is on its way there is
+    no "Sign-in works again" notice: a stored notice; for an agent, a message to it, such as the user's answer; for
+    Sesori's own chat, a page or To-do the user answered, settled or sent back that Sesori hasn't heard about. A page
+    or To-do still open for the user, one Sesori withdrew, and an approval page the bridge acts on hold nothing back.
+    When the bridge can't read what waits, no notice goes out. An answer given just as the notice goes out follows it.
+  - In Sesori's own chat a waiting answer holds the notice back even when that answer can't be sent. It stays stored
+    and goes out with the next answer, when Claude Code next turns ready, or after a bridge restart.
+  - A stored notice the harness surely never read goes out again once the refused turn ended. One nobody knows about
+    is not sent again: the next waiting answer goes on with the turn, or the notice when there is none.
   - No notice goes to a session that got a new message or a Retry since, that the user stopped (also when the refusal
     arrives after the Stop), whose turn had ended before the harness stopped, or that is paused, retired or archived.
   - Refused again before a turn ends well, the session gets no second notice; the sign-in card shows instead.

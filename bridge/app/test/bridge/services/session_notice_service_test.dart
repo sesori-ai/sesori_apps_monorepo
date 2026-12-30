@@ -1,7 +1,11 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
@@ -9,8 +13,11 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
@@ -145,6 +152,18 @@ void main() {
         agents: roster,
         notices: service,
         keptNotices: answers,
+        messages: SesoriMessageRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: const Clock(),
+        ),
+        pages: QuestionPageRepository(
+          dao: SesoriQuestionPageDao(database: db),
+          clock: const Clock(),
+        ),
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: const Clock(),
+        ),
         unreachable: _NoUnreachable(),
         events: events,
       );
@@ -186,6 +205,14 @@ void main() {
     }
 
     List<String?> sent() => [for (final prompt in prompts.sent) parseSessionNotice(text: prompt.text)?.summary];
+
+    test("one given between the check for it and the send follows the notice, each once", () async {
+      await turnEnds();
+      events.whileSettling = () => answer(text: "first");
+      await refusedAndChecked();
+      await turnEnds();
+      expect(sent(), [continuing, "first"]);
+    });
 
     for (final checkedFirst in [true, false]) {
       final order = checkedFirst ? "after the check" : "before the check";
@@ -1853,6 +1880,7 @@ final class _Prompts() implements SessionPromptService {
 }
 
 final class _Events() implements SessionEventDispatcher {
+  Future<void> Function()? whileSettling;
   final StreamController<NormalizedSourcedBridgeEvent> _controller = StreamController.broadcast();
 
   void fail() => _controller.addError(StateError("a source failed"));
@@ -1922,7 +1950,7 @@ final class _Events() implements SessionEventDispatcher {
   Stream<NormalizedSourcedBridgeEvent> get events => _controller.stream;
 
   @override
-  Future<void> settled({required String pluginId}) async {}
+  Future<void> settled({required String pluginId}) async => await whileSettling?.call();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

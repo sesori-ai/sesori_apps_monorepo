@@ -1,10 +1,14 @@
 import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show SesoriMessageDirection;
 
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/sesori_message_repository.dart";
+import "../repositories/todo_repository.dart";
 import "kept_notice_service.dart";
 import "session_event_dispatcher.dart";
 import "session_notice_service.dart";
@@ -14,8 +18,9 @@ import "unreachable_agent_service.dart";
 /// once their harness is signed in: the refused turn itself, and a turn of the
 /// same harness that ended because the refusal stopped it. Each gets one
 /// notice rather than its message again, which the harness already has in its
-/// history, and none when an answer already waits for it. Sesori is told about a refused agent only once a check confirms
-/// the refusal.
+/// history. It gets none when something it goes on with already waits for it:
+/// a stored notice, the user's answer or, for an agent, a message. Sesori is
+/// told about a refused agent only once a check confirms the refusal.
 ///
 /// Kept in memory only: after a bridge restart the restart notice alone
 /// continues cut-off turns, so none is continued twice.
@@ -23,6 +28,9 @@ class RefusedTurnService({
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
   required final KeptNoticeService _keptNotices,
+  required final SesoriMessageRepository _messages,
+  required final QuestionPageRepository _pages,
+  required final TodoRepository _todos,
   required final UnreachableAgentService _unreachable,
   required final SessionEventDispatcher _events,
 }) {
@@ -148,7 +156,8 @@ class RefusedTurnService({
           // An answer given meanwhile starts the turn itself. Asked before the
           // events settle: one no longer under way by now was sent, and its
           // turn is among them.
-          if (await _keptNotices.hasPending(sessionId: sessionId)) return null;
+          final waitsFor = await _agents.agentForSession(sessionId: sessionId);
+          if (waitsFor == null || await _hasWaiting(member: waitsFor)) return null;
           // A message or duty that came first may have started a turn that
           // is still on its way here.
           await _events.settled(pluginId: turn.pluginId);
@@ -171,6 +180,25 @@ class RefusedTurnService({
       Log.w("Could not continue the refused turn of session $sessionId", error, stackTrace);
     } finally {
       if (identical(_refused[sessionId], turn)) _refused.remove(sessionId);
+    }
+  }
+
+  /// Whether the bridge itself still sends something to [member]'s session
+  /// that its agent goes on with. Each stays listed until its send is
+  /// confirmed.
+  Future<bool> _hasWaiting({required SesoriAgent member}) async {
+    final SesoriAgent(:sessionId, :profileId) = member;
+    if (await _keptNotices.hasPending(sessionId: sessionId)) return true;
+    switch (member.role) {
+      // The user's answers for an agent reach it as messages.
+      case SesoriAgentRole.agent:
+        const direction = SesoriMessageDirection.toAgent;
+        return (await _messages.unsent(agentSessionId: sessionId, direction: direction)).isNotEmpty;
+      case SesoriAgentRole.orchestrator:
+        // Whoever runs an action page's action tells Sesori how it went.
+        return (await _pages.unnotified(profileId: profileId)).any((page) => page.action == null) ||
+            (await _todos.unnotified(profileId: profileId)).isNotEmpty ||
+            (await _todos.unnotifiedQuestions(profileId: profileId)).isNotEmpty;
     }
   }
 }

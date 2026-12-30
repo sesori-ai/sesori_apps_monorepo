@@ -1,16 +1,23 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/refused_turn_listener.dart";
 import "package:sesori_bridge/src/repositories/kept_notice_repository.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
+import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/refused_turn_service.dart";
@@ -18,7 +25,7 @@ import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
-import "package:sesori_shared/sesori_shared.dart" show SessionStatus;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriMessageDirection, SessionStatus;
 import "package:test/test.dart";
 
 import "../helpers/scripted_session_notices.dart";
@@ -32,6 +39,9 @@ void main() {
   late String profileId;
   late ScriptedSessionNotices answers;
   late KeptNoticeService keptNotices;
+  late SesoriMessageRepository messages;
+  late QuestionPageRepository pages;
+  late TodoRepository todos;
   late _Rig rig;
 
   Future<SesoriAgent> addMember({required String sessionId, required SesoriAgentRole role}) async {
@@ -89,7 +99,19 @@ void main() {
         failureReporter: FakeFailureReporter(),
       ),
     );
-    rig = _Rig(agents: agents, keptNotices: keptNotices);
+    messages = SesoriMessageRepository(
+      dao: SesoriToolRecordDao(database: db),
+      clock: const Clock(),
+    );
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: const Clock(),
+    );
+    todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: const Clock(),
+    );
+    rig = _Rig(agents: agents, keptNotices: keptNotices, messages: messages, pages: pages, todos: todos);
     addTearDown(rig.dispose);
   });
 
@@ -264,6 +286,124 @@ void main() {
     expect(await keptNotices.hasPending(sessionId: "seo"), isFalse);
   });
 
+  Future<String> page({required QuestionPageAction? action}) async => (await pages.add(
+    profileId: profileId,
+    sessionId: "sesori",
+    title: "Page",
+    intro: null,
+    sections: const [],
+    priority: SesoriInboxPriority.normal,
+    forAgentId: null,
+    action: action,
+    opening: null,
+  )).page.id;
+
+  Future<String> todo() async => (await todos.add(
+    profileId: profileId,
+    title: "To-do",
+    details: "",
+    summary: null,
+    priority: SesoriInboxPriority.normal,
+    forAgentId: null,
+    kind: const TodoOrdinary(),
+  )).id;
+
+  // Each stores what the user did, and returns how the bridge records that the
+  // session was told.
+  for (final (what, waiting, other, store) in [
+    (
+      "the answer on a page filed for an agent",
+      "seo",
+      "sesori",
+      () async {
+        // Such an answer is relayed as a message.
+        final message = await messages.add(
+          agentSessionId: "seo",
+          direction: SesoriMessageDirection.toAgent,
+          text: "The user answered",
+        );
+        return () => messages.markSent(messages: [message]);
+      },
+    ),
+    (
+      "the answer on Sesori's own page",
+      "sesori",
+      "seo",
+      () async {
+        final id = await page(action: null);
+        await pages.answer(id: id, revision: 0, answers: const [], note: "Yes");
+        return () => pages.markNotified(ids: [id], pending: false);
+      },
+    ),
+    (
+      "a To-do marked done",
+      "sesori",
+      "seo",
+      () async {
+        final id = await todo();
+        await todos.settle(id: id, outcome: const TodoOutcomeDone(note: null));
+        return () => todos.markNotified(ids: [id]);
+      },
+    ),
+    (
+      "a question on a To-do",
+      "sesori",
+      "seo",
+      () async {
+        final id = await todo();
+        await todos.ask(id: id, question: "How?");
+        return () async {
+          await todos.settle(id: id, outcome: const TodoOutcomeDone(note: null));
+          await todos.markNotified(ids: [id]);
+        };
+      },
+    ),
+  ]) {
+    test("$what goes on with the turn alone until it was told", () async {
+      await rig.refusedTurn(sessionId: "seo");
+      await rig.refusedTurn(sessionId: "sesori");
+      await rig.plugin(state: _Login.signedOut);
+      final told = await store();
+      await rig.plugin(state: _Login.fine);
+      expect([for (final sent in rig.notices.sent) sent.sessionId], [other]);
+
+      await told();
+      await rig.turn(sessionId: waiting);
+      await rig.refusedTurn(sessionId: waiting);
+      await rig.plugin(state: _Login.signedOut);
+      await rig.plugin(state: _Login.fine);
+      expect([for (final sent in rig.notices.sent) sent.sessionId], [other, waiting]);
+    });
+  }
+
+  test(
+    "a page or To-do that still waits for the user, or that Sesori withdrew, or an approval, holds nothing back",
+    () async {
+      await page(action: null);
+      await todo();
+      await pages.withdraw(id: await page(action: null), reason: "Stale");
+      await todos.withdraw(id: await todo(), reason: "Stale");
+      // The bridge itself carries out what the user approved.
+      final approval = await page(
+        action: const QuestionPageAction.moveAgent(agentId: "seo", toProfileId: "other"),
+      );
+      await pages.answer(id: approval, revision: 0, answers: const [], note: null);
+      expect(await pages.unnotified(profileId: profileId), hasLength(1));
+      await rig.refusedTurn(sessionId: "sesori");
+      await rig.plugin(state: _Login.fine);
+
+      expect(rig.notices.sent, hasLength(1));
+    },
+  );
+
+  test("what waits can't be read: nothing goes out", () async {
+    await rig.refusedTurn(sessionId: "sesori");
+    await db.customStatement("DROP TABLE sesori_todos");
+    await rig.plugin(state: _Login.fine);
+
+    expect(rig.notices.sent, isEmpty);
+  });
+
   test("an answer whose send ended unclear doesn't hold back a later refused turn", () async {
     answers.reaches.add(Future.value(PluginSesoriPromptReach.uncertain));
     await answerPage(sessionId: "seo");
@@ -325,7 +465,7 @@ void main() {
     await rig.plugin(state: _Login.signedOut);
     await rig.dispose();
 
-    final next = _Rig(agents: agents, keptNotices: keptNotices);
+    final next = _Rig(agents: agents, keptNotices: keptNotices, messages: messages, pages: pages, todos: todos);
     addTearDown(next.dispose);
     await next.plugin(state: _Login.signedOut);
     await next.plugin(state: _Login.fine);
@@ -347,7 +487,13 @@ enum _Login() {
   signedOut,
 }
 
-class _Rig({required final SesoriAgentRepository _agents, required final KeptNoticeService _keptNotices}) {
+class _Rig({
+  required final SesoriAgentRepository _agents,
+  required final KeptNoticeService _keptNotices,
+  required final SesoriMessageRepository _messages,
+  required final QuestionPageRepository _pages,
+  required final TodoRepository _todos,
+}) {
   final _Events events = _Events();
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
   final _Plugins _plugins = _Plugins();
@@ -362,6 +508,9 @@ class _Rig({required final SesoriAgentRepository _agents, required final KeptNot
       agents: _agents,
       notices: notices,
       keptNotices: _keptNotices,
+      messages: _messages,
+      pages: _pages,
+      todos: _todos,
       unreachable: unreachable,
       events: events,
     ),
