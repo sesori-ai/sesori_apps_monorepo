@@ -277,7 +277,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   detail is open, the detail opens on a closed To-do, the user signs out or the app quits. A list that loads never drops
   it. On another computer it shows nowhere, and it is there again after switching back.
 - The note can be spoken, as a question page's texts can: Done, Reject and Refine say "Finish recording first." meanwhile,
-  closing the detail keeps the words, and words for a To-do that closed meanwhile are offered with "Copy text".
+  and words that arrive after the detail or the To-do closed, also when it came back since, are offered with "Copy text".
 - An issue report's description can be spoken too, never its title or its error excerpt. Words that arrive after the
   editor closed are offered with "Copy text".
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed

@@ -1748,42 +1748,57 @@ void main() {
     verify(() => cubit.markDone(todoId: "dns", note: "Added it at nine")).called(1);
   });
 
-  testWidgets("closing the To-do while the user speaks keeps the words in its note", (tester) async {
+  testWidgets("closing the To-do while the user speaks offers the words to copy", (tester) async {
     notes["dns"] = "Added it";
     final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine");
     final gesture = await holdMicrophone(tester: tester, field: note);
     navigator.pop();
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await gesture.up();
     await tester.pumpAndSettle();
     expect(detail, findsNothing);
-    verify(() => cubit.setTodoNote(todoId: "dns", note: "Added it at nine")).called(1);
+    expect(find.text("Copy text"), findsOneWidget);
+    expect(notes["dns"], "Added it");
   });
 
-  testWidgets("words for a To-do that closed elsewhere after its screen are offered to copy", (tester) async {
-    final states = StreamController<InboxState>();
-    addTearDown(states.close);
-    whenListen(cubit, states.stream, initialState: loaded());
-    final transcript = Completer<String>();
-    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine", transcript: transcript.future);
-    final gesture = await holdMicrophone(tester: tester, field: note);
-    await gesture.up();
-    navigator.pop();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(detail, findsNothing);
-    states.add(
-      loaded(
-        open: const [],
-        settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 5))],
-      ),
+  for (final isOffline in [false, true]) {
+    testWidgets(
+      "a To-do that comes back takes nothing said for its last round, ${isOffline ? "saved" : "written out"}",
+      (
+        tester,
+      ) async {
+        final states = StreamController<InboxState>();
+        addTearDown(states.close);
+        whenListen(cubit, states.stream, initialState: loaded());
+        final transcript = Completer<String>();
+        await pumpDetail(tester, todo: _dns, spoken: "at nine", transcript: transcript.future);
+        await (await holdMicrophone(tester: tester, field: note)).up();
+        await tester.pump();
+        for (final state in [
+          loaded(
+            open: const [],
+            settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Done", settledAt: 5))],
+          ),
+          loaded(open: [_dns.copyWith(updatedAt: 9)]),
+        ]) {
+          states.add(state);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(note, findsOneWidget);
+        if (isOffline) {
+          transcript.completeError(VoiceTranscriptionError.networkError(innerError: null));
+        } else {
+          transcript.complete("at nine");
+        }
+        await tester.pumpAndSettle();
+        expect(notes["dns"], isNull);
+        expect(find.descendant(of: note, matching: find.text("Recording saved")), findsNothing);
+        expect(find.text(isOffline ? "Retry" : "Copy text"), findsOneWidget);
+      },
     );
-    await tester.pump();
-    transcript.complete("at nine");
-    await tester.pumpAndSettle();
-    expect(find.text("Copy text"), findsOneWidget);
-    expect(notes["dns"], isNull);
-  });
+  }
 
   testWidgets("words for a To-do closed elsewhere meanwhile are offered to copy", (tester) async {
     final states = StreamController<InboxState>();

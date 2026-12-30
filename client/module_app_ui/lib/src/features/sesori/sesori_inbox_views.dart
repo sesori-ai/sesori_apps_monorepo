@@ -1245,9 +1245,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _note;
   late final AppLifecycleListener _lifecycle;
-  VoiceFields? _voiceFields;
 
-  VoiceFieldId get _voiceField => (surface: widget.todo.id, kind: VoiceFieldKind.note, id: widget.todo.id);
+  /// Takes the words spoken here, until the detail closes or the To-do does.
+  late VoiceSurface _voiceSurface = VoiceSurface(take: _addWords);
 
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
@@ -1264,7 +1264,6 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _voiceFields = VoiceFieldsScope.maybeOf(context)?..open(surface: widget.todo.id, receiver: _addWords);
     // Depends on the ticker mode, so a To-do left open in a hidden tab is read
     // once the tab shows again.
     _isShown = TickerMode.valuesOf(context).enabled;
@@ -1288,7 +1287,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 
   @override
   void dispose() {
-    _voiceFields?.close(surface: widget.todo.id, receiver: _addWords);
+    _voiceSurface.close();
     _lifecycle.dispose();
     _note.dispose();
     super.dispose();
@@ -1302,40 +1301,30 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (_note.text != unsent) _note.text = unsent;
   }
 
-  static bool _takesNote({required InboxCubit inbox, required String todoId}) => switch (inbox.state) {
-    final InboxLoaded loaded => loaded.todoById(id: todoId)?.state is SesoriInboxTodoOpen,
-    InboxLoading() || InboxLoadFailed() => true,
-  };
+  /// A To-do that closed can come back under its id, as a new one to the user.
+  void _endVoiceRound({required InboxCubit inbox}) {
+    if (inbox.state case final InboxLoaded loaded
+        when loaded.todoById(id: widget.todo.id)?.state is! SesoriInboxTodoOpen) {
+      _voiceSurface.close();
+      _voiceSurface = VoiceSurface(take: _addWords);
+    }
+  }
 
   /// Puts [words] spoken for the note in at its cursor.
   bool _addWords({required VoiceFieldId field, required String words}) {
-    final inbox = context.read<InboxCubit>();
-    if (!_takesNote(inbox: inbox, todoId: widget.todo.id)) return false;
     _note.value = insertSpokenWords(value: _note.value, words: words, maxLength: null);
     // Text set from here never reaches the field's own onChanged.
-    inbox.setTodoNote(todoId: widget.todo.id, note: _note.text);
+    context.read<InboxCubit>().setTodoNote(todoId: widget.todo.id, note: _note.text);
     return true;
   }
 
-  /// Takes words that arrive once the To-do's screen has closed: they go to the
-  /// end of its unsent note, for when it opens again.
-  static VoiceWordsReceiver _keepWords({required InboxCubit inbox, required String todoId}) =>
-      ({required field, required words}) {
-        if (!_takesNote(inbox: inbox, todoId: todoId)) return false;
-        inbox.setTodoNote(
-          todoId: todoId,
-          note: insertSpokenWords(
-            value: TextEditingValue(text: inbox.todoNote(todoId: todoId) ?? ""),
-            words: words,
-            maxLength: null,
-          ).text,
-        );
-        return true;
-      };
-
   @override
   Widget build(BuildContext context) => BlocListener<InboxCubit, InboxState>(
-    listener: (context, _) => _syncNote(inbox: context.read<InboxCubit>()),
+    listener: (context, _) {
+      final inbox = context.read<InboxCubit>();
+      _syncNote(inbox: inbox);
+      _endVoiceRound(inbox: inbox);
+    },
     child: _buildDetail(context: context),
   );
 
@@ -1580,9 +1569,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   onChanged: (note) => context.read<InboxCubit>().setTodoNote(todoId: todo.id, note: note),
                   overlay: voiceInputFieldOverlay(
                     context: context,
-                    field: _voiceField,
+                    field: (surface: _voiceSurface, kind: VoiceFieldKind.note, id: todo.id),
                     enabled: sending == null,
-                    whenClosed: _keepWords(inbox: context.read<InboxCubit>(), todoId: todo.id),
                   ),
                   label: loc.sesoriTodoNoteLabel,
                   hintText: loc.sesoriTodoNoteHint,
@@ -1710,7 +1698,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   /// The note to send, or null while the user still speaks it or when it is
   /// too long, which each say so.
   String? _checkedNote() {
-    if (_voiceFields?.holdsBack(context: context, surface: widget.todo.id) ?? false) return null;
+    if (VoiceFieldsScope.maybeRead(context)?.holdsBack(context: context, surface: _voiceSurface) ?? false) return null;
     return (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
   }
 
