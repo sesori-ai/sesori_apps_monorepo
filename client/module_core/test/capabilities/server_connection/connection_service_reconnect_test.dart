@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:cryptography/cryptography.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -16,6 +17,7 @@ import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_relay_bridge.dart";
 import "../../helpers/test_helpers.dart";
 
 class MockRelayCryptoService() extends Mock implements RelayCryptoService;
@@ -25,6 +27,8 @@ class MockAuthTokenProvider() extends Mock implements AuthTokenProvider;
 class MockLifecycleSource() extends Mock implements LifecycleSource;
 
 class MockRelayClient() extends Mock implements RelayClient;
+
+class _MockDeviceSigner() extends Mock implements RelayDeviceSigner;
 
 class _TestRelayClientFactory(
   final RelayClient Function({
@@ -65,6 +69,7 @@ class _TestClockProvider(final DateTime Function() _now) extends ClockProvider {
 void main() {
   setUpAll(() {
     registerFallbackValue(const Duration(minutes: 1));
+    registerFallbackValue(SimplePublicKey(const [], type: KeyPairType.x25519));
     registerFallbackValue(
       const RelayRequest(
         id: "fallback-request-id",
@@ -1402,6 +1407,95 @@ void main() {
       // The online handler runs _reconnectRelayWithRefresh(immediate: true), which
       // refreshes the token and reconnects with a fresh key exchange.
       await Future<void>.delayed(const Duration(milliseconds: 1400));
+
+      expect(factory.callCount, 2);
+      expect(service.relayClient, same(connectedClient));
+      expect(service.currentStatus, isA<ConnectionConnected>());
+    });
+
+    test("a bridge that comes online while the phone is still settling as offline is connected at once", () async {
+      final toPhone = StreamController<Object?>.broadcast();
+      final fromPhone = StreamController<Object?>.broadcast();
+      addTearDown(toPhone.close);
+      addTearDown(fromPhone.close);
+      // Both notices arrive while the phone still prepares its key exchange,
+      // before anything listens for the bridge to come online.
+      final deviceSigner = _MockDeviceSigner();
+      final signedKey = await RelayCryptoService().generateIdentityKeyPair();
+      when(
+        () => deviceSigner.signKeyExchange(
+          phoneEphemeralKey: any(named: "phoneEphemeralKey"),
+          forceEnrollment: any(named: "forceEnrollment"),
+        ),
+      ).thenAnswer((_) async {
+        toPhone.add(jsonEncode({"type": "bridge_disconnected"}));
+        toPhone.add(jsonEncode({"type": "bridge_connected", "bridgeId": "br_test"}));
+        await pumpEventQueue();
+        return (deviceKey: await signedKey.extractPublicKey(), signature: "signature");
+      });
+      final parkedClient = RelayClient.withChannelConnector(
+        relayUrl: relayUrl,
+        cryptoService: RelayCryptoService(),
+        roomKeyStorage: roomKeyStorage,
+        deviceSigner: deviceSigner,
+        bridgeKeyLookup: MockBridgeKeyLookup(),
+        authToken: null,
+        bridgeId: null,
+        channelConnector: (_) => FakeRelayChannel(
+          stream: toPhone.stream,
+          sink: FakeRelaySink(controller: fromPhone),
+        ),
+        boundedJsonEncoder: null,
+        maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
+      );
+
+      final sseController = StreamController<RelaySseEvent>.broadcast();
+      addTearDown(sseController.close);
+      final connectedClient = MockRelayClient();
+      when(connectedClient.connect).thenAnswer((_) async {});
+      when(() => connectedClient.isConnected).thenReturn(true);
+      when(() => connectedClient.connectionState).thenReturn(RelayClientConnectionState.connected);
+      when(() => connectedClient.didResume).thenReturn(false);
+      when(
+        () => connectedClient.sendRequest(
+          request: any(named: "request"),
+          timeout: any(named: "timeout"),
+        ),
+      ).thenAnswer(
+        (_) async => RelayResponse(id: "h", status: 200, body: jsonEncode(health.toJson()), headers: const {}),
+      );
+      when(() => connectedClient.subscribeSse(any())).thenAnswer((_) => sseController.stream);
+      when(() => connectedClient.bridgeStatus).thenAnswer((_) => const Stream<BridgeStatus>.empty());
+      when(() => connectedClient.bridgePresence).thenAnswer((_) => const Stream<BridgePresenceMessage>.empty());
+      when(() => connectedClient.onSocketClosed).thenAnswer((_) => const Stream<void>.empty());
+      when(connectedClient.disconnect).thenAnswer((_) async {});
+
+      final clients = <RelayClient>[parkedClient, connectedClient];
+      var nextClient = 0;
+      final factory = _TestRelayClientFactory(
+        ({
+          required String relayUrl,
+          required RelayCryptoService cryptoService,
+          required RoomKeyRecordStorage roomKeyStorage,
+          required String? authToken,
+        }) => clients[nextClient++],
+      );
+      final service = ConnectionService(
+        cryptoService,
+        roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
+        FakeTargetBridgeStorage(),
+        authTokenProvider,
+        authSession,
+        lifecycleSource,
+        failureReporter,
+        relayClientFactory: factory,
+      );
+      addTearDown(service.dispose);
+
+      await service.connectWithFreshAuthToken();
+      await pumpEventQueue();
 
       expect(factory.callCount, 2);
       expect(service.relayClient, same(connectedClient));

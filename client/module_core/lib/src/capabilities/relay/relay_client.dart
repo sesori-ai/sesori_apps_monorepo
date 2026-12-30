@@ -163,6 +163,10 @@ class RelayClient._({
   /// Stream of bridge online/offline events sent as text control frames by the relay.
   Stream<BridgeStatus> get bridgeStatus => _bridgeStatusController.stream;
 
+  /// The latest status on this socket. [bridgeStatus] does not replay, so
+  /// whoever subscribes after [connect] reads here what arrived before.
+  BridgeStatus? get lastBridgeStatus => _lastBridgeStatus;
+
   /// Account-wide notices that any of the account's bridges connected or
   /// disconnected, including bridges this socket is not routed to.
   Stream<BridgePresenceMessage> get bridgePresence => _bridgePresenceController.stream;

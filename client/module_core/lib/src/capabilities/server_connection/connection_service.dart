@@ -392,6 +392,12 @@ class ConnectionService(
         }
         _logRelayConnected(detail: "bridge offline");
         _status.add(ConnectionStatus.bridgeOffline(config: config));
+        // The bridge can come online between the relay's offline notice and the
+        // watcher above. That notice does not come again.
+        if (relayClient.lastBridgeStatus == BridgeStatus.online) {
+          logd("Bridge came online while parking — reconnecting to establish encryption");
+          unawaited(_reconnectRelayWithRefresh(config, immediate: true));
+        }
         return const _RelayConnected();
       }
 
