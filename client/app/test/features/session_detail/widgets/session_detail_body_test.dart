@@ -2536,7 +2536,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("a message a blocked harness had taken offers no action until it is back", (tester) async {
+  testWidgets("a message a blocked harness had taken offers no action until a load can tell", (tester) async {
     const taken = QueuedSessionSubmission.text(
       missingAttachmentCount: 0,
       promptId: "taken",
@@ -2573,8 +2573,10 @@ void main() {
         expect(find.text(label), findsNothing);
       }
     }
+    // Usable again, but nothing said yet what became of it: a Cancel would only
+    // drop this app's copy.
     await show(waiting);
-    expect(find.text("Cancel"), findsOneWidget);
+    expect(find.text("Cancel"), findsNothing);
     await show(held);
     expect(find.text("Retry"), findsOneWidget);
     expect(find.text("Remove"), findsOneWidget);
@@ -7845,7 +7847,7 @@ void main() {
     testWidgets("a lost response offers Retry without Remove", (tester) async {
       await pumpFailed(
         tester,
-        failure: const PromptSendFailure.uncertain(),
+        failure: const PromptSendFailure.uncertain(noAnswer: false),
         interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
       );
 

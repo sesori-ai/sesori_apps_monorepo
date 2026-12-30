@@ -64,7 +64,9 @@ defaults and queued client sends coherent.
   Its row goes once the bridge lists that prompt id or the transcript shows its
   words, or its picture when it has none: a bridge of v2.0.0 or later lists it as
   not sent, whichever of the block and that listing comes first, and an older one
-  lists nothing. While the block lasts the row offers no action. The first load
+  lists nothing. The row offers no action, also after the block, until a load
+  can tell, as a Cancel would only drop the app's copy of a message that may still
+  run; one behind it stays so until the first is settled. The first load
   after it that can tell (see below) shows a message neither has with "May not
   have been sent", Retry and Remove. It is never resent
   by itself and holds back later ones. Its Retry sends under a new prompt id, as
@@ -295,22 +297,25 @@ defaults and queued client sends coherent.
   later, live, in a load or on an older page, its row goes by itself; each load
   searches back to when it was sent. The wording is the same for this app's rows
   and the bridge's: known not handed to the harness is "Couldn’t send" (refused,
-  never accepted, or listed by the bridge as not sent), handed over or unknown is
-  "May not have been sent" (accepted and found nowhere, or listed by the bridge as
-  maybe sent). A chat that has its id
-  but not its words yet does not count, even when its picture is there: the
+  never left the device, or listed by the bridge as not sent), handed over or
+  unknown is "May not have been sent" (accepted and found nowhere, sent without
+  an answer because it timed out or the connection was lost while waiting, or
+  listed by the bridge as maybe sent). A server error (5xx) keeps "Couldn’t send",
+  and so does a message from before a restart that was never accepted. A launch's
+  follow-ups use the same wording. A chat that has its id but not its words yet does not count, even when its picture is there: the
   message stays stored, without Retry and holding back nothing, until they
   arrive. That holds from the moment its empty message arrives, live or in a load.
   A later message that had failed goes back behind an accepted one found nowhere,
-  and shows its failure again once it is first in line. A picture-only message goes once its picture shows. When the app no
-  longer has that picture nothing is left to keep, so any sign of its id is
-  enough.
+  and shows its failure again once it is first in line; a Stop meanwhile leaves
+  it in the list, unsent. A picture-only message goes once its picture shows. When
+  the app no longer has that picture nothing is left to keep, so any sign of its
+  id is enough.
   Known limit: a command that finished without a message in the chat, whose
   listing and settlement both missed this device, also shows "May not have been
   sent", as nothing in a load says that it finished.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
-  Retry and Remove; later local sends wait behind it. When the harness refused
+  or "May not have been sent" when no answer came, Retry and Remove; later local sends wait behind it. When the harness refused
   the send with a reason its plugin wrote for the user (a 409
   `SendPromptErrorResponse` with code `refused`, such as Codex's model provider
   mismatch, or a process left by a crashed bridge that

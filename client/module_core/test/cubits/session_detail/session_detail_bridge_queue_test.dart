@@ -4071,7 +4071,7 @@ void main() {
             followUps: [
               LaunchFollowUp.failed(
                 submission: first ?? followUp(promptId: "prm_a"),
-                failure: const PromptSendFailure.uncertain(),
+                failure: const PromptSendFailure.uncertain(noAnswer: false),
               ),
               ...queuedBehind,
             ],
@@ -4367,7 +4367,7 @@ void main() {
             followUps: [
               LaunchFollowUp.failed(
                 submission: withImage(promptId: "prm_a", text: "and then prm_a"),
-                failure: const PromptSendFailure.uncertain(),
+                failure: const PromptSendFailure.uncertain(noAnswer: false),
               ),
             ],
           );
@@ -4907,7 +4907,7 @@ void main() {
         repository.followUpFailed(
           launchId: "launch-1",
           promptId: "prm_a",
-          failure: const PromptSendFailure.uncertain(),
+          failure: const PromptSendFailure.uncertain(noAnswer: false),
         );
         await Future<void>.delayed(Duration.zero);
         expect(sentTexts, isEmpty);

@@ -3295,7 +3295,10 @@ class SessionDetailCubit(
   }
 
   /// Also before the first load, where the launch-seeded composer queues.
+  /// Refuses an accepted one that no load accounted for yet, as it may still
+  /// run; its row offers no Cancel.
   void cancelQueuedMessage(int index) {
+    if (_promptQueue.takenBackPromptIds.contains(_promptQueue.items.elementAtOrNull(index)?.promptId)) return;
     final removed = _promptQueue.cancel(index);
     if (removed != null) {
       _staleOptionsRecoveryAttemptedPromptIds.remove(removed.promptId);
@@ -3671,7 +3674,7 @@ class SessionDetailCubit(
       if (!sendingAtStop()) {
         sendSettledElsewhere = !_settleFailedSend(
           sendConnectionGeneration: sendConnectionGeneration,
-          failure: const PromptSendFailure.uncertain(),
+          failure: const PromptSendFailure.uncertain(noAnswer: false),
         );
         if (!sendSettledElsewhere) unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
       }

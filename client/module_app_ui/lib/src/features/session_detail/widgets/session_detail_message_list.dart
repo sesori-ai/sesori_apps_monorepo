@@ -1885,11 +1885,11 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 reservesLine: false,
               ),
               _TransientStage.failed => QueuedMessageBubblePresentation.failed(
-                // Accepted, so the harness may have it. Not merged with the
-                // bridge's own notSent rows, which it knows never got there.
+                // Not merged with the bridge's own notSent rows, which it
+                // knows never reached the harness.
                 mayHaveBeenSent: switch (widget.localSend) {
-                  LocalSendFailed(failure: NotFoundPromptSend(:final accepted)) => accepted,
-                  LocalSendIdle() || LocalSendSending() || LocalSendFailed() => false,
+                  LocalSendFailed(:final failure) => failure.mayHaveBeenSent,
+                  LocalSendIdle() || LocalSendSending() => false,
                 },
                 reason: switch (widget.localSend) {
                   LocalSendFailed(failure: RejectedPromptSend(:final reason)) => reason,

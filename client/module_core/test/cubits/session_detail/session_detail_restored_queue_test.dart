@@ -1067,6 +1067,26 @@ void main() {
       });
     }
 
+    test("a Stop while a refused message waits behind it keeps the refused one in the list, unsent", () async {
+      final app = await open(online: true);
+      await accept(app, text: "one");
+      app.answer = () async => ApiResponse.error(ApiError.notAuthenticated());
+      await app.send(text: "two");
+      await pumpEventQueue();
+      await app.blockHarness();
+      await app.unblockHarness();
+      expect(app.failure, isA<NotFoundPromptSend>());
+      expect(app.waitingTexts, ["two"]);
+
+      app.answer = () async => ApiResponse.success(null);
+      await app.cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
+      await pumpEventQueue();
+      expect(app.unsentTexts, contains("two"));
+      expect(app.cubit.composerDraft.text, isNot(contains("two")));
+      expect(persister.strings["queued_messages_v1"], contains("two"));
+      expect([for (final sent in app.sent) sent.text], ["one", "two"], reason: "nothing went out by itself");
+    });
+
     group("goes when another device sent it again,", () {
       /// Holds the lost message, with one waiting behind it.
       Future<(_App, String)> lost() async {
@@ -1136,6 +1156,54 @@ void main() {
         await pumpEventQueue();
         expect(app.unsentPromptIds, isEmpty);
         expectOnePlace(app);
+      });
+
+      test("Cancel is pressed before a load can tell, with another accepted one behind it", () async {
+        final app = await open(online: true);
+        final promptIds = [await accept(app, text: "one"), await accept(app, text: "two")];
+        await app.blockHarness();
+        app.bridgeQueue = null;
+        await app.unblockHarness();
+        expect(app.loaded.interaction.canInteract, isTrue);
+        expect(app.loaded.takenBackPromptIds, promptIds);
+        app.cubit
+          ..cancelQueuedMessage(1)
+          ..cancelQueuedMessage(0);
+        await pumpEventQueue();
+        expect(app.unsentPromptIds, promptIds);
+        expect(persister.strings["queued_messages_v1"], allOf(contains("one"), contains("two")));
+
+        app.bridgeQueue = const [];
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+        expect(app.loaded.takenBackPromptIds, {promptIds.last}, reason: "until the first is settled");
+
+        app.cubit.removeFailedSend();
+        await pumpEventQueue();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+        expect(app.unsentPromptIds, [promptIds.last]);
+        expect(app.loaded.takenBackPromptIds, isEmpty);
+      });
+
+      test("Cancel is pressed before a load that then finds it", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        await app.blockHarness();
+        app.bridgeQueue = null;
+        await app.unblockHarness();
+        app.cubit.cancelQueuedMessage(0);
+        await pumpEventQueue();
+        expect(app.unsentPromptIds, [promptId]);
+
+        app
+          ..bridgeQueue = const []
+          ..messages = [_delivered(promptId: promptId)];
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.unsentPromptIds, isEmpty);
+        expect(app.loaded.takenBackPromptIds, isEmpty);
+        expect(persister.strings, isEmpty);
       });
 
       test("an empty answer read before the block lands after the bridge listed it", () async {

@@ -5,6 +5,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/session_api.dart";
+import "../capabilities/relay/relay_client.dart";
 import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/prompt_send_failure.dart";
@@ -512,11 +513,15 @@ class SessionRepository({
       response: _sendPromptErrorResponse(error: error),
     ),
     NotAuthenticatedError() => const PromptSendFailure.rejected(reason: null),
+    DartHttpClientError(
+      innerError: TimeoutException() || RelayResponseLostException(),
+    ) =>
+      const PromptSendFailure.uncertain(noAnswer: true),
     NonSuccessCodeError() ||
     DartHttpClientError() ||
     GenericError() ||
     EmptyResponseError() ||
-    JsonParsingError() => const PromptSendFailure.uncertain(),
+    JsonParsingError() => const PromptSendFailure.uncertain(noAnswer: false),
   };
 
   static PromptSendFailure _rejectedSend({required SendPromptErrorResponse? response}) => switch (response?.code) {

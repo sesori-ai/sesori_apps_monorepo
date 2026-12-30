@@ -382,7 +382,7 @@ class SessionDetailLoadedView extends StatelessWidget {
       messages: state.messages,
       localSend: state.localSend,
       queuedMessages: state.queuedMessages,
-      lockedPromptIds: state.interaction.canInteract ? const {} : state.takenBackPromptIds,
+      lockedPromptIds: state.takenBackPromptIds,
       harnessName: state.interaction.harnessDisplayName,
       launchHandoff: state.launchHandoff,
       launchStartedAt: context.read<SessionDetailCubit>().launchStartedAt,

@@ -17,8 +17,9 @@ sealed class const PromptSendFailure() {
   const factory rejected({required String? reason}) = RejectedPromptSend;
 
   /// A server error, timeout or lost response. The prompt may already have
-  /// been accepted, so only a same-id Retry is safe.
-  const factory uncertain() = UncertainPromptSend;
+  /// been accepted, so only a same-id Retry is safe. With [noAnswer] it was
+  /// handed to the connection and nothing came back.
+  const factory uncertain({required bool noAnswer}) = UncertainPromptSend;
 
   /// The bridge refused the prompt because the harness no longer offers its
   /// [pick], so the prompt did not run and the user may remove it. The pick is
@@ -54,6 +55,17 @@ sealed class const PromptSendFailure() {
     NotFoundPromptSend() => true,
     UncertainPromptSend() => false,
   };
+
+  /// Whether the computer may have it although nothing shows it, which the row
+  /// words differently from a prompt that was refused or never went out.
+  bool get mayHaveBeenSent => switch (this) {
+    UncertainPromptSend(:final noAnswer) => noAnswer,
+    NotFoundPromptSend(:final accepted) => accepted,
+    RejectedPromptSend() ||
+    PickUnavailablePromptSend() ||
+    OptionsChangedPromptSend() ||
+    SessionOpenElsewherePromptSend() => false,
+  };
 }
 
 final class const RejectedPromptSend({required final String? reason}) extends PromptSendFailure {
@@ -64,12 +76,12 @@ final class const RejectedPromptSend({required final String? reason}) extends Pr
   int get hashCode => Object.hash(runtimeType, reason);
 }
 
-final class const UncertainPromptSend() extends PromptSendFailure {
+final class const UncertainPromptSend({required final bool noAnswer}) extends PromptSendFailure {
   @override
-  bool operator ==(Object other) => other is UncertainPromptSend;
+  bool operator ==(Object other) => other is UncertainPromptSend && other.noAnswer == noAnswer;
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => Object.hash(runtimeType, noAnswer);
 }
 
 final class const PickUnavailablePromptSend({required final PromptPick pick, required final String name})

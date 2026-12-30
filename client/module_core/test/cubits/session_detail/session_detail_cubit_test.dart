@@ -3869,7 +3869,11 @@ void main() {
               "Claude Code is still running in this folder from before Sesori restarted, and it couldn't be stopped.",
         ),
       ),
-      ("a lost response", ApiError.dartHttpClient(Exception("timed out")), const PromptSendFailure.uncertain()),
+      (
+        "a lost response",
+        ApiError.dartHttpClient(Exception("timed out")),
+        const PromptSendFailure.uncertain(noAnswer: false),
+      ),
     ]) {
       test("$label marks the failed send ${failure.runtimeType}", () async {
         when(

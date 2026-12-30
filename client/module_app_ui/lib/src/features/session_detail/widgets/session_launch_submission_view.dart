@@ -216,7 +216,7 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
     // with the options it was refused for, so a stale-options refusal offers
     // only Remove.
     FailedLaunchFollowUp(:final failure) => QueuedMessageBubblePresentation.failed(
-      mayHaveBeenSent: false,
+      mayHaveBeenSent: failure.mayHaveBeenSent,
       reason: switch (failure) {
         RejectedPromptSend(:final reason) => reason,
         OptionsChangedPromptSend() => loc.sessionDetailSendFailedOptionsChanged,

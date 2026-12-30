@@ -3447,6 +3447,36 @@ void main() {
     }
   });
 
+  testWidgets("a send without an answer says it may not have been sent, also a launch follow-up", (tester) async {
+    for (final noAnswer in [true, false]) {
+      for (final followUp in [true, false]) {
+        final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+        final submission = _textSubmission(promptId: "prm_silent", text: "first");
+        final failure = PromptSendFailure.uncertain(noAnswer: noAnswer);
+        await tester.pumpWidget(
+          _SessionDetailMessageListHarness(
+            key: harnessKey,
+            initialMessages: const [],
+            initialStreamingText: const {},
+            initialQueuedMessages: [if (!followUp) submission],
+            launchFollowUps: [if (followUp) LaunchFollowUp.failed(submission: submission, failure: failure)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (!followUp) {
+          harnessKey.harness.beginSending();
+          await tester.pump();
+          harnessKey.harness.failSendingWith(failure: failure);
+          await tester.pumpAndSettle();
+        }
+
+        expect(find.text("May not have been sent"), noAnswer ? findsOneWidget : findsNothing);
+        expect(find.text("Couldn’t send"), noAnswer ? findsNothing : findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
+  });
+
   testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
     tester,
   ) async {
@@ -4055,7 +4085,7 @@ void main() {
     state.setLaunchFollowUps([
       LaunchFollowUp.failed(
         submission: _textSubmission(promptId: "prm_refused", text: "refused"),
-        failure: const PromptSendFailure.uncertain(),
+        failure: const PromptSendFailure.uncertain(noAnswer: false),
       ),
     ]);
     await tester.pumpAndSettle();
@@ -4104,7 +4134,9 @@ void main() {
         key: harnessKey,
         initialMessages: [_message(messageId: "user-1", role: "user", text: "first message")],
         initialStreamingText: const {},
-        launchFollowUps: [LaunchFollowUp.failed(submission: submission, failure: const PromptSendFailure.uncertain())],
+        launchFollowUps: [
+          LaunchFollowUp.failed(submission: submission, failure: const PromptSendFailure.uncertain(noAnswer: false)),
+        ],
       ),
     );
     await tester.pumpAndSettle();
