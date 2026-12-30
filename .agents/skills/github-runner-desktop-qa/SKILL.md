@@ -236,10 +236,10 @@ raw tailnet state, credentials or an unreviewed recursive artifact directory.
    Keep its PR draft while required results or screenshots fail or remain
    uninspected; never use an interactive pass to override that gate.
 
-The native package-session gate is explicitly manual because producer artifacts
-expire. Automatic PR checks do not execute that finite-artifact gate. When its
-scenario changes, select a genuine increasing pair of retained signed producers
-and dispatch the existing owner, not `desktop-linux-session.yml` directly:
+Submit Release runs the native package-session test on its own packages. Automatic
+PR checks do not, because producer artifacts expire. When its scenario changes,
+select a genuine increasing pair of retained signed producers and dispatch the
+existing owner, not `desktop-linux-session.yml` directly:
 
 ```bash
 : "${QA_REF:?Set the intended tooling ref}"
@@ -251,7 +251,8 @@ gh workflow run desktop-qualification.yml --repo sesori-ai/sesori_apps_monorepo 
 ```
 
 Assess that run's exact tooling head, native reports and captures separately from
-ordinary green PR checks. Never use fixed producer defaults or a latest fallback.
+ordinary green PR checks. Never use fixed producer defaults. Without
+`previous_packaging_run` the workflow picks the newest older run that verifies.
 
 SSH proves access; an RFB handshake proves forwarding. A screenshot proves one
 visible frame; a manual Quit observation proves that specific interaction.

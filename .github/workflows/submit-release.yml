@@ -589,13 +589,25 @@ jobs:
       stable_release: true
     secrets: inherit
 
+  # Installs this run's stable packages over an older retained build on real desktops. Only Linux waits for it.
+  test-desktop-linux:
+    name: Test Linux desktop sessions (release)
+    needs: build-desktop-linux
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/desktop-linux-session.yml
+    with:
+      current_run: ${{ github.run_id }}
+
   # Independent of macOS and of the core finalizers: a Linux failure leaves the release and tag unchanged.
   publish-desktop-linux:
     name: Attach Linux desktop packages to the approved release
-    needs: [resolve, build-desktop-linux, release]
+    needs: [resolve, build-desktop-linux, test-desktop-linux, release]
     if: >-
       always() && inputs.track == 'production' &&
-      needs.build-desktop-linux.result == 'success' && needs.release.result == 'success'
+      needs.build-desktop-linux.result == 'success' && needs.test-desktop-linux.result == 'success' &&
+      needs.release.result == 'success'
     permissions:
       contents: write
       actions: read

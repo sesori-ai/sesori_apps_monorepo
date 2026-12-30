@@ -133,8 +133,8 @@ def prepare(*, root: Path, output: Path, source_sha: str, tooling_sha: str, chan
         "preparationSourceSha": tooling_sha, "signerFingerprint": TRUSTED_PRIMARY_FINGERPRINT,
         "artifacts": artifacts, "verificationFiles": verification,
         "proofBoundary": "This run verified signed native DEB/RPM/AppImage packages and container package "
-                         "fixtures. Native GUI/login/keyring/tray and N-to-N+1 upgrades were qualified "
-                         "separately on earlier builds, not for this build. Repositories publish separately.",
+                         "fixtures. Native GUI/login/keyring/tray and N-to-N+1 upgrades are a separate "
+                         "session test, which stable packages pass before publication. Repositories publish separately.",
     }
     (output / MANIFEST).write_text(json.dumps(metadata, indent=2) + "\n")
     return metadata

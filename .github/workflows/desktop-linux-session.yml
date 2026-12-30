@@ -1,26 +1,23 @@
 name: Native Linux desktop sessions
 
-# The existing qualification workflow owns manual dispatch and requires an explicit retained pair.
+# Submit Release tests its own stable packages here before publishing them, and desktop-linux-release.yml
+# tests a stable run it is pointed at. The existing qualification workflow owns manual dispatch.
 # Automatic tooling contracts never depend on finite-retention product artifacts.
 on:
   workflow_call:
     inputs:
       previous_run:
-        description: Successful signed Linux producer run before replacement (artifacts must still be retained)
-        required: true
+        description: Signed Linux producer run before replacement (blank = newest older retained run that verifies)
+        required: false
         type: string
       current_run:
-        description: Successful signed Linux producer run after replacement (artifacts must still be retained)
+        description: Signed Linux producer run after replacement, or the calling run (artifacts must still be retained)
         required: true
         type: string
 
 permissions:
   contents: read
   actions: read
-
-concurrency:
-  group: native-linux-desktop-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   desktop:
@@ -42,13 +39,13 @@ jobs:
       CI: 'true'
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
-      - name: Require explicit retained signed producer pair
+      - name: Require valid producer run IDs
         env:
           PREVIOUS_RUN: ${{ inputs.previous_run }}
           CURRENT_RUN: ${{ inputs.current_run }}
         run: |
-          [[ "$PREVIOUS_RUN" =~ ^[1-9][0-9]*$ && "$CURRENT_RUN" =~ ^[1-9][0-9]*$ ]] || {
-            echo 'Select two retained signed Linux producer runs; no default or latest substitution is allowed.'
+          [[ "$PREVIOUS_RUN" =~ ^([1-9][0-9]*)?$ && "$CURRENT_RUN" =~ ^[1-9][0-9]*$ ]] || {
+            echo 'Select a retained signed Linux producer run, and optionally an older one.'
             exit 1
           }
       - uses: actions/checkout@v7
@@ -76,6 +73,7 @@ jobs:
       # Release objects roll away by design. Bind QA to original signed producer
       # artifacts instead; do not change retention or recreate historical releases.
       - uses: actions/download-artifact@v8
+        if: inputs.previous_run != ''
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.previous_run }}
@@ -95,7 +93,7 @@ jobs:
           CURRENT_RUN: ${{ inputs.current_run }}
         run: |
           python .github/scripts/qualify_desktop_linux_session.py prepare \
-            --previous "$PREVIOUS_RUN" --current "$CURRENT_RUN" --tooling-sha "$GITHUB_SHA" \
+            ${PREVIOUS_RUN:+--previous "$PREVIOUS_RUN"} --current "$CURRENT_RUN" --tooling-sha "$GITHUB_SHA" \
             --inputs build/linux-session-producers --output build/linux-session-inputs
       - uses: actions/checkout@v7
         with:
@@ -107,17 +105,17 @@ jobs:
           ref: ${{ steps.inputs.outputs.current_source }}
           path: .qa-current
           persist-credentials: false
-      - name: Bootstrap the pinned native SDK
+      # The two sources can pin different Flutter versions. Each bootstraps its own.
+      - name: Bootstrap each source's pinned native SDK
         run: |
-          for source in .qa-previous .qa-current; do
-            diff <(grep '^flutter ' .tool-versions) <(grep '^flutter ' "$source/.tool-versions")
+          for candidate in previous current; do
+            python ".qa-$candidate/.github/scripts/qualify_desktop.py" bootstrap \
+              --arch '${{ matrix.architecture }}' --sdk-dir "$RUNNER_TEMP/linux-session-flutter-$candidate"
           done
-          python .github/scripts/qualify_desktop.py bootstrap \
-            --arch '${{ matrix.architecture }}' --sdk-dir "$RUNNER_TEMP/linux-session-flutter"
       - name: Resolve each corresponding product source
         run: |
           for candidate in previous current; do
-            (cd ".qa-$candidate/client" && flutter pub get --enforce-lockfile)
+            (cd ".qa-$candidate/client" && "$RUNNER_TEMP/linux-session-flutter-$candidate/bin/flutter" pub get --enforce-lockfile)
           done
       # Seed the sqlite3 build hook's download so a GitHub release 504 can't fail the build.
       # Only this step, which runs no product or dependency code, gets the token.
@@ -133,7 +131,7 @@ jobs:
           for candidate in previous current; do
             (
               cd ".qa-$candidate/client/desktop"
-              flutter build linux --release --no-pub \
+              "$RUNNER_TEMP/linux-session-flutter-$candidate/bin/flutter" build linux --release --no-pub \
                 --target "$GITHUB_WORKSPACE/client/desktop/test/native/packaged_platform_probe.dart"
             )
             mkdir -p "build/linux-session-probes/$candidate"

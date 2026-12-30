@@ -31,22 +31,19 @@ class LinuxSessionQualificationTest(unittest.TestCase):
                     output_file = root / "github-output"
 
                     for label, build in (("previous", old_build), ("current", new_build)):
-                        identity = (root / label
-                                    / "desktop-linux-evidence-x64/desktop-bundle/bundle/bridge/desktop-bundle.json")
-                        identity.parent.mkdir(parents=True)
-                        identity.write_text(json.dumps({
-                            "version": "9.8.7", "buildNumber": build,
-                            "sourceSha": "a" * 40 if label == "previous" or same_source else "b" * 40}))
+                        self.write_producer(root=root / label, build=build, channel="internal",
+                                            source=("a" if label == "previous" or same_source else "b") * 40)
 
                     def prepare_signed(**arguments):
                         return {"version": arguments["version"], "buildNumber": arguments["build_number"],
-                                "sourceSha": arguments["source_sha"]}
+                                "sourceSha": arguments["source_sha"], "packagingRun": arguments["run_id"],
+                                "channel": arguments["channel"].value}
 
                     with mock.patch.object(qualification, "prepare_signed", autospec=True,
                                            side_effect=prepare_signed) as prepare, \
                             mock.patch.object(qualification, "verify_release") as verify, \
                             mock.patch.object(qualification, "github", return_value='{"id": 1}') as github, \
-                            mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
+                            mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file), "GITHUB_RUN_ID": "33"}):
                         arguments = {"inputs": root, "output": root / "prepared", "previous": 11,
                                      "current": 22, "tooling_sha": "c" * 40}
                         if accepted:
@@ -58,10 +55,10 @@ class LinuxSessionQualificationTest(unittest.TestCase):
                             with self.assertRaises(ValueError):
                                 qualification.prepare(**arguments)
                             self.assertFalse(output_file.exists())
-                    self.assertEqual([call.kwargs["run_id"] for call in prepare.call_args_list], [11, 22])
-                    self.assertTrue(all(call.kwargs["current_run_id"] is None for call in prepare.call_args_list))
+                    self.assertEqual([call.kwargs["run_id"] for call in prepare.call_args_list], [22, 11])
+                    self.assertEqual([call.kwargs["current_run_id"] for call in prepare.call_args_list], [33, None])
                     self.assertEqual([call.kwargs["arguments"][-1].split("/")[-1]
-                                      for call in github.call_args_list], ["11", "22"])
+                                      for call in github.call_args_list], ["22", "11"])
                     self.assertEqual(verify.call_count, 2)
                     self.assertTrue(all(call.kwargs["fingerprint"] == qualification.TRUSTED_PRIMARY_FINGERPRINT
                                         for call in verify.call_args_list))
@@ -181,10 +178,10 @@ class LinuxSessionQualificationTest(unittest.TestCase):
         self.assertNotIn("  pull_request:", workflow)
         self.assertNotIn("  workflow_dispatch:", workflow)
         self.assertNotIn("default:", workflow)
-        self.assertEqual(workflow.count("required: true"), 2)
+        self.assertEqual(workflow.count("required: true"), 1)
         self.assertIn("run-id: ${{ inputs.previous_run }}\n", workflow)
         self.assertIn("run-id: ${{ inputs.current_run }}\n", workflow)
-        self.assertLess(workflow.index("Require explicit retained signed producer pair"),
+        self.assertLess(workflow.index("Require valid producer run IDs"),
                         workflow.index("uses: actions/download-artifact"))
         parent = (Path(__file__).parents[1] / "workflows/desktop-qualification.yml").read_text()
         job = parent.split("  linux-session:\n", 1)[1].split("\n  linux-interactive-debug:", 1)[0]
@@ -216,46 +213,82 @@ class LinuxSessionQualificationTest(unittest.TestCase):
         self.assertLess(arch.index("VALIDSIG $ARCH_ARM_SIGNER "), arch.index("docker import"))
         self.assertIn("--device /dev/fuse", arch)
 
-    def test_stable_admission_requires_a_passing_main_session_of_the_exact_source(self):
-        release, other = "a" * 40, "b" * 40
-        # Run 9: passed on main for another source. 8: failed for the release. 7: only one row retained.
-        # 6: passed on main for the release, the only admissible run. 5: passed on a branch.
-        runs = {9: ("success", other), 8: ("failure", release), 6: ("success", release)}
-        artifacts = {name: [{"expired": False, "workflow_run": {"id": run_id, "head_branch": "main"}}
-                            for run_id in (9, 8, 7, 6)]
-                     + [{"expired": False, "workflow_run": {"id": 5, "head_branch": "qa"}}]
-                     for name in qualification.SESSION_ARTIFACTS}
-        artifacts[qualification.SESSION_ARTIFACTS[1]] = [artifact for artifact in
-                                                         artifacts[qualification.SESSION_ARTIFACTS[1]]
-                                                         if artifact["workflow_run"]["id"] != 7]
+    def write_producer(self, *, root: Path, build: int, source: str, channel: str) -> None:
+        bundle = root / "desktop-linux-evidence-x64/desktop-bundle"
+        (bundle / "bundle/bridge").mkdir(parents=True)
+        (bundle / "bundle/bridge/desktop-bundle.json").write_text(json.dumps({
+            "version": "9.8.7", "buildNumber": build, "sourceSha": source}))
+        (bundle / "dart-defines.env").write_text(f"SESORI_DESKTOP_RELEASE_CHANNEL={channel}\n")
+
+    def test_blank_previous_run_picks_the_newest_older_build_that_verifies(self):
+        # Newest first, as GitHub lists them. 60: another workflow. 59: no Linux packages. 58: expired.
+        # 57: same build as the current run. 56: fails the checks. 55: the pick. 54: never reached.
+        builds = {57: 9, 56: 8, 55: 7, 54: 6}
+        names = qualification.PRODUCER_ARTIFACTS
 
         def github(*, arguments):
-            if arguments[0] == "run":
-                run_id = int(arguments[2])
-                for name in qualification.SESSION_ARTIFACTS:
-                    result = Path(arguments[arguments.index("--dir") + 1]) / name / "login/result.json"
-                    result.parent.mkdir(parents=True)
-                    result.write_text(json.dumps({"identity": {"sourceSha": runs[run_id][1]}}))
+            if arguments[:2] == ["run", "download"]:
+                if arguments[-1] == "desktop-linux-evidence-*":
+                    run_id = int(arguments[2])
+                    self.write_producer(root=Path(arguments[arguments.index("--dir") + 1]), build=builds[run_id],
+                                        source=f"{run_id}" * 20, channel="internal")
                 return ""
             endpoint = arguments[1]
-            if "/artifacts?name=" in endpoint:
-                return json.dumps({"artifacts": artifacts[endpoint.split("name=", 1)[1].split("&", 1)[0]]})
-            run_id = int(endpoint.rsplit("/", 1)[1])
-            return json.dumps({"conclusion": runs[run_id][0], "path": qualification.SESSION_WORKFLOW})
+            if "/runs?" in endpoint:
+                self.assertIn("status=success&branch=main&event=workflow_dispatch&created=%3C2026-12-30T08:00:00Z", endpoint)
+                return json.dumps({"workflow_runs": [
+                    {"id": run_id, "path": ".github/workflows/"
+                     + ("bridge-npm-publish.yml" if run_id == 60 else "release-all-platforms.yml")}
+                    for run_id in range(60, 53, -1)]})
+            if endpoint.endswith("/artifacts?per_page=100"):
+                run_id = int(endpoint.split("/")[-2])
+                self.assertNotEqual(run_id, 60)
+                return json.dumps({"artifacts": [{"name": name, "expired": run_id == 58} for name in names
+                                                 if run_id != 59]})
+            return json.dumps({"id": int(endpoint.rsplit("/", 1)[1]), "created_at": "2026-12-30T08:00:00Z"})
 
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(qualification, "github", side_effect=github) as calls:
-            self.assertEqual(qualification.admit(source_sha=release, downloads=Path(directory) / "a"), 6)
-            downloaded = [call.kwargs["arguments"][2] for call in calls.call_args_list
-                          if call.kwargs["arguments"][0] == "run"]
-            self.assertEqual(downloaded, ["9", "6"])
-            with self.assertRaisesRegex(ValueError, f"covers source {'c' * 40}.*\n.*mode=linux-packaging.*\n.*-f mode=linux-session"):
-                qualification.admit(source_sha="c" * 40, downloads=Path(directory) / "c")
-        workflow = (Path(__file__).parents[1] / "workflows/desktop-linux-release.yml").read_text()
-        gate = workflow.split("Require a passing native Linux session of this exact source", 1)[1]
-        self.assertIn("if: inputs.channel == 'stable'", gate.split("run:", 1)[0])
-        self.assertLess(workflow.index("qualify_desktop_linux_session.py admit"),
-                        workflow.index("publish_desktop_linux.py"))
+        prepared = []
+
+        def prepare_signed(**arguments):
+            prepared.append((arguments["run_id"], arguments["channel"].value, arguments["current_run_id"]))
+            arguments["output"].mkdir(parents=True)  # As the real one: a rejected candidate must not leave it behind.
+            if arguments["run_id"] == 56:
+                raise ValueError("Wrong signer")
+            return {"version": arguments["version"], "buildNumber": arguments["build_number"],
+                    "sourceSha": arguments["source_sha"], "packagingRun": arguments["run_id"],
+                    "channel": arguments["channel"].value}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_producer(root=root / "current", build=9, source="b" * 40, channel="stable")
+            with mock.patch.object(qualification, "prepare_signed", side_effect=prepare_signed), \
+                    mock.patch.object(qualification, "verify_release"), \
+                    mock.patch.object(qualification, "github", side_effect=github), \
+                    mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(root / "github-output"), "GITHUB_RUN_ID": "70"}):
+                arguments = {"inputs": root, "previous": None, "current": 70, "tooling_sha": "c" * 40}
+                qualification.prepare(output=root / "prepared", **arguments)
+                self.assertEqual(prepared, [(70, "stable", 70), (56, "internal", None), (55, "internal", None)])
+                self.assertIn("previous_source=" + "55" * 20, (root / "github-output").read_text())
+                builds.update({55: 10, 54: 11})
+                with self.assertRaisesRegex(ValueError, "older than run 70 passes the checks"):
+                    qualification.prepare(output=root / "none", **arguments)
+
+    def test_stable_packages_are_published_only_after_their_own_session_test(self):
+        workflows = Path(__file__).parents[1] / "workflows"
+        submit = (workflows / "submit-release.yml").read_text()
+        job = submit.split("  test-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("needs: build-desktop-linux\n", job)
+        self.assertIn("uses: ./.github/workflows/desktop-linux-session.yml", job)
+        self.assertIn("current_run: ${{ github.run_id }}", job)
+        for forbidden in ("previous_run", "secrets", "write", "always()"):
+            self.assertNotIn(forbidden, job)
+        publish = submit.split("  publish-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("needs.test-desktop-linux.result == 'success'", publish)
+        release = (workflows / "desktop-linux-release.yml").read_text()
+        session = release.split("  session:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("if: inputs.channel == 'stable' && inputs.packaging_run != github.run_id", session)
+        self.assertIn("current_run: ${{ inputs.packaging_run }}", session)
+        self.assertIn("    needs: session\n", release.split("  publish:\n", 1)[1])
 
     def test_appimage_menu_items_cover_nested_rows_and_skip_separators(self):
         layout = (0, {}, [(7, {"label": "Open Sesori"}, []), (8, {}, []),
