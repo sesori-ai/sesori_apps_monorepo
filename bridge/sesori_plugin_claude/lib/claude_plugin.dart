@@ -22,6 +22,7 @@ export "src/api/claude_transcript_api.dart";
 export "src/api/models/claude_backend_catalog_dto.dart";
 export "src/api/models/claude_content_block_dto.dart";
 export "src/api/models/claude_mcp_status_dto.dart";
+export "src/api/models/claude_rate_limit_info_dto.dart";
 export "src/api/models/claude_sesori_mcp_config_file.dart";
 export "src/api/models/claude_side_question_response_dto.dart";
 export "src/api/models/claude_stream_message.dart";

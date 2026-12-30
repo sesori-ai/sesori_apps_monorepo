@@ -13,18 +13,18 @@ enum ClaudeRateLimitType() {
   sevenDayOverageIncluded,
   overage,
 
-  /// A kind this build does not know.
+  /// No kind, or one this build does not know.
   unknown;
 
-  /// Whether only one model family is used up, not the whole login.
-  bool get isOneModel => switch (this) {
-    sevenDayOpus || sevenDaySonnet => true,
-    fiveHour || sevenDay || sevenDayOverageIncluded || overage || unknown => false,
+  /// The model family this is the own limit of; null for the whole login's and
+  /// for [unknown].
+  String? get limitedModel => switch (this) {
+    sevenDayOpus => "Opus",
+    sevenDaySonnet => "Sonnet",
+    fiveHour || sevenDay || sevenDayOverageIncluded || overage || unknown => null,
   };
 
-  /// Null when the frame names no limit.
-  static ClaudeRateLimitType? parse({required Object? raw}) => switch (raw) {
-    null => null,
+  static ClaudeRateLimitType parse({required Object? raw}) => switch (raw) {
     "five_hour" => fiveHour,
     "seven_day" => sevenDay,
     "seven_day_opus" => sevenDayOpus,

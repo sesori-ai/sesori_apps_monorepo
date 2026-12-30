@@ -11,6 +11,7 @@ void main() {
     required Map<String, Object?>? rateLimitInfo,
     required String text,
     required Map<String, Object?> fields,
+    Duration arrivesAfter = Duration.zero,
   }) => mapper.map(
     message: ClaudeStreamMessage.parse({
       "type": "assistant",
@@ -33,11 +34,11 @@ void main() {
             "uuid": "u",
             "rate_limit_info": rateLimitInfo,
           }) as ClaudeRateLimitEventMessage,
-    observedAt: observedAt.add(const Duration(days: 1)),
+    observedAt: observedAt.add(arrivesAfter),
   );
 
   PluginQuotaInterruption? map({required String text, required Map<String, Object?> fields}) =>
-      mapAfter(rateLimitInfo: null, text: text, fields: fields);
+      mapAfter(rateLimitInfo: null, text: text, fields: fields, arrivesAfter: const Duration(days: 1));
 
   test("observed Sofia quota keeps the visible error ID and original UTC time", () {
     final interruption =
@@ -347,16 +348,6 @@ void main() {
       expect(lines, isEmpty);
     });
 
-    test("one that names no limit leaves the kind to the error", () {
-      expectLimit(
-        rateLimitInfo: info(status: "rejected", type: null, resetsAt: frameReset),
-        text: "You've hit your Opus limit",
-        resetAt: frameReset,
-        limitedModel: "Opus",
-      );
-      expect(lines, isEmpty);
-    });
-
     test("one whose reset is past, or that isn't rejected, changes nothing", () {
       for (final (status, resetsAt) in [
         ("rejected", observedAt.subtract(const Duration(minutes: 1))),
@@ -370,14 +361,48 @@ void main() {
       }
     });
 
-    test("an unknown kind counts as the whole login's and is logged once by its name", () {
-      expectLimit(
-        rateLimitInfo: info(status: "rejected", type: "seven_day_nextname", resetsAt: frameReset),
-        text: sentence,
-        resetAt: frameReset,
-        limitedModel: null,
+    test("an unknown or missing kind is not used, and logged once per refused turn", () {
+      for (final type in ["seven_day_newfamily", null]) {
+        final rateLimitInfo = info(status: "rejected", type: type, resetsAt: frameReset);
+        lines.clear();
+        expect(mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {}), isNull);
+        expect(lines.single, contains("'$type'"));
+        expectLimit(rateLimitInfo: rateLimitInfo, text: sentence, resetAt: sentenceReset, limitedModel: null);
+        expectLimit(
+          rateLimitInfo: rateLimitInfo,
+          text: "You've hit your Opus limit · resets 6:30pm (Europe/Sofia)",
+          resetAt: sentenceReset,
+          limitedModel: "Opus",
+        );
+        expect(lines, hasLength(3));
+      }
+    });
+
+    test("one whose reset passed before the error arrived is not used", () {
+      final rateLimitInfo = info(
+        status: "rejected",
+        type: "five_hour",
+        resetsAt: observedAt.add(const Duration(seconds: 1)),
       );
-      expect(lines.single, contains("'seven_day_nextname'"));
+      PluginQuotaInterruption? arriving({required Duration after}) =>
+          mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {}, arrivesAfter: after);
+      expect(arriving(after: Duration.zero), isNotNull);
+      expect(arriving(after: const Duration(seconds: 2)), isNull);
+    });
+
+    test("one with no usable reset still tells the limit, with the error's reset if it has one", () {
+      for (final resetsAt in <Object?>[null, "soon", double.infinity, -1, 99999999999999, 1798604400000]) {
+        final rateLimitInfo = {"status": "rejected", "rateLimitType": "seven_day_opus", "resetsAt": resetsAt};
+        final bare = mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {});
+        expect(bare?.reset, isA<PluginQuotaResetUnknown>(), reason: "$resetsAt");
+        expect(bare?.limitedModel, "Opus", reason: "$resetsAt");
+        expectLimit(
+          rateLimitInfo: rateLimitInfo,
+          text: "You've hit your Opus limit · resets 6:30pm (Europe/Sofia)",
+          resetAt: sentenceReset,
+          limitedModel: "Opus",
+        );
+      }
     });
 
     test("the error wins when the two disagree on whose limit it is", () {

@@ -233,6 +233,30 @@ void main() {
       expect(request["model"], "small");
     });
 
+    test("an odd reset time in a rate-limit frame loses no line and throws nothing", () async {
+      // Escaping here, an error would end the bridge.
+      final connected = await connectTestClient(handshake: sampleHandshake);
+      addTearDown(connected.client.dispose);
+      final messages = <ClaudeStreamMessage>[];
+      final subscription = connected.client.messages.listen(messages.add);
+      addTearDown(subscription.cancel);
+
+      const oddValues = ["99999999999999", "1e400", "-1e400", "1798604400000", '"soon"', "[]"];
+      for (final odd in oddValues) {
+        connected.fake.emitRaw(
+          utf8.encode(
+            '{"type":"rate_limit_event","rate_limit_info":'
+            '{"status":"rejected","rateLimitType":"seven_day","utilization":$odd,"resetsAt":$odd}}\n'
+            '{"type":"result"}\n',
+          ),
+        );
+        await pump();
+      }
+
+      expect(messages.whereType<ClaudeRateLimitEventMessage>(), hasLength(oddValues.length));
+      expect(messages.whereType<ClaudeResultMessage>(), hasLength(oddValues.length));
+    });
+
     test("ignores a response for an unknown request id", () async {
       final connected = await connectTestClient();
       addTearDown(connected.client.dispose);

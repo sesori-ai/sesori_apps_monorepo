@@ -176,7 +176,8 @@ void main() {
     });
 
     group("a turn refused with no readable limit", () {
-      final resetsAt = DateTime.utc(2026, 12, 30, 4, 20);
+      final soon = DateTime.now().toUtc().add(const Duration(hours: 2));
+      final resetsAt = DateTime.utc(soon.year, soon.month, soon.day, soon.hour, soon.minute);
 
       void rejectLimit(FakeClaudeProcess process, {required String type}) => process.emit({
         "type": "rate_limit_event",
@@ -194,7 +195,6 @@ void main() {
         process.emit({
           "type": "assistant",
           "session_id": testSessionId,
-          "timestamp": "2026-12-30T02:02:00Z",
           "error": "rate_limit",
           "message": {
             "id": id,

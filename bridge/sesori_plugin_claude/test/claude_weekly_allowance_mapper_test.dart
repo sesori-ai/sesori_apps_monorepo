@@ -47,11 +47,13 @@ void main() {
   group("fromRateLimitEvent", () {
     ClaudeRateLimitEventMessage event({required ClaudeRateLimitType type, required double? utilization}) =>
         ClaudeRateLimitEventMessage(
-          status: ClaudeRateLimitStatus.allowed,
-          rateLimitType: type,
-          rawRateLimitType: null,
-          utilization: utilization,
-          resetsAt: DateTime.utc(2026, 12, 18, 9),
+          info: ClaudeRateLimitInfoDto(
+            status: ClaudeRateLimitStatus.allowed,
+            rateLimitType: type,
+            rawRateLimitType: null,
+            utilization: utilization,
+            resetsAt: DateTime.utc(2026, 12, 18, 9).millisecondsSinceEpoch ~/ 1000,
+          ),
           sessionId: "s",
           uuid: "u",
         );

@@ -714,7 +714,7 @@ final class ClaudeSessionService({
       );
       // The process sends no new reading for a model change, so the old model's own limit would count for the new one.
       final isModelChange = model != null && model != modelBefore;
-      if (isModelChange && (state.lastRateLimit?.rateLimitType?.isOneModel ?? false)) state.lastRateLimit = null;
+      if (isModelChange && state.lastRateLimit?.info.rateLimitType.limitedModel != null) state.lastRateLimit = null;
       // Turn off can land while that relaunches the process in accept-edits,
       // after the mode above was read: leave it now that the grant is gone.
       await _processes.switchPermissionMode(

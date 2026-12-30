@@ -29,11 +29,12 @@ final class const ClaudeWeeklyAllowanceMapper() {
     required ClaudeRateLimitEventMessage message,
     required DateTime receivedAt,
   }) {
-    final utilization = message.utilization;
-    if (message.rateLimitType != ClaudeRateLimitType.sevenDay || utilization == null) return null;
+    final info = message.info;
+    final utilization = info.utilization;
+    if (info.rateLimitType != ClaudeRateLimitType.sevenDay || utilization == null) return null;
     return PluginWeeklyAllowance(
       usedPercent: _percent(utilization * 100),
-      resetsAt: message.resetsAt,
+      resetsAt: resetTimeFromUnixSeconds(seconds: info.resetsAt, now: receivedAt),
       readStartedAt: receivedAt,
     );
   }
