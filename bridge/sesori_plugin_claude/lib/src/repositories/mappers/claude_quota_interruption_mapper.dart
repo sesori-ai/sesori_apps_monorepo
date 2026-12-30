@@ -6,10 +6,13 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:timezone/timezone.dart" as tz;
 
 import "../../api/models/claude_stream_message.dart";
+import "../../models/claude_rate_limit_status.dart";
+import "../../models/claude_rate_limit_type.dart";
 import "../claude_backend_catalog_repository.dart";
 import "claude_content_mapper.dart";
 
-/// Recognizes the tagged quota error observed in Claude Code transcripts.
+/// Recognizes the tagged quota error observed in Claude Code transcripts, and
+/// reads its limit from the last rate-limit frame before its own sentence.
 /// Process-wide rate-limit warnings are not evidence of a failed root turn.
 final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper contentMapper}) {
   this {
@@ -28,7 +31,11 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
   );
   static const _months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  PluginQuotaInterruption? map({required ClaudeAssistantMessage message, required DateTime observedAt}) {
+  PluginQuotaInterruption? map({
+    required ClaudeAssistantMessage message,
+    required ClaudeRateLimitEventMessage? lastRateLimit,
+    required DateTime observedAt,
+  }) {
     final id = message.messageId;
     if (message.parentToolUseId != null ||
         message.error != ClaudeAssistantError.rateLimit ||
@@ -41,14 +48,54 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
         if (block case ClaudeMappedTextContentBlock(:final text)) text,
     ].join("\n").trim();
     final limit = _limit.firstMatch(text);
-    if (limit == null) return null;
     final observed = (message.timestamp ?? observedAt).toUtc();
+    // Sent only when the reading changes, so it may be about an earlier outage.
+    final frameReset = switch (lastRateLimit) {
+      ClaudeRateLimitEventMessage(status: ClaudeRateLimitStatus.rejected, :final resetsAt?)
+          when resetsAt.isAfter(observed) =>
+        resetsAt,
+      _ => null,
+    };
+    if (limit == null && frameReset == null) return null;
+    final limitName = limit?[1];
+    var limitedModel = _limitedModel(limitName: limitName);
+    var reset = _parseReset(text: text, observedAt: observed);
+    if (lastRateLimit != null && frameReset != null) {
+      final type = lastRateLimit.rateLimitType;
+      final rawType = lastRateLimit.rawRateLimitType;
+      final frameModel = type == null ? limitedModel : _frameModel(type: type, rawType: rawType);
+      // A bare "You've hit your limit" doesn't say whose limit it is.
+      if (limitName != null && frameModel?.toLowerCase() != limitedModel?.toLowerCase()) {
+        Log.w("[claude] the last rate-limit frame is about '$rawType', the error about '$limitName'; the error counts");
+      } else {
+        reset = PluginQuotaResetKnown(resetAt: frameReset);
+        limitedModel = frameModel;
+      }
+    }
     return PluginQuotaInterruption(
       errorMessageId: id,
       observedAt: observed,
-      reset: _parseReset(text: text, observedAt: observed),
-      limitedModel: _limitedModel(limitName: limit[1]),
+      reset: reset,
+      limitedModel: limitedModel,
     );
+  }
+
+  /// The model family [type] is the limit of, null for the whole login's.
+  String? _frameModel({required ClaudeRateLimitType type, required String? rawType}) {
+    switch (type) {
+      case ClaudeRateLimitType.sevenDayOpus:
+        return "Opus";
+      case ClaudeRateLimitType.sevenDaySonnet:
+        return "Sonnet";
+      case ClaudeRateLimitType.fiveHour ||
+          ClaudeRateLimitType.sevenDay ||
+          ClaudeRateLimitType.sevenDayOverageIncluded ||
+          ClaudeRateLimitType.overage:
+        return null;
+      case ClaudeRateLimitType.unknown:
+        Log.w("[claude] the usage limit '$rawType' is not one this bridge knows; counted as the whole login's");
+        return null;
+    }
   }
 
   /// [limitName] when it is a model's own limit; every other one counts as the

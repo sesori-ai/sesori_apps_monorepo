@@ -47,7 +47,9 @@ void main() {
   group("fromRateLimitEvent", () {
     ClaudeRateLimitEventMessage event({required ClaudeRateLimitType type, required double? utilization}) =>
         ClaudeRateLimitEventMessage(
+          status: ClaudeRateLimitStatus.allowed,
           rateLimitType: type,
+          rawRateLimitType: null,
           utilization: utilization,
           resetsAt: DateTime.utc(2026, 12, 18, 9),
           sessionId: "s",
@@ -67,7 +69,7 @@ void main() {
     test("ignores other windows and events without utilization", () {
       expect(
         mapper.fromRateLimitEvent(
-          message: event(type: ClaudeRateLimitType.other, utilization: 0.8),
+          message: event(type: ClaudeRateLimitType.fiveHour, utilization: 0.8),
           receivedAt: DateTime.utc(2026, 12, 14, 12),
         ),
         isNull,

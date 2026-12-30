@@ -177,7 +177,9 @@ void main() {
 
     service.observeRateLimit(
       message: ClaudeRateLimitEventMessage(
+        status: ClaudeRateLimitStatus.allowed,
         rateLimitType: ClaudeRateLimitType.sevenDay,
+        rawRateLimitType: null,
         utilization: 0.42,
         resetsAt: DateTime.utc(2026, 12, 18, 9),
         sessionId: sessionId,

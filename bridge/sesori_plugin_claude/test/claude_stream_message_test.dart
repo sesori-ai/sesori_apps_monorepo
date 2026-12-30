@@ -1,4 +1,5 @@
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -194,12 +195,13 @@ void main() {
 
       expect(message, isA<ClaudeRateLimitEventMessage>());
       final event = message as ClaudeRateLimitEventMessage;
+      expect(event.status, ClaudeRateLimitStatus.allowedWarning);
       expect(event.rateLimitType, ClaudeRateLimitType.sevenDay);
       expect(event.utilization, 0.62);
       expect(event.resetsAt, DateTime.fromMillisecondsSinceEpoch(1765900800 * 1000, isUtc: true));
     });
 
-    test("parses a rate_limit_event without type or utilization as other", () {
+    test("parses a rate_limit_event without utilization or reset", () {
       final message = ClaudeStreamMessage.parse({
         "type": "rate_limit_event",
         "rate_limit_info": <String, Object?>{"status": "allowed", "rateLimitType": "five_hour"},
@@ -207,9 +209,24 @@ void main() {
 
       expect(message, isA<ClaudeRateLimitEventMessage>());
       final event = message as ClaudeRateLimitEventMessage;
-      expect(event.rateLimitType, ClaudeRateLimitType.other);
+      expect(event.rateLimitType, ClaudeRateLimitType.fiveHour);
       expect(event.utilization, isNull);
       expect(event.resetsAt, isNull);
+    });
+
+    test("an unknown rate-limit status is logged and never counts as rejected", () {
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      final lines = <String>[];
+      Log.sink = lines.add;
+
+      final message = ClaudeStreamMessage.parse({
+        "type": "rate_limit_event",
+        "rate_limit_info": <String, Object?>{"status": "paused", "rateLimitType": "five_hour"},
+      });
+
+      expect((message as ClaudeRateLimitEventMessage).status, ClaudeRateLimitStatus.unknown);
+      expect(lines.single, contains("'paused'"));
     });
 
     test("absorbs unknown types and unknown system subtypes", () {

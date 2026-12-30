@@ -21,6 +21,11 @@ lists the rows that stayed unexecuted.
   failed, non-aborted result. Forwarded child errors and progress do not arm or
   replace root observations. Process-wide rate-limit frames alone do not report.
   Trailing stream frames preserve a complete error; a new root message clears it.
+- The process's last `rate_limit_event`, when its status is `rejected` and its reset is still ahead, gives a tagged
+  root error its reset and its kind of limit, also when the error's text names no limit. Opus's and Sonnet's weekly
+  limits are that model's; every other kind is the whole login's, and an unknown one is logged. When the error names
+  another scope than the frame, the error counts and a line is logged. Without such a frame the error's text is all
+  there is. A frame of an exited process is never used.
 - Claude's recognized clock-time/IANA-zone format is accepted only when it
   denotes one future instant. A date-less time (`6pm`) must fall on the original
   local date; a dated time (`Nov 19 at 6pm`, `Jan 2, 2027 at 6pm`) uses that date,

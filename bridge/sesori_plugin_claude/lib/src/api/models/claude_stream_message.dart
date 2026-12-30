@@ -1,5 +1,6 @@
 import "../../models/claude_compact_metadata.dart";
 import "../../models/claude_message_origin_kind.dart";
+import "../../models/claude_rate_limit_status.dart";
 import "../../models/claude_rate_limit_type.dart";
 import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
@@ -103,7 +104,9 @@ sealed class const ClaudeStreamMessage({
         final info = _mapOrEmpty(json["rate_limit_info"]);
         final resetsAt = _intOrNull(info["resetsAt"]);
         return ClaudeRateLimitEventMessage(
+          status: ClaudeRateLimitStatus.parse(info["status"]),
           rateLimitType: ClaudeRateLimitType.parse(info["rateLimitType"]),
+          rawRateLimitType: _stringOrNull(info["rateLimitType"]),
           utilization: _doubleOrNull(info["utilization"]),
           resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
           sessionId: sessionId,
@@ -638,7 +641,13 @@ final class const ClaudeControlResponseMessage({
 /// last request counted against most, sent when that reading changes. Only
 /// claude.ai subscription logins get it.
 final class const ClaudeRateLimitEventMessage({
-  required final ClaudeRateLimitType rateLimitType,
+  required final ClaudeRateLimitStatus status,
+
+  /// Null when the frame names no limit.
+  required final ClaudeRateLimitType? rateLimitType,
+
+  /// The limit's name as sent, to log an unknown one.
+  required final String? rawRateLimitType,
 
   /// The share of that limit used. The SDK types leave the unit undocumented;
   /// it mirrors the API's unified rate-limit headers, a fraction from 0 to 1.

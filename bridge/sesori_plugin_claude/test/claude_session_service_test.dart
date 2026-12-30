@@ -175,6 +175,61 @@ void main() {
       );
     });
 
+    test("a refused turn is reported once, with the limit of the rate-limit frame before it", () async {
+      final resetsAt = DateTime.utc(2026, 12, 30, 4, 20);
+      Map<String, Object?> refusal({required String id}) => {
+        "type": "assistant",
+        "session_id": testSessionId,
+        "timestamp": "2026-12-30T02:02:00Z",
+        "error": "rate_limit",
+        "message": {
+          "id": id,
+          "content": [
+            {"type": "text", "text": "Usage is used up"},
+          ],
+        },
+      };
+      unawaited(harness.enqueue("prompt", model: "haiku"));
+      final process = await harness.firstProcess;
+      await _waitForUserFrames(process, 1);
+      process.emit(_replayOf(_userFrames(process).single, uuid: "user-replay"));
+      process.emit({
+        "type": "rate_limit_event",
+        "session_id": testSessionId,
+        "rate_limit_info": {
+          "status": "rejected",
+          "resetsAt": resetsAt.millisecondsSinceEpoch ~/ 1000,
+          "rateLimitType": "seven_day_opus",
+        },
+      });
+      process.emit(refusal(id: "quota-error"));
+      process.emit({..._result(), "is_error": true});
+      process.emit({..._result(), "is_error": true});
+      await harness.waitForIdle();
+      await pump();
+
+      final report = harness.events.whereType<BridgeSseSessionQuotaBlocked>().single;
+      expect(report.interruption.errorMessageId, "quota-error");
+      expect(report.interruption.limitedModel, "Opus");
+      expect((report.interruption.reset as PluginQuotaResetKnown).resetAt, resetsAt);
+
+      // The next process may run on another account.
+      process.exit(0);
+      await pump();
+      unawaited(harness.enqueue("again", model: "haiku"));
+      while (harness.processes.length < 2) {
+        await pump();
+      }
+      final next = harness.processes.last;
+      await _waitForUserFrames(next, 1);
+      next.emit(_replayOf(_userFrames(next).single, uuid: "again-replay"));
+      next.emit(refusal(id: "other-error"));
+      next.emit({..._result(), "is_error": true});
+      await harness.waitForIdle();
+      await pump();
+      expect(harness.events.whereType<BridgeSseSessionQuotaBlocked>(), hasLength(1));
+    });
+
     test("an exit under a steered turn reports one failure for the turn", () async {
       final failures = <({String sessionId, Object cause})>[];
       final subscription = harness.service.turnFailures.listen(failures.add);
