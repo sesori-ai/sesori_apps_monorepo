@@ -601,6 +601,14 @@ class _IosTappableState()
     }
   }
 
+  // A control removed under the finger gets its recognizer's cancel while it is
+  // unmounted, when its context can't be read any more.
+  @override
+  void deactivate() {
+    _state.remove(WidgetState.pressed);
+    super.deactivate();
+  }
+
   // Reduce Motion can turn on mid-press, so restore the resting scale directly
   // instead of skipping the release.
   void _settle(void Function() animate) {
