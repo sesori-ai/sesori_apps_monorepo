@@ -127,7 +127,7 @@ void main() {
       ),
       holds: SesoriMessageHoldTracker(),
     );
-    group = MessageToolGroup(messages: service, outages: const NoAgentOutages());
+    group = MessageToolGroup(messages: service, outages: NoAgentOutages());
 
     for (final (name, sessionId, agentName, agentSessionId) in [
       ("A", "orchestrator-a", "SEO", "seo"),

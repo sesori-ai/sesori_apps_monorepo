@@ -221,6 +221,57 @@ void main() {
     }
   });
 
+  test("a reset is the same instant whether it is announced before or after midnight", () {
+    for (final (text, before, after, resetAt) in [
+      (
+        "You've hit your weekly limit · resets Dec 26 at 2am (Europe/Sofia)",
+        "2026-12-25T21:50:00Z",
+        "2026-12-25T22:10:00Z",
+        DateTime.utc(2026, 12, 26),
+      ),
+      (
+        "You've hit your weekly limit · resets Nov 19 at 6pm (America/Los_Angeles)",
+        "2026-11-19T07:50:00Z",
+        "2026-11-19T08:10:00Z",
+        DateTime.utc(2026, 11, 20, 2),
+      ),
+      (
+        "You've hit your weekly limit · resets 4am (Europe/Sofia)",
+        "2026-12-10T21:50:00Z",
+        "2026-12-10T22:10:00Z",
+        DateTime.utc(2026, 12, 11, 2),
+      ),
+      (
+        "You've hit your weekly limit · resets 6pm (America/Los_Angeles)",
+        "2026-11-06T07:50:00Z",
+        "2026-11-06T08:10:00Z",
+        DateTime.utc(2026, 11, 7, 2),
+      ),
+      (
+        "You've hit your session limit · resets 6:30pm (Europe/Sofia)",
+        "2026-09-22T20:50:00Z",
+        "2026-09-22T21:10:00Z",
+        DateTime.utc(2026, 9, 23, 15, 30),
+      ),
+      (
+        "You've hit your session limit · resets 3:30am (Europe/Sofia)",
+        "2026-09-22T20:50:00Z",
+        "2026-09-22T21:10:00Z",
+        DateTime.utc(2026, 9, 23, 0, 30),
+      ),
+    ]) {
+      for (final timestamp in [before, after]) {
+        final interruption =
+            map(text: text, fields: {"timestamp": timestamp}) ?? fail("quota was not recognized: $text");
+        expect(
+          interruption.reset,
+          isA<PluginQuotaResetKnown>().having((reset) => reset.resetAt, "resetAt", resetAt),
+          reason: "$text at $timestamp",
+        );
+      }
+    }
+  });
+
   test("ordinary text, subagents, billing errors and generic 429s are not quota observations", () {
     const text = "You've hit your session limit · resets 6:30pm (Europe/Sofia)";
     for (final fields in [

@@ -263,9 +263,9 @@ void main() {
           agents: _UnusedSesoriAgentService(),
           outsideSessions: _UnusedOutsideSessionService(),
           worktrees: _UnusedAgentWorktreeService(),
-          outages: const NoAgentOutages(),
+          outages: NoAgentOutages(),
         ),
-        MessageToolGroup(messages: _UnusedSesoriMessageService(), outages: const NoAgentOutages()),
+        MessageToolGroup(messages: _UnusedSesoriMessageService(), outages: NoAgentOutages()),
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(
           canPersistSecrets: false,

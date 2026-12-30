@@ -1545,6 +1545,17 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);
+    final agentOutageService = AgentOutageService(
+      agents: _sesoriAgents,
+      outages: AgentOutageRepository(dao: sesoriToolRecordDao, clock: clock),
+      sessions: sessionRepository,
+      views: sessionViews,
+      accounts: harnessAccountService,
+      plugins: _pluginLifecycleService,
+      notices: keptNoticeService,
+      push: pushDispatcher,
+      texts: const AgentOutageTextBuilder(),
+    );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: learningService,
@@ -1557,6 +1568,7 @@ class Orchestrator({
       projects: projectMutationService,
       notices: sessionNoticeService,
       keptNotices: keptNoticeService,
+      outages: agentOutageService,
       messages: sesoriMessageService,
       work: workListService,
       addedTools: addedToolService,
@@ -1587,17 +1599,6 @@ class Orchestrator({
       handoffRecords: HarnessHandoffRepository(dao: sesoriToolRecordDao, clock: clock),
       messageHolds: sesoriMessageHolds,
       clock: clock,
-    );
-    final agentOutageService = AgentOutageService(
-      agents: _sesoriAgents,
-      outages: AgentOutageRepository(dao: sesoriToolRecordDao, clock: clock),
-      sessions: sessionRepository,
-      views: sessionViews,
-      accounts: harnessAccountService,
-      plugins: _pluginLifecycleService,
-      notices: keptNoticeService,
-      push: pushDispatcher,
-      texts: const AgentOutageTextBuilder(),
     );
     final toolGroups = <SesoriToolGroup>[
       ScheduledTaskToolGroup(agent: scheduledTaskAgentService, formatter: const ScheduledTaskToolResultFormatter()),

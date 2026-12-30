@@ -31,10 +31,9 @@ class const AgentOutageTextBuilder() {
     null => "out of usage, reset time unknown",
   };
 
-  /// [agents] share [account] and its used-up allowance; [canMove] says whether
-  /// they have another account or harness to go to.
+  /// [canMove] says whether [agent] has another account or harness to go to.
   SessionNotice usedUp({
-    required List<SesoriAgent> agents,
+    required SesoriAgent agent,
     required String harness,
     required String account,
     required DateTime? resetAt,
@@ -42,31 +41,30 @@ class const AgentOutageTextBuilder() {
     required bool canMove,
     required DateTime now,
   }) {
-    final many = agents.length > 1;
-    final them = many ? "them" : agents.first.name;
+    final name = agent.name;
     return _notice(
-      summary: "${_names(agents: agents)} ${many ? "are" : "is"} ${outOfUsage(resetAt: resetAt, now: now)}",
+      summary: "$name is ${outOfUsage(resetAt: resetAt, now: now)}",
       guidance:
-          "The $harness allowance of $account is used up. Affected: ${_namesWithIds(agents: agents)}. "
+          "The $harness allowance of $account is used up. Affected: ${_nameWithId(agent: agent)}. "
           "${switch (end) {
-            AgentOutageEnd.continuesByItself => "${many ? "They continue by themselves" : "$them continues by itself"} after the reset, so don't message $them about it.",
-            AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $them after it to go on.",
-            AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $them once the allowance is back.",
+            AgentOutageEnd.continuesByItself => "$name continues by itself after the reset, so don't message $name about it.",
+            AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $name after it to go on.",
+            AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $name once the allowance is back.",
           }}"
-          "${canMove ? " To go on sooner, move $them to another account or harness with set_agent_model." : ""}",
+          "${canMove ? " To go on sooner, move $name to another account or harness with set_agent_model." : ""}",
     );
   }
 
   SessionNotice failed({required SesoriAgent agent, required String harness, required String account}) => _notice(
     summary: "${agent.name}'s last turn failed",
     guidance:
-        "The last turn of ${_namesWithIds(agents: [agent])} on $harness, with $account, ended in an error. "
+        "The last turn of ${_nameWithId(agent: agent)} on $harness, with $account, ended in an error. "
         "That turn is not retried by itself: message ${agent.name} to try again. If it fails again, tell the user.",
   );
 
-  SessionNotice worksAgain({required List<SesoriAgent> agents}) => _notice(
-    summary: "${_names(agents: agents)} ${agents.length > 1 ? "work" : "works"} again",
-    guidance: "${_namesWithIds(agents: agents)} finished a turn normally again.",
+  SessionNotice worksAgain({required SesoriAgent agent}) => _notice(
+    summary: "${agent.name} works again",
+    guidance: "${_nameWithId(agent: agent)} finished a turn normally again.",
   );
 
   /// What message_agent adds when [name] is out of usage.
@@ -101,14 +99,7 @@ class const AgentOutageTextBuilder() {
   static SessionNotice _notice({required String summary, required String guidance}) =>
       SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
 
-  static String _names({required List<SesoriAgent> agents}) => _joined(items: [for (final agent in agents) agent.name]);
-
-  static String _namesWithIds({required List<SesoriAgent> agents}) => _joined(
-    items: [for (final agent in agents) "${agent.name} (agent_id: ${agent.id})"],
-  );
-
-  static String _joined({required List<String> items}) =>
-      items.length == 1 ? items.single : "${items.take(items.length - 1).join(", ")} and ${items.last}";
+  static String _nameWithId({required SesoriAgent agent}) => "${agent.name} (agent_id: ${agent.id})";
 
   static String _time({required DateTime at, required DateTime now}) {
     final time = "${_twoDigits(value: at.hour)}:${_twoDigits(value: at.minute)}";
