@@ -18,6 +18,7 @@ import "models/auth_login_result.dart";
 import "models/auth_state.dart";
 import "models/oauth_flow_errors.dart";
 import "models/oauth_handoff.dart";
+import "models/saved_oauth_flow.dart";
 import "platform/oauth_device_descriptor_provider.dart";
 import "storage/last_sign_in_storage.dart";
 import "storage/oauth_storage_service.dart";
@@ -32,13 +33,13 @@ class AuthManager(
   required final LastSignInStorage _lastSignInStorage,
   required final KeyDirectoryService _keyDirectory,
   @visibleForTesting final Duration _pollInterval = _defaultPollInterval,
-  @visibleForTesting final Duration _pollTimeout = _defaultPollTimeout,
   @visibleForTesting Future<void> Function(Duration duration)? delay,
 }) implements AuthTokenProvider, OAuthFlowProvider, AuthSession {
   static const _sessionTokenHeader = "X-Sesori-Session-Token";
   static const _defaultPollInterval = Duration(milliseconds: 250);
-  static const _defaultPollTimeout = Duration(minutes: 5);
   static const _defaultRequestTimeout = Duration(seconds: 35);
+  static const _failedPollRetryDelay = Duration(seconds: 2);
+  static const _longestSignIn = Duration(minutes: 30); // Whatever the server says
   static const _ackRequestTimeout = Duration(seconds: 5);
 
   final BehaviorSubject<AuthState> _authState;
@@ -47,10 +48,9 @@ class AuthManager(
   String? _oAuthSessionToken;
   int? _oAuthSessionGeneration;
 
-  /// The provider of the flow [startOAuthFlow] began last. Releasing
-  /// ownership keeps it, so a poll interrupted in the background and resumed
-  /// in this process still knows which provider signed in.
-  ({String sessionToken, OAuthProvider provider})? _startedOAuthFlow;
+  /// The flow [startOAuthFlow] began or [savedOAuthFlow] picked up last. Its
+  /// deadline and provider count for [pollForResult], whatever storage holds.
+  ({String sessionToken, SavedOAuthFlow flow})? _startedOAuthFlow;
   int _logoutGeneration = 0;
 
   this : _authState = BehaviorSubject.seeded(const AuthState.initial());
@@ -58,7 +58,7 @@ class AuthManager(
   /// Builds the singleton with only its production dependencies.
   ///
   /// injectable uses this factory instead of the default constructor so the
-  /// `@visibleForTesting` seams (`pollInterval`, `pollTimeout`, `delay`) keep
+  /// `@visibleForTesting` seams (`pollInterval`, `delay`) keep
   /// their defaults. Without it, injectable_generator 3.0.2 under analyzer 10.x
   /// tries to inject those optional params from get_it — and can't resolve the
   /// inline `delay` function type at all.
@@ -158,7 +158,6 @@ class AuthManager(
     final String sessionToken = _generateSessionToken();
     _oAuthSessionToken = sessionToken;
     _oAuthSessionGeneration = generation;
-    _startedOAuthFlow = (sessionToken: sessionToken, provider: provider);
 
     try {
       final descriptor = await _deviceDescriptorProvider.describe();
@@ -173,9 +172,10 @@ class AuthManager(
       final initResponse = AuthInitResponse.fromJson(jsonDecodeMap(response.body));
       final handoff = OAuthHandoff(
         authUrl: Uri.parse(initResponse.authUrl),
-        expiresAt: DateTime.now().add(Duration(seconds: initResponse.expiresIn)),
+        expiresAt: DateTime.now().add(Duration(seconds: min(initResponse.expiresIn, _longestSignIn.inSeconds))),
         deviceName: descriptor.device.name,
       );
+      final flow = SavedOAuthFlow(provider: provider, handoff: handoff);
       await _mutationLock.run(
         action: () async {
           _throwIfGenerationSuperseded(generation: generation);
@@ -184,12 +184,13 @@ class AuthManager(
           }
           await _oAuthStorage.saveOAuthSession(
             sessionToken: sessionToken,
-            expiresAt: handoff.expiresAt,
+            flow: flow,
           );
           _throwIfGenerationSuperseded(generation: generation);
           if (!_ownsOAuthSession(generation: generation, sessionToken: sessionToken)) {
             throw const _AuthFlowSuperseded();
           }
+          _startedOAuthFlow = (sessionToken: sessionToken, flow: flow);
         },
       );
       _throwIfGenerationSuperseded(generation: generation);
@@ -218,54 +219,24 @@ class AuthManager(
 
   @override
   Future<AuthLoginResult> pollForResult() async {
-    final int observedGeneration = _logoutGeneration;
-    final String? initialSessionToken = _oAuthSessionToken;
-    final int? initialSessionGeneration = _oAuthSessionGeneration;
-    final storedSession = await _oAuthStorage.getOAuthSession();
-
-    _throwIfGenerationSuperseded(generation: observedGeneration);
-    if (_oAuthSessionToken != initialSessionToken || _oAuthSessionGeneration != initialSessionGeneration) {
-      throw const _AuthFlowSuperseded();
-    }
-
-    final String? sessionToken = initialSessionToken ?? storedSession.sessionToken;
-    final DateTime? expiresAt = storedSession.expiresAt;
-    if (sessionToken == null || sessionToken.isEmpty) {
+    final String? sessionToken = _oAuthSessionToken;
+    final int? generation = _oAuthSessionGeneration;
+    final startedFlow = _startedOAuthFlow;
+    if (sessionToken == null || generation == null || startedFlow == null || startedFlow.sessionToken != sessionToken) {
       throw StateError("No OAuth flow is active");
     }
-    final int generation;
-    if (initialSessionToken == null) {
-      // A persisted OAuth flow is a new interactive login after a relaunch;
-      // advance the epoch so an older restore or refresh cannot win over it.
-      generation = _beginInteractiveLogin();
-      _oAuthSessionToken = sessionToken;
-      _oAuthSessionGeneration = generation;
-    } else {
-      generation = observedGeneration;
-    }
-    if (!_ownsOAuthSession(generation: generation, sessionToken: sessionToken)) {
-      throw const _AuthFlowSuperseded();
-    }
-
-    if (expiresAt != null && DateTime.now().isAfter(expiresAt)) {
-      try {
-        await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
-      } finally {
-        _releaseOAuthSessionIfOwned(generation: generation, sessionToken: sessionToken);
-      }
-      throw TimeoutException("OAuth authorization expired");
-    }
+    final provider = startedFlow.flow.provider;
+    final expiresAt = startedFlow.flow.handoff.expiresAt;
 
     try {
-      while (expiresAt == null || DateTime.now().isBefore(expiresAt)) {
+      while (DateTime.now().isBefore(expiresAt)) {
         _throwIfGenerationSuperseded(generation: generation);
         if (!_ownsOAuthSession(generation: generation, sessionToken: sessionToken)) {
           throw const _AuthFlowSuperseded();
         }
-        final remaining = expiresAt?.difference(DateTime.now()) ?? _pollTimeout;
+        final remaining = expiresAt.difference(DateTime.now());
         final requestTimeout = remaining < _defaultRequestTimeout ? remaining : _defaultRequestTimeout;
         if (requestTimeout <= Duration.zero) break;
-        final isFinalRequest = expiresAt != null && remaining <= _defaultRequestTimeout;
 
         final uri = Uri.parse("$authBaseUrl/auth/session/status");
         final http.Response response;
@@ -275,29 +246,35 @@ class AuthManager(
             sessionToken: sessionToken,
             requestTimeout: requestTimeout,
             expiresAt: expiresAt,
-            isFinalRequest: isFinalRequest,
+            isFinalRequest: remaining <= _defaultRequestTimeout,
           );
-        } on TimeoutException {
-          await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
-          rethrow;
+        } on http.ClientException catch (error, stackTrace) {
+          developer.log(
+            "OAuth session status request failed; trying again",
+            error: error,
+            stackTrace: stackTrace,
+            name: "sesori_auth",
+          );
+          await _waitForNextPoll(delay: _failedPollRetryDelay, expiresAt: expiresAt);
+          continue;
         }
         _throwIfGenerationSuperseded(generation: generation);
+        if (response.statusCode >= 500) {
+          developer.log("OAuth session status answered ${response.statusCode}; trying again", name: "sesori_auth");
+          await _waitForNextPoll(delay: _failedPollRetryDelay, expiresAt: expiresAt);
+          continue;
+        }
 
         final status = _parseSessionStatus(response);
         switch (status) {
           case AuthSessionStatusResponsePending():
-            final delayRemaining = expiresAt?.difference(DateTime.now()) ?? _pollTimeout;
-            final delay = _pollInterval < delayRemaining ? _pollInterval : delayRemaining;
-            if (delay > Duration.zero) {
-              await _delay(delay);
-            }
+            await _waitForNextPoll(delay: _pollInterval, expiresAt: expiresAt);
           case AuthSessionStatusResponseComplete(
             :final accessToken,
             :final refreshToken,
             :final user,
             :final accountStatus,
           ):
-            final startedFlow = _startedOAuthFlow;
             final bool persisted = await _persistAuthenticatedResult(
               generation: generation,
               accessToken: accessToken,
@@ -306,9 +283,7 @@ class AuthManager(
               clearOAuthState: true,
               requireOAuthOwnership: true,
               oauthSessionToken: sessionToken,
-              signInProvider: startedFlow != null && startedFlow.sessionToken == sessionToken
-                  ? startedFlow.provider
-                  : null,
+              signInProvider: provider,
             );
             if (!persisted) {
               throw const _AuthFlowSuperseded();
@@ -316,23 +291,38 @@ class AuthManager(
             _ackOAuthCompletion(sessionToken: sessionToken);
             return AuthLoginResult(user: user, accountStatus: accountStatus);
           case AuthSessionStatusResponseDenied():
-            await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
             throw const OAuthFlowDenied();
           case AuthSessionStatusResponseExpired():
-            await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
             throw const OAuthFlowExpired();
           case AuthSessionStatusResponseError(:final message):
-            await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
             throw StateError("OAuth authorization failed: $message");
         }
       }
 
-      await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
       _throwIfGenerationSuperseded(generation: generation);
       throw TimeoutException("OAuth authorization timed out");
+    } on Object catch (error, stackTrace) {
+      // However it ended, the next run of the app must not pick it up again.
+      try {
+        await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
+      } on Object catch (cleanupError, cleanupStackTrace) {
+        developer.log(
+          "Failed to clear the ended OAuth flow",
+          error: cleanupError,
+          stackTrace: cleanupStackTrace,
+          name: "sesori_auth",
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     } finally {
       _releaseOAuthSessionIfOwned(generation: generation, sessionToken: sessionToken);
     }
+  }
+
+  Future<void> _waitForNextPoll({required Duration delay, required DateTime expiresAt}) async {
+    final remaining = expiresAt.difference(DateTime.now());
+    final wait = delay < remaining ? delay : remaining;
+    if (wait > Duration.zero) await _delay(wait);
   }
 
   void _releaseOAuthSessionIfOwned({required int generation, required String sessionToken}) {
@@ -346,7 +336,7 @@ class AuthManager(
     required Uri uri,
     required String sessionToken,
     required Duration requestTimeout,
-    required DateTime? expiresAt,
+    required DateTime expiresAt,
     required bool isFinalRequest,
   }) async {
     try {
@@ -355,7 +345,7 @@ class AuthManager(
         headers: {_sessionTokenHeader: sessionToken},
       ).timeout(requestTimeout);
     } on TimeoutException catch (_, stackTrace) {
-      if (isFinalRequest || (expiresAt != null && !DateTime.now().isBefore(expiresAt))) {
+      if (isFinalRequest || !DateTime.now().isBefore(expiresAt)) {
         Error.throwWithStackTrace(
           TimeoutException("OAuth authorization timed out"),
           stackTrace,
@@ -571,24 +561,23 @@ class AuthManager(
   }
 
   @override
-  Future<AuthLoginResult> resumeOAuthFlow() async {
-    final session = await _oAuthStorage.getOAuthSession();
-    if (session.sessionToken == null) {
-      throw StateError("No OAuth flow is active");
+  Future<SavedOAuthFlow?> savedOAuthFlow() async {
+    final int observedGeneration = _logoutGeneration;
+    final saved = await _oAuthStorage.getSavedOAuthFlow();
+    if (saved == null || !_isCurrentGeneration(generation: observedGeneration) || _oAuthSessionToken != null) {
+      return null;
     }
-    return await pollForResult();
-  }
-
-  @override
-  Future<bool> hasActiveOAuthSession() async {
-    final int generation = _logoutGeneration;
-    final session = await _oAuthStorage.getOAuthSession();
-    if (!_isCurrentGeneration(generation: generation) || session.sessionToken == null || session.expiresAt == null) {
-      return false;
+    if (!DateTime.now().isBefore(saved.flow.handoff.expiresAt)) {
+      await _clearAbandonedOAuthFlow(generation: observedGeneration, sessionToken: saved.sessionToken);
+      return null;
     }
-    final expiresAt = session.expiresAt;
-    if (expiresAt == null) return false;
-    return DateTime.now().isBefore(expiresAt);
+    // Owned from here on, so a Cancel before the first poll ends it too. A new
+    // interactive login: an older restore or refresh can't win over it.
+    final int generation = _beginInteractiveLogin();
+    _oAuthSessionToken = saved.sessionToken;
+    _oAuthSessionGeneration = generation;
+    _startedOAuthFlow = saved;
+    return saved.flow;
   }
 
   @override
@@ -600,10 +589,14 @@ class AuthManager(
     // already persisting fails its next ownership check and saves nothing.
     _oAuthSessionToken = null;
     _oAuthSessionGeneration = null;
-    await _mutationLock.run(
+    await _clearAbandonedOAuthFlow(generation: generation, sessionToken: sessionToken);
+  }
+
+  /// Clears the stored flow of [sessionToken], which nothing owns any more. A
+  /// flow started meanwhile owns the manager or the storage and stays.
+  Future<void> _clearAbandonedOAuthFlow({required int generation, required String sessionToken}) {
+    return _mutationLock.run(
       action: () async {
-        // A flow started after Cancel owns the manager, or the stored session
-        // is no longer the cancelled one; leave both alone.
         if (_oAuthSessionToken != null) return;
         final stored = await _oAuthStorage.getOAuthSession();
         if (_oAuthSessionToken != null || stored.sessionToken != sessionToken) return;

@@ -10,6 +10,8 @@ import "package:sesori_auth/src/models/auth_login_result.dart";
 import "package:sesori_auth/src/models/auth_secret_key.dart";
 import "package:sesori_auth/src/models/auth_state.dart";
 import "package:sesori_auth/src/models/oauth_flow_errors.dart";
+import "package:sesori_auth/src/models/oauth_handoff.dart";
+import "package:sesori_auth/src/models/saved_oauth_flow.dart";
 import "package:sesori_auth/src/platform/oauth_device_descriptor_provider.dart";
 import "package:sesori_auth/src/storage/last_sign_in_storage.dart";
 import "package:sesori_auth/src/storage/oauth_storage_service.dart";
@@ -39,6 +41,12 @@ void main() {
   setUpAll(() {
     registerFallbackValue(Uri.parse("https://example.com"));
     registerFallbackValue(AuthProvider.github);
+    registerFallbackValue(
+      SavedOAuthFlow(
+        provider: AuthProvider.github,
+        handoff: OAuthHandoff(authUrl: Uri(), expiresAt: DateTime(2026), deviceName: ""),
+      ),
+    );
     registerFallbackValue(
       const AuthUser(id: "", provider: AuthProvider.github, providerUserId: "", providerUsername: null, email: null),
     );
@@ -77,7 +85,7 @@ void main() {
     when(
       () => mockOAuthStorage.saveOAuthSession(
         sessionToken: any(named: "sessionToken"),
-        expiresAt: any(named: "expiresAt"),
+        flow: any(named: "flow"),
       ),
     ).thenAnswer((_) async {});
     when(() => mockOAuthStorage.getOAuthSession()).thenAnswer(
@@ -926,17 +934,19 @@ void main() {
       expect(await authManager.lastSignedInProvider(), AuthProvider.google);
     });
 
-    test("a poll interrupted in the background still records the provider when it resumes", () async {
-      authManager = AuthManager(
+    test("a sign-in saved before a restart is finished by the next run, through failed requests", () async {
+      final secrets = _MemorySecrets();
+      AuthManager newRun() => AuthManager(
         mockHttpClient,
         mockTokenStorage,
-        OAuthStorageService(storage: _MemorySecrets()),
+        OAuthStorageService(storage: secrets),
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
         keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
+      authManager = newRun();
       when(
         () => mockHttpClient.post(
           Uri.parse("$authBaseUrl/auth/github/init"),
@@ -960,6 +970,7 @@ void main() {
         if (statusCalls == 1) {
           throw http.ClientException("Connection aborted in the background");
         }
+        if (statusCalls == 2) return http.Response("bad gateway", 502);
         return http.Response(
           jsonEncode({
             "status": "complete",
@@ -983,12 +994,177 @@ void main() {
         ),
       ).thenAnswer((_) async {});
 
-      await authManager.startOAuthFlow(provider: AuthProvider.github);
-      await expectLater(authManager.pollForResult(), throwsA(isA<http.ClientException>()));
-      final result = await authManager.resumeOAuthFlow();
+      final started = await authManager.startOAuthFlow(provider: AuthProvider.github);
+      expect(await authManager.savedOAuthFlow(), isNull, reason: "this run already waits for it");
+
+      authManager = newRun();
+      final saved = await authManager.savedOAuthFlow();
+      expect(saved?.provider, AuthProvider.github);
+      expect(saved?.handoff.authUrl, started.authUrl);
+      expect(saved?.handoff.expiresAt, started.expiresAt);
+      expect(saved?.handoff.deviceName, "Test iPhone");
+      final result = await authManager.pollForResult();
 
       expect(result.user, user);
+      expect(statusCalls, 3);
       expect(await authManager.lastSignedInProvider(), AuthProvider.github);
+      expect(await newRun().savedOAuthFlow(), isNull);
+    });
+
+    group("a saved sign-in", () {
+      late _MemorySecrets secrets;
+      late OAuthStorageService storage;
+      late List<Duration> waits;
+
+      AuthManager newRun() => AuthManager(
+        mockHttpClient,
+        mockTokenStorage,
+        storage,
+        FakeOAuthDeviceDescriptorProvider(),
+        lastSignInStorage: lastSignInStorage,
+        keyDirectory: mockKeyDirectory,
+        pollInterval: Duration.zero,
+        delay: (wait) async {
+          waits.add(wait);
+          await Future<void>.delayed(wait);
+        },
+      );
+
+      Future<void> save({required String sessionToken, required Duration validFor}) => storage.saveOAuthSession(
+        sessionToken: sessionToken,
+        flow: SavedOAuthFlow(
+          provider: AuthProvider.github,
+          handoff: OAuthHandoff(
+            authUrl: Uri.parse("https://auth.example.com/github"),
+            expiresAt: DateTime.now().add(validFor),
+            deviceName: "Test iPhone",
+          ),
+        ),
+      );
+
+      void answerStatus(Future<http.Response> Function() answer) => when(
+        () => mockHttpClient.get(Uri.parse("$authBaseUrl/auth/session/status"), headers: any(named: "headers")),
+      ).thenAnswer((_) => answer());
+
+      setUp(() {
+        secrets = _MemorySecrets();
+        storage = OAuthStorageService(storage: secrets);
+        waits = [];
+      });
+
+      test("cancelled before its first answer never signs in", () async {
+        await save(sessionToken: "saved", validFor: const Duration(minutes: 5));
+        final answer = Completer<http.Response>();
+        answerStatus(() => answer.future);
+        authManager = newRun();
+
+        expect(await authManager.savedOAuthFlow(), isNotNull);
+        final result = authManager.pollForResult();
+        final ended = expectLater(result, throwsA(anything));
+        await authManager.cancelOAuthFlow();
+        answer.complete(
+          http.Response(
+            jsonEncode({
+              "status": "complete",
+              "accessToken": "a",
+              "refreshToken": "r",
+              "accountStatus": "existing",
+              "user": {"id": user.id, "provider": "github", "providerUserId": "1", "providerUsername": null},
+            }),
+            200,
+          ),
+        );
+        await ended;
+
+        verifyNever(
+          () => mockTokenStorage.saveTokens(
+            accessToken: any(named: "accessToken"),
+            refreshToken: any(named: "refreshToken"),
+          ),
+        );
+        expect(secrets._values, isEmpty);
+      });
+
+      test("the server refuses is not shown again by the next run", () async {
+        await save(sessionToken: "saved", validFor: const Duration(minutes: 5));
+        answerStatus(() async => http.Response("bad request", 400));
+        authManager = newRun();
+
+        await authManager.savedOAuthFlow();
+        await expectLater(authManager.pollForResult(), throwsA(anything));
+
+        expect(secrets._values, isEmpty);
+      });
+
+      test("keeps its own end time, whatever storage does, and never waits past it", () async {
+        await save(sessionToken: "saved", validFor: const Duration(milliseconds: 300));
+        answerStatus(() async => http.Response("bad gateway", 502));
+        authManager = newRun();
+
+        await authManager.savedOAuthFlow();
+        secrets._values.remove(AuthSecretKey.oauthSessionExpiry);
+        await expectLater(authManager.pollForResult(), throwsA(isA<TimeoutException>()));
+
+        expect(waits, hasLength(1));
+        expect(waits.single, lessThanOrEqualTo(const Duration(milliseconds: 300)));
+      });
+
+      test("stays its own when the start of an earlier one answers late", () async {
+        http.Response started({required String provider}) => http.Response(
+          jsonEncode({"authUrl": "https://auth.example.com/$provider", "state": "s", "expiresIn": 300}),
+          200,
+        );
+        final lateAnswer = Completer<http.Response>();
+        for (final (provider, answer) in [
+          ("google", () => lateAnswer.future),
+          ("github", () async => started(provider: "github")),
+        ]) {
+          when(
+            () => mockHttpClient.post(
+              Uri.parse("$authBaseUrl/auth/$provider/init"),
+              headers: any(named: "headers"),
+              body: any(named: "body"),
+            ),
+          ).thenAnswer((_) => answer());
+        }
+        answerStatus(() async => http.Response(jsonEncode({"status": "denied"}), 200));
+        authManager = newRun();
+
+        final superseded = expectLater(authManager.startOAuthFlow(provider: AuthProvider.google), throwsA(anything));
+        await authManager.startOAuthFlow(provider: AuthProvider.github);
+        lateAnswer.complete(started(provider: "google"));
+        await superseded;
+
+        expect((await newRun().savedOAuthFlow())?.provider, AuthProvider.github);
+        await expectLater(authManager.pollForResult(), throwsA(isA<OAuthFlowDenied>()));
+        expect(secrets._values, isEmpty);
+      });
+
+      test("already over at start is cleared, but not one started meanwhile", () async {
+        await save(sessionToken: "over", validFor: const Duration(seconds: -1));
+        expect(await newRun().savedOAuthFlow(), isNull);
+        expect(secrets._values, isEmpty);
+
+        when(
+          () => mockHttpClient.post(
+            Uri.parse("$authBaseUrl/auth/google/init"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({"authUrl": "https://auth.example.com/google", "state": "s", "expiresIn": 300}),
+            200,
+          ),
+        );
+        await save(sessionToken: "over", validFor: const Duration(seconds: -1));
+        authManager = newRun();
+        final read = authManager.savedOAuthFlow();
+        await authManager.startOAuthFlow(provider: AuthProvider.google);
+
+        expect(await read, isNull);
+        expect((await newRun().savedOAuthFlow())?.provider, AuthProvider.google);
+      });
     });
 
     test("pollForResult completes login (clears state, emits authenticated) when saving the user fails", () async {
@@ -1246,7 +1422,7 @@ void main() {
       when(mockOAuthStorage.clearAuthProvider).thenThrow(StateError("provider cleanup failed"));
 
       await authManager.startOAuthFlow(provider: AuthProvider.google);
-      await expectLater(authManager.pollForResult(), throwsA(isA<StateError>()));
+      await expectLater(authManager.pollForResult(), throwsA(isA<OAuthFlowDenied>()));
 
       verify(mockOAuthStorage.clearPkceVerifier).called(1);
       verify(mockOAuthStorage.clearAuthProvider).called(1);
@@ -1300,7 +1476,8 @@ void main() {
       expect(pollHeaders["X-Sesori-Session-Token"], matches(RegExp(r"^[0-9a-f]{64}$")));
     });
 
-    test("pollForResult surfaces status request timeout as recoverable client exception", () async {
+    test("pollForResult tries again after a status request timeout", () async {
+      var statusCalls = 0;
       when(
         () => mockHttpClient.post(
           Uri.parse("$authBaseUrl/auth/google/init"),
@@ -1329,23 +1506,25 @@ void main() {
           Uri.parse("$authBaseUrl/auth/session/status"),
           headers: any(named: "headers"),
         ),
-      ).thenAnswer((_) => Future<http.Response>.error(TimeoutException("status request timed out")));
+      ).thenAnswer((_) async {
+        statusCalls += 1;
+        if (statusCalls == 1) throw TimeoutException("status request timed out");
+        return http.Response(jsonEncode({"status": "denied"}), 200);
+      });
+      authManager = AuthManager(
+        mockHttpClient,
+        mockTokenStorage,
+        mockOAuthStorage,
+        FakeOAuthDeviceDescriptorProvider(),
+        lastSignInStorage: lastSignInStorage,
+        keyDirectory: mockKeyDirectory,
+        delay: (_) async {},
+      );
 
       await authManager.startOAuthFlow(provider: AuthProvider.google);
 
-      await expectLater(
-        authManager.pollForResult(),
-        throwsA(
-          isA<http.ClientException>().having(
-            (error) => error.uri,
-            "uri",
-            Uri.parse("$authBaseUrl/auth/session/status"),
-          ),
-        ),
-      );
-
-      expect(await authManager.hasActiveOAuthSession(), isTrue);
-      verifyNever(mockOAuthStorage.clearOAuthSession);
+      await expectLater(authManager.pollForResult(), throwsA(isA<OAuthFlowDenied>()));
+      expect(statusCalls, 2);
     });
 
     test("pollForResult treats final status request timeout as OAuth timeout", () async {
@@ -1359,10 +1538,16 @@ void main() {
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
-      when(() => mockOAuthStorage.getOAuthSession()).thenAnswer(
-        (_) async => (
-          sessionToken: "stored-session-token",
-          expiresAt: DateTime.now().add(const Duration(milliseconds: 30)),
+      when(
+        () => mockHttpClient.post(
+          Uri.parse("$authBaseUrl/auth/github/init"),
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      ).thenAnswer(
+        (_) async => http.Response(
+          jsonEncode({"authUrl": "https://auth.example.com/github", "state": "s", "expiresIn": 1}),
+          200,
         ),
       );
       when(
@@ -1372,6 +1557,7 @@ void main() {
         ),
       ).thenAnswer((_) => Completer<http.Response>().future);
 
+      await authManager.startOAuthFlow(provider: AuthProvider.github);
       await expectLater(
         authManager.pollForResult(),
         throwsA(
@@ -1387,7 +1573,7 @@ void main() {
     });
 
     test("pollForResult clears active session on denied, expired, error, and timeout", () async {
-      Future<void> arrangeStartedFlow({required http.Response statusResponse}) async {
+      Future<void> arrangeStartedFlow({required http.Response statusResponse, int expiresIn = 300}) async {
         when(
           () => mockHttpClient.post(
             Uri.parse("$authBaseUrl/auth/github/init"),
@@ -1400,7 +1586,7 @@ void main() {
               "authUrl": "https://github.com/login/oauth/authorize",
               "state": "state-4",
               "userCode": "E5F6",
-              "expiresIn": 300,
+              "expiresIn": expiresIn,
             }),
             200,
           ),
@@ -1414,7 +1600,7 @@ void main() {
         when(
           () => mockOAuthStorage.saveOAuthSession(
             sessionToken: any(named: "sessionToken"),
-            expiresAt: any(named: "expiresAt"),
+            flow: any(named: "flow"),
           ),
         ).thenAnswer((_) async {});
         when(mockOAuthStorage.clearPkceVerifier).thenAnswer((_) async {});
@@ -1459,10 +1645,9 @@ void main() {
         lastSignInStorage: lastSignInStorage,
         keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
-        pollTimeout: Duration.zero,
         delay: (_) async {},
       );
-      await arrangeStartedFlow(statusResponse: http.Response(jsonEncode({"status": "pending"}), 200));
+      await arrangeStartedFlow(statusResponse: http.Response(jsonEncode({"status": "pending"}), 200), expiresIn: 0);
 
       await expectLater(authManager.pollForResult(), throwsA(isA<TimeoutException>()));
       await expectLater(authManager.pollForResult(), throwsA(isA<StateError>()));
@@ -1490,7 +1675,7 @@ void main() {
       when(
         () => mockOAuthStorage.saveOAuthSession(
           sessionToken: any(named: "sessionToken"),
-          expiresAt: any(named: "expiresAt"),
+          flow: any(named: "flow"),
         ),
       ).thenAnswer((invocation) async {
         storedSessionToken = invocation.namedArguments[#sessionToken] as String;

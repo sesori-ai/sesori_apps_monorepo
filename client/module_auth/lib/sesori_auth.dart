@@ -23,4 +23,5 @@ export "src/models/auth_secret_key.dart";
 export "src/models/auth_state.dart";
 export "src/models/oauth_flow_errors.dart";
 export "src/models/oauth_handoff.dart";
+export "src/models/saved_oauth_flow.dart";
 export "src/platform/oauth_device_descriptor_provider.dart";

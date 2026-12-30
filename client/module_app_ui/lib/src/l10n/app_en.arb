@@ -2246,6 +2246,10 @@
   "@loginDeclined": {
     "description": "Shown when the user declined a browser sign-in on the confirmation page or at the provider."
   },
+  "loginOpenPageAgain": "Open the page again",
+  "@loginOpenPageAgain": {
+    "description": "Link that opens the browser sign-in page again while the sign-in waits."
+  },
   "loginCancel": "Cancel",
   "@loginCancel": {
     "description": "Link that abandons a browser sign-in that is waiting for the user."

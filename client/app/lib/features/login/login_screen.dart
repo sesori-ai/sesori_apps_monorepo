@@ -30,7 +30,6 @@ class const LoginScreen({super.key}) extends StatelessWidget {
         oAuthFlowProvider: getIt<OAuthFlowProvider>(),
         urlLauncher: getIt<UrlLauncher>(),
         authSession: getIt<AuthSession>(),
-        lifecycleSource: getIt<LifecycleSource>(),
         installationAnalyticsService: getIt<InstallationAnalyticsService>(),
         founderCallService: getIt<FounderCallService>(),
       ),
@@ -152,6 +151,18 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
     final loc = context.loc;
     final state = context.watch<LoginCubit>().state;
     final isLoading = state is LoginAuthenticating || state is LoginPolling;
+    // A sign-in picked up after a restart has no tap here; its provider says
+    // which button waits.
+    final loadingOption =
+        _pendingOption ??
+        switch (state) {
+          LoginPolling(:final handoff) => switch (handoff.provider) {
+            GitHubAuthProvider() => LoginOption.github,
+            AppleAuthProvider() => LoginOption.apple,
+            GoogleAuthProvider() => LoginOption.google,
+          },
+          LoginIdle() || LoginAuthenticating() || LoginTimeout() || LoginFailed() || LoginSuccess() => null,
+        };
 
     return Scaffold(
       body: BlocListener<LoginCubit, LoginState>(
@@ -206,7 +217,7 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
                                 children: [
                                   LoginProviderButtons(
                                     isLoading: isLoading,
-                                    loadingOption: _pendingOption,
+                                    loadingOption: loadingOption,
                                     showApple: defaultTargetPlatform == TargetPlatform.iOS,
                                     onGithubSelected: () => _loginWithProvider(
                                       option: LoginOption.github,

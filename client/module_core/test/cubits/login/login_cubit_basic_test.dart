@@ -2,19 +2,15 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:mocktail/mocktail.dart";
-import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart" show AuthLoginResult, OAuthHandoff;
 import "package:sesori_dart_core/src/cubits/login/login_cubit.dart";
 import "package:sesori_dart_core/src/cubits/login/login_handoff.dart";
 import "package:sesori_dart_core/src/cubits/login/login_state.dart";
-import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
 import "package:sesori_dart_core/src/services/installation_analytics_service.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart" show AccountStatus, AuthProvider;
 import "package:test/test.dart";
-
-class StrictMockLifecycleSource() extends Mock implements LifecycleSource;
 
 class MockInstallationAnalyticsService() extends Mock implements InstallationAnalyticsService;
 
@@ -34,7 +30,6 @@ void main() {
     late MockOAuthFlowProvider mockOAuthFlowProvider;
     late MockUrlLauncher mockUrlLauncher;
     late MockAuthSession mockAuthSession;
-    late StrictMockLifecycleSource mockLifecycleSource;
     late MockInstallationAnalyticsService mockInstallationAnalyticsService;
     late MockFounderCallService mockFounderCallService;
 
@@ -42,7 +37,6 @@ void main() {
       mockOAuthFlowProvider = MockOAuthFlowProvider();
       mockUrlLauncher = MockUrlLauncher();
       mockAuthSession = MockAuthSession();
-      mockLifecycleSource = StrictMockLifecycleSource();
       mockInstallationAnalyticsService = MockInstallationAnalyticsService();
       mockFounderCallService = MockFounderCallService();
       when(() => mockFounderCallService.recordFreshLogin()).thenAnswer((_) async {});
@@ -74,16 +68,13 @@ void main() {
           cause: any(named: "cause"),
         ),
       ).thenAnswer((_) async => AnalyticsDeliveryResult.acceptedBySdk);
-      when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer(
-        (_) => BehaviorSubject.seeded(LifecycleState.resumed),
-      );
+      when(() => mockOAuthFlowProvider.savedOAuthFlow()).thenAnswer((_) async => null);
     });
 
     LoginCubit buildCubit() => LoginCubit(
       oAuthFlowProvider: mockOAuthFlowProvider,
       urlLauncher: mockUrlLauncher,
       authSession: mockAuthSession,
-      lifecycleSource: mockLifecycleSource,
       installationAnalyticsService: mockInstallationAnalyticsService,
       founderCallService: mockFounderCallService,
     );

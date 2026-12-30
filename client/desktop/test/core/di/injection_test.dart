@@ -60,7 +60,6 @@ void main() {
       oAuthFlowProvider: getIt(),
       urlLauncher: getIt(),
       authSession: getIt(),
-      lifecycleSource: getIt(),
       installationAnalyticsService: getIt(),
       founderCallService: getIt(),
     );

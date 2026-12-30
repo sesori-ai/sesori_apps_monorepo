@@ -1,12 +1,10 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
-import "package:http/http.dart" show ClientException;
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../logging/logging.dart";
-import "../../platform/lifecycle_source.dart";
 import "../../platform/url_launcher.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../services/founder_call_service.dart";
@@ -45,146 +43,52 @@ class LoginCubit({
   required final OAuthFlowProvider _oAuthFlowProvider,
   required final UrlLauncher _urlLauncher,
   required final AuthSession _authSession,
-  required final LifecycleSource _lifecycleSource,
   required final InstallationAnalyticsService _installationAnalyticsService,
   required final FounderCallService _founderCallService,
 }) extends Cubit<LoginState> {
-  StreamSubscription<LifecycleState>? _lifecycleSubscription;
   _LoginAttempt? _loginAttempt;
-  bool _isPolling = false;
-
-  /// Whether the app is currently backgrounded. While backgrounded, the OS can
-  /// abort the in-flight OAuth status poll (Android tears down the socket when
-  /// the auth browser opens). Such interruptions are recoverable on resume, so
-  /// they must not be surfaced as terminal login failures.
-  bool _isInBackground = false;
-
-  /// Whether the currently-settling poll observed a lifecycle transition away
-  /// from resumed. Kept separate from [_isInBackground] so a late transport
-  /// abort from the original poll is still treated as recoverable even if the
-  /// app has already returned to the foreground before the Future completes.
-  bool _didActivePollEnterBackground = false;
 
   this : super(const LoginState.idle()) {
-    _lifecycleSubscription = _lifecycleSource.lifecycleStateStream.listen((state) {
-      switch (state) {
-        case LifecycleState.paused:
-        case LifecycleState.inactive:
-        case LifecycleState.hidden:
-        case LifecycleState.detached:
-          _isInBackground = true;
-          if (_isPolling) {
-            _didActivePollEnterBackground = true;
-          }
-        case LifecycleState.resumed:
-          _isInBackground = false;
-          _onAppResumed().catchError((Object e, StackTrace st) {
-            loge("OAuth resume check failed", e, st);
-          });
-      }
-    });
+    unawaited(_pickUpSavedSignIn());
   }
 
   @override
   Future<void> close() async {
     _loginAttempt = null;
-    await _lifecycleSubscription?.cancel();
     return await super.close();
   }
 
-  Future<void> _onAppResumed() async {
-    if (_isPolling) return;
-    if (state is LoginPolling || state is LoginTimeout) {
-      final attempt = _currentAttempt;
-      if (attempt is! _BrowserLoginAttempt) return;
-      late final bool hasActiveSession;
-      try {
-        hasActiveSession = await _oAuthFlowProvider.hasActiveOAuthSession();
-      } on Object catch (error, stackTrace) {
-        loge("OAuth active-session check failed", error, stackTrace);
-        if (!_ownsAttempt(attempt: attempt) || state is! LoginPolling && state is! LoginTimeout) {
-          return;
-        }
-        _reportFailedAttempt(attempt: attempt, cause: LoginAttemptFailureCause.unknown);
-        emit(const LoginState.failed(reason: LoginFailedReason.unknown));
-        return;
-      }
-      if (!_ownsAttempt(attempt: attempt) || state is! LoginPolling && state is! LoginTimeout) {
-        return;
-      }
-      if (!hasActiveSession) {
-        // A background interruption parks the flow in LoginPolling. If the
-        // session has since expired/cleared, reset to idle instead of leaving
-        // a permanently stuck spinner.
-        if (state is LoginPolling) {
-          _reportFailedAttempt(
-            attempt: attempt,
-            cause: _unrecoveredCause(attempt: attempt, cause: .timeout),
-          );
-          emit(const LoginState.idle());
-        }
-        return;
-      }
-      if (isClosed) return;
-
-      _didActivePollEnterBackground = _isInBackground;
-      _isPolling = true;
-      _emitPolling(attempt: attempt);
-      try {
-        final result = await _oAuthFlowProvider.resumeOAuthFlow();
-        if (!_ownsAttempt(attempt: attempt)) return;
-        _completeLogin(attempt: attempt, accountStatus: result.accountStatus);
-      } catch (e, st) {
-        _failOAuthAttempt(attempt: attempt, error: e, stackTrace: st, description: "Resumed OAuth login");
-      } finally {
-        _endPolling(attempt: attempt);
-      }
+  /// Waits on for a browser sign-in an earlier run of the app started: the OS
+  /// can end the app while the user is still in the browser. It isn't reported
+  /// as a new attempt; the earlier run already did that.
+  Future<void> _pickUpSavedSignIn() async {
+    final SavedOAuthFlow? saved;
+    try {
+      saved = await _oAuthFlowProvider.savedOAuthFlow();
+    } on Object catch (error, stackTrace) {
+      loge("Failed to read the saved sign-in", error, stackTrace);
+      return;
     }
-  }
-
-  /// When a poll has a transport failure while the app is/was backgrounded, the
-  /// failure is almost certainly the OS aborting the in-flight request (e.g.
-  /// Android tearing down the socket when the OAuth browser opens), not a real
-  /// authorization failure. Park the UI in a resumable, no-error [LoginPolling]
-  /// state so [_onAppResumed] can retry once the app returns to the foreground.
-  ///
-  /// Returns true when the error was handled as a recoverable interruption, in
-  /// which case the caller must stop and not emit a failure state.
-  bool _handlePollInterruption({
-    required Object error,
-    required _LoginAttempt attempt,
-  }) {
-    if (attempt is! _BrowserLoginAttempt || !_ownsAttempt(attempt: attempt)) return false;
-    if (!_isRecoverablePollInterruption(error)) return false;
-    if (!_isInBackground && !_didActivePollEnterBackground) return false;
-    final alreadyForeground = !_isInBackground;
-    _didActivePollEnterBackground = false;
-    if (isClosed) return true;
+    if (saved == null || isClosed || _loginAttempt != null) return;
+    final attempt = _BrowserLoginAttempt(
+      provider: saved.provider,
+      handoff: LoginHandoff(provider: saved.provider, oauth: saved.handoff, browser: LoginBrowserLaunch.opened),
+    )..browserEverOpened = true;
+    _loginAttempt = attempt;
     _emitPolling(attempt: attempt);
-    if (alreadyForeground) {
-      // The app already returned to the foreground before this abort surfaced,
-      // so no further `resumed` lifecycle event will arrive to drive recovery.
-      // Kick the retry now; the microtask lets the caller's `finally` clear
-      // `_isPolling` before `_onAppResumed` runs.
-      Future.microtask(() {
-        if (isClosed) return;
-        _onAppResumed().catchError((Object e, StackTrace st) {
-          loge("OAuth retry after interruption failed", e, st);
-          if (_ownsAttempt(attempt: attempt)) {
-            _reportFailedAttempt(attempt: attempt, cause: LoginAttemptFailureCause.unknown);
-            emit(const LoginState.failed(reason: LoginFailedReason.unknown));
-          }
-        });
-      });
+    try {
+      final result = await _oAuthFlowProvider.pollForResult();
+      if (!_ownsAttempt(attempt: attempt)) return;
+      _completeLogin(attempt: attempt, accountStatus: result.accountStatus);
+    } catch (e, st) {
+      _failOAuthAttempt(
+        attempt: attempt,
+        error: e,
+        stackTrace: st,
+        description: "Picked-up ${saved.provider.label} login",
+      );
     }
-    return true;
   }
-
-  /// Only a transport-level abort (the OS tearing down the in-flight socket when
-  /// the app is backgrounded) is treated as a recoverable interruption. A
-  /// [TimeoutException] is the terminal "OAuth authorization timed out" signal
-  /// and must surface as [LoginTimeout], not be silently parked.
-  bool _isRecoverablePollInterruption(Object error) => error is ClientException;
 
   Future<bool> loginWithProvider(OAuthProvider provider) async {
     _LoginAttempt attempt = _beginAttempt(provider: provider);
@@ -202,32 +106,17 @@ class LoginCubit({
       _loginAttempt = browserAttempt;
       attempt = browserAttempt;
 
-      // Show the resumable polling UI and ARM the poll guard BEFORE launching
-      // the browser. Opening the browser can suspend the app before launch()
-      // returns; with _isPolling already set, a resume during that window is a
-      // no-op (it won't start a second concurrent poll) — the pollForResult()
-      // below owns the session. The finally resets the guard on every exit path
-      // (success or a thrown poll error), so the outer catch's
-      // _handlePollInterruption still sees _isPolling == false.
       _emitPolling(attempt: browserAttempt);
-      _didActivePollEnterBackground = _isInBackground;
-      _isPolling = true;
-      late final AuthLoginResult result;
-      try {
-        logd("Opening ${provider.label} auth URL in browser");
+      logd("Opening ${provider.label} auth URL in browser");
 
-        final launched = await _urlLauncher.launch(oauth.authUrl);
-        if (!_ownsAttempt(attempt: attempt)) return false;
+      final launched = await _urlLauncher.launch(oauth.authUrl);
+      if (!_ownsAttempt(attempt: attempt)) return false;
 
-        // A failed launch keeps waiting: the sign-in page can still be opened
-        // by hand or by reopening it.
-        _recordLaunch(attempt: browserAttempt, launched: launched);
+      // A failed launch keeps waiting: the sign-in page can still be opened
+      // by hand or by reopening it.
+      _recordLaunch(attempt: browserAttempt, launched: launched);
 
-        result = await _oAuthFlowProvider.pollForResult();
-      } finally {
-        _endPolling(attempt: attempt);
-      }
-
+      final result = await _oAuthFlowProvider.pollForResult();
       if (!_ownsAttempt(attempt: attempt)) return false;
       _completeLogin(attempt: attempt, accountStatus: result.accountStatus);
       return true;
@@ -246,7 +135,6 @@ class LoginCubit({
       cause: _unrecoveredCause(attempt: attempt, cause: .cancelled),
     );
     _loginAttempt = null;
-    _isPolling = false;
     // Called before any await so the flow is captured before a new one starts.
     final cancellation = _oAuthFlowProvider.cancelOAuthFlow();
     emit(const LoginState.idle());
@@ -279,12 +167,6 @@ class LoginCubit({
     emit(LoginState.polling(handoff: attempt.handoff));
   }
 
-  /// Clears the poll guard unless a newer attempt (started after a cancel)
-  /// now owns it.
-  void _endPolling({required _LoginAttempt attempt}) {
-    if (_ownsAttempt(attempt: attempt)) _isPolling = false;
-  }
-
   /// The terminal cause of a cancelled or timed-out attempt: one whose browser
   /// never opened, on any launch, reports `launch` instead.
   LoginAttemptFailureCause _unrecoveredCause({
@@ -295,15 +177,14 @@ class LoginCubit({
     _PendingLoginAttempt() => LoginAttemptFailureCause.launch,
   };
 
-  /// Ends an OAuth attempt whose start or poll threw, unless the error is a
-  /// recoverable background interruption or the attempt was superseded.
+  /// Ends an OAuth attempt whose start or poll threw, unless the attempt was
+  /// superseded.
   void _failOAuthAttempt({
     required _LoginAttempt attempt,
     required Object error,
     required StackTrace stackTrace,
     required String description,
   }) {
-    if (_handlePollInterruption(error: error, attempt: attempt)) return;
     if (!_ownsAttempt(attempt: attempt)) {
       // Cancelled or replaced: the error only reports the flow being abandoned.
       logd("$description ended after it was superseded", error, stackTrace);
