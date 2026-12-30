@@ -69,6 +69,7 @@ export "src/models/plugin_prompt_part.dart";
 export "src/models/plugin_provider.dart";
 export "src/models/plugin_queued_prompt.dart";
 export "src/models/plugin_quota_interruption.dart";
+export "src/models/plugin_reset_time.dart";
 export "src/models/plugin_sesori_prompt_reach.dart";
 export "src/models/plugin_session.dart";
 export "src/models/plugin_session_activity.dart";

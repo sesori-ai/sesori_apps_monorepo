@@ -1,4 +1,5 @@
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -194,12 +195,13 @@ void main() {
 
       expect(message, isA<ClaudeRateLimitEventMessage>());
       final event = message as ClaudeRateLimitEventMessage;
-      expect(event.rateLimitType, ClaudeRateLimitType.sevenDay);
-      expect(event.utilization, 0.62);
-      expect(event.resetsAt, DateTime.fromMillisecondsSinceEpoch(1765900800 * 1000, isUtc: true));
+      expect(event.info.status, ClaudeRateLimitStatus.allowedWarning);
+      expect(event.info.rateLimitType, ClaudeRateLimitType.sevenDay);
+      expect(event.info.utilization, 0.62);
+      expect(event.info.resetsAt, 1765900800);
     });
 
-    test("parses a rate_limit_event without type or utilization as other", () {
+    test("parses a rate_limit_event without utilization or reset", () {
       final message = ClaudeStreamMessage.parse({
         "type": "rate_limit_event",
         "rate_limit_info": <String, Object?>{"status": "allowed", "rateLimitType": "five_hour"},
@@ -207,9 +209,42 @@ void main() {
 
       expect(message, isA<ClaudeRateLimitEventMessage>());
       final event = message as ClaudeRateLimitEventMessage;
-      expect(event.rateLimitType, ClaudeRateLimitType.other);
-      expect(event.utilization, isNull);
-      expect(event.resetsAt, isNull);
+      expect(event.info.rateLimitType, ClaudeRateLimitType.fiveHour);
+      expect(event.info.utilization, isNull);
+      expect(event.info.resetsAt, isNull);
+    });
+
+    test("an unknown rate-limit status is logged and never counts as rejected", () {
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      final lines = <String>[];
+      Log.sink = lines.add;
+
+      final message = ClaudeStreamMessage.parse({
+        "type": "rate_limit_event",
+        "rate_limit_info": <String, Object?>{"status": "paused", "rateLimitType": "five_hour"},
+      });
+
+      expect((message as ClaudeRateLimitEventMessage).info.status, ClaudeRateLimitStatus.unknown);
+      expect(lines.single, contains("'paused'"));
+    });
+
+    test("odd values anywhere in rate_limit_info read as missing or unknown", () {
+      for (final odd in <Object?>[null, true, "soon", <Object?>[], <String, Object?>{}, double.infinity, -1]) {
+        for (final info in <Object?>[
+          odd,
+          {"status": odd, "rateLimitType": odd, "utilization": odd, "resetsAt": odd},
+        ]) {
+          expect(
+            ClaudeStreamMessage.parse({"type": "rate_limit_event", "rate_limit_info": info}),
+            isA<ClaudeRateLimitEventMessage>()
+                .having((event) => event.info.status, "status", ClaudeRateLimitStatus.unknown)
+                .having((event) => event.info.rateLimitType, "rateLimitType", ClaudeRateLimitType.unknown)
+                .having((event) => event.info.utilization?.isFinite, "a finite utilization", isNot(isFalse)),
+            reason: "$info",
+          );
+        }
+      }
     });
 
     test("absorbs unknown types and unknown system subtypes", () {

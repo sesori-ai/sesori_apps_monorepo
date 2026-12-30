@@ -1,14 +1,36 @@
 /// Which plan rate limit a `rate_limit_event` frame measures.
 enum ClaudeRateLimitType() {
-  /// The weekly window across all models (`seven_day`).
+  fiveHour,
+
+  /// The weekly window across all models.
   sevenDay,
 
-  /// The five-hour window, a model-specific weekly window, overage, or a kind
-  /// this build does not know.
-  other;
+  /// The weekly window of the Opus models alone.
+  sevenDayOpus,
 
-  static ClaudeRateLimitType parse(Object? raw) => switch (raw) {
+  /// The weekly window of the Sonnet models alone.
+  sevenDaySonnet,
+  sevenDayOverageIncluded,
+  overage,
+
+  /// No kind, or one this build does not know.
+  unknown;
+
+  /// The model family this is the own limit of; null for the whole login's and
+  /// for [unknown].
+  String? get limitedModel => switch (this) {
+    sevenDayOpus => "Opus",
+    sevenDaySonnet => "Sonnet",
+    fiveHour || sevenDay || sevenDayOverageIncluded || overage || unknown => null,
+  };
+
+  static ClaudeRateLimitType parse({required Object? raw}) => switch (raw) {
+    "five_hour" => fiveHour,
     "seven_day" => sevenDay,
-    _ => other,
+    "seven_day_opus" => sevenDayOpus,
+    "seven_day_sonnet" => sevenDaySonnet,
+    "seven_day_overage_included" => sevenDayOverageIncluded,
+    "overage" => overage,
+    _ => unknown,
   };
 }

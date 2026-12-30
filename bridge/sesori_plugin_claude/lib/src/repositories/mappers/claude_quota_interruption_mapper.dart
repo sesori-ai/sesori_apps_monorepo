@@ -5,11 +5,15 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:timezone/timezone.dart" as tz;
 
+import "../../api/models/claude_rate_limit_info_dto.dart";
 import "../../api/models/claude_stream_message.dart";
+import "../../models/claude_rate_limit_status.dart";
+import "../../models/claude_rate_limit_type.dart";
 import "../claude_backend_catalog_repository.dart";
 import "claude_content_mapper.dart";
 
-/// Recognizes the tagged quota error observed in Claude Code transcripts.
+/// Recognizes the tagged quota error observed in Claude Code transcripts, and
+/// reads its limit from the last rate-limit frame before its own sentence.
 /// Process-wide rate-limit warnings are not evidence of a failed root turn.
 final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper contentMapper}) {
   this {
@@ -28,7 +32,11 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
   );
   static const _months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  PluginQuotaInterruption? map({required ClaudeAssistantMessage message, required DateTime observedAt}) {
+  PluginQuotaInterruption? map({
+    required ClaudeAssistantMessage message,
+    required ClaudeRateLimitEventMessage? lastRateLimit,
+    required DateTime observedAt,
+  }) {
     final id = message.messageId;
     if (message.parentToolUseId != null ||
         message.error != ClaudeAssistantError.rateLimit ||
@@ -41,14 +49,49 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
         if (block case ClaudeMappedTextContentBlock(:final text)) text,
     ].join("\n").trim();
     final limit = _limit.firstMatch(text);
-    if (limit == null) return null;
     final observed = (message.timestamp ?? observedAt).toUtc();
+    // A message can arrive late, so a reset that has passed by either clock is over.
+    final now = observedAt.isAfter(observed) ? observedAt : observed;
+    final rejected = _rejectedLimit(info: lastRateLimit?.info, now: now);
+    if (limit == null && rejected == null) return null;
+    final limitName = limit?[1];
+    var limitedModel = _limitedModel(limitName: limitName);
+    var reset = _parseReset(text: text, observedAt: observed);
+    if (rejected != null) {
+      final (:info, :resetAt) = rejected;
+      final frameModel = info.rateLimitType.limitedModel;
+      // A bare "You've hit your limit" doesn't say whose limit it is.
+      if (limitName != null && frameModel?.toLowerCase() != limitedModel?.toLowerCase()) {
+        Log.w(
+          "[claude] the last rate-limit frame is about '${info.rawRateLimitType}', the error about '$limitName'; "
+          "the error counts",
+        );
+      } else {
+        if (resetAt != null) reset = PluginQuotaResetKnown(resetAt: resetAt);
+        limitedModel = frameModel;
+      }
+    }
     return PluginQuotaInterruption(
       errorMessageId: id,
       observedAt: observed,
-      reset: _parseReset(text: text, observedAt: observed),
-      limitedModel: _limitedModel(limitName: limit[1]),
+      reset: reset,
+      limitedModel: limitedModel,
     );
+  }
+
+  /// [info] and its reset when it is a limit in force at [now]. It is sent only
+  /// when the reading changes, so it may be about an earlier outage. Whose limit
+  /// an unknown or missing kind is can't be said, so it is only logged.
+  ({ClaudeRateLimitInfoDto info, DateTime? resetAt})? _rejectedLimit({
+    required ClaudeRateLimitInfoDto? info,
+    required DateTime now,
+  }) {
+    if (info == null || info.status != ClaudeRateLimitStatus.rejected) return null;
+    final resetAt = resetTimeFromUnixSeconds(seconds: info.resetsAt, now: now);
+    if (resetAt != null && !resetAt.isAfter(now)) return null;
+    if (info.rateLimitType != ClaudeRateLimitType.unknown) return (info: info, resetAt: resetAt);
+    Log.w("[claude] the usage limit '${info.rawRateLimitType}' is not one this bridge knows; not used");
+    return null;
   }
 
   /// [limitName] when it is a model's own limit; every other one counts as the

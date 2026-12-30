@@ -7,7 +7,12 @@ void main() {
   final mapper = ClaudeQuotaInterruptionMapper(contentMapper: const ClaudeContentMapper());
   final observedAt = DateTime.utc(2026, 9, 23, 14, 12, 51);
 
-  PluginQuotaInterruption? map({required String text, required Map<String, Object?> fields}) => mapper.map(
+  PluginQuotaInterruption? mapAfter({
+    required Map<String, Object?>? rateLimitInfo,
+    required String text,
+    required Map<String, Object?> fields,
+    Duration arrivesAfter = Duration.zero,
+  }) => mapper.map(
     message: ClaudeStreamMessage.parse({
       "type": "assistant",
       "uuid": "transcript-uuid",
@@ -21,8 +26,19 @@ void main() {
       },
       ...fields,
     }) as ClaudeAssistantMessage,
-    observedAt: observedAt.add(const Duration(days: 1)),
+    lastRateLimit: rateLimitInfo == null
+        ? null
+        : ClaudeStreamMessage.parse({
+            "type": "rate_limit_event",
+            "session_id": "s",
+            "uuid": "u",
+            "rate_limit_info": rateLimitInfo,
+          }) as ClaudeRateLimitEventMessage,
+    observedAt: observedAt.add(arrivesAfter),
   );
+
+  PluginQuotaInterruption? map({required String text, required Map<String, Object?> fields}) =>
+      mapAfter(rateLimitInfo: null, text: text, fields: fields, arrivesAfter: const Duration(days: 1));
 
   test("observed Sofia quota keeps the visible error ID and original UTC time", () {
     final interruption =
@@ -268,6 +284,143 @@ void main() {
     expect(lines, isEmpty);
     map(text: "You've hit your Organization limit · resets 6pm (Europe/Sofia)", fields: const {});
     expect(lines.single, allOf(contains("'Organization'"), isNot(contains("6pm"))));
+  });
+
+  group("after a rate-limit frame", () {
+    const sentence = "You've hit your session limit · resets 6:30pm (Europe/Sofia)";
+    final sentenceReset = DateTime.utc(2026, 9, 23, 15, 30);
+    final frameReset = DateTime.utc(2026, 9, 25, 9);
+    late List<String> lines;
+
+    setUp(() {
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      lines = [];
+      Log.sink = lines.add;
+    });
+
+    Map<String, Object?> info({required String status, required String? type, required DateTime resetsAt}) => {
+      "status": status,
+      "resetsAt": resetsAt.millisecondsSinceEpoch ~/ 1000,
+      "rateLimitType": ?type,
+    };
+
+    void expectLimit({
+      required Map<String, Object?> rateLimitInfo,
+      required String text,
+      required DateTime resetAt,
+      required String? limitedModel,
+    }) {
+      final interruption =
+          mapAfter(rateLimitInfo: rateLimitInfo, text: text, fields: const {}) ?? fail("not reported: $text");
+      expect(
+        interruption.reset,
+        isA<PluginQuotaResetKnown>().having((reset) => reset.resetAt, "resetAt", resetAt),
+        reason: "$rateLimitInfo, $text",
+      );
+      expect(interruption.limitedModel, limitedModel, reason: "$rateLimitInfo, $text");
+    }
+
+    test("a rejected one gives the reset and the kind of limit, whatever the error says", () {
+      for (final (type, limitedModel) in [
+        ("five_hour", null),
+        ("seven_day", null),
+        ("seven_day_overage_included", null),
+        ("overage", null),
+        ("seven_day_opus", "Opus"),
+        ("seven_day_sonnet", "Sonnet"),
+      ]) {
+        for (final text in ["Usage is used up", "You've hit your limit · resets 6:30pm (Europe/Sofia)"]) {
+          expectLimit(
+            rateLimitInfo: info(status: "rejected", type: type, resetsAt: frameReset),
+            text: text,
+            resetAt: frameReset,
+            limitedModel: limitedModel,
+          );
+        }
+      }
+      expectLimit(
+        rateLimitInfo: info(status: "rejected", type: "seven_day_opus", resetsAt: frameReset),
+        text: "You've hit your Opus limit · resets 6:30pm (Europe/Sofia)",
+        resetAt: frameReset,
+        limitedModel: "Opus",
+      );
+      expect(lines, isEmpty);
+    });
+
+    test("one whose reset is past, or that isn't rejected, changes nothing", () {
+      for (final (status, resetsAt) in [
+        ("rejected", observedAt.subtract(const Duration(minutes: 1))),
+        ("allowed", frameReset),
+        ("allowed_warning", frameReset),
+        ("paused", frameReset),
+      ]) {
+        final rateLimitInfo = info(status: status, type: "seven_day_opus", resetsAt: resetsAt);
+        expectLimit(rateLimitInfo: rateLimitInfo, text: sentence, resetAt: sentenceReset, limitedModel: null);
+        expect(mapAfter(rateLimitInfo: rateLimitInfo, text: "429 Too many requests", fields: const {}), isNull);
+      }
+    });
+
+    test("an unknown or missing kind is not used, and logged once per refused turn", () {
+      for (final type in ["seven_day_newfamily", null]) {
+        final rateLimitInfo = info(status: "rejected", type: type, resetsAt: frameReset);
+        lines.clear();
+        expect(mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {}), isNull);
+        expect(lines.single, contains("'$type'"));
+        expectLimit(rateLimitInfo: rateLimitInfo, text: sentence, resetAt: sentenceReset, limitedModel: null);
+        expectLimit(
+          rateLimitInfo: rateLimitInfo,
+          text: "You've hit your Opus limit · resets 6:30pm (Europe/Sofia)",
+          resetAt: sentenceReset,
+          limitedModel: "Opus",
+        );
+        expect(lines, hasLength(3));
+      }
+    });
+
+    test("one whose reset passed before the error arrived is not used", () {
+      final rateLimitInfo = info(
+        status: "rejected",
+        type: "five_hour",
+        resetsAt: observedAt.add(const Duration(seconds: 1)),
+      );
+      PluginQuotaInterruption? arriving({required Duration after}) =>
+          mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {}, arrivesAfter: after);
+      expect(arriving(after: Duration.zero), isNotNull);
+      expect(arriving(after: const Duration(seconds: 2)), isNull);
+    });
+
+    test("one with no usable reset still tells the limit, with the error's reset if it has one", () {
+      for (final resetsAt in <Object?>[null, "soon", double.infinity, -1, 99999999999999, 1798604400000]) {
+        final rateLimitInfo = {"status": "rejected", "rateLimitType": "seven_day_opus", "resetsAt": resetsAt};
+        final bare = mapAfter(rateLimitInfo: rateLimitInfo, text: "Usage is used up", fields: const {});
+        expect(bare?.reset, isA<PluginQuotaResetUnknown>(), reason: "$resetsAt");
+        expect(bare?.limitedModel, "Opus", reason: "$resetsAt");
+        expectLimit(
+          rateLimitInfo: rateLimitInfo,
+          text: "You've hit your Opus limit · resets 6:30pm (Europe/Sofia)",
+          resetAt: sentenceReset,
+          limitedModel: "Opus",
+        );
+      }
+    });
+
+    test("the error wins when the two disagree on whose limit it is", () {
+      for (final (type, name, limitedModel) in [
+        ("seven_day_opus", "session", null),
+        ("five_hour", "Opus", "Opus"),
+        ("seven_day_sonnet", "Opus", "Opus"),
+      ]) {
+        lines.clear();
+        expectLimit(
+          rateLimitInfo: info(status: "rejected", type: type, resetsAt: frameReset),
+          text: "You've hit your $name limit · resets 6:30pm (Europe/Sofia)",
+          resetAt: sentenceReset,
+          limitedModel: limitedModel,
+        );
+        expect(lines.single, allOf(contains("'$type'"), contains("'$name'")));
+      }
+    });
   });
 
   test("a reset without a zone is read in this computer's zone", () {

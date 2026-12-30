@@ -1,10 +1,10 @@
 import "../../models/claude_compact_metadata.dart";
 import "../../models/claude_message_origin_kind.dart";
-import "../../models/claude_rate_limit_type.dart";
 import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
 import "../../models/claude_task_type.dart";
 import "../../models/claude_tool_use_result.dart";
+import "claude_rate_limit_info_dto.dart";
 import "claude_token_usage_dto.dart";
 
 /// One line of the CLI's stream-json stdout.
@@ -100,12 +100,8 @@ sealed class const ClaudeStreamMessage({
           _ => ClaudeUnknownMessage(type: type, subtype: subtype, sessionId: sessionId, uuid: uuid),
         };
       case "rate_limit_event":
-        final info = _mapOrEmpty(json["rate_limit_info"]);
-        final resetsAt = _intOrNull(info["resetsAt"]);
         return ClaudeRateLimitEventMessage(
-          rateLimitType: ClaudeRateLimitType.parse(info["rateLimitType"]),
-          utilization: _doubleOrNull(info["utilization"]),
-          resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+          info: ClaudeRateLimitInfoDto.fromJson(_mapOrEmpty(json["rate_limit_info"])),
           sessionId: sessionId,
           uuid: uuid,
         );
@@ -150,8 +146,6 @@ sealed class const ClaudeStreamMessage({
 String? _stringOrNull(Object? value) => value is String ? value : null;
 
 int? _intOrNull(Object? value) => value is num ? value.toInt() : null;
-
-double? _doubleOrNull(Object? value) => value is num ? value.toDouble() : null;
 
 DateTime? _dateTimeOrNull(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
@@ -638,14 +632,7 @@ final class const ClaudeControlResponseMessage({
 /// last request counted against most, sent when that reading changes. Only
 /// claude.ai subscription logins get it.
 final class const ClaudeRateLimitEventMessage({
-  required final ClaudeRateLimitType rateLimitType,
-
-  /// The share of that limit used. The SDK types leave the unit undocumented;
-  /// it mirrors the API's unified rate-limit headers, a fraction from 0 to 1.
-  required final double? utilization,
-
-  /// When that limit's window resets (the frame sends Unix seconds).
-  required final DateTime? resetsAt,
+  required final ClaudeRateLimitInfoDto info,
   required super.sessionId,
   required super.uuid,
 }) extends ClaudeStreamMessage;

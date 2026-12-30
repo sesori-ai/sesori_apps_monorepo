@@ -146,6 +146,10 @@ final class _SessionTurnState() {
   /// Sesori's leave [queue] at their echo, which the bridge makes at once.
   final Map<String, _QueuedPrompt> unsettledPrompts = {};
   PluginQuotaInterruption? quotaCandidate;
+
+  /// The running process's last reading of its plan's limits. It is sent only
+  /// when it changes, so it can be hours old.
+  ClaudeRateLimitEventMessage? lastRateLimit;
 }
 
 /// Serializes Claude dispatch and selection changes while allowing ordinary
@@ -694,6 +698,7 @@ final class ClaudeSessionService({
         mode.settleUnaccepted();
         return _finish(sessionId: sessionId, state: state, outcome: null);
       }
+      final modelBefore = _processes.appliedSelection(sessionId: sessionId)?.model;
       await _processes.ensureResident(
         accountId: accountId,
         sessionId: sessionId,
@@ -707,6 +712,9 @@ final class ClaudeSessionService({
         fastMode: fastMode,
         allowedTools: _approvals.allowedToolsForSession(sessionId: sessionId),
       );
+      // The process sends no new reading for a model change, so the old model's own limit would count for the new one.
+      final isModelChange = model != null && model != modelBefore;
+      if (isModelChange && state.lastRateLimit?.info.rateLimitType.limitedModel != null) state.lastRateLimit = null;
       // Turn off can land while that relaunches the process in accept-edits,
       // after the mode above was read: leave it now that the grant is gone.
       await _processes.switchPermissionMode(
@@ -1336,6 +1344,8 @@ final class ClaudeSessionService({
         final state = _turns[event.sessionId];
         if (state != null) {
           state.quotaCandidate = null;
+          // The next process may run on another account, and sends its own.
+          state.lastRateLimit = null;
           // The wakeup timer and every resident task died with the process,
           // and `--resume` does not rearm or restart them.
           state.wakeupAt = null;
@@ -1442,6 +1452,7 @@ final class ClaudeSessionService({
 
   void _trackQuota({required String sessionId, required ClaudeStreamMessage message}) {
     final state = _turns[sessionId];
+    if (state != null && message is ClaudeRateLimitEventMessage) state.lastRateLimit = message;
     if (state == null || state.aborting != null) return;
     switch (message) {
       case ClaudeAssistantMessage(parentToolUseId: final String _) ||
@@ -1449,7 +1460,11 @@ final class ClaudeSessionService({
           ClaudeStreamEventMessage(parentToolUseId: final String _):
         return;
       case ClaudeAssistantMessage():
-        state.quotaCandidate = _quotaMapper.map(message: message, observedAt: _clock.now());
+        state.quotaCandidate = _quotaMapper.map(
+          message: message,
+          lastRateLimit: state.lastRateLimit,
+          observedAt: _clock.now(),
+        );
       case ClaudeUserMessage() || ClaudeStreamEventMessage(eventType: ClaudeStreamEventType.messageStart):
         // Trailing frames close the current message; only a new message
         // supersedes its quota observation.
