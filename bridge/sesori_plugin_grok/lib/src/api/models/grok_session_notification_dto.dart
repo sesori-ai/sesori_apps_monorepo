@@ -110,11 +110,8 @@ sealed class GrokSubagentUpdate with _$GrokSubagentUpdate {
     @JsonKey(name: "will_wake") required bool? willWake,
   }) = GrokSubagentFinished;
 
-  /// A turn ended: completed, failed or cancelled. Grok leaves [usage] out when
-  /// no model call of the turn finished (verified 2.0.25).
   const factory turnCompleted({
     @JsonKey(name: "prompt_id") required String? promptId,
-    required GrokTurnUsageDto? usage,
   }) = GrokTurnCompleted;
 
   /// An automatic compaction started (verified 1.0.30). Grok also sends
@@ -138,13 +135,42 @@ sealed class GrokSubagentUpdate with _$GrokSubagentUpdate {
   factory fromJson(Map<String, dynamic> json) => _$GrokSubagentUpdateFromJson(json);
 }
 
+/// The usage side of a `turn_completed`, read apart from [GrokTurnCompleted] so
+/// a damaged count can never keep the turn from ending.
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokEndedTurnUsageDto with _$GrokEndedTurnUsageDto {
+  const factory({
+    required GrokEndedTurnUsageUpdateDto update,
+    @JsonKey(name: "_meta") required GrokReplayMetaDto? meta,
+  }) = _GrokEndedTurnUsageDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokEndedTurnUsageDtoFromJson(json);
+}
+
+/// Grok leaves [usage] out when no model call of the turn finished (verified
+/// 2.0.25).
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokEndedTurnUsageUpdateDto with _$GrokEndedTurnUsageUpdateDto {
+  const factory({required GrokTurnUsageDto? usage}) = _GrokEndedTurnUsageUpdateDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokEndedTurnUsageUpdateDtoFromJson(json);
+}
+
 /// What a turn's own model calls used. Only its presence is read, because the
-/// session's total holds the counts (see [GrokSessionUsageDto]).
+/// session's total holds the counts.
 @Freezed(fromJson: true, toJson: false)
 sealed class GrokTurnUsageDto with _$GrokTurnUsageDto {
   const factory({required int? totalTokens}) = _GrokTurnUsageDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GrokTurnUsageDtoFromJson(json);
+}
+
+/// [isReplay] marks an event a `session/load` repeats.
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokReplayMetaDto with _$GrokReplayMetaDto {
+  const factory({required bool? isReplay}) = _GrokReplayMetaDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokReplayMetaDtoFromJson(json);
 }
 
 /// `_x.ai/queue/changed` params: Grok's prompt queue for one session, with
@@ -163,13 +189,12 @@ sealed class GrokQueueChangedDto with _$GrokQueueChangedDto {
 
 /// A session notification's `_meta`: Grok's id for the event and when the
 /// agent recorded it. Both are the same live and in `session/load` replay
-/// (verified 1.0.30). [isReplay] marks an event a `session/load` repeats.
+/// (verified 1.0.30).
 @Freezed(fromJson: true, toJson: false)
 sealed class GrokEventMetaDto with _$GrokEventMetaDto {
   const factory({
     required String? eventId,
     required int? agentTimestampMs,
-    required bool? isReplay,
   }) = _GrokEventMetaDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GrokEventMetaDtoFromJson(json);

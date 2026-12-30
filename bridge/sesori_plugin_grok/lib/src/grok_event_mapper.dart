@@ -92,6 +92,7 @@ class GrokEventMapper({
       Log.w("[grok] ignored malformed session notification", error, stackTrace);
       return const [];
     }
+    if (dto.update is GrokTurnCompleted) _recordUsage(sessionId: dto.sessionId, params: notification.params);
     return switch (dto.update) {
       GrokSubagentSpawned(:final childSessionId, :final subagentType, :final description, :final model) => _spawned(
         sessionId: dto.sessionId,
@@ -129,11 +130,9 @@ class GrokEventMapper({
         output: output,
         error: error,
       ),
-      GrokTurnCompleted(:final promptId, :final usage) => _turnCompleted(
-        sessionId: dto.sessionId,
+      GrokTurnCompleted(:final promptId) => _releaseAutonomousRootTurn(
+        rootSessionId: dto.sessionId,
         promptId: promptId,
-        usage: usage,
-        isReplay: dto.meta?.isReplay ?? false,
       ),
       GrokAutoCompactStarted() => _compactionRow(
         sessionId: dto.sessionId,
@@ -240,18 +239,19 @@ class GrokEventMapper({
     ),
   ];
 
-  /// A sub-agent's own turns are part of its root's total, so only a root's
-  /// turns are counted.
-  List<BridgeSseEvent> _turnCompleted({
-    required String sessionId,
-    required String? promptId,
-    required GrokTurnUsageDto? usage,
-    required bool isReplay,
-  }) {
-    if (!isReplay && usage?.totalTokens != null && !childSessions.isChild(sessionId: sessionId)) {
-      turnUsageTracker.recordEndedTurn(sessionId: sessionId);
+  /// Records an ended turn to count. A sub-agent's own turns are part of its
+  /// root's total, so only a root's turns are.
+  void _recordUsage({required String sessionId, required Map<String, dynamic> params}) {
+    if (childSessions.isChild(sessionId: sessionId)) return;
+    final GrokEndedTurnUsageDto turn;
+    try {
+      turn = GrokEndedTurnUsageDto.fromJson(params);
+    } on Object catch (error, stackTrace) {
+      Log.w("[grok] malformed turn usage; not counting this turn", error, stackTrace);
+      return;
     }
-    return _releaseAutonomousRootTurn(rootSessionId: sessionId, promptId: promptId);
+    if (turn.update.usage?.totalTokens == null || (turn.meta?.isReplay ?? false)) return;
+    turnUsageTracker.recordEndedTurn(sessionId: sessionId);
   }
 
   List<BridgeSseEvent> _releaseAutonomousRootTurn({

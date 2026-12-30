@@ -228,6 +228,43 @@ void main() {
     expect(counted, isEmpty);
   });
 
+  for (final (name, usage, meta) in <(String, Object, Map<String, Object>)>[
+    ("a damaged count", {"totalTokens": "many"}, {}),
+    ("a damaged usage", "many", {}),
+    ("a damaged replay mark", {"totalTokens": 5}, {"isReplay": "no"}),
+  ]) {
+    test("$name still ends the turn, uncounted", () async {
+      void update(Map<String, Object?> update) => fake.emit({
+        "jsonrpc": "2.0",
+        "method": GrokSessionProtocol.notificationMethod,
+        "params": {"sessionId": _root, "update": update, "_meta": meta},
+      });
+      update({
+        "sessionUpdate": "subagent_spawned",
+        "subagent_id": _child,
+        "child_session_id": _child,
+        "description": "Synthetic child",
+      });
+      update({
+        "sessionUpdate": "subagent_finished",
+        "subagent_id": _child,
+        "child_session_id": _child,
+        "status": "completed",
+        "will_wake": true,
+      });
+      await settle();
+      expect(plugin.childSessionTracker.hasRootHold(sessionId: _root), isTrue);
+      update({
+        "sessionUpdate": "turn_completed",
+        "prompt_id": "subagent-completed-$_child",
+        "usage": usage,
+      });
+      await settle();
+      expect(plugin.childSessionTracker.hasRootHold(sessionId: _root), isFalse);
+      expect(reads(), isEmpty);
+    });
+  }
+
   test("a new Grok process starts the count at 0", () async {
     await play(name: "after a restart");
     counted.clear();
