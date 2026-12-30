@@ -1974,33 +1974,7 @@ void main() {
       final later = soon + 3 * 24 * 3600;
       final past = soon - 24 * 3600;
 
-      // As Codex sends it, the same in 0.179.0 and 0.180.0.
-      PluginQuotaReset resetAfter({
-        required Object? reachedType,
-        required (int, int?) primary,
-        required (int, int?)? secondary,
-      }) {
-        mapper.mapParsed(
-          notification: CodexServerNotification(
-            method: "account/rateLimits/updated",
-            params: {
-              "rateLimits": {
-                "limitId": "codex",
-                "limitName": null,
-                "normalModelSlug": null,
-                "primary": {"usedPercent": primary.$1, "windowDurationMins": 300, "resetsAt": primary.$2},
-                "secondary": secondary == null
-                    ? null
-                    : {"usedPercent": secondary.$1, "windowDurationMins": 10080, "resetsAt": secondary.$2},
-                "credits": {"hasCredits": false, "unlimited": false, "balance": "0"},
-                "individualLimit": null,
-                "spendControlReached": null,
-                "planType": "plus",
-                "rateLimitReachedType": reachedType,
-              },
-            },
-          ),
-        );
+      PluginQuotaReset refuse() {
         final events = mapper.mapParsed(
           notification: const CodexServerNotification(
             method: "turn/completed",
@@ -2023,7 +1997,92 @@ void main() {
             },
           ),
         );
+        expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
         return events.whereType<BridgeSseSessionQuotaBlocked>().single.interruption.reset;
+      }
+
+      // As Codex sends it, the same in 0.179.0 and 0.180.0.
+      PluginQuotaReset resetAfter({
+        required Object? reachedType,
+        required (Object, Object?) primary,
+        required (int, int?)? secondary,
+        Object? primaryMinutes = 300,
+      }) {
+        mapper.mapParsed(
+          notification: CodexServerNotification(
+            method: "account/rateLimits/updated",
+            params: {
+              "rateLimits": {
+                "limitId": "codex",
+                "limitName": null,
+                "normalModelSlug": null,
+                "primary": {"usedPercent": primary.$1, "windowDurationMins": primaryMinutes, "resetsAt": primary.$2},
+                "secondary": secondary == null
+                    ? null
+                    : {"usedPercent": secondary.$1, "windowDurationMins": 10080, "resetsAt": secondary.$2},
+                "credits": {"hasCredits": false, "unlimited": false, "balance": "0"},
+                "individualLimit": null,
+                "spendControlReached": null,
+                "planType": "plus",
+                "rateLimitReachedType": reachedType,
+              },
+            },
+          ),
+        );
+        return refuse();
+      }
+
+      for (final odd in [99999999999999, soon * 1000, -1]) {
+        test("is told without a reset of $odd", () {
+          expect(
+            resetAfter(reachedType: "rate_limit_reached", primary: (100, odd), secondary: null),
+            isA<PluginQuotaResetUnknown>(),
+          );
+        });
+      }
+
+      for (final (name, primary) in [
+        ("reset", (100, "soon")),
+        ("share", ("all", soon)),
+      ]) {
+        test("doesn't get the reset of the update before a damaged one: $name", () {
+          expect(
+            resetAfter(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null),
+            isA<PluginQuotaResetKnown>(),
+          );
+          // The plugin catches and logs what one notification throws.
+          expect(
+            () => resetAfter(reachedType: "rate_limit_reached", primary: primary, secondary: null),
+            throwsA(isA<TypeError>()),
+          );
+          expect(refuse(), isA<PluginQuotaResetUnknown>());
+        });
+      }
+
+      for (final (minutes, isKnown) in [
+        (-1, false),
+        (0, false),
+        (731, false),
+        (null, false),
+        (299, true),
+        (1440, true),
+        (43200, true),
+        (525600, true),
+      ]) {
+        test("${isKnown ? "has" : "doesn't get"} the reset of a used-up window of $minutes minutes", () {
+          final previous = Log.sink;
+          addTearDown(() => Log.sink = previous);
+          final lines = <String>[];
+          Log.sink = lines.add;
+          final reset = resetAfter(
+            reachedType: "rate_limit_reached",
+            primary: (100, soon),
+            secondary: null,
+            primaryMinutes: minutes,
+          );
+          expect(reset, isKnown ? isA<PluginQuotaResetKnown>() : isA<PluginQuotaResetUnknown>());
+          expect(lines, isKnown ? isEmpty : [contains("$minutes minutes")]);
+        });
       }
 
       for (final (name, primary, secondary, seconds) in [
@@ -2079,16 +2138,35 @@ void main() {
       }
     });
 
-    for (final Object? kind in [
-      null,
-      "rateLimitExceeded",
-      "organizationSpendLimitExceeded",
-      "aKindOfALaterCodex",
-      {
-        "responseTooManyFailedAttempts": {"httpStatusCode": 429},
-      },
+    for (final (Object? kind, isUsedUp, isKnown) in [
+      ("usageLimitExceeded", true, true),
+      (
+        {
+          "usageLimitExceeded": {"httpStatusCode": 429},
+        },
+        true,
+        true,
+      ),
+      (null, false, true),
+      ("rateLimitExceeded", false, true),
+      ("organizationSpendLimitExceeded", false, true),
+      (
+        {
+          "responseTooManyFailedAttempts": {"httpStatusCode": 429},
+        },
+        false,
+        true,
+      ),
+      ("aKindOfALaterCodex", false, false),
+      (42, false, false),
+      (<Object?>[], false, false),
+      (<String, Object?>{}, false, false),
     ]) {
-      test("a failed turn/completed of kind $kind is no used-up allowance", () {
+      test("a failed turn/completed of kind $kind, a used-up allowance: $isUsedUp", () {
+        final previous = Log.sink;
+        addTearDown(() => Log.sink = previous);
+        final lines = <String>[];
+        Log.sink = lines.add;
         final events = mapper.mapParsed(
           notification: CodexServerNotification(
             method: "turn/completed",
@@ -2102,7 +2180,9 @@ void main() {
             },
           ),
         );
-        expect(events.whereType<BridgeSseSessionQuotaBlocked>(), isEmpty);
+        expect(events.whereType<BridgeSseSessionQuotaBlocked>(), hasLength(isUsedUp ? 1 : 0));
+        expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+        expect(lines.where((line) => line.contains("unknown error kind")), hasLength(isKnown ? 0 : 1));
       });
     }
 

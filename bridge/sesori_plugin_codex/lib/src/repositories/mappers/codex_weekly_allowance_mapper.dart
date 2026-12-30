@@ -25,10 +25,9 @@ final class const CodexWeeklyAllowanceMapper() {
     if (limitId != null && limitId != _codexLimitId) return null;
     for (final window in [snapshot.primary, snapshot.secondary]) {
       if (window == null || !_isWeekly(window)) continue;
-      final resetsAt = window.resetsAt;
       return PluginWeeklyAllowance(
         usedPercent: window.usedPercent.clamp(0, 100),
-        resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+        resetsAt: resetTimeFromUnixSeconds(seconds: window.resetsAt, now: readStartedAt),
         readStartedAt: readStartedAt,
       );
     }

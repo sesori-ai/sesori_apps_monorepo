@@ -369,6 +369,8 @@ class CodexEventMapper({
 
       // Sent after each turn, once per metered bucket.
       case "account/rateLimits/updated":
+        // A damaged update fails to decode; the one before it is outdated either way.
+        _lastRateLimits = null;
         final snapshot = CodexRateLimitsUpdatedDto.fromJson(params).rateLimits;
         _lastRateLimits = snapshot;
         if (snapshot.rateLimitReachedType == CodexRateLimitReachedType.unknown) {
@@ -402,16 +404,7 @@ class CodexEventMapper({
   /// Whether a failed turn's [error] says that the account's allowance is
   /// used up. Every other kind, a spend limit included, is a plain failure.
   static bool _isUsageLimitError({required Map<String, dynamic>? error}) {
-    final raw = switch (error?["codexErrorInfo"]) {
-      null => null,
-      final String kind => kind,
-      final Map<dynamic, dynamic> info when info.length == 1 => "${info.keys.single}",
-      final other => "${other.runtimeType}",
-    };
-    if (raw == null) return false;
-    final kind = CodexErrorKind.values.asNameMap()[raw] ?? CodexErrorKind.unknown;
-    if (kind == CodexErrorKind.unknown) Log.e("[codex] turn/completed has an unknown error kind: $raw");
-    return kind == CodexErrorKind.usageLimitExceeded;
+    return error != null && CodexTurnErrorDto.fromJson(error).codexErrorInfo == CodexErrorKind.usageLimitExceeded;
   }
 
   PluginMessage? _turnErrorMessage({

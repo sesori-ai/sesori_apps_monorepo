@@ -44,7 +44,8 @@ lists the rows that stayed unexecuted.
   Missing timestamps, absent resets, zero or malformed durations remain unknown.
 - Codex reports a failed turn whose `codexErrorInfo` is `usageLimitExceeded`. The reset is that of the used-up window
   (the later one of two) in the `account/rateLimits/updated` right before it, only when its `rateLimitReachedType` is
-  `rate_limit_reached` and the reset is still ahead; used-up credits, spend caps and unknown types have none. It
+  `rate_limit_reached`, the window has a duration Codex names, and the reset is still ahead and at most 32 days away;
+  used-up credits, spend caps, unknown types or durations and damaged values have none. It
   never schedules a continuation, and its chats show no continuation card. Rate and spend limits do not report.
 - Stop/cancellation and process exit discard unsettled candidates. Each settled
   candidate is emitted at most once. History reads do not emit quota events.
