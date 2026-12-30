@@ -149,25 +149,6 @@ class VoiceTranscriptionService({
     }
   }
 
-  /// Has [session] finish what it still records, and waits until it let go of
-  /// the microphone, also when it was stopping or closing already, not for its
-  /// words.
-  Future<void> _takeOver({required VoiceTranscriptionSession session}) async {
-    _requestFinish(session: session);
-    try {
-      await session._startFuture;
-      await session._cancelFuture;
-      await session._stopFuture;
-      if (session._state case _VoiceSessionLiveFinishing(:final run)) await run.microphoneStopped;
-    } on VoiceTranscriptionError catch (error) {
-      logd("The dictation taken over did not finish: $error");
-    } on VoiceCaptureError catch (error, stackTrace) {
-      logw("The dictation taken over could not stop cleanly", error, stackTrace);
-    }
-    // Closing stops the recorder too, and can begin while the above waits.
-    if (session._state is _VoiceSessionClosing) await session._closed.future;
-  }
-
   Future<void> _start({
     required VoiceTranscriptionSession session,
     required VoiceTranscriptionSession? previous,
@@ -180,9 +161,10 @@ class VoiceTranscriptionService({
     if (session._allowLive && !session._canRunOnDevice) unawaited(_checkOnDevice(session: session));
 
     try {
-      if (previous != null && previous != session) await _takeOver(session: previous);
+      if (previous != session) _requestFinish(session: previous);
       final prewarmFuture = session._prewarmFuture;
       if (prewarmFuture != null) await prewarmFuture.timeout(_recorderPrewarmTimeout);
+      await _capture.microphoneFree;
       if (!_ownsGeneration(session: session, generation: generation)) {
         throw VoiceTranscriptionError.cancelled();
       }
@@ -255,6 +237,7 @@ class VoiceTranscriptionService({
       logw("Live capture could not start; recording instead", error, stackTrace);
       unawaited(_closeUnusedSocket(connecting: connecting));
       await captureSession.cancel();
+      if (!_ownsGeneration(session: session, generation: generation)) throw VoiceTranscriptionError.cancelled();
       await _startFileCapture(session: session, generation: generation, fellBackFromLive: true);
       return;
     } on Object {
@@ -595,14 +578,7 @@ class VoiceTranscriptionService({
   Future<void> close({required VoiceTranscriptionSession session}) async {
     if (session._state is _VoiceSessionDisposed) return;
     if (session._state is! _VoiceSessionClosing) invalidate(session: session);
-    try {
-      await _close(session: session);
-    } finally {
-      if (!session._closed.isCompleted) session._closed.complete();
-    }
-  }
 
-  Future<void> _close({required VoiceTranscriptionSession session}) async {
     final prewarmFuture = session._prewarmFuture;
     if (prewarmFuture != null) {
       try {
@@ -716,7 +692,6 @@ class VoiceTranscriptionSession._({
   Future<void>? _startFuture;
   Future<VoiceRecordingArtifact>? _stopFuture;
   Future<void>? _cancelFuture;
-  final Completer<void> _closed = Completer<void>();
   Timer? _maxDurationTimer;
 
   /// False until the voice mode says live and this host can stream, which is also

@@ -71,6 +71,12 @@ class FlutterVoiceCapture({
   Future<void>? _prewarmFuture;
   int _activeCaptures = 0;
 
+  /// One per capture, from before its recorder starts until it has stopped.
+  final Set<Completer<void>> _microphoneHolds = {};
+
+  @override
+  Future<void> get microphoneFree => [for (final hold in _microphoneHolds) hold.future].wait;
+
   @override
   Future<void> prewarm() {
     final recorderPrewarm = _recorderPrewarm;
@@ -224,6 +230,7 @@ final class _FlutterVoiceCaptureSession({
   _CaptureMode _captureMode = const _CaptureIdle();
   WakeLockLease? _wakeLockLease;
   _VoiceCaptureActivityLease? _activityLease;
+  Completer<void>? _microphoneHold;
   String? _currentPath;
   bool _isClosed = false;
 
@@ -249,15 +256,24 @@ final class _FlutterVoiceCaptureSession({
   Future<T> _startLeased<T>({required Future<T> Function() startNative}) async {
     if (_isClosed || _captureMode is! _CaptureIdle) throw VoiceCaptureError.failed(innerError: null);
 
-    final activityLease = await _owner._acquireActivity();
+    _owner._microphoneHolds.add(_microphoneHold = Completer<void>());
+    _VoiceCaptureActivityLease? activityLease;
     try {
+      activityLease = await _owner._acquireActivity();
       final started = await startNative();
       _activityLease = activityLease;
       return started;
     } on Object {
-      activityLease.release();
+      activityLease?.release();
+      _releaseMicrophone();
       rethrow;
     }
+  }
+
+  void _releaseMicrophone() {
+    final hold = _microphoneHold;
+    _microphoneHold = null;
+    if (_owner._microphoneHolds.remove(hold)) hold?.complete();
   }
 
   Future<void> _requirePermission() async {
@@ -380,6 +396,7 @@ final class _FlutterVoiceCaptureSession({
     }
     _stopAmplitudeMonitoring();
     _captureMode = const _CaptureIdle();
+    _releaseMicrophone();
     mode.pcmCapture.end();
   }
 
@@ -396,6 +413,7 @@ final class _FlutterVoiceCaptureSession({
     } finally {
       _stopAmplitudeMonitoring();
       _captureMode = const _CaptureIdle();
+      _releaseMicrophone();
     }
 
     if (path == null || path.isEmpty) throw VoiceCaptureError.failed(innerError: null);
@@ -429,6 +447,8 @@ final class _FlutterVoiceCaptureSession({
       } catch (error, stackTrace) {
         loge("Failed to stop recorder during cancel", error, stackTrace);
       }
+      // Not while it still starts: that start releases it, or the cancel after it.
+      _releaseMicrophone();
     }
     _captureMode = const _CaptureIdle();
     if (mode is _CaptureStreamingPcm) mode.pcmCapture.end();
