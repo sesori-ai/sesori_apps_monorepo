@@ -1,5 +1,3 @@
-import "dart:math" as math;
-
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/composer/composer_attachment.dart";
@@ -179,42 +177,6 @@ final class const ComposerDraftCalculator() {
             voiceSpans: [VoiceOriginSpan(start: 0, end: text.length)],
           )
         : ComposerDraft.typed(text: text);
-  }
-
-  /// The [prompt] a bridge queue lists as a message of this app's own, to be
-  /// sent with what the composer shows, as the list does not say what it was
-  /// sent with. [attachments] are those the app still has.
-  QueuedSessionSubmission bridgePromptSubmission({
-    required QueuedSessionPrompt prompt,
-    required List<ComposerAttachment> attachments,
-    required String? agent,
-    required AgentModel? agentModel,
-    required bool fastMode,
-  }) {
-    final text = prompt.text ?? "";
-    if (prompt.command case final command?) {
-      return QueuedSessionSubmission.command(
-        promptId: prompt.id,
-        text: text,
-        command: command,
-        commandSource: prompt.commandSource,
-        agent: agent,
-        agentModel: agentModel,
-        fastMode: fastMode,
-      );
-    }
-    final words = unwrapDictatedText(text: text);
-    final dictated = words != text && words.isNotEmpty;
-    return QueuedSessionSubmission.text(
-      promptId: prompt.id,
-      text: dictated ? words : text,
-      inputMode: dictated ? ComposerInputMode.voiceAssisted : ComposerInputMode.typed,
-      attachments: attachments,
-      missingAttachmentCount: math.max(0, prompt.attachmentCount - attachments.length),
-      agent: agent,
-      agentModel: agentModel,
-      fastMode: fastMode,
-    );
   }
 
   /// The words of a bridge-queued [prompt], with a dictated one's marker taken

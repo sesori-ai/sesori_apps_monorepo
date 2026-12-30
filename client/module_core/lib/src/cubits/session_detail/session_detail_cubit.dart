@@ -676,8 +676,25 @@ class SessionDetailCubit(
   /// accepted sends, unless it already did. Returns whether it parked it.
   bool _parkLaunchFollowUp({required QueuedSessionSubmission submission, required DateTime since}) {
     if (!_parkedLaunchPromptIds.add(submission.promptId)) return false;
-    _promptQueue.adoptAccepted(submission: submission, since: since, sentAt: since, epoch: ++_parkEpoch);
+    _adoptAccepted(submission: submission, since: since, sentAt: since);
     return true;
+  }
+
+  /// Parks an accepted submission this screen's queue did not send, stored like
+  /// those it did.
+  void _adoptAccepted({
+    required QueuedSessionSubmission submission,
+    required DateTime? since,
+    required DateTime sentAt,
+  }) {
+    _promptQueue.adoptAccepted(submission: submission, since: since, sentAt: sentAt, epoch: ++_parkEpoch);
+    _storedPromptIds.add(submission.promptId);
+    unawaited(
+      _composerDraftRepository.keepOwed(
+        sessionId: _sessionId,
+        messages: [RestoredSubmission(submission: submission, queuedAt: sentAt, firstSentAt: sentAt, accepted: true)],
+      ),
+    );
   }
 
   /// Puts [failed], sends a stop left in flight that then failed, into the
@@ -887,7 +904,7 @@ class SessionDetailCubit(
           prompt.id: (
             submission:
                 launched[prompt.id] ??
-                _draftCalculator.bridgePromptSubmission(
+                _composerDraftRepository.bridgePromptSubmission(
                   prompt: prompt,
                   attachments: bridgeAttachments[prompt.id] ?? const [],
                   agent: _agentToSend(state: current),
@@ -934,7 +951,7 @@ class SessionDetailCubit(
           ),
       ]);
       _storedPromptIds.addAll(takenIds);
-      unawaited(_composerDraftRepository.addTakenBack(sessionId: _sessionId, messages: taken));
+      unawaited(_composerDraftRepository.keepOwed(sessionId: _sessionId, messages: taken));
       // Only a load that starts from here on can tell what became of them.
       _canConfirmRestored = false;
       _restoredLookup++;
@@ -2595,6 +2612,13 @@ class SessionDetailCubit(
     final info = message.info;
     if (info is! MessageUser) return;
     final promptId = info.promptId;
+    // Its picture can arrive before its words, which are kept until then.
+    if (promptId != null &&
+        !_promptQueue
+            .sentAs(promptId: promptId)
+            .every((submission) => _showsContentOf(message: message, submission: submission))) {
+      return;
+    }
     // Keyed by association, not just id: an upsert that later attaches a
     // prompt id must still reconcile, while repeated part updates of one
     // association stay idempotent.
@@ -3209,7 +3233,7 @@ class SessionDetailCubit(
   }
 
   /// Waits for the sends of an earlier opening of this chat, then takes over
-  /// what they left: accepted messages go, refused ones are looked up afresh.
+  /// what they left, looking up afresh what may have arrived.
   Future<void> _followEarlierSends() async {
     Future<void>? running() => _composerDraftRepository.runningSend(sessionId: _sessionId);
     for (var send = running(); send != null; send = running()) {
@@ -3243,7 +3267,8 @@ class SessionDetailCubit(
       .any((message) => message.submission.promptId == promptId);
 
   /// Drops from the device every submission that left the queue, however it
-  /// did: accepted, listed by the bridge, removed or returned to the composer.
+  /// did: listed by the bridge, shown in the chat, removed or returned to the
+  /// composer. Being accepted alone is no reason, as a harness can still lose it.
   void _forgetSettledSubmissions() {
     if (_storedPromptIds.isEmpty) return;
     final settled = _storedPromptIds.difference(_promptQueue.owedPromptIds);
@@ -3330,25 +3355,26 @@ class SessionDetailCubit(
     for (final message in snapshot.messages) {
       if (message.info case MessageUser(promptId: final promptId?)) {
         // The snapshot holding the message at all proves the bridge owns the
-        // prompt, so it must never be settled as absent — but a bare envelope
+        // prompt, so it must never be taken back as absent — but a bare envelope
         // cannot render, and releasing the local copy on it would blank the
         // row until its first part arrives (same gate as the live path).
-        owned.add(promptId);
-        if (!message.hasRenderableUserContent && !_promptQueue.isUnconfirmed(promptId: promptId)) continue;
-        _settlePrompt(promptId: promptId);
+        owned
+          ..add(promptId)
+          ..addAll(_settleArrived(message: message, promptId: promptId));
       }
     }
-    // A successful snapshot that holds neither the queue entry nor the
-    // message for a prompt parked before its fetch began proves the bridge
-    // no longer owns it — settle it instead of showing a ghost bubble
-    // forever. Prompts parked after the fetch began are untouched.
-    _promptQueue.settleAwaitingAbsent(ownedPromptIds: owned, parkedAtOrBeforeEpoch: parkEpochAtFetch);
     // A failed queue read, or a store behind its harness, may miss a prompt
     // the bridge has.
-    if (snapshot.bridgeQueuedPrompts != null &&
-        !snapshot.awaitingHarnessSync &&
-        !_earlierSendRunning &&
-        parkEpochAtFetch >= _confirmableFromEpoch) {
+    final canTell = snapshot.bridgeQueuedPrompts != null && !snapshot.awaitingHarnessSync;
+    // Holding neither the queue entry nor the message for a prompt parked
+    // before its fetch began, the bridge no longer owns it: older pages may
+    // still show it, and otherwise the user sends it again or removes it.
+    // Prompts parked after the fetch began are untouched.
+    if (canTell && _promptQueue.takeBackAbsent(ownedPromptIds: owned, parkedAtOrBeforeEpoch: parkEpochAtFetch)) {
+      _canConfirmRestored = false;
+      _restoredLookup++;
+    }
+    if (canTell && !_earlierSendRunning && parkEpochAtFetch >= _confirmableFromEpoch) {
       if (snapshot.olderMessagesCursor case final before? when !_showsAllSinceRestoredSend(snapshot.messages)) {
         unawaited(_lookUpRestored(before: before));
       } else {
@@ -3396,16 +3422,38 @@ class SessionDetailCubit(
     _tryDrainQueue();
   }
 
+  /// Accounts for [message], which the chat has under [promptId]: the sends it
+  /// is go once it shows their content. Until then they stand in for it, stored
+  /// and without Retry. Returns the ids of those that do.
+  Set<String> _settleArrived({required MessageWithParts message, required String promptId}) {
+    final own = _promptQueue.sentAs(promptId: promptId);
+    final standIns = {
+      for (final submission in own)
+        if (!_showsContentOf(message: message, submission: submission)) submission.promptId,
+    };
+    if (standIns.isNotEmpty) {
+      _promptQueue.parkArrived(promptIds: standIns, epoch: ++_parkEpoch, sentAt: _clock());
+    } else if (own.isNotEmpty || message.hasRenderableUserContent) {
+      _settlePrompt(promptId: promptId);
+    }
+    return standIns;
+  }
+
+  /// Whether [message] shows what [submission] says: its words, or its files
+  /// when it has none. One without words whose files are gone from the device
+  /// has nothing left to lose.
+  static bool _showsContentOf({required MessageWithParts message, required QueuedSessionSubmission submission}) {
+    if (submission.displayText != null) {
+      return message.parts.whereType<MessagePartText>().any((part) => part.text.isNotEmpty);
+    }
+    return submission.attachments.isEmpty || message.hasRenderableUserContent;
+  }
+
   /// Drops the submissions older history shows delivered.
   void _settleDelivered({required List<MessageWithParts> messages}) {
-    final owed = _promptQueue.owedPromptIds;
-    final delivered = [
-      for (final message in messages)
-        if (message.info case MessageUser(:final promptId?) when owed.contains(promptId)) promptId,
-    ];
-    if (delivered.isEmpty) return;
-    for (final promptId in delivered) {
-      _settlePrompt(promptId: promptId);
+    if (_promptQueue.owedPromptIds.isEmpty) return;
+    for (final message in messages) {
+      if (message.info case MessageUser(:final promptId?)) _settleArrived(message: message, promptId: promptId);
     }
     _emitQueueUpdate();
     _tryDrainQueue();
@@ -3553,7 +3601,11 @@ class SessionDetailCubit(
           // an authoritative refresh accounts for the prompt, so acceptance
           // outrunning those never blanks the row. A send whose echo already
           // landed was marked settled and is consumed here instead.
-          _promptQueue.parkAccepted(epoch: ++_parkEpoch, sentAt: _clock());
+          if (_promptQueue.parkAccepted(epoch: ++_parkEpoch, sentAt: _clock())) {
+            unawaited(
+              _composerDraftRepository.markAccepted(sessionId: _sessionId, promptId: submission.promptId),
+            );
+          }
           _staleOptionsRecoveryAttemptedPromptIds.remove(submission.promptId);
           _feedbackPromptService.recordRequest(sessionId: _sessionId);
           _reportAcceptedSubmission(submission: submission, pluginId: current.session.pluginId);
@@ -4220,7 +4272,7 @@ class SessionDetailCubit(
       // removals fold and its echo takes the row in place, instead of
       // arriving as a second motion once the fold has pulled the list down.
       if (!_accountedUserMessages.any((message) => message.promptId == attempt.promptId)) {
-        _promptQueue.adoptAccepted(
+        _adoptAccepted(
           submission: QueuedSessionSubmission.text(
             missingAttachmentCount: 0,
             promptId: attempt.promptId,
@@ -4233,7 +4285,6 @@ class SessionDetailCubit(
           ),
           since: null,
           sentAt: _clock(),
-          epoch: ++_parkEpoch,
         );
         _emitQueueUpdate();
       }

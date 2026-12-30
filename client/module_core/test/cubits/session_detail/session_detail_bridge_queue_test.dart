@@ -2538,7 +2538,7 @@ void main() {
       expect(state.messages.single.info.id, "echo-1");
     });
 
-    test("an authoritative refresh settles a parked prompt the bridge no longer owns", () async {
+    test("an authoritative refresh asks about a parked prompt the bridge no longer owns", () async {
       when(
         () => mockSessionRepository.sendMessage(
           sessionId: _sessionId,
@@ -2560,11 +2560,12 @@ void main() {
       expect((cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions, hasLength(1));
 
       // A refresh whose fetch began after the park returns neither the queue
-      // entry nor the message: the prompt is gone bridge-side, so the parked
-      // ghost settles instead of rendering forever.
+      // entry nor the message: the prompt is gone bridge-side, so the user
+      // decides instead of it rendering as sending forever.
       await cubit.reload();
 
       expect((cubit.state as SessionDetailLoaded).awaitingBridgeSubmissions, isEmpty);
+      expect((cubit.state as SessionDetailLoaded).localSend, isA<LocalSendFailed>());
     });
 
     test("a refresh fetched before a send cannot blank the prompt the bridge queued meanwhile", () async {
@@ -5267,6 +5268,7 @@ void main() {
           );
 
           await cubit.reload();
+          sessionEvents.add(const SesoriSessionPromptSettled(sessionID: _sessionId, promptID: "prm_a"));
           await _awaitCondition(() => sentTexts.isNotEmpty);
           expect(sentTexts, ["early"]);
         });

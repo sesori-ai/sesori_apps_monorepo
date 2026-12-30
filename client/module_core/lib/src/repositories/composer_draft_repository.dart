@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:collection/collection.dart";
 import "package:injectable/injectable.dart";
@@ -9,6 +10,7 @@ import "../api/storage/composer_draft_storage.dart";
 import "../api/storage/queued_message_storage.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
+import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
 import "../foundation/models/composer/queued_session_submission.dart";
 import "../foundation/models/composer/restored_submission.dart";
@@ -88,6 +90,42 @@ class ComposerDraftRepository({
       ),
   ];
 
+  /// The [prompt] a bridge queue lists as a message of this app's own, to be
+  /// sent with what the composer shows, as the list does not say what it was
+  /// sent with. [attachments] are those the app still has.
+  QueuedSessionSubmission bridgePromptSubmission({
+    required QueuedSessionPrompt prompt,
+    required List<ComposerAttachment> attachments,
+    required String? agent,
+    required AgentModel? agentModel,
+    required bool fastMode,
+  }) {
+    final text = prompt.text ?? "";
+    if (prompt.command case final command?) {
+      return QueuedSessionSubmission.command(
+        promptId: prompt.id,
+        text: text,
+        command: command,
+        commandSource: prompt.commandSource,
+        agent: agent,
+        agentModel: agentModel,
+        fastMode: fastMode,
+      );
+    }
+    final words = unwrapDictatedText(text: text);
+    final dictated = words != text && words.isNotEmpty;
+    return QueuedSessionSubmission.text(
+      promptId: prompt.id,
+      text: dictated ? words : text,
+      inputMode: dictated ? ComposerInputMode.voiceAssisted : ComposerInputMode.typed,
+      attachments: attachments,
+      missingAttachmentCount: math.max(0, prompt.attachmentCount - attachments.length),
+      agent: agent,
+      agentModel: agentModel,
+      fastMode: fastMode,
+    );
+  }
+
   /// Keeps a message the user just sent, which has not left the app.
   Future<void> addQueued({
     required String sessionId,
@@ -106,12 +144,15 @@ class ComposerDraftRepository({
     ],
   );
 
-  /// Keeps messages a blocked harness dropped, ahead of the ones sent after
-  /// them and behind those it dropped before.
-  Future<void> addTakenBack({required String sessionId, required List<RestoredSubmission> messages}) {
+  /// Keeps messages the bridge accepted, or was still to get, ahead of the ones
+  /// sent after them and behind those it accepted before. One already kept
+  /// stays with the time it was first sent, which says how far back to look.
+  Future<void> keepOwed({required String sessionId, required List<RestoredSubmission> messages}) {
     final promptIds = {for (final message in messages) message.submission.promptId};
+    final stored = _queuedMessages.read(sessionId: sessionId);
+    final storedSentAt = {for (final message in stored) message.promptId: message.firstSentAt};
     final others = [
-      for (final message in _queuedMessages.read(sessionId: sessionId))
+      for (final message in stored)
         if (!promptIds.contains(message.promptId)) message,
     ];
     return _queuedMessages.write(
@@ -122,10 +163,24 @@ class ComposerDraftRepository({
           _stored(
             submission: submission,
             queuedAt: queuedAt.millisecondsSinceEpoch,
-            firstSentAt: firstSentAt?.millisecondsSinceEpoch,
+            firstSentAt: storedSentAt[submission.promptId] ?? firstSentAt?.millisecondsSinceEpoch,
             accepted: accepted,
           ),
         ...others.whereNot((message) => message.accepted),
+      ],
+    );
+  }
+
+  /// Records that the bridge accepted [promptId], unless a sign-out, the chat's
+  /// deletion or the user dropped it meanwhile. It stays until the bridge lists
+  /// it or the chat shows it, as a harness may still lose it.
+  Future<void> markAccepted({required String sessionId, required String promptId}) async {
+    final messages = _queuedMessages.read(sessionId: sessionId);
+    if (!messages.any((message) => message.promptId == promptId)) return;
+    await _queuedMessages.write(
+      sessionId: sessionId,
+      messages: [
+        for (final message in messages) message.promptId == promptId ? message.copyWith(accepted: true) : message,
       ],
     );
   }
@@ -182,8 +237,8 @@ class ComposerDraftRepository({
     if (!marked) await removeQueued(sessionId: sessionId, promptIds: {submission.promptId});
   }
 
-  /// Forgets messages that were accepted, removed or returned to the composer.
-  /// It writes even when they are gone from memory already, as the write that
+  /// Forgets messages the bridge listed, the chat showed, or that were removed
+  /// or returned to the composer. It writes even when they are gone from memory already, as the write that
   /// dropped them may have failed.
   Future<void> removeQueued({required String sessionId, required Set<String> promptIds}) => _queuedMessages.write(
     sessionId: sessionId,

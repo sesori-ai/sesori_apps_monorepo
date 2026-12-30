@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:typed_data";
 
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -32,6 +33,55 @@ void main() {
     authSession = FakeAuthSession(initialState: const AuthState.initial());
     events = StreamController<SseEvent>.broadcast();
     addTearDown(events.close);
+  });
+
+  test("a prompt the bridge lists becomes a message of the app's own", () async {
+    final repository = await launch(persister: persister);
+    final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+    QueuedSessionSubmission own({required String text, required String? command}) => repository.bridgePromptSubmission(
+      prompt: QueuedSessionPrompt(
+        id: "prm_1",
+        text: text,
+        command: command,
+        commandSource: null,
+        attachmentCount: 2,
+        createdAt: 100,
+        dispatchState: QueuedPromptDispatchState.queued,
+        handoff: null,
+      ),
+      attachments: [image],
+      agent: "build",
+      agentModel: null,
+      fastMode: true,
+    );
+
+    final dictated = own(text: wrapDictatedText(text: "hello"), command: null);
+    expect(dictated.promptId, "prm_1");
+    expect(dictated.text, "hello");
+    expect(dictated.inputMode, ComposerInputMode.voiceAssisted);
+    expect(dictated.attachments, [image]);
+    expect(dictated.missingAttachmentCount, 1);
+    expect((dictated.agent, dictated.fastMode), ("build", true));
+    expect(own(text: "now", command: "compact").plainText, "/compact now");
+  });
+
+  test("a message kept again keeps when it was first sent", () async {
+    final repository = await launch(persister: persister);
+    for (final minute in [1, 9]) {
+      final at = DateTime(2026, 1, 1, 0, minute);
+      await repository.keepOwed(
+        sessionId: "session",
+        messages: [
+          RestoredSubmission(
+            submission: _spoken,
+            queuedAt: at,
+            firstSentAt: at,
+            accepted: true,
+          ),
+        ],
+      );
+    }
+    expect(repository.readQueued(sessionId: "session").single.firstSentAt, DateTime(2026, 1, 1, 0, 1));
   });
 
   test("a relaunch restores each session's own words with their mixed attribution", () async {

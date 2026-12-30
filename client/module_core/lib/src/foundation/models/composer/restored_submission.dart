@@ -3,8 +3,8 @@ import "package:meta/meta.dart";
 import "prompt_send_failure.dart";
 import "queued_session_submission.dart";
 
-/// A message its computer does not have: sent before the app was closed and not
-/// accepted by then, or accepted and dropped by a harness that stopped working.
+/// A message neither its computer nor the chat has shown yet: not accepted, or
+/// accepted by a harness that may still lose it.
 @immutable
 class const RestoredSubmission({
   /// Without its attachments once read back, as they are not stored.

@@ -1,5 +1,6 @@
 import "dart:collection";
 
+import "../../foundation/identity/prompt_id.dart";
 import "../../foundation/models/composer/composer_attachment.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
@@ -40,12 +41,7 @@ class PromptSendQueue() {
       0,
       (total, items) => total + _attachmentBytes(attachments: items),
     );
-    for (final submission in [
-      for (final entry in _awaitingBridge) entry.submission,
-      if (!isActiveSettledElsewhere) ?_active,
-      ?_failed?.submission,
-      ..._items,
-    ]) {
+    for (final submission in _submissions) {
       final attachments = submission.attachments;
       if (!promptIds.contains(submission.promptId) ||
           attachments.isEmpty ||
@@ -98,8 +94,8 @@ class PromptSendQueue() {
     _items.addLast(submission);
   }
 
-  /// Takes back submissions a blocked harness dropped, ahead of the ones queued
-  /// after them and behind those it dropped before. One with a failure must not
+  /// Takes back submissions the bridge accepted and may have lost, ahead of the
+  /// ones queued after them and behind those it dropped before. One with a failure must not
   /// send by itself; see [holdUnconfirmedHead].
   void takeBack(List<({QueuedSessionSubmission submission, PromptSendFailure? failure})> taken) {
     final later = _items.skipWhile((item) => isUnconfirmed(promptId: item.promptId)).toList();
@@ -126,6 +122,36 @@ class PromptSendQueue() {
       if (_unconfirmed[item.promptId] case NotFoundPromptSend(accepted: true)) item.promptId,
   };
 
+  /// The submissions the message [promptId] is, also after another device sent
+  /// it again; see [isSameOrResent].
+  List<QueuedSessionSubmission> sentAs({required String promptId}) => [
+    for (final submission in _submissions)
+      if (isSameOrResent(seen: promptId, promptId: submission.promptId)) submission,
+  ];
+
+  /// Parks those of [promptIds] that wait or failed as accepted, once the chat
+  /// has their message but not yet its content: the harness has them, so they
+  /// offer no Retry and hold back nothing.
+  void parkArrived({required Set<String> promptIds, required int epoch, required DateTime sentAt}) {
+    final arrived = [
+      for (final submission in [?_failed?.submission, ..._items])
+        if (promptIds.contains(submission.promptId)) submission,
+    ];
+    if (promptIds.contains(_failed?.submission.promptId)) _failed = null;
+    _items.removeWhere(arrived.contains);
+    for (final submission in arrived) {
+      _unconfirmed.remove(submission.promptId);
+      adoptAccepted(submission: submission, since: null, sentAt: sentAt, epoch: epoch);
+    }
+  }
+
+  Iterable<QueuedSessionSubmission> get _submissions => [
+    for (final entry in _awaitingBridge) entry.submission,
+    if (!isActiveSettledElsewhere) ?_active,
+    ?_failed?.submission,
+    ..._items,
+  ];
+
   /// Moves a head added by [enqueueUnconfirmed] into the failed slot, once the
   /// chat and the bridge queue turned out not to have it. Returns whether it
   /// did.
@@ -138,13 +164,9 @@ class PromptSendQueue() {
     return true;
   }
 
-  /// The submissions still owed to the bridge: pending, failed, or sending and
-  /// not settled by it meanwhile.
-  Set<String> get owedPromptIds => {
-    for (final item in _items) item.promptId,
-    ?_failed?.submission.promptId,
-    if (!isActiveSettledElsewhere) ?_active?.promptId,
-  };
+  /// The submissions nothing else shows yet: accepted and not listed, sending
+  /// and not settled meanwhile, failed or pending.
+  Set<String> get owedPromptIds => {for (final submission in _submissions) submission.promptId};
 
   /// Moves the first pending submission into the active slot.
   QueuedSessionSubmission? beginSend() {
@@ -165,15 +187,16 @@ class PromptSendQueue() {
   ///
   /// [epoch] is the caller's monotonic park counter; a snapshot whose fetch
   /// began after this park is authoritative for the prompt and may settle it
-  /// via [settleAwaitingAbsent].
+  /// via [takeBackAbsent].
   ///
   /// [sentAt] is about when it was sent, for [awaitingSentAt].
-  void parkAccepted({required int epoch, required DateTime sentAt}) {
+  /// Returns whether it was parked.
+  bool parkAccepted({required int epoch, required DateTime sentAt}) {
     final active = _active;
     _active = null;
-    if (active == null) return;
-    if (_settledElsewhere.remove(active.promptId)) return;
+    if (active == null || _settledElsewhere.remove(active.promptId)) return false;
     _awaitingBridge.add((submission: active, since: null, sentAt: sentAt, epoch: epoch));
+    return true;
   }
 
   /// Parks a submission another owner sent and the bridge accepted, exactly as
@@ -202,14 +225,27 @@ class PromptSendQueue() {
     for (final entry in _awaitingBridge) (submission: entry.submission, since: entry.since),
   ]);
 
-  /// Settles parked submissions an authoritative snapshot proves gone: parked
-  /// at or before [parkedAtOrBeforeEpoch] (so the snapshot's fetch could see
-  /// them) yet absent from [ownedPromptIds]. Later parks stay — the fetch
-  /// predates them and proves nothing.
-  void settleAwaitingAbsent({required Set<String> ownedPromptIds, required int parkedAtOrBeforeEpoch}) {
-    _awaitingBridge.removeWhere(
-      (entry) => entry.epoch <= parkedAtOrBeforeEpoch && !ownedPromptIds.contains(entry.submission.promptId),
-    );
+  /// Takes back parked submissions an authoritative snapshot does not have:
+  /// parked at or before [parkedAtOrBeforeEpoch] (so the snapshot's fetch could
+  /// see them) yet absent from [ownedPromptIds]. Later parks stay — the fetch
+  /// predates them and proves nothing. Returns whether there were any.
+  bool takeBackAbsent({required Set<String> ownedPromptIds, required int parkedAtOrBeforeEpoch}) {
+    final absent = [
+      for (final entry in _awaitingBridge)
+        if (entry.epoch <= parkedAtOrBeforeEpoch && !ownedPromptIds.contains(entry.submission.promptId)) entry,
+    ];
+    _awaitingBridge.removeWhere(absent.contains);
+    takeBack([
+      for (final entry in absent)
+        (
+          submission: entry.submission,
+          failure: PromptSendFailure.notFound(
+            canRetry: entry.submission.missingAttachmentCount == 0,
+            accepted: true,
+          ),
+        ),
+    ]);
+    return absent.isNotEmpty;
   }
 
   final List<({QueuedSessionSubmission submission, DateTime? since, DateTime sentAt, int epoch})> _awaitingBridge = [];
@@ -298,20 +334,22 @@ class PromptSendQueue() {
     return active != null && _settledElsewhere.contains(active.promptId);
   }
 
-  /// Drops staged copies and retained previews of terminally settled [promptId].
-  /// A local retry would only duplicate or resurrect it. The active slot keeps settling through
-  /// complete/fail so the drain loop stays single-flight; it is marked so
-  /// rendering hides it and a late transport failure discards it.
+  /// Drops staged copies and retained previews of terminally settled [promptId],
+  /// also the one it was sent again for; see [isSameOrResent]. A local retry
+  /// would only duplicate or resurrect it. The active slot keeps settling
+  /// through complete/fail so the drain loop stays single-flight; it is marked
+  /// so rendering hides it and a late transport failure discards it.
   void removeByPromptId(String promptId) {
     _bridgePromptAttachments.remove(promptId);
     _removeStagedByPromptId(promptId: promptId);
   }
 
   void _removeStagedByPromptId({required String promptId}) {
-    _items.removeWhere((item) => item.promptId == promptId);
-    _awaitingBridge.removeWhere((entry) => entry.submission.promptId == promptId);
-    if (_failed?.submission.promptId == promptId) _failed = null;
-    if (_active?.promptId == promptId) _settledElsewhere.add(promptId);
+    bool settles(QueuedSessionSubmission submission) => isSameOrResent(seen: promptId, promptId: submission.promptId);
+    _items.removeWhere(settles);
+    _awaitingBridge.removeWhere((entry) => settles(entry.submission));
+    if (_failed case LocalSendFailed(:final submission) when settles(submission)) _failed = null;
+    if (_active case final active? when settles(active)) _settledElsewhere.add(active.promptId);
   }
 
   /// Drops the active submission after its send failed, for a caller that
