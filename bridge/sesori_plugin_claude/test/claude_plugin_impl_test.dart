@@ -1716,7 +1716,11 @@ void main() {
     test("signals authentication required when a turn fails to authenticate", () async {
       final signInFailed = expectLater(
         harness.plugin.events.handleError((Object _) {}),
-        emitsThrough(isA<BridgeSseSessionSignInFailed>().having((e) => e.sessionID, "sessionID", testSessionId)),
+        emitsThrough(
+          isA<BridgeSseSessionSignInFailed>()
+              .having((e) => e.failsHarness, "failsHarness", isTrue)
+              .having((e) => e.sessionID, "sessionID", testSessionId),
+        ),
       );
       final errors = await failTurnAuthentication();
       await signInFailed;

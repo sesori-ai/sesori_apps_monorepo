@@ -78,6 +78,7 @@ import "listeners/low_disk_space_timer_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
+import "listeners/refused_turn_listener.dart";
 import "listeners/running_turn_listener.dart";
 import "listeners/scheduled_task_timer_listener.dart";
 import "listeners/secret_expiry_listener.dart";
@@ -384,6 +385,7 @@ import "services/project_initialization_service.dart";
 import "services/project_mutation_service.dart";
 import "services/prompt_part_delivery_service.dart";
 import "services/pull_request_refresh_settings_service.dart";
+import "services/refused_turn_service.dart";
 import "services/release_track_settings_service.dart";
 import "services/restart_notice_service.dart";
 import "services/scheduled_command_result_formatter.dart";
@@ -1861,6 +1863,14 @@ class Orchestrator({
     );
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router, drainTimeout: _requestDrainTimeout);
 
+    final unreachableAgentService = UnreachableAgentService(
+      agents: _sesoriAgents,
+      messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+      work: workListRepository,
+      sessions: sessionRepository,
+      plugins: _pluginLifecycleService,
+      notices: sessionNoticeService,
+    );
     final session = OrchestratorSession._(
       harnessAccountsListener: HarnessAccountsListener(
         harnessAccountService: harnessAccountService,
@@ -1923,13 +1933,21 @@ class Orchestrator({
       unreachableAgentListener: UnreachableAgentListener(
         source: sessionNoticeService.noticeReaches,
         events: sessionEventDispatcher.events,
-        service: UnreachableAgentService(
+        service: unreachableAgentService,
+      ),
+      refusedTurnListener: RefusedTurnListener(
+        events: sessionEventDispatcher,
+        stoppedSessionIds: sessionAbortService.abortStartedSessions,
+        plugins: _pluginLifecycleRepository,
+        service: RefusedTurnService(
           agents: _sesoriAgents,
-          messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
-          work: workListRepository,
-          sessions: sessionRepository,
-          plugins: _pluginLifecycleService,
           notices: sessionNoticeService,
+          keptNotices: keptNoticeService,
+          messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+          pages: questionPageRepository,
+          todos: todoRepository,
+          unreachable: unreachableAgentService,
+          events: sessionEventDispatcher,
         ),
       ),
       agentOutageListener: AgentOutageListener(
@@ -2141,6 +2159,7 @@ class OrchestratorSession._({
   required final InterruptedTurnListener _interruptedTurnListener,
   required final UnreachableAgentListener _unreachableAgentListener,
   required final AgentOutageListener _agentOutageListener,
+  required final RefusedTurnListener _refusedTurnListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
   required final WorkListService _workListService,
@@ -2424,6 +2443,7 @@ class OrchestratorSession._({
     // Before anything sends a notice.
     _unreachableAgentListener.start();
     _agentOutageListener.start();
+    _refusedTurnListener.start();
     _sessionBindingCommitListener.start();
     _harnessAccountsListener.start();
     _pluginEventListener.start();
@@ -2767,6 +2787,7 @@ class OrchestratorSession._({
       attempt(_interruptedTurnListener.dispose),
       attempt(_unreachableAgentListener.dispose),
       attempt(_agentOutageListener.dispose),
+      attempt(_refusedTurnListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),
     ]);

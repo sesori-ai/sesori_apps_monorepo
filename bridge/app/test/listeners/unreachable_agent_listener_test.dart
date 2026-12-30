@@ -233,6 +233,22 @@ void main() {
     });
   }
 
+  test("tells a sign-in a check confirms after the turn ended, and the next one after a healthy turn", () {
+    run((async, bridge) {
+      void refusedAndConfirmed() {
+        bridge.turn(signInFails: true, failsHarness: true);
+        unawaited(bridge.service.tellSignInFailed(sessionId: "seo", turnEnded: true, continuesByItself: true));
+        async.flushMicrotasks();
+      }
+
+      refusedAndConfirmed();
+      expect(notices.sent, hasLength(1));
+      bridge.turn(signInFails: false);
+      refusedAndConfirmed();
+      expect(notices.sent, hasLength(2));
+    });
+  });
+
   test("tells the next missing sign-in when its notice was dropped, and none of Sesori's own", () {
     run((async, bridge) {
       bridge.turn(signInFails: true, sessionId: "orchestrator");
@@ -610,17 +626,18 @@ class _Bridge({
 }) {
   final StreamController<SessionNoticeReach> _source = StreamController.broadcast(sync: true);
   final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
+  late final UnreachableAgentService service = UnreachableAgentService(
+    agents: _agents,
+    messages: _messages,
+    work: _work,
+    sessions: _sessions,
+    plugins: _plugins,
+    notices: _notices,
+  );
   late final UnreachableAgentListener listener = UnreachableAgentListener(
     source: _source.stream,
     events: _events.stream,
-    service: UnreachableAgentService(
-      agents: _agents,
-      messages: _messages,
-      work: _work,
-      sessions: _sessions,
-      plugins: _plugins,
-      notices: _notices,
-    ),
+    service: service,
   );
 
   this {
@@ -645,12 +662,19 @@ class _Bridge({
 
   /// One turn of [sessionId]. A harness may report its failure before or
   /// after the idle that ends it.
-  void turn({required bool signInFails, bool failsAfterIdle = false, String sessionId = "seo"}) {
+  void turn({
+    required bool signInFails,
+    bool failsAfterIdle = false,
+    bool failsHarness = false,
+    String sessionId = "seo",
+  }) {
     void status(SessionStatus status) => event(
       event: NormalizedStatusEvent(sessionId: sessionId, status: status),
     );
     void fail() => event(
-      event: NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: sessionId)),
+      event: NormalizedOtherEvent(
+        event: BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: failsHarness),
+      ),
     );
     status(const SessionStatus.busy(since: null));
     status(const SessionStatus.busy(since: null));

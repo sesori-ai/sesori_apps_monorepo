@@ -351,7 +351,7 @@ class CodexEventMapper({
         };
         return [
           BridgeSseSessionError(sessionID: threadId),
-          if (threadId != null && signInFailed) BridgeSseSessionSignInFailed(sessionID: threadId),
+          if (threadId != null && signInFailed) BridgeSseSessionSignInFailed(sessionID: threadId, failsHarness: false),
         ];
 
       case "thread/closed":

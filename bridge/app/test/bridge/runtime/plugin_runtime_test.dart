@@ -2726,7 +2726,7 @@ void main() {
 
     final eventFuture = runtime.backendEvents.first;
     factory.api.eventsController
-      ..add(const BridgeSseSessionSignInFailed(sessionID: "s1"))
+      ..add(const BridgeSseSessionSignInFailed(sessionID: "s1", failsHarness: true))
       ..addError(
         const PluginAuthenticationRequiredException(
           operation: "test",
@@ -2798,7 +2798,7 @@ void main() {
     );
 
     void refuse({required _FakeGenerationFactory factory, required String sessionId}) => factory.api.eventsController
-      ..add(BridgeSseSessionSignInFailed(sessionID: sessionId))
+      ..add(BridgeSseSessionSignInFailed(sessionID: sessionId, failsHarness: true))
       ..addError(refusal);
 
     test("found signed out by a check lets the harness start once a later check finds it signed in", () async {

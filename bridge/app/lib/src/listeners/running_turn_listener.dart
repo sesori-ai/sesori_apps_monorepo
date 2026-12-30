@@ -56,6 +56,9 @@ class RunningTurnListener({
         );
       case NormalizedStatusEvent(:final sessionId, status: SessionStatusIdle()):
       case NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: final sessionId)):
+      // A refused turn is over. Its harness may stop before it reports that,
+      // and a restart must not take the turn for one it cut off.
+      case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: final sessionId)):
         if (_shuttingDown) return;
         _write(
           sessionId: sessionId,

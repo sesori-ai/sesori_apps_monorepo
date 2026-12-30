@@ -895,7 +895,7 @@ class DutyService({
         await _workList.resumePending(agentId: owner.id);
       case SessionNoticeOutcome.dropped:
         await _holdRefused(fired: fired);
-      case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend:
+      case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.unclear:
         break;
     }
   }

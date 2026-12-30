@@ -159,6 +159,34 @@ void main() {
     await dispatcher.dispose();
   });
 
+  test("is settled once an event that waited for its normalization reached the listeners", () async {
+    final gate = Completer<void>();
+    final service = _GatedSessionEventService(normalizeGate: gate.future);
+    final dispatcher = SessionEventDispatcher(sessionEventService: service);
+    final output = <NormalizedSourcedBridgeEvent>[];
+    final subscription = dispatcher.events.listen(output.add);
+    unawaited(
+      dispatcher.dispatchPluginEvent(
+        source: service.captureSource(
+          pluginId: "plugin",
+          generation: 1,
+          event: const BridgeSseSessionIdle(sessionID: "s1"),
+        ),
+        allowDuringStop: true,
+        terminalHandoffConsumed: null,
+      ),
+    );
+    int? seenWhenSettled;
+    final settled = dispatcher.settled(pluginId: "plugin").then((_) => seenWhenSettled = output.length);
+    await pumpEventQueue();
+    expect(seenWhenSettled, isNull);
+    gate.complete();
+    await settled;
+    expect(seenWhenSettled, 1);
+    await subscription.cancel();
+    await dispatcher.dispose();
+  });
+
   test("drops normalized output after its captured generation is replaced", () async {
     final normalizeGate = Completer<void>();
     final service = _GatedSessionEventService(normalizeGate: normalizeGate.future);

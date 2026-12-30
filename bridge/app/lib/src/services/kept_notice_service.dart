@@ -24,6 +24,9 @@ class KeptNoticeService({
   /// one waiting, so a refused notice still goes before the ones after it.
   final Map<_Line, int> _open = {};
 
+  /// The deliveries that have not ended.
+  final Set<_Delivery> _underWay = {};
+
   /// Done before the first send, so what it finds is from an earlier bridge.
   late final Future<void> _leftoversRemoved = _removeLeftovers();
 
@@ -79,6 +82,14 @@ class KeptNoticeService({
     }
   }
 
+  /// Whether a notice for [sessionId] waits or is being sent, so that one is
+  /// what its agent goes on with. One whose send ended unclear doesn't count:
+  /// its harness starts a turn with it, or never got it.
+  Future<bool> hasPending({required String sessionId}) async =>
+      // Read first: one taken for its send meanwhile is under way by then.
+      (await _kept.waitingAfterTurn(sessionId: sessionId)).isNotEmpty ||
+      _underWay.any((delivery) => delivery.sessionId == sessionId);
+
   /// Forgets what waits for [sessionId], whose agent is retired.
   Future<void> removeOfSession({required String sessionId}) => _kept.removeOfSession(sessionId: sessionId);
 
@@ -117,7 +128,8 @@ class KeptNoticeService({
 
   Future<void> _send({required _Line line}) async {
     final (:sessionId, :timing) = line;
-    final delivery = _Delivery();
+    final delivery = _Delivery(sessionId: sessionId);
+    _underWay.add(delivery);
     _changeOpen(line: line, by: 1);
     final outcome = await _notices.deliverStored(
       sessionId: sessionId,
@@ -138,9 +150,10 @@ class KeptNoticeService({
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
     );
     if (delivery.key == null) _changeOpen(line: line, by: -1);
+    _underWay.remove(delivery);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
-      case SessionNoticeOutcome.sent:
+      case SessionNoticeOutcome.sent || SessionNoticeOutcome.unclear:
         await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:
@@ -202,7 +215,7 @@ class KeptNoticeService({
 
 typedef _Line = ({String sessionId, SessionNoticeTiming timing});
 
-class _Delivery() {
+class _Delivery({required final String sessionId}) {
   /// The notice its harness has, or may have.
   String? key;
 }

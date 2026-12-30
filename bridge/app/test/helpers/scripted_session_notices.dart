@@ -58,7 +58,13 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
-  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: null);
+  }) => _deliverOnce(
+    sessionId: sessionId,
+    timing: timing,
+    build: build,
+    onSent: onSent,
+    onNotTaken: null,
+  );
 
   @override
   Future<SessionNoticeOutcome> deliverStored({
@@ -67,7 +73,13 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-  }) => _deliverOnce(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken);
+  }) => _deliverOnce(
+    sessionId: sessionId,
+    timing: timing,
+    build: build,
+    onSent: onSent,
+    onNotTaken: onNotTaken,
+  );
 
   @override
   void retryFailed() {}
@@ -89,8 +101,13 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         agents: agents,
         sessionId: sessionId,
         isOpeningNotice: false,
-        deliver: () =>
-            _onLane(sessionId: sessionId, timing: timing, build: build, onSent: onSent, onNotTaken: onNotTaken),
+        deliver: () => _onLane(
+          sessionId: sessionId,
+          timing: timing,
+          build: build,
+          onSent: onSent,
+          onNotTaken: onNotTaken,
+        ),
       );
     }
     return await _onLane(
@@ -138,7 +155,12 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         outcomes.add(SessionNoticeOutcome.sent);
         return SessionNoticeOutcome.sent;
       case final reach:
-        if (reach != PluginSesoriPromptReach.uncertain) await onNotTaken?.call();
+        if (reach == PluginSesoriPromptReach.uncertain) {
+          // As the real one ends a stored notice.
+          if (onNotTaken != null) return SessionNoticeOutcome.unclear;
+        } else {
+          await onNotTaken?.call();
+        }
         return await _onLane(
           sessionId: sessionId,
           timing: timing,

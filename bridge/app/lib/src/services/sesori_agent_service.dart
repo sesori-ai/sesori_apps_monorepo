@@ -479,7 +479,7 @@ class SesoriAgentService({
           // Messages queued for a session the agent left go to this one now.
           unawaited(_messages.resumePending(agentId: agent.id));
           return;
-        case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend:
+        case SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.unclear:
           return;
         case SessionNoticeOutcome.dropped:
           if (attempt + 1 >= openingNoticeRetries) {

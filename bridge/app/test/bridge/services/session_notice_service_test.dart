@@ -1,17 +1,28 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/server/models/left_behind_harness_exception.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/refused_turn_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -19,6 +30,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
+import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
@@ -32,7 +44,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_database.dart";
 
 const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
@@ -96,6 +110,187 @@ void main() {
       aborts: aborts,
     );
   }
+
+  // With the real services on both sides of it: the answers' store, and the
+  // one that continues a turn whose sign-in was refused by mistake.
+  group("answers taken into a turn whose sign-in is refused", () {
+    const continuing = "Sign-in works again · continuing";
+    late KeptNoticeService answers;
+    late RefusedTurnService refusedTurns;
+
+    setUp(() async {
+      final db = createTestDatabase();
+      addTearDown(db.close);
+      final profile = await (await loadTestSesoriProfiles(
+        database: db,
+      )).createProfile(name: "A", orchestratorPluginId: "claude", orchestratorAccountId: null);
+      await insertTestSession(
+        db: db,
+        sessionId: "s1",
+        backendSessionId: "backend-s1",
+        pluginId: "claude",
+        projectId: "/fixture",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      final roster = await loadTestSesoriAgents(database: db);
+      await roster.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.agent,
+        name: "SEO",
+        label: null,
+        sessionId: "s1",
+        pluginId: "claude",
+      );
+      answers = testKeptNotices(notices: service, database: db);
+      refusedTurns = RefusedTurnService(
+        agents: roster,
+        notices: service,
+        keptNotices: answers,
+        messages: SesoriMessageRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: const Clock(),
+        ),
+        pages: QuestionPageRepository(
+          dao: SesoriQuestionPageDao(database: db),
+          clock: const Clock(),
+        ),
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: const Clock(),
+        ),
+        unreachable: _NoUnreachable(),
+        events: events,
+      );
+      // What reaches an idle session starts a turn of its own.
+      prompts.onTaken = () {
+        if (sessions.quietness != SessionQuietness.quiet) return;
+        refusedTurns
+          ..noteTurnRuns(sessionId: "s1", pluginId: "claude", generation: 1)
+          ..noteTurnEnded(sessionId: "s1");
+      };
+      sessions.quietness = SessionQuietness.working;
+      refusedTurns.noteTurnRuns(sessionId: "s1", pluginId: "claude", generation: 1);
+    });
+
+    Future<void> answer({required String text}) async {
+      await answers.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.page,
+        notice: SessionNotice(summary: text, guidance: "", reference: null, detail: null),
+        secretId: null,
+      );
+      await pumpEventQueue();
+    }
+
+    Future<void> refusedAndChecked() async {
+      refusedTurns
+        ..noteRefused(sessionId: "s1", pluginId: "claude")
+        ..noteSignedIn(pluginId: "claude");
+      await pumpEventQueue();
+    }
+
+    Future<void> turnEnds() async {
+      events.error(sessionId: "s1");
+      sessions.quietness = SessionQuietness.quiet;
+      refusedTurns.noteTurnEnded(sessionId: "s1");
+      events.idle(sessionId: "s1");
+      await pumpEventQueue();
+    }
+
+    List<String?> sent() => [for (final prompt in prompts.sent) parseSessionNotice(text: prompt.text)?.summary];
+
+    test("one given between the check for it and the send follows the notice, each once", () async {
+      await turnEnds();
+      events.whileSettling = () => answer(text: "first");
+      await refusedAndChecked();
+      await turnEnds();
+      expect(sent(), [continuing, "first"]);
+    });
+
+    for (final checkedFirst in [true, false]) {
+      final order = checkedFirst ? "after the check" : "before the check";
+
+      for (final (reach, expected) in [
+        (PluginSesoriPromptReach.uncertain, ["first", continuing]),
+        (PluginSesoriPromptReach.failed, ["first", "first"]),
+      ]) {
+        test("one that ended ${reach.name} $order: exactly one more notice goes out", () async {
+          final reaches = Completer<PluginSesoriPromptReach>();
+          prompts.reaches.add(reaches.future);
+          await answer(text: "first");
+          if (checkedFirst) await refusedAndChecked();
+          reaches.complete(reach);
+          await pumpEventQueue();
+          if (!checkedFirst) await refusedAndChecked();
+          expect(sent(), ["first"], reason: "nothing goes into the turn that failed");
+
+          await turnEnds();
+          expect(sent(), expected);
+          expect(await answers.hasPending(sessionId: "s1"), isFalse);
+
+          events
+            ..reply(sessionId: "s1")
+            ..idle(sessionId: "s1");
+          answers.resumePending().ignore();
+          await pumpEventQueue();
+          expect(sent(), expected);
+        });
+      }
+
+      for (final (reach, expected) in [
+        (PluginSesoriPromptReach.uncertain, ["first", "second"]),
+        (PluginSesoriPromptReach.failed, ["first", "first", "second"]),
+      ]) {
+        test("the first of two ended ${reach.name} $order: the waiting one goes on with the turn alone", () async {
+          final reaches = Completer<PluginSesoriPromptReach>();
+          prompts.reaches.add(reaches.future);
+          await answer(text: "first");
+          await answer(text: "second");
+          if (checkedFirst) await refusedAndChecked();
+          reaches.complete(reach);
+          await pumpEventQueue();
+          if (!checkedFirst) await refusedAndChecked();
+          await turnEnds();
+          expect(sent(), expected);
+        });
+      }
+    }
+
+    test("a harness that turns ready before the answer failed has it sent again, once", () async {
+      final reaches = Completer<PluginSesoriPromptReach>();
+      prompts.reaches
+        ..add(reaches.future)
+        ..add(Future.value(PluginSesoriPromptReach.failed));
+      await answer(text: "first");
+      await answers.resumePending();
+      reaches.complete(PluginSesoriPromptReach.failed);
+      await turnEnds();
+      await turnEnds();
+      expect(sent(), ["first", "first"], reason: "it failed again, and nothing says the harness works");
+    });
+
+    test("two that both ended unclear are not sent again, and the turn goes on once", () async {
+      prompts.reaches
+        ..add(Future.value(PluginSesoriPromptReach.uncertain))
+        ..add(Future.value(PluginSesoriPromptReach.uncertain));
+      await answer(text: "first");
+      await answer(text: "second");
+      await refusedAndChecked();
+      await turnEnds();
+      refusedTurns
+        ..noteRefused(sessionId: "s1", pluginId: "claude")
+        ..noteSignedIn(pluginId: "claude");
+      await turnEnds();
+      expect(sent(), ["first", "second", continuing]);
+    });
+  });
 
   // Claude takes a notice into the running turn, where a Stop's interrupt
   // (`cancel_queued`) can still drop it before the agent read it.
@@ -1628,6 +1823,9 @@ final class _Prompts() implements SessionPromptService {
 
   int attempts = 0;
 
+  /// Runs once the harness took a send.
+  void Function()? onTaken;
+
   /// What the harness answers for each next send about whether its agent read
   /// it, taken at acceptance; a send past the list always reaches the agent.
   final List<Future<PluginSesoriPromptReach>> reaches = [];
@@ -1673,6 +1871,7 @@ final class _Prompts() implements SessionPromptService {
       model: model,
       variant: variant,
     ));
+    onTaken?.call();
     return PromptAcceptance(reachesAgent: reaches.isEmpty ? null : reaches.removeAt(0));
   }
 
@@ -1681,6 +1880,7 @@ final class _Prompts() implements SessionPromptService {
 }
 
 final class _Events() implements SessionEventDispatcher {
+  Future<void> Function()? whileSettling;
   final StreamController<NormalizedSourcedBridgeEvent> _controller = StreamController.broadcast();
 
   void fail() => _controller.addError(StateError("a source failed"));
@@ -1749,6 +1949,14 @@ final class _Events() implements SessionEventDispatcher {
   @override
   Stream<NormalizedSourcedBridgeEvent> get events => _controller.stream;
 
+  @override
+  Future<void> settled({required String pluginId}) async => await whileSettling?.call();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoUnreachable() implements UnreachableAgentService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

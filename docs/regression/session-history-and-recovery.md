@@ -723,6 +723,29 @@ reconnect or restart.
   idle with open, unblocked items afterwards is also woken by Sesori's work
   loop (see `sesori-mcp.md`), counting its idle time from the pass after its
   left running turn was resolved.
+<a id="a-refused-turn-goes-on"></a>
+
+- A turn of Sesori or an agent that Claude Code's refused sign-in ended goes on by itself once a check finds the
+  login fine, seconds later or after the user signed in. The same holds, on every harness, for a turn that was
+  running when a confirmed refusal stopped the harness. The session gets one Sesori notice, "Sign-in works again ·
+  continuing", below the "Not logged in" line; its message is not sent again, as the harness has it in its history.
+  - The notice tells it to check what is already done, and what may have changed something outside the computer,
+    before it continues. An agent's ends with "Don't ask Sesori first."; Sesori's own doesn't.
+  - What already waits for that session goes on with the turn alone, so while something waits or is on its way there is
+    no "Sign-in works again" notice: a stored notice; for an agent, a message to it, such as the user's answer; for
+    Sesori's own chat, a page or To-do the user answered, settled or sent back that Sesori hasn't heard about. A page
+    or To-do still open for the user, one Sesori withdrew, and an approval page the bridge acts on hold nothing back.
+    When the bridge can't read what waits, no notice goes out. An answer given just as the notice goes out follows it.
+  - In Sesori's own chat a waiting answer holds the notice back even when that answer can't be sent. It stays stored
+    and goes out with the next answer, when Claude Code next turns ready, or after a bridge restart.
+  - A stored notice the harness surely never read goes out again once the refused turn ended. One nobody knows about
+    is not sent again: the next waiting answer goes on with the turn, or the notice when there is none.
+  - No notice goes to a session that got a new message or a Retry since, that the user stopped (also when the refusal
+    arrives after the Stop), whose turn had ended before the harness stopped, or that is paused, retired or archived.
+  - Refused again before a turn ends well, the session gets no second notice; the sign-in card shows instead.
+  - It is kept in memory: after a bridge restart in between, only the restart notice continues a cut-off turn, and a
+    refused turn without open work waits for a message. Ordinary sessions keep the error line and get no notice.
+    A sub-agent cut off while the session that started it is idle isn't reported.
 
 ## Regression Levels
 

@@ -513,9 +513,12 @@ own, because there a session given one breaks the profile's own servers
   it ends well after a failure, or it moves. A restart does not tell it again while anything it was told about still
   waits; once all of that is done or deleted, the next outage is told; the 10 minutes are in memory and start over. A told notice that is dropped is
   tried again 10 minutes later. Each agent gets its own notice, also when one harness blocks several.
-- When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice right away, "<agent>'s
-  sign-in or API key was refused", asking it to tell the user and to message the agent once that is fixed. No turn starts
-  by itself. Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
+- When an agent's turn fails because its harness is not signed in, its orchestrator gets one notice, "<agent>'s
+  sign-in or API key was refused", asking it to tell the user. On Claude Code's own login it comes only once a check
+  confirms the refusal, and says that the agent is told to continue by itself, see
+  [session history and recovery](session-history-and-recovery.md#a-refused-turn-goes-on). For Codex, Muse Code and an
+  added account it comes right away and asks Sesori to message the agent once that is fixed: nothing continues it.
+  Another one comes only after a turn without that failure, after an unsent notice, or after a bridge restart.
   A paused or retired agent's failure tells nothing, checked right before the send; the first one after its resume does.
   Only Claude Code (`authentication_failed`, added accounts included), Codex (`unauthorized` or HTTP 401, not while it
   retries) and Muse Code (`auth_required`) say so explicitly; other harnesses' failed turns tell nothing. Known limits:
@@ -1284,8 +1287,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - No kept notice goes out twice. Right before its send it moves to the group `kept_notices_given`, and back only when the
   harness surely has none of it: the send was refused, a Stop dropped it, or the harness failed before its agent read it.
   That last one goes out again when a harness becomes ready, in the agent's new session if it moved meanwhile. One whose
-  send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge ended, is not
-  sent again; the next start deletes the latter and logs its ids and kind.
+  send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge was killed or crashed, is not
+  sent again, and the ones behind it go on once the running turn ends; the next start deletes it and logs its ids and
+  kind.
 - The notice that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
 - A harness that is signed in but fails to start counts as ready. A kept notice it surely never got, such as one refused
   before the send reached it, waits for the next kept notice of that session, a harness becoming ready or a bridge
