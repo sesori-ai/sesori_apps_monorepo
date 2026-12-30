@@ -533,8 +533,7 @@ void main() {
           notices.sent.single.notice.guidance,
           "The Fable allowance of the computer's own login is used up; other models still work. Affected: SEO "
           "(agent_id: ${seo.id}). SEO continues by itself after the reset, so don't message SEO about it. To go on "
-          "sooner, move SEO to another model, account or harness with set_agent_model. On another harness SEO goes on by "
-          "itself; after a new model or account, message SEO to go on.",
+          "sooner, move SEO to another model with set_agent_model, then message SEO to go on.",
         );
         String? outage({required SesoriAgent agent}) => resultOf(
           async: async,
@@ -577,8 +576,10 @@ void main() {
         bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
         async.elapse(AgentOutageService.settleAfter);
         expect(shown().$1, "out of Opus usage until 20:20");
-        sessions.models["SEO"] = "sonnet";
-        expect(shown(), (null, null));
+        for (final other in ["sonnet", "octopus"]) {
+          sessions.models["SEO"] = other;
+          expect(shown(), (null, null), reason: "the harness, not the name, says what the limit covers: $other");
+        }
         sessions.models["SEO"] = "opus";
         expect(shown().$1, "out of Opus usage until 20:20", reason: "Opus is still used up");
 
@@ -625,6 +626,14 @@ void main() {
         bridge.turn(usedUpUntil: () => _today);
         async.elapse(AgentOutageService.settleAfter);
         expect(told(), ["SEO is out of Opus usage until 20:20", "SEO is out of usage until 20:20"]);
+        expect(
+          notices.sent.first.notice.guidance,
+          endsWith(
+            " To go on sooner, move SEO to another model, account or harness with set_agent_model. On another harness "
+            "SEO goes on by itself; after a new model or account, message SEO to go on.",
+          ),
+          reason: "another account is there to go to",
+        );
       });
     });
   });
@@ -864,6 +873,9 @@ final class _Sessions() implements SessionRepository {
     final id? => AgentModel(providerID: "anthropic", modelID: id, variant: null),
     null => null,
   };
+
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      limitedModel == "Opus" && const {"opus", "claude-opus-4-8"}.contains(modelId);
 
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async => Session(
