@@ -43,6 +43,7 @@ import "package:sesori_dart_core/src/services/models/file_reference_open_outcome
 import "package:sesori_dart_core/src/services/models/sesori_chat_match.dart";
 import "package:sesori_dart_core/src/services/models/session_activity_info.dart";
 import "package:sesori_dart_core/src/services/plugin_management_service.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_calculator.dart";
@@ -177,6 +178,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: promptDispatcher),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: promptDispatcher,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: promptDispatcher),
       approvalService: SessionApprovalService(repository: promptDispatcher),
       promptDispatcher: promptDispatcher,
@@ -3216,6 +3221,10 @@ void main() {
         interactionCalculator: const SessionInteractionCalculator(),
         loadService: loadService,
         sessionAbortService: SessionAbortService(repository: promptDispatcher),
+        takeBackService: QueuedPromptTakeBackService(
+          sessionRepository: promptDispatcher,
+          composerDraftRepository: inMemoryComposerDraftRepository(),
+        ),
         autoContinuationService: SessionAutoContinuationService(repository: promptDispatcher),
         approvalService: SessionApprovalService(repository: promptDispatcher),
         promptDispatcher: promptDispatcher,

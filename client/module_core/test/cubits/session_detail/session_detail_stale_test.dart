@@ -13,6 +13,7 @@ import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.d
 import "package:sesori_dart_core/src/logging/logging.dart";
 import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
@@ -119,6 +120,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: promptDispatcher),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: promptDispatcher,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: promptDispatcher),
       approvalService: SessionApprovalService(repository: promptDispatcher),
       promptDispatcher: promptDispatcher,

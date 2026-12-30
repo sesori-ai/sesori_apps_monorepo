@@ -9,6 +9,7 @@ import "package:sesori_dart_core/src/capabilities/server_connection/server_conne
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_cubit.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
@@ -85,6 +86,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: promptDispatcher),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: promptDispatcher,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: promptDispatcher),
       approvalService: SessionApprovalService(repository: promptDispatcher),
       promptDispatcher: promptDispatcher,
@@ -205,6 +210,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: mockLoadService,
       sessionAbortService: SessionAbortService(repository: mockSessionRepository),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: mockSessionRepository,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: mockSessionRepository),
       approvalService: SessionApprovalService(repository: mockSessionRepository),
       promptDispatcher: mockSessionRepository,
@@ -290,6 +299,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: mockLoadService,
       sessionAbortService: SessionAbortService(repository: mockSessionRepository),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: mockSessionRepository,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: mockSessionRepository),
       approvalService: SessionApprovalService(repository: mockSessionRepository),
       promptDispatcher: mockSessionRepository,

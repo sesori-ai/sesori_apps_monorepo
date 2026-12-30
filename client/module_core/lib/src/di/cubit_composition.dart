@@ -14,6 +14,7 @@ import "../services/file_reference_open_service.dart";
 import "../services/message_composer_restore_service.dart";
 import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
+import "../services/queued_prompt_take_back_service.dart";
 import "../services/sesori_agents_service.dart";
 import "../services/session_abort_service.dart";
 import "../services/session_approval_service.dart";
@@ -42,6 +43,7 @@ SessionDetailCubit createSessionDetailCubit({
     pluginManagementService: locator<PluginManagementService>(),
     interactionCalculator: locator<SessionInteractionCalculator>(),
     sessionAbortService: locator<SessionAbortService>(),
+    takeBackService: locator<QueuedPromptTakeBackService>(),
     autoContinuationService: locator<SessionAutoContinuationService>(),
     approvalService: locator<SessionApprovalService>(),
     promptDispatcher: locator<SessionRepository>(),

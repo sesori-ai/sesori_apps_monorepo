@@ -75,6 +75,8 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   Map<String, List<ComposerAttachment>> _bridgePromptAttachments = const {};
   final List<String> cancelledBridgePromptIds = [];
   final List<String> retriedBridgePromptIds = [];
+  final List<String> editedPromptIds = [];
+  Set<String> lockedPromptIds = const {};
   Set<String> removingBridgePromptIds = const {};
   late String? _retryErrorMessage;
   bool _isBusy = false;
@@ -379,7 +381,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           onRemoveLaunchFollowUp: ({required promptId}) => removedLaunchFollowUpIds.add(promptId),
           awaitingBridgeSubmissions: _awaitingBridgeSubmissions,
           queuedMessages: _queuedMessages,
-          lockedPromptIds: const {},
+          lockedPromptIds: lockedPromptIds,
           isLoadingOlderMessages: _isLoadingOlderMessages,
           isRefreshing: _isRefreshing,
           currentPromptId: currentPromptId,
@@ -405,6 +407,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           },
           retryErrorMessage: _retryErrorMessage,
           onCancelQueuedMessage: cancelQueuedMessage,
+          onEditUnsentMessage: ({required promptId}) => editedPromptIds.add(promptId),
           promptTurnShapes: _promptTurnShapes,
         ),
       ),
@@ -3526,6 +3529,7 @@ void main() {
                   mayHaveBeenSent: false,
                   reason: reason,
                   onRetry: () {},
+                  onEdit: null,
                   onRemove: null,
                 ),
                 shape: const PromptTurnShape.bubble(),
@@ -3584,6 +3588,7 @@ void main() {
 
     testWidgets("a failed send's actions wrap instead of overflowing", (tester) async {
       var retries = 0;
+      var edits = 0;
       var removals = 0;
       await pumpNarrowBubble(
         tester,
@@ -3591,6 +3596,7 @@ void main() {
           mayHaveBeenSent: false,
           reason: null,
           onRetry: () => retries++,
+          onEdit: () => edits++,
           onRemove: () => removals++,
         ),
       );
@@ -3598,21 +3604,30 @@ void main() {
 
       expect(tester.takeException(), isNull);
       await tester.tap(find.widgetWithText(TextButton, "Retry"));
+      await tester.tap(find.widgetWithText(TextButton, "Edit"));
       await tester.tap(find.widgetWithText(TextButton, "Remove"));
       expect(retries, 1);
+      expect(edits, 1);
       expect(removals, 1);
     });
 
     testWidgets("a queued message's line and Cancel wrap instead of overflowing", (tester) async {
+      var edits = 0;
       var cancels = 0;
       await pumpNarrowBubble(
         tester,
-        presentation: QueuedMessageBubblePresentation.pending(sentAt: null, onCancel: () => cancels++),
+        presentation: QueuedMessageBubblePresentation.pending(
+          sentAt: null,
+          onEdit: () => edits++,
+          onCancel: () => cancels++,
+        ),
       );
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      await tester.tap(find.widgetWithText(TextButton, "Edit"));
       await tester.tap(find.widgetWithText(TextButton, "Cancel"));
+      expect(edits, 1);
       expect(cancels, 1);
     });
 
@@ -5836,6 +5851,92 @@ void main() {
     expect(find.text("Queued while reading history"), findsNothing);
     expect(find.widgetWithText(TextButton, "Cancel"), findsNothing);
     expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+  });
+
+  testWidgets("every row with Cancel or Remove has Edit beside it, by its own prompt id", (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: const [],
+        initialStreamingText: const {},
+        initialQueuedMessages: [
+          _textSubmission(promptId: "refused", text: "same"),
+          _textSubmission(promptId: "waiting", text: "same"),
+          _textSubmission(promptId: "locked", text: "locked"),
+        ],
+      ),
+    );
+    final harness = harnessKey.harness..lockedPromptIds = {"locked"};
+    QueuedSessionPrompt listed({
+      required String id,
+      required QueuedPromptDispatchState dispatchState,
+    }) => QueuedSessionPrompt(
+      dispatchState: dispatchState,
+      commandSource: null,
+      handoff: null,
+      id: id,
+      text: "same",
+      command: null,
+      attachmentCount: 0,
+      createdAt: 1,
+    );
+    harness
+      ..updateBridgeQueue(
+        prompts: [
+          listed(id: "maybe-sent", dispatchState: QueuedPromptDispatchState.maybeSent),
+          listed(id: "listed", dispatchState: QueuedPromptDispatchState.queued),
+        ],
+        attachments: const {},
+      )
+      ..beginSending()
+      ..failSending();
+    // The working row never settles.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    expect(find.widgetWithText(TextButton, "Cancel"), findsNWidgets(2));
+    expect(find.widgetWithText(TextButton, "Remove"), findsNWidgets(2));
+    final edit = find.widgetWithText(TextButton, "Edit");
+    expect(edit, findsNWidgets(4), reason: "not the locked one");
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(edit.at(i));
+    }
+    expect(harness.editedPromptIds, unorderedEquals(["maybe-sent", "listed", "refused", "waiting"]));
+  });
+
+  testWidgets("a row whose message Edit moved into the composer folds away", (tester) async {
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: _userMessages(count: 12),
+        initialStreamingText: const {},
+        initialQueuedMessages: [_textSubmission(promptId: "waiting", text: "Take me back")],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    final row = find.text("Take me back");
+    final before = _topOf(tester, "user-11");
+    await tester.tap(find.widgetWithText(TextButton, "Edit"));
+    await tester.pumpAndSettle();
+    expect(_topOf(tester, "user-11"), before, reason: "it stays until the composer has the message");
+
+    harnessKey.harness.cancelQueuedMessage(promptId: "waiting");
+    await tester.pump();
+    expect(row, findsOneWidget);
+    expect(_topOf(tester, "user-11"), before);
+    await tester.pump(const Duration(milliseconds: 100));
+    final partway = _topOf(tester, "user-11");
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect(partway, greaterThan(before));
+    expect(_topOf(tester, "user-11"), greaterThan(partway));
   });
 
   testWidgets("submitting while detached returns to latest and shows the inline row", (tester) async {

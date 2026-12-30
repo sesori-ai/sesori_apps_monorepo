@@ -75,7 +75,7 @@ void main() {
           RestoredSubmission(
             submission: _spoken,
             queuedAt: at,
-            delivery: AcceptedDelivery(sentAt: at),
+            delivery: AcceptedDelivery(sentAt: at, removalUnclear: true),
           ),
         ],
       );
@@ -118,8 +118,8 @@ void main() {
       voiceSpans: [VoiceOriginSpan(start: 6, end: 11)],
     );
     final repository = await launch(persister: persister);
-    repository.saveForSession(sessionId: "session", draft: draft);
-    repository.saveForSession(
+    await repository.saveForSession(sessionId: "session", draft: draft);
+    await repository.saveForSession(
       sessionId: "other",
       draft: ComposerDraft.typed(text: "else"),
     );
@@ -134,7 +134,7 @@ void main() {
 
   test("whitespace-only save clears the stored draft and attribution", () async {
     final repository = await launch(persister: persister);
-    repository.saveForSession(
+    await repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft(
         text: "voice",
@@ -142,7 +142,7 @@ void main() {
       ),
     );
 
-    repository.saveForSession(
+    await repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft.typed(text: "  \n"),
     );
@@ -155,15 +155,19 @@ void main() {
   test("a sent draft never comes back, even while an older save is still being written", () async {
     final slow = _SlowPersister();
     final repository = await launch(persister: slow);
-    repository.saveForSession(
-      sessionId: "session",
-      draft: ComposerDraft.typed(text: "one"),
+    unawaited(
+      repository.saveForSession(
+        sessionId: "session",
+        draft: ComposerDraft.typed(text: "one"),
+      ),
     );
-    repository.saveForSession(
-      sessionId: "session",
-      draft: ComposerDraft.typed(text: "one two"),
+    unawaited(
+      repository.saveForSession(
+        sessionId: "session",
+        draft: ComposerDraft.typed(text: "one two"),
+      ),
     );
-    repository.clearForSession(sessionId: "session");
+    unawaited(repository.clearForSession(sessionId: "session"));
 
     slow.firstWrite.complete();
     await pumpEventQueue();
@@ -173,7 +177,7 @@ void main() {
 
   test("signing out drops every draft, also the stored ones", () async {
     final repository = await launch(persister: persister);
-    repository.saveForSession(
+    await repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft.typed(text: "existing"),
     );
@@ -187,11 +191,11 @@ void main() {
 
   test("a deleted session's draft goes with it", () async {
     final repository = await launch(persister: persister);
-    repository.saveForSession(
+    await repository.saveForSession(
       sessionId: "session",
       draft: ComposerDraft.typed(text: "gone"),
     );
-    repository.saveForSession(
+    await repository.saveForSession(
       sessionId: "other",
       draft: ComposerDraft.typed(text: "kept"),
     );
@@ -218,7 +222,7 @@ void main() {
     expect(repository.readForSession(sessionId: "session").text, isEmpty);
 
     final failing = await launch(persister: _FailingPersister());
-    failing.saveForSession(
+    await failing.saveForSession(
       sessionId: "session",
       draft: ComposerDraft.typed(text: "secret words"),
     );

@@ -133,6 +133,7 @@ class const SessionLaunchSubmissionView({
               ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: sendingSince)
               : QueuedMessageBubblePresentation.pending(
                   onCancel: () => onCancelQueuedMessage(promptId: submission.promptId),
+                  onEdit: null,
                   sentAt: sendingSince,
                 ),
         ),
@@ -201,6 +202,7 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
     ),
     QueuedLaunchFollowUp(:final since) when onRemove != null => QueuedMessageBubblePresentation.pending(
       onCancel: () => onRemove(promptId: promptId),
+      onEdit: null,
       sentAt: since,
     ),
     QueuedLaunchFollowUp(:final since) => QueuedMessageBubblePresentation.pendingReadOnly(sentAt: since),
@@ -228,6 +230,7 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
         UncertainPromptSend() || PickUnavailablePromptSend() || NotFoundPromptSend() => null,
       },
       onRetry: onRetry == null || failure is OptionsChangedPromptSend ? null : () => onRetry(promptId: promptId),
+      onEdit: null,
       onRemove: onRemove == null || !failure.provesNotRun ? null : () => onRemove(promptId: promptId),
     ),
   };

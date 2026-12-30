@@ -13,11 +13,13 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_detail_notice
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/restored_composer.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/take_back_refusal.dart";
 import "package:sesori_dart_core/src/foundation/models/product_analytics/product_analytics_event.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
 import "package:sesori_dart_core/src/repositories/composer_draft_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_index_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_rewind_result.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
@@ -108,6 +110,10 @@ void main() {
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: sessionRepository),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: sessionRepository,
+        composerDraftRepository: drafts,
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: sessionRepository),
       approvalService: SessionApprovalService(repository: sessionRepository),
       promptDispatcher: sessionRepository,
@@ -197,6 +203,33 @@ void main() {
     expect(loaded().composerMode, const SessionComposerMode.normal());
     expect(cubit.composerDraft.text, "half a follow-up");
     expect(loaded().composerRestorations, restorations + 2);
+  });
+
+  test("an unsent message waits for the open edit to end", () async {
+    await openSession(status: const SessionStatus.idle());
+    const waiting = QueuedSessionPrompt(
+      dispatchState: QueuedPromptDispatchState.queued,
+      commandSource: null,
+      handoff: null,
+      id: "p",
+      text: "hello",
+      command: null,
+      attachmentCount: 0,
+      createdAt: 100,
+    );
+    sessionEvents.add(const SesoriSessionQueuedPrompts(sessionID: _sessionId, prompts: [waiting]));
+    await pumpEventQueue();
+    await cubit.editMessage(message: edited);
+
+    await cubit.editUnsentMessage(promptId: "p");
+    await pumpEventQueue();
+
+    expect(
+      notices.last,
+      isA<SessionDetailTakeBackRefused>().having((n) => n.refusal, "refusal", TakeBackRefusal.otherEditOpen),
+    );
+    expect(loaded().bridgeQueuedPrompts, [waiting]);
+    expect(cubit.composerDraft.text, "first prompt");
   });
 
   test("an accepted edit ends the edit and reports its outcome", () async {

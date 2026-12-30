@@ -18,6 +18,7 @@ import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/models/product_analytics_state.dart";
 import "package:sesori_dart_core/src/services/models/sesori_computer_state.dart";
 import "package:sesori_dart_core/src/services/product_analytics_service.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/sesori_funnel_analytics_service.dart";
 import "package:sesori_dart_core/src/services/sesori_profile_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
@@ -301,6 +302,10 @@ class _Harness({
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: sessionRepository),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: sessionRepository,
+        composerDraftRepository: inMemoryComposerDraftRepository(),
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: sessionRepository),
       approvalService: SessionApprovalService(repository: sessionRepository),
       promptDispatcher: sessionRepository,

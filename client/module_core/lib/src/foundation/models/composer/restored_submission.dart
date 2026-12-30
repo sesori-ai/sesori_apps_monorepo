@@ -57,4 +57,10 @@ final class const NeverSentDelivery() extends SubmissionDelivery;
 final class const UnconfirmedDelivery({required final DateTime sentAt}) extends SubmissionDelivery;
 
 /// It first left the app at [sentAt], and the bridge accepted it.
-final class const AcceptedDelivery({required final DateTime sentAt}) extends SubmissionDelivery;
+///
+/// With [removalUnclear], the app asked the bridge to drop it and got no clear
+/// answer, so a bridge queue that lists it says nothing lasting.
+final class const AcceptedDelivery({
+  required final DateTime sentAt,
+  required final bool removalUnclear,
+}) extends SubmissionDelivery;

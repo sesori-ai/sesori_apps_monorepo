@@ -33,12 +33,12 @@ class ComposerDraftRepository({
     // so the next account's chats never open with them.
     _authStates = _authSession.authStateStream.listen((state) {
       if (state is! AuthUnauthenticated) return;
-      _storage.clearAll();
+      unawaited(_storage.clearAll());
       unawaited(_queuedMessages.clearAll());
     });
     _events = _connectionService.events.listen((event) {
       if (event.data case SesoriSessionDeleted(:final info)) {
-        clearForSession(sessionId: info.id);
+        unawaited(clearForSession(sessionId: info.id));
         unawaited(_queuedMessages.write(sessionId: info.id, messages: const []));
       }
     });
@@ -56,25 +56,18 @@ class ComposerDraftRepository({
     ),
   };
 
-  void saveForSession({required String sessionId, required ComposerDraft draft}) {
-    _save(key: sessionId, draft: draft);
-  }
+  /// Returns whether [draft] reached the device.
+  Future<bool> saveForSession({required String sessionId, required ComposerDraft draft}) => draft.text.trim().isEmpty
+      ? clearForSession(sessionId: sessionId)
+      : _storage.write(
+          key: sessionId,
+          draft: StoredComposerDraft(
+            text: draft.text,
+            voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
+          ),
+        );
 
-  void clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
-
-  void _save({required String key, required ComposerDraft draft}) {
-    if (draft.text.trim().isEmpty) {
-      _storage.clear(key: key);
-    } else {
-      _storage.write(
-        key: key,
-        draft: StoredComposerDraft(
-          text: draft.text,
-          voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
-        ),
-      );
-    }
-  }
+  Future<bool> clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
 
   /// The messages of [sessionId] its computer does not have, oldest first.
   List<RestoredSubmission> readQueued({required String sessionId}) => [
@@ -85,9 +78,11 @@ class ComposerDraftRepository({
         delivery: switch (message) {
           // An accepted one was sent; should its time be missing, it was not
           // before it was queued.
-          StoredQueuedMessage(accepted: true, :final firstSentAt, :final queuedAt) => AcceptedDelivery(
-            sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt ?? queuedAt),
-          ),
+          StoredQueuedMessage(accepted: true, :final firstSentAt, :final queuedAt, :final removalUnclear) =>
+            AcceptedDelivery(
+              sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt ?? queuedAt),
+              removalUnclear: removalUnclear,
+            ),
           StoredQueuedMessage(:final firstSentAt?) => UnconfirmedDelivery(
             sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt),
           ),
@@ -146,6 +141,7 @@ class ComposerDraftRepository({
         queuedAt: queuedAt.millisecondsSinceEpoch,
         firstSentAt: null,
         accepted: false,
+        removalUnclear: false,
       ),
     ],
   );
@@ -153,10 +149,17 @@ class ComposerDraftRepository({
   /// Keeps messages the bridge accepted, or was still to get, ahead of the ones
   /// sent after them and behind those it accepted before. One already kept
   /// stays with the time it was first sent, which says how far back to look.
-  Future<void> keepOwed({required String sessionId, required List<RestoredSubmission> messages}) {
+  /// Returns whether that reached the device.
+  Future<bool> keepOwed({required String sessionId, required List<RestoredSubmission> messages}) {
     final promptIds = {for (final message in messages) message.submission.promptId};
     final stored = _queuedMessages.read(sessionId: sessionId);
     final storedSentAt = {for (final message in stored) message.promptId: message.firstSentAt};
+    final removalUnclear = {
+      for (final message in stored)
+        if (message.removalUnclear) message.promptId,
+      for (final message in messages)
+        if (message.delivery case AcceptedDelivery(removalUnclear: true)) message.submission.promptId,
+    };
     final others = [
       for (final message in stored)
         if (!promptIds.contains(message.promptId)) message,
@@ -171,6 +174,7 @@ class ComposerDraftRepository({
             queuedAt: queuedAt.millisecondsSinceEpoch,
             firstSentAt: storedSentAt[submission.promptId] ?? firstSentAt?.millisecondsSinceEpoch,
             accepted: delivery is AcceptedDelivery,
+            removalUnclear: removalUnclear.contains(submission.promptId),
           ),
         ...others.whereNot((message) => message.accepted),
       ],
@@ -208,6 +212,7 @@ class ComposerDraftRepository({
             queuedAt: queuedAt.millisecondsSinceEpoch,
             firstSentAt: null,
             accepted: false,
+            removalUnclear: false,
           )
         else
           message,
@@ -233,6 +238,7 @@ class ComposerDraftRepository({
               queuedAt: message.queuedAt,
               firstSentAt: message.firstSentAt ?? sentAt.millisecondsSinceEpoch,
               accepted: false,
+              removalUnclear: false,
             )
           else
             message,
@@ -273,6 +279,7 @@ class ComposerDraftRepository({
     required int queuedAt,
     required int? firstSentAt,
     required bool accepted,
+    required bool removalUnclear,
   }) => StoredQueuedMessage(
     promptId: submission.promptId,
     text: submission.text,
@@ -289,6 +296,7 @@ class ComposerDraftRepository({
     queuedAt: queuedAt,
     firstSentAt: firstSentAt,
     accepted: accepted,
+    removalUnclear: removalUnclear,
   );
 
   static QueuedSessionSubmission _submission({required StoredQueuedMessage message}) => switch (message.command) {

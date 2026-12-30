@@ -139,6 +139,10 @@ class const SessionDetailMessageList({
   /// a tap on its pin.
   required final Future<LoadThroughOutcome> Function({required String messageId, required int seq}) onLoadThrough,
   required final void Function({required String promptId})? onCancelQueuedMessage,
+
+  /// Moves an unsent message into the composer, offered on every row that
+  /// offers Cancel or Remove; null while there is no composer.
+  required final void Function({required String promptId})? onEditUnsentMessage,
   required final bool isLoadingOlderMessages,
 
   /// Whether a refresh is replacing the transcript. One ending asks again for
@@ -358,6 +362,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
 
   /// The rows of the messages the last update removed, for the next build.
   Set<String> _removedRowIds = const {};
+
+  /// The rows whose Edit was tapped, which fold away once their message moved
+  /// into the composer.
+  final Set<String> _editedRowIds = {};
 
   /// How long removed rows keep their room for what replaces them. Another
   /// surface's edit reaches this one as its removals first and its prompt's
@@ -1421,11 +1429,14 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     final liveRowIdSet = liveRowIds.toSet();
     _leavingRows.removeWhere((rowId, _) => liveRowIdSet.contains(rowId) || !previousRowIndexById.containsKey(rowId));
     final newlyLeaving = <String>{};
+    final editedAway = _editedRowIds.difference(liveRowIdSet);
+    _editedRowIds.removeAll(editedAway);
     if (!context.isReducedMotion) {
-      for (final rowId in _removedRowIds) {
+      for (final rowId in _removedRowIds.union(editedAway)) {
         if (_builtRows[rowId] case final row? when !liveRowIdSet.contains(rowId)) {
           _leavingRows[rowId] = row;
-          newlyLeaving.add(rowId);
+          // Nothing in the list replaces one that went to the composer.
+          if (!editedAway.contains(rowId)) newlyLeaving.add(rowId);
         }
       }
     }
@@ -1793,6 +1804,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         final card = _handoffs.queuedCards[prompt.id];
         final onCancel = widget.onCancelBridgeQueuedPrompt;
         final onRetry = widget.onRetryBridgeQueuedPrompt;
+        // A handoff's words are not the user's own.
+        final onEdit = onCancel == null || prompt.handoff != null ? null : _onEditUnsent(promptId: prompt.id);
         return _revealable(
           createdAtMs: prompt.createdAt,
           child: _animatedPromptRow(
@@ -1819,6 +1832,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   mayHaveBeenSent: prompt.dispatchState == QueuedPromptDispatchState.maybeSent,
                   reason: null,
                   onRetry: onRetry == null ? null : () => onRetry(prompt.id),
+                  onEdit: onEdit,
                   onRemove: onCancel == null ? null : () => onCancel(prompt.id),
                 ),
                 QueuedPromptDispatchState.queued || QueuedPromptDispatchState.unknown =>
@@ -1826,6 +1840,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                       ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                       : QueuedMessageBubblePresentation.pending(
                           onCancel: () => onCancel(prompt.id),
+                          onEdit: onEdit,
                           sentAt: _promptSentAt[entryId],
                         ),
               },
@@ -1870,6 +1885,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       // on this row lands.
       final onRetryFailedSend = widget.onRetryFailedSend;
       final onRemoveFailedSend = widget.onRemoveFailedSend;
+      final onEdit = _onEditUnsent(promptId: submission.promptId);
       return _revealable(
         createdAtMs: null,
         child: _animatedPromptRow(
@@ -1918,6 +1934,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   LocalSendIdle() || LocalSendSending() || LocalSendFailed() =>
                     onRetryFailedSend == null ? null : () => onRetryFailedSend(promptId: submission.promptId),
                 },
+                onEdit: onRemoveFailedSend == null ? null : onEdit,
                 onRemove: onRemoveFailedSend == null ? null : () => onRemoveFailedSend(promptId: submission.promptId),
               ),
               // Accepted but not yet listed, so nothing says it is queued.
@@ -1931,6 +1948,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                     ? QueuedMessageBubblePresentation.pendingReadOnly(sentAt: _promptSentAt[entryId])
                     : QueuedMessageBubblePresentation.pending(
                         onCancel: () => onCancelQueuedMessage(promptId: submission.promptId),
+                        onEdit: onEdit,
                         sentAt: _promptSentAt[entryId],
                       ),
             },
@@ -2256,6 +2274,14 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       ),
     ),
   );
+
+  VoidCallback? _onEditUnsent({required String promptId}) => switch (widget.onEditUnsentMessage) {
+    null => null,
+    final onEdit => () {
+      _editedRowIds.add("$_kPromptRowPrefix$promptId");
+      onEdit(promptId: promptId);
+    },
+  };
 
   /// Eases a prompt row's height as it moves between its sending, queued,
   /// and sent renderings, whose status rows differ in height — without this

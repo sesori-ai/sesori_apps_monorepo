@@ -341,6 +341,8 @@ import 'package:sesori_dart_core/src/services/project_inventory_service.dart'
     as _i870;
 import 'package:sesori_dart_core/src/services/project_list_service.dart'
     as _i704;
+import 'package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart'
+    as _i895;
 import 'package:sesori_dart_core/src/services/registered_bridges_service.dart'
     as _i699;
 import 'package:sesori_dart_core/src/services/selected_computer_service.dart'
@@ -1140,6 +1142,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i747.SecretsRepository>(
       () => _i747.SecretsRepository(api: gh<_i248.SecretsApi>()),
+    );
+    gh.lazySingleton<_i895.QueuedPromptTakeBackService>(
+      () => _i895.QueuedPromptTakeBackService(
+        sessionRepository: gh<_i7.SessionRepository>(),
+        composerDraftRepository: gh<_i198.ComposerDraftRepository>(),
+      ),
     );
     gh.lazySingleton<_i704.ProjectListService>(
       () => _i704.ProjectListService(repository: gh<_i80.ProjectRepository>()),

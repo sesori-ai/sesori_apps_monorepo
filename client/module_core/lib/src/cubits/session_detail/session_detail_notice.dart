@@ -1,3 +1,5 @@
+import "../../foundation/models/composer/take_back_refusal.dart";
+
 /// One-shot outcomes the session-detail shell should surface to the user.
 sealed class const SessionDetailNotice();
 
@@ -7,6 +9,10 @@ final class const SessionDetailQueueCancellationFailed() extends SessionDetailNo
 /// The bridge did not confirm removing a message that waits for the
 /// user to send it again or remove it.
 final class const SessionDetailQueueRemovalFailed() extends SessionDetailNotice;
+
+/// Edit left an unsent message where it was; see
+/// `SessionDetailCubit.editUnsentMessage`.
+final class const SessionDetailTakeBackRefused({required final TakeBackRefusal refusal}) extends SessionDetailNotice;
 
 /// A send used stale agent/model/variant data; fresh options were applied and
 /// the queued submission is being retried automatically.

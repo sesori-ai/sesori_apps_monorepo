@@ -2527,6 +2527,7 @@ void main() {
     final recheckAction = tester.getRect(find.byKey(const Key("session_harness_recheck")));
     expect(find.text("Check setup"), findsOneWidget);
     expect(recheckAction.center.dy, settingsAction.center.dy);
+    expect(find.text("Edit"), findsNothing, reason: "there is no composer to move it into");
     await tester.tap(find.widgetWithText(TextButton, "Cancel"));
     verify(() => cubit.cancelQueuedMessage(promptId: "local")).called(1);
     await tester.tap(find.byKey(const Key("session_harness_recheck")));
@@ -2550,10 +2551,10 @@ void main() {
     final waiting = _loadedState(
       pendingQuestions: const [],
       pendingPermissions: const [],
-    ).copyWith(queuedMessages: const [taken], takenBackPromptIds: const {"taken"});
+    ).copyWith(queuedMessages: const [taken], lockedPromptIds: const {"taken"});
     final held = waiting.copyWith(
       queuedMessages: const [],
-      takenBackPromptIds: const {},
+      lockedPromptIds: const {},
       localSend: const LocalSendPhase.failed(
         submission: taken,
         failure: PromptSendFailure.notFound(canRetry: true, accepted: true),
@@ -2569,7 +2570,7 @@ void main() {
 
     for (final state in [waiting, held]) {
       await show(state.copyWith(interaction: authRequired));
-      for (final label in ["Cancel", "Retry", "Remove"]) {
+      for (final label in ["Cancel", "Retry", "Edit", "Remove"]) {
         expect(find.text(label), findsNothing);
       }
     }
@@ -2577,10 +2578,63 @@ void main() {
     // drop this app's copy.
     await show(waiting);
     expect(find.text("Cancel"), findsNothing);
+    expect(find.text("Edit"), findsNothing);
     await show(held);
-    expect(find.text("Retry"), findsOneWidget);
-    expect(find.text("Remove"), findsOneWidget);
+    for (final label in ["Retry", "Edit", "Remove"]) {
+      expect(find.text(label), findsOneWidget);
+    }
   });
+
+  testWidgets("the composer takes up a message Edit moved, with the caret at its end and what is missing over it", (
+    tester,
+  ) async {
+    final states = StreamController<SessionDetailState>();
+    addTearDown(states.close);
+    final before = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
+    whenListen(cubit, states.stream, initialState: before);
+    when(() => cubit.restoredAttachments).thenReturn(const []);
+    when(cubit.acknowledgeRestoredAttachments).thenReturn(null);
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    final leftOut = find.text("1 attachment couldn't be brought back");
+    expect(leftOut, findsNothing);
+
+    when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: "hello\n\nhalf ty"));
+    when(() => cubit.restoredSelection).thenReturn((base: 5, extent: 5));
+    final moved = before.copyWith(composerRestorations: 1, composerLeftOutCount: 1);
+    states.add(moved);
+    await tester.pumpAndSettle();
+    final field = tester.widget<EditableText>(
+      find.descendant(of: find.byType(PromptInput), matching: find.byType(EditableText)),
+    );
+    expect(field.controller.text, "hello\n\nhalf ty");
+    expect(field.controller.selection, const TextSelection.collapsed(offset: 5));
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(find.byType(EditMessageBanner), findsNothing);
+    expect(tester.getBottomLeft(leftOut).dy, lessThanOrEqualTo(tester.getTopLeft(find.byType(EditableText)).dy));
+
+    states.add(moved.copyWith(composerLeftOutCount: 0));
+    await tester.pumpAndSettle();
+    expect(leftOut, findsNothing);
+  });
+
+  for (final (refusal, text) in [
+    (TakeBackRefusal.failed, "Couldn’t take the message back. Try again."),
+    (TakeBackRefusal.otherEditOpen, "Finish or cancel your other edit first."),
+    (TakeBackRefusal.alreadySent, "This message was already sent."),
+  ]) {
+    testWidgets("says why Edit left a message where it was: $text", (tester) async {
+      final notices = StreamController<SessionDetailNotice>.broadcast();
+      addTearDown(notices.close);
+      when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
+      await tester.pumpWidget(_buildApp(cubit: cubit));
+      await tester.pumpAndSettle();
+      notices.add(SessionDetailTakeBackRefused(refusal: refusal));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(text), findsOneWidget);
+    });
+  }
 
   testWidgets("a harness that is installing says so and still opens settings", (tester) async {
     when(() => cubit.state).thenReturn(
@@ -2804,7 +2858,7 @@ void main() {
         session: testSession(),
         interaction: authRequired,
         queuedMessages: queuedMessages,
-        takenBackPromptIds: const {"prm_early"},
+        lockedPromptIds: const {"prm_early"},
       ),
     );
     await tester.pumpAndSettle();

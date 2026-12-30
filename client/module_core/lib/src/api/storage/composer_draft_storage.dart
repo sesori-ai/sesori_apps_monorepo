@@ -46,8 +46,10 @@ sealed class StoredVoiceSpan with _$StoredVoiceSpan {
 @lazySingleton
 class ComposerDraftStorage({required final PersisterRepository _persister}) {
   final Map<String, StoredComposerDraft> _drafts = <String, StoredComposerDraft>{};
-  bool _writing = false;
-  bool _changed = false;
+  Future<bool> _lastWrite = Future<bool>.value(true);
+
+  /// The write that has yet to start, which takes every change until then.
+  Future<bool>? _nextWrite;
 
   /// Reads the stored drafts, once at launch and before a composer opens.
   Future<void> load() async {
@@ -62,46 +64,50 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
 
   StoredComposerDraft? read({required String key}) => _drafts[key];
 
-  void write({required String key, required StoredComposerDraft draft}) {
-    if (_drafts[key] == draft) return;
+  /// Returns whether the draft reached the device.
+  Future<bool> write({required String key, required StoredComposerDraft draft}) {
+    if (_drafts[key] == draft) return _unchanged();
     _drafts[key] = draft;
-    _store();
+    return _store();
   }
 
-  void clear({required String key}) {
-    if (_drafts.remove(key) != null) _store();
-  }
+  Future<bool> clear({required String key}) => _drafts.remove(key) == null ? _unchanged() : _store();
 
-  void clearAll() {
+  /// Writes again only when the last write failed.
+  Future<bool> _unchanged() async => await _lastWrite || await _store();
+
+  Future<bool> clearAll() {
     _drafts.clear();
-    _store();
+    return _store();
   }
 
   /// Stores the drafts as they are now. One write runs at a time and the next
   /// takes everything that changed meanwhile, so an older draft never lands
   /// after the clear that followed it.
-  void _store() {
-    _changed = true;
-    if (!_writing) unawaited(_writeChanges());
+  Future<bool> _store() {
+    if (_nextWrite case final next?) return next;
+    final write = _lastWrite.then((_) {
+      _nextWrite = null;
+      return _writeCurrent();
+    });
+    _nextWrite = write;
+    return _lastWrite = write;
   }
 
-  Future<void> _writeChanges() async {
-    _writing = true;
-    while (_changed) {
-      _changed = false;
-      try {
-        if (_drafts.isEmpty) {
-          await _persister.deleteString(key: StringPreferenceKey.composerDrafts);
-        } else {
-          await _persister.writeString(
-            key: StringPreferenceKey.composerDrafts,
-            value: jsonEncode(StoredComposerDrafts(drafts: _drafts).toJson()),
-          );
-        }
-      } on Object catch (error, stackTrace) {
-        loge("Failed to store the unsent drafts: ${describeStorageError(error: error)}", null, stackTrace);
+  Future<bool> _writeCurrent() async {
+    try {
+      if (_drafts.isEmpty) {
+        await _persister.deleteString(key: StringPreferenceKey.composerDrafts);
+      } else {
+        await _persister.writeString(
+          key: StringPreferenceKey.composerDrafts,
+          value: jsonEncode(StoredComposerDrafts(drafts: _drafts).toJson()),
+        );
       }
+      return true;
+    } on Object catch (error, stackTrace) {
+      loge("Failed to store the unsent drafts: ${describeStorageError(error: error)}", null, stackTrace);
+      return false;
     }
-    _writing = false;
   }
 }
