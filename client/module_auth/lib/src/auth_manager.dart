@@ -18,6 +18,7 @@ import "models/auth_login_result.dart";
 import "models/auth_state.dart";
 import "models/oauth_flow_errors.dart";
 import "models/oauth_handoff.dart";
+import "models/saved_oauth_flow.dart";
 import "platform/oauth_device_descriptor_provider.dart";
 import "storage/last_sign_in_storage.dart";
 import "storage/oauth_storage_service.dart";
@@ -39,6 +40,7 @@ class AuthManager(
   static const _defaultPollInterval = Duration(milliseconds: 250);
   static const _defaultPollTimeout = Duration(minutes: 5);
   static const _defaultRequestTimeout = Duration(seconds: 35);
+  static const _failedPollRetryDelay = Duration(seconds: 2);
   static const _ackRequestTimeout = Duration(seconds: 5);
 
   final BehaviorSubject<AuthState> _authState;
@@ -184,7 +186,7 @@ class AuthManager(
           }
           await _oAuthStorage.saveOAuthSession(
             sessionToken: sessionToken,
-            expiresAt: handoff.expiresAt,
+            flow: SavedOAuthFlow(provider: provider, handoff: handoff),
           );
           _throwIfGenerationSuperseded(generation: generation);
           if (!_ownsOAuthSession(generation: generation, sessionToken: sessionToken)) {
@@ -280,8 +282,22 @@ class AuthManager(
         } on TimeoutException {
           await _clearOAuthStateIfOwned(generation: generation, sessionToken: sessionToken);
           rethrow;
+        } on http.ClientException catch (error, stackTrace) {
+          developer.log(
+            "OAuth session status request failed; trying again",
+            error: error,
+            stackTrace: stackTrace,
+            name: "sesori_auth",
+          );
+          await _delay(_failedPollRetryDelay);
+          continue;
         }
         _throwIfGenerationSuperseded(generation: generation);
+        if (response.statusCode >= 500) {
+          developer.log("OAuth session status answered ${response.statusCode}; trying again", name: "sesori_auth");
+          await _delay(_failedPollRetryDelay);
+          continue;
+        }
 
         final status = _parseSessionStatus(response);
         switch (status) {
@@ -571,24 +587,14 @@ class AuthManager(
   }
 
   @override
-  Future<AuthLoginResult> resumeOAuthFlow() async {
-    final session = await _oAuthStorage.getOAuthSession();
-    if (session.sessionToken == null) {
-      throw StateError("No OAuth flow is active");
-    }
-    return await pollForResult();
-  }
-
-  @override
-  Future<bool> hasActiveOAuthSession() async {
+  Future<SavedOAuthFlow?> savedOAuthFlow() async {
     final int generation = _logoutGeneration;
-    final session = await _oAuthStorage.getOAuthSession();
-    if (!_isCurrentGeneration(generation: generation) || session.sessionToken == null || session.expiresAt == null) {
-      return false;
-    }
-    final expiresAt = session.expiresAt;
-    if (expiresAt == null) return false;
-    return DateTime.now().isBefore(expiresAt);
+    final saved = await _oAuthStorage.getSavedOAuthFlow();
+    if (saved == null || !_isCurrentGeneration(generation: generation) || _oAuthSessionToken != null) return null;
+    final flow = saved.flow;
+    if (!DateTime.now().isBefore(flow.handoff.expiresAt)) return null;
+    _startedOAuthFlow = (sessionToken: saved.sessionToken, provider: flow.provider);
+    return flow;
   }
 
   @override

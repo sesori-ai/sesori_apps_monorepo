@@ -4870,6 +4870,12 @@ abstract class AppLocalizations {
   /// **'Sign-in was declined. The browser page did not confirm this sign-in.'**
   String get loginDeclined;
 
+  /// Link that opens the browser sign-in page again while the sign-in waits.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the page again'**
+  String get loginOpenPageAgain;
+
   /// Link that abandons a browser sign-in that is waiting for the user.
   ///
   /// In en, this message translates to:

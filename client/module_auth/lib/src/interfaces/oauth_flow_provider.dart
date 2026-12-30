@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../models/auth_login_result.dart";
 import "../models/oauth_flow_errors.dart";
 import "../models/oauth_handoff.dart";
+import "../models/saved_oauth_flow.dart";
 
 /// Drives the OAuth authorization flow through the auth-server session flow.
 ///
@@ -16,18 +17,16 @@ abstract interface class OAuthFlowProvider() {
 
   /// Polls the auth server until the pending OAuth session reaches a terminal result.
   ///
+  /// A failed request is tried again until the session expires: the OS cuts
+  /// connections while the browser is in front, and networks drop.
+  ///
   /// Throws [OAuthFlowDenied] or [OAuthFlowExpired] when the auth server
   /// reports that the user declined or the session expired.
   Future<AuthLoginResult> pollForResult();
 
-  /// Resumes polling for an OAuth session that was previously started.
-  ///
-  /// Use this when the app was backgrounded and returned to the foreground
-  /// while an OAuth flow is still active on the auth server.
-  Future<AuthLoginResult> resumeOAuthFlow();
-
-  /// Whether there is an active OAuth session that can be resumed.
-  Future<bool> hasActiveOAuthSession();
+  /// The browser sign-in an earlier run of the app started and that can still be
+  /// finished, or null. [pollForResult] then waits for its result.
+  Future<SavedOAuthFlow?> savedOAuthFlow();
 
   /// Abandons the OAuth flow that is current when this is called.
   ///

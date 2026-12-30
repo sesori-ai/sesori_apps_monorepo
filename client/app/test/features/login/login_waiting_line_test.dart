@@ -16,6 +16,7 @@ void main() {
     cubit = MockLoginCubit();
     when(() => cubit.stream).thenAnswer((_) => const Stream<LoginState>.empty());
     when(() => cubit.cancel()).thenAnswer((_) async {});
+    when(() => cubit.reopenBrowser()).thenAnswer((_) async {});
   });
 
   Future<void> pumpLine(WidgetTester tester, {required LoginBrowserLaunch browser}) {
@@ -42,6 +43,15 @@ void main() {
     await tester.tap(find.text("Cancel"));
 
     verify(() => cubit.cancel()).called(1);
+  });
+
+  testWidgets("opens the page again", (tester) async {
+    await pumpLine(tester, browser: LoginBrowserLaunch.opened);
+
+    await tester.tap(find.text("Open the page again"));
+
+    verify(() => cubit.reopenBrowser()).called(1);
+    verifyNever(() => cubit.cancel());
   });
 
   testWidgets("says the browser did not open and still offers Cancel", (tester) async {

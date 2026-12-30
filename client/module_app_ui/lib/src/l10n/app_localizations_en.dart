@@ -2896,6 +2896,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginDeclined => 'Sign-in was declined. The browser page did not confirm this sign-in.';
 
   @override
+  String get loginOpenPageAgain => 'Open the page again';
+
+  @override
   String get loginCancel => 'Cancel';
 
   @override

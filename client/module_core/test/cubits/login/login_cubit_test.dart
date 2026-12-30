@@ -1,16 +1,13 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
-import "package:http/http.dart";
 import "package:mocktail/mocktail.dart";
-import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart"
-    show AuthLoginResult, OAuthFlowDenied, OAuthFlowExpired, OAuthFlowProvider, OAuthHandoff;
+    show AuthLoginResult, OAuthFlowDenied, OAuthFlowExpired, OAuthFlowProvider, OAuthHandoff, SavedOAuthFlow;
 import "package:sesori_dart_core/src/cubits/login/login_cubit.dart";
 import "package:sesori_dart_core/src/cubits/login/login_failed_reason.dart";
 import "package:sesori_dart_core/src/cubits/login/login_handoff.dart";
 import "package:sesori_dart_core/src/cubits/login/login_state.dart";
-import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/platform/url_launcher.dart";
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
 import "package:sesori_dart_core/src/routing/app_routes.dart";
@@ -23,8 +20,6 @@ import "../../helpers/test_helpers.dart";
 class MockOAuthFlowProvider() extends Mock implements OAuthFlowProvider;
 
 class MockUrlLauncher() extends Mock implements UrlLauncher;
-
-class MockLifecycleSource() extends Mock implements LifecycleSource;
 
 class MockInstallationAnalyticsService() extends Mock implements InstallationAnalyticsService;
 
@@ -56,7 +51,6 @@ void main() {
     late MockOAuthFlowProvider mockOAuthFlowProvider;
     late MockUrlLauncher mockUrlLauncher;
     late MockAuthSession mockAuthSession;
-    late MockLifecycleSource mockLifecycleSource;
     late MockInstallationAnalyticsService mockInstallationAnalyticsService;
     late MockFounderCallService mockFounderCallService;
 
@@ -64,7 +58,6 @@ void main() {
       mockOAuthFlowProvider = MockOAuthFlowProvider();
       mockUrlLauncher = MockUrlLauncher();
       mockAuthSession = MockAuthSession();
-      mockLifecycleSource = MockLifecycleSource();
       mockInstallationAnalyticsService = MockInstallationAnalyticsService();
       mockFounderCallService = MockFounderCallService();
       when(() => mockFounderCallService.recordFreshLogin()).thenAnswer((_) async {});
@@ -73,8 +66,7 @@ void main() {
         () => mockOAuthFlowProvider.startOAuthFlow(provider: any(named: "provider")),
       ).thenAnswer((_) async => testHandoff);
       when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async => testAuthLoginResult);
-      when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => false);
-      when(() => mockOAuthFlowProvider.resumeOAuthFlow()).thenAnswer((_) async => testAuthLoginResult);
+      when(() => mockOAuthFlowProvider.savedOAuthFlow()).thenAnswer((_) async => null);
       when(
         () => mockInstallationAnalyticsService.loginAttemptStarted(provider: any(named: "provider")),
       ).thenAnswer((_) async => AnalyticsDeliveryResult.acceptedBySdk);
@@ -90,16 +82,12 @@ void main() {
           cause: any(named: "cause"),
         ),
       ).thenAnswer((_) async => AnalyticsDeliveryResult.acceptedBySdk);
-      when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer(
-        (_) => BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed).stream,
-      );
     });
 
     LoginCubit buildCubit() => LoginCubit(
       oAuthFlowProvider: mockOAuthFlowProvider,
       urlLauncher: mockUrlLauncher,
       authSession: mockAuthSession,
-      lifecycleSource: mockLifecycleSource,
       installationAnalyticsService: mockInstallationAnalyticsService,
       founderCallService: mockFounderCallService,
     );
@@ -238,68 +226,6 @@ void main() {
         await cubit.close();
       });
 
-      test("starting Apple leaves a prior resumable OAuth timeout", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(TimeoutException("poll timeout"));
-        when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => true);
-        final cubit = buildCubit();
-
-        await cubit.loginWithProvider(AuthProvider.google);
-        expect(cubit.state, isA<LoginTimeout>());
-
-        cubit.beginAppleLoginAttempt();
-        expect(cubit.state, isA<LoginAuthenticating>());
-        lifecycleSubject
-          ..add(LifecycleState.paused)
-          ..add(LifecycleState.resumed);
-        await Future<void>.delayed(Duration.zero);
-
-        verifyNever(() => mockOAuthFlowProvider.resumeOAuthFlow());
-        await cubit.close();
-        await lifecycleSubject.close();
-      });
-
-      test("starting Apple invalidates a pending OAuth resume check", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-        final activeSessionCheck = Completer<bool>();
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(TimeoutException("poll timeout"));
-        when(
-          () => mockOAuthFlowProvider.hasActiveOAuthSession(),
-        ).thenAnswer((_) => activeSessionCheck.future);
-        final cubit = buildCubit();
-
-        await cubit.loginWithProvider(AuthProvider.google);
-        expect(cubit.state, isA<LoginTimeout>());
-
-        lifecycleSubject
-          ..add(LifecycleState.paused)
-          ..add(LifecycleState.resumed);
-        await untilCalled(() => mockOAuthFlowProvider.hasActiveOAuthSession());
-
-        cubit.beginAppleLoginAttempt();
-        activeSessionCheck.complete(true);
-        await Future<void>.delayed(Duration.zero);
-
-        expect(cubit.state, isA<LoginAuthenticating>());
-        verifyNever(() => mockOAuthFlowProvider.resumeOAuthFlow());
-        verifyNever(
-          () => mockInstallationAnalyticsService.loginAttemptCompleted(
-            provider: AuthProvider.apple,
-            accountStatus: AccountStatus.existing,
-          ),
-        );
-        verifyNever(
-          () => mockInstallationAnalyticsService.loginAttemptFailed(
-            provider: AuthProvider.apple,
-            cause: any(named: "cause"),
-          ),
-        );
-        await cubit.close();
-        await lifecycleSubject.close();
-      });
-
       blocTest<LoginCubit, LoginState>(
         "loginWithProvider(AuthProvider.google) starts OAuth flow with AuthProvider.google",
         build: buildCubit,
@@ -364,349 +290,89 @@ void main() {
         ],
       );
 
-      group("background interruption", () {
-        test("parks interrupted background poll in LoginPolling instead of LoginFailed", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.paused);
-            await Future<void>.delayed(Duration.zero);
-            throw ClientException("Software caused connection abort");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
+      blocTest<LoginCubit, LoginState>(
+        "a poll error fails",
+        build: buildCubit,
+        act: (cubit) async {
+          when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(StateError("poll failed"));
           await cubit.loginWithProvider(AuthProvider.google);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginPolling>());
-          expect(states, contains(isA<LoginPolling>()));
-          expect(states, isNot(contains(isA<LoginFailed>())));
-        });
-
-        test("retries late poll abort after app already resumed and completes login", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => true);
-          when(() => mockOAuthFlowProvider.resumeOAuthFlow()).thenAnswer((_) async => testAuthLoginResult);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.paused);
-            await Future<void>.delayed(Duration.zero);
-            lifecycleSubject.add(LifecycleState.resumed);
-            await Future<void>.delayed(Duration.zero);
-            throw ClientException("Software caused connection abort");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-          // The abort settled after the app already returned to the foreground;
-          // recovery must be kicked immediately rather than waiting for a
-          // resume event that will never arrive. Pump the retry microtask.
-          await Future<void>.delayed(Duration.zero);
-          await Future<void>.delayed(Duration.zero);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginSuccess>());
-          expect(states, isNot(contains(isA<LoginFailed>())));
-          verify(() => mockOAuthFlowProvider.resumeOAuthFlow()).called(1);
-        });
-
-        test("parks poll abort when app was already backgrounded before polling starts", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.paused);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(
-            ClientException("Software caused connection abort"),
-          );
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginPolling>());
-          expect(states, contains(isA<LoginPolling>()));
-          expect(states, isNot(contains(isA<LoginFailed>())));
-        });
-
-        test("background poll timeout emits LoginTimeout instead of parking", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.paused);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(TimeoutException("poll timeout"));
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginTimeout>());
-          expect(states, contains(isA<LoginTimeout>()));
-          expect(states, isNot(contains(isA<LoginFailed>())));
-        });
-
-        test("parks poll abort during inactive lifecycle transition", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.inactive);
-            await Future<void>.delayed(Duration.zero);
-            throw ClientException("Software caused connection abort");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginPolling>());
-          expect(states, contains(isA<LoginPolling>()));
-          expect(states, isNot(contains(isA<LoginFailed>())));
-        });
-
-        test("resume after background-interrupted poll completes login", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.paused);
-            await Future<void>.delayed(Duration.zero);
-            throw ClientException("Software caused connection abort");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-          expect(cubit.state, isA<LoginPolling>());
-
-          when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => true);
-          when(() => mockOAuthFlowProvider.resumeOAuthFlow()).thenAnswer((_) async => testAuthLoginResult);
-
-          lifecycleSubject.add(LifecycleState.resumed);
-          await Future<void>.delayed(Duration.zero);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginSuccess>());
-          expect(states, contains(isA<LoginSuccess>()));
-          for (final polling in states.whereType<LoginPolling>()) {
-            expect(polling.handoff.oauth, same(testHandoff));
-          }
-          verify(() => mockOAuthFlowProvider.resumeOAuthFlow()).called(1);
-          verify(
-            () => mockInstallationAnalyticsService.loginAttemptStarted(provider: AuthProvider.google),
-          ).called(1);
-          verify(
-            () => mockInstallationAnalyticsService.loginAttemptCompleted(
-              provider: AuthProvider.google,
-              accountStatus: AccountStatus.existing,
-            ),
-          ).called(1);
-          verifyNever(
-            () => mockInstallationAnalyticsService.loginAttemptFailed(
-              provider: any(named: "provider"),
-              cause: any(named: "cause"),
-            ),
-          );
-        });
-
-        blocTest<LoginCubit, LoginState>(
-          "foreground poll error still fails",
-          build: buildCubit,
-          act: (cubit) async {
-            when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(StateError("poll failed"));
-            await cubit.loginWithProvider(AuthProvider.google);
-          },
-          expect: () => [
-            isA<LoginAuthenticating>(),
-            isA<LoginPolling>(),
-            isA<LoginFailed>().having(
-              (state) => state.reason,
-              "reason",
-              LoginFailedReason.unknown,
-            ),
-          ],
-        );
-
-        test("background terminal poll error still fails", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.paused);
-            await Future<void>.delayed(Duration.zero);
-            throw StateError("OAuth authorization was denied");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginFailed>());
-          expect(states, contains(isA<LoginFailed>()));
-        });
-
-        test("resume with expired session resets interrupted poll to LoginIdle", () async {
-          final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-          when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-          when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-            lifecycleSubject.add(LifecycleState.paused);
-            await Future<void>.delayed(Duration.zero);
-            throw ClientException("Software caused connection abort");
-          });
-
-          final cubit = buildCubit();
-          final states = <LoginState>[];
-          final sub = cubit.stream.listen(states.add);
-
-          await cubit.loginWithProvider(AuthProvider.google);
-          expect(cubit.state, isA<LoginPolling>());
-
-          when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => false);
-
-          lifecycleSubject.add(LifecycleState.resumed);
-          await Future<void>.delayed(Duration.zero);
-
-          await cubit.close();
-          await sub.cancel();
-          await lifecycleSubject.close();
-
-          expect(cubit.state, isA<LoginIdle>());
-          expect(states, contains(isA<LoginIdle>()));
-          verifyNever(() => mockOAuthFlowProvider.resumeOAuthFlow());
-        });
-      });
+        },
+        expect: () => [
+          isA<LoginAuthenticating>(),
+          isA<LoginPolling>(),
+          isA<LoginFailed>().having((state) => state.reason, "reason", LoginFailedReason.unknown),
+        ],
+      );
     });
 
-    group("Lifecycle resume", () {
-      test("resumes polling when app resumes and active OAuth session exists", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.paused);
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => true);
-        when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(TimeoutException("poll timeout"));
+    group("Saved sign-in", () {
+      late Completer<AuthLoginResult> poll;
 
-        final cubit = buildCubit();
-        await cubit.loginWithProvider(AuthProvider.google);
-
-        final states = <LoginState>[];
-        final sub = cubit.stream.listen(states.add);
-
-        lifecycleSubject.add(LifecycleState.resumed);
-
-        await Future<void>.delayed(Duration.zero);
-        await cubit.close();
-        await sub.cancel();
-
-        expect(states, [
-          isA<LoginPolling>()
-              .having((state) => state.handoff.provider, "provider", AuthProvider.google)
-              .having((state) => state.handoff.oauth, "oauth", same(testHandoff)),
-          isA<LoginSuccess>(),
-        ]);
-        verify(() => mockOAuthFlowProvider.resumeOAuthFlow()).called(1);
+      setUp(() {
+        poll = Completer<AuthLoginResult>();
+        when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) => poll.future);
+        when(() => mockOAuthFlowProvider.cancelOAuthFlow()).thenAnswer((_) async {});
+        when(() => mockOAuthFlowProvider.savedOAuthFlow()).thenAnswer(
+          (_) async => SavedOAuthFlow(provider: AuthProvider.github, handoff: testHandoff),
+        );
       });
 
-      test("does not resume polling when app resumes but no active session", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.paused);
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => false);
-        when(() => mockOAuthFlowProvider.pollForResult()).thenThrow(TimeoutException("poll timeout"));
-
+      test("is picked up without opening the browser and reported only once it ends", () async {
         final cubit = buildCubit();
-        await cubit.loginWithProvider(AuthProvider.google);
-
-        final states = <LoginState>[];
-        final sub = cubit.stream.listen(states.add);
-
-        lifecycleSubject.add(LifecycleState.resumed);
-
-        await Future<void>.delayed(Duration.zero);
-        await cubit.close();
-        await sub.cancel();
-
-        expect(states, isEmpty);
-        verifyNever(() => mockOAuthFlowProvider.resumeOAuthFlow());
-      });
-
-      test("does not resume polling when state is idle", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.paused);
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenAnswer((_) async => true);
-
-        final cubit = buildCubit();
-
-        final states = <LoginState>[];
-        final sub = cubit.stream.listen(states.add);
-
-        lifecycleSubject.add(LifecycleState.resumed);
-
-        await Future<void>.delayed(Duration.zero);
-        await cubit.close();
-        await sub.cancel();
-
-        expect(states, isEmpty);
-        verifyNever(() => mockOAuthFlowProvider.resumeOAuthFlow());
-      });
-
-      test("a failed active-session precheck terminates the interrupted attempt", () async {
-        final lifecycleSubject = BehaviorSubject<LifecycleState>.seeded(LifecycleState.resumed);
-        when(() => mockLifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleSubject.stream);
-        when(() => mockOAuthFlowProvider.pollForResult()).thenAnswer((_) async {
-          lifecycleSubject.add(LifecycleState.paused);
-          await Future<void>.delayed(Duration.zero);
-          throw ClientException("Software caused connection abort");
-        });
-        when(() => mockOAuthFlowProvider.hasActiveOAuthSession()).thenThrow(StateError("session read failed"));
-        final cubit = buildCubit();
-
-        await cubit.loginWithProvider(AuthProvider.google);
-        expect(cubit.state, isA<LoginPolling>());
-
-        lifecycleSubject.add(LifecycleState.resumed);
-        await Future<void>.delayed(Duration.zero);
         await Future<void>.delayed(Duration.zero);
 
-        expect(cubit.state, isA<LoginFailed>());
+        final state = cubit.state as LoginPolling;
+        expect(state.handoff.provider, AuthProvider.github);
+        expect(state.handoff.oauth, same(testHandoff));
+        verifyNever(() => mockUrlLauncher.launch(any()));
+
+        poll.complete(testAuthLoginResult);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cubit.state, isA<LoginSuccess>());
+        verifyNever(() => mockInstallationAnalyticsService.loginAttemptStarted(provider: any(named: "provider")));
         verify(
-          () => mockInstallationAnalyticsService.loginAttemptFailed(
-            provider: AuthProvider.google,
-            cause: LoginAttemptFailureCause.unknown,
+          () => mockInstallationAnalyticsService.loginAttemptCompleted(
+            provider: AuthProvider.github,
+            accountStatus: AccountStatus.existing,
           ),
         ).called(1);
         await cubit.close();
-        await lifecycleSubject.close();
+      });
+
+      test("can be cancelled and opened again like any other", () async {
+        final cubit = buildCubit();
+        await Future<void>.delayed(Duration.zero);
+
+        await cubit.reopenBrowser();
+        verify(() => mockUrlLauncher.launch(testHandoff.authUrl)).called(1);
+        await cubit.cancel();
+
+        expect(cubit.state, isA<LoginIdle>());
+        verify(() => mockOAuthFlowProvider.cancelOAuthFlow()).called(1);
+        await cubit.close();
+      });
+
+      test("never takes over a sign-in started while it was read", () async {
+        final read = Completer<SavedOAuthFlow?>();
+        when(() => mockOAuthFlowProvider.savedOAuthFlow()).thenAnswer((_) => read.future);
+        final cubit = buildCubit();
+        cubit.beginAppleLoginAttempt();
+        read.complete(SavedOAuthFlow(provider: AuthProvider.github, handoff: testHandoff));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cubit.state, isA<LoginAuthenticating>());
+        verifyNever(() => mockOAuthFlowProvider.pollForResult());
+        await cubit.close();
+      });
+
+      test("that can't be read leaves the normal sign-in", () async {
+        when(() => mockOAuthFlowProvider.savedOAuthFlow()).thenThrow(StateError("locked"));
+        final cubit = buildCubit();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cubit.state, isA<LoginIdle>());
+        await cubit.close();
       });
     });
 

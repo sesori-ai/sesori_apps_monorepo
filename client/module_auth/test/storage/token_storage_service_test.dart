@@ -1,7 +1,7 @@
 import "dart:convert";
 
 import "package:mocktail/mocktail.dart";
-import "package:sesori_auth/sesori_auth.dart" show AuthSecretKey;
+import "package:sesori_auth/sesori_auth.dart" show AuthSecretKey, OAuthHandoff, SavedOAuthFlow;
 import "package:sesori_auth/src/storage/last_sign_in_storage.dart";
 import "package:sesori_auth/src/storage/oauth_storage_service.dart";
 import "package:sesori_auth/src/storage/token_storage_service.dart";
@@ -15,6 +15,8 @@ void main() {
   late MockSecrets mockStorage;
   late TokenStorageService tokenStorageService;
   late OAuthStorageService oauthStorageService;
+
+  setUpAll(() => registerFallbackValue(AuthSecretKey.oauthProvider));
 
   setUp(() {
     mockStorage = MockSecrets();
@@ -392,28 +394,51 @@ void main() {
   });
 
   group("OAuthStorageService", () {
-    test("session tokens and ISO-8601 expiry use their typed secret identities", () async {
+    test("a saved sign-in uses its typed secret identities and is cleared whole", () async {
+      final values = <SecretStorageKey, String>{};
+      when(
+        () => mockStorage.write(
+          key: any(named: "key"),
+          value: any(named: "value"),
+        ),
+      ).thenAnswer((call) async {
+        values[call.namedArguments[#key] as SecretStorageKey] = call.namedArguments[#value] as String;
+      });
+      when(() => mockStorage.read(key: any(named: "key")))
+          .thenAnswer((call) async => values[call.namedArguments[#key]]);
+      when(() => mockStorage.delete(key: any(named: "key"))).thenAnswer((call) async {
+        values.remove(call.namedArguments[#key]);
+      });
       final expiry = DateTime.utc(2030, 4, 5, 6, 7, 8);
-      final encodedExpiry = expiry.toIso8601String();
-      when(() => mockStorage.write(key: AuthSecretKey.oauthSessionToken, value: "fixture-session"))
-          .thenAnswer((_) async {});
-      when(() => mockStorage.write(key: AuthSecretKey.oauthSessionExpiry, value: encodedExpiry))
-          .thenAnswer((_) async {});
+      final authUrl = Uri.parse("https://example.com/sign-in?state=fixture");
 
-      await oauthStorageService.saveOAuthSession(sessionToken: "fixture-session", expiresAt: expiry);
-      verifyInOrder([
-        () => mockStorage.write(key: AuthSecretKey.oauthSessionToken, value: "fixture-session"),
-        () => mockStorage.write(key: AuthSecretKey.oauthSessionExpiry, value: encodedExpiry),
-      ]);
-      when(() => mockStorage.read(key: AuthSecretKey.oauthSessionToken)).thenAnswer((_) async => "fixture-session");
-      when(() => mockStorage.read(key: AuthSecretKey.oauthSessionExpiry)).thenAnswer((_) async => encodedExpiry);
+      await oauthStorageService.saveOAuthSession(
+        sessionToken: "fixture-session",
+        flow: SavedOAuthFlow(
+          provider: AuthProvider.github,
+          handoff: OAuthHandoff(authUrl: authUrl, expiresAt: expiry, deviceName: "Test iPhone"),
+        ),
+      );
+
+      expect(values, {
+        AuthSecretKey.oauthSessionToken: "fixture-session",
+        AuthSecretKey.oauthSessionExpiry: expiry.toIso8601String(),
+        AuthSecretKey.oauthProvider: "github",
+        AuthSecretKey.oauthAuthUrl: authUrl.toString(),
+        AuthSecretKey.oauthDeviceName: "Test iPhone",
+      });
       expect(await oauthStorageService.getOAuthSession(), (sessionToken: "fixture-session", expiresAt: expiry));
+      final saved = await oauthStorageService.getSavedOAuthFlow();
+      expect(saved?.flow.provider, AuthProvider.github);
+      expect(saved?.flow.handoff.authUrl, authUrl);
 
-      when(() => mockStorage.delete(key: AuthSecretKey.oauthSessionToken)).thenAnswer((_) async {});
-      when(() => mockStorage.delete(key: AuthSecretKey.oauthSessionExpiry)).thenAnswer((_) async {});
+      // Saved by an older app version: no page to show, so nothing to pick up.
+      values.remove(AuthSecretKey.oauthAuthUrl);
+      expect(await oauthStorageService.getSavedOAuthFlow(), isNull);
+
+      await oauthStorageService.clearAuthProvider();
       await oauthStorageService.clearOAuthSession();
-      verify(() => mockStorage.delete(key: AuthSecretKey.oauthSessionToken)).called(1);
-      verify(() => mockStorage.delete(key: AuthSecretKey.oauthSessionExpiry)).called(1);
+      expect(values, isEmpty);
     });
 
     test("clearPkceVerifier deletes with correct key", () async {

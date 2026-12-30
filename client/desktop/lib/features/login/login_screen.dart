@@ -40,7 +40,6 @@ class const LoginScreen({super.key}) extends StatelessWidget {
             oAuthFlowProvider: getIt(),
             urlLauncher: getIt(),
             authSession: getIt(),
-            lifecycleSource: getIt(),
             installationAnalyticsService: getIt(),
             founderCallService: getIt(),
           ),

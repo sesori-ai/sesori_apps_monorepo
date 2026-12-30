@@ -8,8 +8,9 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 /// The line under the provider buttons while a browser sign-in waits. It always
-/// offers Cancel, because the provider buttons stay disabled until the attempt
-/// ends, and says so when the browser did not open.
+/// offers to open the page again, for a browser that was closed or never
+/// opened, and Cancel, because the provider buttons stay disabled until the
+/// attempt ends.
 class const LoginWaitingLine({super.key, required final LoginBrowserLaunch browser}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -27,6 +28,12 @@ class const LoginWaitingLine({super.key, required final LoginBrowserLaunch brows
             },
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
             textAlign: TextAlign.center,
+          ),
+          PregoButtonsSolid(
+            label: loc.loginOpenPageAgain,
+            hierarchy: PregoButtonsSolidHierarchy.link,
+            size: PregoButtonsSolidSize.sm,
+            onPressed: () => unawaited(context.read<LoginCubit>().reopenBrowser()),
           ),
           PregoButtonsSolid(
             label: loc.loginCancel,
