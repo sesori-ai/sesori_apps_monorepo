@@ -6,6 +6,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/models/claude_stream_message.dart";
 import "../claude_approval_registry.dart";
+import "../foundation/claude_message_guard.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
@@ -168,7 +169,16 @@ final class ClaudeSessionService({
   required final Stream<Duration?> _idleTimeoutChanges,
 }) {
   this {
-    _processes.events.listen(_handleProcessEvent).addTo(_subscriptions);
+    _processes.events
+        .listen(
+          dropOnError(
+            operation: "tracking the session's work",
+            sessionIdOf: (event) => event.sessionId,
+            handle: _handleProcessEvent,
+            failedTurnEnd: null,
+          ),
+        )
+        .addTo(_subscriptions);
     _idleTimeoutChanges.listen(_handleIdleTimeoutChange).addTo(_subscriptions);
   }
 

@@ -8,6 +8,7 @@ import "api/models/claude_stream_message.dart";
 import "claude_approval_registry.dart";
 import "claude_event_dispatcher.dart";
 import "claude_history_mapper.dart";
+import "foundation/claude_message_guard.dart";
 import "models/claude_agent_selection.dart";
 import "models/claude_effort_level.dart";
 import "models/claude_permission_mode.dart";
@@ -69,7 +70,16 @@ final class ClaudePlugin({
               .forEach(_eventBuffer.add),
         )
         .addTo(_subscriptions);
-    _processes.events.listen(_handleProcessEvent).addTo(_subscriptions);
+    _processes.events
+        .listen(
+          dropOnError(
+            operation: "showing it",
+            sessionIdOf: (event) => event.sessionId,
+            handle: _handleProcessEvent,
+            failedTurnEnd: null,
+          ),
+        )
+        .addTo(_subscriptions);
     _weeklyAllowance.readings
         .listen((allowance) => _eventBuffer.add(BridgeSseWeeklyAllowanceChanged(allowance: allowance)))
         .addTo(_subscriptions);

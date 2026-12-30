@@ -4,6 +4,7 @@ import "dart:io" as io;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../foundation/claude_message_guard.dart";
 import "claude_launch_spec.dart";
 import "claude_process_factory.dart";
 import "models/claude_interrupt_response_dto.dart";
@@ -410,21 +411,45 @@ class ClaudeStreamClient({
     try {
       decoded = jsonDecode(line);
     } on Object catch (error) {
-      // A FormatException can embed a snippet of the offending frame.
-      Log.w("[$_logTag] failed to parse frame: ${_redactForLog("$error")}");
+      // Only the type: a FormatException embeds a snippet of the frame.
+      Log.w("[$_logTag] failed to parse frame: ${error.runtimeType}");
       return;
     }
     if (decoded is! Map) {
-      Log.d("[$_logTag] non-object frame: ${_redactForLog(line)}");
+      final kind = switch (decoded) {
+        String() => "string",
+        List() => "list",
+        num() => "number",
+        bool() => "boolean",
+        _ => "null",
+      };
+      Log.d("[$_logTag] non-object frame: $kind");
       return;
     }
 
-    final message = ClaudeStreamMessage.parse(decoded.cast<String, Object?>());
+    dropOnError<Map<String, Object?>>(
+      operation: "reading it",
+      sessionIdOf: (_) => _launchSpec.launch.sessionId,
+      handle: (json) => _handleMessage(ClaudeStreamMessage.parse(json)),
+      failedTurnEnd: (json) => json["type"] != "result"
+          ? null
+          : {
+              "type": "result",
+              "session_id": _launchSpec.launch.sessionId,
+              // The parser takes a uuid only as text and an origin only as a kind it knows.
+              "uuid": json["uuid"],
+              "origin": json["origin"],
+              "is_error": true,
+            },
+    )(decoded.cast());
+  }
+
+  void _handleMessage(ClaudeStreamMessage message) {
     switch (message) {
       case ClaudeControlResponseMessage(:final requestId):
         final completer = requestId == null ? null : _pending.remove(requestId);
         if (completer == null) {
-          Log.d("[$_logTag] control response for unknown request_id=$requestId");
+          Log.d("[$_logTag] control response for an unknown request");
         } else if (message.isSuccess) {
           completer.complete(message.payload);
         } else {
@@ -436,10 +461,10 @@ class ClaudeStreamClient({
             StackTrace.current,
           );
         }
-      case ClaudeUnknownMessage(:final type, :final subtype):
+      case ClaudeUnknownMessage():
         // Debug, never a warning per line: the protocol adds message types
         // frequently and a warning would drown the log on a routine upgrade.
-        Log.d("[$_logTag] unmodelled frame type=$type subtype=$subtype");
+        Log.d("[$_logTag] unmodelled frame");
       case ClaudeInitMessage():
       case ClaudeStatusMessage():
       case ClaudeTaskStartedMessage():

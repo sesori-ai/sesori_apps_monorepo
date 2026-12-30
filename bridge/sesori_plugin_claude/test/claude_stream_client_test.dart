@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -298,6 +299,80 @@ void main() {
         connected.client.sendControlRequest(subtype: "list_models"),
         throwsA(isA<ClaudeControlException>()),
       );
+    });
+
+    test("a damaged reply is dropped: its request ends at the timeout and the next one is answered", () async {
+      final previousSink = Log.sink;
+      addTearDown(() => Log.sink = previousSink);
+      final logs = <String>[];
+      Log.sink = logs.add;
+      final fake = FakeClaudeProcess();
+      fake.onWrite((frame) {
+        final requestId = frame.field<String>("request_id");
+        if (frame.field<Map<String, Object?>>("request")["subtype"] == "list_models") {
+          fake.emitRaw(
+            utf8.encode(
+              '{"type":"control_response","response":{"request_id":"$requestId","response":"private words"\n',
+            ),
+          );
+        } else {
+          fake.emitControlResponse(requestId: requestId, payload: const {});
+        }
+      });
+      final client = ClaudeStreamClient(
+        launchSpec: testLaunchSpec(),
+        processFactory: (_) async => fake,
+        controlTimeout: const Duration(milliseconds: 50),
+      );
+      addTearDown(client.dispose);
+      await client.connect();
+
+      await expectLater(client.sendControlRequest(subtype: "list_models"), throwsA(isA<TimeoutException>()));
+      expect(await client.sendControlRequest(subtype: "interrupt"), isEmpty);
+      // The parser's error quotes the line it failed on.
+      expect(logs.join(), allOf(contains("FormatException"), isNot(contains("private"))));
+    });
+
+    test("debug logs name what a frame is, never what it says", () async {
+      final (previousSink, previousLevel) = (Log.sink, Log.level);
+      addTearDown(() {
+        Log.sink = previousSink;
+        Log.level = previousLevel;
+      });
+      final logs = <String>[];
+      final connected = await connectTestClient();
+      final (client, fake) = (connected.client, connected.fake);
+      final received = <ClaudeStreamMessage>[];
+      final subscription = client.messages.listen(received.add);
+      addTearDown(subscription.cancel);
+      Log.sink = logs.add;
+      Log.level = LogLevel.debug;
+
+      for (final frame in <Object?>[
+        "private words",
+        [
+          {"type": "text", "text": "private words"},
+        ],
+        3,
+        true,
+        null,
+        {"type": "private", "subtype": "private"},
+        {
+          "type": "control_response",
+          "response": {"subtype": "success", "request_id": "private"},
+        },
+      ]) {
+        fake.emitRaw(utf8.encode("${jsonEncode(frame)}\n"));
+      }
+      await pump();
+
+      final log = logs.join("\n");
+      expect(log, isNot(contains("private")));
+      for (final kind in ["string", "list", "number", "boolean", "null"]) {
+        expect(log, contains("non-object frame: $kind"));
+      }
+      expect(log, allOf(contains("unmodelled frame"), contains("control response for an unknown request")));
+      expect(received, hasLength(2));
     });
 
     test("times out when no reply arrives", () async {
