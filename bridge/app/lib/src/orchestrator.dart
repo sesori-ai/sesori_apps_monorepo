@@ -2839,6 +2839,9 @@ class OrchestratorSession._({
     await attempt(_pluginEventListener.dispose);
     Log.v("[shutdown] interrupted turns stored (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(() => Future.wait(_pluginEventProcessingTails.values));
+    // Before the event stream closes: that ends a stored notice's wait for its
+    // turn's end, and the next one stored would then still be sent during the
+    // shutdown.
     _sessionOperationDispatcher.beginShutdown();
     await attempt(_sessionOperationDispatcher.dispose);
     Log.v("[shutdown] session operations drained (+${teardownSw.elapsedMilliseconds}ms)");
