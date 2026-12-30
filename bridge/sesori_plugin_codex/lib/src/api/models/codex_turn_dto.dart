@@ -1,4 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 part "codex_turn_dto.freezed.dart";
 part "codex_turn_dto.g.dart";
@@ -63,6 +64,35 @@ enum CodexErrorKind() {
   responseTooManyFailedAttempts,
   activeTurnNotSteerable,
   unknown,
+}
+
+/// The `error` of a failed turn; only the field Sesori reads.
+@Freezed(fromJson: true, toJson: false)
+sealed class CodexTurnErrorDto with _$CodexTurnErrorDto {
+  const factory({
+    @_CodexErrorKindConverter() required CodexErrorKind? codexErrorInfo,
+  }) = _CodexTurnErrorDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$CodexTurnErrorDtoFromJson(json);
+}
+
+/// Codex sends a kind without details as a string, and one with details as an
+/// object with the kind as its one key. Never throws.
+final class const _CodexErrorKindConverter() implements JsonConverter<CodexErrorKind, Object> {
+  @override
+  CodexErrorKind fromJson(Object json) {
+    final name = switch (json) {
+      final String kind => kind,
+      final Map<dynamic, dynamic> info when info.length == 1 => "${info.keys.single}",
+      _ => "${json.runtimeType}",
+    };
+    final kind = CodexErrorKind.values.asNameMap()[name] ?? CodexErrorKind.unknown;
+    if (kind == CodexErrorKind.unknown) Log.e("[codex] a failed turn has an unknown error kind: $name");
+    return kind;
+  }
+
+  @override
+  Object toJson(CodexErrorKind object) => object.name;
 }
 
 @Freezed(fromJson: true, toJson: false)

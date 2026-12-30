@@ -22,6 +22,18 @@ _CodexThreadTurnsPageDto _$CodexThreadTurnsPageDtoFromJson(Map json) => _CodexTh
       .toList(),
 );
 
+_CodexTurnErrorDto _$CodexTurnErrorDtoFromJson(Map json) => _CodexTurnErrorDto(
+  codexErrorInfo: _$JsonConverterFromJson<Object, CodexErrorKind>(
+    json['codexErrorInfo'],
+    const _CodexErrorKindConverter().fromJson,
+  ),
+);
+
+Value? _$JsonConverterFromJson<Json, Value>(
+  Object? json,
+  Value? Function(Json json) fromJson,
+) => json == null ? null : fromJson(json as Json);
+
 _CodexTurnDto _$CodexTurnDtoFromJson(Map json) => _CodexTurnDto(
   id: json['id'] as String?,
   status: $enumDecodeNullable(

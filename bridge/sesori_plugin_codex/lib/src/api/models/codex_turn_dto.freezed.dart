@@ -318,6 +318,142 @@ as List<CodexTurnDto>?,
 
 
 /// @nodoc
+mixin _$CodexTurnErrorDto {
+
+@_CodexErrorKindConverter() CodexErrorKind? get codexErrorInfo;
+/// Create a copy of CodexTurnErrorDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexTurnErrorDtoCopyWith<CodexTurnErrorDto> get copyWith => _$CodexTurnErrorDtoCopyWithImpl<CodexTurnErrorDto>(this as CodexTurnErrorDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CodexTurnErrorDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexTurnErrorDto&&(identical(other.codexErrorInfo, _this.codexErrorInfo) || other.codexErrorInfo == _this.codexErrorInfo));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CodexTurnErrorDto;
+  return Object.hash(runtimeType,_this.codexErrorInfo);
+}
+
+@override
+String toString() {
+  final _this = this as CodexTurnErrorDto;
+  return 'CodexTurnErrorDto(codexErrorInfo: ${_this.codexErrorInfo})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexTurnErrorDtoCopyWith<$Res>  {
+  factory $CodexTurnErrorDtoCopyWith(CodexTurnErrorDto value, $Res Function(CodexTurnErrorDto) _then) = _$CodexTurnErrorDtoCopyWithImpl;
+@useResult
+$Res call({
+@_CodexErrorKindConverter() CodexErrorKind? codexErrorInfo
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexTurnErrorDtoCopyWithImpl<$Res>
+    implements $CodexTurnErrorDtoCopyWith<$Res> {
+  _$CodexTurnErrorDtoCopyWithImpl(this._self, this._then);
+
+  final CodexTurnErrorDto _self;
+  final $Res Function(CodexTurnErrorDto) _then;
+
+/// Create a copy of CodexTurnErrorDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? codexErrorInfo = freezed,}) {
+  return _then(CodexTurnErrorDto(
+codexErrorInfo: freezed == codexErrorInfo ? _self.codexErrorInfo : codexErrorInfo // ignore: cast_nullable_to_non_nullable
+as CodexErrorKind?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _CodexTurnErrorDto implements CodexTurnErrorDto {
+  const _CodexTurnErrorDto({@_CodexErrorKindConverter() required this.codexErrorInfo});
+  factory _CodexTurnErrorDto.fromJson(Map<String, dynamic> json) => _$CodexTurnErrorDtoFromJson(json);
+
+@override@_CodexErrorKindConverter() final  CodexErrorKind? codexErrorInfo;
+
+/// Create a copy of CodexTurnErrorDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CodexTurnErrorDtoCopyWith<_CodexTurnErrorDto> get copyWith => __$CodexTurnErrorDtoCopyWithImpl<_CodexTurnErrorDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexTurnErrorDto&&(identical(other.codexErrorInfo, codexErrorInfo) || other.codexErrorInfo == codexErrorInfo));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,codexErrorInfo);
+}
+
+@override
+String toString() {
+    return 'CodexTurnErrorDto(codexErrorInfo: $codexErrorInfo)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CodexTurnErrorDtoCopyWith<$Res> implements $CodexTurnErrorDtoCopyWith<$Res> {
+  factory _$CodexTurnErrorDtoCopyWith(_CodexTurnErrorDto value, $Res Function(_CodexTurnErrorDto) _then) = __$CodexTurnErrorDtoCopyWithImpl;
+@override @useResult
+$Res call({
+@_CodexErrorKindConverter() CodexErrorKind? codexErrorInfo
+});
+
+
+
+
+}
+/// @nodoc
+class __$CodexTurnErrorDtoCopyWithImpl<$Res>
+    implements _$CodexTurnErrorDtoCopyWith<$Res> {
+  __$CodexTurnErrorDtoCopyWithImpl(this._self, this._then);
+
+  final _CodexTurnErrorDto _self;
+  final $Res Function(_CodexTurnErrorDto) _then;
+
+/// Create a copy of CodexTurnErrorDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? codexErrorInfo = freezed,}) {
+  return _then(_CodexTurnErrorDto(
+codexErrorInfo: freezed == codexErrorInfo ? _self.codexErrorInfo : codexErrorInfo // ignore: cast_nullable_to_non_nullable
+as CodexErrorKind?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$CodexTurnDto {
 
  String? get id;@JsonKey(unknownEnumValue: CodexTurnStatus.unknown) CodexTurnStatus? get status;

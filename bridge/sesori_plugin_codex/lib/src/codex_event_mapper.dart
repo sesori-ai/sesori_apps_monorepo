@@ -14,6 +14,7 @@ import "api/parsers/codex_image_bearing_item_parser.dart";
 import "codex_app_server_client.dart";
 import "codex_config_reader.dart";
 import "repositories/mappers/codex_image_attachment_mapper.dart";
+import "repositories/mappers/codex_quota_reset_mapper.dart";
 import "repositories/mappers/codex_rollout_tool_mapper.dart";
 import "repositories/mappers/codex_stopped_turn_mapper.dart";
 import "repositories/mappers/codex_tool_part_mapper.dart";
@@ -98,6 +99,11 @@ class CodexEventMapper({
   /// The turn of each thread that already shows its own failed row, until its
   /// `turn/completed` arrives.
   final Map<String, String> _turnsWithFailedRow = {};
+
+  /// The last rate-limit update, until the next turn ends. A turn refused for a
+  /// used-up window sends its own right before it fails; one refused for used-up
+  /// credits sends none, and must not get an earlier turn's.
+  CodexRateLimitSnapshotDto? _pendingRateLimits;
 
   /// Records the model codex resolved for [threadId] so subsequent
   /// live-streamed assistant messages are stamped with the model actually in
@@ -263,6 +269,8 @@ class CodexEventMapper({
         ];
 
       case "turn/completed":
+        final rateLimits = _pendingRateLimits;
+        _pendingRateLimits = null;
         final threadId = _optionalString(map: params, key: "threadId");
         if (threadId == null) return const [];
         final turn = _asMap(value: params["turn"]);
@@ -281,6 +289,7 @@ class CodexEventMapper({
           null => const <BridgeSseEvent>[],
         };
         _forgetStreamedReplies(threadId: threadId);
+        final now = _clock.now().toUtc();
         return [
           _sessionActivityUpdated(
             threadId: threadId,
@@ -290,11 +299,10 @@ class CodexEventMapper({
           if (turnId != null && _isUsageLimitError(error: _asMap(value: turn?["error"])))
             BridgeSseSessionQuotaBlocked(
               sessionID: threadId,
-              // Codex names the reset only in the message, and its account limits do not say which one the turn hit.
               interruption: PluginQuotaInterruption(
                 errorMessageId: turnId,
-                observedAt: _clock.now().toUtc(),
-                reset: const PluginQuotaResetUnknown(),
+                observedAt: now,
+                reset: const CodexQuotaResetMapper().map(lastSnapshot: rateLimits, observedAt: now),
                 limitedModel: null,
               ),
             ),
@@ -364,8 +372,16 @@ class CodexEventMapper({
 
       // Sent after each turn, once per metered bucket.
       case "account/rateLimits/updated":
+        // A damaged update fails to decode; the one before it is outdated either way.
+        _pendingRateLimits = null;
+        final snapshot = CodexRateLimitsUpdatedDto.fromJson(params).rateLimits;
+        _pendingRateLimits = snapshot;
+        if (snapshot.rateLimitReachedType == CodexRateLimitReachedType.unknown) {
+          final type = _asMap(value: params["rateLimits"])?["rateLimitReachedType"];
+          Log.e("[codex] account/rateLimits/updated has an unknown reached type: $type");
+        }
         final allowance = _weeklyAllowanceMapper.fromSnapshot(
-          snapshot: CodexRateLimitsUpdatedDto.fromJson(params).rateLimits,
+          snapshot: snapshot,
           readStartedAt: _clock.now(),
         );
         return allowance == null ? const [] : [BridgeSseWeeklyAllowanceChanged(allowance: allowance)];
@@ -391,16 +407,7 @@ class CodexEventMapper({
   /// Whether a failed turn's [error] says that the account's allowance is
   /// used up. Every other kind, a spend limit included, is a plain failure.
   static bool _isUsageLimitError({required Map<String, dynamic>? error}) {
-    final raw = switch (error?["codexErrorInfo"]) {
-      null => null,
-      final String kind => kind,
-      final Map<dynamic, dynamic> info when info.length == 1 => "${info.keys.single}",
-      final other => "${other.runtimeType}",
-    };
-    if (raw == null) return false;
-    final kind = CodexErrorKind.values.asNameMap()[raw] ?? CodexErrorKind.unknown;
-    if (kind == CodexErrorKind.unknown) Log.e("[codex] turn/completed has an unknown error kind: $raw");
-    return kind == CodexErrorKind.usageLimitExceeded;
+    return error != null && CodexTurnErrorDto.fromJson(error).codexErrorInfo == CodexErrorKind.usageLimitExceeded;
   }
 
   PluginMessage? _turnErrorMessage({
@@ -506,6 +513,7 @@ class CodexEventMapper({
   /// exited: a final snapshot of each reply it was streaming, then its failed
   /// row.
   List<BridgeSseEvent> endFailedTurn({required String threadId, required String turnId}) {
+    _pendingRateLimits = null;
     final shownTurnId = _turnsWithFailedRow.remove(threadId);
     final events = shownTurnId == turnId
         ? const <BridgeSseEvent>[]

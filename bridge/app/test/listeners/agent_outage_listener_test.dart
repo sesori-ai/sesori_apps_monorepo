@@ -768,6 +768,26 @@ void main() {
     });
   });
 
+  test("a harness that can't continue by itself is told with its reset, and to be messaged after it", () {
+    sessions.availability = AutoContinuationAvailability.unavailable;
+    run((async, bridge) {
+      bridge.turn(usedUpUntil: () => _today);
+      async.elapse(AgentOutageService.settleAfter);
+      expect(told(), ["SEO is out of usage until 20:20"]);
+      expect(
+        notices.sent.single.notice.guidance,
+        contains("SEO does not continue by itself, so message SEO after the reset to go on."),
+      );
+      expect(
+        resultOf(
+          async: async,
+          future: bridge.service.messageWaits(agent: seo),
+        ),
+        endsWith("It does not continue by itself, so send SEO one short message then."),
+      );
+    });
+  });
+
   test("says what an agent's state is and what becomes of a message to it", () {
     run((async, bridge) {
       String? outage() => resultOf(
@@ -930,10 +950,15 @@ final class _Sessions() implements SessionRepository {
   /// The model picked for each session's next turns.
   final Map<String, String> models = {};
 
+  AutoContinuationAvailability availability = AutoContinuationAvailability.conditional;
+
   AgentModel? _model({required String sessionId}) => switch (models[sessionId]) {
     final id? => AgentModel(providerID: "anthropic", modelID: id, variant: null),
     null => null,
   };
+
+  @override
+  AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) => availability;
 
   @override
   bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>

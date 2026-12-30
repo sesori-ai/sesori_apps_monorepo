@@ -40,6 +40,16 @@ void main() {
     expect(mapper.fromReadResponse(response: response, readStartedAt: DateTime.utc(2026, 12, 14, 12))?.usedPercent, 61);
   });
 
+  test("an out-of-range or millisecond reset keeps the reading without a reset", () {
+    for (final odd in [99999999999999, 1766048400 * 1000, -1]) {
+      final snapshot = CodexRateLimitSnapshotDto.fromJson({
+        "primary": {...window(minutes: 10080, used: 35), "resetsAt": odd},
+      });
+      final allowance = mapper.fromSnapshot(snapshot: snapshot, readStartedAt: DateTime.utc(2026, 12, 14, 12));
+      expect((allowance?.usedPercent, allowance?.resetsAt), (35, null), reason: "$odd");
+    }
+  });
+
   test("returns null when no window lasts about a week", () {
     final snapshot = CodexRateLimitSnapshotDto.fromJson({
       "limitId": "codex",

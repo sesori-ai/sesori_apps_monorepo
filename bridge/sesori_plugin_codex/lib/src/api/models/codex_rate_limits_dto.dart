@@ -25,6 +25,19 @@ sealed class CodexRateLimitsUpdatedDto with _$CodexRateLimitsUpdatedDto {
   factory fromJson(Map<String, dynamic> json) => _$CodexRateLimitsUpdatedDtoFromJson(json);
 }
 
+/// Which limit a refused turn hit: `RateLimitReachedType`, the same in Codex
+/// 0.179.0 and 0.180.0. Only [rateLimitReached] is one of the bucket's windows;
+/// the others are used-up credits and spend caps, which don't reset.
+@JsonEnum(fieldRename: FieldRename.snake)
+enum CodexRateLimitReachedType() {
+  rateLimitReached,
+  workspaceOwnerCreditsDepleted,
+  workspaceMemberCreditsDepleted,
+  workspaceOwnerUsageLimitReached,
+  workspaceMemberUsageLimitReached,
+  unknown,
+}
+
 /// One metered bucket with up to two windows; which window is weekly is told
 /// only by [CodexRateLimitWindowDto.windowDurationMins].
 @Freezed(fromJson: true, toJson: false)
@@ -33,6 +46,10 @@ sealed class CodexRateLimitSnapshotDto with _$CodexRateLimitSnapshotDto {
     required String? limitId,
     required CodexRateLimitWindowDto? primary,
     required CodexRateLimitWindowDto? secondary,
+
+    /// Set only on the update a refused turn sends.
+    @JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown)
+    required CodexRateLimitReachedType? rateLimitReachedType,
   }) = _CodexRateLimitSnapshotDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexRateLimitSnapshotDtoFromJson(json);
