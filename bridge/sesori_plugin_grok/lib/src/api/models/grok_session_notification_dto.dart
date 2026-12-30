@@ -116,8 +116,11 @@ sealed class GrokSubagentUpdate with _$GrokSubagentUpdate {
     @JsonKey(name: "will_wake") required bool? willWake,
   }) = GrokSubagentFinished;
 
+  /// A turn ended: completed, failed or cancelled. Grok leaves [usage] out when
+  /// no model call of the turn finished (verified 2.0.25).
   const factory turnCompleted({
     @JsonKey(name: "prompt_id") required String? promptId,
+    required GrokTurnUsageDto? usage,
   }) = GrokTurnCompleted;
 
   /// An automatic compaction started (verified 1.0.30). Grok also sends
@@ -141,6 +144,15 @@ sealed class GrokSubagentUpdate with _$GrokSubagentUpdate {
   factory fromJson(Map<String, dynamic> json) => _$GrokSubagentUpdateFromJson(json);
 }
 
+/// What a turn's own model calls used. Only its presence is read, because the
+/// session's total holds the counts (see [GrokSessionUsageDto]).
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokTurnUsageDto with _$GrokTurnUsageDto {
+  const factory({required int? totalTokens}) = _GrokTurnUsageDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokTurnUsageDtoFromJson(json);
+}
+
 /// `_x.ai/queue/changed` params: Grok's prompt queue for one session, with
 /// the prompt now running. A manual `/compact` reports no start of its own,
 /// so its running entry is where it starts (verified 1.0.30).
@@ -157,12 +169,13 @@ sealed class GrokQueueChangedDto with _$GrokQueueChangedDto {
 
 /// A session notification's `_meta`: Grok's id for the event and when the
 /// agent recorded it. Both are the same live and in `session/load` replay
-/// (verified 1.0.30).
+/// (verified 1.0.30). [isReplay] marks an event a `session/load` repeats.
 @Freezed(fromJson: true, toJson: false)
 sealed class GrokEventMetaDto with _$GrokEventMetaDto {
   const factory({
     required String? eventId,
     required int? agentTimestampMs,
+    required bool? isReplay,
   }) = _GrokEventMetaDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GrokEventMetaDtoFromJson(json);

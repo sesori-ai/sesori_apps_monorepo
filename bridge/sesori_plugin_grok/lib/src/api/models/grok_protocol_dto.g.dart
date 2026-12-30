@@ -139,3 +139,16 @@ _GrokModelStateEnvelopeDto _$GrokModelStateEnvelopeDtoFromJson(Map json) => _Gro
           Map<String, dynamic>.from(json['models'] as Map),
         ),
 );
+
+_GrokSessionUsageResponseDto _$GrokSessionUsageResponseDtoFromJson(Map json) => _GrokSessionUsageResponseDto(
+  usage: GrokSessionUsageDto.fromJson(
+    Map<String, dynamic>.from(json['usage'] as Map),
+  ),
+);
+
+_GrokSessionUsageDto _$GrokSessionUsageDtoFromJson(Map json) => _GrokSessionUsageDto(
+  inputTokens: (json['inputTokens'] as num).toInt(),
+  outputTokens: (json['outputTokens'] as num).toInt(),
+  cachedReadTokens: (json['cachedReadTokens'] as num).toInt(),
+  cacheCreationTokens: (json['cacheCreationTokens'] as num).toInt(),
+);

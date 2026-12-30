@@ -14,6 +14,7 @@ class GrokAcpApi({
 }) {
   static const String sessionSetModelMethod = "session/set_model";
   static const String subagentCancelMethod = "_x.ai/subagent/cancel";
+  static const String sessionUsageMethod = "_x.ai/session/usage";
   static const Set<String> headlessAuthMethodIds = {"xai.api_key", "cached_token"};
 
   /// Reads what Grok answers to initialize, signed in or not.
@@ -101,6 +102,16 @@ class GrokAcpApi({
       );
     }
     return response;
+  }
+
+  Future<GrokSessionUsageDto> sessionUsage({required AcpStdioClient client, required String sessionId}) async {
+    final raw = await client.request(
+      method: sessionUsageMethod,
+      params: {"sessionId": sessionId},
+      timeout: AcpAgentApi.defaultRequestTimeout,
+    );
+    if (raw is! Map<String, dynamic>) throw const FormatException("Grok session usage returned a non-object response");
+    return GrokSessionUsageResponseDto.fromJson(raw).usage;
   }
 
   Future<AcpInitializeResult> _initialize({

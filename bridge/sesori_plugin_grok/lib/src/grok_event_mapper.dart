@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "api/models/grok_session_notification_dto.dart";
 import "repositories/mappers/grok_subagent_status_mapping.dart";
 import "trackers/grok_compaction_tracker.dart";
+import "trackers/grok_turn_usage_tracker.dart";
 
 /// Grok Build's ACP mapper: the base session/update handling plus the Grok
 /// extension sub-agent lifecycle, pushed into the shared child-session tracker,
@@ -14,6 +15,7 @@ class GrokEventMapper({
   required super.configurationTracker,
   required super.childSessions,
   required final GrokCompactionTracker compactionTracker,
+  required final GrokTurnUsageTracker turnUsageTracker,
 }) extends AcpEventMapper {
   static const _terminalToolName = "run_terminal_command";
 
@@ -149,9 +151,11 @@ class GrokEventMapper({
         output: output,
         error: error,
       ),
-      GrokTurnCompleted(:final promptId) => _releaseAutonomousRootTurn(
-        rootSessionId: dto.sessionId,
+      GrokTurnCompleted(:final promptId, :final usage) => _turnCompleted(
+        sessionId: dto.sessionId,
         promptId: promptId,
+        usage: usage,
+        isReplay: dto.meta?.isReplay ?? false,
       ),
       GrokAutoCompactStarted() => _compactionRow(
         sessionId: dto.sessionId,
@@ -278,6 +282,20 @@ class GrokEventMapper({
       ),
     ),
   ];
+
+  /// A sub-agent's own turns are part of its root's total, so only a root's
+  /// turns are counted.
+  List<BridgeSseEvent> _turnCompleted({
+    required String sessionId,
+    required String? promptId,
+    required GrokTurnUsageDto? usage,
+    required bool isReplay,
+  }) {
+    if (!isReplay && usage?.totalTokens != null && !childSessions.isChild(sessionId: sessionId)) {
+      turnUsageTracker.recordEndedTurn(sessionId: sessionId);
+    }
+    return _releaseAutonomousRootTurn(rootSessionId: sessionId, promptId: promptId);
+  }
 
   List<BridgeSseEvent> _releaseAutonomousRootTurn({
     required String rootSessionId,

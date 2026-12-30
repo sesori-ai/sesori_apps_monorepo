@@ -507,10 +507,11 @@ as bool?,
 @JsonSerializable(createToJson: false)
 
 class GrokTurnCompleted implements GrokSubagentUpdate {
-  const GrokTurnCompleted({@JsonKey(name: "prompt_id") required this.promptId,  String? $type}): $type = $type ?? 'turn_completed';
+  const GrokTurnCompleted({@JsonKey(name: "prompt_id") required this.promptId, required this.usage,  String? $type}): $type = $type ?? 'turn_completed';
   factory GrokTurnCompleted.fromJson(Map<String, dynamic> json) => _$GrokTurnCompletedFromJson(json);
 
 @JsonKey(name: "prompt_id") final  String? promptId;
+ final  GrokTurnUsageDto? usage;
 
 @JsonKey(name: 'sessionUpdate')
 final String $type;
@@ -526,18 +527,18 @@ $GrokTurnCompletedCopyWith<GrokTurnCompleted> get copyWith => _$GrokTurnComplete
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokTurnCompleted&&(identical(other.promptId, promptId) || other.promptId == promptId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokTurnCompleted&&(identical(other.promptId, promptId) || other.promptId == promptId)&&(identical(other.usage, usage) || other.usage == usage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,promptId);
+    return Object.hash(runtimeType,promptId,usage);
 }
 
 @override
 String toString() {
-    return 'GrokSubagentUpdate.turnCompleted(promptId: $promptId)';
+    return 'GrokSubagentUpdate.turnCompleted(promptId: $promptId, usage: $usage)';
 }
 
 
@@ -548,11 +549,11 @@ abstract mixin class $GrokTurnCompletedCopyWith<$Res> implements $GrokSubagentUp
   factory $GrokTurnCompletedCopyWith(GrokTurnCompleted value, $Res Function(GrokTurnCompleted) _then) = _$GrokTurnCompletedCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: "prompt_id") String? promptId
+@JsonKey(name: "prompt_id") String? promptId, GrokTurnUsageDto? usage
 });
 
 
-
+$GrokTurnUsageDtoCopyWith<$Res>? get usage;
 
 }
 /// @nodoc
@@ -565,14 +566,27 @@ class _$GrokTurnCompletedCopyWithImpl<$Res>
 
 /// Create a copy of GrokSubagentUpdate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? promptId = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? promptId = freezed,Object? usage = freezed,}) {
   return _then(GrokTurnCompleted(
 promptId: freezed == promptId ? _self.promptId : promptId // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,usage: freezed == usage ? _self.usage : usage // ignore: cast_nullable_to_non_nullable
+as GrokTurnUsageDto?,
   ));
 }
 
+/// Create a copy of GrokSubagentUpdate
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GrokTurnUsageDtoCopyWith<$Res>? get usage {
+    if (_self.usage == null) {
+    return null;
+  }
 
+  return $GrokTurnUsageDtoCopyWith<$Res>(_self.usage!, (value) {
+    return _then(_self.copyWith(usage: value));
+  });
+}
 }
 
 /// @nodoc
@@ -795,6 +809,142 @@ String toString() {
 
 
 /// @nodoc
+mixin _$GrokTurnUsageDto {
+
+ int? get totalTokens;
+/// Create a copy of GrokTurnUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GrokTurnUsageDtoCopyWith<GrokTurnUsageDto> get copyWith => _$GrokTurnUsageDtoCopyWithImpl<GrokTurnUsageDto>(this as GrokTurnUsageDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GrokTurnUsageDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokTurnUsageDto&&(identical(other.totalTokens, _this.totalTokens) || other.totalTokens == _this.totalTokens));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GrokTurnUsageDto;
+  return Object.hash(runtimeType,_this.totalTokens);
+}
+
+@override
+String toString() {
+  final _this = this as GrokTurnUsageDto;
+  return 'GrokTurnUsageDto(totalTokens: ${_this.totalTokens})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GrokTurnUsageDtoCopyWith<$Res>  {
+  factory $GrokTurnUsageDtoCopyWith(GrokTurnUsageDto value, $Res Function(GrokTurnUsageDto) _then) = _$GrokTurnUsageDtoCopyWithImpl;
+@useResult
+$Res call({
+ int? totalTokens
+});
+
+
+
+
+}
+/// @nodoc
+class _$GrokTurnUsageDtoCopyWithImpl<$Res>
+    implements $GrokTurnUsageDtoCopyWith<$Res> {
+  _$GrokTurnUsageDtoCopyWithImpl(this._self, this._then);
+
+  final GrokTurnUsageDto _self;
+  final $Res Function(GrokTurnUsageDto) _then;
+
+/// Create a copy of GrokTurnUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? totalTokens = freezed,}) {
+  return _then(GrokTurnUsageDto(
+totalTokens: freezed == totalTokens ? _self.totalTokens : totalTokens // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GrokTurnUsageDto implements GrokTurnUsageDto {
+  const _GrokTurnUsageDto({required this.totalTokens});
+  factory _GrokTurnUsageDto.fromJson(Map<String, dynamic> json) => _$GrokTurnUsageDtoFromJson(json);
+
+@override final  int? totalTokens;
+
+/// Create a copy of GrokTurnUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GrokTurnUsageDtoCopyWith<_GrokTurnUsageDto> get copyWith => __$GrokTurnUsageDtoCopyWithImpl<_GrokTurnUsageDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokTurnUsageDto&&(identical(other.totalTokens, totalTokens) || other.totalTokens == totalTokens));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,totalTokens);
+}
+
+@override
+String toString() {
+    return 'GrokTurnUsageDto(totalTokens: $totalTokens)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GrokTurnUsageDtoCopyWith<$Res> implements $GrokTurnUsageDtoCopyWith<$Res> {
+  factory _$GrokTurnUsageDtoCopyWith(_GrokTurnUsageDto value, $Res Function(_GrokTurnUsageDto) _then) = __$GrokTurnUsageDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ int? totalTokens
+});
+
+
+
+
+}
+/// @nodoc
+class __$GrokTurnUsageDtoCopyWithImpl<$Res>
+    implements _$GrokTurnUsageDtoCopyWith<$Res> {
+  __$GrokTurnUsageDtoCopyWithImpl(this._self, this._then);
+
+  final _GrokTurnUsageDto _self;
+  final $Res Function(_GrokTurnUsageDto) _then;
+
+/// Create a copy of GrokTurnUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? totalTokens = freezed,}) {
+  return _then(_GrokTurnUsageDto(
+totalTokens: freezed == totalTokens ? _self.totalTokens : totalTokens // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$GrokQueueChangedDto {
 
  String get sessionId; String? get runningPromptId; String? get runningText;
@@ -939,7 +1089,7 @@ as String?,
 /// @nodoc
 mixin _$GrokEventMetaDto {
 
- String? get eventId; int? get agentTimestampMs;
+ String? get eventId; int? get agentTimestampMs; bool? get isReplay;
 /// Create a copy of GrokEventMetaDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -951,20 +1101,20 @@ $GrokEventMetaDtoCopyWith<GrokEventMetaDto> get copyWith => _$GrokEventMetaDtoCo
 @override
 bool operator ==(Object other) {
   final _this = this as GrokEventMetaDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokEventMetaDto&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.agentTimestampMs, _this.agentTimestampMs) || other.agentTimestampMs == _this.agentTimestampMs));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokEventMetaDto&&(identical(other.eventId, _this.eventId) || other.eventId == _this.eventId)&&(identical(other.agentTimestampMs, _this.agentTimestampMs) || other.agentTimestampMs == _this.agentTimestampMs)&&(identical(other.isReplay, _this.isReplay) || other.isReplay == _this.isReplay));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GrokEventMetaDto;
-  return Object.hash(runtimeType,_this.eventId,_this.agentTimestampMs);
+  return Object.hash(runtimeType,_this.eventId,_this.agentTimestampMs,_this.isReplay);
 }
 
 @override
 String toString() {
   final _this = this as GrokEventMetaDto;
-  return 'GrokEventMetaDto(eventId: ${_this.eventId}, agentTimestampMs: ${_this.agentTimestampMs})';
+  return 'GrokEventMetaDto(eventId: ${_this.eventId}, agentTimestampMs: ${_this.agentTimestampMs}, isReplay: ${_this.isReplay})';
 }
 
 
@@ -975,7 +1125,7 @@ abstract mixin class $GrokEventMetaDtoCopyWith<$Res>  {
   factory $GrokEventMetaDtoCopyWith(GrokEventMetaDto value, $Res Function(GrokEventMetaDto) _then) = _$GrokEventMetaDtoCopyWithImpl;
 @useResult
 $Res call({
- String? eventId, int? agentTimestampMs
+ String? eventId, int? agentTimestampMs, bool? isReplay
 });
 
 
@@ -992,11 +1142,12 @@ class _$GrokEventMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of GrokEventMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? eventId = freezed,Object? agentTimestampMs = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? eventId = freezed,Object? agentTimestampMs = freezed,Object? isReplay = freezed,}) {
   return _then(GrokEventMetaDto(
 eventId: freezed == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as String?,agentTimestampMs: freezed == agentTimestampMs ? _self.agentTimestampMs : agentTimestampMs // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,isReplay: freezed == isReplay ? _self.isReplay : isReplay // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
@@ -1008,11 +1159,12 @@ as int?,
 @JsonSerializable(createToJson: false)
 
 class _GrokEventMetaDto implements GrokEventMetaDto {
-  const _GrokEventMetaDto({required this.eventId, required this.agentTimestampMs});
+  const _GrokEventMetaDto({required this.eventId, required this.agentTimestampMs, required this.isReplay});
   factory _GrokEventMetaDto.fromJson(Map<String, dynamic> json) => _$GrokEventMetaDtoFromJson(json);
 
 @override final  String? eventId;
 @override final  int? agentTimestampMs;
+@override final  bool? isReplay;
 
 /// Create a copy of GrokEventMetaDto
 /// with the given fields replaced by the non-null parameter values.
@@ -1024,18 +1176,18 @@ _$GrokEventMetaDtoCopyWith<_GrokEventMetaDto> get copyWith => __$GrokEventMetaDt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokEventMetaDto&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.agentTimestampMs, agentTimestampMs) || other.agentTimestampMs == agentTimestampMs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokEventMetaDto&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.agentTimestampMs, agentTimestampMs) || other.agentTimestampMs == agentTimestampMs)&&(identical(other.isReplay, isReplay) || other.isReplay == isReplay));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,eventId,agentTimestampMs);
+    return Object.hash(runtimeType,eventId,agentTimestampMs,isReplay);
 }
 
 @override
 String toString() {
-    return 'GrokEventMetaDto(eventId: $eventId, agentTimestampMs: $agentTimestampMs)';
+    return 'GrokEventMetaDto(eventId: $eventId, agentTimestampMs: $agentTimestampMs, isReplay: $isReplay)';
 }
 
 
@@ -1046,7 +1198,7 @@ abstract mixin class _$GrokEventMetaDtoCopyWith<$Res> implements $GrokEventMetaD
   factory _$GrokEventMetaDtoCopyWith(_GrokEventMetaDto value, $Res Function(_GrokEventMetaDto) _then) = __$GrokEventMetaDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? eventId, int? agentTimestampMs
+ String? eventId, int? agentTimestampMs, bool? isReplay
 });
 
 
@@ -1063,11 +1215,12 @@ class __$GrokEventMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of GrokEventMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? eventId = freezed,Object? agentTimestampMs = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? eventId = freezed,Object? agentTimestampMs = freezed,Object? isReplay = freezed,}) {
   return _then(_GrokEventMetaDto(
 eventId: freezed == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as String?,agentTimestampMs: freezed == agentTimestampMs ? _self.agentTimestampMs : agentTimestampMs // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,isReplay: freezed == isReplay ? _self.isReplay : isReplay // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
