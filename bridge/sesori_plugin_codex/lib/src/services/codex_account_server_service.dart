@@ -254,7 +254,12 @@ class CodexAccountServerService({
         requestId: (accountId: accountId, server: number, id: id),
         pending: pending,
       ),
-      _ => notification,
+      _ => CodexAccountServerNotification(
+        method: notification.method,
+        params: params,
+        accountId: accountId,
+        server: number,
+      ),
     });
   }
 

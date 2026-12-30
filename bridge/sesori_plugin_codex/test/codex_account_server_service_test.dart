@@ -97,6 +97,12 @@ void main() {
     await pumpEventQueue();
 
     expect(notifications.map((notification) => notification.method), ["turn/started", "turn/completed"]);
+    expect(
+      notifications,
+      everyElement(
+        isA<CodexAccountServerNotification>().having((notification) => notification.accountId, "accountId", "account-a"),
+      ),
+    );
     expect(service.accountOf(threadId: "t-child"), "account-a");
     expect(service.accountOf(threadId: "t-moved"), isNull);
     await subscription.cancel();

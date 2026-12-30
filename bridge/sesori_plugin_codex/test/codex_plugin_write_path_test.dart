@@ -1675,6 +1675,59 @@ void main() {
       return (accountPlugin, client);
     }
 
+    test("an account server's rate limits are not the computer's own allowance", () async {
+      final (accountPlugin, client) = await turnOnAccount();
+      final events = <BridgeSseEvent>[];
+      final refused = Completer<BridgeSseSessionQuotaBlocked>();
+      final subscription = accountPlugin.events.listen((event) {
+        events.add(event);
+        if (event is BridgeSseSessionQuotaBlocked) refused.complete(event);
+      });
+      final resetsAt = DateTime.now().toUtc().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000;
+      final weekly = {"usedPercent": 100, "windowDurationMins": 10080, "resetsAt": resetsAt};
+      CodexServerNotification update({required String? reachedType}) => CodexServerNotification(
+        method: "account/rateLimits/updated",
+        params: {
+          "rateLimits": {"limitId": "codex", "primary": weekly, "rateLimitReachedType": reachedType},
+        },
+      );
+
+      client.notificationController.add(update(reachedType: "rate_limit_reached"));
+      await pumpEventQueue();
+      expect(events.whereType<BridgeSseWeeklyAllowanceChanged>(), isEmpty);
+
+      // The computer's own update in between changes nothing for the account's turn.
+      final ownUpdate = update(reachedType: null);
+      fake.pushNotification(ownUpdate.method, ownUpdate.params);
+      await pumpEventQueue();
+      expect(events.whereType<BridgeSseWeeklyAllowanceChanged>(), hasLength(1));
+
+      client.notificationController.add(
+        const CodexServerNotification(
+          method: "turn/completed",
+          params: {
+            "threadId": "t-account",
+            "turn": {
+              "id": "u-account",
+              "status": "failed",
+              "error": {"message": "You’ve hit your usage limit.", "codexErrorInfo": "usageLimitExceeded"},
+            },
+          },
+        ),
+      );
+      // The turn's end waits for its rollout file, which never comes here.
+      final reset = (await refused.future).interruption.reset;
+      await subscription.cancel();
+      expect(
+        reset,
+        isA<PluginQuotaResetKnown>().having(
+          (reset) => reset.resetAt,
+          "resetAt",
+          DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+        ),
+      );
+    });
+
     test("a shutdown mid-reply hands over the streamed text without a stopped row", () async {
       final (accountPlugin, client) = await turnOnAccount();
       for (final delta in ["The first ", "paragraph"]) {

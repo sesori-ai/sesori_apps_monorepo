@@ -48,6 +48,17 @@ class const CodexServerNotification({required final String method, required fina
   String toString() => "CodexServerNotification($method)";
 }
 
+/// A notification of an added account's app-server. What it says of the login
+/// is [accountId]'s, not the computer's own login's.
+final class const CodexAccountServerNotification({
+  required super.method,
+  required super.params,
+  required final String accountId,
+
+  /// The server's process number, new with each start.
+  required final int server,
+}) extends CodexServerNotification;
+
 /// A server-originated request that expects a response (approval prompts,
 /// elicitations, user-input requests). The plugin routes them through its
 /// approval registry.

@@ -23,6 +23,9 @@ import "repositories/mappers/codex_weekly_allowance_mapper.dart";
 import "repositories/models/codex_projected_tool.dart";
 import "repositories/models/codex_thread_record.dart";
 
+/// One started app-server of an added account. The computer's own login has none.
+typedef _CodexAccountServer = ({String accountId, int number});
+
 /// Translates `codex app-server` `ServerNotification` frames into
 /// bridge-neutral [BridgeSseEvent]s.
 ///
@@ -100,10 +103,11 @@ class CodexEventMapper({
   /// `turn/completed` arrives.
   final Map<String, String> _turnsWithFailedRow = {};
 
-  /// The last rate-limit update, until the next turn ends. A turn refused for a
-  /// used-up window sends its own right before it fails; one refused for used-up
-  /// credits sends none, and must not get an earlier turn's.
-  CodexRateLimitSnapshotDto? _pendingRateLimits;
+  /// The last rate-limit update of each login's app-server, until that server's
+  /// next turn ends. A turn refused for a used-up window sends its own right
+  /// before it fails; one refused for used-up credits sends none, and must not
+  /// get an earlier turn's.
+  final Map<_CodexAccountServer?, CodexRateLimitSnapshotDto> _pendingRateLimits = {};
 
   /// Records the model codex resolved for [threadId] so subsequent
   /// live-streamed assistant messages are stamped with the model actually in
@@ -228,6 +232,10 @@ class CodexEventMapper({
   }) {
     final method = notification.method;
     final params = notification.params;
+    final _CodexAccountServer? accountServer = switch (notification) {
+      CodexAccountServerNotification(:final accountId, :final server) => (accountId: accountId, number: server),
+      _ => null,
+    };
 
     switch (method) {
       case "thread/name/updated":
@@ -269,8 +277,7 @@ class CodexEventMapper({
         ];
 
       case "turn/completed":
-        final rateLimits = _pendingRateLimits;
-        _pendingRateLimits = null;
+        final rateLimits = _pendingRateLimits.remove(accountServer);
         final threadId = _optionalString(map: params, key: "threadId");
         if (threadId == null) return const [];
         final turn = _asMap(value: params["turn"]);
@@ -373,13 +380,15 @@ class CodexEventMapper({
       // Sent after each turn, once per metered bucket.
       case "account/rateLimits/updated":
         // A damaged update fails to decode; the one before it is outdated either way.
-        _pendingRateLimits = null;
+        _pendingRateLimits.remove(accountServer);
         final snapshot = CodexRateLimitsUpdatedDto.fromJson(params).rateLimits;
-        _pendingRateLimits = snapshot;
+        _pendingRateLimits[accountServer] = snapshot;
         if (snapshot.rateLimitReachedType == CodexRateLimitReachedType.unknown) {
           final type = _asMap(value: params["rateLimits"])?["rateLimitReachedType"];
           Log.e("[codex] account/rateLimits/updated has an unknown reached type: $type");
         }
+        // The weekly allowance is the computer login's; an added account's limits are its own.
+        if (accountServer != null) return const [];
         final allowance = _weeklyAllowanceMapper.fromSnapshot(
           snapshot: snapshot,
           readStartedAt: _clock.now(),
@@ -513,7 +522,7 @@ class CodexEventMapper({
   /// exited: a final snapshot of each reply it was streaming, then its failed
   /// row.
   List<BridgeSseEvent> endFailedTurn({required String threadId, required String turnId}) {
-    _pendingRateLimits = null;
+    _pendingRateLimits.clear();
     final shownTurnId = _turnsWithFailedRow.remove(threadId);
     final events = shownTurnId == turnId
         ? const <BridgeSseEvent>[]

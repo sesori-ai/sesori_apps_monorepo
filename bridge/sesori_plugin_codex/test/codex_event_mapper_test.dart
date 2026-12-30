@@ -2175,6 +2175,66 @@ void main() {
       }
     });
 
+    test("a refused turn takes the reset of its own account's running server only", () {
+      final now = DateTime.now().toUtc();
+      DateTime resetIn({required int hours}) =>
+          DateTime.fromMillisecondsSinceEpoch((now.millisecondsSinceEpoch ~/ 1000 + hours * 3600) * 1000, isUtc: true);
+      CodexServerNotification from({
+        required (String, int)? server,
+        required String method,
+        required Map<String, dynamic> params,
+      }) => server == null
+          ? CodexServerNotification(method: method, params: params)
+          : CodexAccountServerNotification(method: method, params: params, accountId: server.$1, server: server.$2);
+      void reach({required (String, int)? server, required int hours}) => mapper.mapParsed(
+        notification: from(
+          server: server,
+          method: "account/rateLimits/updated",
+          params: {
+            "rateLimits": {
+              "limitId": "codex",
+              "primary": {
+                "usedPercent": 100,
+                "windowDurationMins": 300,
+                "resetsAt": resetIn(hours: hours).millisecondsSinceEpoch ~/ 1000,
+              },
+              "rateLimitReachedType": "rate_limit_reached",
+            },
+          },
+        ),
+      );
+      DateTime? refusedReset({required (String, int)? server}) {
+        final events = mapper.mapParsed(
+          notification: from(
+            server: server,
+            method: "turn/completed",
+            params: {
+              "threadId": "t-1",
+              "turn": {
+                "id": "u-1",
+                "status": "failed",
+                "error": {"message": "Used up", "codexErrorInfo": "usageLimitExceeded"},
+              },
+            },
+          ),
+        );
+        return switch (events.whereType<BridgeSseSessionQuotaBlocked>().single.interruption.reset) {
+          PluginQuotaResetKnown(:final resetAt) => resetAt,
+          PluginQuotaResetUnknown() => null,
+        };
+      }
+
+      reach(server: ("account-a", 0), hours: 1);
+      expect(refusedReset(server: null), isNull);
+      reach(server: null, hours: 2);
+      reach(server: ("account-b", 1), hours: 3);
+      expect(refusedReset(server: ("account-a", 0)), resetIn(hours: 1));
+      expect(refusedReset(server: ("account-b", 1)), resetIn(hours: 3));
+      expect(refusedReset(server: null), resetIn(hours: 2));
+      reach(server: ("account-a", 0), hours: 1);
+      expect(refusedReset(server: ("account-a", 2)), isNull, reason: "the account's server was started anew");
+    });
+
     for (final (Object? kind, isUsedUp, isKnown) in [
       ("usageLimitExceeded", true, true),
       (
