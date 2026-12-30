@@ -583,6 +583,7 @@ class Orchestrator({
       runtime: _pluginRuntime,
       sessionDao: _database.sessionDao,
       projectsDao: _database.projectsDao,
+      acceptedPromptsDao: AcceptedPromptsDao(database: _database),
       unseenCalculator: unseenCalculator,
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       aggregateSourceDeadline: aggregateSourceDeadline,

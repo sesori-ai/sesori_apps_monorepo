@@ -1,5 +1,6 @@
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/catalog_hydrations_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
@@ -113,6 +114,7 @@ SessionRepository singlePluginSessionRepository({
   required SessionDao sessionDao,
   required ProjectsDao projectsDao,
   required SessionUnseenCalculator unseenCalculator,
+  AcceptedPromptsDao? acceptedPromptsDao,
   Set<String>? eligiblePluginIds,
   PluginRuntime? runtime,
 }) {
@@ -125,6 +127,7 @@ SessionRepository singlePluginSessionRepository({
         ),
     sessionDao: sessionDao,
     projectsDao: projectsDao,
+    acceptedPromptsDao: acceptedPromptsDao ?? _NoAcceptedPromptsDao(),
     unseenCalculator: unseenCalculator,
     projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
       scratchRoot: "/scratch",
@@ -197,4 +200,12 @@ PromptPartDeliveryService testPromptPartDeliveryService({required String uploads
     uploads: PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: uploadsRoot),
     clock: const Clock(),
   );
+}
+
+class _NoAcceptedPromptsDao() implements AcceptedPromptsDao {
+  @override
+  Future<List<String>> getPromptIds({required String sessionId}) async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

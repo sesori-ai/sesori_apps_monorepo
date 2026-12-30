@@ -685,6 +685,11 @@ reconnect or restart.
   harness dies with the bridge (power loss), the unfinished message is missing.
   Failure signal: after `kill -9` and a quick restart, a Claude Code reply cut
   off mid-text shows an empty row instead of its text.
+- A message Claude Code held when the bridge or Claude Code stopped, and took
+  after all, shows once. A re-import gives it back the prompt id it was sent
+  with, found by the id Claude Code records it under, never by its text or
+  time. Failure signal: the message in the chat and a "May not have been sent"
+  row for it, or that row gone for a same-text message that was not sent.
 - A prompt the bridge captured no reply for before it stopped shows once after
   a re-import, also when the harness finished its turn on its own (Hermes runs
   turns on its shared gateway). It takes the first replayed user message after

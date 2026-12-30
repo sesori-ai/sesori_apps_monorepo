@@ -654,7 +654,9 @@ void main() {
   });
 
   group("a harness whose history proves what it has", () {
+    late SessionRepository sessions;
     late _HoldingPlugin harness;
+    late TestPluginRuntime harnessRuntime;
 
     _Bridge next() => _Bridge(db: db, history: history, usesHolds: true, provesHistory: true);
 
@@ -687,14 +689,64 @@ void main() {
     setUp(() {
       harness = _HoldingPlugin();
       history = createTestChatHistory(
-        sessionRepository: singlePluginSessionRepository(
+        sessionRepository: sessions = singlePluginSessionRepository(
           plugin: harness,
           sessionDao: db.sessionDao,
           projectsDao: db.projectsDao,
           unseenCalculator: const SessionUnseenCalculator(),
+          acceptedPromptsDao: AcceptedPromptsDao(database: db),
+          runtime: harnessRuntime = createTestPluginRuntime(plugins: [harness])
+            ..historyProvingPluginIds.add(harness.id),
         ),
       );
       bridge = next();
+    });
+
+    /// The user messages the chat of s1 serves, each with its prompt id.
+    Future<Map<String, String?>> servedPromptIds() async {
+      final page = await history.service.getSessionMessages(sessionId: "s1");
+      return {
+        for (final message in page.messages)
+          if (message.info case MessageUser(:final id, :final promptId)) id: promptId,
+      };
+    }
+
+    test("of two messages with the same text, only the one the harness took carries its prompt id", () async {
+      for (final id in ["p1", "p2"]) {
+        await bridge.send(id: id, text: "again");
+        expect(await bridge.plugin.handOver(id: id), isTrue);
+      }
+      harness.messagesResult = [
+        _harnessMessage(id: "typed-in-the-harness", text: "again"),
+        _harnessMessage(id: "history-p1", text: "again"),
+      ];
+      await kill();
+
+      expect(await servedPromptIds(), {"typed-in-the-harness": null, "history-p1": "p1"});
+      // The usage limit's continuation reads the harness's snapshot without the stored chat.
+      expect(
+        [
+          for (final message in (await sessions.getSessionMessages(sessionId: "s1")).messages)
+            if (message.info case MessageUser(:final promptId)) promptId,
+        ],
+        [null, "p1"],
+      );
+      expect(await bridge.queue(), {"p2": QueuedPromptDispatchState.maybeSent});
+    });
+
+    test("a message whose history id can't be worked out is served without a prompt id", () async {
+      harnessRuntime.historyProvingPluginIds.clear();
+      await bridge.send(id: "p1", text: "again");
+      harness.messagesResult = [_harnessMessage(id: "history-p1", text: "again")];
+
+      expect(await servedPromptIds(), {"history-p1": null});
+    });
+
+    test("a prompt of another session never lends its id", () async {
+      await bridge.send(id: "p1", text: "again", sessionId: "s2");
+      harness.messagesResult = [_harnessMessage(id: "history-p1", text: "again")];
+
+      expect(await servedPromptIds(), {"history-p1": null});
     });
 
     for (final (name, end) in [("a kill", kill), ("a normal stop", stopWithoutOutput)]) {
@@ -809,7 +861,7 @@ Message _userMessage({required String promptId}) => Message.user(
   handoff: null,
 );
 
-PluginMessageWithParts _harnessMessage({required String id}) => PluginMessageWithParts(
+PluginMessageWithParts _harnessMessage({required String id, String? text}) => PluginMessageWithParts(
   info: PluginMessage.user(
     promptId: null,
     invocation: null,
@@ -818,7 +870,9 @@ PluginMessageWithParts _harnessMessage({required String id}) => PluginMessageWit
     agent: null,
     time: const PluginMessageTime(created: 1, completed: null),
   ),
-  parts: const [],
+  parts: [
+    if (text != null) PluginMessagePart.text(id: "$id-text", sessionID: "backend-s1", messageID: id, text: text),
+  ],
 );
 
 /// One run of the bridge's prompt services over a database that outlives it.

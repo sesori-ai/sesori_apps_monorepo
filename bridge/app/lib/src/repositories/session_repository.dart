@@ -79,6 +79,7 @@ import "package:sesori_shared/sesori_shared.dart"
         projectOwnName,
         searchWords;
 
+import "../api/database/daos/accepted_prompts_dao.dart";
 import "../api/database/daos/projects_dao.dart";
 import "../api/database/daos/session_dao.dart";
 import "../api/database/tables/projects_table.dart" show ProjectDto;
@@ -163,6 +164,7 @@ class SessionRepository({
   required final PluginRuntime _runtime,
   required final SessionDao _sessionDao,
   required final ProjectsDao _projectsDao,
+  required final AcceptedPromptsDao _acceptedPromptsDao,
   required final SessionUnseenCalculator _unseenCalculator,
   required final ProjectCatalogIdentityCalculator _projectCatalogIdentityCalculator,
   required final Duration _aggregateSourceDeadline,
@@ -1280,7 +1282,10 @@ class SessionRepository({
       return (
         messages: await _resolveChildSessionIds(
           pluginId: binding.pluginId,
-          messages: pluginMessages.toSharedMessageWithParts(sessionId: binding.sessionId),
+          messages: await _withAcceptedPromptIds(
+            binding: binding,
+            messages: pluginMessages.toSharedMessageWithParts(sessionId: binding.sessionId),
+          ),
         ),
         promptDefaults:
             historyDefaults?.copyWith(fastMode: binding.fastMode) ??
@@ -1294,6 +1299,25 @@ class SessionRepository({
       );
     },
   );
+
+  /// [messages], where each user message the harness recorded under the id it gives an accepted prompt carries that
+  /// prompt's id. Messages of a harness whose id can't be worked out stay as they are.
+  Future<List<MessageWithParts>> _withAcceptedPromptIds({
+    required SessionDto binding,
+    required List<MessageWithParts> messages,
+  }) async {
+    final promptIds = {
+      for (final promptId in await _acceptedPromptsDao.getPromptIds(sessionId: binding.sessionId))
+        ?_runtime.historyMessageId(pluginId: binding.pluginId, promptId: promptId): promptId,
+    };
+    return [
+      for (final message in messages)
+        if (message.info case final MessageUser user)
+          message.copyWith(info: user.copyWith(promptId: user.promptId ?? promptIds[user.id]))
+        else
+          message,
+    ];
+  }
 
   AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) =>
       switch (_runtime.quotaReportingSupport(pluginId: pluginId)) {

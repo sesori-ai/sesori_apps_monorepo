@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/projects_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -246,6 +247,7 @@ void main() {
         ),
         sessionDao: db.sessionDao,
         projectsDao: db.projectsDao,
+        acceptedPromptsDao: AcceptedPromptsDao(database: db),
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
@@ -1970,6 +1972,7 @@ void main() {
         runtime: runtime,
         sessionDao: db.sessionDao,
         projectsDao: db.projectsDao,
+        acceptedPromptsDao: AcceptedPromptsDao(database: db),
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
