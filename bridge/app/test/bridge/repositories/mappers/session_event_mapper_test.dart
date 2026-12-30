@@ -16,6 +16,7 @@ void main() {
         errorMessageId: "visible-error",
         observedAt: DateTime.utc(2026, 9, 23),
         reset: const PluginQuotaResetUnknown(),
+        limitedModel: null,
       );
       final event = BridgeSseSessionQuotaBlocked(sessionID: "backend-session", interruption: interruption);
       expect(mapper.backendSessionIds(event: event), {"backend-session"});

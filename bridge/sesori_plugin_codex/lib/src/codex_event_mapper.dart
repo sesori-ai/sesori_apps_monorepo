@@ -295,6 +295,7 @@ class CodexEventMapper({
                 errorMessageId: turnId,
                 observedAt: _clock.now().toUtc(),
                 reset: const PluginQuotaResetUnknown(),
+                limitedModel: null,
               ),
             ),
           BridgeSseSessionIdle(sessionID: threadId),

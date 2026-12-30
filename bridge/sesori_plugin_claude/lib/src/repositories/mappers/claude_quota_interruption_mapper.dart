@@ -19,10 +19,13 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
   // joins the reset with `·` or `•`, and formats a reset more than a day away
   // as `Nov 19 at 6pm` or `Dec 16, 6pm`, with the year only when it differs:
   // `Jan 2, 2027 at 6pm`. The zone is left out when it is this computer's.
-  static final _limit = RegExp(r"^You've hit your (?:[\w-]+ )?limit\b");
+  // More can follow: ` · out of usage credits`, `. /model to switch models`.
+  static final _limit = RegExp(r"^You've hit your (?:([\w-]+) )?limit\b");
+  // It writes a model's name with a capital and every other limit's without.
+  static final _modelName = RegExp("^[A-Z]");
   static final _reset = RegExp(
     r"^You've hit your (?:[\w-]+ )?limit [·•] resets "
-    r"(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?(?: at|,) )?(\d{1,2})(?::(\d{2}))?(am|pm)(?: \(([^)]+)\))?$",
+    r"(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?(?: at|,) )?(\d{1,2})(?::(\d{2}))?(am|pm)(?: \(([^)]+)\))?(?=$| [·•] |\. )",
   );
   static const _months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -38,12 +41,15 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
       for (final block in contentMapper.map(content: message.message["content"]))
         if (block case ClaudeMappedTextContentBlock(:final text)) text,
     ].join("\n").trim();
-    if (!_limit.hasMatch(text)) return null;
+    final limit = _limit.firstMatch(text);
+    if (limit == null) return null;
+    final limitName = limit[1];
     final observed = (message.timestamp ?? observedAt).toUtc();
     return PluginQuotaInterruption(
       errorMessageId: id,
       observedAt: observed,
       reset: _parseReset(text: text, observedAt: observed),
+      limitedModel: limitName != null && _modelName.hasMatch(limitName) ? limitName : null,
     );
   }
 

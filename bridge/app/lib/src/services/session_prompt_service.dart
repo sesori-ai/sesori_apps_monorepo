@@ -42,6 +42,9 @@ import "waiting_prompt_service.dart";
 class const SessionPromptDefaultsChange({
   required final String sessionId,
   required final SessionPromptDefaults promptDefaults,
+
+  /// Whether the session was on a different known model before.
+  required final bool isOtherModel,
 });
 
 /// The settings a prompt takes from a session's remembered prompt defaults.
@@ -922,6 +925,7 @@ class SessionPromptService({
           )
         : null;
     try {
+      final previous = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults?.model;
       await _sessionRepository.updateRequestedPromptDefaults(
         sessionId: sessionId,
         agent: agent,
@@ -936,6 +940,7 @@ class SessionPromptService({
             model: agentModel,
             fastMode: fastMode,
           ),
+          isOtherModel: _isOtherModel(previous: previous, next: agentModel),
         ),
       );
     } catch (error, stackTrace) {
@@ -957,7 +962,13 @@ class SessionPromptService({
       fastMode: fastMode,
     );
     final defaults = SessionPromptDefaults(agent: stored?.agent, model: model, fastMode: fastMode);
-    _promptDefaultsChangesController.add(SessionPromptDefaultsChange(sessionId: sessionId, promptDefaults: defaults));
+    _promptDefaultsChangesController.add(
+      SessionPromptDefaultsChange(
+        sessionId: sessionId,
+        promptDefaults: defaults,
+        isOtherModel: _isOtherModel(previous: stored?.model, next: model),
+      ),
+    );
     return defaults;
   }
 
@@ -978,8 +989,9 @@ class SessionPromptService({
     required bool Function() isCurrentSource,
   }) async {
     final SessionPromptDefaults? stored;
+    final SessionPromptDefaults? current;
     try {
-      final current = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
+      current = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
       // Sesori sets the model and effort of its orchestrator and agents, and
       // sends them with every turn; the harness reporting its own keeps none.
       final model = _sesoriAgents.isPivotSession(sessionId: sessionId) ? current?.model ?? agentModel : agentModel;
@@ -994,9 +1006,18 @@ class SessionPromptService({
       return null;
     }
     if (stored == null || !isCurrentSource()) return null;
-    _promptDefaultsChangesController.add(SessionPromptDefaultsChange(sessionId: sessionId, promptDefaults: stored));
+    _promptDefaultsChangesController.add(
+      SessionPromptDefaultsChange(
+        sessionId: sessionId,
+        promptDefaults: stored,
+        isOtherModel: _isOtherModel(previous: current?.model, next: stored.model),
+      ),
+    );
     return stored;
   }
+
+  static bool _isOtherModel({required AgentModel? previous, required AgentModel? next}) =>
+      previous != null && next != null && previous.modelID != next.modelID;
 
   /// Takes up the agent and model [sessionId]'s harness has selected, when
   /// they differ from the stored ones, and publishes them. Called when the

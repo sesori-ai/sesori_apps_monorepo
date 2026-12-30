@@ -8,8 +8,9 @@ part "agent_outage.g.dart";
 @Freezed(fromJson: true, toJson: true)
 sealed class AgentOutage with _$AgentOutage {
   /// The harness said that the login's allowance is used up, until [resetAt]
-  /// when it gave a time.
-  const factory usedUp({required DateTime? resetAt}) = AgentOutageUsedUp;
+  /// when it gave a time. With [limitedModel] only that model's, as the
+  /// harness names it: the login's other models still work.
+  const factory usedUp({required DateTime? resetAt, required String? limitedModel}) = AgentOutageUsedUp;
 
   /// The last turn failed for another reason.
   const factory failed() = AgentOutageFailed;

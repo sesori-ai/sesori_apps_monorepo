@@ -393,6 +393,7 @@ void main() {
           errorMessageId: "quota-error",
           observedAt: observed,
           reset: PluginQuotaResetKnown(resetAt: reset),
+          limitedModel: null,
         ),
       ),
     );
@@ -517,6 +518,7 @@ void main() {
             errorMessageId: errorId,
             observedAt: observed,
             reset: PluginQuotaResetKnown(resetAt: reset),
+            limitedModel: null,
           ),
         ),
       );

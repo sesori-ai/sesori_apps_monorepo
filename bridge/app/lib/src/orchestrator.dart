@@ -1935,6 +1935,7 @@ class Orchestrator({
       agentOutageListener: AgentOutageListener(
         events: sessionEventDispatcher.events,
         stoppedSessions: sessionAbortService.abortStartedSessions,
+        selections: sessionPromptService.promptDefaultsChanges,
         service: agentOutageService,
       ),
       sesoriDeliveryListener: SesoriDeliveryListener(
