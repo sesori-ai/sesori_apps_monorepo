@@ -2777,9 +2777,16 @@ abstract class AcpPlugin({
   void _onChildSessionsChanged(AcpChildSessionTrackerChange change) {
     final rootSessionId = change.rootSessionId;
     final rootState = _turnStates[rootSessionId];
+    if (childSessionTracker.hasRootHold(sessionId: rootSessionId) &&
+        _sessionStatuses[rootSessionId] == const PluginSessionStatus.idle()) {
+      // The backend started a turn of its own after the root went idle.
+      _sessionStatuses[rootSessionId] = const PluginSessionStatus.busy();
+      _eventBuffer.add(
+        BridgeSseSessionStatus(sessionID: rootSessionId, status: const PluginSessionStatus.busy()),
+      );
+    }
     final releasesDeferredIdle =
-        rootState != null &&
-        rootState.pending == 0 &&
+        (rootState?.pending ?? 0) == 0 &&
         _sessionStatuses[rootSessionId] == const PluginSessionStatus.busy() &&
         !childSessionTracker.hasActiveWorkForRoot(sessionId: rootSessionId);
     if (releasesDeferredIdle) {
@@ -3125,7 +3132,6 @@ abstract class AcpPlugin({
     final state = _turnStates[sessionId];
     if (state != null) {
       state.generation++;
-      childSessionTracker.interruptRootHoldWait(sessionId: sessionId);
       var removedQueuedPrompt = false;
       for (final entry in state.queue) {
         // A steering attempt still in flight is dropped too; its reply is
@@ -3142,6 +3148,11 @@ abstract class AcpPlugin({
     }
     if (cancelBufferedInputs && _isPromptFrameWriting(sessionId: sessionId)) {
       _cancelledPromptWriteSessions.add(sessionId);
+    }
+    // The backend may never report the end of a turn it started itself, so a
+    // stop ends it here. A prompt still pending finalizes the text when it settles.
+    if (childSessionTracker.releaseRootHolds(rootSessionId: sessionId) && (state?.pending ?? 0) == 0) {
+      eventMapper.finalizeTurn(sessionId: sessionId).forEach(_eventBuffer.add);
     }
   }
 

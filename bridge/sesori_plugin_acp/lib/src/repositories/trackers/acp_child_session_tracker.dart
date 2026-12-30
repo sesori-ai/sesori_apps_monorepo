@@ -61,6 +61,11 @@ final class AcpChildSessionTracker() {
   final Map<String, Map<String, String>> _rootHolds = {};
   final Map<String, Completer<void>> _rootHoldChanges = {};
 
+  /// Every hold id that was opened by [holdRoot] or released, per root, so a
+  /// late or repeated start cannot reopen a turn that ended. Forgotten with the
+  /// session ([forgetSession]) and with the agent process ([clear]).
+  final Map<String, Set<String>> _usedHoldIds = {};
+
   /// Activity changes consumed by the plugin. The asynchronous controller
   /// guarantees mapper-returned child events enter the plugin stream before a
   /// last-child change can release the root idle transition.
@@ -198,9 +203,32 @@ final class AcpChildSessionTracker() {
     return events;
   }
 
+  /// Holds [rootSessionId] for a turn the backend started on its own. Each
+  /// [holdId] opens once; returns false for a repeat and for a deleted session.
+  bool holdRoot({required String rootSessionId, required String holdId}) {
+    if (_deletedSessionIds.contains(rootSessionId)) return false;
+    if (!(_usedHoldIds[rootSessionId] ??= {}).add(holdId)) return false;
+    (_rootHolds[rootSessionId] ??= {})[holdId] = rootSessionId;
+    _notify(rootSessionId: rootSessionId);
+    return true;
+  }
+
+  /// The ids that hold [rootSessionId] now.
+  List<String> rootHoldIds({required String rootSessionId}) => [...?_rootHolds[rootSessionId]?.keys];
+
+  /// Releases every hold of [rootSessionId]; whether there was one.
+  bool releaseRootHolds({required String rootSessionId}) {
+    final holdIds = rootHoldIds(rootSessionId: rootSessionId);
+    for (final holdId in holdIds) {
+      releaseRootHold(rootSessionId: rootSessionId, holdId: holdId);
+    }
+    return holdIds.isNotEmpty;
+  }
+
   /// Releases one opaque settlement hold. Unknown and duplicate releases are
   /// no-ops, preserving one transition per observed backend lifecycle fact.
   bool releaseRootHold({required String rootSessionId, required String holdId}) {
+    if (!_deletedSessionIds.contains(rootSessionId)) (_usedHoldIds[rootSessionId] ??= {}).add(holdId);
     final holds = _rootHolds[rootSessionId];
     if (holds == null || holds.remove(holdId) == null) return false;
     if (holds.isEmpty) _rootHolds.remove(rootSessionId);
@@ -257,12 +285,6 @@ final class AcpChildSessionTracker() {
   Future<void> waitForRootHoldChange({required String sessionId}) {
     if (!hasRootHold(sessionId: sessionId)) return Future<void>.value();
     return _rootHoldChanges.putIfAbsent(sessionId, Completer<void>.new).future;
-  }
-
-  /// Wakes a hold waiter whose owning queued turn was cancelled without
-  /// changing the hold itself. The backend lifecycle still owns hold release.
-  void interruptRootHoldWait({required String sessionId}) {
-    _signalRootHoldChange(rootSessionId: sessionId);
   }
 
   /// Whether [sessionId] has an autonomous settlement turn in progress.
@@ -344,6 +366,7 @@ final class AcpChildSessionTracker() {
   /// the sessions are gone.
   void forgetSession({required String sessionId}) {
     _deletedSessionIds.add(sessionId);
+    _usedHoldIds.remove(sessionId);
     final removedRootHolds = _rootHolds.remove(sessionId);
     final children = _byRoot.remove(sessionId);
     if (children != null) {
@@ -404,7 +427,6 @@ final class AcpChildSessionTracker() {
 
   /// Drops every record: the agent process that hosted the children is gone.
   void clear() {
-    if (_byChild.isEmpty && _byRoot.isEmpty && _rootHolds.isEmpty && _deletedSessionIds.isEmpty) return;
     final affectedRoots = <String>{
       for (final entry in _byRoot.entries)
         if (entry.value.any((child) => !child.status.isTerminal)) entry.key,
@@ -415,6 +437,7 @@ final class AcpChildSessionTracker() {
     _byChild.clear();
     _rootHolds.clear();
     _deletedSessionIds.clear();
+    _usedHoldIds.clear();
     for (final rootSessionId in affectedRoots) {
       _signalRootHoldChange(rootSessionId: rootSessionId);
       _notify(rootSessionId: rootSessionId);
