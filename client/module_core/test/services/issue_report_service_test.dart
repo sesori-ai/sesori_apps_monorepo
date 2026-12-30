@@ -12,6 +12,16 @@ class _MockIssueReportRepository() extends Mock implements IssueReportRepository
 
 class _MockAuthSession() extends Mock implements AuthSession;
 
+class _RecordingSink() implements LogSink {
+  final List<LogRecord> records = [];
+
+  @override
+  void write({required LogRecord record}) => records.add(record);
+
+  @override
+  Future<void> flush() async {}
+}
+
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
 const _appVersions = IssueReportVersionsAttachment(
@@ -181,11 +191,14 @@ void main() {
   });
 
   test("asks for an address only when the auth server says the account has none", () async {
+    final sink = _RecordingSink();
+    setLogSink(sink: sink);
+    addTearDown(() => setLogSink(sink: const StdoutLogSink()));
     for (final (lookup, asks) in [
       (() async => testAuthUser(), true),
       (() async => testAuthUser().copyWith(email: "a@b.example"), false),
       (() async => null, false),
-      (() => Future<AuthUser?>.error(const FormatException("malformed body")), false),
+      (() => Future<AuthUser?>.error(const FormatException("malformed body", "maya@example.com")), false),
     ]) {
       final session = _MockAuthSession();
       when(session.getCurrentUser).thenAnswer((_) => lookup());
@@ -199,6 +212,10 @@ void main() {
       );
       expect(await service.accountHasNoEmail(), asks);
     }
+    final record = sink.records.single;
+    expect(record.diagnosticError, "FormatException");
+    expect(record.stackTrace, isNotNull);
+    expect(record.formatted, isNot(contains("maya")));
   });
 
   test("accepts exactly the addresses the auth server does", () {

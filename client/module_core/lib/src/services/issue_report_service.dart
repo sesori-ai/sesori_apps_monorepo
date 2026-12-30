@@ -55,9 +55,9 @@ class IssueReportService({
         AuthUser(:final email) => email == null,
         null => false,
       };
-    } on Object catch (error) {
-      // Only the type: a parse error can quote the account's details.
-      logw("Could not check whether the account has an email address: ${error.runtimeType.toString()}");
+    } on Object catch (error, stackTrace) {
+      // Only the error's type: a parse error can quote the account's details.
+      logw("Could not check whether the account has an email address", error.runtimeType, stackTrace);
       return false;
     }
   }
