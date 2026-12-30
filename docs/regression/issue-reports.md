@@ -48,10 +48,15 @@ covers the user's journey and the send.
   draft's **Error excerpt** is unticked by default and shows its full text.
 - "You may email me about this report" is unticked by default. "Your report goes to the Sesori team with your
   account." is always shown.
+  - Ticked on an account the auth server says has no email address, it opens **Your email address** with "Your account
+    has no email address, so we can only answer if you add one here." Empty is fine. An address the server would
+    refuse is pointed out under the field ("Please enter a valid email") and nothing is sent. If the server can't be
+    asked, no field shows and the report sends as before.
+  - The address is never redacted. It stays with the stored report: never in the GitHub issue or a log.
 - **Send** opens "Send this report?" with exactly what will be posted: the text redacted again on the phone (the
   connected computer's project paths and names, the sign-in user name, and the shared patterns: emails, tokens,
-  keys, home folders), the platform, the ticked attachments only, and the email choice. Only that sheet's **Send**
-  posts; **Keep editing** returns to the draft unchanged.
+  keys, home folders), the platform, the ticked attachments only, and the email choice ("You may email me", "You may email
+  me at <address>", "No email address given" or "Don't email me"). Only that sheet's **Send** posts; **Keep editing** returns to the draft unchanged.
 - Sent: "Report sent" and "Thank you. The Sesori team reads every report." with **Done**, which leaves the editor.
 - Failures keep the draft and say why: a 429 "You've sent several reports in the last hour. Try again later.", a
   400 "The report wasn't accepted. Shorten its fields and try again.", anything else "The report wasn't sent. Check
@@ -70,7 +75,7 @@ covers the user's journey and the send.
   again is answered as a duplicate, even with an edited title.
 - The auth server rate limits `POST /issue-reports` to 10 per hour per account, never logs the report's text,
   and mirrors each report to one private issue carrying the report id, title, description, included attachments,
-  source and platform, never the user id or email. If GitHub fails, the report stays stored and a sweep at start
+  source and platform, never the user id, the account's email or a typed address. If GitHub fails, the report stays stored and a sweep at start
   and every 10 minutes mirrors it.
 
 ## Regression Levels

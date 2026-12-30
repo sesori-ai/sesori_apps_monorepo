@@ -11662,6 +11662,18 @@ abstract class AppLocalizations {
   /// **'You may email me about this report'**
   String get issueReportContact;
 
+  /// Label of the optional address field under the ticked email permission, shown only when the account has no address
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get issueReportContactEmailLabel;
+
+  /// Line under the address field saying why it is there
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no email address, so we can only answer if you add one here.'**
+  String get issueReportContactEmailHelp;
+
   /// Note above the issue report's Send button
   ///
   /// In en, this message translates to:
@@ -11703,6 +11715,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You may email me'**
   String get issueReportConfirmContactAllowed;
+
+  /// Contact permission value on the issue report confirmation when ticked, naming the address the user typed
+  ///
+  /// In en, this message translates to:
+  /// **'You may email me at {email}'**
+  String issueReportConfirmContactAllowedAt(String email);
+
+  /// Contact permission value on the issue report confirmation when ticked, but the account has no address and the user left the field empty
+  ///
+  /// In en, this message translates to:
+  /// **'No email address given'**
+  String get issueReportConfirmContactNoEmail;
 
   /// Contact permission value on the issue report confirmation when unticked
   ///

@@ -17,7 +17,9 @@ T _$identity<T>(T value) => value;
 mixin _$IssueReportSubmitRequest {
 
 /// Stable for one report across resends, so the server can deduplicate.
- String get submissionId; String get title; String get description; IssueReportSource get source; DevicePlatform get platform; bool get contactAllowed; IssueReportVersionsAttachment? get versions; String? get excerpt;
+ String get submissionId; String get title; String get description; IssueReportSource get source; DevicePlatform get platform; bool get contactAllowed;/// What the user typed because their account has no address. It stays with
+/// the report on the auth server, and out of its GitHub copy and all logs.
+ String? get contactEmail; IssueReportVersionsAttachment? get versions; String? get excerpt;
 /// Create a copy of IssueReportSubmitRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,20 +33,20 @@ $IssueReportSubmitRequestCopyWith<IssueReportSubmitRequest> get copyWith => _$Is
 @override
 bool operator ==(Object other) {
   final _this = this as IssueReportSubmitRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is IssueReportSubmitRequest&&(identical(other.submissionId, _this.submissionId) || other.submissionId == _this.submissionId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.platform, _this.platform) || other.platform == _this.platform)&&(identical(other.contactAllowed, _this.contactAllowed) || other.contactAllowed == _this.contactAllowed)&&(identical(other.versions, _this.versions) || other.versions == _this.versions)&&(identical(other.excerpt, _this.excerpt) || other.excerpt == _this.excerpt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is IssueReportSubmitRequest&&(identical(other.submissionId, _this.submissionId) || other.submissionId == _this.submissionId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.platform, _this.platform) || other.platform == _this.platform)&&(identical(other.contactAllowed, _this.contactAllowed) || other.contactAllowed == _this.contactAllowed)&&(identical(other.contactEmail, _this.contactEmail) || other.contactEmail == _this.contactEmail)&&(identical(other.versions, _this.versions) || other.versions == _this.versions)&&(identical(other.excerpt, _this.excerpt) || other.excerpt == _this.excerpt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as IssueReportSubmitRequest;
-  return Object.hash(runtimeType,_this.submissionId,_this.title,_this.description,_this.source,_this.platform,_this.contactAllowed,_this.versions,_this.excerpt);
+  return Object.hash(runtimeType,_this.submissionId,_this.title,_this.description,_this.source,_this.platform,_this.contactAllowed,_this.contactEmail,_this.versions,_this.excerpt);
 }
 
 @override
 String toString() {
   final _this = this as IssueReportSubmitRequest;
-  return 'IssueReportSubmitRequest(submissionId: ${_this.submissionId}, title: ${_this.title}, description: ${_this.description}, source: ${_this.source}, platform: ${_this.platform}, contactAllowed: ${_this.contactAllowed}, versions: ${_this.versions}, excerpt: ${_this.excerpt})';
+  return 'IssueReportSubmitRequest(submissionId: ${_this.submissionId}, title: ${_this.title}, description: ${_this.description}, source: ${_this.source}, platform: ${_this.platform}, contactAllowed: ${_this.contactAllowed}, contactEmail: ${_this.contactEmail}, versions: ${_this.versions}, excerpt: ${_this.excerpt})';
 }
 
 
@@ -55,7 +57,7 @@ abstract mixin class $IssueReportSubmitRequestCopyWith<$Res>  {
   factory $IssueReportSubmitRequestCopyWith(IssueReportSubmitRequest value, $Res Function(IssueReportSubmitRequest) _then) = _$IssueReportSubmitRequestCopyWithImpl;
 @useResult
 $Res call({
- String submissionId, String title, String description, IssueReportSource source, DevicePlatform platform, bool contactAllowed, IssueReportVersionsAttachment? versions, String? excerpt
+ String submissionId, String title, String description, IssueReportSource source, DevicePlatform platform, bool contactAllowed, String? contactEmail, IssueReportVersionsAttachment? versions, String? excerpt
 });
 
 
@@ -72,7 +74,7 @@ class _$IssueReportSubmitRequestCopyWithImpl<$Res>
 
 /// Create a copy of IssueReportSubmitRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? submissionId = null,Object? title = null,Object? description = null,Object? source = null,Object? platform = null,Object? contactAllowed = null,Object? versions = freezed,Object? excerpt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? submissionId = null,Object? title = null,Object? description = null,Object? source = null,Object? platform = null,Object? contactAllowed = null,Object? contactEmail = freezed,Object? versions = freezed,Object? excerpt = freezed,}) {
   return _then(IssueReportSubmitRequest(
 submissionId: null == submissionId ? _self.submissionId : submissionId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -80,7 +82,8 @@ as String,description: null == description ? _self.description : description // 
 as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as IssueReportSource,platform: null == platform ? _self.platform : platform // ignore: cast_nullable_to_non_nullable
 as DevicePlatform,contactAllowed: null == contactAllowed ? _self.contactAllowed : contactAllowed // ignore: cast_nullable_to_non_nullable
-as bool,versions: freezed == versions ? _self.versions : versions // ignore: cast_nullable_to_non_nullable
+as bool,contactEmail: freezed == contactEmail ? _self.contactEmail : contactEmail // ignore: cast_nullable_to_non_nullable
+as String?,versions: freezed == versions ? _self.versions : versions // ignore: cast_nullable_to_non_nullable
 as IssueReportVersionsAttachment?,excerpt: freezed == excerpt ? _self.excerpt : excerpt // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -106,7 +109,7 @@ $IssueReportVersionsAttachmentCopyWith<$Res>? get versions {
 @JsonSerializable()
 
 class _IssueReportSubmitRequest implements IssueReportSubmitRequest {
-  const _IssueReportSubmitRequest({required this.submissionId, required this.title, required this.description, required this.source, required this.platform, required this.contactAllowed, required this.versions, required this.excerpt});
+  const _IssueReportSubmitRequest({required this.submissionId, required this.title, required this.description, required this.source, required this.platform, required this.contactAllowed, required this.contactEmail, required this.versions, required this.excerpt});
   factory _IssueReportSubmitRequest.fromJson(Map<String, dynamic> json) => _$IssueReportSubmitRequestFromJson(json);
 
 /// Stable for one report across resends, so the server can deduplicate.
@@ -116,6 +119,9 @@ class _IssueReportSubmitRequest implements IssueReportSubmitRequest {
 @override final  IssueReportSource source;
 @override final  DevicePlatform platform;
 @override final  bool contactAllowed;
+/// What the user typed because their account has no address. It stays with
+/// the report on the auth server, and out of its GitHub copy and all logs.
+@override final  String? contactEmail;
 @override final  IssueReportVersionsAttachment? versions;
 @override final  String? excerpt;
 
@@ -132,18 +138,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IssueReportSubmitRequest&&(identical(other.submissionId, submissionId) || other.submissionId == submissionId)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.source, source) || other.source == source)&&(identical(other.platform, platform) || other.platform == platform)&&(identical(other.contactAllowed, contactAllowed) || other.contactAllowed == contactAllowed)&&(identical(other.versions, versions) || other.versions == versions)&&(identical(other.excerpt, excerpt) || other.excerpt == excerpt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IssueReportSubmitRequest&&(identical(other.submissionId, submissionId) || other.submissionId == submissionId)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.source, source) || other.source == source)&&(identical(other.platform, platform) || other.platform == platform)&&(identical(other.contactAllowed, contactAllowed) || other.contactAllowed == contactAllowed)&&(identical(other.contactEmail, contactEmail) || other.contactEmail == contactEmail)&&(identical(other.versions, versions) || other.versions == versions)&&(identical(other.excerpt, excerpt) || other.excerpt == excerpt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,submissionId,title,description,source,platform,contactAllowed,versions,excerpt);
+    return Object.hash(runtimeType,submissionId,title,description,source,platform,contactAllowed,contactEmail,versions,excerpt);
 }
 
 @override
 String toString() {
-    return 'IssueReportSubmitRequest(submissionId: $submissionId, title: $title, description: $description, source: $source, platform: $platform, contactAllowed: $contactAllowed, versions: $versions, excerpt: $excerpt)';
+    return 'IssueReportSubmitRequest(submissionId: $submissionId, title: $title, description: $description, source: $source, platform: $platform, contactAllowed: $contactAllowed, contactEmail: $contactEmail, versions: $versions, excerpt: $excerpt)';
 }
 
 
@@ -154,7 +160,7 @@ abstract mixin class _$IssueReportSubmitRequestCopyWith<$Res> implements $IssueR
   factory _$IssueReportSubmitRequestCopyWith(_IssueReportSubmitRequest value, $Res Function(_IssueReportSubmitRequest) _then) = __$IssueReportSubmitRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String submissionId, String title, String description, IssueReportSource source, DevicePlatform platform, bool contactAllowed, IssueReportVersionsAttachment? versions, String? excerpt
+ String submissionId, String title, String description, IssueReportSource source, DevicePlatform platform, bool contactAllowed, String? contactEmail, IssueReportVersionsAttachment? versions, String? excerpt
 });
 
 
@@ -171,7 +177,7 @@ class __$IssueReportSubmitRequestCopyWithImpl<$Res>
 
 /// Create a copy of IssueReportSubmitRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? submissionId = null,Object? title = null,Object? description = null,Object? source = null,Object? platform = null,Object? contactAllowed = null,Object? versions = freezed,Object? excerpt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? submissionId = null,Object? title = null,Object? description = null,Object? source = null,Object? platform = null,Object? contactAllowed = null,Object? contactEmail = freezed,Object? versions = freezed,Object? excerpt = freezed,}) {
   return _then(_IssueReportSubmitRequest(
 submissionId: null == submissionId ? _self.submissionId : submissionId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -179,7 +185,8 @@ as String,description: null == description ? _self.description : description // 
 as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as IssueReportSource,platform: null == platform ? _self.platform : platform // ignore: cast_nullable_to_non_nullable
 as DevicePlatform,contactAllowed: null == contactAllowed ? _self.contactAllowed : contactAllowed // ignore: cast_nullable_to_non_nullable
-as bool,versions: freezed == versions ? _self.versions : versions // ignore: cast_nullable_to_non_nullable
+as bool,contactEmail: freezed == contactEmail ? _self.contactEmail : contactEmail // ignore: cast_nullable_to_non_nullable
+as String?,versions: freezed == versions ? _self.versions : versions // ignore: cast_nullable_to_non_nullable
 as IssueReportVersionsAttachment?,excerpt: freezed == excerpt ? _self.excerpt : excerpt // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

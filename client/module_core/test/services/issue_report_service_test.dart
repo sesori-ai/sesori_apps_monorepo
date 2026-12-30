@@ -10,6 +10,8 @@ import "../helpers/test_helpers.dart";
 
 class _MockIssueReportRepository() extends Mock implements IssueReportRepository;
 
+class _MockAuthSession() extends Mock implements AuthSession;
+
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
 const _appVersions = IssueReportVersionsAttachment(
@@ -58,6 +60,7 @@ void main() {
         source: IssueReportSource.settings,
         platform: DevicePlatform.ios,
         contactAllowed: false,
+        contactEmail: null,
         versions: null,
         excerpt: null,
       ),
@@ -89,6 +92,8 @@ void main() {
     String description = "Description",
     String? excerpt,
     bool includeVersions = true,
+    bool contactAllowed = true,
+    String? contactEmail,
   }) => service.prepare(
     origin: origin,
     submissionId: "isr_1",
@@ -96,7 +101,8 @@ void main() {
     description: description,
     excerpt: excerpt,
     includeVersions: includeVersions,
-    contactAllowed: true,
+    contactAllowed: contactAllowed,
+    contactEmail: contactEmail,
   );
 
   group("prepare", () {
@@ -140,6 +146,15 @@ void main() {
       expect(request.title, startsWith("<email> <email>"));
     });
 
+    test("keeps a typed address as it is, while the text's addresses are replaced", () async {
+      final request = await prepare(description: "From testuser@b.example", contactEmail: " testuser@b.example ");
+
+      expect(request.description, "From <email>");
+      expect(request.contactEmail, "testuser@b.example");
+      expect((await prepare(contactEmail: "  ")).contactEmail, isNull);
+      expect((await prepare(contactAllowed: false, contactEmail: "a@b.example")).contactEmail, isNull);
+    });
+
     test("leaves out unticked versions and a blank excerpt", () async {
       final request = await prepare(origin: _agentDraft, excerpt: "  ", includeVersions: false);
 
@@ -165,7 +180,50 @@ void main() {
     });
   });
 
+  test("asks for an address only when the auth server says the account has none", () async {
+    for (final (user, asks) in [
+      (testAuthUser(), true),
+      (testAuthUser().copyWith(email: "a@b.example"), false),
+      (null, false),
+    ]) {
+      final session = _MockAuthSession();
+      when(session.getCurrentUser).thenAnswer((_) async => user);
+      final service = IssueReportService(
+        repository: repository,
+        projectRepository: projectRepository,
+        connectionService: connectionService,
+        authSession: session,
+        inboxRepository: inboxRepository,
+        productAnalyticsService: analytics,
+      );
+      expect(await service.accountHasNoEmail(), asks);
+    }
+  });
+
+  test("accepts exactly the addresses the auth server does", () {
+    for (final email in ["maya@example.com", "o'neil+x@a-b.co.uk", "a_b.c@x.io", "${"a" * 242}@example.com"]) {
+      expect(isIssueReportContactEmail(email: email), isTrue, reason: email);
+    }
+    for (final email in ["maya", "maya@example", "a b@x.io", ".a@x.io", "a..b@x.io", "a.@x.io", "ä@x.io", "a@x.c"]) {
+      expect(isIssueReportContactEmail(email: email), isFalse, reason: email);
+    }
+    expect(isIssueReportContactEmail(email: "${"a" * 243}@example.com"), isFalse);
+  });
+
   group("send", () {
+    test("logs a failure without the typed address", () async {
+      when(() => repository.submit(request: any(named: "request"))).thenThrow(
+        ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null),
+      );
+      final request = await prepare(contactEmail: "maya@example.com");
+      final printed = <String>[];
+      await runZoned(
+        () => service.send(origin: const IssueReportFromSettings(), request: request),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => printed.add(line)),
+      );
+      expect(printed.join(), allOf(contains("Failed to send an issue report"), isNot(contains("maya"))));
+    });
+
     const request = IssueReportSubmitRequest(
       submissionId: "isr_1",
       title: "Title",
@@ -173,6 +231,7 @@ void main() {
       source: IssueReportSource.settings,
       platform: DevicePlatform.ios,
       contactAllowed: false,
+      contactEmail: null,
       versions: null,
       excerpt: null,
     );

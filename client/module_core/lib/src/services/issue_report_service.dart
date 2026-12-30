@@ -47,9 +47,17 @@ class IssueReportService({
     };
   }
 
+  /// Whether the auth server says the account has no email address. False when
+  /// it can't be asked, as the report can still be sent without one.
+  Future<bool> accountHasNoEmail() async => switch (await _authSession.getCurrentUser()) {
+    AuthUser(:final email) => email == null,
+    null => false,
+  };
+
   /// The exact payload [send] would post: the text redacted once more (the
   /// user may have pasted something since the bridge redacted the draft), an
-  /// attachment present only when ticked.
+  /// attachment present only when ticked. The contact address is the one thing
+  /// left as typed: it is there to be read.
   Future<IssueReportSubmitRequest> prepare({
     required IssueReportOrigin origin,
     required String submissionId,
@@ -58,6 +66,7 @@ class IssueReportService({
     required String? excerpt,
     required bool includeVersions,
     required bool contactAllowed,
+    required String? contactEmail,
   }) async {
     final redactor = IssueReportRedactor(context: await _redactionContext());
     // Placeholders can be longer than what they replace, so clamp to the
@@ -68,6 +77,7 @@ class IssueReportService({
             text: redactor.redact(text: excerpt),
             maxLength: issueReportExcerptMaxLength,
           );
+    final email = contactEmail?.trim() ?? "";
     return IssueReportSubmitRequest(
       submissionId: submissionId,
       title: _clamp(
@@ -84,6 +94,7 @@ class IssueReportService({
       },
       platform: _repository.devicePlatform,
       contactAllowed: contactAllowed,
+      contactEmail: contactAllowed && email.isNotEmpty ? email : null,
       versions: includeVersions ? await readVersions(origin: origin) : null,
       // The server refuses a blank excerpt; an empty one is no attachment.
       excerpt: redactedExcerpt == null || redactedExcerpt.trim().isEmpty ? null : redactedExcerpt,

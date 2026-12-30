@@ -22,6 +22,7 @@ IssueReportSubmitRequest _request({required String submissionId}) => IssueReport
   source: IssueReportSource.settings,
   platform: DevicePlatform.ios,
   contactAllowed: false,
+  contactEmail: null,
   versions: _versions,
   excerpt: null,
 );
@@ -37,6 +38,7 @@ void main() {
   setUp(() {
     service = _MockIssueReportService();
     when(() => service.readVersions(origin: any(named: "origin"))).thenAnswer((_) async => _versions);
+    when(service.accountHasNoEmail).thenAnswer((_) async => false);
     when(
       () => service.prepare(
         origin: any(named: "origin"),
@@ -46,6 +48,7 @@ void main() {
         excerpt: any(named: "excerpt"),
         includeVersions: any(named: "includeVersions"),
         contactAllowed: any(named: "contactAllowed"),
+        contactEmail: any(named: "contactEmail"),
       ),
     ).thenAnswer((invocation) async => _request(submissionId: invocation.namedArguments[#submissionId] as String));
   });
@@ -114,6 +117,7 @@ void main() {
         excerpt: null,
         includeVersions: false,
         contactAllowed: true,
+        contactEmail: null,
       ),
     ).called(1);
     final confirming = cubit.state.send;
@@ -124,6 +128,39 @@ void main() {
     final request = (confirming as IssueReportConfirming).request;
     verify(() => service.send(origin: const IssueReportFromSettings(), request: request)).called(1);
     expect(cubit.state.send, isA<IssueReportSentStatus>());
+  });
+
+  test("a typed address goes along only while the account has none and contact is allowed", () async {
+    when(service.accountHasNoEmail).thenAnswer((_) async => true);
+    final cubit = settingsCubit();
+    addTearDown(cubit.close);
+    await pumpEventQueue();
+    cubit
+      ..setContactAllowed(allowed: true)
+      ..updateContactEmail(email: "maya@example.com");
+    expect(cubit.state.asksForContactEmail, isTrue);
+    await cubit.review();
+    cubit
+      ..cancelReview()
+      ..setContactAllowed(allowed: false);
+    await cubit.review();
+
+    verify(service.accountHasNoEmail).called(1);
+    expect(
+      verify(
+        () => service.prepare(
+          origin: any(named: "origin"),
+          submissionId: any(named: "submissionId"),
+          title: any(named: "title"),
+          description: any(named: "description"),
+          excerpt: any(named: "excerpt"),
+          includeVersions: any(named: "includeVersions"),
+          contactAllowed: any(named: "contactAllowed"),
+          contactEmail: captureAny(named: "contactEmail"),
+        ),
+      ).captured,
+      ["maya@example.com", null],
+    );
   });
 
   test("a failed send keeps the draft and the submission id for the retry", () async {
@@ -181,6 +218,7 @@ void main() {
         excerpt: any(named: "excerpt"),
         includeVersions: any(named: "includeVersions"),
         contactAllowed: any(named: "contactAllowed"),
+        contactEmail: any(named: "contactEmail"),
       ),
     ).thenThrow(StateError("no version"));
 

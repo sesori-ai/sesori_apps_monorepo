@@ -17,6 +17,7 @@ class IssueReportCubit({
 }) extends Cubit<IssueReportState> {
   this : super(_initialState(origin: _origin)) {
     unawaited(_loadVersions());
+    unawaited(_checkAccountEmail());
   }
 
   void updateTitle({required String title}) => _edit(state.copyWith(title: title));
@@ -38,6 +39,8 @@ class IssueReportCubit({
 
   void setContactAllowed({required bool allowed}) => _edit(state.copyWith(contactAllowed: allowed));
 
+  void updateContactEmail({required String email}) => _edit(state.copyWith(contactEmail: email));
+
   /// Redacts the report into the payload the confirmation shows.
   Future<void> review() async {
     final current = state;
@@ -52,6 +55,7 @@ class IssueReportCubit({
         excerpt: current.includeExcerpt ? current.excerpt : null,
         includeVersions: current.includeVersions,
         contactAllowed: current.contactAllowed,
+        contactEmail: current.asksForContactEmail ? current.contactEmail : null,
       );
       if (isClosed) return;
       emit(state.copyWith(send: IssueReportConfirming(request: request)));
@@ -90,6 +94,12 @@ class IssueReportCubit({
     emit(next);
   }
 
+  Future<void> _checkAccountEmail() async {
+    final hasNoEmail = await _service.accountHasNoEmail();
+    if (isClosed) return;
+    emit(state.copyWith(accountHasNoEmail: hasNoEmail));
+  }
+
   Future<void> _loadVersions() async {
     try {
       final versions = await _service.readVersions(origin: _origin);
@@ -111,6 +121,8 @@ IssueReportState _initialState({required IssueReportOrigin origin}) => switch (o
     includeVersions: true,
     includeExcerpt: false,
     contactAllowed: false,
+    accountHasNoEmail: false,
+    contactEmail: "",
     versions: null,
     send: const IssueReportEditing(),
   ),
@@ -122,6 +134,8 @@ IssueReportState _initialState({required IssueReportOrigin origin}) => switch (o
     includeVersions: true,
     includeExcerpt: false,
     contactAllowed: false,
+    accountHasNoEmail: false,
+    contactEmail: "",
     versions: null,
     send: const IssueReportEditing(),
   ),

@@ -51,6 +51,7 @@ void main() {
     source: IssueReportSource.settings,
     platform: DevicePlatform.ios,
     contactAllowed: false,
+    contactEmail: null,
     versions: null,
     excerpt: null,
   );
@@ -79,6 +80,7 @@ void main() {
         source: IssueReportSource.agent,
         platform: DevicePlatform.linux,
         contactAllowed: true,
+        contactEmail: "maya@example.com",
         versions: const IssueReportVersionsAttachment(
           appVersion: "2.0.0",
           os: "Ubuntu 24.04 LTS",
@@ -98,6 +100,7 @@ void main() {
       "source": "agent",
       "platform": "linux",
       "contactAllowed": true,
+      "contactEmail": "maya@example.com",
       "versions": {"appVersion": "2.0.0", "os": "Ubuntu 24.04 LTS", "bridgeVersion": "2.0.1", "harness": "claude"},
       "excerpt": "  Error: fixture\n",
     });
