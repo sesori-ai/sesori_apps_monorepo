@@ -100,7 +100,11 @@ void main() {
     expect(
       notifications,
       everyElement(
-        isA<CodexAccountServerNotification>().having((notification) => notification.accountId, "accountId", "account-a"),
+        isA<CodexAccountServerNotification>().having(
+          (notification) => notification.accountId,
+          "accountId",
+          "account-a",
+        ),
       ),
     );
     expect(service.accountOf(threadId: "t-child"), "account-a");
