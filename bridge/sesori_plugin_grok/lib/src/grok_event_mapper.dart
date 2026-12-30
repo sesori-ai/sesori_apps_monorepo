@@ -152,7 +152,11 @@ class GrokEventMapper({
     };
   }
 
-  /// A manual `/compact` starts when Grok runs it from its queue.
+  /// The hold of the one turn a session's queue can name as Grok's own.
+  static const String _queuedTurnHoldId = "queued-autonomous-turn";
+
+  /// A manual `/compact` and a turn Grok 2 starts on its own begin when the
+  /// queue names them, and that turn ends when the queue no longer does.
   List<BridgeSseEvent> _mapQueueChanged({required AcpNotification notification}) {
     final GrokQueueChangedDto queue;
     try {
@@ -160,6 +164,14 @@ class GrokEventMapper({
     } on Object catch (error, stackTrace) {
       Log.w("[grok] ignored malformed queue notification", error, stackTrace);
       return const [];
+    }
+    if (queue.runningPromptId?.startsWith(GrokSessionProtocol.queuedAutonomousTurnPrefix) ?? false) {
+      childSessions.holdRoot(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId);
+      return const [];
+    }
+    if (childSessions.releaseRootHold(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId)) {
+      // No prompt settles this turn, so its streamed text is finalized here.
+      return finalizeTurn(sessionId: queue.sessionId);
     }
     if (!GrokSessionProtocol.isCompactCommand(text: queue.runningText)) return const [];
     return _compactionRow(

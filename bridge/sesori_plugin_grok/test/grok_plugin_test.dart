@@ -632,6 +632,46 @@ void main() {
       });
     });
 
+    // Grok 2.0.25 ends a background sub-agent with `will_wake: false` and still
+    // starts a turn of its own, which only the queue announces.
+    test("a turn Grok starts on its own keeps the root busy until the queue drops it", () async {
+      await connect();
+      final prompt = await startPrompt(sessionId: "root");
+      void queue({required String? runningPromptId}) => fake.emit({
+        "jsonrpc": "2.0",
+        "method": GrokSessionProtocol.queueChangedMethod,
+        "params": {
+          "sessionId": "root",
+          "entries": const <Object>[],
+          if (runningPromptId != null) ...{"runningPromptId": runningPromptId, "runningKind": "prompt"},
+        },
+      });
+      queue(runningPromptId: "01b00000-0000-7000-8000-000000000001");
+      await spawnChild(parentSessionId: "root", childSessionId: "child");
+      queue(runningPromptId: null);
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": prompt["id"],
+        "result": {"stopReason": "end_turn"},
+      });
+      await finishChild(parentSessionId: "root", childSessionId: "child");
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await plugin.getSessionStatuses())["root"], const PluginSessionStatus.idle());
+
+      final events = <BridgeSseEvent>[];
+      final subscription = plugin.events.listen(events.add);
+      addTearDown(subscription.cancel);
+      queue(runningPromptId: "remote-turn-01b00000-0000-7000-8000-000000000002");
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await plugin.getSessionStatuses())["root"], const PluginSessionStatus.busy());
+      expect(events.whereType<BridgeSseSessionStatus>().single.status, const PluginSessionStatus.busy());
+
+      queue(runningPromptId: null);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await plugin.getSessionStatuses())["root"], const PluginSessionStatus.idle());
+      expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
     test("two sessions dispatch independently through the shared ACP lanes", () async {
       await connect();
       final creatingFirst = plugin.createSession(

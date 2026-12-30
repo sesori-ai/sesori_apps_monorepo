@@ -6,11 +6,10 @@ part of 'acp_protocol.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Map<String, dynamic> _$AcpSetModeParamsToJson(_AcpSetModeParams instance) =>
-    <String, dynamic>{
-      'sessionId': instance.sessionId,
-      'modeId': instance.modeId,
-    };
+Map<String, dynamic> _$AcpSetModeParamsToJson(_AcpSetModeParams instance) => <String, dynamic>{
+  'sessionId': instance.sessionId,
+  'modeId': instance.modeId,
+};
 
 _AcpSessionInfo _$AcpSessionInfoFromJson(Map json) => _AcpSessionInfo(
   sessionId: json['sessionId'] as String,
@@ -30,13 +29,10 @@ Map<String, dynamic> _$AcpSessionInfoToJson(
   'updatedAt': ?const AcpTimestampMsConverter().toJson(instance.updatedAtMs),
 };
 
-_AcpSessionListResult _$AcpSessionListResultFromJson(Map json) =>
-    _AcpSessionListResult(
-      sessions: json['sessions'] == null
-          ? const <AcpSessionInfo>[]
-          : _sessionInfosFromJson(json['sessions']),
-      nextCursor: json['nextCursor'] as String?,
-    );
+_AcpSessionListResult _$AcpSessionListResultFromJson(Map json) => _AcpSessionListResult(
+  sessions: json['sessions'] == null ? const <AcpSessionInfo>[] : _sessionInfosFromJson(json['sessions']),
+  nextCursor: json['nextCursor'] as String?,
+);
 
 Map<String, dynamic> _$AcpSessionListResultToJson(
   _AcpSessionListResult instance,

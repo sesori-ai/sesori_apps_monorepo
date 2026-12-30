@@ -153,6 +153,20 @@ void main() {
       expect(tracker.releaseRootHold(rootSessionId: "root", holdId: "opaque-hold"), isFalse);
     });
 
+    test("a root without children is held once and released once", () async {
+      final changedRoots = <String>[];
+      final subscription = tracker.changes.listen((change) => changedRoots.add(change.rootSessionId));
+      addTearDown(subscription.cancel);
+      tracker
+        ..holdRoot(rootSessionId: "root", holdId: "turn")
+        ..holdRoot(rootSessionId: "root", holdId: "turn");
+      expect(tracker.hasActiveWorkForRoot(sessionId: "root"), isTrue);
+      expect(tracker.releaseRootHold(rootSessionId: "root", holdId: "turn"), isTrue);
+      expect(tracker.hasActiveWorkForRoot(sessionId: "root"), isFalse);
+      await pumpEventQueue();
+      expect(changedRoots, ["root", "root"]);
+    });
+
     test("forgetting a child clears its associated opaque root hold", () async {
       tracker.spawn(
         sessionId: "root",
