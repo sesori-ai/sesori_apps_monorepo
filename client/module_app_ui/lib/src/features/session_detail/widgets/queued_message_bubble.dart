@@ -28,17 +28,24 @@ sealed class const QueuedMessageBubblePresentation() {
 
   /// [sentAt] is when the message was sent, as the Queued line follows the same
   /// clock as a send's status. Null for a message this surface has no send time
-  /// for, which shows its line at once.
-  const factory pending({required VoidCallback onCancel, required DateTime? sentAt}) = PendingMessageBubblePresentation;
+  /// for, which shows its line at once. [onEdit] is null for a prompt that is
+  /// not the user's own words.
+  const factory pending({
+    required VoidCallback onCancel,
+    required VoidCallback? onEdit,
+    required DateTime? sentAt,
+  }) = PendingMessageBubblePresentation;
   const factory pendingReadOnly({required DateTime? sentAt}) = ReadOnlyPendingMessageBubblePresentation;
 
   /// A send that failed, or one nobody knows the outcome of when
   /// [mayHaveBeenSent]. [reason] is the harness's explanation, written for
-  /// the user, when it gave one. The callbacks are null on a read-only surface.
+  /// the user, when it gave one. The callbacks are null on a read-only surface,
+  /// and [onRemove] and [onEdit] while the computer may still hold the message.
   const factory failed({
     required bool mayHaveBeenSent,
     required String? reason,
     required VoidCallback? onRetry,
+    required VoidCallback? onEdit,
     required VoidCallback? onRemove,
   }) = FailedMessageBubblePresentation;
 
@@ -59,6 +66,7 @@ final class const SendingMessageBubblePresentation({
 
 final class const PendingMessageBubblePresentation({
   required final VoidCallback onCancel,
+  required final VoidCallback? onEdit,
   required final DateTime? sentAt,
 }) extends QueuedMessageBubblePresentation;
 
@@ -69,6 +77,7 @@ final class const FailedMessageBubblePresentation({
   required final bool mayHaveBeenSent,
   required final String? reason,
   required final VoidCallback? onRetry,
+  required final VoidCallback? onEdit,
   required final VoidCallback? onRemove,
 }) extends QueuedMessageBubblePresentation;
 
@@ -217,7 +226,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
           child: _sendingLine(prego: prego, loc: loc, harnessName: harnessName),
         ),
       ),
-      PendingMessageBubblePresentation(:final onCancel) => Wrap(
+      PendingMessageBubblePresentation(:final onCancel, :final onEdit) => Wrap(
         alignment: wrapEdge,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: PregoSpacing.xs,
@@ -233,20 +242,20 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
             label: isCommand ? loc.sessionDetailQueuedCommand : loc.sessionDetailQueuedMessage,
             color: prego.colors.textTertiary,
           ),
-          TextButton.icon(
-            onPressed: onCancel,
-            icon: const Icon(TablerRegular.x, size: PregoIconSize.sm),
-            label: Text(loc.sessionDetailCancelQueued),
-            style: TextButton.styleFrom(
-              foregroundColor: prego.colors.textTertiary,
-              minimumSize: const Size(44, 44),
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: PregoSpacing.md,
-              ),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: prego.textTheme.textXs.medium,
-              shape: const StadiumBorder(),
+          if (onEdit != null)
+            _action(
+              prego: prego,
+              icon: TablerRegular.pencil,
+              label: loc.sessionDetailEditQueued,
+              color: prego.colors.textTertiary,
+              onPressed: onEdit,
             ),
+          _action(
+            prego: prego,
+            icon: TablerRegular.x,
+            label: loc.sessionDetailCancelQueued,
+            color: prego.colors.textTertiary,
+            onPressed: onCancel,
           ),
         ],
       ),
@@ -260,39 +269,66 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
         label: isCommand ? loc.sessionDetailQueuedCommand : loc.sessionDetailQueuedMessage,
         color: prego.colors.textTertiary,
       ),
-      FailedMessageBubblePresentation(:final mayHaveBeenSent, :final reason, :final onRetry, :final onRemove) => Column(
-        crossAxisAlignment: edge,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Wrap(
-            alignment: wrapEdge,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: PregoSpacing.xs,
-            runSpacing: PregoSpacing.xs,
-            children: [
-              // Inside the Wrap the label is bounded, so it may wrap itself.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(TablerRegular.alert_circle, size: PregoIconSize.sm, color: prego.colors.fgErrorPrimary),
-                  const SizedBox(width: PregoSpacing.xs),
-                  Flexible(
-                    child: Text(
-                      mayHaveBeenSent ? loc.sessionDetailMayNotHaveBeenSent : loc.sessionDetailSendFailed,
-                      style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textErrorPrimary),
+      FailedMessageBubblePresentation(
+        :final mayHaveBeenSent,
+        :final reason,
+        :final onRetry,
+        :final onEdit,
+        :final onRemove,
+      ) =>
+        Column(
+          crossAxisAlignment: edge,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              alignment: wrapEdge,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: PregoSpacing.xs,
+              runSpacing: PregoSpacing.xs,
+              children: [
+                // Inside the Wrap the label is bounded, so it may wrap itself.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(TablerRegular.alert_circle, size: PregoIconSize.sm, color: prego.colors.fgErrorPrimary),
+                    const SizedBox(width: PregoSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        mayHaveBeenSent ? loc.sessionDetailMayNotHaveBeenSent : loc.sessionDetailSendFailed,
+                        style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textErrorPrimary),
+                      ),
                     ),
+                  ],
+                ),
+                if (onRetry != null)
+                  _action(
+                    prego: prego,
+                    icon: TablerRegular.refresh,
+                    label: loc.sessionDetailRetry,
+                    color: prego.colors.textErrorPrimary,
+                    onPressed: onRetry,
                   ),
-                ],
-              ),
-              if (onRetry != null)
-                _action(prego: prego, icon: TablerRegular.refresh, label: loc.sessionDetailRetry, onPressed: onRetry),
-              if (onRemove != null)
-                _action(prego: prego, icon: TablerRegular.x, label: loc.sessionDetailRemoveQueued, onPressed: onRemove),
-            ],
-          ),
-          if (reason != null) _FailureReason(reason: reason, textAlign: leading ? TextAlign.start : TextAlign.end),
-        ],
-      ),
+                if (onEdit != null)
+                  _action(
+                    prego: prego,
+                    icon: TablerRegular.pencil,
+                    label: loc.sessionDetailEditQueued,
+                    color: prego.colors.textErrorPrimary,
+                    onPressed: onEdit,
+                  ),
+                if (onRemove != null)
+                  _action(
+                    prego: prego,
+                    icon: TablerRegular.x,
+                    label: loc.sessionDetailRemoveQueued,
+                    color: prego.colors.textErrorPrimary,
+                    onPressed: onRemove,
+                  ),
+              ],
+            ),
+            if (reason != null) _FailureReason(reason: reason, textAlign: leading ? TextAlign.start : TextAlign.end),
+          ],
+        ),
       RemovingMessageBubblePresentation() => _status(
         prego: prego,
         icon: Icon(TablerRegular.x, size: PregoIconSize.sm, color: prego.colors.textTertiary),
@@ -434,6 +470,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
     required PregoDesignSystem prego,
     required IconData icon,
     required String label,
+    required Color color,
     required VoidCallback onPressed,
   }) {
     return TextButton.icon(
@@ -441,7 +478,7 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
       icon: Icon(icon, size: PregoIconSize.sm),
       label: Text(label),
       style: TextButton.styleFrom(
-        foregroundColor: prego.colors.textErrorPrimary,
+        foregroundColor: color,
         minimumSize: const Size(44, 44),
         padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.md),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

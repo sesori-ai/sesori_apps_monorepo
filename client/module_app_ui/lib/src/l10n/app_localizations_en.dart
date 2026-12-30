@@ -2601,6 +2601,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailQueueRemovalFailed => 'Couldn’t remove the message. Try again.';
 
   @override
+  String get sessionDetailTakeBackFailed => 'Couldn’t take the message back. Try again.';
+
+  @override
+  String get sessionDetailTakeBackAlreadySent => 'This message was already sent.';
+
+  @override
   String get sessionDetailRemovingMessage => 'Removing…';
 
   @override
@@ -2665,6 +2671,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDetailRemoveQueued => 'Remove';
+
+  @override
+  String get sessionDetailEditQueued => 'Edit';
 
   @override
   String get sessionDetailOptionsModel => 'Model';

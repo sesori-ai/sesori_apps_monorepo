@@ -142,7 +142,9 @@ void main() {
     final sending = await sizeOf(
       const QueuedMessageBubblePresentation.sending(harnessName: "Codex", sendingSince: null, reservesLine: false),
     );
-    final queued = await sizeOf(QueuedMessageBubblePresentation.pending(onCancel: () {}, sentAt: DateTime(2000)));
+    final queued = await sizeOf(
+      QueuedMessageBubblePresentation.pending(onCancel: () {}, onEdit: null, sentAt: DateTime(2000)),
+    );
     final confirmed = await sizeOf(
       QueuedMessageBubblePresentation.delivered(
         message: ({required outlineFade}) => UserMessageCard(
@@ -158,7 +160,7 @@ void main() {
     expect(queued, sending);
     expect(confirmed, sending);
     // The queued line names no command: the card already does.
-    await sizeOf(QueuedMessageBubblePresentation.pending(onCancel: () {}, sentAt: DateTime(2000)));
+    await sizeOf(QueuedMessageBubblePresentation.pending(onCancel: () {}, onEdit: null, sentAt: DateTime(2000)));
     expect(find.text("Queued"), findsOneWidget);
   });
 
@@ -166,7 +168,7 @@ void main() {
     await _pump(
       tester,
       child: _queued(
-        presentation: QueuedMessageBubblePresentation.pending(onCancel: () {}, sentAt: DateTime(2000)),
+        presentation: QueuedMessageBubblePresentation.pending(onCancel: () {}, onEdit: null, sentAt: DateTime(2000)),
         shape: const PromptTurnShape.bubble(),
       ),
     );

@@ -4360,6 +4360,18 @@ abstract class AppLocalizations {
   /// **'Couldn’t remove the message. Try again.'**
   String get sessionDetailQueueRemovalFailed;
 
+  /// Alert after tapping Edit on a message that has not reached the agent, when it could not be moved back into the message box. Nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t take the message back. Try again.'**
+  String get sessionDetailTakeBackFailed;
+
+  /// Alert after tapping Edit on a waiting message that went out just before.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was already sent.'**
+  String get sessionDetailTakeBackAlreadySent;
+
   /// No description provided for @sessionDetailRemovingMessage.
   ///
   /// In en, this message translates to:
@@ -4461,6 +4473,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove'**
   String get sessionDetailRemoveQueued;
+
+  /// Button on a message that has not reached the agent, beside Cancel or Remove: moves it back into the message box.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get sessionDetailEditQueued;
 
   /// No description provided for @sessionDetailOptionsModel.
   ///
@@ -5824,7 +5842,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t confirm the edit. Resend to try again; it won\'t apply twice.'**
   String get sessionDetailEditFailed;
 
-  /// Line counting attachments that are gone and have to be added again: in the edit banner, those the computer could no longer provide; on a waiting or failed message, those lost when the app closed.
+  /// Line counting attachments that are gone and have to be added again: in the edit banner, those the computer could no longer provide; over the message box, those of waiting messages moved into it; on a waiting or failed message, those lost when the app closed.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 attachment couldn\'t be brought back} other{{count} attachments couldn\'t be brought back}}'**

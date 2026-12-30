@@ -26,6 +26,10 @@ class PromptSendQueue() {
   /// [holdUnconfirmedHead] finds it at the head. They hold back later ones.
   final Map<String, PromptSendFailure> _unconfirmed = {};
 
+  /// Waiting submissions that were sent and got no answer, by prompt id, so the
+  /// computer may hold them.
+  final Set<String> _unanswered = {};
+
   /// Retained bridge previews may hold at most one maximum-size submission
   /// across the whole session. Older previews fall back to attachment counts.
   static const maxBridgePreviewBytes = maxComposerPromptAttachmentBytes;
@@ -88,9 +92,14 @@ class PromptSendQueue() {
   void enqueue(QueuedSessionSubmission submission) => _items.addLast(submission);
 
   /// Adds a submission from before the app closed that must not send by
-  /// itself; see [holdUnconfirmedHead].
-  void enqueueUnconfirmed({required QueuedSessionSubmission submission, required PromptSendFailure failure}) {
+  /// itself; see [holdUnconfirmedHead]. [wasSent] when it left the app.
+  void enqueueUnconfirmed({
+    required QueuedSessionSubmission submission,
+    required PromptSendFailure failure,
+    required bool wasSent,
+  }) {
     _unconfirmed[submission.promptId] = failure;
+    if (wasSent) _unanswered.add(submission.promptId);
     _items.addLast(submission);
   }
 
@@ -121,8 +130,10 @@ class PromptSendQueue() {
 
   /// Keeps a waiting submission from sending by itself, as an earlier opening
   /// of this chat sent it already.
-  void markUnconfirmed({required String promptId, required PromptSendFailure failure}) =>
-      _unconfirmed[promptId] = failure;
+  void markUnconfirmed({required String promptId, required PromptSendFailure failure}) {
+    _unconfirmed[promptId] = failure;
+    _unanswered.add(promptId);
+  }
 
   /// Whether [promptId] waits for [holdUnconfirmedHead].
   bool isUnconfirmed({required String promptId}) => _unconfirmed.containsKey(promptId);
@@ -133,6 +144,19 @@ class PromptSendQueue() {
     for (final item in _items)
       if (_unconfirmed[item.promptId] case NotFoundPromptSend(accepted: true)) item.promptId,
   };
+
+  /// The waiting submissions the computer may hold, which offer neither Cancel
+  /// nor Edit: both would only drop the app's copy of a message that may still
+  /// run.
+  Set<String> get lockedPromptIds => {
+    ...takenBackPromptIds,
+    for (final item in _items)
+      if (_unanswered.contains(item.promptId)) item.promptId,
+  };
+
+  /// Offers Cancel and Edit again on a waiting submission the computer turned
+  /// out not to hold. Returns whether it was locked.
+  bool unlock({required String promptId}) => _unanswered.remove(promptId);
 
   /// The submissions the message [promptId] is, also after another device sent
   /// it again; see [isSameOrResent].
@@ -172,6 +196,7 @@ class PromptSendQueue() {
     if (_active != null || _failed != null || head == null) return false;
     final failure = _unconfirmed.remove(head.promptId);
     if (failure == null) return false;
+    _unanswered.remove(head.promptId);
     _failed = LocalSendFailed(submission: _items.removeFirst(), failure: failure);
     return true;
   }
@@ -186,6 +211,7 @@ class PromptSendQueue() {
       return null;
     }
     if (isUnconfirmed(promptId: _items.first.promptId)) return null;
+    _unanswered.remove(_items.first.promptId);
     return _active = _items.removeFirst();
   }
 
@@ -267,13 +293,15 @@ class PromptSendQueue() {
   /// Returns whether it was requeued. A submission the bridge settled while
   /// its send was in flight (accepted, dispatched, or cancelled there) is
   /// discarded instead — its transport failure proves nothing, and a retry
-  /// would resurrect a prompt the bridge no longer queues.
-  bool failSend() {
+  /// would resurrect a prompt the bridge no longer queues. [mayHaveArrived]
+  /// when it left the app and nothing says that the bridge did not take it.
+  bool failSend({required bool mayHaveArrived}) {
     final active = _active;
     if (active == null) return false;
     _active = null;
     if (_settledElsewhere.remove(active.promptId)) return false;
     _items.addFirst(active);
+    if (mayHaveArrived) _unanswered.add(active.promptId);
     return true;
   }
 
@@ -307,6 +335,7 @@ class PromptSendQueue() {
     final failed = _failed;
     if (failed == null) return;
     _failed = null;
+    if (!failed.failure.provesNotRun) _unanswered.add(failed.submission.promptId);
     _items.addFirst(resend(failed));
   }
 

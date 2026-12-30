@@ -79,14 +79,14 @@ void main() {
 
   test("typing again within the pause skips the question until the next message", () async {
     await send(sessionId: "sesori", accepted: true);
-    drafts.saveForSession(
+    await drafts.saveForSession(
       sessionId: "sesori",
       draft: ComposerDraft.typed(text: "and"),
     );
     await endPause();
     expect(cubit.state, NotificationAskState.waiting);
 
-    drafts.clearForSession(sessionId: "sesori");
+    await drafts.clearForSession(sessionId: "sesori");
     await send(sessionId: "sesori", accepted: true);
     await endPause();
     expect(cubit.state, NotificationAskState.asking);

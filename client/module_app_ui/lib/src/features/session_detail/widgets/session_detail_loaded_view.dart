@@ -382,7 +382,7 @@ class SessionDetailLoadedView extends StatelessWidget {
       messages: state.messages,
       localSend: state.localSend,
       queuedMessages: state.queuedMessages,
-      lockedPromptIds: state.takenBackPromptIds,
+      lockedPromptIds: state.lockedPromptIds,
       harnessName: state.interaction.harnessDisplayName,
       launchHandoff: state.launchHandoff,
       launchStartedAt: context.read<SessionDetailCubit>().launchStartedAt,
@@ -451,6 +451,11 @@ class SessionDetailLoadedView extends StatelessWidget {
       promptIndex: state.promptIndex,
       onLoadThrough: context.read<SessionDetailCubit>().loadMessagesThrough,
       onCancelQueuedMessage: readOnly ? null : context.read<SessionDetailCubit>().cancelQueuedMessage,
+      // Without a composer there is nowhere to move it.
+      onEditUnsentMessage: readOnly || !state.interaction.canInteract
+          ? null
+          : ({required promptId}) =>
+                unawaited(context.read<SessionDetailCubit>().editUnsentMessage(promptId: promptId)),
       retryErrorMessage: state.retryErrorMessage,
       // Pad the oldest-message edge clear of the bar it scrolls
       // behind; the list pads the newest-message edge clear of

@@ -418,11 +418,7 @@ class _PromptInputState() extends State<PromptInput> {
       pasteClipboard: _pasteClipboard,
       controller: _controller,
     );
-    _applyDraft(draft: widget.initialDraft, notify: false);
-    if (widget.initialSelection case (:final base, :final extent)) {
-      _controller.selection = TextSelection(baseOffset: base, extentOffset: extent);
-      _previousEditingValue = _controller.value;
-    }
+    _applyInitialDraft();
     _restoreInitialAttachments();
     _knownAttachmentsSupported = widget.attachmentsSupported;
     _knownFileUploadsSupported = widget.fileUploadsSupported;
@@ -865,7 +861,7 @@ class _PromptInputState() extends State<PromptInput> {
       _startPasteGeneration();
       _cancelHeldSend();
       _attachments.clear();
-      _applyDraft(draft: widget.initialDraft, notify: false);
+      _applyInitialDraft();
       _restoreInitialAttachments();
       if (restorationRequested && widget.autofocus) {
         _typingRequested = true;
@@ -1371,6 +1367,14 @@ class _PromptInputState() extends State<PromptInput> {
     _isApplyingDraft = false;
     _hasText = draft.text.trim().isNotEmpty;
     if (notify) widget.onDraftChanged(draft);
+  }
+
+  void _applyInitialDraft() {
+    _applyDraft(draft: widget.initialDraft, notify: false);
+    if (widget.initialSelection case (:final base, :final extent)) {
+      _controller.selection = TextSelection(baseOffset: base, extentOffset: extent);
+      _previousEditingValue = _controller.value;
+    }
   }
 
   void _scrollToDraftEndAfterLayout() {

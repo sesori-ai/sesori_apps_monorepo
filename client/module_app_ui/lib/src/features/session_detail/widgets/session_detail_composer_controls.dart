@@ -85,6 +85,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         onInitialAttachmentsConsumed: cubit.acknowledgeLaunchAttachments,
         autofocus: composer.hadFocus,
         initialSelection: composer.unsent?.selection,
+        leftOutCount: 0,
         // D9: the options are committed at Send.
         optionsReadOnly: true,
         agents: composer.agents,
@@ -110,9 +111,9 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
 
   Widget _buildLoaded({required BuildContext context, required SessionDetailLoaded state}) => _buildComposer(
     context: context,
-    // A stop or a harness block moved unsent messages back into the draft:
-    // the composer takes them up, with their images and its own, even while
-    // a notice hides it.
+    // A stop or Edit moved unsent messages back into the draft: the composer
+    // takes them up, with their images and its own, even while a notice hides
+    // it.
     restorationKey: state.composerRestorations == 0 ? null : ValueKey(state.composerRestorations),
     // Queued messages count: the user has already "sent" something, so the
     // composer should rest as a follow-up field even before the first message
@@ -133,12 +134,14 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         ? const []
         : context.read<SessionDetailCubit>().restoredAttachments,
     onInitialAttachmentsConsumed: context.read<SessionDetailCubit>().acknowledgeRestoredAttachments,
-    // Editing a message takes the keyboard to it, as does text landing in a
-    // Sesori chat whose shell asks for it.
+    // Editing a message, sent or not, takes the keyboard to it, as does text
+    // landing in a Sesori chat whose shell asks for it.
     autofocus:
         state.composerMode is SessionComposerEditing ||
+        context.read<SessionDetailCubit>().restoredSelection != null ||
         (SesoriChatActions.maybeOf(context)?.composerTakesKeyboard ?? false),
-    initialSelection: null,
+    initialSelection: context.read<SessionDetailCubit>().restoredSelection,
+    leftOutCount: state.composerLeftOutCount,
     optionsReadOnly: false,
     agents: state.modeChoices,
     selectedAgent: state.selectedAgent,
@@ -277,6 +280,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     required VoidCallback onInitialAttachmentsConsumed,
     required bool autofocus,
     required ({int base, int extent})? initialSelection,
+    required int leftOutCount,
     required bool optionsReadOnly,
     required List<AgentInfo> agents,
     required String? selectedAgent,
@@ -367,7 +371,11 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
               ),
               surfaceStyleController: _composerSurfaceStyle,
               header: AnimatedBanner(
-                banner: editing == null ? null : EditMessageBanner(editing: editing, onCancel: cubit.cancelEditing),
+                banner: switch (editing) {
+                  final editing? => EditMessageBanner(editing: editing, onCancel: cubit.cancelEditing),
+                  null when leftOutCount > 0 => _LeftOutLine(count: leftOutCount),
+                  null => null,
+                },
               ),
               sideQuestion: sideQuestion,
               composerHeader: ValueListenableBuilder<PregoComposerSurfaceStyle>(
@@ -448,5 +456,24 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
           onDisable: () => unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: false)),
         ),
     ];
+  }
+}
+
+/// Over the composer: how many attachments of the messages Edit moved into it
+/// could not be brought back.
+class const _LeftOutLine({required final int count}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+      child: PregoPageHalo(
+        radius: PregoRadius.x2l,
+        child: Text(
+          context.loc.sessionDetailEditBannerLeftOut(count),
+          style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textSecondary),
+        ),
+      ),
+    );
   }
 }

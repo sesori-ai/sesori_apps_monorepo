@@ -43,9 +43,9 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default([]) List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
 
-    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
-    /// action until a load could say what became of them.
-    @Default({}) Set<String> takenBackPromptIds,
+    /// Those of [queuedMessages] the computer may hold, which offer no action;
+    /// see `PromptSendQueue.lockedPromptIds`.
+    @Default({}) Set<String> lockedPromptIds,
 
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.
@@ -153,9 +153,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     // from [queuedMessages], which only stages sends the bridge has not
     // accepted yet.
     @Default([]) List<QueuedSessionPrompt> bridgeQueuedPrompts,
-    // Those of [queuedMessages] a blocked harness had accepted. They offer no
-    // action while the block lasts, as the bridge may still list them again.
-    @Default({}) Set<String> takenBackPromptIds,
+
+    /// Those of [queuedMessages] the computer may hold, which offer no action;
+    /// see `PromptSendQueue.lockedPromptIds`.
+    @Default({}) Set<String> lockedPromptIds,
     // Those of the bridge's prompts the user is removing, until it answers.
     @Default({}) Set<String> removingBridgePromptIds,
     // Memory-only, bounded previews retained from this surface's submissions.
@@ -187,10 +188,14 @@ sealed class SessionDetailState with _$SessionDetailState {
     required bool fastMode,
     required CommandInfo? stagedCommand,
 
-    /// How many stops or harness blocks on this screen have moved unsent
-    /// messages back into the composer. The composer takes up its restored
+    /// How often unsent messages moved back into the composer on this screen,
+    /// by a stop or by Edit. The composer takes up its restored
     /// draft and images once each time this grows.
     @Default(0) int composerRestorations,
+
+    /// How many attachments of messages Edit moved into the composer could not
+    /// be brought back, until the composer is sent or cleared.
+    @Default(0) int composerLeftOutCount,
     required bool isRefreshing,
 
     /// The connected bridge's YOLO setting, as last known by
@@ -258,9 +263,9 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default([]) List<LaunchFollowUp> launchFollowUps,
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
 
-    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
-    /// action until a load could say what became of them.
-    @Default({}) Set<String> takenBackPromptIds,
+    /// Those of [queuedMessages] the computer may hold, which offer no action;
+    /// see `PromptSendQueue.lockedPromptIds`.
+    @Default({}) Set<String> lockedPromptIds,
 
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.
@@ -282,9 +287,9 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// a failed load never hides them. Retry sends them once it loads.
     @Default([]) List<QueuedSessionSubmission> queuedMessages,
 
-    /// Those of [queuedMessages] a blocked harness had accepted, which offer no
-    /// action until a load could say what became of them.
-    @Default({}) Set<String> takenBackPromptIds,
+    /// Those of [queuedMessages] the computer may hold, which offer no action;
+    /// see `PromptSendQueue.lockedPromptIds`.
+    @Default({}) Set<String> lockedPromptIds,
 
     /// Whether each user turn this state renders is a card or a bubble, as
     /// the cubit resolved it.

@@ -323,6 +323,31 @@ defaults and queued client sends coherent.
   Known limit: a command that finished without a message in the chat, whose
   listing and settlement both missed this device, also shows "May not have been
   sent", as nothing in a load says that it finished.
+- Edit moves an unsent message back into the composer. It sits beside the row's
+  other buttons on "Couldn’t send", on "May not have been sent" where Remove is
+  offered, and beside Cancel on "Queued"; a message one session handed to another
+  has none. The message's text goes in front of what the composer holds, after a
+  blank line, its attachments join those already there, and the keyboard opens
+  with the caret at the end of the message. The draft on the device holds both
+  texts before the row goes, so closing the app can show the message twice but
+  never lose it. The row then folds away, or goes at once under reduced motion.
+  A message in the bridge's queue is removed there first, its row reading
+  "Removing…". If that fails, gets no answer, the device can't store the draft or
+  the composer holds an edit of a sent message, "Couldn’t take the message back.
+  Try again." shows; if the message went out meanwhile, "This message was already
+  sent." Either way the row and the composer stay as they were. A message whose
+  attachments don't fit beside the composer's stays too, with the usual size
+  alert. Attachments the app no longer has are counted over the composer ("1
+  attachment couldn't be brought back") until it is sent or cleared; after an app
+  restart the draft holds the text only.
+  An edited message is a new one, with its own prompt id. After "May not have been
+  sent" the computer may have had the original after all, so both can show.
+- A message whose connection was lost before its answer came waits as "Queued"
+  and goes out again under its prompt id once connected. Until then its row has
+  neither Edit nor Cancel, also after an app restart, as the computer may hold it
+  and both would only drop the app's copy. The exception is one whose attachments
+  the harness turns out not to take, which could never go out. While the harness
+  is blocked no row has Edit, as there is no composer.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
   or "May not have been sent" when no answer came, Retry and Remove; later local sends wait behind it. When the harness refused
@@ -1395,6 +1420,9 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   for it; Cancel can be tapped, focused or read while hidden; the two seconds restart or the line blinks on a rebuild
   or after scrolling away and back; a gap shows between Sending and Queued; a row listed as the transcript opens rises
   as it settles; or a dictated message lands anywhere but the row's resting place in a busy session.
+- Edit on an unsent row takes another row with the same text, changes the composer without the row leaving, loses
+  half-typed text or an attachment without saying so, leaves the message in the bridge's queue, or makes its row vanish
+  in one frame; a row the computer may still hold offers Edit or Cancel.
 - A failed send silently returns to "Queued", sends a later message ahead of
   it, gets a new prompt id on Retry, or shows "Couldn’t send" for a send that
   only lost its connection or had stale options.

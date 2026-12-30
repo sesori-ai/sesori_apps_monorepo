@@ -21,9 +21,9 @@ mixin _$SessionDetailState {
 /// just created keeps its unsent messages and their actions in view.
  List<AwaitingBridgeSubmission> get awaitingBridgeSubmissions;/// Prompts sent before the first load that are still waiting for it, so
 /// a failed load never hides them. Retry sends them once it loads.
- List<QueuedSessionSubmission> get queuedMessages;/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
- Set<String> get takenBackPromptIds;/// Whether each user turn this state renders is a card or a bubble, as
+ List<QueuedSessionSubmission> get queuedMessages;/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+ Set<String> get lockedPromptIds;/// Whether each user turn this state renders is a card or a bubble, as
 /// the cubit resolved it.
  PromptTurnShapes get promptTurnShapes;
 /// Create a copy of SessionDetailState
@@ -37,20 +37,20 @@ $SessionDetailStateCopyWith<SessionDetailState> get copyWith => _$SessionDetailS
 @override
 bool operator ==(Object other) {
   final _this = this as SessionDetailState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailState&&const DeepCollectionEquality().equals(other.launchFollowUps, _this.launchFollowUps)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _this.awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.queuedMessages, _this.queuedMessages)&&const DeepCollectionEquality().equals(other.takenBackPromptIds, _this.takenBackPromptIds)&&(identical(other.promptTurnShapes, _this.promptTurnShapes) || other.promptTurnShapes == _this.promptTurnShapes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailState&&const DeepCollectionEquality().equals(other.launchFollowUps, _this.launchFollowUps)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _this.awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.queuedMessages, _this.queuedMessages)&&const DeepCollectionEquality().equals(other.lockedPromptIds, _this.lockedPromptIds)&&(identical(other.promptTurnShapes, _this.promptTurnShapes) || other.promptTurnShapes == _this.promptTurnShapes));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SessionDetailState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.launchFollowUps),const DeepCollectionEquality().hash(_this.awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_this.queuedMessages),const DeepCollectionEquality().hash(_this.takenBackPromptIds),_this.promptTurnShapes);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.launchFollowUps),const DeepCollectionEquality().hash(_this.awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_this.queuedMessages),const DeepCollectionEquality().hash(_this.lockedPromptIds),_this.promptTurnShapes);
 }
 
 @override
 String toString() {
   final _this = this as SessionDetailState;
-  return 'SessionDetailState(launchFollowUps: ${_this.launchFollowUps}, awaitingBridgeSubmissions: ${_this.awaitingBridgeSubmissions}, queuedMessages: ${_this.queuedMessages}, takenBackPromptIds: ${_this.takenBackPromptIds}, promptTurnShapes: ${_this.promptTurnShapes})';
+  return 'SessionDetailState(launchFollowUps: ${_this.launchFollowUps}, awaitingBridgeSubmissions: ${_this.awaitingBridgeSubmissions}, queuedMessages: ${_this.queuedMessages}, lockedPromptIds: ${_this.lockedPromptIds}, promptTurnShapes: ${_this.promptTurnShapes})';
 }
 
 
@@ -61,7 +61,7 @@ abstract mixin class $SessionDetailStateCopyWith<$Res>  {
   factory $SessionDetailStateCopyWith(SessionDetailState value, $Res Function(SessionDetailState) _then) = _$SessionDetailStateCopyWithImpl;
 @useResult
 $Res call({
- List<LaunchFollowUp> launchFollowUps, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<QueuedSessionSubmission> queuedMessages, Set<String> takenBackPromptIds, PromptTurnShapes promptTurnShapes
+ List<LaunchFollowUp> launchFollowUps, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<QueuedSessionSubmission> queuedMessages, Set<String> lockedPromptIds, PromptTurnShapes promptTurnShapes
 });
 
 
@@ -78,12 +78,12 @@ class _$SessionDetailStateCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? launchFollowUps = null,Object? awaitingBridgeSubmissions = null,Object? queuedMessages = null,Object? takenBackPromptIds = null,Object? promptTurnShapes = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? launchFollowUps = null,Object? awaitingBridgeSubmissions = null,Object? queuedMessages = null,Object? lockedPromptIds = null,Object? promptTurnShapes = null,}) {
   return _then(_self.copyWith(
 launchFollowUps: null == launchFollowUps ? _self.launchFollowUps : launchFollowUps // ignore: cast_nullable_to_non_nullable
 as List<LaunchFollowUp>,awaitingBridgeSubmissions: null == awaitingBridgeSubmissions ? _self.awaitingBridgeSubmissions : awaitingBridgeSubmissions // ignore: cast_nullable_to_non_nullable
 as List<AwaitingBridgeSubmission>,queuedMessages: null == queuedMessages ? _self.queuedMessages : queuedMessages // ignore: cast_nullable_to_non_nullable
-as List<QueuedSessionSubmission>,takenBackPromptIds: null == takenBackPromptIds ? _self.takenBackPromptIds : takenBackPromptIds // ignore: cast_nullable_to_non_nullable
+as List<QueuedSessionSubmission>,lockedPromptIds: null == lockedPromptIds ? _self.lockedPromptIds : lockedPromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,promptTurnShapes: null == promptTurnShapes ? _self.promptTurnShapes : promptTurnShapes // ignore: cast_nullable_to_non_nullable
 as PromptTurnShapes,
   ));
@@ -106,7 +106,7 @@ $PromptTurnShapesCopyWith<$Res> get promptTurnShapes {
 
 
 class SessionDetailLoading implements SessionDetailState {
-  const SessionDetailLoading({required this.launchHandoff, required this.seededComposer,  List<LaunchFollowUp> launchFollowUps = const [],  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> takenBackPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _launchFollowUps = launchFollowUps,_awaitingBridgeSubmissions = awaitingBridgeSubmissions,_queuedMessages = queuedMessages,_takenBackPromptIds = takenBackPromptIds;
+  const SessionDetailLoading({required this.launchHandoff, required this.seededComposer,  List<LaunchFollowUp> launchFollowUps = const [],  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> lockedPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _launchFollowUps = launchFollowUps,_awaitingBridgeSubmissions = awaitingBridgeSubmissions,_queuedMessages = queuedMessages,_lockedPromptIds = lockedPromptIds;
   
 
 /// The first message of the launch this screen took over, shown as a
@@ -137,15 +137,15 @@ class SessionDetailLoading implements SessionDetailState {
   return EqualUnmodifiableListView(_queuedMessages);
 }
 
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
- final  Set<String> _takenBackPromptIds;
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
-@override@JsonKey() Set<String> get takenBackPromptIds {
-  if (_takenBackPromptIds is EqualUnmodifiableSetView) return _takenBackPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+ final  Set<String> _lockedPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+@override@JsonKey() Set<String> get lockedPromptIds {
+  if (_lockedPromptIds is EqualUnmodifiableSetView) return _lockedPromptIds;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableSetView(_takenBackPromptIds);
+  return EqualUnmodifiableSetView(_lockedPromptIds);
 }
 
 /// Whether each user turn this state renders is a card or a bubble, as
@@ -162,18 +162,18 @@ $SessionDetailLoadingCopyWith<SessionDetailLoading> get copyWith => _$SessionDet
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailLoading&&(identical(other.launchHandoff, launchHandoff) || other.launchHandoff == launchHandoff)&&(identical(other.seededComposer, seededComposer) || other.seededComposer == seededComposer)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.takenBackPromptIds, _takenBackPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailLoading&&(identical(other.launchHandoff, launchHandoff) || other.launchHandoff == launchHandoff)&&(identical(other.seededComposer, seededComposer) || other.seededComposer == seededComposer)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.lockedPromptIds, _lockedPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,launchHandoff,seededComposer,const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_takenBackPromptIds),promptTurnShapes);
+    return Object.hash(runtimeType,launchHandoff,seededComposer,const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_lockedPromptIds),promptTurnShapes);
 }
 
 @override
 String toString() {
-    return 'SessionDetailState.loading(launchHandoff: $launchHandoff, seededComposer: $seededComposer, launchFollowUps: $launchFollowUps, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, queuedMessages: $queuedMessages, takenBackPromptIds: $takenBackPromptIds, promptTurnShapes: $promptTurnShapes)';
+    return 'SessionDetailState.loading(launchHandoff: $launchHandoff, seededComposer: $seededComposer, launchFollowUps: $launchFollowUps, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, queuedMessages: $queuedMessages, lockedPromptIds: $lockedPromptIds, promptTurnShapes: $promptTurnShapes)';
 }
 
 
@@ -184,7 +184,7 @@ abstract mixin class $SessionDetailLoadingCopyWith<$Res> implements $SessionDeta
   factory $SessionDetailLoadingCopyWith(SessionDetailLoading value, $Res Function(SessionDetailLoading) _then) = _$SessionDetailLoadingCopyWithImpl;
 @override @useResult
 $Res call({
- SessionLaunchHandoff? launchHandoff, SeededComposer? seededComposer, List<LaunchFollowUp> launchFollowUps, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<QueuedSessionSubmission> queuedMessages, Set<String> takenBackPromptIds, PromptTurnShapes promptTurnShapes
+ SessionLaunchHandoff? launchHandoff, SeededComposer? seededComposer, List<LaunchFollowUp> launchFollowUps, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<QueuedSessionSubmission> queuedMessages, Set<String> lockedPromptIds, PromptTurnShapes promptTurnShapes
 });
 
 
@@ -201,14 +201,14 @@ class _$SessionDetailLoadingCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? launchHandoff = freezed,Object? seededComposer = freezed,Object? launchFollowUps = null,Object? awaitingBridgeSubmissions = null,Object? queuedMessages = null,Object? takenBackPromptIds = null,Object? promptTurnShapes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? launchHandoff = freezed,Object? seededComposer = freezed,Object? launchFollowUps = null,Object? awaitingBridgeSubmissions = null,Object? queuedMessages = null,Object? lockedPromptIds = null,Object? promptTurnShapes = null,}) {
   return _then(SessionDetailLoading(
 launchHandoff: freezed == launchHandoff ? _self.launchHandoff : launchHandoff // ignore: cast_nullable_to_non_nullable
 as SessionLaunchHandoff?,seededComposer: freezed == seededComposer ? _self.seededComposer : seededComposer // ignore: cast_nullable_to_non_nullable
 as SeededComposer?,launchFollowUps: null == launchFollowUps ? _self._launchFollowUps : launchFollowUps // ignore: cast_nullable_to_non_nullable
 as List<LaunchFollowUp>,awaitingBridgeSubmissions: null == awaitingBridgeSubmissions ? _self._awaitingBridgeSubmissions : awaitingBridgeSubmissions // ignore: cast_nullable_to_non_nullable
 as List<AwaitingBridgeSubmission>,queuedMessages: null == queuedMessages ? _self._queuedMessages : queuedMessages // ignore: cast_nullable_to_non_nullable
-as List<QueuedSessionSubmission>,takenBackPromptIds: null == takenBackPromptIds ? _self._takenBackPromptIds : takenBackPromptIds // ignore: cast_nullable_to_non_nullable
+as List<QueuedSessionSubmission>,lockedPromptIds: null == lockedPromptIds ? _self._lockedPromptIds : lockedPromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,promptTurnShapes: null == promptTurnShapes ? _self.promptTurnShapes : promptTurnShapes // ignore: cast_nullable_to_non_nullable
 as PromptTurnShapes,
   ));
@@ -242,7 +242,7 @@ $PromptTurnShapesCopyWith<$Res> get promptTurnShapes {
 
 
 class SessionDetailLoaded implements SessionDetailState {
-  const SessionDetailLoaded({required this.interaction, required  List<MessageWithParts> messages, required this.olderMessagesCursor, required this.userMessagesBeforeOldest, this.isLoadingOlderMessages = false, required  List<SessionPromptIndexEntry>? promptIndex,  Map<ToolOutputKey, ToolOutputFetch> toolOutputs = const {}, required  Map<String, String> streamingText, required this.sessionStatus, required  List<SesoriQuestionAsked> pendingQuestions, required  List<SesoriPermissionAsked> pendingPermissions, required this.sessionTitle, required this.session, this.isUpdatingAutoContinuation = false, required this.pluginId, required this.account, required this.supportsPromptAttachments, required this.supportsFileUploads, required this.offersSessionMcp, required this.namesCommandInvocations, required this.sideQuestions, this.supportsRewind = false, this.composerMode = const SessionComposerMode.normal(), required this.assistantAgentModel, required  List<Session> children, required  Map<String, SessionStatus> childStatuses, required this.isRootSession, required this.isArchived, this.archivedSideChatCount = 0, required this.cannotContinueMessage, required  List<QueuedSessionSubmission> queuedMessages, required this.localSend,  List<QueuedSessionPrompt> bridgeQueuedPrompts = const [],  Set<String> takenBackPromptIds = const {},  Set<String> removingBridgePromptIds = const {}, required  Map<String, List<ComposerAttachment>> bridgePromptAttachments,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [], required  List<AgentInfo> availableAgents, required  List<ProviderInfo> availableProviders, required  List<CommandInfo> availableCommands, required this.selectedAgent, required this.selectedAgentModel, required this.promptDefaults, required this.fastMode, required this.stagedCommand, this.composerRestorations = 0, required this.isRefreshing, this.bridgeYolo = const YoloSettingsResponse(enabled: false), this.mainAgentRunning = false,  List<ActiveSessionBackgroundCommand> backgroundCommands = const [],  Set<String> stoppingBackgroundCommandIds = const {}, this.isUpdatingApproval = false, this.editsAutoAccepted = false, required this.launchHandoff, this.promptTurnShapes = const PromptTurnShapes(), this.interruptedTurn = const InterruptedTurnView.absent(),  List<HarnessAccountSummary> accountChoices = const <HarnessAccountSummary>[], required this.computerAccountEmail, this.sesoriChatMatch = SesoriChatMatch.unknown}): _messages = messages,_promptIndex = promptIndex,_toolOutputs = toolOutputs,_streamingText = streamingText,_pendingQuestions = pendingQuestions,_pendingPermissions = pendingPermissions,_children = children,_childStatuses = childStatuses,_queuedMessages = queuedMessages,_bridgeQueuedPrompts = bridgeQueuedPrompts,_takenBackPromptIds = takenBackPromptIds,_removingBridgePromptIds = removingBridgePromptIds,_bridgePromptAttachments = bridgePromptAttachments,_awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_availableAgents = availableAgents,_availableProviders = availableProviders,_availableCommands = availableCommands,_backgroundCommands = backgroundCommands,_stoppingBackgroundCommandIds = stoppingBackgroundCommandIds,_accountChoices = accountChoices;
+  const SessionDetailLoaded({required this.interaction, required  List<MessageWithParts> messages, required this.olderMessagesCursor, required this.userMessagesBeforeOldest, this.isLoadingOlderMessages = false, required  List<SessionPromptIndexEntry>? promptIndex,  Map<ToolOutputKey, ToolOutputFetch> toolOutputs = const {}, required  Map<String, String> streamingText, required this.sessionStatus, required  List<SesoriQuestionAsked> pendingQuestions, required  List<SesoriPermissionAsked> pendingPermissions, required this.sessionTitle, required this.session, this.isUpdatingAutoContinuation = false, required this.pluginId, required this.account, required this.supportsPromptAttachments, required this.supportsFileUploads, required this.offersSessionMcp, required this.namesCommandInvocations, required this.sideQuestions, this.supportsRewind = false, this.composerMode = const SessionComposerMode.normal(), required this.assistantAgentModel, required  List<Session> children, required  Map<String, SessionStatus> childStatuses, required this.isRootSession, required this.isArchived, this.archivedSideChatCount = 0, required this.cannotContinueMessage, required  List<QueuedSessionSubmission> queuedMessages, required this.localSend,  List<QueuedSessionPrompt> bridgeQueuedPrompts = const [],  Set<String> lockedPromptIds = const {},  Set<String> removingBridgePromptIds = const {}, required  Map<String, List<ComposerAttachment>> bridgePromptAttachments,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [], required  List<AgentInfo> availableAgents, required  List<ProviderInfo> availableProviders, required  List<CommandInfo> availableCommands, required this.selectedAgent, required this.selectedAgentModel, required this.promptDefaults, required this.fastMode, required this.stagedCommand, this.composerRestorations = 0, this.composerLeftOutCount = 0, required this.isRefreshing, this.bridgeYolo = const YoloSettingsResponse(enabled: false), this.mainAgentRunning = false,  List<ActiveSessionBackgroundCommand> backgroundCommands = const [],  Set<String> stoppingBackgroundCommandIds = const {}, this.isUpdatingApproval = false, this.editsAutoAccepted = false, required this.launchHandoff, this.promptTurnShapes = const PromptTurnShapes(), this.interruptedTurn = const InterruptedTurnView.absent(),  List<HarnessAccountSummary> accountChoices = const <HarnessAccountSummary>[], required this.computerAccountEmail, this.sesoriChatMatch = SesoriChatMatch.unknown}): _messages = messages,_promptIndex = promptIndex,_toolOutputs = toolOutputs,_streamingText = streamingText,_pendingQuestions = pendingQuestions,_pendingPermissions = pendingPermissions,_children = children,_childStatuses = childStatuses,_queuedMessages = queuedMessages,_bridgeQueuedPrompts = bridgeQueuedPrompts,_lockedPromptIds = lockedPromptIds,_removingBridgePromptIds = removingBridgePromptIds,_bridgePromptAttachments = bridgePromptAttachments,_awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_availableAgents = availableAgents,_availableProviders = availableProviders,_availableCommands = availableCommands,_backgroundCommands = backgroundCommands,_stoppingBackgroundCommandIds = stoppingBackgroundCommandIds,_accountChoices = accountChoices;
   
 
  final  SessionInteractionState interaction;
@@ -377,11 +377,15 @@ class SessionDetailLoaded implements SessionDetailState {
   return EqualUnmodifiableListView(_bridgeQueuedPrompts);
 }
 
- final  Set<String> _takenBackPromptIds;
-@override@JsonKey() Set<String> get takenBackPromptIds {
-  if (_takenBackPromptIds is EqualUnmodifiableSetView) return _takenBackPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+ final  Set<String> _lockedPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+@override@JsonKey() Set<String> get lockedPromptIds {
+  if (_lockedPromptIds is EqualUnmodifiableSetView) return _lockedPromptIds;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableSetView(_takenBackPromptIds);
+  return EqualUnmodifiableSetView(_lockedPromptIds);
 }
 
  final  Set<String> _removingBridgePromptIds;
@@ -443,10 +447,13 @@ class SessionDetailLoaded implements SessionDetailState {
 /// available; see [SessionDetailLoadedX.runsFastMode].
  final  bool fastMode;
  final  CommandInfo? stagedCommand;
-/// How many stops or harness blocks on this screen have moved unsent
-/// messages back into the composer. The composer takes up its restored
+/// How often unsent messages moved back into the composer on this screen,
+/// by a stop or by Edit. The composer takes up its restored
 /// draft and images once each time this grows.
 @JsonKey() final  int composerRestorations;
+/// How many attachments of messages Edit moved into the composer could not
+/// be brought back, until the composer is sent or cleared.
+@JsonKey() final  int composerLeftOutCount;
  final  bool isRefreshing;
 /// The connected bridge's YOLO setting, as last known by
 /// `BridgeSettingsService`. See [SessionDetailLoadedX.approvalControl].
@@ -521,18 +528,18 @@ $SessionDetailLoadedCopyWith<SessionDetailLoaded> get copyWith => _$SessionDetai
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailLoaded&&(identical(other.interaction, interaction) || other.interaction == interaction)&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.olderMessagesCursor, olderMessagesCursor) || other.olderMessagesCursor == olderMessagesCursor)&&(identical(other.userMessagesBeforeOldest, userMessagesBeforeOldest) || other.userMessagesBeforeOldest == userMessagesBeforeOldest)&&(identical(other.isLoadingOlderMessages, isLoadingOlderMessages) || other.isLoadingOlderMessages == isLoadingOlderMessages)&&const DeepCollectionEquality().equals(other.promptIndex, _promptIndex)&&const DeepCollectionEquality().equals(other.toolOutputs, _toolOutputs)&&const DeepCollectionEquality().equals(other.streamingText, _streamingText)&&(identical(other.sessionStatus, sessionStatus) || other.sessionStatus == sessionStatus)&&const DeepCollectionEquality().equals(other.pendingQuestions, _pendingQuestions)&&const DeepCollectionEquality().equals(other.pendingPermissions, _pendingPermissions)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle)&&(identical(other.session, session) || other.session == session)&&(identical(other.isUpdatingAutoContinuation, isUpdatingAutoContinuation) || other.isUpdatingAutoContinuation == isUpdatingAutoContinuation)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.account, account) || other.account == account)&&(identical(other.supportsPromptAttachments, supportsPromptAttachments) || other.supportsPromptAttachments == supportsPromptAttachments)&&(identical(other.supportsFileUploads, supportsFileUploads) || other.supportsFileUploads == supportsFileUploads)&&(identical(other.offersSessionMcp, offersSessionMcp) || other.offersSessionMcp == offersSessionMcp)&&(identical(other.namesCommandInvocations, namesCommandInvocations) || other.namesCommandInvocations == namesCommandInvocations)&&(identical(other.sideQuestions, sideQuestions) || other.sideQuestions == sideQuestions)&&(identical(other.supportsRewind, supportsRewind) || other.supportsRewind == supportsRewind)&&(identical(other.composerMode, composerMode) || other.composerMode == composerMode)&&(identical(other.assistantAgentModel, assistantAgentModel) || other.assistantAgentModel == assistantAgentModel)&&const DeepCollectionEquality().equals(other.children, _children)&&const DeepCollectionEquality().equals(other.childStatuses, _childStatuses)&&(identical(other.isRootSession, isRootSession) || other.isRootSession == isRootSession)&&(identical(other.isArchived, isArchived) || other.isArchived == isArchived)&&(identical(other.archivedSideChatCount, archivedSideChatCount) || other.archivedSideChatCount == archivedSideChatCount)&&(identical(other.cannotContinueMessage, cannotContinueMessage) || other.cannotContinueMessage == cannotContinueMessage)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&(identical(other.localSend, localSend) || other.localSend == localSend)&&const DeepCollectionEquality().equals(other.bridgeQueuedPrompts, _bridgeQueuedPrompts)&&const DeepCollectionEquality().equals(other.takenBackPromptIds, _takenBackPromptIds)&&const DeepCollectionEquality().equals(other.removingBridgePromptIds, _removingBridgePromptIds)&&const DeepCollectionEquality().equals(other.bridgePromptAttachments, _bridgePromptAttachments)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.availableAgents, _availableAgents)&&const DeepCollectionEquality().equals(other.availableProviders, _availableProviders)&&const DeepCollectionEquality().equals(other.availableCommands, _availableCommands)&&(identical(other.selectedAgent, selectedAgent) || other.selectedAgent == selectedAgent)&&(identical(other.selectedAgentModel, selectedAgentModel) || other.selectedAgentModel == selectedAgentModel)&&(identical(other.promptDefaults, promptDefaults) || other.promptDefaults == promptDefaults)&&(identical(other.fastMode, fastMode) || other.fastMode == fastMode)&&(identical(other.stagedCommand, stagedCommand) || other.stagedCommand == stagedCommand)&&(identical(other.composerRestorations, composerRestorations) || other.composerRestorations == composerRestorations)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing)&&(identical(other.bridgeYolo, bridgeYolo) || other.bridgeYolo == bridgeYolo)&&(identical(other.mainAgentRunning, mainAgentRunning) || other.mainAgentRunning == mainAgentRunning)&&const DeepCollectionEquality().equals(other.backgroundCommands, _backgroundCommands)&&const DeepCollectionEquality().equals(other.stoppingBackgroundCommandIds, _stoppingBackgroundCommandIds)&&(identical(other.isUpdatingApproval, isUpdatingApproval) || other.isUpdatingApproval == isUpdatingApproval)&&(identical(other.editsAutoAccepted, editsAutoAccepted) || other.editsAutoAccepted == editsAutoAccepted)&&(identical(other.launchHandoff, launchHandoff) || other.launchHandoff == launchHandoff)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes)&&(identical(other.interruptedTurn, interruptedTurn) || other.interruptedTurn == interruptedTurn)&&const DeepCollectionEquality().equals(other.accountChoices, _accountChoices)&&(identical(other.computerAccountEmail, computerAccountEmail) || other.computerAccountEmail == computerAccountEmail)&&(identical(other.sesoriChatMatch, sesoriChatMatch) || other.sesoriChatMatch == sesoriChatMatch));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailLoaded&&(identical(other.interaction, interaction) || other.interaction == interaction)&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.olderMessagesCursor, olderMessagesCursor) || other.olderMessagesCursor == olderMessagesCursor)&&(identical(other.userMessagesBeforeOldest, userMessagesBeforeOldest) || other.userMessagesBeforeOldest == userMessagesBeforeOldest)&&(identical(other.isLoadingOlderMessages, isLoadingOlderMessages) || other.isLoadingOlderMessages == isLoadingOlderMessages)&&const DeepCollectionEquality().equals(other.promptIndex, _promptIndex)&&const DeepCollectionEquality().equals(other.toolOutputs, _toolOutputs)&&const DeepCollectionEquality().equals(other.streamingText, _streamingText)&&(identical(other.sessionStatus, sessionStatus) || other.sessionStatus == sessionStatus)&&const DeepCollectionEquality().equals(other.pendingQuestions, _pendingQuestions)&&const DeepCollectionEquality().equals(other.pendingPermissions, _pendingPermissions)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle)&&(identical(other.session, session) || other.session == session)&&(identical(other.isUpdatingAutoContinuation, isUpdatingAutoContinuation) || other.isUpdatingAutoContinuation == isUpdatingAutoContinuation)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.account, account) || other.account == account)&&(identical(other.supportsPromptAttachments, supportsPromptAttachments) || other.supportsPromptAttachments == supportsPromptAttachments)&&(identical(other.supportsFileUploads, supportsFileUploads) || other.supportsFileUploads == supportsFileUploads)&&(identical(other.offersSessionMcp, offersSessionMcp) || other.offersSessionMcp == offersSessionMcp)&&(identical(other.namesCommandInvocations, namesCommandInvocations) || other.namesCommandInvocations == namesCommandInvocations)&&(identical(other.sideQuestions, sideQuestions) || other.sideQuestions == sideQuestions)&&(identical(other.supportsRewind, supportsRewind) || other.supportsRewind == supportsRewind)&&(identical(other.composerMode, composerMode) || other.composerMode == composerMode)&&(identical(other.assistantAgentModel, assistantAgentModel) || other.assistantAgentModel == assistantAgentModel)&&const DeepCollectionEquality().equals(other.children, _children)&&const DeepCollectionEquality().equals(other.childStatuses, _childStatuses)&&(identical(other.isRootSession, isRootSession) || other.isRootSession == isRootSession)&&(identical(other.isArchived, isArchived) || other.isArchived == isArchived)&&(identical(other.archivedSideChatCount, archivedSideChatCount) || other.archivedSideChatCount == archivedSideChatCount)&&(identical(other.cannotContinueMessage, cannotContinueMessage) || other.cannotContinueMessage == cannotContinueMessage)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&(identical(other.localSend, localSend) || other.localSend == localSend)&&const DeepCollectionEquality().equals(other.bridgeQueuedPrompts, _bridgeQueuedPrompts)&&const DeepCollectionEquality().equals(other.lockedPromptIds, _lockedPromptIds)&&const DeepCollectionEquality().equals(other.removingBridgePromptIds, _removingBridgePromptIds)&&const DeepCollectionEquality().equals(other.bridgePromptAttachments, _bridgePromptAttachments)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.availableAgents, _availableAgents)&&const DeepCollectionEquality().equals(other.availableProviders, _availableProviders)&&const DeepCollectionEquality().equals(other.availableCommands, _availableCommands)&&(identical(other.selectedAgent, selectedAgent) || other.selectedAgent == selectedAgent)&&(identical(other.selectedAgentModel, selectedAgentModel) || other.selectedAgentModel == selectedAgentModel)&&(identical(other.promptDefaults, promptDefaults) || other.promptDefaults == promptDefaults)&&(identical(other.fastMode, fastMode) || other.fastMode == fastMode)&&(identical(other.stagedCommand, stagedCommand) || other.stagedCommand == stagedCommand)&&(identical(other.composerRestorations, composerRestorations) || other.composerRestorations == composerRestorations)&&(identical(other.composerLeftOutCount, composerLeftOutCount) || other.composerLeftOutCount == composerLeftOutCount)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing)&&(identical(other.bridgeYolo, bridgeYolo) || other.bridgeYolo == bridgeYolo)&&(identical(other.mainAgentRunning, mainAgentRunning) || other.mainAgentRunning == mainAgentRunning)&&const DeepCollectionEquality().equals(other.backgroundCommands, _backgroundCommands)&&const DeepCollectionEquality().equals(other.stoppingBackgroundCommandIds, _stoppingBackgroundCommandIds)&&(identical(other.isUpdatingApproval, isUpdatingApproval) || other.isUpdatingApproval == isUpdatingApproval)&&(identical(other.editsAutoAccepted, editsAutoAccepted) || other.editsAutoAccepted == editsAutoAccepted)&&(identical(other.launchHandoff, launchHandoff) || other.launchHandoff == launchHandoff)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes)&&(identical(other.interruptedTurn, interruptedTurn) || other.interruptedTurn == interruptedTurn)&&const DeepCollectionEquality().equals(other.accountChoices, _accountChoices)&&(identical(other.computerAccountEmail, computerAccountEmail) || other.computerAccountEmail == computerAccountEmail)&&(identical(other.sesoriChatMatch, sesoriChatMatch) || other.sesoriChatMatch == sesoriChatMatch));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,interaction,const DeepCollectionEquality().hash(_messages),olderMessagesCursor,userMessagesBeforeOldest,isLoadingOlderMessages,const DeepCollectionEquality().hash(_promptIndex),const DeepCollectionEquality().hash(_toolOutputs),const DeepCollectionEquality().hash(_streamingText),sessionStatus,const DeepCollectionEquality().hash(_pendingQuestions),const DeepCollectionEquality().hash(_pendingPermissions),sessionTitle,session,isUpdatingAutoContinuation,pluginId,account,supportsPromptAttachments,supportsFileUploads,offersSessionMcp,namesCommandInvocations,sideQuestions,supportsRewind,composerMode,assistantAgentModel,const DeepCollectionEquality().hash(_children),const DeepCollectionEquality().hash(_childStatuses),isRootSession,isArchived,archivedSideChatCount,cannotContinueMessage,const DeepCollectionEquality().hash(_queuedMessages),localSend,const DeepCollectionEquality().hash(_bridgeQueuedPrompts),const DeepCollectionEquality().hash(_takenBackPromptIds),const DeepCollectionEquality().hash(_removingBridgePromptIds),const DeepCollectionEquality().hash(_bridgePromptAttachments),const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_availableAgents),const DeepCollectionEquality().hash(_availableProviders),const DeepCollectionEquality().hash(_availableCommands),selectedAgent,selectedAgentModel,promptDefaults,fastMode,stagedCommand,composerRestorations,isRefreshing,bridgeYolo,mainAgentRunning,const DeepCollectionEquality().hash(_backgroundCommands),const DeepCollectionEquality().hash(_stoppingBackgroundCommandIds),isUpdatingApproval,editsAutoAccepted,launchHandoff,promptTurnShapes,interruptedTurn,const DeepCollectionEquality().hash(_accountChoices),computerAccountEmail,sesoriChatMatch]);
+    return Object.hashAll([runtimeType,interaction,const DeepCollectionEquality().hash(_messages),olderMessagesCursor,userMessagesBeforeOldest,isLoadingOlderMessages,const DeepCollectionEquality().hash(_promptIndex),const DeepCollectionEquality().hash(_toolOutputs),const DeepCollectionEquality().hash(_streamingText),sessionStatus,const DeepCollectionEquality().hash(_pendingQuestions),const DeepCollectionEquality().hash(_pendingPermissions),sessionTitle,session,isUpdatingAutoContinuation,pluginId,account,supportsPromptAttachments,supportsFileUploads,offersSessionMcp,namesCommandInvocations,sideQuestions,supportsRewind,composerMode,assistantAgentModel,const DeepCollectionEquality().hash(_children),const DeepCollectionEquality().hash(_childStatuses),isRootSession,isArchived,archivedSideChatCount,cannotContinueMessage,const DeepCollectionEquality().hash(_queuedMessages),localSend,const DeepCollectionEquality().hash(_bridgeQueuedPrompts),const DeepCollectionEquality().hash(_lockedPromptIds),const DeepCollectionEquality().hash(_removingBridgePromptIds),const DeepCollectionEquality().hash(_bridgePromptAttachments),const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_availableAgents),const DeepCollectionEquality().hash(_availableProviders),const DeepCollectionEquality().hash(_availableCommands),selectedAgent,selectedAgentModel,promptDefaults,fastMode,stagedCommand,composerRestorations,composerLeftOutCount,isRefreshing,bridgeYolo,mainAgentRunning,const DeepCollectionEquality().hash(_backgroundCommands),const DeepCollectionEquality().hash(_stoppingBackgroundCommandIds),isUpdatingApproval,editsAutoAccepted,launchHandoff,promptTurnShapes,interruptedTurn,const DeepCollectionEquality().hash(_accountChoices),computerAccountEmail,sesoriChatMatch]);
 }
 
 @override
 String toString() {
-    return 'SessionDetailState.loaded(interaction: $interaction, messages: $messages, olderMessagesCursor: $olderMessagesCursor, userMessagesBeforeOldest: $userMessagesBeforeOldest, isLoadingOlderMessages: $isLoadingOlderMessages, promptIndex: $promptIndex, toolOutputs: $toolOutputs, streamingText: $streamingText, sessionStatus: $sessionStatus, pendingQuestions: $pendingQuestions, pendingPermissions: $pendingPermissions, sessionTitle: $sessionTitle, session: $session, isUpdatingAutoContinuation: $isUpdatingAutoContinuation, pluginId: $pluginId, account: $account, supportsPromptAttachments: $supportsPromptAttachments, supportsFileUploads: $supportsFileUploads, offersSessionMcp: $offersSessionMcp, namesCommandInvocations: $namesCommandInvocations, sideQuestions: $sideQuestions, supportsRewind: $supportsRewind, composerMode: $composerMode, assistantAgentModel: $assistantAgentModel, children: $children, childStatuses: $childStatuses, isRootSession: $isRootSession, isArchived: $isArchived, archivedSideChatCount: $archivedSideChatCount, cannotContinueMessage: $cannotContinueMessage, queuedMessages: $queuedMessages, localSend: $localSend, bridgeQueuedPrompts: $bridgeQueuedPrompts, takenBackPromptIds: $takenBackPromptIds, removingBridgePromptIds: $removingBridgePromptIds, bridgePromptAttachments: $bridgePromptAttachments, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, availableAgents: $availableAgents, availableProviders: $availableProviders, availableCommands: $availableCommands, selectedAgent: $selectedAgent, selectedAgentModel: $selectedAgentModel, promptDefaults: $promptDefaults, fastMode: $fastMode, stagedCommand: $stagedCommand, composerRestorations: $composerRestorations, isRefreshing: $isRefreshing, bridgeYolo: $bridgeYolo, mainAgentRunning: $mainAgentRunning, backgroundCommands: $backgroundCommands, stoppingBackgroundCommandIds: $stoppingBackgroundCommandIds, isUpdatingApproval: $isUpdatingApproval, editsAutoAccepted: $editsAutoAccepted, launchHandoff: $launchHandoff, promptTurnShapes: $promptTurnShapes, interruptedTurn: $interruptedTurn, accountChoices: $accountChoices, computerAccountEmail: $computerAccountEmail, sesoriChatMatch: $sesoriChatMatch)';
+    return 'SessionDetailState.loaded(interaction: $interaction, messages: $messages, olderMessagesCursor: $olderMessagesCursor, userMessagesBeforeOldest: $userMessagesBeforeOldest, isLoadingOlderMessages: $isLoadingOlderMessages, promptIndex: $promptIndex, toolOutputs: $toolOutputs, streamingText: $streamingText, sessionStatus: $sessionStatus, pendingQuestions: $pendingQuestions, pendingPermissions: $pendingPermissions, sessionTitle: $sessionTitle, session: $session, isUpdatingAutoContinuation: $isUpdatingAutoContinuation, pluginId: $pluginId, account: $account, supportsPromptAttachments: $supportsPromptAttachments, supportsFileUploads: $supportsFileUploads, offersSessionMcp: $offersSessionMcp, namesCommandInvocations: $namesCommandInvocations, sideQuestions: $sideQuestions, supportsRewind: $supportsRewind, composerMode: $composerMode, assistantAgentModel: $assistantAgentModel, children: $children, childStatuses: $childStatuses, isRootSession: $isRootSession, isArchived: $isArchived, archivedSideChatCount: $archivedSideChatCount, cannotContinueMessage: $cannotContinueMessage, queuedMessages: $queuedMessages, localSend: $localSend, bridgeQueuedPrompts: $bridgeQueuedPrompts, lockedPromptIds: $lockedPromptIds, removingBridgePromptIds: $removingBridgePromptIds, bridgePromptAttachments: $bridgePromptAttachments, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, availableAgents: $availableAgents, availableProviders: $availableProviders, availableCommands: $availableCommands, selectedAgent: $selectedAgent, selectedAgentModel: $selectedAgentModel, promptDefaults: $promptDefaults, fastMode: $fastMode, stagedCommand: $stagedCommand, composerRestorations: $composerRestorations, composerLeftOutCount: $composerLeftOutCount, isRefreshing: $isRefreshing, bridgeYolo: $bridgeYolo, mainAgentRunning: $mainAgentRunning, backgroundCommands: $backgroundCommands, stoppingBackgroundCommandIds: $stoppingBackgroundCommandIds, isUpdatingApproval: $isUpdatingApproval, editsAutoAccepted: $editsAutoAccepted, launchHandoff: $launchHandoff, promptTurnShapes: $promptTurnShapes, interruptedTurn: $interruptedTurn, accountChoices: $accountChoices, computerAccountEmail: $computerAccountEmail, sesoriChatMatch: $sesoriChatMatch)';
 }
 
 
@@ -543,7 +550,7 @@ abstract mixin class $SessionDetailLoadedCopyWith<$Res> implements $SessionDetai
   factory $SessionDetailLoadedCopyWith(SessionDetailLoaded value, $Res Function(SessionDetailLoaded) _then) = _$SessionDetailLoadedCopyWithImpl;
 @override @useResult
 $Res call({
- SessionInteractionState interaction, List<MessageWithParts> messages, int? olderMessagesCursor, int? userMessagesBeforeOldest, bool isLoadingOlderMessages, List<SessionPromptIndexEntry>? promptIndex, Map<ToolOutputKey, ToolOutputFetch> toolOutputs, Map<String, String> streamingText, SessionStatus? sessionStatus, List<SesoriQuestionAsked> pendingQuestions, List<SesoriPermissionAsked> pendingPermissions, String? sessionTitle, Session session, bool isUpdatingAutoContinuation, String? pluginId, HarnessAccountSummary? account, bool? supportsPromptAttachments, bool? supportsFileUploads, bool offersSessionMcp, bool namesCommandInvocations, SideQuestionAvailability sideQuestions, bool supportsRewind, SessionComposerMode composerMode, AgentModel? assistantAgentModel, List<Session> children, Map<String, SessionStatus> childStatuses, bool? isRootSession, bool isArchived, int archivedSideChatCount, String? cannotContinueMessage, List<QueuedSessionSubmission> queuedMessages, LocalSendPhase localSend, List<QueuedSessionPrompt> bridgeQueuedPrompts, Set<String> takenBackPromptIds, Set<String> removingBridgePromptIds, Map<String, List<ComposerAttachment>> bridgePromptAttachments, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<AgentInfo> availableAgents, List<ProviderInfo> availableProviders, List<CommandInfo> availableCommands, String selectedAgent, AgentModel? selectedAgentModel, SessionPromptDefaults? promptDefaults, bool fastMode, CommandInfo? stagedCommand, int composerRestorations, bool isRefreshing, YoloSettingsResponse bridgeYolo, bool mainAgentRunning, List<ActiveSessionBackgroundCommand> backgroundCommands, Set<String> stoppingBackgroundCommandIds, bool isUpdatingApproval, bool editsAutoAccepted, SessionLaunchHandoff? launchHandoff, PromptTurnShapes promptTurnShapes, InterruptedTurnView interruptedTurn, List<HarnessAccountSummary> accountChoices, String? computerAccountEmail, SesoriChatMatch sesoriChatMatch
+ SessionInteractionState interaction, List<MessageWithParts> messages, int? olderMessagesCursor, int? userMessagesBeforeOldest, bool isLoadingOlderMessages, List<SessionPromptIndexEntry>? promptIndex, Map<ToolOutputKey, ToolOutputFetch> toolOutputs, Map<String, String> streamingText, SessionStatus? sessionStatus, List<SesoriQuestionAsked> pendingQuestions, List<SesoriPermissionAsked> pendingPermissions, String? sessionTitle, Session session, bool isUpdatingAutoContinuation, String? pluginId, HarnessAccountSummary? account, bool? supportsPromptAttachments, bool? supportsFileUploads, bool offersSessionMcp, bool namesCommandInvocations, SideQuestionAvailability sideQuestions, bool supportsRewind, SessionComposerMode composerMode, AgentModel? assistantAgentModel, List<Session> children, Map<String, SessionStatus> childStatuses, bool? isRootSession, bool isArchived, int archivedSideChatCount, String? cannotContinueMessage, List<QueuedSessionSubmission> queuedMessages, LocalSendPhase localSend, List<QueuedSessionPrompt> bridgeQueuedPrompts, Set<String> lockedPromptIds, Set<String> removingBridgePromptIds, Map<String, List<ComposerAttachment>> bridgePromptAttachments, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<AgentInfo> availableAgents, List<ProviderInfo> availableProviders, List<CommandInfo> availableCommands, String selectedAgent, AgentModel? selectedAgentModel, SessionPromptDefaults? promptDefaults, bool fastMode, CommandInfo? stagedCommand, int composerRestorations, int composerLeftOutCount, bool isRefreshing, YoloSettingsResponse bridgeYolo, bool mainAgentRunning, List<ActiveSessionBackgroundCommand> backgroundCommands, Set<String> stoppingBackgroundCommandIds, bool isUpdatingApproval, bool editsAutoAccepted, SessionLaunchHandoff? launchHandoff, PromptTurnShapes promptTurnShapes, InterruptedTurnView interruptedTurn, List<HarnessAccountSummary> accountChoices, String? computerAccountEmail, SesoriChatMatch sesoriChatMatch
 });
 
 
@@ -560,7 +567,7 @@ class _$SessionDetailLoadedCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? interaction = null,Object? messages = null,Object? olderMessagesCursor = freezed,Object? userMessagesBeforeOldest = freezed,Object? isLoadingOlderMessages = null,Object? promptIndex = freezed,Object? toolOutputs = null,Object? streamingText = null,Object? sessionStatus = freezed,Object? pendingQuestions = null,Object? pendingPermissions = null,Object? sessionTitle = freezed,Object? session = null,Object? isUpdatingAutoContinuation = null,Object? pluginId = freezed,Object? account = freezed,Object? supportsPromptAttachments = freezed,Object? supportsFileUploads = freezed,Object? offersSessionMcp = null,Object? namesCommandInvocations = null,Object? sideQuestions = null,Object? supportsRewind = null,Object? composerMode = null,Object? assistantAgentModel = freezed,Object? children = null,Object? childStatuses = null,Object? isRootSession = freezed,Object? isArchived = null,Object? archivedSideChatCount = null,Object? cannotContinueMessage = freezed,Object? queuedMessages = null,Object? localSend = null,Object? bridgeQueuedPrompts = null,Object? takenBackPromptIds = null,Object? removingBridgePromptIds = null,Object? bridgePromptAttachments = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? availableAgents = null,Object? availableProviders = null,Object? availableCommands = null,Object? selectedAgent = null,Object? selectedAgentModel = freezed,Object? promptDefaults = freezed,Object? fastMode = null,Object? stagedCommand = freezed,Object? composerRestorations = null,Object? isRefreshing = null,Object? bridgeYolo = null,Object? mainAgentRunning = null,Object? backgroundCommands = null,Object? stoppingBackgroundCommandIds = null,Object? isUpdatingApproval = null,Object? editsAutoAccepted = null,Object? launchHandoff = freezed,Object? promptTurnShapes = null,Object? interruptedTurn = null,Object? accountChoices = null,Object? computerAccountEmail = freezed,Object? sesoriChatMatch = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? interaction = null,Object? messages = null,Object? olderMessagesCursor = freezed,Object? userMessagesBeforeOldest = freezed,Object? isLoadingOlderMessages = null,Object? promptIndex = freezed,Object? toolOutputs = null,Object? streamingText = null,Object? sessionStatus = freezed,Object? pendingQuestions = null,Object? pendingPermissions = null,Object? sessionTitle = freezed,Object? session = null,Object? isUpdatingAutoContinuation = null,Object? pluginId = freezed,Object? account = freezed,Object? supportsPromptAttachments = freezed,Object? supportsFileUploads = freezed,Object? offersSessionMcp = null,Object? namesCommandInvocations = null,Object? sideQuestions = null,Object? supportsRewind = null,Object? composerMode = null,Object? assistantAgentModel = freezed,Object? children = null,Object? childStatuses = null,Object? isRootSession = freezed,Object? isArchived = null,Object? archivedSideChatCount = null,Object? cannotContinueMessage = freezed,Object? queuedMessages = null,Object? localSend = null,Object? bridgeQueuedPrompts = null,Object? lockedPromptIds = null,Object? removingBridgePromptIds = null,Object? bridgePromptAttachments = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? availableAgents = null,Object? availableProviders = null,Object? availableCommands = null,Object? selectedAgent = null,Object? selectedAgentModel = freezed,Object? promptDefaults = freezed,Object? fastMode = null,Object? stagedCommand = freezed,Object? composerRestorations = null,Object? composerLeftOutCount = null,Object? isRefreshing = null,Object? bridgeYolo = null,Object? mainAgentRunning = null,Object? backgroundCommands = null,Object? stoppingBackgroundCommandIds = null,Object? isUpdatingApproval = null,Object? editsAutoAccepted = null,Object? launchHandoff = freezed,Object? promptTurnShapes = null,Object? interruptedTurn = null,Object? accountChoices = null,Object? computerAccountEmail = freezed,Object? sesoriChatMatch = null,}) {
   return _then(SessionDetailLoaded(
 interaction: null == interaction ? _self.interaction : interaction // ignore: cast_nullable_to_non_nullable
 as SessionInteractionState,messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
@@ -595,7 +602,7 @@ as int,cannotContinueMessage: freezed == cannotContinueMessage ? _self.cannotCon
 as String?,queuedMessages: null == queuedMessages ? _self._queuedMessages : queuedMessages // ignore: cast_nullable_to_non_nullable
 as List<QueuedSessionSubmission>,localSend: null == localSend ? _self.localSend : localSend // ignore: cast_nullable_to_non_nullable
 as LocalSendPhase,bridgeQueuedPrompts: null == bridgeQueuedPrompts ? _self._bridgeQueuedPrompts : bridgeQueuedPrompts // ignore: cast_nullable_to_non_nullable
-as List<QueuedSessionPrompt>,takenBackPromptIds: null == takenBackPromptIds ? _self._takenBackPromptIds : takenBackPromptIds // ignore: cast_nullable_to_non_nullable
+as List<QueuedSessionPrompt>,lockedPromptIds: null == lockedPromptIds ? _self._lockedPromptIds : lockedPromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,removingBridgePromptIds: null == removingBridgePromptIds ? _self._removingBridgePromptIds : removingBridgePromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,bridgePromptAttachments: null == bridgePromptAttachments ? _self._bridgePromptAttachments : bridgePromptAttachments // ignore: cast_nullable_to_non_nullable
 as Map<String, List<ComposerAttachment>>,awaitingBridgeSubmissions: null == awaitingBridgeSubmissions ? _self._awaitingBridgeSubmissions : awaitingBridgeSubmissions // ignore: cast_nullable_to_non_nullable
@@ -609,6 +616,7 @@ as AgentModel?,promptDefaults: freezed == promptDefaults ? _self.promptDefaults 
 as SessionPromptDefaults?,fastMode: null == fastMode ? _self.fastMode : fastMode // ignore: cast_nullable_to_non_nullable
 as bool,stagedCommand: freezed == stagedCommand ? _self.stagedCommand : stagedCommand // ignore: cast_nullable_to_non_nullable
 as CommandInfo?,composerRestorations: null == composerRestorations ? _self.composerRestorations : composerRestorations // ignore: cast_nullable_to_non_nullable
+as int,composerLeftOutCount: null == composerLeftOutCount ? _self.composerLeftOutCount : composerLeftOutCount // ignore: cast_nullable_to_non_nullable
 as int,isRefreshing: null == isRefreshing ? _self.isRefreshing : isRefreshing // ignore: cast_nullable_to_non_nullable
 as bool,bridgeYolo: null == bridgeYolo ? _self.bridgeYolo : bridgeYolo // ignore: cast_nullable_to_non_nullable
 as YoloSettingsResponse,mainAgentRunning: null == mainAgentRunning ? _self.mainAgentRunning : mainAgentRunning // ignore: cast_nullable_to_non_nullable
@@ -762,7 +770,7 @@ $InterruptedTurnViewCopyWith<$Res> get interruptedTurn {
 
 
 class SessionDetailHarnessUnavailable implements SessionDetailState {
-  const SessionDetailHarnessUnavailable({required this.session, required this.interaction, this.isUpdatingAutoContinuation = false,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> takenBackPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_queuedMessages = queuedMessages,_takenBackPromptIds = takenBackPromptIds;
+  const SessionDetailHarnessUnavailable({required this.session, required this.interaction, this.isUpdatingAutoContinuation = false,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> lockedPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_queuedMessages = queuedMessages,_lockedPromptIds = lockedPromptIds;
   
 
  final  Session session;
@@ -793,15 +801,15 @@ class SessionDetailHarnessUnavailable implements SessionDetailState {
   return EqualUnmodifiableListView(_queuedMessages);
 }
 
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
- final  Set<String> _takenBackPromptIds;
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
-@override@JsonKey() Set<String> get takenBackPromptIds {
-  if (_takenBackPromptIds is EqualUnmodifiableSetView) return _takenBackPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+ final  Set<String> _lockedPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+@override@JsonKey() Set<String> get lockedPromptIds {
+  if (_lockedPromptIds is EqualUnmodifiableSetView) return _lockedPromptIds;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableSetView(_takenBackPromptIds);
+  return EqualUnmodifiableSetView(_lockedPromptIds);
 }
 
 /// Whether each user turn this state renders is a card or a bubble, as
@@ -818,18 +826,18 @@ $SessionDetailHarnessUnavailableCopyWith<SessionDetailHarnessUnavailable> get co
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailHarnessUnavailable&&(identical(other.session, session) || other.session == session)&&(identical(other.interaction, interaction) || other.interaction == interaction)&&(identical(other.isUpdatingAutoContinuation, isUpdatingAutoContinuation) || other.isUpdatingAutoContinuation == isUpdatingAutoContinuation)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.takenBackPromptIds, _takenBackPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailHarnessUnavailable&&(identical(other.session, session) || other.session == session)&&(identical(other.interaction, interaction) || other.interaction == interaction)&&(identical(other.isUpdatingAutoContinuation, isUpdatingAutoContinuation) || other.isUpdatingAutoContinuation == isUpdatingAutoContinuation)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.lockedPromptIds, _lockedPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,session,interaction,isUpdatingAutoContinuation,const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_takenBackPromptIds),promptTurnShapes);
+    return Object.hash(runtimeType,session,interaction,isUpdatingAutoContinuation,const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_lockedPromptIds),promptTurnShapes);
 }
 
 @override
 String toString() {
-    return 'SessionDetailState.harnessUnavailable(session: $session, interaction: $interaction, isUpdatingAutoContinuation: $isUpdatingAutoContinuation, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, queuedMessages: $queuedMessages, takenBackPromptIds: $takenBackPromptIds, promptTurnShapes: $promptTurnShapes)';
+    return 'SessionDetailState.harnessUnavailable(session: $session, interaction: $interaction, isUpdatingAutoContinuation: $isUpdatingAutoContinuation, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, queuedMessages: $queuedMessages, lockedPromptIds: $lockedPromptIds, promptTurnShapes: $promptTurnShapes)';
 }
 
 
@@ -840,7 +848,7 @@ abstract mixin class $SessionDetailHarnessUnavailableCopyWith<$Res> implements $
   factory $SessionDetailHarnessUnavailableCopyWith(SessionDetailHarnessUnavailable value, $Res Function(SessionDetailHarnessUnavailable) _then) = _$SessionDetailHarnessUnavailableCopyWithImpl;
 @override @useResult
 $Res call({
- Session session, SessionInteractionState interaction, bool isUpdatingAutoContinuation, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<QueuedSessionSubmission> queuedMessages, Set<String> takenBackPromptIds, PromptTurnShapes promptTurnShapes
+ Session session, SessionInteractionState interaction, bool isUpdatingAutoContinuation, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<QueuedSessionSubmission> queuedMessages, Set<String> lockedPromptIds, PromptTurnShapes promptTurnShapes
 });
 
 
@@ -857,7 +865,7 @@ class _$SessionDetailHarnessUnavailableCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? session = null,Object? interaction = null,Object? isUpdatingAutoContinuation = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? queuedMessages = null,Object? takenBackPromptIds = null,Object? promptTurnShapes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? session = null,Object? interaction = null,Object? isUpdatingAutoContinuation = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? queuedMessages = null,Object? lockedPromptIds = null,Object? promptTurnShapes = null,}) {
   return _then(SessionDetailHarnessUnavailable(
 session: null == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as Session,interaction: null == interaction ? _self.interaction : interaction // ignore: cast_nullable_to_non_nullable
@@ -865,7 +873,7 @@ as SessionInteractionState,isUpdatingAutoContinuation: null == isUpdatingAutoCon
 as bool,awaitingBridgeSubmissions: null == awaitingBridgeSubmissions ? _self._awaitingBridgeSubmissions : awaitingBridgeSubmissions // ignore: cast_nullable_to_non_nullable
 as List<AwaitingBridgeSubmission>,launchFollowUps: null == launchFollowUps ? _self._launchFollowUps : launchFollowUps // ignore: cast_nullable_to_non_nullable
 as List<LaunchFollowUp>,queuedMessages: null == queuedMessages ? _self._queuedMessages : queuedMessages // ignore: cast_nullable_to_non_nullable
-as List<QueuedSessionSubmission>,takenBackPromptIds: null == takenBackPromptIds ? _self._takenBackPromptIds : takenBackPromptIds // ignore: cast_nullable_to_non_nullable
+as List<QueuedSessionSubmission>,lockedPromptIds: null == lockedPromptIds ? _self._lockedPromptIds : lockedPromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,promptTurnShapes: null == promptTurnShapes ? _self.promptTurnShapes : promptTurnShapes // ignore: cast_nullable_to_non_nullable
 as PromptTurnShapes,
   ));
@@ -896,7 +904,7 @@ $PromptTurnShapesCopyWith<$Res> get promptTurnShapes {
 
 
 class SessionDetailFailed implements SessionDetailState {
-  const SessionDetailFailed({required this.reason,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> takenBackPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_queuedMessages = queuedMessages,_takenBackPromptIds = takenBackPromptIds;
+  const SessionDetailFailed({required this.reason,  List<AwaitingBridgeSubmission> awaitingBridgeSubmissions = const [],  List<LaunchFollowUp> launchFollowUps = const [],  List<QueuedSessionSubmission> queuedMessages = const [],  Set<String> lockedPromptIds = const {}, this.promptTurnShapes = const PromptTurnShapes()}): _awaitingBridgeSubmissions = awaitingBridgeSubmissions,_launchFollowUps = launchFollowUps,_queuedMessages = queuedMessages,_lockedPromptIds = lockedPromptIds;
   
 
  final  RemoteFailureReason reason;
@@ -933,15 +941,15 @@ class SessionDetailFailed implements SessionDetailState {
   return EqualUnmodifiableListView(_queuedMessages);
 }
 
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
- final  Set<String> _takenBackPromptIds;
-/// Those of [queuedMessages] a blocked harness had accepted, which offer no
-/// action until a load could say what became of them.
-@override@JsonKey() Set<String> get takenBackPromptIds {
-  if (_takenBackPromptIds is EqualUnmodifiableSetView) return _takenBackPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+ final  Set<String> _lockedPromptIds;
+/// Those of [queuedMessages] the computer may hold, which offer no action;
+/// see `PromptSendQueue.lockedPromptIds`.
+@override@JsonKey() Set<String> get lockedPromptIds {
+  if (_lockedPromptIds is EqualUnmodifiableSetView) return _lockedPromptIds;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableSetView(_takenBackPromptIds);
+  return EqualUnmodifiableSetView(_lockedPromptIds);
 }
 
 /// Whether each user turn this state renders is a card or a bubble, as
@@ -958,18 +966,18 @@ $SessionDetailFailedCopyWith<SessionDetailFailed> get copyWith => _$SessionDetai
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailFailed&&(identical(other.reason, reason) || other.reason == reason)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.takenBackPromptIds, _takenBackPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionDetailFailed&&(identical(other.reason, reason) || other.reason == reason)&&const DeepCollectionEquality().equals(other.awaitingBridgeSubmissions, _awaitingBridgeSubmissions)&&const DeepCollectionEquality().equals(other.launchFollowUps, _launchFollowUps)&&const DeepCollectionEquality().equals(other.queuedMessages, _queuedMessages)&&const DeepCollectionEquality().equals(other.lockedPromptIds, _lockedPromptIds)&&(identical(other.promptTurnShapes, promptTurnShapes) || other.promptTurnShapes == promptTurnShapes));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,reason,const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_takenBackPromptIds),promptTurnShapes);
+    return Object.hash(runtimeType,reason,const DeepCollectionEquality().hash(_awaitingBridgeSubmissions),const DeepCollectionEquality().hash(_launchFollowUps),const DeepCollectionEquality().hash(_queuedMessages),const DeepCollectionEquality().hash(_lockedPromptIds),promptTurnShapes);
 }
 
 @override
 String toString() {
-    return 'SessionDetailState.failed(reason: $reason, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, queuedMessages: $queuedMessages, takenBackPromptIds: $takenBackPromptIds, promptTurnShapes: $promptTurnShapes)';
+    return 'SessionDetailState.failed(reason: $reason, awaitingBridgeSubmissions: $awaitingBridgeSubmissions, launchFollowUps: $launchFollowUps, queuedMessages: $queuedMessages, lockedPromptIds: $lockedPromptIds, promptTurnShapes: $promptTurnShapes)';
 }
 
 
@@ -980,7 +988,7 @@ abstract mixin class $SessionDetailFailedCopyWith<$Res> implements $SessionDetai
   factory $SessionDetailFailedCopyWith(SessionDetailFailed value, $Res Function(SessionDetailFailed) _then) = _$SessionDetailFailedCopyWithImpl;
 @override @useResult
 $Res call({
- RemoteFailureReason reason, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<QueuedSessionSubmission> queuedMessages, Set<String> takenBackPromptIds, PromptTurnShapes promptTurnShapes
+ RemoteFailureReason reason, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<QueuedSessionSubmission> queuedMessages, Set<String> lockedPromptIds, PromptTurnShapes promptTurnShapes
 });
 
 
@@ -997,13 +1005,13 @@ class _$SessionDetailFailedCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? queuedMessages = null,Object? takenBackPromptIds = null,Object? promptTurnShapes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? queuedMessages = null,Object? lockedPromptIds = null,Object? promptTurnShapes = null,}) {
   return _then(SessionDetailFailed(
 reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
 as RemoteFailureReason,awaitingBridgeSubmissions: null == awaitingBridgeSubmissions ? _self._awaitingBridgeSubmissions : awaitingBridgeSubmissions // ignore: cast_nullable_to_non_nullable
 as List<AwaitingBridgeSubmission>,launchFollowUps: null == launchFollowUps ? _self._launchFollowUps : launchFollowUps // ignore: cast_nullable_to_non_nullable
 as List<LaunchFollowUp>,queuedMessages: null == queuedMessages ? _self._queuedMessages : queuedMessages // ignore: cast_nullable_to_non_nullable
-as List<QueuedSessionSubmission>,takenBackPromptIds: null == takenBackPromptIds ? _self._takenBackPromptIds : takenBackPromptIds // ignore: cast_nullable_to_non_nullable
+as List<QueuedSessionSubmission>,lockedPromptIds: null == lockedPromptIds ? _self._lockedPromptIds : lockedPromptIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,promptTurnShapes: null == promptTurnShapes ? _self.promptTurnShapes : promptTurnShapes // ignore: cast_nullable_to_non_nullable
 as PromptTurnShapes,
   ));

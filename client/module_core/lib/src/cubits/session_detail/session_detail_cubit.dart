@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:bloc/bloc.dart";
 import "package:collection/collection.dart";
@@ -18,6 +19,7 @@ import "../../foundation/models/composer/composer_draft.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
 import "../../foundation/models/composer/restored_submission.dart";
+import "../../foundation/models/composer/take_back_refusal.dart";
 import "../../foundation/models/composer/unsent_composer.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
@@ -250,6 +252,18 @@ class SessionDetailCubit(
   /// The composer's images after a stop restored queued messages into it,
   /// until the composer stages them; see [restoredAttachments].
   List<ComposerAttachment> _restoredAttachments = const [];
+
+  /// Where the caret goes as the composer takes up a message Edit moved into
+  /// it, until it did; see [restoredSelection].
+  ({int base, int extent})? _restoredSelection;
+
+  /// See [SessionDetailLoaded.composerLeftOutCount].
+  int _leftOutCount = 0;
+
+  /// The message Edit is moving into the composer. All that time the draft on
+  /// the device has its words in front, so closing the app can show them twice
+  /// but never lose them.
+  ReturnedPrompt? _takingBack;
 
   /// See [SessionDetailLoaded.composerRestorations].
   int _composerRestorations = 0;
@@ -485,19 +499,21 @@ class SessionDetailCubit(
           accountChoices: _accountChoices(session: next.session),
           computerAccountEmail: _computerAccountEmail(session: next.session),
           sesoriChatMatch: _sesoriChatMatch,
+          composerLeftOutCount: _leftOutCount,
         ),
       SessionDetailLoaded(:final session) => next.copyWith(
         account: _accountOf(session: session),
         accountChoices: _accountChoices(session: session),
         computerAccountEmail: _computerAccountEmail(session: session),
         sesoriChatMatch: _sesoriChatMatch,
+        composerLeftOutCount: _leftOutCount,
       ),
       SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => next,
     };
     super.emit(
       _withInterruptedTurn(
         state: _withPromptTurnShapes(
-          state: shown.copyWith(takenBackPromptIds: _promptQueue.takenBackPromptIds),
+          state: shown.copyWith(lockedPromptIds: _promptQueue.lockedPromptIds),
           namesCommandInvocations: _namesCommandInvocations,
         ),
       ),
@@ -3241,6 +3257,7 @@ class SessionDetailCubit(
         _promptQueue.enqueueUnconfirmed(
           submission: message.submission,
           failure: message.notFound(now: now),
+          wasSent: message.firstSentAt != null,
         );
       }
     }
@@ -3295,10 +3312,10 @@ class SessionDetailCubit(
   }
 
   /// Also before the first load, where the launch-seeded composer queues.
-  /// Refuses an accepted one that no load accounted for yet, as it may still
-  /// run; its row offers no Cancel.
+  /// Refuses one the computer may hold, as it may still run; its row offers no
+  /// Cancel.
   void cancelQueuedMessage({required String promptId}) {
-    if (_promptQueue.takenBackPromptIds.contains(promptId)) return;
+    if (_promptQueue.lockedPromptIds.contains(promptId)) return;
     final removed = _promptQueue.cancel(_promptQueue.items.indexWhere((item) => item.promptId == promptId));
     if (removed != null) {
       _staleOptionsRecoveryAttemptedPromptIds.remove(removed.promptId);
@@ -3578,7 +3595,19 @@ class SessionDetailCubit(
       fileUploads: current.supportsFileUploads,
     )) {
       // Preserve authored FIFO order: the blocked attachment stays visible and
-      // cancellable rather than allowing later text prompts to overtake it.
+      // cancellable rather than allowing later text prompts to overtake it. One
+      // that was sent and can't go again any more is so too: the load that said
+      // so would have settled it, had the computer taken it.
+      final isStranded = pendingSubmission.attachments.any(
+        (attachment) => isComposerAttachmentStranded(
+          attachment: attachment,
+          inlineImages: current.supportsPromptAttachments,
+          fileUploads: current.supportsFileUploads,
+        ),
+      );
+      if (isStranded && _canConfirmRestored && _promptQueue.unlock(promptId: pendingSubmission.promptId)) {
+        _emitQueueUpdate(current);
+      }
       return;
     }
     final submission = _promptQueue.beginSend();
@@ -3602,7 +3631,7 @@ class SessionDetailCubit(
     // Stopped before it left the app. A stop still running takes it back into
     // the composer, or sends it on when it is refused.
     if (_abortRequestInFlight) {
-      _promptQueue.failSend();
+      _promptQueue.failSend(mayHaveArrived: false);
       return _emitQueueUpdate();
     }
     if (sendingAtStop()) {
@@ -3646,7 +3675,7 @@ class SessionDetailCubit(
         case ErrorResponse(:final error) when sendingAtStop():
           logw("Failed to send a queued session submission a stop left in flight", error);
         case ErrorResponse(:final error) when SessionRepository.isStalePromptOptionsError(error: error):
-          sendSettledElsewhere = !_promptQueue.failSend();
+          sendSettledElsewhere = !_promptQueue.failSend(mayHaveArrived: false);
           if (!sendSettledElsewhere) {
             if (!_staleOptionsRecoveryAttemptedPromptIds.add(submission.promptId)) {
               if (!isClosed) _noticeStream.add(const SessionDetailPromptOptionsRecoveryFailed());
@@ -3737,7 +3766,7 @@ class SessionDetailCubit(
   bool _settleFailedSend({required int sendConnectionGeneration, required PromptSendFailure failure}) =>
       sendConnectionGeneration == _connectionGeneration
       ? _promptQueue.holdFailedSend(failure: failure)
-      : _promptQueue.failSend();
+      : _promptQueue.failSend(mayHaveArrived: !failure.provesNotRun);
 
   /// Sends the failed head again, under its original prompt id unless the
   /// bridge accepted and lost it. A head refused for a gone pick goes with the
@@ -4046,12 +4075,25 @@ class SessionDetailCubit(
   /// once staged; see [acknowledgeRestoredAttachments].
   List<ComposerAttachment> get restoredAttachments => _restoredAttachments;
 
-  void acknowledgeRestoredAttachments() => _restoredAttachments = const [];
+  /// Where a restoring composer puts the caret, taking the keyboard: the end of
+  /// the message Edit moved into it. Null for any other restoration.
+  ({int base, int extent})? get restoredSelection => _restoredSelection;
+
+  void acknowledgeRestoredAttachments() {
+    _restoredAttachments = const [];
+    _restoredSelection = null;
+  }
+
+  /// The composer's images, those of a return it has not staged yet included.
+  List<ComposerAttachment> get _heldAttachments =>
+      _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments;
 
   /// A side question takes no images, so staging one leaves that mode.
   void trackComposerAttachments({required List<ComposerAttachment> attachments}) {
+    final removedLast = _composerAttachments.isNotEmpty && attachments.isEmpty;
     _composerAttachments = attachments;
     if (attachments.isNotEmpty) leaveSideQuestion();
+    if (removedLast) _forgetLeftOutOnceCleared();
   }
 
   /// An edit's words stay off the saved draft, which keeps what the composer
@@ -4061,19 +4103,206 @@ class SessionDetailCubit(
   void saveComposerDraft({required ComposerDraft draft}) {
     if (_sideQuestionTyped(draft: draft) case final question?) {
       _override = const _SideQuestionOverride();
-      // Only the mode is not saved: a restored draft comes back as plain text.
-      _composerDraftRepository.saveForSession(sessionId: _sessionId, draft: question);
       _fillComposer(draft: question, restoredPrefix: "", attachments: const [], stagedCommand: null);
+      // Only the mode is not saved: a restored draft comes back as plain text.
+      unawaited(_storeDraft());
       return;
     }
     _composerDraft = draft;
-    if (_edit == null) _composerDraftRepository.saveForSession(sessionId: _sessionId, draft: draft);
+    if (_edit == null) unawaited(_storeDraft());
+    _forgetLeftOutOnceCleared();
+  }
+
+  /// Stores what the composer holds, or held before an edit, behind the message
+  /// Edit is moving into it. Returns whether that reached the device.
+  Future<bool> _storeDraft() => _composerDraftRepository.saveForSession(
+    sessionId: _sessionId,
+    draft: _draftCalculator.joinParagraphs(drafts: [?_takingBack?.draft, _edit?.held.draft ?? _composerDraft]),
+  );
+
+  void _forgetLeftOutOnceCleared() {
+    if (_leftOutCount == 0 || _edit != null) return;
+    if (_composerDraft.text.trim().isNotEmpty || _composerAttachments.isNotEmpty) return;
+    _leftOutCount = 0;
+    if (state case final SessionDetailLoaded current when !isClosed) emit(current);
   }
 
   void clearComposerDraft() {
     _composerDraft = ComposerDraft.typed(text: "");
     _restoredDraftPrefix = "";
-    if (_edit == null) _composerDraftRepository.clearForSession(sessionId: _sessionId);
+    if (_edit == null) unawaited(_storeDraft());
+    _forgetLeftOutOnceCleared();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Edit an unsent message
+  // ---------------------------------------------------------------------------
+
+  /// Moves the unsent message [promptId] into the composer, ahead of what it
+  /// holds: first into the draft on the device, then out of the bridge's queue
+  /// if it waits there, and only then into the composer as its row goes. A
+  /// refusal says why through [noticeStream] and changes nothing.
+  Future<void> editUnsentMessage({required String promptId}) async {
+    // A second tap before the first one's row could change.
+    if (_takingBack?.promptId == promptId) return;
+    final message = _editableUnsent(promptId: promptId);
+    if (message == null) {
+      // Moved already, and its row is on its way out.
+      if (_returnedPromptIds.contains(promptId)) return;
+      return _refuseTakeBack(refusal: TakeBackRefusal.alreadySent);
+    }
+    if (_takeBackRefusal(adding: message.prompt.attachments) case final refusal?) {
+      return _refuseTakeBack(refusal: refusal);
+    }
+    final returnedBefore = _returnedPromptIds.contains(promptId);
+    _takingBack = message.prompt;
+    final stored = await _storeDraft();
+    // What a chat closed meanwhile leaves is the draft with the message in
+    // front, beside its row unless the bridge removed that.
+    if (isClosed) return;
+    final refusal = switch (message.bridgePrompt) {
+      _ when !stored => TakeBackRefusal.failed,
+      final prompt? => await _removeFromBridgeQueue(prompt: prompt),
+      // It may have started to send meanwhile.
+      null => switch (_editableUnsent(promptId: promptId)) {
+        (prompt: _, leftOutCount: _, bridgePrompt: null) => null,
+        _ => TakeBackRefusal.alreadySent,
+      },
+    };
+    if (isClosed) return;
+    _takingBack = null;
+    _cancellingBridgePromptIds.remove(promptId);
+    // A stop meanwhile returned it to the composer already.
+    final returnedByStop = !returnedBefore && _returnedPromptIds.contains(promptId);
+    if (refusal != null || returnedByStop) {
+      unawaited(_storeDraft());
+      _showRemovingBridgePrompts();
+      if (refusal != null && !returnedByStop) _refuseTakeBack(refusal: refusal);
+      return;
+    }
+    _settlePrompt(promptId: promptId);
+    _returnedPromptIds.add(promptId);
+    _moveIntoComposer(message: message.prompt, leftOutCount: message.leftOutCount);
+    _tryDrainQueue();
+  }
+
+  /// Puts [message] at the very front of the composer, which goes back to
+  /// adding a prompt if it held a side question, in the one state that no
+  /// longer shows its row.
+  void _moveIntoComposer({required ReturnedPrompt message, required int leftOutCount}) {
+    if (_override is _SideQuestionOverride) _override = null;
+    _restoredDraftPrefix = "";
+    _restoreToComposer(
+      unsent: [message],
+      stagedCommand: switch (state) {
+        SessionDetailLoaded(:final stagedCommand) => stagedCommand,
+        SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => null,
+      },
+    );
+    _leftOutCount += leftOutCount;
+    final end = message.draft?.text.length ?? _composerDraft.text.length;
+    _restoredSelection = (base: end, extent: end);
+    _emitQueueUpdate(switch (state) {
+      final SessionDetailLoaded current => current.copyWith(
+        bridgeQueuedPrompts: [
+          for (final prompt in current.bridgeQueuedPrompts)
+            if (prompt.id != message.promptId) prompt,
+        ],
+        removingBridgePromptIds: {..._cancellingBridgePromptIds},
+        composerMode: _composerMode,
+        composerRestorations: _composerRestorations,
+        stagedCommand: null,
+      ),
+      final current && (SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed()) =>
+        current,
+    });
+  }
+
+  void _refuseTakeBack({required TakeBackRefusal refusal}) =>
+      _noticeStream.add(SessionDetailTakeBackRefused(refusal: refusal));
+
+  /// Why the composer can't take a message with [adding] now, or null.
+  TakeBackRefusal? _takeBackRefusal({required List<ComposerAttachment> adding}) {
+    if (_refuseWhenInteractionBlocked(action: "edit an unsent message") || _edit != null || _takingBack != null) {
+      return TakeBackRefusal.failed;
+    }
+    final bytes = [..._heldAttachments, ...adding].fold(0, (total, attachment) => total + attachment.inlineByteCount);
+    return bytes > maxComposerPromptAttachmentBytes ? TakeBackRefusal.attachmentsOverBudget : null;
+  }
+
+  /// The message [promptId] while its row offers Cancel or Remove, and so Edit:
+  /// its words, how many of its attachments are gone, and its entry when it
+  /// waits in the bridge's queue. A handoff's words are not the user's.
+  ({ReturnedPrompt prompt, int leftOutCount, QueuedSessionPrompt? bridgePrompt})? _editableUnsent({
+    required String promptId,
+  }) {
+    if (state case SessionDetailLoaded(:final bridgeQueuedPrompts)) {
+      if (bridgeQueuedPrompts.firstWhereOrNull((prompt) => prompt.id == promptId) case final prompt?) {
+        if (prompt.handoff != null || prompt.dispatchState == QueuedPromptDispatchState.dispatched) return null;
+        final attachments = _promptQueue.bridgePromptAttachments[promptId] ?? const <ComposerAttachment>[];
+        return (
+          prompt: (
+            promptId: promptId,
+            draft: _draftCalculator.bridgePromptDraft(prompt: prompt),
+            attachments: attachments,
+          ),
+          leftOutCount: math.max(0, prompt.attachmentCount - attachments.length),
+          bridgePrompt: prompt,
+        );
+      }
+    }
+    final submission = [
+      if (_promptQueue.failed case LocalSendFailed(:final submission, :final failure) when failure.provesNotRun)
+        submission,
+      for (final item in _promptQueue.items)
+        if (!_promptQueue.lockedPromptIds.contains(item.promptId)) item,
+    ].firstWhereOrNull((submission) => submission.promptId == promptId);
+    if (submission == null) return null;
+    return (
+      prompt: _unsentSubmission(submission: submission),
+      leftOutCount: submission.missingAttachmentCount,
+      bridgePrompt: null,
+    );
+  }
+
+  /// Takes [prompt] out of the bridge's queue, its row reading as removing
+  /// until the answer. Returns why it could not, or null.
+  Future<TakeBackRefusal?> _removeFromBridgeQueue({required QueuedSessionPrompt prompt}) async {
+    _cancellingBridgePromptIds.add(prompt.id);
+    _showRemovingBridgePrompts();
+    final result = await _sessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: prompt.id);
+    switch (result) {
+      case SuccessResponse():
+        return null;
+      // The bridge queues it no longer.
+      case ErrorResponse(error: NonSuccessCodeError(errorCode: 404)):
+        return TakeBackRefusal.alreadySent;
+      case ErrorResponse(:final error):
+        logw("Taking back a queued prompt was not confirmed for $_sessionId/${prompt.id}", error);
+        _keepOwnCopy(prompt: prompt);
+        return TakeBackRefusal.failed;
+    }
+  }
+
+  /// Keeps [prompt], which the bridge may have removed without its answer
+  /// arriving, as this app's own accepted message: unseen while the bridge
+  /// lists it, and otherwise held for the user once a load finds it nowhere.
+  void _keepOwnCopy({required QueuedSessionPrompt prompt}) {
+    final current = state;
+    if (isClosed || current is! SessionDetailLoaded) return;
+    if (_accountedUserMessages.any((message) => message.promptId == prompt.id)) return;
+    _adoptAccepted(
+      submission: _composerDraftRepository.bridgePromptSubmission(
+        prompt: prompt,
+        attachments: _promptQueue.bridgePromptAttachments[prompt.id] ?? const [],
+        agent: _agentToSend(state: current),
+        agentModel: current.selectedAgentModel,
+        fastMode: current.runsFastMode,
+      ),
+      since: null,
+      sentAt: DateTime.fromMillisecondsSinceEpoch(prompt.createdAt),
+    );
+    _emitQueueUpdate();
   }
 
   // ---------------------------------------------------------------------------
@@ -4142,7 +4371,7 @@ class SessionDetailCubit(
           (
             draft: _composerDraft,
             restoredPrefix: _restoredDraftPrefix,
-            attachments: _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments,
+            attachments: _heldAttachments,
             command: current.stagedCommand,
           ),
     );
@@ -4377,6 +4606,7 @@ class SessionDetailCubit(
     _composerDraft = draft;
     _restoredDraftPrefix = restoredPrefix;
     _restoredAttachments = attachments;
+    _restoredSelection = null;
     _composerRestorations++;
     final current = state;
     if (current is! SessionDetailLoaded) return;
@@ -5118,7 +5348,6 @@ class SessionDetailCubit(
           restored: restored,
         ),
       };
-      _composerDraftRepository.saveForSession(sessionId: _sessionId, draft: restoration.draft);
       _override = edit.withHeld(
         held: (
           draft: restoration.draft,
@@ -5127,6 +5356,7 @@ class SessionDetailCubit(
           command: null,
         ),
       );
+      unawaited(_storeDraft());
       return;
     }
     final restoration = switch (stagedCommand) {
@@ -5148,8 +5378,8 @@ class SessionDetailCubit(
     // does not fit, so its own images, which fit before the stop, go first.
     // An earlier return the composer has not staged yet already holds them,
     // and its messages' images, which its own report would not.
-    final heldAttachments = _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments;
-    _restoredAttachments = [...heldAttachments, for (final prompt in unsent) ...prompt.attachments];
+    _restoredAttachments = [..._heldAttachments, for (final prompt in unsent) ...prompt.attachments];
+    _restoredSelection = null;
     _composerRestorations++;
   }
 

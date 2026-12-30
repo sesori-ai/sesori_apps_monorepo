@@ -251,6 +251,7 @@ export "src/foundation/models/composer/prompt_send_failure.dart";
 export "src/foundation/models/composer/queued_session_submission.dart";
 export "src/foundation/models/composer/restored_composer.dart";
 export "src/foundation/models/composer/restored_submission.dart";
+export "src/foundation/models/composer/take_back_refusal.dart";
 export "src/foundation/models/composer/unsent_composer.dart";
 export "src/foundation/models/feedback/feedback_issue.dart";
 export "src/foundation/models/feedback/feedback_prompt_config.dart";

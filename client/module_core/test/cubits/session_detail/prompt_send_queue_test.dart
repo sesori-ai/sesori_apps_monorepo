@@ -150,7 +150,7 @@ void main() {
       fastMode: false,
     );
     final queue = PromptSendQueue()
-      ..enqueueUnconfirmed(submission: _first, failure: failure)
+      ..enqueueUnconfirmed(submission: _first, wasSent: true, failure: failure)
       ..enqueue(later);
     expect(queue.items, [_first, later]);
     expect(queue.owedPromptIds, {"prompt-1", "prompt-2"});
@@ -195,7 +195,7 @@ void main() {
           expect(queue.awaitingBridge, isEmpty);
           if (!accepted) {
             expect(queue.isActiveSettledElsewhere, isTrue);
-            expect(queue.failSend(), isFalse);
+            expect(queue.failSend(mayHaveArrived: false), isFalse);
           }
           expect(retained.clear, throwsUnsupportedError);
           expect(retainedAttachments.clear, throwsUnsupportedError);
@@ -327,7 +327,7 @@ void main() {
       queue.enqueue(_existing);
       queue.beginSend();
 
-      queue.failSend();
+      queue.failSend(mayHaveArrived: false);
 
       expect(queue.active, isNull);
       expect(queue.items.map((e) => e.displayText), ["retried", "existing"]);
@@ -438,7 +438,7 @@ void main() {
       final sent = queue.beginSend();
       expect(sent?.displayText, "msg1");
 
-      queue.failSend();
+      queue.failSend(mayHaveArrived: false);
       expect(queue.items.map((e) => e.displayText), ["msg1", "msg2"]);
 
       expect(queue.beginSend()?.displayText, "msg1");

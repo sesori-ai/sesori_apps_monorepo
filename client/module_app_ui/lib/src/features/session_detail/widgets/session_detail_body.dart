@@ -484,6 +484,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         PregoPopupAlertsNotificationsVariant.warning,
         const Duration(seconds: 3),
       ),
+      SessionDetailTakeBackRefused(:final refusal) => (
+        _takeBackRefusalText(refusal: refusal),
+        null,
+        PregoPopupAlertsNotificationsVariant.warning,
+        const Duration(seconds: 3),
+      ),
       SessionDetailPromptOptionsUpdated() => (
         context.loc.sessionDetailPromptOptionsUpdated,
         null,
@@ -1074,7 +1080,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
-        :final takenBackPromptIds,
+        :final lockedPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1090,7 +1096,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
-          takenBackPromptIds: takenBackPromptIds,
+          lockedPromptIds: lockedPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: null,
@@ -1129,7 +1135,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
-        :final takenBackPromptIds,
+        :final lockedPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1153,7 +1159,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
-          takenBackPromptIds: takenBackPromptIds,
+          lockedPromptIds: lockedPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: PregoBrandLogo.displayNameFor(session.pluginId),
@@ -1163,7 +1169,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         :final awaitingBridgeSubmissions,
         :final launchFollowUps,
         :final queuedMessages,
-        :final takenBackPromptIds,
+        :final lockedPromptIds,
         :final promptTurnShapes,
       ) =>
         _withOwedMessages(
@@ -1174,7 +1180,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           awaitingBridgeSubmissions: awaitingBridgeSubmissions,
           launchFollowUps: launchFollowUps,
           queuedMessages: queuedMessages,
-          takenBackPromptIds: takenBackPromptIds,
+          lockedPromptIds: lockedPromptIds,
           promptTurnShapes: promptTurnShapes,
           columnWidths: columnWidths,
           harnessName: null,
@@ -1226,7 +1232,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     required List<AwaitingBridgeSubmission> awaitingBridgeSubmissions,
     required List<LaunchFollowUp> launchFollowUps,
     required List<QueuedSessionSubmission> queuedMessages,
-    required Set<String> takenBackPromptIds,
+    required Set<String> lockedPromptIds,
     required PromptTurnShapes promptTurnShapes,
     required String? harnessName,
     required SessionDetailColumnWidths? columnWidths,
@@ -1255,7 +1261,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
             awaitingBridgeSubmissions: awaitingBridgeSubmissions,
             launchFollowUps: launchFollowUps,
             queuedMessages: queuedMessages,
-            lockedPromptIds: takenBackPromptIds,
+            lockedPromptIds: lockedPromptIds,
             onRetryLaunchFollowUp: cubit.retryLaunchFollowUp,
             onRemoveLaunchFollowUp: cubit.removeLaunchFollowUp,
             onCancelQueuedMessage: cubit.cancelQueuedMessage,
@@ -1322,7 +1328,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       awaitingBridgeSubmissions: loading.awaitingBridgeSubmissions,
       launchFollowUps: loading.launchFollowUps,
       queuedMessages: loading.queuedMessages,
-      lockedPromptIds: loading.takenBackPromptIds,
+      lockedPromptIds: loading.lockedPromptIds,
       onRetryLaunchFollowUp: cubit.retryLaunchFollowUp,
       onRemoveLaunchFollowUp: cubit.removeLaunchFollowUp,
       onCancelQueuedMessage: cubit.cancelQueuedMessage,
@@ -1641,6 +1647,15 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   void _scheduleModal(bool Function() show) => Future.delayed(const Duration(milliseconds: 200), () {
     if (mounted && !show()) _unfoldCard();
   });
+
+  String _takeBackRefusalText({required TakeBackRefusal refusal}) {
+    final loc = context.loc;
+    return switch (refusal) {
+      TakeBackRefusal.failed => loc.sessionDetailTakeBackFailed,
+      TakeBackRefusal.alreadySent => loc.sessionDetailTakeBackAlreadySent,
+      TakeBackRefusal.attachmentsOverBudget => loc.sessionDetailAttachmentBudgetExceeded,
+    };
+  }
 
   bool get _isCurrentPage =>
       context.read<SessionDetailCubit>().isRouteVisible && (ModalRoute.of(context)?.isCurrent ?? false);

@@ -659,11 +659,11 @@ void main() {
       final promptId = await accept(before);
       await before.blockHarness();
       await before.send(text: "never sent");
-      expect(before.loaded.takenBackPromptIds, {promptId});
+      expect(before.loaded.lockedPromptIds, {promptId});
 
       final app = await open(online: true, blocked: true, awaitingHarnessSync: true);
       expect(app.cubit.state, isA<SessionDetailHarnessUnavailable>());
-      expect(app.cubit.state.takenBackPromptIds, {promptId});
+      expect(app.cubit.state.lockedPromptIds, {promptId});
     });
 
     test("is dropped after a restart when the bridge lists it or the chat shows it", () async {
@@ -1192,7 +1192,7 @@ void main() {
         app.bridgeQueue = null;
         await app.unblockHarness();
         expect(app.loaded.interaction.canInteract, isTrue);
-        expect(app.loaded.takenBackPromptIds, promptIds);
+        expect(app.loaded.lockedPromptIds, promptIds);
         app.cubit
           ..cancelShownMessage(index: 1)
           ..cancelShownMessage(index: 0);
@@ -1204,13 +1204,13 @@ void main() {
         await app.cubit.reload();
         await pumpEventQueue();
         expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
-        expect(app.loaded.takenBackPromptIds, {promptIds.last}, reason: "until the first is settled");
+        expect(app.loaded.lockedPromptIds, {promptIds.last}, reason: "until the first is settled");
 
         app.cubit.removeShownFailedSend();
         await pumpEventQueue();
         expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
         expect(app.unsentPromptIds, [promptIds.last]);
-        expect(app.loaded.takenBackPromptIds, isEmpty);
+        expect(app.loaded.lockedPromptIds, isEmpty);
       });
 
       test("Cancel is pressed before a load that then finds it", () async {
@@ -1229,7 +1229,7 @@ void main() {
         await app.cubit.reload();
         await pumpEventQueue();
         expect(app.unsentPromptIds, isEmpty);
-        expect(app.loaded.takenBackPromptIds, isEmpty);
+        expect(app.loaded.lockedPromptIds, isEmpty);
         expect(persister.strings, isEmpty);
       });
 
@@ -1295,6 +1295,338 @@ void main() {
     }
   });
 
+  group("Edit on an unsent message", () {
+    /// Everything [app] shows of the composer and the rows.
+    void expectMoved({required _App app, required String box}) {
+      expect(app.cubit.composerDraft.text, box);
+      expect(app.unsentTexts, isEmpty);
+      expect(app.loaded.bridgeQueuedPrompts, isEmpty);
+      expect(app.refusals, isEmpty);
+    }
+
+    Future<_App> openWithQueued({required List<String> texts}) async {
+      final app = await open(online: true);
+      app.status.add(_offline);
+      await pumpEventQueue();
+      for (final text in texts) {
+        await app.send(text: text);
+      }
+      await pumpEventQueue();
+      return app;
+    }
+
+    /// With a message on its way, so the next ones wait behind it.
+    Future<_App> openBehindSend() async {
+      final app = await open(online: true);
+      app.answer = () => Completer<ApiResponse<void>>().future;
+      unawaited(app.send(text: "first"));
+      await pumpEventQueue();
+      return app;
+    }
+
+    void type({required _App app, required String text}) =>
+        app.cubit.saveComposerDraft(draft: ComposerDraft.typed(text: text));
+
+    test("puts it in front of half-typed text, with the caret between them", () async {
+      final app = await openWithQueued(texts: ["hello"]);
+      type(app: app, text: "half ty");
+      await app.cubit.editUnsentMessage(promptId: app.unsentPromptIds.single);
+
+      expectMoved(app: app, box: "hello\n\nhalf ty");
+      expect(app.cubit.restoredSelection, (base: 5, extent: 5));
+      expect(app.loaded.composerRestorations, 1);
+      await pumpEventQueue();
+      final reopened = await open(online: true);
+      expect(reopened.cubit.composerDraft.text, "hello\n\nhalf ty");
+      expect(reopened.sent, isEmpty);
+    });
+
+    test("never leaves the device without a word, whenever the app is killed", () async {
+      final app = await openWithQueued(texts: ["hello"]);
+      type(app: app, text: "typed");
+      await pumpEventQueue();
+      persister.history.clear();
+      final states = app.shown.length;
+      await app.cubit.editUnsentMessage(promptId: app.unsentPromptIds.single);
+      await pumpEventQueue();
+
+      expect(persister.history, isNotEmpty);
+      for (final stored in persister.history) {
+        expect(stored["composer_drafts_v1"], allOf(contains("hello"), contains("typed")));
+      }
+      expect(persister.history.first, contains("queued_messages_v1"), reason: "the row goes only after the draft");
+      expect(persister.history.last, isNot(contains("queued_messages_v1")));
+      for (final state in app.shown.skip(states)) {
+        final gone = switch (state) {
+          SessionDetailLoaded(:final queuedMessages) => queuedMessages.isEmpty,
+          _ => false,
+        };
+        expect(gone, (state as SessionDetailLoaded).composerRestorations == 1);
+      }
+
+      // Killed right after the draft was stored: shown twice, lost nowhere.
+      persister.strings
+        ..clear()
+        ..addAll(persister.history.first);
+      final reopened = await open(online: false);
+      expect(reopened.cubit.composerDraft.text, "hello\n\ntyped");
+      expect(reopened.waitingTexts, ["hello"]);
+    });
+
+    test("keeps what is typed while it is on its way", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      final answer = Completer<ApiResponse<void>>();
+      app.cancelAnswer = () => answer.future;
+      final edit = app.cubit.editUnsentMessage(promptId: "p");
+      await pumpEventQueue();
+      type(app: app, text: "typed meanwhile");
+      await pumpEventQueue();
+      expect(app.loaded.removingBridgePromptIds, {"p"});
+      expect(app.cubit.composerDraft.text, "typed meanwhile");
+      expect(persister.strings["composer_drafts_v1"], contains(r"hello\n\ntyped meanwhile"));
+
+      answer.complete(ApiResponse.success(null));
+      await edit;
+      expectMoved(app: app, box: "hello\n\ntyped meanwhile");
+      expect(app.loaded.removingBridgePromptIds, isEmpty);
+    });
+
+    for (final (name, error) in [
+      ("fails", ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
+      ("gets no answer", ApiError.dartHttpClient(TimeoutException("no answer"))),
+    ]) {
+      test("changes nothing when the removal at the computer $name", () async {
+        final app = await open(online: true);
+        await app.bridgeLists([_queued(promptId: "p")]);
+        type(app: app, text: "typed");
+        app.cancelAnswer = () async => ApiResponse.error(error);
+        await app.cubit.editUnsentMessage(promptId: "p");
+        await pumpEventQueue();
+
+        expect(app.refusals, [TakeBackRefusal.failed]);
+        expect(app.cubit.composerDraft.text, "typed");
+        expect(app.loaded.bridgeQueuedPrompts.single.id, "p");
+        expect(app.loaded.removingBridgePromptIds, isEmpty);
+        expect(app.unsentTexts, isEmpty, reason: "one row");
+        expect(persister.strings["composer_drafts_v1"], isNot(contains("hello")));
+
+        // It works the next time.
+        app.cancelAnswer = () async => ApiResponse.success(null);
+        await app.cubit.editUnsentMessage(promptId: "p");
+        expect(app.cubit.composerDraft.text, "hello\n\ntyped");
+        expect(app.loaded.bridgeQueuedPrompts, isEmpty);
+        expect(app.unsentTexts, isEmpty);
+      });
+    }
+
+    test("keeps the message when the computer removed it but its answer was lost", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      app.cancelAnswer = () async => ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await app.bridgeLists(const []);
+
+      expect(app.unsentTexts, ["hello"]);
+      final reopened = await open(online: true);
+      expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+      await reopened.cubit.editUnsentMessage(promptId: "p");
+      expectMoved(app: reopened, box: "hello");
+    });
+
+    test("moves nothing when it was sent meanwhile", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      type(app: app, text: "typed");
+      app.cancelAnswer = () async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null));
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await pumpEventQueue();
+      expect(app.refusals, [TakeBackRefusal.alreadySent]);
+      expect(app.cubit.composerDraft.text, "typed");
+      expect(persister.strings["composer_drafts_v1"], isNot(contains("hello")));
+
+      await app.bridgeLists([_queued(promptId: "p", dispatchState: QueuedPromptDispatchState.dispatched)]);
+      await app.cubit.editUnsentMessage(promptId: "p");
+      expect(app.refusals, [TakeBackRefusal.alreadySent, TakeBackRefusal.alreadySent]);
+    });
+
+    test("leaves a waiting message that starts to send while the draft is stored", () async {
+      final app = await openWithQueued(texts: ["hello"]);
+      app.answer = () => Completer<ApiResponse<void>>().future;
+      persister.gate = Completer();
+      final edit = app.cubit.editUnsentMessage(promptId: app.unsentPromptIds.single);
+      app.status.add(_connected);
+      await pumpEventQueue();
+      persister.gate?.complete();
+      persister.gate = null;
+      await edit;
+      await pumpEventQueue();
+
+      expect(app.sent.single.text, "hello");
+      expect(app.refusals, [TakeBackRefusal.alreadySent]);
+      expect(app.cubit.composerDraft.text, isEmpty);
+      expect(persister.strings, isNot(contains("composer_drafts_v1")));
+    });
+
+    test("keeps the row and the box when the device can't store the draft", () async {
+      final app = await openWithQueued(texts: ["hello"]);
+      persister.failingWrites = 1;
+      await app.cubit.editUnsentMessage(promptId: app.unsentPromptIds.single);
+      await pumpEventQueue();
+      expect(app.refusals, [TakeBackRefusal.failed]);
+      expect(app.waitingTexts, ["hello"]);
+      expect(app.cubit.composerDraft.text, isEmpty);
+    });
+
+    test("takes the tapped one of two rows with the same text", () async {
+      final app = await openWithQueued(texts: ["same", "same"]);
+      final [first, second] = app.unsentPromptIds;
+      final edit = app.cubit.editUnsentMessage(promptId: second);
+      // A double tap moves it once.
+      await app.cubit.editUnsentMessage(promptId: second);
+      await edit;
+      await app.cubit.editUnsentMessage(promptId: second);
+
+      expect(app.unsentPromptIds, [first]);
+      expect(app.cubit.composerDraft.text, "same");
+      expect(app.refusals, isEmpty);
+    });
+
+    test("brings its images behind the box's, and says how many are gone until the box is cleared", () async {
+      ComposerImageAttachment image(int byte) =>
+          ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([byte]), filename: null);
+      final [mine, theirs] = [image(1), image(2)];
+      final before = await openBehindSend();
+      await before.send(text: "kept", attachments: [theirs]);
+      before.cubit.trackComposerAttachments(attachments: [mine]);
+      await before.cubit.editUnsentMessage(promptId: before.waiting.single.promptId);
+      expect(before.cubit.restoredAttachments, [mine, theirs]);
+      expect(before.loaded.composerLeftOutCount, 0);
+      before.cubit.clearComposerDraft();
+      await before.send(text: "look", attachments: [image(1)]);
+      await pumpEventQueue();
+
+      final app = await open(online: true, bridgeQueue: [_queued(promptId: before.sent.single.promptId)]);
+      expect(app.failure, const PromptSendFailure.notFound(canRetry: false, accepted: false));
+      await app.cubit.editUnsentMessage(promptId: app.cubit.failedPromptId);
+      expect(app.loaded.composerLeftOutCount, 1);
+      expect(app.cubit.composerDraft.text, "look");
+      type(app: app, text: "loo");
+      expect(app.loaded.composerLeftOutCount, 1);
+      type(app: app, text: "");
+      expect(app.loaded.composerLeftOutCount, 0);
+    });
+
+    test("counts the images of a message from another device as gone", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p", attachmentCount: 2)]);
+      await app.cubit.editUnsentMessage(promptId: "p");
+      expect(app.loaded.composerLeftOutCount, 2);
+      app.cubit.clearComposerDraft();
+      expect(app.loaded.composerLeftOutCount, 0);
+    });
+
+    test("answers a tap it can't follow, and changes nothing", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      app.cubit.trackComposerAttachments(
+        attachments: [
+          ComposerFileAttachment(
+            bytes: Uint8List(maxComposerPromptAttachmentBytes + 1),
+            filename: "a",
+            source: ComposerAttachmentSource.picker,
+          ),
+        ],
+      );
+      await app.cubit.editUnsentMessage(promptId: "p");
+      expect(app.refusals.last, TakeBackRefusal.attachmentsOverBudget);
+      app.cubit.trackComposerAttachments(attachments: const []);
+
+      await app.cubit.editUnsentMessage(promptId: "unknown");
+      expect(app.refusals.last, TakeBackRefusal.alreadySent);
+
+      expect(app.refusals, hasLength(2));
+      expect(app.cubit.composerDraft.text, isEmpty);
+
+      final blocked = await openBehindSend();
+      await blocked.send(text: "waiting");
+      await blocked.blockHarness();
+      await blocked.cubit.editUnsentMessage(promptId: blocked.waiting.single.promptId);
+      await pumpEventQueue();
+      expect(blocked.refusals, [TakeBackRefusal.failed]);
+      expect(blocked.waitingTexts, ["waiting"]);
+
+      await sendOfflineAndClose(texts: ["later"]);
+      final offline = await open(online: false);
+      await offline.cubit.editUnsentMessage(promptId: offline.waiting.last.promptId);
+      expect(offline.refusals, [TakeBackRefusal.failed], reason: "no composer before the chat loads");
+    });
+
+    test("never takes a handoff's words", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([
+        _queued(
+          promptId: "p",
+          handoff: const MessageHandoff.sent(targetSessionId: "other", targetTitle: null),
+        ),
+      ]);
+      await app.cubit.editUnsentMessage(promptId: "p");
+      expect(app.cubit.composerDraft.text, isEmpty);
+    });
+
+    test("an edited lost message is a new one, and the original still shows when it turns up", () async {
+      await sendOfflineAndClose(texts: ["unused"]);
+      persister.strings.clear();
+      final app = await open(online: true);
+      await app.send(text: "hello");
+      await pumpEventQueue();
+      final original = app.sent.single.promptId;
+      final reopened = await open(online: true);
+      expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+      await reopened.cubit.editUnsentMessage(promptId: original);
+      expectMoved(app: reopened, box: "hello");
+
+      await reopened.send(text: "hello again");
+      await pumpEventQueue();
+      expect(reopened.sent.single.promptId, isNot(original));
+      reopened.sent.add((promptId: original, text: "hello"));
+      await reopened.showSent();
+      expect(reopened.loaded.messages, hasLength(2));
+    });
+  });
+
+  group("a message whose connection dropped while it waited for the answer", () {
+    test("stays queued without Cancel or Edit until it is sent again", () async {
+      final app = await open(online: true);
+      final answer = Completer<ApiResponse<void>>();
+      app.answer = () => answer.future;
+      unawaited(app.send(text: "hello"));
+      await pumpEventQueue();
+      app.status.add(_offline);
+      answer.complete(ApiResponse.error(ApiError.dartHttpClient(TimeoutException("lost"))));
+      await pumpEventQueue();
+      await app.send(text: "never sent");
+
+      final [lost, unsent] = [for (final item in app.waiting) item.promptId];
+      expect(app.loaded.lockedPromptIds, {lost});
+      app.cubit.cancelQueuedMessage(promptId: lost);
+      await app.cubit.editUnsentMessage(promptId: lost);
+      expect(app.waitingTexts, ["hello", "never sent"]);
+      expect(app.cubit.composerDraft.text, isEmpty);
+      app.cubit.cancelQueuedMessage(promptId: unsent);
+      expect(app.waitingTexts, ["hello"]);
+
+      final restarted = await open(online: false);
+      expect(restarted.cubit.state.lockedPromptIds, {lost}, reason: "still so after a restart");
+
+      app.answer = () async => ApiResponse.success(null);
+      app.status.add(_connected);
+      await pumpEventQueue();
+      expect([for (final sent in app.sent) sent.promptId], [lost, lost]);
+      expect(app.loaded.lockedPromptIds, isEmpty);
+    });
+  });
+
   test("two devices that resend the same lost message use the same new id", () {
     const promptId = "prm_00000000000000000000000000000fff";
     expect(resentPromptId(promptId: promptId), "prm_00000000000000000000000000001000");
@@ -1318,6 +1650,16 @@ class _App({
   final List<SessionDetailState> shown = [];
   final List<({String promptId, String text})> sent = [];
   Future<ApiResponse<void>> Function() answer = () async => ApiResponse.success(null);
+
+  /// What the bridge answers when asked to drop a prompt from its queue.
+  Future<ApiResponse<void>> Function() cancelAnswer = () async => ApiResponse.success(null);
+  final List<SessionDetailNotice> notices = [];
+
+  /// Why Edit left messages where they were, in order.
+  List<TakeBackRefusal> get refusals => [
+    for (final notice in notices)
+      if (notice case SessionDetailTakeBackRefused(:final refusal)) refusal,
+  ];
   bool isOnline = online;
 
   /// The start of the newest page, and the pages before it by the cursor they
@@ -1449,6 +1791,12 @@ class _App({
       await stopGate?.future;
       return ApiResponse.success(true);
     });
+    when(
+      () => _repository.cancelQueuedPrompt(
+        sessionId: any(named: "sessionId"),
+        promptId: any(named: "promptId"),
+      ),
+    ).thenAnswer((_) => cancelAnswer());
     final connection = MockConnectionService();
     when(() => connection.sessionEvents(_sessionId)).thenAnswer((_) => events.stream);
     when(() => connection.events).thenAnswer((_) => const Stream.empty());
@@ -1534,6 +1882,7 @@ class _App({
       clock: clock,
     );
     cubit.stream.listen(shown.add);
+    cubit.noticeStream.listen(notices.add);
   }
 }
 
@@ -1594,12 +1943,13 @@ QueuedSessionPrompt _queued({
   QueuedPromptDispatchState dispatchState = QueuedPromptDispatchState.queued,
   int attachmentCount = 0,
   MessageHandoff? handoff,
+  String text = "hello",
 }) => QueuedSessionPrompt(
   dispatchState: dispatchState,
   commandSource: null,
   handoff: handoff,
   id: promptId,
-  text: "hello",
+  text: text,
   command: null,
   attachmentCount: attachmentCount,
   createdAt: 100,
@@ -1645,6 +1995,15 @@ class _Persister() extends InMemoryStringPersister {
   Completer<void>? gate;
   int failingWrites = 0;
 
+  /// What the device held after each change, so what a kill at any point leaves.
+  final List<Map<String, String>> history = [];
+
+  @override
+  Future<void> deleteString({required StringPersistenceKey key}) async {
+    await super.deleteString(key: key);
+    history.add({...strings});
+  }
+
   @override
   Future<void> writeString({required StringPersistenceKey key, required String value}) async {
     await gate?.future;
@@ -1653,5 +2012,6 @@ class _Persister() extends InMemoryStringPersister {
       throw StateError("SqliteException(13): database or disk is full");
     }
     await super.writeString(key: key, value: value);
+    history.add({...strings});
   }
 }

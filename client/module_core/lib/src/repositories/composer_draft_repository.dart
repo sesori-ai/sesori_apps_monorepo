@@ -33,12 +33,12 @@ class ComposerDraftRepository({
     // so the next account's chats never open with them.
     _authStates = _authSession.authStateStream.listen((state) {
       if (state is! AuthUnauthenticated) return;
-      _storage.clearAll();
+      unawaited(_storage.clearAll());
       unawaited(_queuedMessages.clearAll());
     });
     _events = _connectionService.events.listen((event) {
       if (event.data case SesoriSessionDeleted(:final info)) {
-        clearForSession(sessionId: info.id);
+        unawaited(clearForSession(sessionId: info.id));
         unawaited(_queuedMessages.write(sessionId: info.id, messages: const []));
       }
     });
@@ -56,25 +56,18 @@ class ComposerDraftRepository({
     ),
   };
 
-  void saveForSession({required String sessionId, required ComposerDraft draft}) {
-    _save(key: sessionId, draft: draft);
-  }
+  /// Returns whether [draft] reached the device.
+  Future<bool> saveForSession({required String sessionId, required ComposerDraft draft}) => draft.text.trim().isEmpty
+      ? clearForSession(sessionId: sessionId)
+      : _storage.write(
+          key: sessionId,
+          draft: StoredComposerDraft(
+            text: draft.text,
+            voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
+          ),
+        );
 
-  void clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
-
-  void _save({required String key, required ComposerDraft draft}) {
-    if (draft.text.trim().isEmpty) {
-      _storage.clear(key: key);
-    } else {
-      _storage.write(
-        key: key,
-        draft: StoredComposerDraft(
-          text: draft.text,
-          voiceSpans: [for (final span in draft.voiceSpans) StoredVoiceSpan(start: span.start, end: span.end)],
-        ),
-      );
-    }
-  }
+  Future<bool> clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
 
   /// The messages of [sessionId] its computer does not have, oldest first.
   List<RestoredSubmission> readQueued({required String sessionId}) => [
