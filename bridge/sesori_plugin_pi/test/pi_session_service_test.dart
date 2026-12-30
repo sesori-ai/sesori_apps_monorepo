@@ -15,6 +15,7 @@ import "package:pi_plugin/src/services/pi_session_service.dart";
 import "package:pi_plugin/src/trackers/pi_extension_ui_tracker.dart";
 import "package:pi_plugin/src/trackers/pi_message_identity_tracker.dart";
 import "package:pi_plugin/src/trackers/pi_tool_tracker.dart";
+import "package:pi_plugin/src/trackers/pi_turn_usage_tracker.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -4271,7 +4272,254 @@ void main() {
       );
     }
   });
+
+  group("turn usage", () {
+    late FakePiProcess process;
+    late _Fixture fixture;
+    late PiSessionService service;
+    late List<BridgeSseEvent> events;
+
+    void setUpService({required List<FakePiProcess> processes, Duration? promptTimeout}) {
+      process = processes.first;
+      fixture = _Fixture(processes: processes);
+      if (promptTimeout != null) fixture.promptRpcTimeout = promptTimeout;
+      addTearDown(fixture.dispose);
+      service = fixture.service();
+      events = [];
+      service.events.listen(events.add);
+    }
+
+    Future<Map<String, Object?>> sendTurn({required FakePiProcess to, required int nth}) async {
+      await service.sendPrompt(
+        sessionId: "session",
+        promptId: "usage-$nth",
+        directory: "/project",
+        parts: [const PluginPromptPart.text(text: "work")],
+        userVisibleText: "work",
+        variant: null,
+        model: null,
+      );
+      if (nth == 1) await _answerEntries(to);
+      return await _waitForNthCommand(process: to, type: "prompt", count: nth);
+    }
+
+    Future<void> startTurn({required FakePiProcess on, required int nth}) async {
+      final prompt = await sendTurn(to: on, nth: nth);
+      on
+        ..emitResponse(id: prompt.requestId, command: "prompt")
+        ..emit(frame: {"type": "agent_start"});
+    }
+
+    Future<void> settle({required FakePiProcess on}) async {
+      on
+        ..emit(frame: {"type": "agent_end", "willRetry": false})
+        ..emit(frame: {"type": "agent_settled"});
+      await _waitForIdle(service: service, sessionId: "session");
+      await pumpEventQueue();
+    }
+
+    List<(int, int?, int?, int)> counted() => [
+      for (final BridgeSseTurnUsage(:usage) in events.whereType<BridgeSseTurnUsage>())
+        (usage.inputTokens, usage.cacheReadTokens, usage.cacheWriteTokens, usage.outputTokens),
+    ];
+
+    // The frames and counts Pi 1.10.0 sent for a scripted model.
+    test("a turn counts each of its model calls once, and nothing else", () async {
+      setUpService(processes: [FakePiProcess()]);
+      await startTurn(on: process, nth: 1);
+      process
+        ..emit(frame: _assistantEnd(stopReason: "toolUse", input: 1002, read: 204, write: 56, output: 110))
+        ..emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "call",
+              "toolName": "nested",
+              "content": <Object?>[],
+              "isError": false,
+              "usage": _usage(input: 7001, read: 7003, write: 7004, output: 7002),
+            },
+          },
+        )
+        ..emit(frame: _assistantEnd(stopReason: "error", input: 0, read: 0, write: 0, output: 0))
+        ..emit(frame: {"type": "agent_end", "willRetry": true})
+        ..emit(frame: {"type": "auto_retry_start", "attempt": 1, "delayMs": 10})
+        ..emit(frame: {"type": "agent_start"})
+        ..emit(frame: _assistantEnd(stopReason: "stop", input: 1003, read: 206, write: 59, output: 115));
+      await pumpEventQueue();
+      expect(counted(), isEmpty);
+
+      await settle(on: process);
+      expect(counted(), [(2005, 410, 115, 225)]);
+
+      await startTurn(on: process, nth: 2);
+      process.emit(frame: _assistantEnd(stopReason: "stop", input: 1004, read: 0, write: 0, output: 120));
+      await settle(on: process);
+      expect(counted(), [(2005, 410, 115, 225), (1004, null, null, 120)]);
+    });
+
+    test("a turn Pi reports no tokens for counts nothing", () async {
+      setUpService(processes: [FakePiProcess()]);
+      await startTurn(on: process, nth: 1);
+      process.emit(frame: _assistantEnd(stopReason: "error", input: 0, read: 0, write: 0, output: 0));
+      await settle(on: process);
+      expect(counted(), isEmpty);
+    });
+
+    test("a call from before the bridge saw a run start is never counted", () async {
+      setUpService(processes: [FakePiProcess()]);
+      final prompt = await sendTurn(to: process, nth: 1);
+      process
+        ..emit(frame: _assistantEnd(stopReason: "stop", input: 9000, read: 0, write: 0, output: 9000))
+        ..emitResponse(id: prompt.requestId, command: "prompt")
+        ..emit(frame: {"type": "agent_start"})
+        ..emit(frame: _assistantEnd(stopReason: "stop", input: 10, read: 0, write: 0, output: 1));
+      await settle(on: process);
+      expect(counted(), [(10, null, null, 1)]);
+    });
+
+    for (final (:name, :usage) in <({String name, Object? usage})>[
+      (name: "missing", usage: null),
+      (name: "not an object", usage: "none"),
+      (name: "without cache counts", usage: {"input": 500, "output": 50}),
+      (name: "negative", usage: _usage(input: 500, read: -1, write: 0, output: 50)),
+      (name: "of another type", usage: {..._usage(input: 500, read: 0, write: 0, output: 50), "input": "500"}),
+    ]) {
+      // The bridge may drop the first turn because sharing is off, so none of
+      // its tokens may turn up in the next one.
+      test("usage that is $name ends its turn uncounted and stays out of the next one", () async {
+        setUpService(processes: [FakePiProcess()]);
+        await startTurn(on: process, nth: 1);
+        process.emit(
+          frame: {
+            "type": "message_end",
+            "message": {
+              "role": "assistant",
+              "stopReason": "stop",
+              "content": [
+                {"type": "text", "text": "still shown"},
+              ],
+              "usage": usage,
+            },
+          },
+        );
+        await settle(on: process);
+        expect(counted(), isEmpty);
+        expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+        expect(
+          events.whereType<BridgeSseMessagePartUpdated>().map((event) => event.part.text),
+          contains("still shown"),
+        );
+
+        await startTurn(on: process, nth: 2);
+        process.emit(frame: _assistantEnd(stopReason: "stop", input: 10, read: 2, write: 3, output: 1));
+        await settle(on: process);
+        expect(counted(), [(10, 2, 3, 1)]);
+      });
+    }
+
+    test("a stopped turn counts what its calls reported, the cut-off one included", () async {
+      setUpService(processes: [FakePiProcess()]);
+      await startTurn(on: process, nth: 1);
+      process.emit(frame: _assistantEnd(stopReason: "toolUse", input: 1006, read: 212, write: 68, output: 130));
+      await pumpEventQueue();
+      final abort = service.abort(sessionId: "session");
+      final command = await waitForCommand(process: process, type: "abort");
+      process
+        ..emit(frame: _assistantEnd(stopReason: "aborted", input: 1007, read: 214, write: 71, output: 1))
+        ..emit(frame: {"type": "agent_settled"})
+        ..emitResponse(id: command.requestId, command: "abort");
+      await abort;
+      await pumpEventQueue();
+      expect(counted(), [(2013, 426, 139, 131)]);
+    });
+
+    test("a turn cut off by Pi's exit counts once, and the next process starts at 0", () async {
+      final second = FakePiProcess();
+      setUpService(processes: [FakePiProcess(), second]);
+      await startTurn(on: process, nth: 1);
+      process.emit(frame: _assistantEnd(stopReason: "toolUse", input: 1026, read: 252, write: 128, output: 230));
+      await pumpEventQueue();
+      process.exit(code: 9);
+      await _waitForIdle(service: service, sessionId: "session");
+      await pumpEventQueue();
+      expect(counted(), [(1026, 252, 128, 230)]);
+
+      await startTurn(on: second, nth: 1);
+      second.emit(frame: _assistantEnd(stopReason: "stop", input: 10, read: 2, write: 3, output: 1));
+      await settle(on: second);
+      expect(counted(), [(1026, 252, 128, 230), (10, 2, 3, 1)]);
+    });
+
+    test("a turn that ends because its connection failed counts its calls", () async {
+      setUpService(processes: [FakePiProcess()], promptTimeout: const Duration(milliseconds: 50));
+      await sendTurn(to: process, nth: 1);
+      process
+        ..emit(frame: {"type": "agent_start"})
+        ..emit(frame: _assistantEnd(stopReason: "toolUse", input: 10, read: 2, write: 3, output: 1));
+      await service.events.firstWhere((event) => event is BridgeSseSessionError);
+      await pumpEventQueue();
+      expect(counted(), [(10, 2, 3, 1)]);
+    });
+
+    test("a forgotten session's tokens are dropped", () async {
+      setUpService(processes: [FakePiProcess()]);
+      await startTurn(on: process, nth: 1);
+      process.emit(frame: _assistantEnd(stopReason: "toolUse", input: 10, read: 2, write: 3, output: 1));
+      await pumpEventQueue();
+      await service.forgetSession(sessionId: "session");
+      expect(fixture.turnUsage.take(sessionId: "session"), isNull);
+      expect(counted(), isEmpty);
+    });
+  });
+
+  test("a count says from when its tokens stem, also across a retry", () {
+    final tracker = PiTurnUsageTracker();
+    final start = DateTime.utc(2026);
+    const usage = PiUsageDto(input: 1, output: 1, cacheRead: 0, cacheWrite: 0);
+    tracker
+      ..start(sessionId: "session", now: start)
+      ..add(sessionId: "session", usage: usage)
+      ..start(sessionId: "session", now: start.add(const Duration(minutes: 1)))
+      ..add(sessionId: "session", usage: usage);
+    final first = tracker.take(sessionId: "session");
+    expect(first?.collectedFrom, start);
+    expect(first?.usage.inputTokens, 2);
+
+    tracker
+      ..start(sessionId: "session", now: start.add(const Duration(minutes: 2)))
+      ..add(sessionId: "session", usage: usage);
+    final second = tracker.take(sessionId: "session");
+    expect(second?.collectedFrom, start.add(const Duration(minutes: 2)));
+    expect(second?.usage.inputTokens, 1);
+  });
 }
+
+Map<String, Object?> _usage({required int input, required int read, required int write, required int output}) => {
+  "input": input,
+  "output": output,
+  "cacheRead": read,
+  "cacheWrite": write,
+  "reasoning": 0,
+  "totalTokens": input + read + write + output,
+};
+
+Map<String, Object?> _assistantEnd({
+  required String stopReason,
+  required int input,
+  required int read,
+  required int write,
+  required int output,
+}) => {
+  "type": "message_end",
+  "message": {
+    "role": "assistant",
+    "stopReason": stopReason,
+    "content": <Object?>[],
+    "usage": _usage(input: input, read: read, write: write, output: output),
+  },
+};
 
 Future<String> _captureWarnings(Future<void> Function() action) async {
   final previousLevel = Log.level;
@@ -4446,6 +4694,7 @@ final class _Fixture({
   late final PiHistoryMapper historyMapper = PiHistoryMapper(pluginId: "pi");
   final List<PiSessionService> _services = [];
   final List<PiExtensionUiService> extensions = [];
+  final PiTurnUsageTracker turnUsage = PiTurnUsageTracker();
   late final PiSessionCatalogRepository catalogRepository = PiSessionCatalogRepository(
     storageApi: storage,
     pathAccess: const AllPathsReadable(),
@@ -4478,6 +4727,7 @@ final class _Fixture({
     );
     final service = PiSessionService(
       quotaMapper: const PiQuotaInterruptionMapper(),
+      turnUsage: turnUsage,
       processRepository: repository,
       catalogRepository: catalogRepository,
       eventDispatcher: PiEventDispatcher(

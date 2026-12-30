@@ -21,6 +21,7 @@ import "trackers/pi_catalog_tracker.dart";
 import "trackers/pi_extension_ui_tracker.dart";
 import "trackers/pi_message_identity_tracker.dart";
 import "trackers/pi_tool_tracker.dart";
+import "trackers/pi_turn_usage_tracker.dart";
 
 final class PiPlugin._({
   required final PiSessionCatalogRepository _catalogRepository,
@@ -84,6 +85,7 @@ final class PiPlugin._({
     );
     final sessionService = PiSessionService(
       quotaMapper: const PiQuotaInterruptionMapper(),
+      turnUsage: PiTurnUsageTracker(),
       processRepository: processRepository,
       catalogRepository: catalogRepository,
       eventDispatcher: PiEventDispatcher(

@@ -1189,7 +1189,7 @@ as int?,
 @JsonSerializable(createToJson: false)
 
 class PiAssistantMessageDto implements PiAgentMessageDto {
-  const PiAssistantMessageDto({@JsonKey(fromJson: _contentFromJson) required  List<PiContentDto> content, required this.provider, required this.model, @JsonKey(fromJson: _stopReasonOrNull) required this.stopReason, required this.errorMessage, @JsonKey(fromJson: _intOrNull) required this.timestamp,  String? $type}): _content = content,$type = $type ?? 'assistant';
+  const PiAssistantMessageDto({@JsonKey(fromJson: _contentFromJson) required  List<PiContentDto> content, required this.provider, required this.model, @JsonKey(fromJson: _stopReasonOrNull) required this.stopReason, required this.errorMessage, @JsonKey(fromJson: _intOrNull) required this.timestamp, @JsonKey(fromJson: _usageOrNull) required this.usage,  String? $type}): _content = content,$type = $type ?? 'assistant';
   factory PiAssistantMessageDto.fromJson(Map<String, dynamic> json) => _$PiAssistantMessageDtoFromJson(json);
 
  final  List<PiContentDto> _content;
@@ -1204,6 +1204,7 @@ class PiAssistantMessageDto implements PiAgentMessageDto {
 @JsonKey(fromJson: _stopReasonOrNull) final  PiAssistantStopReason? stopReason;
  final  String? errorMessage;
 @override@JsonKey(fromJson: _intOrNull) final  int? timestamp;
+@JsonKey(fromJson: _usageOrNull) final  PiUsageDto? usage;
 
 @JsonKey(name: 'role')
 final String $type;
@@ -1219,13 +1220,13 @@ $PiAssistantMessageDtoCopyWith<PiAssistantMessageDto> get copyWith => _$PiAssist
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PiAssistantMessageDto&&const DeepCollectionEquality().equals(other.content, _content)&&(identical(other.provider, provider) || other.provider == provider)&&(identical(other.model, model) || other.model == model)&&(identical(other.stopReason, stopReason) || other.stopReason == stopReason)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.timestamp, timestamp) || other.timestamp == timestamp));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PiAssistantMessageDto&&const DeepCollectionEquality().equals(other.content, _content)&&(identical(other.provider, provider) || other.provider == provider)&&(identical(other.model, model) || other.model == model)&&(identical(other.stopReason, stopReason) || other.stopReason == stopReason)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.timestamp, timestamp) || other.timestamp == timestamp)&&(identical(other.usage, usage) || other.usage == usage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_content),provider,model,stopReason,errorMessage,timestamp);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_content),provider,model,stopReason,errorMessage,timestamp,usage);
 }
 
 
@@ -1237,11 +1238,11 @@ abstract mixin class $PiAssistantMessageDtoCopyWith<$Res> implements $PiAgentMes
   factory $PiAssistantMessageDtoCopyWith(PiAssistantMessageDto value, $Res Function(PiAssistantMessageDto) _then) = _$PiAssistantMessageDtoCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _contentFromJson) List<PiContentDto> content, String? provider, String? model,@JsonKey(fromJson: _stopReasonOrNull) PiAssistantStopReason? stopReason, String? errorMessage,@JsonKey(fromJson: _intOrNull) int? timestamp
+@JsonKey(fromJson: _contentFromJson) List<PiContentDto> content, String? provider, String? model,@JsonKey(fromJson: _stopReasonOrNull) PiAssistantStopReason? stopReason, String? errorMessage,@JsonKey(fromJson: _intOrNull) int? timestamp,@JsonKey(fromJson: _usageOrNull) PiUsageDto? usage
 });
 
 
-
+$PiUsageDtoCopyWith<$Res>? get usage;
 
 }
 /// @nodoc
@@ -1254,7 +1255,7 @@ class _$PiAssistantMessageDtoCopyWithImpl<$Res>
 
 /// Create a copy of PiAgentMessageDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? content = null,Object? provider = freezed,Object? model = freezed,Object? stopReason = freezed,Object? errorMessage = freezed,Object? timestamp = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? content = null,Object? provider = freezed,Object? model = freezed,Object? stopReason = freezed,Object? errorMessage = freezed,Object? timestamp = freezed,Object? usage = freezed,}) {
   return _then(PiAssistantMessageDto(
 content: null == content ? _self._content : content // ignore: cast_nullable_to_non_nullable
 as List<PiContentDto>,provider: freezed == provider ? _self.provider : provider // ignore: cast_nullable_to_non_nullable
@@ -1262,11 +1263,24 @@ as String?,model: freezed == model ? _self.model : model // ignore: cast_nullabl
 as String?,stopReason: freezed == stopReason ? _self.stopReason : stopReason // ignore: cast_nullable_to_non_nullable
 as PiAssistantStopReason?,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
 as String?,timestamp: freezed == timestamp ? _self.timestamp : timestamp // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,usage: freezed == usage ? _self.usage : usage // ignore: cast_nullable_to_non_nullable
+as PiUsageDto?,
   ));
 }
 
+/// Create a copy of PiAgentMessageDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PiUsageDtoCopyWith<$Res>? get usage {
+    if (_self.usage == null) {
+    return null;
+  }
 
+  return $PiUsageDtoCopyWith<$Res>(_self.usage!, (value) {
+    return _then(_self.copyWith(usage: value));
+  });
+}
 }
 
 /// @nodoc
@@ -2077,5 +2091,154 @@ int get hashCode => runtimeType.hashCode;
 
 
 
+
+
+/// @nodoc
+mixin _$PiUsageDto {
+
+ int get input;/// Includes reasoning.
+ int get output;/// 0 also when the provider doesn't report it, like [cacheWrite].
+ int get cacheRead; int get cacheWrite;
+/// Create a copy of PiUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PiUsageDtoCopyWith<PiUsageDto> get copyWith => _$PiUsageDtoCopyWithImpl<PiUsageDto>(this as PiUsageDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PiUsageDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PiUsageDto&&(identical(other.input, _this.input) || other.input == _this.input)&&(identical(other.output, _this.output) || other.output == _this.output)&&(identical(other.cacheRead, _this.cacheRead) || other.cacheRead == _this.cacheRead)&&(identical(other.cacheWrite, _this.cacheWrite) || other.cacheWrite == _this.cacheWrite));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PiUsageDto;
+  return Object.hash(runtimeType,_this.input,_this.output,_this.cacheRead,_this.cacheWrite);
+}
+
+@override
+String toString() {
+  final _this = this as PiUsageDto;
+  return 'PiUsageDto(input: ${_this.input}, output: ${_this.output}, cacheRead: ${_this.cacheRead}, cacheWrite: ${_this.cacheWrite})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PiUsageDtoCopyWith<$Res>  {
+  factory $PiUsageDtoCopyWith(PiUsageDto value, $Res Function(PiUsageDto) _then) = _$PiUsageDtoCopyWithImpl;
+@useResult
+$Res call({
+ int input, int output, int cacheRead, int cacheWrite
+});
+
+
+
+
+}
+/// @nodoc
+class _$PiUsageDtoCopyWithImpl<$Res>
+    implements $PiUsageDtoCopyWith<$Res> {
+  _$PiUsageDtoCopyWithImpl(this._self, this._then);
+
+  final PiUsageDto _self;
+  final $Res Function(PiUsageDto) _then;
+
+/// Create a copy of PiUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? input = null,Object? output = null,Object? cacheRead = null,Object? cacheWrite = null,}) {
+  return _then(PiUsageDto(
+input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as int,output: null == output ? _self.output : output // ignore: cast_nullable_to_non_nullable
+as int,cacheRead: null == cacheRead ? _self.cacheRead : cacheRead // ignore: cast_nullable_to_non_nullable
+as int,cacheWrite: null == cacheWrite ? _self.cacheWrite : cacheWrite // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _PiUsageDto implements PiUsageDto {
+  const _PiUsageDto({required this.input, required this.output, required this.cacheRead, required this.cacheWrite});
+  factory _PiUsageDto.fromJson(Map<String, dynamic> json) => _$PiUsageDtoFromJson(json);
+
+@override final  int input;
+/// Includes reasoning.
+@override final  int output;
+/// 0 also when the provider doesn't report it, like [cacheWrite].
+@override final  int cacheRead;
+@override final  int cacheWrite;
+
+/// Create a copy of PiUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PiUsageDtoCopyWith<_PiUsageDto> get copyWith => __$PiUsageDtoCopyWithImpl<_PiUsageDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PiUsageDto&&(identical(other.input, input) || other.input == input)&&(identical(other.output, output) || other.output == output)&&(identical(other.cacheRead, cacheRead) || other.cacheRead == cacheRead)&&(identical(other.cacheWrite, cacheWrite) || other.cacheWrite == cacheWrite));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,input,output,cacheRead,cacheWrite);
+}
+
+@override
+String toString() {
+    return 'PiUsageDto(input: $input, output: $output, cacheRead: $cacheRead, cacheWrite: $cacheWrite)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PiUsageDtoCopyWith<$Res> implements $PiUsageDtoCopyWith<$Res> {
+  factory _$PiUsageDtoCopyWith(_PiUsageDto value, $Res Function(_PiUsageDto) _then) = __$PiUsageDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ int input, int output, int cacheRead, int cacheWrite
+});
+
+
+
+
+}
+/// @nodoc
+class __$PiUsageDtoCopyWithImpl<$Res>
+    implements _$PiUsageDtoCopyWith<$Res> {
+  __$PiUsageDtoCopyWithImpl(this._self, this._then);
+
+  final _PiUsageDto _self;
+  final $Res Function(_PiUsageDto) _then;
+
+/// Create a copy of PiUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? input = null,Object? output = null,Object? cacheRead = null,Object? cacheWrite = null,}) {
+  return _then(_PiUsageDto(
+input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as int,output: null == output ? _self.output : output // ignore: cast_nullable_to_non_nullable
+as int,cacheRead: null == cacheRead ? _self.cacheRead : cacheRead // ignore: cast_nullable_to_non_nullable
+as int,cacheWrite: null == cacheWrite ? _self.cacheWrite : cacheWrite // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
 
 // dart format on

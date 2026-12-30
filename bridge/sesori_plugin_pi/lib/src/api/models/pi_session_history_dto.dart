@@ -1,4 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../../models/pi_assistant_stop_reason.dart";
 import "../../models/pi_thinking_level.dart";
@@ -125,6 +126,7 @@ sealed class PiAgentMessageDto with _$PiAgentMessageDto {
     @JsonKey(fromJson: _stopReasonOrNull) required PiAssistantStopReason? stopReason,
     required String? errorMessage,
     @JsonKey(fromJson: _intOrNull) required int? timestamp,
+    @JsonKey(fromJson: _usageOrNull) required PiUsageDto? usage,
   }) = PiAssistantMessageDto;
 
   @FreezedUnionValue("toolResult")
@@ -206,6 +208,25 @@ sealed class PiContentDto with _$PiContentDto {
   factory fromJson(Map<String, dynamic> json) => _$PiContentDtoFromJson(json);
 }
 
+/// What one model call used (verified 0.99.0 and 1.10.0). The counts never
+/// overlap: [input] leaves cached tokens out. A call that failed or was stopped
+/// carries what the provider had reported by then, often 0.
+@Freezed(fromJson: true, toJson: false)
+sealed class PiUsageDto with _$PiUsageDto {
+  const factory({
+    required int input,
+
+    /// Includes reasoning.
+    required int output,
+
+    /// 0 also when the provider doesn't report it, like [cacheWrite].
+    required int cacheRead,
+    required int cacheWrite,
+  }) = _PiUsageDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$PiUsageDtoFromJson(json);
+}
+
 List<PiContentDto> _contentFromJson(Object? value) {
   if (value == null) return const [];
   if (value is String) return [PiContentDto.text(text: value)];
@@ -226,3 +247,19 @@ PiAssistantStopReason? _stopReasonOrNull(Object? value) =>
     PiAssistantStopReason.tryParse(value: value is String ? value : null);
 
 PiThinkingLevel? _thinkingLevelOrNull(Object? value) => PiThinkingLevel.tryParse(value: value is String ? value : null);
+
+/// Damaged counts must not drop the message that carries them.
+PiUsageDto? _usageOrNull(Object? value) {
+  if (value == null) return null;
+  try {
+    if (value is! Map<String, dynamic>) throw const FormatException("Expected usage object");
+    final usage = PiUsageDto.fromJson(value);
+    if (usage.input < 0 || usage.output < 0 || usage.cacheRead < 0 || usage.cacheWrite < 0) {
+      throw const FormatException("Expected usage counts of 0 or more");
+    }
+    return usage;
+  } on Object catch (error, stackTrace) {
+    Log.w("[pi] message usage could not be decoded; not counting it", error, stackTrace);
+    return null;
+  }
+}

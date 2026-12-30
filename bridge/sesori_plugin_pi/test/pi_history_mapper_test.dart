@@ -399,6 +399,7 @@ void main() {
                 stopReason: PiAssistantStopReason.aborted,
                 errorMessage: null,
                 timestamp: 3,
+                usage: null,
               ),
             ),
           ],
@@ -497,6 +498,7 @@ void main() {
               stopReason: PiAssistantStopReason.stop,
               errorMessage: null,
               timestamp: 2,
+              usage: null,
             ),
           ),
           _message(
@@ -554,6 +556,7 @@ void main() {
               stopReason: PiAssistantStopReason.stop,
               errorMessage: null,
               timestamp: 2,
+              usage: null,
             ),
           ),
         ],
@@ -699,6 +702,7 @@ void main() {
         stopReason: PiAssistantStopReason.stop,
         errorMessage: null,
         timestamp: 1,
+        usage: null,
       );
       final result = PiAgentMessageDto.toolResult(
         toolCallId: "call",
@@ -786,6 +790,7 @@ void main() {
                   stopReason: PiAssistantStopReason.stop,
                   errorMessage: null,
                   timestamp: index,
+                  usage: null,
                 ),
               ),
           ],
@@ -876,6 +881,7 @@ PiAssistantMessageDto _assistantText(String text, {required int timestamp}) {
     stopReason: PiAssistantStopReason.stop,
     errorMessage: null,
     timestamp: timestamp,
+    usage: null,
   ) as PiAssistantMessageDto;
 }
 

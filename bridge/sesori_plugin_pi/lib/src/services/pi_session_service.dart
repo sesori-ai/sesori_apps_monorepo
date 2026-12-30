@@ -13,6 +13,7 @@ import "../api/pi_rpc_client.dart";
 import "../repositories/mappers/pi_quota_interruption_mapper.dart";
 import "../repositories/pi_session_catalog_repository.dart";
 import "../repositories/pi_session_process_repository.dart";
+import "../trackers/pi_turn_usage_tracker.dart";
 import "pi_event_dispatcher.dart";
 import "pi_extension_ui_service.dart";
 
@@ -179,6 +180,7 @@ final class PiSessionService({
   required final PiSessionCatalogRepository catalogRepository,
   required final PiEventDispatcher eventDispatcher,
   required final PiQuotaInterruptionMapper quotaMapper,
+  required final PiTurnUsageTracker _turnUsage,
   required final PiExtensionUiService extensionUiService,
   required final ServerClock clock,
   required final Duration? Function() resolveIdleTimeout,
@@ -811,10 +813,11 @@ final class PiSessionService({
     if (state == null) return;
     if (processFrame.generation == state.aborting?.generation) {
       // Only the stopped response's end still matters: it turns that response
-      // into the turn's stopped row.
+      // into the turn's stopped row and says what it used.
       if (processFrame.frame case PiEventFrame(
         event: PiMessageEndEvent(message: PiAssistantMessageDto()) && final event,
       )) {
+        _countUsage(sessionId: processFrame.sessionId, event: event);
         _dispatcher.map(sessionId: processFrame.sessionId, event: event, now: _clock.now()).forEach(_emit);
       }
       return;
@@ -881,6 +884,8 @@ final class PiSessionService({
           }
         }
         final now = _clock.now();
+        if (event is PiAgentStartEvent) _turnUsage.start(sessionId: processFrame.sessionId, now: now);
+        if (event is PiMessageEndEvent) _countUsage(sessionId: processFrame.sessionId, event: event);
         final mappedStatus = _dispatcher.sessionStatusFor(event: event, now: now);
         final statusChanged =
             mappedStatus != null &&
@@ -917,6 +922,7 @@ final class PiSessionService({
         }
         if (statusChanged) _emit(const BridgeSseProjectUpdated());
         if (event is PiAgentSettledEvent) {
+          _emitTurnUsage(sessionId: processFrame.sessionId);
           final candidate = state.quotaCandidate;
           state.quotaCandidate = null;
           if (candidate != null) {
@@ -1004,6 +1010,17 @@ final class PiSessionService({
     return null;
   }
 
+  /// Adds what the ended call of [event] used. Only Pi's own calls count: a
+  /// tool result may carry usage too, but that is an extension's own claim.
+  void _countUsage({required String sessionId, required PiMessageEndEvent event}) {
+    if (event.message case PiAssistantMessageDto(:final usage?)) _turnUsage.add(sessionId: sessionId, usage: usage);
+  }
+
+  void _emitTurnUsage({required String sessionId}) {
+    final counted = _turnUsage.take(sessionId: sessionId);
+    if (counted != null) _emit(BridgeSseTurnUsage(usage: counted.usage));
+  }
+
   void _clearCompaction({required String sessionId}) {
     _dispatcher.clearCompaction(sessionId: sessionId).forEach(_emit);
   }
@@ -1023,6 +1040,7 @@ final class PiSessionService({
     // Pi left a missing login on stderr: its failed rows say so.
     final Object failure = exit.authUnavailable ? PiSessionAuthenticationException(innerError: exitError) : exitError;
     state.quotaCandidate = null;
+    _emitTurnUsage(sessionId: exit.sessionId);
     _clearCompaction(sessionId: exit.sessionId);
     state.agentRunning = false;
     if (agentInitiatedTurnFailed) {
@@ -1090,6 +1108,7 @@ final class PiSessionService({
     required int processGeneration,
     required Object failure,
   }) {
+    _emitTurnUsage(sessionId: sessionId);
     _clearCompaction(sessionId: sessionId);
     if (state.residentGeneration == processGeneration) state.residentGeneration = null;
     state.agentRunning = false;
@@ -1366,6 +1385,7 @@ final class PiSessionService({
         }
       } finally {
         if (identical(state.aborting, aborting)) state.aborting = null;
+        _emitTurnUsage(sessionId: sessionId);
         aborting.done.complete();
         // A prompt sent during the stop keeps the session busy.
         _settleStatus(sessionId: sessionId, state: state);
@@ -1392,6 +1412,7 @@ final class PiSessionService({
 
   Future<void> forgetSession({required String sessionId}) async {
     final state = _sessions.remove(sessionId);
+    _turnUsage.take(sessionId: sessionId);
     if (state != null) {
       state.generation++;
       state.idleGeneration++;

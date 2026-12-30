@@ -115,6 +115,7 @@ PiAssistantMessageDto _$PiAssistantMessageDtoFromJson(Map json) =>
       stopReason: _stopReasonOrNull(json['stopReason']),
       errorMessage: json['errorMessage'] as String?,
       timestamp: _intOrNull(json['timestamp']),
+      usage: _usageOrNull(json['usage']),
       $type: json['role'] as String?,
     );
 
@@ -193,3 +194,10 @@ PiToolCallContentDto _$PiToolCallContentDtoFromJson(Map json) =>
 
 PiUnknownContentDto _$PiUnknownContentDtoFromJson(Map json) =>
     PiUnknownContentDto($type: json['type'] as String?);
+
+_PiUsageDto _$PiUsageDtoFromJson(Map json) => _PiUsageDto(
+  input: (json['input'] as num).toInt(),
+  output: (json['output'] as num).toInt(),
+  cacheRead: (json['cacheRead'] as num).toInt(),
+  cacheWrite: (json['cacheWrite'] as num).toInt(),
+);
