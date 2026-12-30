@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:math";
 
@@ -26,6 +27,11 @@ class HarnessAccountService({
 }) {
   static const int _idBytes = 16;
   static final RegExp _defaultLabel = RegExp(r"^Account (\d{1,9})$");
+
+  final StreamController<String> _sessionsOffRemovedAccounts = StreamController<String>.broadcast(sync: true);
+
+  /// Each session whose account was just removed, now on the computer's own login.
+  Stream<String> get sessionsOffRemovedAccounts => _sessionsOffRemovedAccounts.stream;
 
   /// The added accounts of each harness, oldest first, with the email each
   /// login keeps on this computer. Again whenever the accounts or the ready
@@ -133,9 +139,16 @@ class HarnessAccountService({
     await _pluginLifecycleService.removeAccount(
       pluginId: pluginId,
       accountId: accountId,
-      deleteRow: () => _repository.delete(accountId: accountId),
+      deleteRow: () async {
+        // The delete clears the account of its sessions.
+        final sessionIds = await _repository.sessionIds(accountId: accountId);
+        await _repository.delete(accountId: accountId);
+        sessionIds.forEach(_sessionsOffRemovedAccounts.add);
+      },
     );
   }
+
+  Future<void> dispose() => _sessionsOffRemovedAccounts.close();
 
   /// [label] trimmed, or null when that is empty or longer than an account
   /// name may be.

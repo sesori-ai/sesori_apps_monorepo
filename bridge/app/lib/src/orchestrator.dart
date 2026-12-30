@@ -70,6 +70,7 @@ import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
+import "listeners/harness_account_removal_listener.dart";
 import "listeners/harness_accounts_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
@@ -1882,6 +1883,7 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router, drainTimeout: _requestDrainTimeout);
 
     final session = OrchestratorSession._(
+      harnessAccountService: harnessAccountService,
       harnessAccountsListener: HarnessAccountsListener(
         harnessAccountService: harnessAccountService,
         pluginLifecycleService: _pluginLifecycleService,
@@ -1956,6 +1958,10 @@ class Orchestrator({
           unreachable: unreachableAgentService,
           events: sessionEventDispatcher,
         ),
+      ),
+      harnessAccountRemovalListener: HarnessAccountRemovalListener(
+        harnessAccountService: harnessAccountService,
+        agentOutageService: agentOutageService,
       ),
       agentOutageListener: AgentOutageListener(
         events: sessionEventDispatcher.events,
@@ -2139,6 +2145,7 @@ class OrchestratorSession._({
   required final Stream<NormalizedSourcedBridgeEvent> _pluginEvents,
   required final PluginEventListener _pluginEventListener,
   required final SessionBindingCommitListener _sessionBindingCommitListener,
+  required final HarnessAccountService _harnessAccountService,
   required final HarnessAccountsListener _harnessAccountsListener,
   required final KeptPromptRemovalListener _keptPromptRemovalListener,
   required final SessionMutationListener _sessionMutationListener,
@@ -2165,6 +2172,7 @@ class OrchestratorSession._({
   required final WaitingPromptService _waitingPromptService,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final UnreachableAgentListener _unreachableAgentListener,
+  required final HarnessAccountRemovalListener _harnessAccountRemovalListener,
   required final AgentOutageListener _agentOutageListener,
   required final RefusedTurnListener _refusedTurnListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
@@ -2449,6 +2457,7 @@ class OrchestratorSession._({
     _runningTurnListener.start();
     // Before anything sends a notice.
     _unreachableAgentListener.start();
+    _harnessAccountRemovalListener.start();
     _agentOutageListener.start();
     _refusedTurnListener.start();
     _sessionBindingCommitListener.start();
@@ -2793,6 +2802,7 @@ class OrchestratorSession._({
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
       attempt(_unreachableAgentListener.dispose),
+      attempt(_harnessAccountRemovalListener.dispose),
       attempt(_agentOutageListener.dispose),
       attempt(_refusedTurnListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
@@ -2870,6 +2880,7 @@ class OrchestratorSession._({
       attempt(_permissionApprovalRetryService.dispose),
       attempt(_sessionPromptService.dispose),
       attempt(_sessionAbortService.dispose),
+      attempt(_harnessAccountService.dispose),
     ]);
     await attempt(_pendingInteractionService.dispose);
     await Future.wait([
