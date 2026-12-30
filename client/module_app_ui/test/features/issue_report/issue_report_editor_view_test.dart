@@ -167,6 +167,11 @@ void main() {
       IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
       IssueReportFromAgent(todoId: "todo-2", title: "Frozen", description: "Closed it.", report: agentReport),
     ),
+    (
+      "of an agent, opened again,",
+      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
+      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
+    ),
   ]) {
     testWidgets("words for a closed report $description never go into the next one", (tester) async {
       await pumpEditor(tester: tester, spoken: "It went empty.", origin: first);

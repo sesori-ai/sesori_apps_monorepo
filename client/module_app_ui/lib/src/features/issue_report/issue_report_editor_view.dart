@@ -67,11 +67,14 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
   late final _contactEmail = TextEditingController(text: _initial.contactEmail);
   VoiceFields? _voiceFields;
 
+  static int _opened = 0;
+
   /// The description, the only text of the editor that can be spoken: a log
   /// excerpt is not for words.
   late final VoiceFieldId _voiceField = (
-    // Each report has its own, so words for one never go into the next.
-    surface: "issue-report-${_initial.submissionId}",
+    // Each editor has its own, so words for a closed one never go into the
+    // next, also when that opens the same To-do's report again.
+    surface: "issue-report-${_opened++}",
     kind: VoiceFieldKind.note,
     id: "description",
   );

@@ -6,23 +6,25 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 
 /// Gives the fields in [child] a microphone whose recordings read [spoken], or
-/// can't be written out when that is null.
-VoiceFieldsScope voiceFieldsFixture({required String? spoken, required Widget child}) => VoiceFieldsScope(
-  createCubit: () {
-    final service = MockVoiceTranscriptionService();
-    final session = stubVoiceTranscriptionService(service: service);
-    when(() => service.stopAndTranscribe(session: session)).thenAnswer(
-      (_) async => spoken == null
-          ? throw VoiceTranscriptionError.networkError(innerError: null)
-          : afterRecordingResult(transcript: spoken),
+/// can't be written out when that is null. With a [transcript], the words come
+/// once that does.
+VoiceFieldsScope voiceFieldsFixture({required String? spoken, Future<String>? transcript, required Widget child}) =>
+    VoiceFieldsScope(
+      createCubit: () {
+        final service = MockVoiceTranscriptionService();
+        final session = stubVoiceTranscriptionService(service: service);
+        when(() => service.stopAndTranscribe(session: session)).thenAnswer(
+          (_) async => spoken == null
+              ? throw VoiceTranscriptionError.networkError(innerError: null)
+              : afterRecordingResult(transcript: await (transcript ?? Future.value(spoken))),
+        );
+        return VoiceFieldsCubit(
+          service: service,
+          authSession: FakeAuthSession(initialState: const AuthState.initial()),
+        );
+      },
+      child: child,
     );
-    return VoiceFieldsCubit(
-      service: service,
-      authSession: FakeAuthSession(initialState: const AuthState.initial()),
-    );
-  },
-  child: child,
-);
 
 /// Holds the microphone in the field [field] long enough to record.
 Future<TestGesture> holdMicrophone({required WidgetTester tester, required Finder field}) async {
