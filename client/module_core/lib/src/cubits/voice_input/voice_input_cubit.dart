@@ -38,8 +38,10 @@ class VoiceInputCubit({
             ? const VoiceInputState.liveRecording(words: LiveWords.none)
             : const VoiceInputState.recording(),
       );
+    } on TranscriptionCancelledError {
+      // Whoever cancelled it set the state, which can be a newer start's by now.
     } on VoiceTranscriptionError catch (error, stackTrace) {
-      if (error is! MicrophonePermissionDeniedError && error is! TranscriptionCancelledError) {
+      if (error is! MicrophonePermissionDeniedError) {
         loge("Failed to start recording", error, stackTrace);
       }
       if (isClosed || state is! VoiceInputStarting) return;

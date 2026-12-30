@@ -140,6 +140,7 @@ void main() {
 
     when(platform.createSession).thenReturn(capture);
     when(platform.prewarm).thenAnswer((_) async {});
+    when(() => platform.microphoneFree).thenAnswer((_) async {});
     when(voiceModeRepository.load).thenAnswer((_) async {});
     when(() => voiceModeRepository.mode).thenAnswer((_) => mode);
     when(() => voiceModeRepository.onDeviceEnabled).thenAnswer((_) => onDeviceEnabled);
@@ -1042,6 +1043,7 @@ void main() {
       final platform = _MockVoiceCapture();
       when(platform.createSession).thenReturn(capture);
       when(platform.prewarm).thenAnswer((_) => prewarm.future);
+      when(() => platform.microphoneFree).thenAnswer((_) async {});
       service = VoiceTranscriptionService(
         repository: repository,
         voiceModeRepository: voiceModeRepository,

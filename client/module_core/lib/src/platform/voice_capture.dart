@@ -10,6 +10,10 @@ abstract interface class VoiceCapture() {
   Future<void> prewarm();
 
   VoiceCaptureSession createSession();
+
+  /// Completes once no session's recorder holds the microphone, whatever ended
+  /// its capture. A recorder that fails to stop counts as done.
+  Future<void> get microphoneFree;
 }
 
 abstract interface class VoiceCaptureSession() {

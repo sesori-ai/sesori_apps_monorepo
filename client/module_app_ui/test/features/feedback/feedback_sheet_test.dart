@@ -710,6 +710,7 @@ void main() {
         when(capture.close).thenAnswer((_) async {});
         final platform = _MockVoiceCapture();
         when(platform.prewarm).thenAnswer((_) async {});
+        when(() => platform.microphoneFree).thenAnswer((_) async {});
         when(platform.createSession).thenReturn(capture);
         final voiceMode = _MockVoiceModeRepository();
         when(() => voiceMode.onDeviceEnabled).thenReturn(false);

@@ -38,6 +38,7 @@ void main() {
     captureSession = MockVoiceCaptureSession();
     when(capture.createSession).thenReturn(captureSession);
     when(capture.prewarm).thenAnswer((_) async {});
+    when(() => capture.microphoneFree).thenAnswer((_) async {});
     when(() => captureSession.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
     when(captureSession.start).thenAnswer((_) async {});
     when(captureSession.stop).thenAnswer((_) async => artifact);
@@ -81,37 +82,19 @@ void main() {
       addTearDown(cubit.close);
     });
 
-    test("a second one waits for the first to let go of the microphone, and the first gets its words", () async {
-      final stopped = Completer<VoiceRecordingArtifact>();
-      when(captureSession.stop).thenAnswer((_) => stopped.future);
+    test("a second one waits until the microphone is free, and the first gets its words", () async {
       await cubit.startRecording();
 
+      final free = Completer<void>();
+      when(() => capture.microphoneFree).thenAnswer((_) => free.future);
       final second = service.start(session: other);
       await pumpEventQueue();
-      expect(cubit.state, const VoiceInputState.transcribing(limitReached: false));
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
       verifyNever(otherCapture.start);
 
-      stopped.complete(artifact);
+      free.complete();
       await second;
       verify(otherCapture.start).called(1);
-      await pumpEventQueue();
-      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
-    });
-
-    test("a second one also waits for a first that was released and still stops", () async {
-      final stopped = Completer<VoiceRecordingArtifact>();
-      when(captureSession.stop).thenAnswer((_) => stopped.future);
-      await cubit.startRecording();
-      final released = cubit.stopAndTranscribe(limitReached: false);
-
-      final second = service.start(session: other);
-      await pumpEventQueue();
-      verifyNever(otherCapture.start);
-      stopped.complete(artifact);
-      await second;
-      verify(otherCapture.start).called(1);
-      await released;
-      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
     });
 
     test("one still starting is cancelled, with nothing said and no failure shown", () async {
@@ -120,14 +103,10 @@ void main() {
       final first = cubit.startRecording();
       await pumpEventQueue();
 
-      final second = service.start(session: other);
-      await pumpEventQueue();
-      verifyNever(otherCapture.start);
+      await service.start(session: other);
       started.complete();
       await first;
-      await second;
       expect(cubit.state, const VoiceInputState.idle());
-      verify(otherCapture.start).called(1);
       verifyNever(captureSession.stop);
     });
 
@@ -143,15 +122,6 @@ void main() {
       await pumpEventQueue();
       verify(captureSession.stop).called(1);
       expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
-    });
-
-    test("a first one that can't stop does not keep the second from starting", () async {
-      when(captureSession.stop).thenThrow(VoiceCaptureError.failed(innerError: StateError("stop failed")));
-      await cubit.startRecording();
-      await service.start(session: other);
-      verify(otherCapture.start).called(1);
-      await pumpEventQueue();
-      expect(cubit.state, isA<VoiceInputTranscriptionFailed>());
     });
   });
 
