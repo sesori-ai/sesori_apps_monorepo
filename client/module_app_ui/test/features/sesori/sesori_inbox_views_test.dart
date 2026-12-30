@@ -199,6 +199,7 @@ void main() {
     SesoriSenderOpener openSender = _noSender,
     ImageSaver? imageSaver,
     String? spoken,
+    Future<String>? transcript,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -213,7 +214,7 @@ void main() {
             value: cubit,
             child: spoken == null
                 ? child ?? const SizedBox()
-                : voiceFieldsFixture(spoken: spoken, child: child ?? const SizedBox()),
+                : voiceFieldsFixture(spoken: spoken, transcript: transcript, child: child ?? const SizedBox()),
           ),
         ),
         home: const Scaffold(body: Text("home")),
@@ -1763,19 +1764,23 @@ void main() {
     final states = StreamController<InboxState>();
     addTearDown(states.close);
     whenListen(cubit, states.stream, initialState: loaded());
-    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine");
+    final transcript = Completer<String>();
+    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine", transcript: transcript.future);
     final gesture = await holdMicrophone(tester: tester, field: note);
+    await gesture.up();
+    navigator.pop();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(detail, findsNothing);
     states.add(
       loaded(
         open: const [],
         settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 5))],
       ),
     );
-    navigator.pop();
-    await tester.pump(const Duration(seconds: 1));
-    await gesture.up();
+    await tester.pump();
+    transcript.complete("at nine");
     await tester.pumpAndSettle();
-    expect(detail, findsNothing);
     expect(find.text("Copy text"), findsOneWidget);
     expect(notes["dns"], isNull);
   });
