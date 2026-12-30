@@ -32,6 +32,7 @@ import "package:sesori_dart_core/src/repositories/models/session_abort_rejected_
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
 import "package:sesori_dart_core/src/repositories/session_launch_repository.dart";
 import "package:sesori_dart_core/src/services/new_session_selection_tracker.dart";
+import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
@@ -368,6 +369,10 @@ void main() {
         interactionCalculator: const SessionInteractionCalculator(),
         loadService: mockLoadService,
         sessionAbortService: SessionAbortService(repository: mockSessionRepository),
+        takeBackService: QueuedPromptTakeBackService(
+          sessionRepository: mockSessionRepository,
+          composerDraftRepository: inMemoryComposerDraftRepository(),
+        ),
         autoContinuationService: SessionAutoContinuationService(repository: mockSessionRepository),
         approvalService: SessionApprovalService(repository: mockSessionRepository),
         promptDispatcher: mockSessionRepository,

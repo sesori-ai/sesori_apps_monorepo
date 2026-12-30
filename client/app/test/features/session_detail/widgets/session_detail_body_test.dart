@@ -2620,6 +2620,7 @@ void main() {
 
   for (final (refusal, text) in [
     (TakeBackRefusal.failed, "Couldn’t take the message back. Try again."),
+    (TakeBackRefusal.otherEditOpen, "Finish or cancel your other edit first."),
     (TakeBackRefusal.alreadySent, "This message was already sent."),
   ]) {
     testWidgets("says why Edit left a message where it was: $text", (tester) async {

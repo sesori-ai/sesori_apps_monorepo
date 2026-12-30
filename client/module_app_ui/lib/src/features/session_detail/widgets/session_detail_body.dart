@@ -1652,6 +1652,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     final loc = context.loc;
     return switch (refusal) {
       TakeBackRefusal.failed => loc.sessionDetailTakeBackFailed,
+      TakeBackRefusal.otherEditOpen => loc.sessionDetailTakeBackOtherEditOpen,
       TakeBackRefusal.alreadySent => loc.sessionDetailTakeBackAlreadySent,
       TakeBackRefusal.attachmentsOverBudget => loc.sessionDetailAttachmentBudgetExceeded,
     };

@@ -2038,6 +2038,8 @@
   "sessionDetailQueueRemovalFailed": "Couldn’t remove the message. Try again.",
   "sessionDetailTakeBackFailed": "Couldn’t take the message back. Try again.",
   "@sessionDetailTakeBackFailed": {"description": "Alert after tapping Edit on a message that has not reached the agent, when it could not be moved back into the message box. Nothing changed."},
+  "sessionDetailTakeBackOtherEditOpen": "Finish or cancel your other edit first.",
+  "@sessionDetailTakeBackOtherEditOpen": {"description": "Alert after tapping Edit on a message that has not reached the agent, while the message box holds the edit of a message that was already sent. Nothing changed."},
   "sessionDetailTakeBackAlreadySent": "This message was already sent.",
   "@sessionDetailTakeBackAlreadySent": {"description": "Alert after tapping Edit on a waiting message that went out just before."},
   "sessionDetailRemovingMessage": "Removing…",

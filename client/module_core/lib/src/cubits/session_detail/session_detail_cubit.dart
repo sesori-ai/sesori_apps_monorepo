@@ -57,6 +57,7 @@ import "../../services/models/sesori_chat_match.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/plugin_management_service.dart";
 import "../../services/product_analytics_service.dart";
+import "../../services/queued_prompt_take_back_service.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/session_abort_service.dart";
 import "../../services/session_approval_calculator.dart";
@@ -94,6 +95,7 @@ enum _SessionRefreshTrigger(final String logValue) {
   harnessAvailable("harness_available"),
   queuedEvent("queued_event"),
   earlierSendEnded("earlier_send_ended"),
+  removalUnclear("removal_unclear"),
   checkSetup("check_setup"),
   historyRefreshed("history_refreshed"),
 }
@@ -127,6 +129,7 @@ class SessionDetailCubit(
   required final PluginManagementService _pluginManagementService,
   required final SessionInteractionCalculator _interactionCalculator,
   required final SessionAbortService _sessionAbortService,
+  required final QueuedPromptTakeBackService _takeBackService,
   required final SessionAutoContinuationService _autoContinuationService,
   required final SessionApprovalService _approvalService,
   required SessionRepository promptDispatcher,
@@ -196,6 +199,14 @@ class SessionDetailCubit(
   /// tell what became of them.
   int _confirmableFromEpoch = 0;
   final Set<String> _cancellingBridgePromptIds = {};
+
+  /// Prompts Edit asked the bridge to remove and that this screen now has its
+  /// own copy of, each with the [_parkEpoch] of that. Their rows offer nothing
+  /// until the bridge says whether it still queues them, so one message never
+  /// goes twice.
+  final Map<String, int> _unsettledRemovals = {};
+
+  Set<String> get _removingBridgePromptIds => {..._cancellingBridgePromptIds, ..._unsettledRemovals.keys};
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
 
   /// What the catalogs this screen showed called their models, so a message
@@ -260,10 +271,13 @@ class SessionDetailCubit(
   /// See [SessionDetailLoaded.composerLeftOutCount].
   int _leftOutCount = 0;
 
-  /// The message Edit is moving into the composer. All that time the draft on
-  /// the device has its words in front, so closing the app can show them twice
-  /// but never lose them.
-  ReturnedPrompt? _takingBack;
+  /// The prompt Edit is moving into the composer.
+  String? _takingBackPromptId;
+
+  /// Messages the draft on the device has in front of the composer's words:
+  /// the one Edit is moving, and those whose own copy did not reach the device.
+  /// Closing the app can then show their words twice but never lose them.
+  final Map<String, ReturnedPrompt> _keptInDraft = {};
 
   /// See [SessionDetailLoaded.composerRestorations].
   int _composerRestorations = 0;
@@ -1495,7 +1509,8 @@ class SessionDetailCubit(
       _logRefresh(action: _SessionRefreshAction.coalesced, trigger: trigger);
       if (trigger == _SessionRefreshTrigger.connectionReconnected ||
           trigger == _SessionRefreshTrigger.harnessAvailable ||
-          trigger == _SessionRefreshTrigger.earlierSendEnded) {
+          trigger == _SessionRefreshTrigger.earlierSendEnded ||
+          trigger == _SessionRefreshTrigger.removalUnclear) {
         _queueConnectionRefreshAfter(activeRefresh: active);
       }
       // This call raced an in-flight refresh. If a staleness signal is
@@ -1833,6 +1848,7 @@ class SessionDetailCubit(
                   ? snapshot.editsAutoAccepted
                   : latest.editsAutoAccepted,
               bridgeQueuedPrompts: bridgeQueuedPrompts,
+              removingBridgePromptIds: _removingBridgePromptIds,
               bridgePromptAttachments: queue.bridgePromptAttachments,
               assistantAgentModel: assistantAgentModel,
               children: refreshedChildSessions,
@@ -2701,12 +2717,14 @@ class SessionDetailCubit(
     final current = state;
     if (current is! SessionDetailLoaded) return;
     final hadFailedSend = _promptQueue.failed != null;
+    _unsettledRemovals.clear();
     _promptQueue.reconcileBridgeQueue(promptIds: {for (final prompt in prompts) prompt.id});
     final queue = _queueView(bridgePrompts: prompts);
     emit(
       _takeBackUndelivered(
         current: current.copyWith(
           bridgeQueuedPrompts: prompts,
+          removingBridgePromptIds: _removingBridgePromptIds,
           bridgePromptAttachments: queue.bridgePromptAttachments,
           queuedMessages: queue.queuedMessages,
           awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
@@ -2728,7 +2746,7 @@ class SessionDetailCubit(
       ),
       SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
     };
-    if (!_cancellingBridgePromptIds.add(promptId)) return;
+    if (_unsettledRemovals.containsKey(promptId) || !_cancellingBridgePromptIds.add(promptId)) return;
     _showRemovingBridgePrompts();
     try {
       final result = await _sessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: promptId);
@@ -2765,7 +2783,7 @@ class SessionDetailCubit(
 
   void _showRemovingBridgePrompts() {
     if (state case final SessionDetailLoaded current) {
-      emit(current.copyWith(removingBridgePromptIds: {..._cancellingBridgePromptIds}));
+      emit(current.copyWith(removingBridgePromptIds: _removingBridgePromptIds));
     }
   }
 
@@ -3304,11 +3322,22 @@ class SessionDetailCubit(
   /// did: listed by the bridge, shown in the chat, removed or returned to the
   /// composer. Being accepted alone is no reason, as a harness can still lose it.
   void _forgetSettledSubmissions() {
+    _releaseFromDraft();
     if (_storedPromptIds.isEmpty) return;
     final settled = _storedPromptIds.difference(_promptQueue.owedPromptIds);
     if (settled.isEmpty) return;
     _storedPromptIds.removeAll(settled);
     unawaited(_composerDraftRepository.removeQueued(sessionId: _sessionId, promptIds: settled));
+  }
+
+  /// Takes out of the stored draft every message that is not this app's to keep
+  /// any more, except the one Edit is moving.
+  void _releaseFromDraft() {
+    if (isClosed || _keptInDraft.isEmpty) return;
+    final owed = _promptQueue.owedPromptIds;
+    final before = _keptInDraft.length;
+    _keptInDraft.removeWhere((promptId, _) => promptId != _takingBackPromptId && !owed.contains(promptId));
+    if (_keptInDraft.length < before) unawaited(_storeDraft());
   }
 
   /// Also before the first load, where the launch-seeded composer queues.
@@ -3388,7 +3417,12 @@ class SessionDetailCubit(
     required int parkEpochAtFetch,
   }) {
     final owned = {for (final prompt in bridgeQueuedPrompts) prompt.id};
-    _promptQueue.reconcileBridgeQueue(promptIds: owned);
+    // A queue read from before a removal was left unclear, or none at all, does
+    // not say what became of that prompt.
+    if (snapshot.bridgeQueuedPrompts != null) {
+      _unsettledRemovals.removeWhere((_, epoch) => epoch <= parkEpochAtFetch);
+    }
+    _promptQueue.reconcileBridgeQueue(promptIds: owned.difference(_unsettledRemovals.keys.toSet()));
     for (final message in snapshot.messages) {
       if (message.info case MessageUser(promptId: final promptId?)) {
         // The snapshot holding the message at all proves the bridge owns the
@@ -4113,11 +4147,13 @@ class SessionDetailCubit(
     _forgetLeftOutOnceCleared();
   }
 
-  /// Stores what the composer holds, or held before an edit, behind the message
-  /// Edit is moving into it. Returns whether that reached the device.
+  /// Stores what the composer holds, or held before an edit, behind
+  /// [_keptInDraft]. Returns whether that reached the device.
   Future<bool> _storeDraft() => _composerDraftRepository.saveForSession(
     sessionId: _sessionId,
-    draft: _draftCalculator.joinParagraphs(drafts: [?_takingBack?.draft, _edit?.held.draft ?? _composerDraft]),
+    draft: _draftCalculator.joinParagraphs(
+      drafts: [for (final message in _keptInDraft.values) ?message.draft, _edit?.held.draft ?? _composerDraft],
+    ),
   );
 
   void _forgetLeftOutOnceCleared() {
@@ -4144,7 +4180,8 @@ class SessionDetailCubit(
   /// refusal says why through [noticeStream] and changes nothing.
   Future<void> editUnsentMessage({required String promptId}) async {
     // A second tap before the first one's row could change.
-    if (_takingBack?.promptId == promptId) return;
+    if (_takingBackPromptId == promptId) return;
+    if (_unsettledRemovals.containsKey(promptId)) return _refuseTakeBack(refusal: TakeBackRefusal.failed);
     final message = _editableUnsent(promptId: promptId);
     if (message == null) {
       // Moved already, and its row is on its way out.
@@ -4154,32 +4191,58 @@ class SessionDetailCubit(
     if (_takeBackRefusal(adding: message.prompt.attachments) case final refusal?) {
       return _refuseTakeBack(refusal: refusal);
     }
+    final bridgeCopy = message.bridgeCopy;
     final returnedBefore = _returnedPromptIds.contains(promptId);
-    _takingBack = message.prompt;
+    final keptBefore = _keptInDraft.containsKey(promptId);
+    _takingBackPromptId = promptId;
+    _keptInDraft[promptId] = message.prompt;
     final stored = await _storeDraft();
     // What a chat closed meanwhile leaves is the draft with the message in
     // front, beside its row unless the bridge removed that.
     if (isClosed) return;
-    final refusal = switch (message.bridgePrompt) {
+    final removal = !stored || bridgeCopy == null ? null : await _removeFromBridgeQueue(copy: bridgeCopy);
+    final fits = _fitsComposer(adding: message.prompt.attachments);
+    final refusal = switch (removal) {
       _ when !stored => TakeBackRefusal.failed,
-      final prompt? => await _removeFromBridgeQueue(prompt: prompt),
+      QueuedPromptTakeBack.alreadySent => TakeBackRefusal.alreadySent,
+      QueuedPromptTakeBack.unclearCopySaved || QueuedPromptTakeBack.unclearCopyNotSaved => TakeBackRefusal.failed,
       // It may have started to send meanwhile.
-      null => switch (_editableUnsent(promptId: promptId)) {
-        (prompt: _, leftOutCount: _, bridgePrompt: null) => null,
-        _ => TakeBackRefusal.alreadySent,
-      },
+      null when !_waitsInThisApp(promptId: promptId) => TakeBackRefusal.alreadySent,
+      // Something else was attached meanwhile.
+      QueuedPromptTakeBack.removed || null => fits ? null : TakeBackRefusal.attachmentsOverBudget,
     };
-    if (isClosed) return;
-    _takingBack = null;
+    // This app's own copy of what the bridge may have or has removed, once it
+    // has one, and whether that reached the device.
+    final copySaved = switch (removal) {
+      QueuedPromptTakeBack.unclearCopySaved => true,
+      QueuedPromptTakeBack.unclearCopyNotSaved => false,
+      QueuedPromptTakeBack.removed when !fits && bridgeCopy != null => await _takeBackService.keepCopy(
+        sessionId: _sessionId,
+        copy: bridgeCopy,
+      ),
+      QueuedPromptTakeBack.removed || QueuedPromptTakeBack.alreadySent || null => null,
+    };
+    // The draft has the message.
+    if (isClosed) {
+      if (copySaved != null) await _takeBackService.dropCopy(sessionId: _sessionId, promptId: promptId);
+      return;
+    }
+    _takingBackPromptId = null;
     _cancellingBridgePromptIds.remove(promptId);
     // A stop meanwhile returned it to the composer already.
     final returnedByStop = !returnedBefore && _returnedPromptIds.contains(promptId);
+    if (copySaved != null && bridgeCopy != null) {
+      _keepOwnCopy(copy: bridgeCopy, held: !returnedByStop);
+    }
     if (refusal != null || returnedByStop) {
+      if (copySaved ?? !keptBefore) _keptInDraft.remove(promptId);
       unawaited(_storeDraft());
+      _emitQueueUpdate();
       _showRemovingBridgePrompts();
       if (refusal != null && !returnedByStop) _refuseTakeBack(refusal: refusal);
       return;
     }
+    _keptInDraft.remove(promptId);
     _settlePrompt(promptId: promptId);
     _returnedPromptIds.add(promptId);
     _moveIntoComposer(message: message.prompt, leftOutCount: message.leftOutCount);
@@ -4208,7 +4271,7 @@ class SessionDetailCubit(
           for (final prompt in current.bridgeQueuedPrompts)
             if (prompt.id != message.promptId) prompt,
         ],
-        removingBridgePromptIds: {..._cancellingBridgePromptIds},
+        removingBridgePromptIds: _removingBridgePromptIds,
         composerMode: _composerMode,
         composerRestorations: _composerRestorations,
         stagedCommand: null,
@@ -4223,21 +4286,26 @@ class SessionDetailCubit(
 
   /// Why the composer can't take a message with [adding] now, or null.
   TakeBackRefusal? _takeBackRefusal({required List<ComposerAttachment> adding}) {
-    if (_refuseWhenInteractionBlocked(action: "edit an unsent message") || _edit != null || _takingBack != null) {
+    if (_refuseWhenInteractionBlocked(action: "edit an unsent message") || _takingBackPromptId != null) {
       return TakeBackRefusal.failed;
     }
-    final bytes = [..._heldAttachments, ...adding].fold(0, (total, attachment) => total + attachment.inlineByteCount);
-    return bytes > maxComposerPromptAttachmentBytes ? TakeBackRefusal.attachmentsOverBudget : null;
+    if (_edit != null) return TakeBackRefusal.otherEditOpen;
+    return _fitsComposer(adding: adding) ? null : TakeBackRefusal.attachmentsOverBudget;
   }
 
+  bool _fitsComposer({required List<ComposerAttachment> adding}) =>
+      [..._heldAttachments, ...adding].fold(0, (total, attachment) => total + attachment.inlineByteCount) <=
+      maxComposerPromptAttachmentBytes;
+
   /// The message [promptId] while its row offers Cancel or Remove, and so Edit:
-  /// its words, how many of its attachments are gone, and its entry when it
-  /// waits in the bridge's queue. A handoff's words are not the user's.
-  ({ReturnedPrompt prompt, int leftOutCount, QueuedSessionPrompt? bridgePrompt})? _editableUnsent({
+  /// its words, how many of its attachments are gone, and this app's own copy
+  /// of it when it waits in the bridge's queue. A handoff's words are not the
+  /// user's.
+  ({ReturnedPrompt prompt, int leftOutCount, RestoredSubmission? bridgeCopy})? _editableUnsent({
     required String promptId,
   }) {
-    if (state case SessionDetailLoaded(:final bridgeQueuedPrompts)) {
-      if (bridgeQueuedPrompts.firstWhereOrNull((prompt) => prompt.id == promptId) case final prompt?) {
+    if (state case final SessionDetailLoaded current) {
+      if (current.bridgeQueuedPrompts.firstWhereOrNull((prompt) => prompt.id == promptId) case final prompt?) {
         if (prompt.handoff != null || prompt.dispatchState == QueuedPromptDispatchState.dispatched) return null;
         final attachments = _promptQueue.bridgePromptAttachments[promptId] ?? const <ComposerAttachment>[];
         return (
@@ -4247,7 +4315,7 @@ class SessionDetailCubit(
             attachments: attachments,
           ),
           leftOutCount: math.max(0, prompt.attachmentCount - attachments.length),
-          bridgePrompt: prompt,
+          bridgeCopy: _bridgePromptCopy(current: current, prompt: prompt, attachments: attachments),
         );
       }
     }
@@ -4261,48 +4329,53 @@ class SessionDetailCubit(
     return (
       prompt: _unsentSubmission(submission: submission),
       leftOutCount: submission.missingAttachmentCount,
-      bridgePrompt: null,
+      bridgeCopy: null,
     );
   }
 
-  /// Takes [prompt] out of the bridge's queue, its row reading as removing
-  /// until the answer. Returns why it could not, or null.
-  Future<TakeBackRefusal?> _removeFromBridgeQueue({required QueuedSessionPrompt prompt}) async {
-    _cancellingBridgePromptIds.add(prompt.id);
-    _showRemovingBridgePrompts();
-    final result = await _sessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: prompt.id);
-    switch (result) {
-      case SuccessResponse():
-        return null;
-      // The bridge queues it no longer.
-      case ErrorResponse(error: NonSuccessCodeError(errorCode: 404)):
-        return TakeBackRefusal.alreadySent;
-      case ErrorResponse(:final error):
-        logw("Taking back a queued prompt was not confirmed for $_sessionId/${prompt.id}", error);
-        _keepOwnCopy(prompt: prompt);
-        return TakeBackRefusal.failed;
-    }
-  }
+  bool _waitsInThisApp({required String promptId}) => switch (_editableUnsent(promptId: promptId)) {
+    (prompt: _, leftOutCount: _, bridgeCopy: null) => true,
+    (prompt: _, leftOutCount: _, bridgeCopy: RestoredSubmission()) || null => false,
+  };
 
-  /// Keeps [prompt], which the bridge may have removed without its answer
-  /// arriving, as this app's own accepted message: unseen while the bridge
-  /// lists it, and otherwise held for the user once a load finds it nowhere.
-  void _keepOwnCopy({required QueuedSessionPrompt prompt}) {
-    final current = state;
-    if (isClosed || current is! SessionDetailLoaded) return;
-    if (_accountedUserMessages.any((message) => message.promptId == prompt.id)) return;
-    _adoptAccepted(
+  RestoredSubmission _bridgePromptCopy({
+    required SessionDetailLoaded current,
+    required QueuedSessionPrompt prompt,
+    required List<ComposerAttachment> attachments,
+  }) {
+    final sentAt = DateTime.fromMillisecondsSinceEpoch(prompt.createdAt);
+    return RestoredSubmission(
       submission: _composerDraftRepository.bridgePromptSubmission(
         prompt: prompt,
-        attachments: _promptQueue.bridgePromptAttachments[prompt.id] ?? const [],
+        attachments: attachments,
         agent: _agentToSend(state: current),
         agentModel: current.selectedAgentModel,
         fastMode: current.runsFastMode,
       ),
-      since: null,
-      sentAt: DateTime.fromMillisecondsSinceEpoch(prompt.createdAt),
+      queuedAt: sentAt,
+      delivery: AcceptedDelivery(sentAt: sentAt),
     );
-    _emitQueueUpdate();
+  }
+
+  /// Takes [copy]'s prompt out of the bridge's queue, its row reading as
+  /// removing until the answer.
+  Future<QueuedPromptTakeBack> _removeFromBridgeQueue({required RestoredSubmission copy}) {
+    _cancellingBridgePromptIds.add(copy.submission.promptId);
+    _showRemovingBridgePrompts();
+    return _takeBackService.takeBack(sessionId: _sessionId, copy: copy);
+  }
+
+  /// Keeps [copy], whose prompt the bridge may have removed, as this app's own
+  /// accepted message: unseen while the bridge lists it, and otherwise held for
+  /// the user once a load finds it nowhere. Not when the chat shows it, or
+  /// something else has it and [held] is false: then it leaves the device too.
+  void _keepOwnCopy({required RestoredSubmission copy, required bool held}) {
+    final RestoredSubmission(:submission, :queuedAt) = copy;
+    _storedPromptIds.add(submission.promptId);
+    if (!held || _accountedUserMessages.any((message) => message.promptId == submission.promptId)) return;
+    _promptQueue.adoptAccepted(submission: submission, since: null, sentAt: queuedAt, epoch: ++_parkEpoch);
+    _unsettledRemovals[submission.promptId] = _parkEpoch;
+    _silentRefresh(trigger: _SessionRefreshTrigger.removalUnclear);
   }
 
   // ---------------------------------------------------------------------------
@@ -5481,7 +5554,7 @@ class SessionDetailCubit(
       pendingPermissions: _mapPendingPermissions(snapshot.pendingPermissions),
       editsAutoAccepted: snapshot.editsAutoAccepted,
       bridgeQueuedPrompts: bridgeQueuedPrompts,
-      removingBridgePromptIds: {..._cancellingBridgePromptIds},
+      removingBridgePromptIds: _removingBridgePromptIds,
       bridgePromptAttachments: queue.bridgePromptAttachments,
       sessionTitle: snapshot.canonicalSessionTitle,
       session: session,

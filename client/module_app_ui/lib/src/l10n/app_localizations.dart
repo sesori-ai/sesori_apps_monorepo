@@ -4366,6 +4366,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t take the message back. Try again.'**
   String get sessionDetailTakeBackFailed;
 
+  /// Alert after tapping Edit on a message that has not reached the agent, while the message box holds the edit of a message that was already sent. Nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish or cancel your other edit first.'**
+  String get sessionDetailTakeBackOtherEditOpen;
+
   /// Alert after tapping Edit on a waiting message that went out just before.
   ///
   /// In en, this message translates to:

@@ -332,12 +332,16 @@ defaults and queued client sends coherent.
   texts before the row goes, so closing the app can show the message twice but
   never lose it. The row then folds away, or goes at once under reduced motion.
   A message in the bridge's queue is removed there first, its row reading
-  "Removing…". If that fails, gets no answer, the device can't store the draft or
-  the composer holds an edit of a sent message, "Couldn’t take the message back.
-  Try again." shows; if the message went out meanwhile, "This message was already
-  sent." Either way the row and the composer stay as they were. A message whose
+  "Removing…". If that fails, gets no answer or the device can't store the draft,
+  "Couldn’t take the message back. Try again." shows; if the message went out
+  meanwhile, "This message was already sent."; while the composer holds an edit of
+  a sent message, "Finish or cancel your other edit first." Each time the row and the composer stay as they were. A message whose
   attachments don't fit beside the composer's stays too, with the usual size
-  alert. Attachments the app no longer has are counted over the composer ("1
+  alert, also when others were attached while it was on its way.
+  After an unclear answer the row keeps "Removing…" without Edit or Cancel until
+  the bridge's queue or the chat says what became of it. If the bridge has it, the
+  row's buttons return; if not, the app's own copy shows as "May not have been
+  sent". The draft on the device holds the text until that copy is stored. Attachments the app no longer has are counted over the composer ("1
   attachment couldn't be brought back") until it is sent or cleared; after an app
   restart the draft holds the text only.
   An edited message is a new one, with its own prompt id. After "May not have been
@@ -1422,7 +1426,8 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   as it settles; or a dictated message lands anywhere but the row's resting place in a busy session.
 - Edit on an unsent row takes another row with the same text, changes the composer without the row leaving, loses
   half-typed text or an attachment without saying so, leaves the message in the bridge's queue, or makes its row vanish
-  in one frame; a row the computer may still hold offers Edit or Cancel.
+  in one frame; a row the computer may still hold offers Edit or Cancel; a message is there twice, sends twice or is
+  gone after a restart once its removal got no answer.
 - A failed send silently returns to "Queued", sends a later message ahead of
   it, gets a new prompt id on Retry, or shows "Couldn’t send" for a send that
   only lost its connection or had stale options.

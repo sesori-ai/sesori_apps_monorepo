@@ -1401,7 +1401,14 @@ void main() {
         await app.bridgeLists([_queued(promptId: "p")]);
         type(app: app, text: "typed");
         app.cancelAnswer = () async => ApiResponse.error(error);
+        final load = app.loadGate = Completer<void>();
         await app.cubit.editUnsentMessage(promptId: "p");
+        await pumpEventQueue();
+        expect(app.loaded.removingBridgePromptIds, {"p"}, reason: "until the computer says whether it has it");
+        await app.cubit.cancelBridgeQueuedPrompt(promptId: "p");
+        expect(app.notices.whereType<SessionDetailQueueCancellationFailed>(), isEmpty, reason: "it asked nothing");
+        app.loadGate = null;
+        load.complete();
         await pumpEventQueue();
 
         expect(app.refusals, [TakeBackRefusal.failed]);
@@ -1432,6 +1439,104 @@ void main() {
       expect(reopened.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
       await reopened.cubit.editUnsentMessage(promptId: "p");
       expectMoved(app: reopened, box: "hello");
+    });
+
+    test("sends it once after two lost answers and a removal that arrived", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      app.cancelAnswer = () async => ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+      final load = app.loadGate = Completer<void>();
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await pumpEventQueue();
+      expect(app.refusals, [TakeBackRefusal.failed, TakeBackRefusal.failed]);
+      app.loadGate = null;
+      await app.bridgeLists(const []);
+      load.complete();
+      await pumpEventQueue();
+      expect(app.unsentTexts, ["hello"]);
+
+      final reopened = await open(online: true);
+      expect(reopened.unsentTexts, ["hello"]);
+      reopened.cubit.retryFailedSend(promptId: "p");
+      await pumpEventQueue();
+      expect(reopened.sent, hasLength(1));
+      expect(reopened.unsentTexts, ["hello"], reason: "on its way, once");
+    });
+
+    test("does not take a list read before the lost answer for the computer's answer", () async {
+      final app = await open(online: true);
+      final queued = [_queued(promptId: "p")];
+      await app.bridgeLists(queued);
+      final load = app.loadGate = Completer<void>();
+      app.status
+        ..add(_offline)
+        ..add(_connected);
+      await pumpEventQueue();
+      app.cancelAnswer = () async => ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+      await app.cubit.editUnsentMessage(promptId: "p");
+      app.bridgeQueue = const [];
+      app.loadGate = null;
+      load.complete();
+      await pumpEventQueue();
+      expect(app.loaded.bridgeQueuedPrompts, isEmpty);
+      expect(app.unsentTexts, ["hello"]);
+    });
+
+    for (final (name, queue, needsDraft) in [
+      ("removed it", <QueuedSessionPrompt>[], true),
+      ("still has it", [_queued(promptId: "p")], false),
+    ]) {
+      test("survives a restart when its copy could not be saved after a lost answer and the computer $name", () async {
+        final app = await open(online: true);
+        await app.bridgeLists([_queued(promptId: "p")]);
+        type(app: app, text: "typed");
+        await pumpEventQueue();
+        app.cancelAnswer = () async {
+          persister.failingWrites = 1;
+          return ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+        };
+        final load = app.loadGate = Completer<void>();
+        await app.cubit.editUnsentMessage(promptId: "p");
+        expect(persister.failingWrites, 0);
+        expect(app.cubit.composerDraft.text, "typed");
+        type(app: app, text: "typed more");
+        await pumpEventQueue();
+        expect(persister.strings["composer_drafts_v1"], contains(r"hello\n\ntyped more"));
+
+        app.bridgeQueue = queue;
+        app.loadGate = null;
+        load.complete();
+        await pumpEventQueue();
+        expect(app.loaded.removingBridgePromptIds, isEmpty);
+        expect(app.cubit.composerDraft.text, "typed more");
+        expect(persister.strings["composer_drafts_v1"], needsDraft ? contains("hello") : isNot(contains("hello")));
+      });
+    }
+
+    test("keeps its row when what was attached meanwhile leaves no room", () async {
+      final app = await open(online: true);
+      await app.bridgeLists([_queued(promptId: "p")]);
+      app.cancelAnswer = () async {
+        app.cubit.trackComposerAttachments(
+          attachments: [
+            ComposerFileAttachment(
+              bytes: Uint8List(maxComposerPromptAttachmentBytes + 1),
+              filename: "a",
+              source: ComposerAttachmentSource.picker,
+            ),
+          ],
+        );
+        app.bridgeQueue = const [];
+        return ApiResponse.success(null);
+      };
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await pumpEventQueue();
+      expect(app.refusals, [TakeBackRefusal.attachmentsOverBudget]);
+      expect(app.cubit.composerDraft.text, isEmpty);
+      expect(app.loaded.bridgeQueuedPrompts, isEmpty);
+      expect(app.unsentTexts, ["hello"]);
+      expect((await open(online: true)).unsentTexts, ["hello"]);
     });
 
     test("moves nothing when it was sent meanwhile", () async {
@@ -1860,6 +1965,10 @@ class _App({
       interactionCalculator: const SessionInteractionCalculator(),
       loadService: loadService,
       sessionAbortService: SessionAbortService(repository: _repository),
+      takeBackService: QueuedPromptTakeBackService(
+        sessionRepository: _repository,
+        composerDraftRepository: drafts,
+      ),
       autoContinuationService: SessionAutoContinuationService(repository: _repository),
       approvalService: SessionApprovalService(repository: _repository),
       promptDispatcher: _repository,

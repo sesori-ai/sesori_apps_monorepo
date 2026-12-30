@@ -477,6 +477,7 @@ export "src/services/product_analytics_service.dart";
 export "src/services/project_inventory_service.dart";
 export "src/services/project_list_service.dart";
 export "src/services/question_page_source.dart";
+export "src/services/queued_prompt_take_back_service.dart";
 export "src/services/registered_bridges_service.dart";
 export "src/services/selected_computer_service.dart";
 export "src/services/sesori_agents_service.dart";

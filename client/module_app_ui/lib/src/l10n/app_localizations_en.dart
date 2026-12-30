@@ -2604,6 +2604,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailTakeBackFailed => 'Couldn’t take the message back. Try again.';
 
   @override
+  String get sessionDetailTakeBackOtherEditOpen => 'Finish or cancel your other edit first.';
+
+  @override
   String get sessionDetailTakeBackAlreadySent => 'This message was already sent.';
 
   @override

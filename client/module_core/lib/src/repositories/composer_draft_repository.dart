@@ -146,7 +146,8 @@ class ComposerDraftRepository({
   /// Keeps messages the bridge accepted, or was still to get, ahead of the ones
   /// sent after them and behind those it accepted before. One already kept
   /// stays with the time it was first sent, which says how far back to look.
-  Future<void> keepOwed({required String sessionId, required List<RestoredSubmission> messages}) {
+  /// Returns whether that reached the device.
+  Future<bool> keepOwed({required String sessionId, required List<RestoredSubmission> messages}) {
     final promptIds = {for (final message in messages) message.submission.promptId};
     final stored = _queuedMessages.read(sessionId: sessionId);
     final storedSentAt = {for (final message in stored) message.promptId: message.firstSentAt};
