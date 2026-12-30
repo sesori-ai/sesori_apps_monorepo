@@ -29,14 +29,14 @@ void main() {
     await GetIt.instance.unregister<UrlLauncher>();
     GetIt.instance.registerSingleton<UrlLauncher>(DesktopUrlLauncher());
     final uri = Uri.parse(
-      "https://private-user:private-password@files.example.com/private-path?state=private%2Ftoken#private-fragment",
+      "https://zq7user:zq7password@files.example.com/zq7path?state=zq7%2Ftoken#zq7fragment",
     );
     const channel = MethodChannel("plugins.flutter.io/url_launcher");
     final calls = <MethodCall>[];
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       throw PlatformException(
-        code: "launcher_unavailable",
+        code: "cannot open $uri",
         message: "OS code 42: cannot open $uri",
         details: Uri.decodeFull(uri.toString()),
       );
@@ -50,8 +50,8 @@ void main() {
     expect(opened, isFalse);
     expect(calls.single.method, "launch");
     expect(calls.single.arguments, containsPair("url", uri.toString()));
-    expect(logs.join("\n"), isNot(contains("private-")));
-    expect(logs.join("\n"), contains("PlatformException, code=launcher_unavailable"));
+    expect(logs.join("\n"), isNot(contains("zq7")));
+    expect(logs.join("\n"), contains("PlatformException"));
     expect(logs.join("\n"), contains("desktop_url_launcher.dart"));
   });
 

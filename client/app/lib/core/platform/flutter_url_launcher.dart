@@ -1,4 +1,3 @@
-import "package:flutter/services.dart";
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:url_launcher/url_launcher.dart";
@@ -18,11 +17,10 @@ class FlutterUrlLauncher() implements UrlLauncher {
     } on Object catch (error, stackTrace) {
       // Android throws (rather than returning false) when no app can open the
       // address.
-      // The error itself may contain an OAuth or transcript-derived URL, so only
-      // its type and code are logged.
-      final code = error is PlatformException ? ", code=${error.code}" : "";
+      // Any field of the error may contain an OAuth or transcript-derived URL, so
+      // only its type is logged.
       logw(
-        "Failed to open an address (${url.diagnosticOrigin}; ${error.runtimeType.toString()}$code)",
+        "Failed to open an address (${url.diagnosticOrigin}; ${error.runtimeType.toString()})",
         null,
         stackTrace,
       );
