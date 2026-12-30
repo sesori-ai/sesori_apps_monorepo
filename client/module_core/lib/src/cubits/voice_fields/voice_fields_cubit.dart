@@ -16,12 +16,13 @@ class VoiceFieldsCubit({
   required AuthSession authSession,
 }) extends Cubit<VoiceFieldsState> {
   final Map<VoiceFieldId, VoiceDictation> _dictations = {};
+  final List<String> _homelessWords = [];
 
   /// Waits for the next field that is spoken into.
   VoiceDictation? _idle;
   late final StreamSubscription<void> _accountEnds;
 
-  this : super(const VoiceFieldsState(dictations: {})) {
+  this : super(const VoiceFieldsState(dictations: {}, homelessWords: [])) {
     // What the user said goes with their account.
     _accountEnds = authSession.accountEnded.listen((_) => _dropAll());
   }
@@ -77,24 +78,39 @@ class VoiceFieldsCubit({
         _dictations.remove(field);
         unawaited(dictation.close());
       }
-      _emitDictations();
+      _emitAll();
     });
     return dictation;
   }
 
-  /// Ends every dictation without its words.
+  /// Puts [words] into [field], or keeps them for the user to copy once it is gone.
+  void deliver({required VoiceFieldId field, required String words}) {
+    if (field.surface.take(field: field, words: words)) return;
+    _homelessWords.add(words);
+    _emitAll();
+  }
+
+  /// The user copied or closed [words].
+  void dropHomelessWords({required String words}) {
+    _homelessWords.remove(words);
+    _emitAll();
+  }
+
+  /// Ends every dictation without its words, and forgets those kept.
   void _dropAll() {
     final dropped = _dictations.values.toList();
     _dictations.clear();
+    _homelessWords.clear();
     for (final dictation in dropped) {
       unawaited(dictation.close());
     }
-    _emitDictations();
+    _emitAll();
   }
 
-  void _emitDictations() => emit(
+  void _emitAll() => emit(
     VoiceFieldsState(
       dictations: {for (final MapEntry(key: field, value: dictation) in _dictations.entries) field: dictation.state},
+      homelessWords: [..._homelessWords],
     ),
   );
 

@@ -118,8 +118,10 @@ void main() {
                   voiceInputScopeBuilder: ({required child}) => BlocProvider(
                     create: (_) {
                       final voiceCubit = VoiceInputCubit(
-                        service: recorder ?? voiceService,
-                        session: recorder?.createSession(allowLive: false) ?? _MockVoiceTranscriptionSession(),
+                        dictation: VoiceDictation(
+                          service: recorder ?? voiceService,
+                          session: recorder?.createSession(allowLive: false) ?? _MockVoiceTranscriptionSession(),
+                        ),
                       );
                       voiceCubits.add(voiceCubit);
                       return voiceCubit;

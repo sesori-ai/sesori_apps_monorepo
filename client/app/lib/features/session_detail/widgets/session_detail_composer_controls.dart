@@ -18,8 +18,7 @@ class const MobileSessionDetailComposerControls({
     final service = getIt<VoiceTranscriptionService>();
     return BlocProvider(
       create: (_) => VoiceInputCubit(
-        service: service,
-        session: service.createSession(allowLive: true),
+        dictation: VoiceDictation(service: service, session: service.createSession(allowLive: true)),
       ),
       child: MobileComposerPresentationScope(
         child: SessionDetailComposerControls(

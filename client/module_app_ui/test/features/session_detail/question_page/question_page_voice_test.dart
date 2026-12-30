@@ -28,6 +28,13 @@ PageQuestion _question({required String id, required String title, required Page
 
 final PageQuestion _sign = _question(id: "sign", title: "What goes on the sign?", kind: const PageTextInput());
 final PageQuestion _menu = _question(id: "menu", title: "What is on the menu?", kind: const PageTextInput());
+final PageQuestion _payment = _question(
+  id: "payment",
+  title: "How do people pay?",
+  kind: const PageQuestionKind.single(
+    options: [PageOption(id: "cash", label: "Cash only", description: null, image: null, recommended: false)],
+  ),
+);
 final PageQuestion _key = _question(
   id: "key",
   title: "What is the key?",
@@ -76,6 +83,12 @@ void main() {
 
   final page = _page(questions: [_sign, _menu, _key]);
   final typed = PageDraft.empty.withText(questionId: "sign", text: "Bread");
+  final answeredElsewhere = PageReadOnly(
+    page: page,
+    sentEarlier: const [],
+    draft: typed,
+    reason: const PageAnsweredElsewhere(followUp: null),
+  );
 
   setUpAll(() {
     registerFallbackValue(page);
@@ -133,7 +146,6 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    when(() => cubit.unsentDraft).thenReturn(draft);
     whenListen(
       cubit,
       states.stream,
@@ -344,33 +356,6 @@ void main() {
     );
   });
 
-  testWidgets("words for a question that left the page before it closed go to Anything else? too", (tester) async {
-    final transcript = Completer<String>();
-    transcribe = () => transcript.future;
-    await pumpPage(tester, draft: typed);
-    await (await hold(tester, sign)).up();
-    final left = PageDraft.empty.withNote(note: "Thanks");
-    states.add(
-      _editing(
-        page: _page(questions: [_menu]),
-        draft: left,
-      ),
-    );
-    when(() => cubit.unsentDraft).thenReturn(left);
-    await settle(tester);
-    rebuild(() => showsPage = false);
-    await settle(tester);
-    transcript.complete("and honey");
-    await settle(tester);
-    verify(() => cubit.setNote(note: "Thanks and honey")).called(1);
-    verifyNever(
-      () => cubit.setText(
-        questionId: any(named: "questionId"),
-        text: any(named: "text"),
-      ),
-    );
-  });
-
   testWidgets("words for a page answered elsewhere meanwhile are offered to copy", (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -381,14 +366,7 @@ void main() {
     });
     await pumpPage(tester, draft: typed);
     final gesture = await hold(tester, sign);
-    states.add(
-      PageReadOnly(
-        page: page,
-        sentEarlier: const [],
-        draft: typed,
-        reason: const PageAnsweredElsewhere(followUp: null),
-      ),
-    );
+    states.add(answeredElsewhere);
     await settle(tester);
     await gesture.up();
     await settle(tester);
@@ -425,14 +403,18 @@ void main() {
     expect(textOf(tester, menu), "Soup");
   });
 
-  testWidgets("closing the page while the user speaks keeps the words for when it opens again", (tester) async {
+  testWidgets("closing the page while the user speaks offers the words to copy", (tester) async {
     await pumpPage(tester, draft: typed);
     final gesture = await hold(tester, sign);
     rebuild(() => showsPage = false);
     await settle(tester);
     await gesture.up();
     await settle(tester);
-    verify(() => cubit.setText(questionId: "sign", text: "Bread and honey")).called(1);
+    expect(find.text("Copy text"), findsOneWidget);
+    // Not into a page that opens again: it can be another round by then.
+    rebuild(() => showsPage = true);
+    await settle(tester);
+    expect(textOf(tester, sign), "Bread");
     expect(tester.takeException(), isNull);
   });
 
@@ -441,20 +423,135 @@ void main() {
     transcribe = () => transcript.future;
     await pumpPage(tester, draft: typed);
     await (await hold(tester, sign)).up();
-    states.add(
-      PageReadOnly(
-        page: page,
-        sentEarlier: const [],
-        draft: typed,
-        reason: const PageAnsweredElsewhere(followUp: null),
-      ),
-    );
+    states.add(answeredElsewhere);
     await settle(tester);
     rebuild(() => showsPage = false);
     await settle(tester);
     transcript.complete("and honey");
     await settle(tester);
     expect(find.text("Copy text"), findsOneWidget);
+  });
+
+  /// Has the words for [sign] arrive after its page was answered elsewhere.
+  Future<void> loseWords(WidgetTester tester) async {
+    await pumpPage(tester, draft: typed);
+    final gesture = await hold(tester, sign);
+    states.add(answeredElsewhere);
+    await settle(tester);
+    await gesture.up();
+    await settle(tester);
+    expect(find.text("Copy text"), findsOneWidget);
+  }
+
+  testWidgets("another alert does not take the offered words away", (tester) async {
+    await loseWords(tester);
+    PregoPopupAlertPresenter.fromOverlayState(tester.state<OverlayState>(find.byType(Overlay).first))
+        .show(title: "Saved");
+    await settle(tester);
+    expect(find.text("Saved"), findsOneWidget);
+    await letAlertsGo(tester);
+    expect(find.text("Saved"), findsNothing);
+    expect(find.text("Copy text"), findsOneWidget);
+  });
+
+  testWidgets("signing out takes the offered words away", (tester) async {
+    await loseWords(tester);
+    authSession.emit(const AuthState.unauthenticated());
+    await settle(tester);
+    expect(find.text("Copy text"), findsNothing);
+  });
+
+  testWidgets("words never go into the page's next round", (tester) async {
+    final transcript = Completer<String>();
+    transcribe = () => transcript.future;
+    await pumpPage(tester, draft: typed);
+    await (await hold(tester, sign)).up();
+    states.add(answeredElsewhere);
+    await settle(tester);
+    states.add(_editing(page: page, draft: PageDraft.empty));
+    await settle(tester);
+    transcript.complete("and honey");
+    await settle(tester);
+    expect(textOf(tester, sign), "");
+    expect(find.text("Copy text"), findsOneWidget);
+  });
+
+  testWidgets("words for a choice's note go to Anything else? once the question takes text", (tester) async {
+    final transcript = Completer<String>();
+    transcribe = () => transcript.future;
+    await pumpPage(tester, draft: PageDraft.empty);
+    states.add(
+      _editing(
+        page: _page(questions: [_payment]),
+        draft: PageDraft.empty,
+      ),
+    );
+    await settle(tester);
+    await (await hold(tester, voiceField(kind: VoiceFieldKind.questionNote, id: "payment"))).up();
+    states.add(
+      _editing(
+        page: _page(
+          questions: [_question(id: "payment", title: "How do people pay?", kind: const PageTextInput())],
+        ),
+        draft: PageDraft.empty,
+      ),
+    );
+    await settle(tester);
+    transcript.complete("Card too");
+    await settle(tester);
+    expect(textOf(tester, closingNote), "Card too");
+    verify(() => cubit.setNote(note: "Card too")).called(1);
+    verifyNever(
+      () => cubit.setQuestionNote(
+        questionId: any(named: "questionId"),
+        note: any(named: "note"),
+      ),
+    );
+  });
+
+  testWidgets("a recording saved in the closed Refine sheet holds Submit back and stays in reach", (tester) async {
+    transcribe = () async => throw VoiceTranscriptionError.networkError(innerError: null);
+    await pumpPage(tester, draft: typed);
+    await tester.tap(find.byKey(const Key("question-page-refine")));
+    await tester.pumpAndSettle();
+    await (await hold(tester, voiceField(kind: VoiceFieldKind.refineNote, id: "page"))).up();
+    await settle(tester);
+    await tester.tap(find.byKey(const Key("question-page-refine-cancel")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("question-page-submit")));
+    await settle(tester);
+    verifyNever(() => cubit.submit());
+    verifyNever(() => cubit.sendAnswers());
+    expect(find.text("Retry or discard your recording first."), findsOneWidget);
+    await letAlertsGo(tester);
+
+    when(
+      () => service.retry(session: any(named: "session")),
+    ).thenAnswer((_) async => "Shorter");
+    await tester.tap(find.text("Retry"));
+    await settle(tester);
+    verify(() => cubit.setRefineNote(note: "Shorter")).called(1);
+    expect(find.text("Recording saved"), findsNothing);
+  });
+
+  testWidgets("a recording saved for a question that left the page can still be retried", (tester) async {
+    transcribe = () async => throw VoiceTranscriptionError.networkError(innerError: null);
+    await pumpPage(tester, draft: typed);
+    await (await hold(tester, sign)).up();
+    await settle(tester);
+    states.add(
+      _editing(
+        page: _page(questions: [_menu]),
+        draft: PageDraft.empty,
+      ),
+    );
+    await settle(tester);
+    when(
+      () => service.retry(session: any(named: "session")),
+    ).thenAnswer((_) async => "and honey");
+    await tester.tap(find.text("Retry"));
+    await settle(tester);
+    verify(() => cubit.setNote(note: "and honey")).called(1);
   });
 
   testWidgets("signing out drops what the user says", (tester) async {

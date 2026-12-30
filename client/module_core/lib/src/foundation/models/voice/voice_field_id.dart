@@ -1,17 +1,31 @@
 /// The texts of a question page that can be spoken.
 enum VoiceFieldKind() {
-  /// The answer to the question [VoiceFieldId.id].
+  /// The answer to a question.
   answer,
 
-  /// The note under the question [VoiceFieldId.id].
+  /// The note under a question.
   questionNote,
 
-  /// The text about all of [VoiceFieldId.surface], as "Anything else?" is.
+  /// The text about all of a page, as "Anything else?" is.
   note,
   refineNote,
   rejectNote,
 }
 
-/// A text the user can speak into. [surface] names what it is sent with, such
-/// as a question page's id, and [id] the field among those of its [kind].
-typedef VoiceFieldId = ({String surface, VoiceFieldKind kind, String id});
+/// What some spoken texts are sent with, such as a question page: one opening of
+/// it, in one round. Its words go nowhere else, so opening it again, or a new
+/// round of it, needs a new one.
+final class VoiceSurface({
+  /// Puts words spoken for a field in, or says that nothing here takes them.
+  required final bool Function({required VoiceFieldId field, required String words}) _take,
+}) {
+  bool _isOpen = true;
+
+  /// From here on it takes no words.
+  void close() => _isOpen = false;
+
+  bool take({required VoiceFieldId field, required String words}) => _isOpen && _take(field: field, words: words);
+}
+
+/// A text the user can speak into: [id] names it among those of its [kind].
+typedef VoiceFieldId = ({VoiceSurface surface, VoiceFieldKind kind, String id});

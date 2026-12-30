@@ -13,7 +13,6 @@ import "../file_preview/file_reference_code_syntax.dart";
 import "../widgets/request_option_tile.dart";
 import "question_page_image.dart";
 import "question_page_secret_field.dart";
-import "question_page_voice.dart";
 
 /// Images in a page's text box are this tall at most.
 const questionPageImageMaxHeight = 420.0;
@@ -165,7 +164,6 @@ class const QuestionPageTextField({
           ? VoiceTextField(
               field: voiceField,
               enabled: enabled,
-              whenClosed: keepSpokenWords(cubit: context.read<PendingPageCubit>()),
               fill: prego.colors.bgSecondary,
               box: box,
             )
@@ -179,7 +177,7 @@ class const QuestionPageTextField({
 /// needs, and for a choice question a note.
 class const QuestionPageQuestion({
   super.key,
-  required final String pageId,
+  required final VoiceSurface voiceSurface,
   required final PageQuestion question,
 
   /// Its place on the page, such as "2" or "1.2".
@@ -376,7 +374,7 @@ class const QuestionPageQuestion({
             isFlagged: issue != null,
             minLines: 3,
             onChanged: (text) => cubit.setText(questionId: question.id, text: text),
-            voiceField: (surface: pageId, kind: VoiceFieldKind.answer, id: question.id),
+            voiceField: (surface: voiceSurface, kind: VoiceFieldKind.answer, id: question.id),
           ),
           PageSecretInput(:final form, :final retention) when form != PageSecretForm.unknown => QuestionPageSecretField(
             question: question,
@@ -405,7 +403,7 @@ class const QuestionPageQuestion({
                 isFlagged: false,
                 minLines: 1,
                 onChanged: (note) => cubit.setQuestionNote(questionId: question.id, note: note),
-                voiceField: (surface: pageId, kind: VoiceFieldKind.questionNote, id: question.id),
+                voiceField: (surface: voiceSurface, kind: VoiceFieldKind.questionNote, id: question.id),
               ),
             ),
           ),

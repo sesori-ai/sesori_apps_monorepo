@@ -13,7 +13,9 @@ class const FeedbackVoiceInputScope({super.key, required final Widget child}) ex
     return BlocProvider(
       create: (_) {
         final service = getIt<VoiceTranscriptionService>();
-        return VoiceInputCubit(service: service, session: service.createSession(allowLive: true));
+        return VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: service.createSession(allowLive: true)),
+        );
       },
       child: child,
     );

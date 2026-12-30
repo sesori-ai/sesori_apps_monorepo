@@ -613,8 +613,7 @@ void main() {
           BlocProvider<ChatInputModeCubit>(create: (_) => StubChatInputModeCubit()),
           BlocProvider<VoiceInputCubit>(
             create: (_) => VoiceInputCubit(
-              service: voiceTranscriptionService,
-              session: voiceSession,
+              dictation: VoiceDictation(service: voiceTranscriptionService, session: voiceSession),
             ),
           ),
         ],

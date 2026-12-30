@@ -204,12 +204,14 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
 - Spoken words go in at the field's cursor, or at its end without one, never over typed text, and are never sent by
   themselves. Submit, Send, Refine and Reject say "Finish recording first." while the user speaks or the words are
   written out, and "Retry or discard your recording first." while a saved recording waits in a field.
-- Speaking into another field finishes the first one into its own field. Closing the page or a sheet, or leaving the
-  app, finishes the recording too, and its words are in the field when it opens again.
-  Another window over the desktop app does not stop it. Signing out drops what is being said.
-- A page update while the user speaks changes nothing about the recording. Words for a question that left the page go to
-  "Anything else?", also when the page closed before they arrived; words for a page that was answered or closed meanwhile are offered with "Copy text".
-- Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. The server's
+- Speaking into another field finishes the first one into its own field, as does closing a sheet or leaving the app.
+  Another window over the desktop app does not stop it.
+- Words go only into the page they were spoken on, while it stays open and in the same round. Those for a question that
+  left it go to "Anything else?", as do those for a choice's note once the question takes text. Words that come after the
+  page closed, settled or began a new round are offered with "Copy text", which stays until the user copies or closes it,
+  whatever alerts come meanwhile. Signing out drops what is being said, saved recordings and offered words.
+- Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
+  gone, as in a closed Refine sheet, the same two stay on top of the app, and the page still can't be sent. The server's
   limit says "Too many recordings in a short time. Wait a minute, then try again."
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any

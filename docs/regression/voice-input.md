@@ -68,7 +68,7 @@ the server. Desktop always uses the server.
 - The composer stays open and the X still stops a transcription under way.
 - The feedback sheet puts words into its own field at the cursor, or at the end, and never sends by itself.
 - The text fields of a question page take spoken words the same way, see
-  [Sesori questions and To-dos](sesori-questions-and-todos.md). Closing one keeps what was said so far. A hold the
+  [Sesori questions and To-dos](sesori-questions-and-todos.md). Words for one that closed are offered with "Copy text". A hold the
   system cancels there ends like a release.
 - The draft tracks voice-origin spans, so a message retaining one counts as voice-assisted input.
 - A voice-assisted message reaches the agent, and shows in the sender's own bubble, marked whole as `🎙️ "words"`, so the

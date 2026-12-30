@@ -129,10 +129,6 @@ class PendingPageCubit({
   /// A note's sheet can still be open over a page hidden on another computer.
   bool get _takesNotes => state is PageEditing || _left is PageEditing;
 
-  /// The page's answers and note as last written and not yet sent, also after
-  /// the page has closed. It never holds secret values.
-  PageDraft get unsentDraft => _drafts.get(requestId: _source.pageId) ?? PageDraft.empty;
-
   /// The Refine sheet's message, as last written and not yet sent.
   String? get refineNote => _drafts.refineNote(requestId: _source.pageId);
 
@@ -602,11 +598,6 @@ class PendingPageCubit({
   void _edit({required String? questionId, required PageDraft Function(PageDraft draft) change}) {
     final current = state;
     if (current is! PageEditing) return;
-    // Words spoken before the page closed can arrive after it.
-    if (isClosed) {
-      _drafts.save(requestId: _source.pageId, draft: change(unsentDraft).withoutSecretValues());
-      return;
-    }
     final draft = change(current.draft);
     _drafts.save(requestId: _source.pageId, draft: draft.withoutSecretValues());
     final feedback = switch (current.feedback) {

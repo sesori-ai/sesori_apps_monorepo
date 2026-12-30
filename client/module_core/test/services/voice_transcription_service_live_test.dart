@@ -1295,7 +1295,9 @@ void main() {
 
     test("a socket failing while the microphone starts leaves the composer recording", () async {
       session = await createSession();
-      final cubit = VoiceInputCubit(service: service, session: session);
+      final cubit = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      );
       addTearDown(cubit.close);
       final starting = cubit.startRecording();
       await pumpEventQueue();
