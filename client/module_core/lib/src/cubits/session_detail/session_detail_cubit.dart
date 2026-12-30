@@ -200,10 +200,9 @@ class SessionDetailCubit(
   int _confirmableFromEpoch = 0;
   final Set<String> _cancellingBridgePromptIds = {};
 
-  /// Prompts Edit asked the bridge to remove and that this screen now has its
-  /// own copy of, each with the [_parkEpoch] of that. Their rows offer nothing
-  /// until the bridge says whether it still queues them, so one message never
-  /// goes twice.
+  /// Prompts Edit asked the bridge to remove without a clear answer, each with
+  /// the [_parkEpoch] of that. Their rows offer nothing until the bridge says
+  /// whether it still queues them.
   final Map<String, int> _unsettledRemovals = {};
 
   Set<String> get _removingBridgePromptIds => {..._cancellingBridgePromptIds, ..._unsettledRemovals.keys};
@@ -726,7 +725,7 @@ class SessionDetailCubit(
           RestoredSubmission(
             submission: submission,
             queuedAt: sentAt,
-            delivery: AcceptedDelivery(sentAt: sentAt),
+            delivery: AcceptedDelivery(sentAt: sentAt, removalUnclear: false),
           ),
         ],
       ),
@@ -957,7 +956,7 @@ class SessionDetailCubit(
           RestoredSubmission(
             submission: submission,
             queuedAt: sentAt,
-            delivery: AcceptedDelivery(sentAt: sentAt),
+            delivery: AcceptedDelivery(sentAt: sentAt, removalUnclear: false),
           ),
       for (final submission in withdrawn)
         RestoredSubmission(
@@ -3269,6 +3268,9 @@ class SessionDetailCubit(
     final now = _clock();
     for (final message in restored) {
       _storedPromptIds.add(message.submission.promptId);
+      if (message.delivery case AcceptedDelivery(removalUnclear: true, :final sentAt)) {
+        _promptQueue.keepWhenListed(promptId: message.submission.promptId, sentAt: sentAt);
+      }
       if (message.sendsByItself(now: now)) {
         _promptQueue.enqueue(message.submission);
       } else {
@@ -3417,12 +3419,12 @@ class SessionDetailCubit(
     required int parkEpochAtFetch,
   }) {
     final owned = {for (final prompt in bridgeQueuedPrompts) prompt.id};
-    // A queue read from before a removal was left unclear, or none at all, does
-    // not say what became of that prompt.
+    // A queue read from before a removal was left unclear, or none at all, is no
+    // answer to it.
     if (snapshot.bridgeQueuedPrompts != null) {
       _unsettledRemovals.removeWhere((_, epoch) => epoch <= parkEpochAtFetch);
     }
-    _promptQueue.reconcileBridgeQueue(promptIds: owned.difference(_unsettledRemovals.keys.toSet()));
+    _promptQueue.reconcileBridgeQueue(promptIds: owned);
     for (final message in snapshot.messages) {
       if (message.info case MessageUser(promptId: final promptId?)) {
         // The snapshot holding the message at all proves the bridge owns the
@@ -4353,7 +4355,7 @@ class SessionDetailCubit(
         fastMode: current.runsFastMode,
       ),
       queuedAt: sentAt,
-      delivery: AcceptedDelivery(sentAt: sentAt),
+      delivery: AcceptedDelivery(sentAt: sentAt, removalUnclear: true),
     );
   }
 
@@ -4366,14 +4368,19 @@ class SessionDetailCubit(
   }
 
   /// Keeps [copy], whose prompt the bridge may have removed, as this app's own
-  /// accepted message: unseen while the bridge lists it, and otherwise held for
-  /// the user once a load finds it nowhere. Not when the chat shows it, or
+  /// accepted message: unseen while the bridge lists it, held for the user once
+  /// a load finds it nowhere, and gone only once the chat shows it, the bridge
+  /// confirms its removal or the user removes it. Not when the chat shows it, or
   /// something else has it and [held] is false: then it leaves the device too.
   void _keepOwnCopy({required RestoredSubmission copy, required bool held}) {
     final RestoredSubmission(:submission, :queuedAt) = copy;
     _storedPromptIds.add(submission.promptId);
     if (!held || _accountedUserMessages.any((message) => message.promptId == submission.promptId)) return;
-    _promptQueue.adoptAccepted(submission: submission, since: null, sentAt: queuedAt, epoch: ++_parkEpoch);
+    _promptQueue.keepWhenListed(promptId: submission.promptId, sentAt: queuedAt);
+    _parkEpoch++;
+    if (!_promptQueue.owedPromptIds.contains(submission.promptId)) {
+      _promptQueue.adoptAccepted(submission: submission, since: null, sentAt: queuedAt, epoch: _parkEpoch);
+    }
     _unsettledRemovals[submission.promptId] = _parkEpoch;
     _silentRefresh(trigger: _SessionRefreshTrigger.removalUnclear);
   }

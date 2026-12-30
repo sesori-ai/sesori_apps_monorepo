@@ -188,6 +188,12 @@ void _registerDependencies({
   getIt.registerSingleton<SessionInteractionCalculator>(const SessionInteractionCalculator());
   getIt.registerSingleton<SessionRepository>(promptDispatcher);
   getIt.registerSingleton<SessionAbortService>(SessionAbortService(repository: promptDispatcher));
+  getIt.registerLazySingleton<QueuedPromptTakeBackService>(
+    () => QueuedPromptTakeBackService(
+      sessionRepository: promptDispatcher,
+      composerDraftRepository: getIt<ComposerDraftRepository>(),
+    ),
+  );
   getIt.registerSingleton<SessionAutoContinuationService>(SessionAutoContinuationService(repository: promptDispatcher));
   getIt.registerSingleton<SessionApprovalService>(SessionApprovalService(repository: promptDispatcher));
   getIt.registerSingleton<PermissionRepository>(permissionRepository);

@@ -78,9 +78,11 @@ class ComposerDraftRepository({
         delivery: switch (message) {
           // An accepted one was sent; should its time be missing, it was not
           // before it was queued.
-          StoredQueuedMessage(accepted: true, :final firstSentAt, :final queuedAt) => AcceptedDelivery(
-            sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt ?? queuedAt),
-          ),
+          StoredQueuedMessage(accepted: true, :final firstSentAt, :final queuedAt, :final removalUnclear) =>
+            AcceptedDelivery(
+              sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt ?? queuedAt),
+              removalUnclear: removalUnclear,
+            ),
           StoredQueuedMessage(:final firstSentAt?) => UnconfirmedDelivery(
             sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt),
           ),
@@ -139,6 +141,7 @@ class ComposerDraftRepository({
         queuedAt: queuedAt.millisecondsSinceEpoch,
         firstSentAt: null,
         accepted: false,
+        removalUnclear: false,
       ),
     ],
   );
@@ -151,6 +154,12 @@ class ComposerDraftRepository({
     final promptIds = {for (final message in messages) message.submission.promptId};
     final stored = _queuedMessages.read(sessionId: sessionId);
     final storedSentAt = {for (final message in stored) message.promptId: message.firstSentAt};
+    final removalUnclear = {
+      for (final message in stored)
+        if (message.removalUnclear) message.promptId,
+      for (final message in messages)
+        if (message.delivery case AcceptedDelivery(removalUnclear: true)) message.submission.promptId,
+    };
     final others = [
       for (final message in stored)
         if (!promptIds.contains(message.promptId)) message,
@@ -165,6 +174,7 @@ class ComposerDraftRepository({
             queuedAt: queuedAt.millisecondsSinceEpoch,
             firstSentAt: storedSentAt[submission.promptId] ?? firstSentAt?.millisecondsSinceEpoch,
             accepted: delivery is AcceptedDelivery,
+            removalUnclear: removalUnclear.contains(submission.promptId),
           ),
         ...others.whereNot((message) => message.accepted),
       ],
@@ -202,6 +212,7 @@ class ComposerDraftRepository({
             queuedAt: queuedAt.millisecondsSinceEpoch,
             firstSentAt: null,
             accepted: false,
+            removalUnclear: false,
           )
         else
           message,
@@ -227,6 +238,7 @@ class ComposerDraftRepository({
               queuedAt: message.queuedAt,
               firstSentAt: message.firstSentAt ?? sentAt.millisecondsSinceEpoch,
               accepted: false,
+              removalUnclear: false,
             )
           else
             message,
@@ -267,6 +279,7 @@ class ComposerDraftRepository({
     required int queuedAt,
     required int? firstSentAt,
     required bool accepted,
+    required bool removalUnclear,
   }) => StoredQueuedMessage(
     promptId: submission.promptId,
     text: submission.text,
@@ -283,6 +296,7 @@ class ComposerDraftRepository({
     queuedAt: queuedAt,
     firstSentAt: firstSentAt,
     accepted: accepted,
+    removalUnclear: removalUnclear,
   );
 
   static QueuedSessionSubmission _submission({required StoredQueuedMessage message}) => switch (message.command) {

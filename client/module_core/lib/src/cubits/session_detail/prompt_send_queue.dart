@@ -39,6 +39,7 @@ class PromptSendQueue() {
 
   /// Transfers local previews before bridge ownership removes staged copies.
   /// This runs at reconciliation, independent of which states a UI renders.
+  /// One of [keepWhenListed] is only parked, unseen while it is listed.
   void reconcileBridgeQueue({required Set<String> promptIds}) {
     _bridgePromptAttachments.removeWhere((promptId, _) => !promptIds.contains(promptId));
     var retainedBytes = _bridgePromptAttachments.values.fold(
@@ -64,9 +65,21 @@ class PromptSendQueue() {
       }
     }
     for (final promptId in promptIds) {
-      _removeStagedByPromptId(promptId: promptId);
+      if (_keptWhenListed[promptId] case final sentAt?) {
+        // Epoch 0: any list without it takes it back.
+        parkArrived(promptIds: {promptId}, epoch: 0, sentAt: sentAt);
+      } else {
+        _removeStagedByPromptId(promptId: promptId);
+      }
     }
   }
+
+  /// When each submission was sent whose removal the bridge left unclear.
+  final Map<String, DateTime> _keptWhenListed = {};
+
+  /// Keeps [promptId] also while the bridge lists it, as that list can be from
+  /// before a removal it still carries out.
+  void keepWhenListed({required String promptId, required DateTime sentAt}) => _keptWhenListed[promptId] = sentAt;
 
   static int _attachmentBytes({required List<ComposerAttachment> attachments}) =>
       attachments.fold(0, (total, attachment) => total + attachment.inlineByteCount);

@@ -341,7 +341,11 @@ defaults and queued client sends coherent.
   After an unclear answer the row keeps "Removing…" without Edit or Cancel until
   the bridge's queue or the chat says what became of it. If the bridge has it, the
   row's buttons return; if not, the app's own copy shows as "May not have been
-  sent". The draft on the device holds the text until that copy is stored. Attachments the app no longer has are counted over the composer ("1
+  sent". The bridge listing the message only hides that copy, also after an app
+  restart, as the list can be from before a removal it still carries out. The copy goes once the chat shows the
+  message, the bridge confirms its removal or the user removes it. The draft on the device holds the text until the
+  copy is stored. Limits: while offline "Removing…" stays until there is an answer, and with a computer that can't
+  tell its queue the row offers nothing until the chat shows the message. Its text can still be copied. Attachments the app no longer has are counted over the composer ("1
   attachment couldn't be brought back") until it is sent or cleared; after an app
   restart the draft holds the text only.
   An edited message is a new one, with its own prompt id. After "May not have been

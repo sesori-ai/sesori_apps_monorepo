@@ -75,7 +75,7 @@ void main() {
           RestoredSubmission(
             submission: _spoken,
             queuedAt: at,
-            delivery: AcceptedDelivery(sentAt: at),
+            delivery: AcceptedDelivery(sentAt: at, removalUnclear: true),
           ),
         ],
       );

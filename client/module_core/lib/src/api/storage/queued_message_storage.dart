@@ -48,6 +48,11 @@ sealed class StoredQueuedMessage with _$StoredQueuedMessage {
     // COMPATIBILITY 2026-12-30 (v2.0.2): Lists stored by older apps lack it.
     // Require it once no install can upgrade from one of those directly.
     @Default(false) bool accepted,
+
+    /// Whether the bridge was asked to drop it and gave no clear answer.
+    // COMPATIBILITY 2026-12-30 (v2.0.2): Lists stored by older apps lack it.
+    // Require it once no install can upgrade from one of those directly.
+    @Default(false) bool removalUnclear,
   }) = _StoredQueuedMessage;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredQueuedMessageFromJson(json);

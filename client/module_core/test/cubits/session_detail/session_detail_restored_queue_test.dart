@@ -1464,6 +1464,57 @@ void main() {
       expect(reopened.unsentTexts, ["hello"], reason: "on its way, once");
     });
 
+    for (final late in ["event", "read"]) {
+      for (final restarts in [false, true]) {
+        test(
+          "keeps it when a late $late still lists it${restarts ? " and the app restarts" : ""} "
+          "before the computer removes it",
+          () async {
+            final app = await open(online: true);
+            final queued = [_queued(promptId: "p")];
+            await app.bridgeLists(queued);
+            app.cancelAnswer = () async => ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+            final load = app.loadGate = late == "event" ? Completer<void>() : null;
+            await app.cubit.editUnsentMessage(promptId: "p");
+            await pumpEventQueue();
+            if (load != null) await app.bridgeLists(queued);
+            expect(app.loaded.bridgeQueuedPrompts.single.id, "p");
+            expect(app.loaded.removingBridgePromptIds, isEmpty);
+            expect(app.unsentTexts, isEmpty, reason: "one row");
+
+            final after = restarts ? await open(online: true, bridgeQueue: queued) : app;
+            expect(after.unsentTexts, isEmpty, reason: "one row");
+            await after.bridgeLists(const []);
+            app.loadGate = null;
+            load?.complete();
+            await pumpEventQueue();
+            await after.cubit.reload();
+            await pumpEventQueue();
+            expect(after.unsentTexts, ["hello"]);
+            expect((await open(online: true)).unsentTexts, ["hello"]);
+          },
+        );
+      }
+    }
+
+    test("drops its copy once the chat shows the message, and sends later ones meanwhile", () async {
+      final app = await open(online: true);
+      final queued = [_queued(promptId: "p")];
+      await app.bridgeLists(queued);
+      app.cancelAnswer = () async => ApiResponse.error(ApiError.dartHttpClient(TimeoutException("no answer")));
+      await app.cubit.editUnsentMessage(promptId: "p");
+      await pumpEventQueue();
+      final reopened = await open(online: true, bridgeQueue: queued);
+      await reopened.send(text: "later");
+      expect([for (final sent in reopened.sent) sent.text], ["later"]);
+
+      reopened.sent.insert(0, (promptId: "p", text: "hello"));
+      reopened.bridgeQueue = const [];
+      await reopened.showSent();
+      expect(reopened.unsentTexts, isEmpty);
+      expect(persister.strings["queued_messages_v1"] ?? "", isNot(contains("hello")));
+    });
+
     test("does not take a list read before the lost answer for the computer's answer", () async {
       final app = await open(online: true);
       final queued = [_queued(promptId: "p")];
@@ -1483,9 +1534,9 @@ void main() {
       expect(app.unsentTexts, ["hello"]);
     });
 
-    for (final (name, queue, needsDraft) in [
-      ("removed it", <QueuedSessionPrompt>[], true),
-      ("still has it", [_queued(promptId: "p")], false),
+    for (final (name, queue) in [
+      ("removed it", <QueuedSessionPrompt>[]),
+      ("still has it", [_queued(promptId: "p")]),
     ]) {
       test("survives a restart when its copy could not be saved after a lost answer and the computer $name", () async {
         final app = await open(online: true);
@@ -1510,7 +1561,7 @@ void main() {
         await pumpEventQueue();
         expect(app.loaded.removingBridgePromptIds, isEmpty);
         expect(app.cubit.composerDraft.text, "typed more");
-        expect(persister.strings["composer_drafts_v1"], needsDraft ? contains("hello") : isNot(contains("hello")));
+        expect(persister.strings["composer_drafts_v1"], contains("hello"));
       });
     }
 
