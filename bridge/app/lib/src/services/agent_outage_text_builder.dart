@@ -21,37 +21,48 @@ class const AgentOutageTextBuilder() {
 
   /// The outage in list_agents.
   String status({required AgentOutage outage, required DateTime now}) => switch (outage) {
-    AgentOutageUsedUp(:final resetAt) => outOfUsage(resetAt: resetAt, now: now),
+    AgentOutageUsedUp(:final resetAt, :final limitedModel) => outOfUsage(
+      resetAt: resetAt,
+      limitedModel: limitedModel,
+      now: now,
+    ),
     AgentOutageFailed() => "last turn failed",
   };
 
-  /// "out of usage until 20:20", with the day when that is not today.
-  String outOfUsage({required DateTime? resetAt, required DateTime now}) => switch (resetAt) {
-    final resetAt? => "out of usage until ${_time(at: resetAt.toLocal(), now: now.toLocal())}",
-    null => "out of usage, reset time unknown",
-  };
+  /// "out of usage until 20:20", with the day when that is not today, and
+  /// "out of Opus usage" when only [limitedModel] is used up.
+  String outOfUsage({required DateTime? resetAt, required String? limitedModel, required DateTime now}) {
+    final usage = limitedModel == null ? "usage" : "$limitedModel usage";
+    return switch (resetAt) {
+      final resetAt? => "out of $usage until ${_time(at: resetAt.toLocal(), now: now.toLocal())}",
+      null => "out of $usage, reset time unknown",
+    };
+  }
 
   /// [canMove] says whether [agent] has another account or harness to go to.
+  /// With only [limitedModel] used up, another model is always left.
   SessionNotice usedUp({
     required SesoriAgent agent,
     required String harness,
     required String account,
     required DateTime? resetAt,
+    required String? limitedModel,
     required AgentOutageEnd end,
     required bool canMove,
     required DateTime now,
   }) {
     final name = agent.name;
     return _notice(
-      summary: "$name is ${outOfUsage(resetAt: resetAt, now: now)}",
+      summary: "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}",
       guidance:
-          "The $harness allowance of $account is used up. Affected: ${_nameWithId(agent: agent)}. "
+          "The ${limitedModel ?? harness} allowance of $account is used up"
+          "${limitedModel == null ? "" : "; other models still work"}. Affected: ${_nameWithId(agent: agent)}. "
           "${switch (end) {
             AgentOutageEnd.continuesByItself => "$name continues by itself after the reset, so don't message $name about it.",
             AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $name after it to go on.",
             AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $name once the allowance is back.",
           }}"
-          "${canMove ? " To go on sooner, move $name to another account or harness with set_agent_model." : ""}",
+          "${limitedModel != null || canMove ? " To go on sooner, move $name to another ${limitedModel == null ? "" : "model, "}account or harness with set_agent_model." : ""}",
     );
   }
 
@@ -71,10 +82,11 @@ class const AgentOutageTextBuilder() {
   String messageWaits({
     required String name,
     required DateTime? resetAt,
+    required String? limitedModel,
     required AgentOutageEnd end,
     required DateTime now,
   }) =>
-      "$name is ${outOfUsage(resetAt: resetAt, now: now)}. Your message still goes into its conversation now and waits "
+      "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}. Your message still goes into its conversation now and waits "
       "there: $name can't act on it before the allowance is back. ${switch (end) {
         AgentOutageEnd.continuesByItself => "It continues by itself after the reset, so don't send the message again.",
         AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so send $name one short message after it.",
@@ -85,10 +97,11 @@ class const AgentOutageTextBuilder() {
   /// Sesori, stands before [title].
   ({String title, String body}) sesoriUsedUp({
     required DateTime? resetAt,
+    required String? limitedModel,
     required AgentOutageEnd end,
     required DateTime now,
   }) => (
-    title: outOfUsage(resetAt: resetAt, now: now),
+    title: outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now),
     body: switch (end) {
       AgentOutageEnd.continuesByItself => "Sesori continues by itself after the reset.",
       AgentOutageEnd.continuingIsOff => "Message Sesori after the reset to go on.",

@@ -42,6 +42,11 @@ final class const PiQuotaInterruptionMapper() {
         resetAt: DateTime.fromMillisecondsSinceEpoch(timestamp + minutes * 60000, isUtc: true),
       );
     }
-    return PluginQuotaInterruption(errorMessageId: mappedMessage.id, observedAt: observed, reset: reset);
+    return PluginQuotaInterruption(
+      errorMessageId: mappedMessage.id,
+      observedAt: observed,
+      reset: reset,
+      limitedModel: null,
+    );
   }
 }

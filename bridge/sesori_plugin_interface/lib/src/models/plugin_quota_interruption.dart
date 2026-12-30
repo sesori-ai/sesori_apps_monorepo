@@ -25,4 +25,8 @@ final class const PluginQuotaInterruption({
   required final String errorMessageId,
   required final DateTime observedAt,
   required final PluginQuotaReset reset,
+
+  /// The model whose own limit ended the turn, as the harness names it. Other
+  /// models still work then. Null when the whole login is out.
+  required final String? limitedModel,
 });

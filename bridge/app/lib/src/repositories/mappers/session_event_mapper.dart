@@ -39,6 +39,7 @@ class const SessionEventMapper() {
         PluginQuotaResetKnown(:final resetAt) => resetAt,
         PluginQuotaResetUnknown() => null,
       },
+      limitedModel: interruption.limitedModel,
     ),
     BridgeSseServerConnected() ||
     BridgeSseServerHeartbeat() ||

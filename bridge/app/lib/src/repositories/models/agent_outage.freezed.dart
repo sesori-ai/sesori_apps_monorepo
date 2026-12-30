@@ -73,10 +73,11 @@ $AgentOutageCopyWith(AgentOutage _, $Res Function(AgentOutage) __);
 @JsonSerializable()
 
 class AgentOutageUsedUp implements AgentOutage {
-  const AgentOutageUsedUp({required this.resetAt,  String? $type}): $type = $type ?? 'usedUp';
+  const AgentOutageUsedUp({required this.resetAt, required this.limitedModel,  String? $type}): $type = $type ?? 'usedUp';
   factory AgentOutageUsedUp.fromJson(Map<String, dynamic> json) => _$AgentOutageUsedUpFromJson(json);
 
  final  DateTime? resetAt;
+ final  String? limitedModel;
 
 @JsonKey(name: 'runtimeType')
 final String $type;
@@ -95,18 +96,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentOutageUsedUp&&(identical(other.resetAt, resetAt) || other.resetAt == resetAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentOutageUsedUp&&(identical(other.resetAt, resetAt) || other.resetAt == resetAt)&&(identical(other.limitedModel, limitedModel) || other.limitedModel == limitedModel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,resetAt);
+    return Object.hash(runtimeType,resetAt,limitedModel);
 }
 
 @override
 String toString() {
-    return 'AgentOutage.usedUp(resetAt: $resetAt)';
+    return 'AgentOutage.usedUp(resetAt: $resetAt, limitedModel: $limitedModel)';
 }
 
 
@@ -117,7 +118,7 @@ abstract mixin class $AgentOutageUsedUpCopyWith<$Res> implements $AgentOutageCop
   factory $AgentOutageUsedUpCopyWith(AgentOutageUsedUp value, $Res Function(AgentOutageUsedUp) _then) = _$AgentOutageUsedUpCopyWithImpl;
 @useResult
 $Res call({
- DateTime? resetAt
+ DateTime? resetAt, String? limitedModel
 });
 
 
@@ -134,10 +135,11 @@ class _$AgentOutageUsedUpCopyWithImpl<$Res>
 
 /// Create a copy of AgentOutage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? resetAt = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? resetAt = freezed,Object? limitedModel = freezed,}) {
   return _then(AgentOutageUsedUp(
 resetAt: freezed == resetAt ? _self.resetAt : resetAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,limitedModel: freezed == limitedModel ? _self.limitedModel : limitedModel // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

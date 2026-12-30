@@ -147,6 +147,24 @@ class AgentOutageService({
     );
   }
 
+  /// Ends the outage of [sessionId] without a word if only the model it ran
+  /// on is used up: it is on another one now. Never throws.
+  Future<void> forgetModelLimit({required String sessionId}) {
+    final watch = _watches[sessionId];
+    if (_isModelLimit(outage: watch?.failure)) watch?.failure = null;
+    if (_isModelLimit(outage: watch?.finished?.failure)) watch?.finished = null;
+    return _write(
+      sessionId: sessionId,
+      body: () async {
+        final known = await _outages.read(sessionId: sessionId);
+        if (_isModelLimit(outage: known)) await _outages.remove(sessionId: sessionId);
+      },
+    );
+  }
+
+  static bool _isModelLimit({required AgentOutage? outage}) =>
+      outage is AgentOutageUsedUp && outage.limitedModel != null;
+
   Future<void> _write({required String sessionId, required Future<void> Function() body}) =>
       _lastWrite = _lastWrite.then((_) async {
         try {
@@ -158,8 +176,13 @@ class AgentOutageService({
 
   Future<void> _startOutage({required SesoriAgent agent, required AgentOutage outage}) async {
     final known = await _outages.read(sessionId: agent.sessionId);
-    final saysMore = known is AgentOutageFailed && outage is AgentOutageUsedUp;
-    if (known != null && _isCurrent(outage: known) && !saysMore) return;
+    final saysNoMore = switch ((known, outage)) {
+      (null, _) || (AgentOutageFailed(), AgentOutageUsedUp()) => false,
+      // One model's limit and the whole login's are two outages.
+      (AgentOutageUsedUp(limitedModel: final before), AgentOutageUsedUp(limitedModel: final now)) => before == now,
+      (AgentOutageFailed() || AgentOutageUsedUp(), AgentOutageFailed()) => true,
+    };
+    if (known != null && _isCurrent(outage: known) && saysNoMore) return;
     // The allowance may have come back while this waited.
     if (!_isCurrent(outage: outage)) return;
     switch (agent.role) {
@@ -199,11 +222,12 @@ class AgentOutageService({
     final account = await _accountName(agent: agent);
     return switch (outage) {
       AgentOutageFailed() => _texts.failed(agent: agent, harness: harness, account: account),
-      AgentOutageUsedUp(:final resetAt) => _texts.usedUp(
+      AgentOutageUsedUp(:final resetAt, :final limitedModel) => _texts.usedUp(
         agent: agent,
         harness: harness,
         account: account,
         resetAt: resetAt,
+        limitedModel: limitedModel,
         end: _endOf(sessionId: agent.sessionId, resetAt: resetAt),
         canMove: await _canMove(pluginId: agent.pluginId),
         now: clock.now(),
@@ -227,6 +251,7 @@ class AgentOutageService({
   Future<bool> _notifyPhone({required SesoriAgent sesori, required AgentOutageUsedUp outage}) async {
     final (:title, :body) = _texts.sesoriUsedUp(
       resetAt: outage.resetAt,
+      limitedModel: outage.limitedModel,
       end: _endOf(sessionId: sesori.sessionId, resetAt: outage.resetAt),
       now: clock.now(),
     );
@@ -280,6 +305,7 @@ class AgentOutageService({
     return _texts.messageWaits(
       name: agent.name,
       resetAt: outage.resetAt,
+      limitedModel: outage.limitedModel,
       end: _endOf(sessionId: agent.sessionId, resetAt: outage.resetAt),
       now: clock.now(),
     );

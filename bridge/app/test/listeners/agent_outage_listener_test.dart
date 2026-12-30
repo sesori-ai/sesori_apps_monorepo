@@ -19,6 +19,7 @@ import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_prompt_service.dart" show SessionPromptDefaultsChange;
 import "package:sesori_bridge/src/services/session_view_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show BridgeSseSessionError, BridgeSseSessionIdle, BridgeSseSessionSignInFailed;
@@ -139,7 +140,8 @@ void main() {
 
   test("a reset at night names the day before midnight and only the time after it", () {
     final resetAt = DateTime(2026, 12, 26, 2).toUtc();
-    String words({required DateTime now}) => const AgentOutageTextBuilder().outOfUsage(resetAt: resetAt, now: now);
+    String words({required DateTime now}) =>
+        const AgentOutageTextBuilder().outOfUsage(limitedModel: null, resetAt: resetAt, now: now);
     expect(words(now: DateTime(2026, 12, 25, 23, 50)), "out of usage until Sat 02:00");
     expect(words(now: DateTime(2026, 12, 26, 0, 10)), "out of usage until 02:00");
   });
@@ -518,6 +520,93 @@ void main() {
     });
   }
 
+  group("a limit on one model", () {
+    test("is told with the model's name as the harness gives it", () {
+      run((async, bridge) {
+        // No other account or harness: another model is still a way out.
+        bridge.accounts.added = [];
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Fable");
+        bridge.turn(sessionId: "Docs");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Fable usage until 20:20"], reason: "Docs, on the same login, works on");
+        expect(
+          notices.sent.single.notice.guidance,
+          "The Fable allowance of the computer's own login is used up; other models still work. Affected: SEO "
+          "(agent_id: ${seo.id}). SEO continues by itself after the reset, so don't message SEO about it. To go on "
+          "sooner, move SEO to another model, account or harness with set_agent_model.",
+        );
+        String? outage({required SesoriAgent agent}) => resultOf(
+          async: async,
+          future: bridge.service.statusOf(agent: agent),
+        ).outage;
+        expect((outage(agent: seo), outage(agent: docs)), ("out of Fable usage until 20:20", null));
+        expect(
+          resultOf(
+            async: async,
+            future: bridge.service.messageWaits(agent: seo),
+          ),
+          startsWith("SEO is out of Fable usage until 20:20. Your message still goes into its conversation now"),
+        );
+      });
+    });
+
+    test("is told on the phone with the model when Sesori hits it", () {
+      run((async, bridge) {
+        bridge.turn(sessionId: "Sesori", usedUpUntil: () => null, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(push.sent, [
+          ("out of Opus usage, reset time unknown", "Message Sesori once the allowance is back."),
+        ]);
+      });
+    });
+
+    test("ends without a word once the agent is on another model, a whole login's does not", () {
+      run((async, bridge) {
+        String? outage() => resultOf(
+          async: async,
+          future: bridge.service.statusOf(agent: seo),
+        ).outage;
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        bridge.select(isOtherModel: false);
+        async.flushMicrotasks();
+        expect(outage(), "out of Opus usage until 20:20", reason: "only the effort changed");
+        bridge.select(isOtherModel: true);
+        async.flushMicrotasks();
+        expect(outage(), null);
+        bridge.turn();
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Opus usage until 20:20"]);
+
+        bridge.turn(usedUpUntil: () => _today);
+        async.elapse(AgentOutageService.settleAfter);
+        bridge.select(isOtherModel: true);
+        async.flushMicrotasks();
+        expect(outage(), "out of usage until 20:20");
+      });
+    });
+
+    test("is not told when the agent is on another model within the minute", () {
+      run((async, bridge) {
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(const Duration(seconds: 30));
+        bridge.select(isOtherModel: true);
+        async.elapse(const Duration(hours: 1));
+        expect(told(), isEmpty);
+      });
+    });
+
+    test("does not hide that the whole login is out later", () {
+      run((async, bridge) {
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        bridge.turn(usedUpUntil: () => _today);
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Opus usage until 20:20", "SEO is out of usage until 20:20"]);
+      });
+    });
+  });
+
   test("offers a move only to where the agent can go", () {
     run((async, bridge) {
       var day = _today;
@@ -647,6 +736,7 @@ class _Bridge({
 }) {
   final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
   final StreamController<String> _stops = StreamController.broadcast(sync: true);
+  final StreamController<SessionPromptDefaultsChange> _selections = StreamController.broadcast(sync: true);
   final _Accounts accounts = _Accounts();
   final _Plugins plugins = _Plugins();
   late final KeptNoticeService kept = testKeptNotices(notices: _notices, database: _db);
@@ -667,6 +757,7 @@ class _Bridge({
   late final AgentOutageListener listener = AgentOutageListener(
     events: _events.stream,
     stoppedSessions: _stops.stream,
+    selections: _selections.stream,
     service: service,
   );
 
@@ -686,12 +777,13 @@ class _Bridge({
     event: NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: sessionId)),
   );
 
-  void usedUp({required DateTime? resetAt, String sessionId = "SEO"}) => event(
+  void usedUp({required DateTime? resetAt, String sessionId = "SEO", String? limitedModel}) => event(
     event: NormalizedQuotaInterruptionEvent(
       sessionId: sessionId,
       errorMessageId: "error",
       observedAt: clock.now(),
       resetAt: resetAt?.toUtc(),
+      limitedModel: limitedModel,
     ),
   );
 
@@ -721,6 +813,15 @@ class _Bridge({
 
   void stop() => _stops.add("SEO");
 
+  /// SEO's next turns get another model, or another effort of the same one.
+  void select({required bool isOtherModel}) => _selections.add(
+    SessionPromptDefaultsChange(
+      sessionId: "SEO",
+      promptDefaults: const SessionPromptDefaults(agent: null, model: null, fastMode: false),
+      isOtherModel: isOtherModel,
+    ),
+  );
+
   /// One turn of [sessionId]: the agent replies, and then it ends well, with
   /// an error, or with its allowance used up until what [usedUpUntil] gives.
   void turn({
@@ -728,10 +829,13 @@ class _Bridge({
     bool fails = false,
     bool errorAfterIdle = false,
     DateTime? Function()? usedUpUntil,
+    String? limitedModel,
   }) {
     busy(sessionId: sessionId);
     reply(sessionId: sessionId);
-    if (usedUpUntil != null) usedUp(sessionId: sessionId, resetAt: usedUpUntil());
+    if (usedUpUntil != null) {
+      usedUp(sessionId: sessionId, resetAt: usedUpUntil(), limitedModel: limitedModel);
+    }
     final hasError = fails || usedUpUntil != null;
     if (hasError && !errorAfterIdle) fail(sessionId: sessionId);
     idle(sessionId: sessionId);
