@@ -99,22 +99,19 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: null,
-    onUnclear: null,
     isOpeningNotice: false,
   );
 
   /// [deliver] for a stored notice that must never go out twice.
   /// [onNotTaken] runs, on the lane when it can, each time the harness surely
-  /// has nothing of the notice [build] made last. Without it nobody knows, so
-  /// a [build] run again then must not make that notice again. [onUnclear]
-  /// says so while the delivery still waits to try again.
+  /// has nothing of the notice [build] made last, which then goes out again.
+  /// When nobody knows, the delivery ends as [SessionNoticeOutcome.unclear].
   Future<SessionNoticeOutcome> deliverStored({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-    required void Function() onUnclear,
   }) => _deliver(
     sessionId: sessionId,
     timing: timing,
@@ -124,7 +121,6 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: onNotTaken,
-    onUnclear: onUnclear,
     isOpeningNotice: false,
   );
 
@@ -156,7 +152,6 @@ class SessionNoticeService({
     build: build,
     onSent: onSent,
     onNotTaken: null,
-    onUnclear: null,
     isOpeningNotice: isOpeningNotice,
   );
 
@@ -166,7 +161,6 @@ class SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
-    required void Function()? onUnclear,
     required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
@@ -277,6 +271,9 @@ class SessionNoticeService({
           case _Unconfirmed(:final reachesAgent):
             idle = Completer<void>();
             cleanIdle = Completer<void>();
+            // Before the answer: a notice that joins the line or a harness
+            // that turns ready until then gives a failed one its next try too.
+            var retry = place.retry = Completer<void>();
             final reach = await reachesAgent;
             // Not read, it goes out again ahead of every notice after it.
             if (reach != PluginSesoriPromptReach.read) place.holdAgain();
@@ -296,6 +293,12 @@ class SessionNoticeService({
                   "A Stop of session $sessionId dropped a notice its harness had taken; it tries again at the idle",
                 );
                 await idle.future;
+              // A stored one never goes out twice. The notices behind it go
+              // on, but not into the turn that lost it.
+              case PluginSesoriPromptReach.uncertain when onNotTaken != null:
+                Log.w("Nobody knows whether session $sessionId's agent got a notice; it is not sent again");
+                await _turnEnd(sessionId: sessionId, idle: idle);
+                return SessionNoticeOutcome.unclear;
               // Only once a turn the agent replied in ends without an error,
               // or once for each notice that joins the line behind it: a
               // harness that stays broken would fail it again at every idle,
@@ -304,14 +307,16 @@ class SessionNoticeService({
                 if (reach == PluginSesoriPromptReach.failed) {
                   await onNotTaken?.call();
                 } else {
-                  onUnclear?.call();
+                  // Its agent may have it, so only a later signal counts.
+                  retry = place.retry = Completer<void>();
                 }
                 Log.i(
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
                   "well or a later notice",
                 );
-                final retry = place.retry = Completer<void>();
                 await Future.any([cleanIdle.future, retry.future]);
+                // Its one try would fail with the turn that failed it.
+                if (reach == PluginSesoriPromptReach.failed) await _turnEnd(sessionId: sessionId, idle: idle);
                 place.retry = null;
                 // The harness works, also when the notice is no longer needed.
                 if (cleanIdle.isCompleted) _reaches.add(SessionNoticeReached(sessionId: sessionId));
@@ -339,6 +344,13 @@ class SessionNoticeService({
       await removals?.cancel();
       await stops?.cancel();
     }
+  }
+
+  /// Completes at [idle] while a turn runs that has not ended since [idle]
+  /// was made, and at once otherwise.
+  Future<void> _turnEnd({required String sessionId, required Completer<void> idle}) async {
+    if (idle.isCompleted) return;
+    if (await _sessions.getSessionQuietness(sessionId: sessionId) == SessionQuietness.working) await idle.future;
   }
 
   /// The place that holds back every later one in [line], if any.
@@ -696,6 +708,10 @@ enum SessionNoticeOutcome() {
 
   /// The send failed, or the bridge shut down while the notice waited.
   dropped,
+
+  /// Only of a stored notice: nobody knows whether its agent got it, so it is
+  /// never sent again.
+  unclear,
 }
 
 /// Whether a notice reached the agent of [sessionId].
@@ -753,8 +769,8 @@ final class _Place({required final bool isOpeningNotice, required final void Fun
   /// Set from its turn on, until it holds others back anew.
   Timer? holdLimit;
 
-  /// Set while it waits after its harness failed: completing it makes it try
-  /// again before a turn ends well.
+  /// Set from its send on: completing it makes it try again, once its harness
+  /// failed, before a turn ends well.
   Completer<void>? retry;
 
   /// Makes later notices wait for it again, until a new limit starts.

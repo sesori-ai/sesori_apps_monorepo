@@ -1288,7 +1288,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   harness surely has none of it: the send was refused, a Stop dropped it, or the harness failed before its agent read it.
   That last one goes out again when a harness becomes ready, in the agent's new session if it moved meanwhile. One whose
   send ended unclear (a timeout, a harness error), or that waited unread in the harness when the bridge was killed or crashed, is not
-  sent again; the next start deletes the latter and logs its ids and kind.
+  sent again, and the ones behind it go on once the running turn ends; the next start deletes it and logs its ids and
+  kind.
 - The notice that the user added an MCP server is not kept: agents find the service in their brief and `list_added_tools`.
 - A harness that is signed in but fails to start counts as ready. A kept notice it surely never got, such as one refused
   before the send reached it, waits for the next kept notice of that session, a harness becoming ready or a bridge

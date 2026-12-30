@@ -167,6 +167,21 @@ void main() {
     expect(await stored(), 0);
   });
 
+  test("one whose send ended unclear is not sent again, and one refused meanwhile goes out", () async {
+    final reaches = Completer<PluginSesoriPromptReach>();
+    notices.reaches.add(reaches.future);
+    await tell(text: "first");
+    await pumpEventQueue();
+    notices.mode = ScriptedNoticeMode.drop;
+    await tell(text: "second");
+    await pumpEventQueue();
+    notices.mode = ScriptedNoticeMode.send;
+    reaches.complete(PluginSesoriPromptReach.uncertain);
+    await pumpEventQueue();
+
+    expect(told(), ["first", "second"]);
+  });
+
   test("a bridge restart sends what waited, in order", () async {
     notices.mode = ScriptedNoticeMode.drop;
     await tell(text: "first");

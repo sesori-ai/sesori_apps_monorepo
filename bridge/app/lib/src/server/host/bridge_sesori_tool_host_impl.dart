@@ -74,7 +74,7 @@ class BridgeSesoriToolHostImpl({
       SessionNoticeOutcome.sent => SesoriToolNoticeOutcome.sent,
       SessionNoticeOutcome.skippedInactive => SesoriToolNoticeOutcome.skippedInactive,
       SessionNoticeOutcome.nothingToSend => SesoriToolNoticeOutcome.claimLost,
-      SessionNoticeOutcome.dropped => SesoriToolNoticeOutcome.dropped,
+      SessionNoticeOutcome.dropped || SessionNoticeOutcome.unclear => SesoriToolNoticeOutcome.dropped,
     };
   }
 

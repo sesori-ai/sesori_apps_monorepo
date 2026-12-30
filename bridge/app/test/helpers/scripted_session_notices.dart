@@ -44,9 +44,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
   /// meanwhile. A notice past the list is confirmed at once.
   final List<Future<PluginSesoriPromptReach>> reaches = [];
 
-  /// What a notice whose answer was uncertain waits for before it tries again.
-  Future<void>? retries;
-
   Future<void> _lane = Future.value();
 
   /// When set, every notice waits while its agent's opening notice does,
@@ -67,7 +64,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     build: build,
     onSent: onSent,
     onNotTaken: null,
-    onUnclear: null,
   );
 
   @override
@@ -77,14 +73,12 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
-    required void Function() onUnclear,
   }) => _deliverOnce(
     sessionId: sessionId,
     timing: timing,
     build: build,
     onSent: onSent,
     onNotTaken: onNotTaken,
-    onUnclear: onUnclear,
   );
 
   @override
@@ -96,7 +90,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
-    required void Function()? onUnclear,
   }) async {
     if (turnEnds case final ends?) {
       waiting++;
@@ -114,7 +107,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
           build: build,
           onSent: onSent,
           onNotTaken: onNotTaken,
-          onUnclear: onUnclear,
         ),
       );
     }
@@ -124,7 +116,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       build: build,
       onSent: onSent,
       onNotTaken: onNotTaken,
-      onUnclear: onUnclear,
     );
   }
 
@@ -134,7 +125,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
-    required void Function()? onUnclear,
   }) async {
     final previous = _lane;
     final done = Completer<void>();
@@ -166,8 +156,8 @@ class ScriptedSessionNotices() implements SessionNoticeService {
         return SessionNoticeOutcome.sent;
       case final reach:
         if (reach == PluginSesoriPromptReach.uncertain) {
-          onUnclear?.call();
-          await retries;
+          // As the real one ends a stored notice.
+          if (onNotTaken != null) return SessionNoticeOutcome.unclear;
         } else {
           await onNotTaken?.call();
         }
@@ -177,7 +167,6 @@ class ScriptedSessionNotices() implements SessionNoticeService {
           build: build,
           onSent: onSent,
           onNotTaken: onNotTaken,
-          onUnclear: onUnclear,
         );
     }
   }

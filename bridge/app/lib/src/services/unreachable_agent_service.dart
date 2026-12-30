@@ -222,7 +222,7 @@ class UnreachableAgentService({
         case SessionNoticeOutcome.dropped:
           return true;
         // The next blocked notice begins a new stretch.
-        case SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.skippedInactive:
+        case SessionNoticeOutcome.nothingToSend || SessionNoticeOutcome.skippedInactive || SessionNoticeOutcome.unclear:
           if (identical(_stretches[sessionId], stretch)) _stretches.remove(sessionId);
           return false;
       }

@@ -733,6 +733,8 @@ reconnect or restart.
     before it continues. An agent's ends with "Don't ask Sesori first."; Sesori's own doesn't.
   - An answer to a page that the user gave meanwhile, or another stored notice, goes on with the turn alone: while one
     waits for that session or is on its way, there is no "Sign-in works again" notice.
+    One the harness surely never read goes out again once the refused turn ended. One nobody knows about is not sent
+    again: the next waiting answer goes on with the turn, or the notice when there is none.
   - No notice goes to a session that got a new message or a Retry since, that the user stopped (also when the refusal
     arrives after the Stop), whose turn had ended before the harness stopped, or that is paused, retired or archived.
   - Refused again before a turn ends well, the session gets no second notice; the sign-in card shows instead.

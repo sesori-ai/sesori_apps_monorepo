@@ -409,7 +409,7 @@ class SessionWakeUpService({
         Log.i("Removed wake-up ${wakeUp.id}: session ${wakeUp.sessionId} is archived or deleted");
       case SessionNoticeOutcome.nothingToSend:
         Log.i("Wake-up ${wakeUp.id} was cancelled before it was sent");
-      case SessionNoticeOutcome.dropped:
+      case SessionNoticeOutcome.dropped || SessionNoticeOutcome.unclear:
         // The notice service logged why. A plain one-shot dropped before its
         // send, and a repeating one, fire again; a command one-shot's kept
         // notice is tried again at the next [runDue].

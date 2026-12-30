@@ -24,7 +24,7 @@ class KeptNoticeService({
   /// one waiting, so a refused notice still goes before the ones after it.
   final Map<_Line, int> _open = {};
 
-  /// The deliveries whose notice may still reach its agent by itself.
+  /// The deliveries that have not ended.
   final Set<_Delivery> _underWay = {};
 
   /// Done before the first send, so what it finds is from an earlier bridge.
@@ -148,13 +148,12 @@ class KeptNoticeService({
         if (delivery.key case final key?) await _kept.confirm(key: key);
       },
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
-      onUnclear: () => _underWay.remove(delivery),
     );
     if (delivery.key == null) _changeOpen(line: line, by: -1);
     _underWay.remove(delivery);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
-      case SessionNoticeOutcome.sent:
+      case SessionNoticeOutcome.sent || SessionNoticeOutcome.unclear:
         await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:
