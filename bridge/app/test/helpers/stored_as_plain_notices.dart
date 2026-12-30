@@ -13,6 +13,7 @@ mixin StoredAsPlainNotices implements SessionNoticeService {
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
+    required void Function() onUnclear,
   }) async {
     final outcome = await deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
     if (outcome == SessionNoticeOutcome.dropped) await onNotTaken();

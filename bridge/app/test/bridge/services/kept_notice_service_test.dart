@@ -404,14 +404,46 @@ void main() {
       expect(notices.sent, isEmpty);
     });
 
-    test("that Sesori's harness refused to hear of is told at the next start", () async {
+    /// An answer SEO may have lost, with [then] run before Sesori is told.
+    Future<void> loseAnswer({required FutureOr<void> Function() then}) async {
       final reach = Completer<PluginSesoriPromptReach>();
       notices.reaches.add(reach.future);
       await tell(text: "answer");
       await pumpEventQueue();
-      notices.mode = ScriptedNoticeMode.drop;
+      await then();
       reach.complete(PluginSesoriPromptReach.uncertain);
       await pumpEventQueue();
+    }
+
+    test("while Sesori's session is inactive is told at the next start, once and where Sesori is by then", () async {
+      await loseAnswer(then: () => notices.mode = ScriptedNoticeMode.skip);
+      expect(toSesori(), isEmpty);
+
+      await db.customStatement("UPDATE sesori_agents SET session_id = 'ses-b' WHERE session_id = 'sesori'");
+      service = start();
+      await service.resumePending();
+      await pumpEventQueue();
+      expect(
+        [for (final sent in notices.sent) (sent.sessionId, sent.notice.guidance)],
+        [
+          ("ses-b", aboutSeo(line: "answer")),
+        ],
+      );
+
+      service = start();
+      await service.resumePending();
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+    });
+
+    test("with Sesori gone is told nobody and forgotten", () async {
+      await loseAnswer(then: () => db.customStatement("DELETE FROM sesori_agents WHERE session_id = 'sesori'"));
+      expect(toSesori(), isEmpty);
+      expect(await stored(), 0);
+    });
+
+    test("that Sesori's harness refused to hear of is told at the next start", () async {
+      await loseAnswer(then: () => notices.mode = ScriptedNoticeMode.drop);
       expect(toSesori(), isEmpty);
 
       service = start();

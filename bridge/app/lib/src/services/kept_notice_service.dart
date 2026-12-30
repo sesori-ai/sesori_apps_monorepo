@@ -151,15 +151,16 @@ class KeptNoticeService({
         if (delivery.key case final key?) await _kept.confirm(key: key);
       },
       onNotTaken: () => _giveBack(line: line, delivery: delivery),
+      // It keeps the key, so nothing sends or gives back that notice again.
+      onUnclear: () {
+        if (delivery.key case final key?) unawaited(_endUnclear(key: key));
+      },
     );
     if (delivery.key == null) _changeOpen(line: line, by: -1);
     _underWay.remove(delivery);
     switch (outcome) {
       // It may have taken the notice of a delivery that was refused.
-      case SessionNoticeOutcome.sent:
-        await resume(sessionId: sessionId);
-      case SessionNoticeOutcome.unclear:
-        if (delivery.key case final key?) await _endUnclear(key: key);
+      case SessionNoticeOutcome.sent || SessionNoticeOutcome.unclear:
         await resume(sessionId: sessionId);
       // Archived, deleted or a retired agent's: nobody is left to tell.
       case SessionNoticeOutcome.skippedInactive:

@@ -116,8 +116,8 @@ class UnreachableAgentService({
 
   /// Tells Sesori that nobody knows whether the agent of [sessionId], or
   /// Sesori itself, got [notice]. It quotes only the line the user saw: the
-  /// rest can hold what a command with a secret printed. False when Sesori
-  /// couldn't be told. Never throws.
+  /// rest can hold what a command with a secret printed. False when Sesori,
+  /// which still exists, may not have heard it. Never throws.
   Future<bool> tellUnclear({required String sessionId, required NamedSessionNotice notice}) async {
     try {
       final member = await _agents.agentForSession(sessionId: sessionId);
@@ -132,11 +132,12 @@ class UnreachableAgentService({
           "Ask $name whether it has it, and pass it on if not.",
         ),
       };
-      // Not a stored notice itself, so losing this one tells nothing more.
-      final outcome = await _notices.deliver(
+      // Itself in no store: one that ends unclear is neither sent nor told of
+      // again before the next start.
+      final outcome = await _notices.deliverStored(
         sessionId: orchestrator.sessionId,
         timing: SessionNoticeTiming.derived,
-        build: () => SessionNotice(
+        build: () async => SessionNotice(
           summary: "$who may not have received a message",
           guidance:
               "Nobody knows whether $received received this, and it isn't sent again: "
@@ -144,12 +145,21 @@ class UnreachableAgentService({
           reference: null,
           detail: null,
         ),
-        onSent: null,
+        onSent: () async {},
+        onNotTaken: () async {},
+        onUnclear: () {},
       );
       Log.i("Notice that ${member.id} may have missed ${notice.waitingAs}: ${outcome.name}");
-      if (outcome == SessionNoticeOutcome.dropped) return false;
-      _stretches[sessionId]?.waiting.remove(notice.waitingAs);
-      return true;
+      switch (outcome) {
+        case SessionNoticeOutcome.sent:
+          _stretches[sessionId]?.waiting.remove(notice.waitingAs);
+          return true;
+        case SessionNoticeOutcome.skippedInactive ||
+            SessionNoticeOutcome.nothingToSend ||
+            SessionNoticeOutcome.dropped ||
+            SessionNoticeOutcome.unclear:
+          return false;
+      }
     } on Object catch (error, stackTrace) {
       // Only the error's type, as below.
       Log.w(

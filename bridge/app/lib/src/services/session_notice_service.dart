@@ -99,19 +99,22 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: null,
+    onUnclear: null,
     isOpeningNotice: false,
   );
 
   /// [deliver] for a stored notice that must never go out twice.
   /// [onNotTaken] runs, on the lane when it can, each time the harness surely
   /// has nothing of the notice [build] made last, which then goes out again.
-  /// When nobody knows, the delivery ends as [SessionNoticeOutcome.unclear].
+  /// When nobody knows, [onUnclear] runs at once, and the delivery ends as
+  /// [SessionNoticeOutcome.unclear] with the turn that lost the notice.
   Future<SessionNoticeOutcome> deliverStored({
     required String sessionId,
     required SessionNoticeTiming timing,
     required Future<SessionNotice?> Function() build,
     required Future<void> Function() onSent,
     required Future<void> Function() onNotTaken,
+    required void Function() onUnclear,
   }) => _deliver(
     sessionId: sessionId,
     timing: timing,
@@ -121,6 +124,7 @@ class SessionNoticeService({
     },
     onSent: onSent,
     onNotTaken: onNotTaken,
+    onUnclear: onUnclear,
     isOpeningNotice: false,
   );
 
@@ -152,6 +156,7 @@ class SessionNoticeService({
     build: build,
     onSent: onSent,
     onNotTaken: null,
+    onUnclear: null,
     isOpeningNotice: isOpeningNotice,
   );
 
@@ -161,6 +166,7 @@ class SessionNoticeService({
     required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
     required Future<void> Function()? onNotTaken,
+    required void Function()? onUnclear,
     required bool isOpeningNotice,
   }) async {
     // Never throws: callers fire and forget it, so an error here would end
@@ -295,8 +301,9 @@ class SessionNoticeService({
                 await idle.future;
               // A stored one never goes out twice. The notices behind it go
               // on, but not into the turn that lost it.
-              case PluginSesoriPromptReach.uncertain when onNotTaken != null:
+              case PluginSesoriPromptReach.uncertain when onUnclear != null:
                 Log.w("Nobody knows whether session $sessionId's agent got a notice; it is not sent again");
+                onUnclear();
                 await _turnEnd(sessionId: sessionId, idle: idle);
                 return SessionNoticeOutcome.unclear;
               // Only once a turn the agent replied in ends without an error,
@@ -508,13 +515,18 @@ class SessionNoticeService({
       await onNotTaken?.call();
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
       final cause = error is SessionPromptRefusedException ? error.cause : null;
       if (!_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId)) {
         await onNotTaken?.call();
       } else if (onNotTaken != null) {
-        // Only the error's type: its text could hold what the notice carried.
-        Log.w("Session $sessionId's harness may have a notice whose send failed: ${error.runtimeType}");
+        final status = error is PluginOperationException ? " (status ${error.statusCode})" : "";
+        // Without the error's text, which could hold what the notice carried.
+        Log.w(
+          "Session $sessionId's harness may have a notice whose send failed: ${error.runtimeType}$status",
+          null,
+          stackTrace,
+        );
         _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
         _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
         return _Unconfirmed(reachesAgent: Future.value(PluginSesoriPromptReach.uncertain));
