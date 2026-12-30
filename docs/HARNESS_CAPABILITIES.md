@@ -439,9 +439,9 @@ the harness cannot support this feature; do not mark it 🚫 without verificatio
   year when that date has already passed. A missing `(zone)` means this
   computer's zone. Formats verified against Claude Code 2.1.347 transcripts on
   2026-12-15. Text after the reset, from ` · ` or `. ` on (`· out of usage
-  credits`, `. /model to switch models`), is left out. A capitalized limit name
-  is a model (`Opus`, `Sonnet`, `Fable`): its limit leaves other models working,
-  and it is reported with the interruption. Invalid dates, past dated times, unknown zones,
+  credits`, `. /model to switch models`), is left out. A limit named
+  after a model family of the catalog (`Opus`, `Sonnet`, `Fable`, `Haiku`) leaves
+  other models working, and the name is reported with the interruption. Invalid dates, past dated times, unknown zones,
   and ambiguous/nonexistent DST times remain unknown. Root errors report only
   after an unsuccessful, non-aborted result;
   forwarded subagent traffic cannot arm or replace the root candidate.

@@ -147,24 +147,6 @@ class AgentOutageService({
     );
   }
 
-  /// Ends the outage of [sessionId] without a word if only the model it ran
-  /// on is used up: it is on another one now. Never throws.
-  Future<void> forgetModelLimit({required String sessionId}) {
-    final watch = _watches[sessionId];
-    if (_isModelLimit(outage: watch?.failure)) watch?.failure = null;
-    if (_isModelLimit(outage: watch?.finished?.failure)) watch?.finished = null;
-    return _write(
-      sessionId: sessionId,
-      body: () async {
-        final known = await _outages.read(sessionId: sessionId);
-        if (_isModelLimit(outage: known)) await _outages.remove(sessionId: sessionId);
-      },
-    );
-  }
-
-  static bool _isModelLimit({required AgentOutage? outage}) =>
-      outage is AgentOutageUsedUp && outage.limitedModel != null;
-
   Future<void> _write({required String sessionId, required Future<void> Function() body}) =>
       _lastWrite = _lastWrite.then((_) async {
         try {
@@ -182,9 +164,9 @@ class AgentOutageService({
       (AgentOutageUsedUp(limitedModel: final before), AgentOutageUsedUp(limitedModel: final now)) => before == now,
       (AgentOutageFailed() || AgentOutageUsedUp(), AgentOutageFailed()) => true,
     };
-    if (known != null && _isCurrent(outage: known) && saysNoMore) return;
+    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) return;
     // The allowance may have come back while this waited.
-    if (!_isCurrent(outage: outage)) return;
+    if (!await _isCurrent(agent: agent, outage: outage)) return;
     switch (agent.role) {
       case SesoriAgentRole.orchestrator:
         // After a push that failed, the next failed turn tries it again.
@@ -198,8 +180,11 @@ class AgentOutageService({
   }
 
   Future<void> _endOutage({required SesoriAgent agent}) async {
-    if (await _outages.read(sessionId: agent.sessionId) == null) return;
+    final known = await _outages.read(sessionId: agent.sessionId);
+    if (known == null) return;
     await _outages.remove(sessionId: agent.sessionId);
+    // On another model it never stopped working.
+    if (known is AgentOutageUsedUp && !await _runsOn(agent: agent, model: known.limitedModel)) return;
     switch (agent.role) {
       case SesoriAgentRole.orchestrator:
         break;
@@ -211,11 +196,22 @@ class AgentOutageService({
     }
   }
 
-  /// Whether the reset of [outage], if it has one, is still to come.
-  static bool _isCurrent({required AgentOutage outage}) => switch (outage) {
-    AgentOutageUsedUp(:final resetAt?) => clock.now().isBefore(resetAt),
-    AgentOutageUsedUp() || AgentOutageFailed() => true,
+  /// Whether [outage] still keeps [agent] from working: its reset, if it has
+  /// one, is to come and the agent is not on another model than the used-up one.
+  Future<bool> _isCurrent({required SesoriAgent agent, required AgentOutage outage}) async => switch (outage) {
+    AgentOutageUsedUp(:final resetAt, :final limitedModel) =>
+      (resetAt == null || clock.now().isBefore(resetAt)) && await _runsOn(agent: agent, model: limitedModel),
+    AgentOutageFailed() => true,
   };
+
+  /// Whether [agent]'s next turn runs on [model], a family such as "Opus" that
+  /// the harness's model ids carry. True without one, or with no model picked.
+  Future<bool> _runsOn({required SesoriAgent agent, required String? model}) async {
+    if (model == null) return true;
+    final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    final modelId = session?.promptDefaults?.model?.modelID;
+    return modelId == null || modelId.toLowerCase().contains(model.toLowerCase());
+  }
 
   Future<SessionNotice> _outageNotice({required SesoriAgent agent, required AgentOutage outage}) async {
     final harness = _plugins.displayName(pluginId: agent.pluginId);
@@ -293,7 +289,9 @@ class AgentOutageService({
     final outage = await _outages.read(sessionId: agent.sessionId);
     return (
       account: await _accountName(agent: agent),
-      outage: outage != null && _isCurrent(outage: outage) ? _texts.status(outage: outage, now: clock.now()) : null,
+      outage: outage != null && await _isCurrent(agent: agent, outage: outage)
+          ? _texts.status(outage: outage, now: clock.now())
+          : null,
     );
   }
 
@@ -301,7 +299,7 @@ class AgentOutageService({
   /// it is not known to be.
   Future<String?> messageWaits({required SesoriAgent agent}) async {
     final outage = await _outages.read(sessionId: agent.sessionId);
-    if (outage is! AgentOutageUsedUp || !_isCurrent(outage: outage)) return null;
+    if (outage is! AgentOutageUsedUp || !await _isCurrent(agent: agent, outage: outage)) return null;
     return _texts.messageWaits(
       name: agent.name,
       resetAt: outage.resetAt,

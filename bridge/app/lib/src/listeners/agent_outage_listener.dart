@@ -9,19 +9,16 @@ import "../repositories/models/agent_outage.dart";
 import "../repositories/models/normalized_bridge_event.dart";
 import "../services/agent_outage_service.dart";
 import "../services/session_event_dispatcher.dart";
-import "../services/session_prompt_service.dart" show SessionPromptDefaultsChange;
 
 /// Reports how the agents' turns go to [AgentOutageService], and has it settle
 /// each session [AgentOutageService.settleAfter] what is to be judged.
 class AgentOutageListener({
   required final Stream<NormalizedSourcedBridgeEvent> _events,
   required final Stream<String> _stoppedSessions,
-  required final Stream<SessionPromptDefaultsChange> _selections,
   required final AgentOutageService _service,
 }) {
   StreamSubscription<NormalizedSourcedBridgeEvent>? _eventsSubscription;
   StreamSubscription<String>? _stopsSubscription;
-  StreamSubscription<SessionPromptDefaultsChange>? _selectionsSubscription;
   final Map<String, Timer> _timers = {};
 
   void start() {
@@ -31,9 +28,6 @@ class AgentOutageListener({
       onError: (Object _) {},
     );
     _stopsSubscription ??= _stoppedSessions.listen((sessionId) => _service.noteStop(sessionId: sessionId));
-    _selectionsSubscription ??= _selections
-        .where((change) => change.isOtherModel)
-        .listen((change) => unawaited(_service.forgetModelLimit(sessionId: change.sessionId)));
   }
 
   void _observe({required NormalizedBridgeEvent event}) {
@@ -86,7 +80,6 @@ class AgentOutageListener({
   Future<void> dispose() async {
     await _eventsSubscription?.cancel();
     await _stopsSubscription?.cancel();
-    await _selectionsSubscription?.cancel();
     for (final timer in _timers.values) {
       timer.cancel();
     }

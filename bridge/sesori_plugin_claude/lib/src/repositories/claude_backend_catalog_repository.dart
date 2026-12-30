@@ -79,7 +79,7 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
 
   /// The families Claude ids carry, used to recognize a model's family and to
   /// build its short alias. Picker order comes from [CatalogStrengthOrder].
-  static const List<String> _families = ["fable", "opus", "sonnet", "haiku"];
+  static const List<String> modelFamilies = ["fable", "opus", "sonnet", "haiku"];
   static const ClaudeEffortLevel _defaultEffort = ClaudeEffortLevel.high;
 
   /// Claude's native `/model`, `/effort` and `/fast` are not offered: the
@@ -280,7 +280,7 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
 
   String? _family({required String modelId}) {
     final bare = ClaudeBackendCatalog._bareModel(modelId);
-    for (final family in _families) {
+    for (final family in modelFamilies) {
       if (bare == family || bare.startsWith("$family-") || bare.contains("-$family-") || bare.endsWith("-$family")) {
         return family;
       }

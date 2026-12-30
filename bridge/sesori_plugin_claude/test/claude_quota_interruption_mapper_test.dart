@@ -208,7 +208,12 @@ void main() {
     for (final (limit, model) in [
       ("Opus limit", "Opus"),
       ("Sonnet limit", "Sonnet"),
-      ("Newname limit", "Newname"),
+      ("Fable limit", "Fable"),
+      ("Haiku limit", "Haiku"),
+      // Not a model of Claude Code, so nothing says that other models work.
+      ("Newname limit", null),
+      ("Organization limit", null),
+      ("Weekly limit", null),
       ("weekly limit", null),
       ("session limit", null),
       ("5-hour limit", null),
@@ -220,6 +225,19 @@ void main() {
           fail("quota was not recognized: $limit");
       expect(interruption.limitedModel, model, reason: limit);
     }
+  });
+
+  test("an unknown limit is reported without the words of the message", () {
+    final previous = Log.sink;
+    addTearDown(() => Log.sink = previous);
+    final lines = <String>[];
+    Log.sink = lines.add;
+    for (final known in ["session ", "weekly ", "5-hour ", "usage ", "", "Opus "]) {
+      map(text: "You've hit your ${known}limit · resets 6pm (Europe/Sofia)", fields: const {});
+    }
+    expect(lines, isEmpty);
+    map(text: "You've hit your Organization limit · resets 6pm (Europe/Sofia)", fields: const {});
+    expect(lines.single, allOf(contains("does not know"), isNot(contains("Organization")), isNot(contains("6pm"))));
   });
 
   test("a reset without a zone is read in this computer's zone", () {
