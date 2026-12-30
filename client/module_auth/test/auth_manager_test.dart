@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:http/http.dart" as http;
 import "package:mocktail/mocktail.dart";
@@ -971,6 +972,7 @@ void main() {
           throw http.ClientException("Connection aborted in the background");
         }
         if (statusCalls == 2) return http.Response("bad gateway", 502);
+        if (statusCalls == 3) throw const HandshakeException("Connection terminated during handshake");
         return http.Response(
           jsonEncode({
             "status": "complete",
@@ -1006,7 +1008,7 @@ void main() {
       final result = await authManager.pollForResult();
 
       expect(result.user, user);
-      expect(statusCalls, 3);
+      expect(statusCalls, 4);
       expect(await authManager.lastSignedInProvider(), AuthProvider.github);
       expect(await newRun().savedOAuthFlow(), isNull);
     });

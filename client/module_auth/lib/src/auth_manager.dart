@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 import "dart:developer" as developer;
+import "dart:io" show TlsException;
 import "dart:math";
 
 import "package:http/http.dart" as http;
@@ -355,6 +356,9 @@ class AuthManager(
         http.ClientException("OAuth session status request timed out", uri),
         stackTrace,
       );
+    } on TlsException catch (error, stackTrace) {
+      // package:http wraps a lost connection, but not one lost during the TLS handshake.
+      Error.throwWithStackTrace(http.ClientException(error.message, uri), stackTrace);
     }
   }
 

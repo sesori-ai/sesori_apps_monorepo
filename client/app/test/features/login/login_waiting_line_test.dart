@@ -1,3 +1,4 @@
+import "package:flutter/rendering.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -52,6 +53,20 @@ void main() {
 
     verify(() => cubit.reopenBrowser()).called(1);
     verifyNever(() => cubit.cancel());
+  });
+
+  testWidgets("shows both labels in full at the largest text size", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 900);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pumpLine(tester, browser: LoginBrowserLaunch.opened);
+
+    for (final label in ["Open the page again", "Cancel"]) {
+      expect(tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse, reason: label);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("says the browser did not open and still offers Cancel", (tester) async {
