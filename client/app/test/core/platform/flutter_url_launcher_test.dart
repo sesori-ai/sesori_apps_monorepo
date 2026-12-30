@@ -12,10 +12,14 @@ void main() {
     final originalLevel = logLevel;
     setLogLevel(LogLevel.warning);
     addTearDown(() => setLogLevel(originalLevel));
-    final url = Uri.parse("https://login.example.com/private-path?state=private-state");
+    final url = Uri.parse("https://login.example.com/private-path?state=private%2Fstate");
     const channel = MethodChannel("plugins.flutter.io/url_launcher");
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async {
-      throw PlatformException(code: "ACTIVITY_NOT_FOUND", message: "No Activity found to handle intent { $url }");
+      throw PlatformException(
+        code: "ACTIVITY_NOT_FOUND",
+        message: "No Activity found to handle intent { $url }",
+        details: Uri.decodeFull(url.toString()),
+      );
     });
     addTearDown(() => binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
 
@@ -26,7 +30,9 @@ void main() {
     );
 
     expect(opened, isFalse);
-    expect(logs.join("\n"), contains("ACTIVITY_NOT_FOUND"));
-    expect(logs.join("\n"), isNot(contains("private-")));
+    expect(logs.join("\n"), contains("PlatformException, code=ACTIVITY_NOT_FOUND"));
+    expect(logs.join("\n"), contains("host=login.example.com"));
+    expect(logs.join("\n"), contains("flutter_url_launcher.dart"));
+    expect(logs.join("\n"), isNot(contains("private")));
   });
 }

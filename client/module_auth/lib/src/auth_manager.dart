@@ -249,7 +249,9 @@ class AuthManager(
             expiresAt: expiresAt,
             isFinalRequest: remaining <= _defaultRequestTimeout,
           );
-        } on http.ClientException catch (error, stackTrace) {
+        } on Exception catch (error, stackTrace) {
+          // package:http wraps a lost connection, but not one lost during the TLS handshake.
+          if (error is! http.ClientException && error is! TlsException) rethrow;
           developer.log(
             "OAuth session status request failed; trying again",
             error: error,
@@ -356,9 +358,6 @@ class AuthManager(
         http.ClientException("OAuth session status request timed out", uri),
         stackTrace,
       );
-    } on TlsException catch (error, stackTrace) {
-      // package:http wraps a lost connection, but not one lost during the TLS handshake.
-      Error.throwWithStackTrace(http.ClientException(error.message, uri), stackTrace);
     }
   }
 
