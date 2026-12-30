@@ -45,6 +45,12 @@ class HarnessAccountDao({required AppDatabase database})
     return query.map((row) => row.read(count) ?? 0).getSingle();
   }
 
+  /// Every session on the account [accountId], archived ones too.
+  Future<List<String>> getSessionIds({required String accountId}) {
+    final query = select(sessionTable)..where((table) => table.accountId.equals(accountId));
+    return query.map((row) => row.sessionId).get();
+  }
+
   /// Deletes [id]'s row; its foreign keys return the sessions, new-session
   /// defaults and Sesori orchestrators on it to the computer's login.
   Future<void> deleteAccount({required String id}) async {

@@ -550,6 +550,7 @@ own, because there a session given one breaks the profile's own servers
     nothing. Any number of failed turns in a row is one outage, until a turn ends well.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
     no longer show it, and no "works again" follows for the old login, also when the agent comes back to it.
+    Removing an account ends the outage of every session on it the same way, for good; other sessions keep theirs.
   - When Claude Code names one model's limit ("You've hit your Opus limit"), only that model is used up: Sesori reads
     "SEO is out of Opus usage until 20:20" and that other models still work, and `list_agents`, `message_agent` and the
     phone push name the model too. It counts only while the agent's picked model is of that family: on

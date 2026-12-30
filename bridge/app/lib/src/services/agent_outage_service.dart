@@ -23,7 +23,7 @@ import "session_view_service.dart";
 /// Tells Sesori once when one of its agents can't work, because its account's
 /// allowance is used up or its last turn failed, and once when a turn ends
 /// well again. The outage is stored, so a restart does not tell it again, and
-/// ends without a word once the agent is moved to another login ([forget]).
+/// ends without a word once the agent is on another login ([forget]).
 /// Sesori's own used-up allowance goes to the user's phone instead.
 ///
 /// Each session is judged by itself, [settleAfter] its last error or end: an
@@ -138,7 +138,7 @@ class AgentOutageService({
   );
 
   /// Ends the outage of [sessionId] without a word: its agent was moved to
-  /// another login. Never throws.
+  /// another login, or its account was removed. Never throws.
   Future<void> forget({required String sessionId}) {
     _watches.remove(sessionId);
     return _write(
