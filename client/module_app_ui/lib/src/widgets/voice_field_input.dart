@@ -163,7 +163,7 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
     final discard = _cancelProgress.value >= 1 || !_minimumDurationReached;
     _endHold();
     // Still starting: _startRecording cancels once the recorder is up.
-    if (!_isRecording) return;
+    if (!_isRecording && !_voice.isWaiting) return;
     if (discard) {
       await _voice.cancel();
     } else {
@@ -175,7 +175,7 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
   void _cancelVoice() {
     _endHold();
     // Still starting: _startRecording cancels once the recorder is up.
-    if (_voice.state is VoiceInputStarting) return;
+    if (_voice.state is VoiceInputStarting && !_voice.isWaiting) return;
     unawaited(_voice.cancel());
   }
 

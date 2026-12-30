@@ -756,6 +756,44 @@ void main() {
       });
     }
 
+    testWidgets("letting go while an earlier recorder still stops ends quietly and frees the field", (tester) async {
+      final capture = _MockVoiceCaptureSession();
+      when(() => capture.amplitudeStream).thenAnswer((_) => const Stream.empty());
+      when(capture.cancel).thenAnswer((_) async {});
+      when(capture.releaseOperation).thenAnswer((_) async {});
+      when(capture.close).thenAnswer((_) async {});
+      final platform = _MockVoiceCapture();
+      when(platform.prewarm).thenAnswer((_) async {});
+      final neverFree = Completer<void>();
+      when(() => platform.microphoneFree).thenAnswer((_) => neverFree.future);
+      when(platform.createSession).thenReturn(capture);
+      final voiceMode = _MockVoiceModeRepository();
+      when(() => voiceMode.onDeviceEnabled).thenReturn(false);
+      when(() => voiceMode.mode).thenReturn(const VoiceModeAfterRecording());
+      final lifecycle = FakeLifecycleSource();
+      addTearDown(lifecycle.dispose);
+      await openPrivateStep(
+        tester: tester,
+        typed: "Typed",
+        recorder: VoiceTranscriptionService(
+          repository: _MockVoiceRepository(),
+          voiceModeRepository: voiceMode,
+          capture: platform,
+          lifecycleSource: lifecycle,
+        ),
+      );
+      final gesture = await hold(tester);
+      await gesture.up();
+      await tester.pump();
+      expect(voiceCubits.single.state, const VoiceInputState.idle());
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Recording failed. Please try again."), findsNothing);
+      verifyNever(capture.start);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets("words go in at the cursor", (tester) async {
       when(() => voiceService.stopAndTranscribe(session: any(named: "session")))
           .thenAnswer((_) async => afterRecordingResult(transcript: "really"));

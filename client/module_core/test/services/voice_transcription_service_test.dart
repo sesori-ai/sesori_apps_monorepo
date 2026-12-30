@@ -97,6 +97,58 @@ void main() {
       verify(otherCapture.start).called(1);
     });
 
+    test("an earlier recorder that never stops fails the next start after 5 s, until it does stop", () {
+      fakeAsync((async) {
+        final free = Completer<void>();
+        when(() => capture.microphoneFree).thenAnswer((_) => free.future);
+        final next = VoiceInputCubit(service: service, session: other);
+        unawaited(next.startRecording());
+        async.elapse(const Duration(milliseconds: 4900));
+        expect(next.state, const VoiceInputState.starting());
+
+        async.elapse(const Duration(milliseconds: 200));
+        expect(
+          next.state,
+          isA<VoiceInputStartFailed>().having((s) => s.error, "error", isA<RecordingFailedError>()),
+        );
+        verifyNever(otherCapture.start);
+
+        next.acknowledgeOutcome();
+        unawaited(next.startRecording());
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.starting());
+        free.complete();
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.recording());
+        verify(otherCapture.start).called(1);
+        unawaited(next.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test("a start cancelled while it waits fails nothing later, not even a newer start", () {
+      fakeAsync((async) {
+        when(() => capture.microphoneFree).thenAnswer((_) => Completer<void>().future);
+        final next = VoiceInputCubit(service: service, session: other);
+        when(otherCapture.cancel).thenAnswer((_) async {});
+        unawaited(next.startRecording());
+        async.elapse(const Duration(seconds: 3));
+        expect(next.isWaiting, isTrue);
+        unawaited(next.cancel());
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.idle());
+
+        unawaited(next.startRecording());
+        async.elapse(const Duration(seconds: 3));
+        expect(next.state, const VoiceInputState.starting());
+        unawaited(next.cancel());
+        async.elapse(const Duration(seconds: 10));
+        expect(next.state, const VoiceInputState.idle());
+        unawaited(next.close());
+        async.flushMicrotasks();
+      });
+    });
+
     test("one still starting is cancelled, with nothing said and no failure shown", () async {
       final started = Completer<void>();
       when(captureSession.start).thenAnswer((_) => started.future);

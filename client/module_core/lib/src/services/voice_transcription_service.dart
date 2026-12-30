@@ -17,6 +17,9 @@ import "live_dictation_run.dart";
 const maxRecordingDuration = Duration(minutes: 15);
 const _recorderPrewarmTimeout = Duration(seconds: 2);
 
+/// How long a start waits for an earlier recorder that never answers its stop.
+const _microphoneFreeTimeout = Duration(seconds: 5);
+
 @lazySingleton
 class VoiceTranscriptionService({
   required final VoiceRepository _repository,
@@ -95,6 +98,13 @@ class VoiceTranscriptionService({
     return state is _VoiceSessionLiveRecording && state.mode != VoiceDictationMode.onDeviceHidden;
   }
 
+  /// Whether a start still waits for the microphone, so it can be cancelled with
+  /// no recorder to settle first.
+  bool isWaiting({required VoiceTranscriptionSession session}) {
+    final state = session._state;
+    return state is _VoiceSessionStarting && state.waits;
+  }
+
   Future<void> prewarm({required VoiceTranscriptionSession session}) {
     if (session._state is _VoiceSessionClosing || session._state is _VoiceSessionDisposed) {
       return Future<void>.value();
@@ -154,7 +164,7 @@ class VoiceTranscriptionService({
     required VoiceTranscriptionSession? previous,
   }) async {
     final generation = ++session._generation;
-    session._state = const _VoiceSessionStarting();
+    session._state = const _VoiceSessionStarting(waits: true);
     // Read once, here: the dictation keeps this mode whatever the switches do next.
     final mode = _chooseMode(session: session);
     // The model may have finished downloading, which the next hold can then use.
@@ -164,10 +174,11 @@ class VoiceTranscriptionService({
       if (previous != session) _requestFinish(session: previous);
       final prewarmFuture = session._prewarmFuture;
       if (prewarmFuture != null) await prewarmFuture.timeout(_recorderPrewarmTimeout);
-      await _capture.microphoneFree;
+      await _capture.microphoneFree.timeout(_microphoneFreeTimeout);
       if (!_ownsGeneration(session: session, generation: generation)) {
         throw VoiceTranscriptionError.cancelled();
       }
+      session._state = const _VoiceSessionStarting(waits: false);
 
       switch (mode) {
         case VoiceDictationMode.afterRecording:
@@ -196,6 +207,7 @@ class VoiceTranscriptionService({
     } on VoiceTranscriptionError {
       rethrow;
     } catch (error, stackTrace) {
+      if (!_ownsGeneration(session: session, generation: generation)) throw VoiceTranscriptionError.cancelled();
       loge("Failed to start voice recording", error, stackTrace);
       _restoreIdleAfterFailure(session: session, generation: generation);
       throw VoiceTranscriptionError.recordingFailed(innerError: error);
@@ -285,7 +297,7 @@ class VoiceTranscriptionService({
     _cancelMaxDurationTimer(session: session);
     switch (ending) {
       case LiveDictationFellBack():
-        session._state = const _VoiceSessionStarting();
+        session._state = const _VoiceSessionStarting(waits: false);
         unawaited(
           _trackStart(
             session: session,
@@ -708,7 +720,7 @@ sealed class const _VoiceSessionState();
 
 final class const _VoiceSessionIdle() extends _VoiceSessionState;
 
-final class const _VoiceSessionStarting() extends _VoiceSessionState;
+final class const _VoiceSessionStarting({required final bool waits}) extends _VoiceSessionState;
 
 /// [fellBackFromLive] means the first words may be missing (D33).
 final class const _VoiceSessionRecording({required final bool fellBackFromLive}) extends _VoiceSessionState;

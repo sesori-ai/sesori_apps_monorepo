@@ -1111,17 +1111,7 @@ class _PromptInputState() extends State<PromptInput> {
 
   Future<void> _endRecording({required _VoiceFinish finish}) async {
     final interaction = _voiceInteraction;
-    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer)) {
-      _updateComposerState(
-        update: () => _voiceInteraction = _VoiceStarting(
-          id: id,
-          pinnedLayout: pinnedLayout,
-          releaseRequested: true,
-          pointer: pointer,
-        ),
-      );
-      return;
-    }
+    if (interaction is _VoiceStarting) return await _cancelVoiceInteraction();
     if (interaction is! _VoiceRecording) return;
     if (_dragArm == _VoiceDragArm.cancel || !interaction.minimumDurationReached) {
       await _cancelVoiceInteraction();
@@ -1401,7 +1391,7 @@ class _PromptInputState() extends State<PromptInput> {
 
   Future<void> _cancelVoiceInteraction() async {
     final interaction = _voiceInteraction;
-    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer)) {
+    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer) when !_voiceCubit.isWaiting) {
       // Native startup must settle before it can be safely cancelled.
       _updateComposerState(
         update: () => _voiceInteraction = _VoiceStarting(
@@ -1413,7 +1403,7 @@ class _PromptInputState() extends State<PromptInput> {
       );
       return;
     }
-    if (interaction is _VoiceRecording || interaction is _VoiceTranscribing) {
+    if (interaction is _VoiceStarting || interaction is _VoiceRecording || interaction is _VoiceTranscribing) {
       await _cancelSettledVoiceInteraction();
     }
   }

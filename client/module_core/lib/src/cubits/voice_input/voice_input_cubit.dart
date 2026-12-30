@@ -26,6 +26,8 @@ class VoiceInputCubit({
 
   Stream<double> get amplitudeStream => _service.amplitudeStream(session: _session);
 
+  bool get isWaiting => _service.isWaiting(session: _session);
+
   Future<void> startRecording() async {
     if (state is! VoiceInputIdle) return;
     emit(const VoiceInputState.starting());
