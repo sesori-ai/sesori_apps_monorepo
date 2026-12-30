@@ -1144,7 +1144,7 @@
   "desktopSettingsTextSizeLarger": "Larger",
   "settingsSectionAnalytics": "Analytics",
   "settingsBasicUsageAnalyticsTitle": "Basic usage analytics",
-  "settingsBasicUsageAnalyticsDescription": "Share basic feature usage, never your code or messages.",
+  "settingsBasicUsageAnalyticsDescription": "Share basic feature usage and token counts, never your code or messages.",
   "settingsBasicUsageAnalyticsLoading": "Loading preference…",
   "settingsBasicUsageAnalyticsSaving": "Saving preference…",
   "settingsBasicUsageAnalyticsLoadFailed": "Analytics preference failed to load.",
