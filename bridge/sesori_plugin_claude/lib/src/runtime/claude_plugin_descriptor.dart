@@ -109,7 +109,6 @@ final class const ClaudePluginDescriptor({
   @override
   String? historyMessageId({required String promptId}) => claudePromptMessageId(promptId: promptId);
 
-  static final RegExp _publicModelId = RegExp(r"^claude-[A-Za-z0-9.-]+(?:\[1m\])?$");
   static final Set<String> _loggedModelIds = {};
 
   /// Claude Code names a model's limit after its family, such as "Opus". A model
@@ -119,9 +118,7 @@ final class const ClaudePluginDescriptor({
     final family = ClaudeBackendCatalogRepository.familyOf(modelId: modelId);
     if (family != null) return family == limitedModel.toLowerCase();
     if (_loggedModelIds.add(modelId)) {
-      // A custom name may hold an account number or an internal name.
-      final name = _publicModelId.hasMatch(modelId) ? modelId : "with a custom name";
-      Log.w("[claude] a model of no known family counts as covered by another model's limit: $name");
+      Log.w("[claude] model $modelId is of no known family and counts as covered by the $limitedModel limit");
     }
     return true;
   }

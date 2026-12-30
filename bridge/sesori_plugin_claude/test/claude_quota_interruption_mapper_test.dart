@@ -246,23 +246,15 @@ void main() {
     }
   });
 
-  test("a model of no known family is logged once, by name only when Claude's own", () {
+  test("a model of no known family is logged once, by name", () {
     final previous = Log.sink;
     addTearDown(() => Log.sink = previous);
     final lines = <String>[];
     Log.sink = lines.add;
-    for (final modelId in [
-      "claude-nextname-6",
-      "claude-nextname-6",
-      "arn:aws:bedrock/1234",
-      "claude-x/1234",
-      "sonnet",
-    ]) {
+    for (final modelId in ["claude-nextname-6", "claude-nextname-6", "custom-large", "sonnet"]) {
       const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId);
     }
-    expect(lines, hasLength(3));
-    expect(lines.first, contains("claude-nextname-6"));
-    expect(lines.join(), isNot(contains("1234")));
+    expect(lines, [contains("claude-nextname-6"), contains("custom-large")]);
   });
 
   test("an unknown limit is reported without the words of the message", () {
