@@ -71,9 +71,9 @@ class AgentOutageListener({
 
   void _schedule({required String sessionId}) {
     _timers[sessionId]?.cancel();
-    _timers[sessionId] = Timer(AgentOutageService.settleAfter, () {
-      _timers.remove(sessionId);
-      unawaited(_service.settle(sessionId: sessionId));
+    late final Timer timer;
+    timer = _timers[sessionId] = Timer(AgentOutageService.settleAfter, () {
+      unawaited(_service.settle(sessionId: sessionId, isCurrent: () => identical(_timers[sessionId], timer)));
     });
   }
 
