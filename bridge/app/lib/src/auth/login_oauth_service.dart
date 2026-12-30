@@ -6,7 +6,8 @@ import "dart:typed_data";
 import "package:http/http.dart" as http;
 import "package:meta/meta.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show isSshSession;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console, Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show Console, Log, PluginStartAbortedException, StartAbortSignal;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "auth_api.dart";
@@ -15,6 +16,7 @@ import "token.dart";
 const int _perRequestTimeoutSeconds = 35; // Slightly longer than server's 30s long poll
 const Duration _defaultPollInterval = Duration(milliseconds: 250);
 const Duration _failedPollRetryDelay = Duration(seconds: 2);
+const Duration _longestSignIn = Duration(minutes: 30); // Whatever the server says
 const Duration _defaultPerRequestTimeout = Duration(seconds: _perRequestTimeoutSeconds);
 
 /// Opens the default browser to [url].
@@ -147,6 +149,7 @@ class LoginOAuthService({
   required final DeviceInfo _device,
   required final Future<void> Function({required String url}) _browserLauncher,
   required final BrowserOpenability Function() _browserOpenability,
+  required final StartAbortSignal _startAborted,
   @visibleForTesting final Duration _pollInterval = _defaultPollInterval,
   @visibleForTesting final Duration? _pollTimeout,
   @visibleForTesting final Duration _perRequestTimeout = _defaultPerRequestTimeout,
@@ -166,6 +169,11 @@ class LoginOAuthService({
       clientType: _clientType,
       device: _device,
     );
+    // One deadline for everything from here on, opening the browser included.
+    final sinceStart = Stopwatch()..start();
+    final serverLimit = Duration(seconds: initResp.expiresIn);
+    final timeLimit = _pollTimeout ?? (serverLimit < _longestSignIn ? serverLimit : _longestSignIn);
+    Duration remaining() => timeLimit - sinceStart.elapsed;
 
     // The URL is ALWAYS printed, on its own line, so login works even when no
     // browser can be opened: the bridge frequently runs headless (servers, SSH
@@ -189,7 +197,9 @@ class LoginOAuthService({
     Console.message(initResp.authUrl);
     if (openability != BrowserOpenability.no) {
       try {
-        await _browserLauncher(url: initResp.authUrl);
+        await _orAborted(_browserLauncher(url: initResp.authUrl)).timeout(remaining());
+      } on PluginStartAbortedException {
+        rethrow;
       } catch (e) {
         Console.message("Could not open a browser automatically; open the URL above manually: $e");
       }
@@ -199,7 +209,7 @@ class LoginOAuthService({
     final tokens = await _pollForCompletion(
       provider: provider,
       sessionToken: sessionToken,
-      timeLimit: _pollTimeout ?? Duration(seconds: initResp.expiresIn),
+      remaining: remaining,
     );
     return (tokens: tokens, sessionToken: sessionToken);
   }
@@ -208,75 +218,82 @@ class LoginOAuthService({
     return _api.ackOAuthSessionCompletion(sessionToken: sessionToken);
   }
 
-  /// Asks until the sign-in ends or [timeLimit] is over. A failed request is
+  /// Ends the wait for [work] as soon as the user stops the start (Ctrl+C).
+  Future<T> _orAborted<T>(Future<T> work) => Future.any([
+    work,
+    _startAborted.whenAborted.then<T>((_) => throw const PluginStartAbortedException()),
+  ]);
+
+  /// Asks until the sign-in ends or no time is [remaining]. A failed request is
   /// tried again: the user may still be in the browser when the network drops.
   Future<TokenData> _pollForCompletion({
     required OAuthProvider provider,
     required String sessionToken,
-    required Duration timeLimit,
+    required Duration Function() remaining,
   }) async {
-    final stopwatch = Stopwatch()..start();
-    try {
-      while (stopwatch.elapsed < timeLimit) {
-        final remaining = timeLimit - stopwatch.elapsed;
-        if (remaining <= Duration.zero) break;
-        final requestTimeout = remaining < _perRequestTimeout ? remaining : _perRequestTimeout;
-        final AuthSessionStatusResponse status;
-        try {
-          status = await _api.getOAuthSessionStatus(sessionToken: sessionToken).timeout(requestTimeout);
-        } on TimeoutException {
-          // The server holds each request, so the sign-in's own time usually ends inside one.
-          if (requestTimeout == remaining) break;
-          await _delay(_failedPollRetryDelay);
-          continue;
-        } on http.ClientException catch (error, stackTrace) {
-          Log.w("Sign-in status request failed; trying again", error, stackTrace);
-          await _delay(_failedPollRetryDelay);
-          continue;
-        } on AuthApiException catch (error) {
-          if (error.statusCode < 500) rethrow;
-          Log.w("Sign-in status request failed; trying again", error);
-          await _delay(_failedPollRetryDelay);
-          continue;
-        }
-
-        switch (status) {
-          case AuthSessionStatusResponsePending():
-            final delay = _pollInterval < remaining ? _pollInterval : remaining;
-            if (delay > Duration.zero) {
-              await _delay(delay);
-            }
-          case AuthSessionStatusResponseComplete(:final accessToken, :final refreshToken, :final user):
-            if (accessToken.isEmpty || refreshToken.isEmpty) {
-              throw Exception("auth session response missing tokens");
-            }
-            final username = user.providerUsername ?? "";
-            if (username.isNotEmpty) {
-              Console.message("Login successful! Welcome, $username");
-            } else {
-              Console.message("Login successful!");
-            }
-            return TokenData(
-              accessToken: accessToken,
-              refreshToken: refreshToken,
-              lastProvider: provider,
-            );
-          case AuthSessionStatusResponseDenied():
-            throw const OAuthLoginException(failure: OAuthLoginFailure.denied, message: "authorization denied");
-          case AuthSessionStatusResponseExpired():
-            throw const OAuthLoginException(failure: OAuthLoginFailure.expired, message: "authorization expired");
-          case AuthSessionStatusResponseError(:final message):
-            throw OAuthLoginException(failure: OAuthLoginFailure.failed, message: "authorization failed: $message");
-        }
-      }
-
-      throw OAuthLoginException(
-        failure: OAuthLoginFailure.expired,
-        message: "timed out waiting for authorization after $timeLimit",
-      );
-    } finally {
-      stopwatch.stop();
+    Future<void> wait(Duration delay) async {
+      final left = remaining();
+      final capped = delay < left ? delay : left;
+      if (capped > Duration.zero) await _orAborted(_delay(capped));
     }
+
+    while (true) {
+      if (_startAborted.isAborted) throw const PluginStartAbortedException();
+      final left = remaining();
+      if (left <= Duration.zero) break;
+      final requestTimeout = left < _perRequestTimeout ? left : _perRequestTimeout;
+      final AuthSessionStatusResponse status;
+      try {
+        status = await _orAborted(_api.getOAuthSessionStatus(sessionToken: sessionToken)).timeout(requestTimeout);
+      } on TimeoutException catch (error, stackTrace) {
+        // The server holds each request, so the sign-in's own time usually ends inside one.
+        if (requestTimeout == left) break;
+        Log.w("Sign-in status request timed out; trying again", error, stackTrace);
+        await wait(_failedPollRetryDelay);
+        continue;
+      } on http.ClientException catch (error, stackTrace) {
+        Log.w("Sign-in status request failed; trying again", error, stackTrace);
+        await wait(_failedPollRetryDelay);
+        continue;
+      } on AuthApiException catch (error, stackTrace) {
+        if (error.statusCode < 500) rethrow;
+        Log.w("Sign-in status request failed; trying again", error, stackTrace);
+        await wait(_failedPollRetryDelay);
+        continue;
+      }
+      if (_startAborted.isAborted) throw const PluginStartAbortedException();
+
+      switch (status) {
+        case AuthSessionStatusResponsePending():
+          await wait(_pollInterval);
+        case AuthSessionStatusResponseComplete(:final accessToken, :final refreshToken, :final user):
+          if (accessToken.isEmpty || refreshToken.isEmpty) {
+            throw Exception("auth session response missing tokens");
+          }
+          final username = user.providerUsername ?? "";
+          if (username.isNotEmpty) {
+            Console.message("Login successful! Welcome, $username");
+          } else {
+            Console.message("Login successful!");
+          }
+          return TokenData(
+            accessToken: accessToken,
+            refreshToken: refreshToken,
+            lastProvider: provider,
+          );
+        case AuthSessionStatusResponseDenied():
+          throw const OAuthLoginException(failure: OAuthLoginFailure.denied, message: "authorization denied");
+        case AuthSessionStatusResponseExpired():
+          throw const OAuthLoginException(failure: OAuthLoginFailure.expired, message: "authorization expired");
+        case AuthSessionStatusResponseError(:final message):
+          throw OAuthLoginException(failure: OAuthLoginFailure.failed, message: "authorization failed: $message");
+      }
+    }
+
+    throw const OAuthLoginException(
+      failure: OAuthLoginFailure.expired,
+      message: "timed out waiting for authorization",
+    );
   }
 
   String _generateSessionToken() {
