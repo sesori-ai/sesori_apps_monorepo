@@ -360,8 +360,9 @@ See [operations](../desktop/linux-repositories.md).
 has to be started beforehand. A failed test holds back only Linux; "Re-run failed jobs" repeats
 it. A stable `Desktop Linux Release` dispatch for another run tests that run's packages first.
 To test other builds, run `Desktop Native Qualification` in manual `linux-session` mode with
-`packaging_run`. The older build is the newest retained successful producer on `main` that
-started earlier, has a lower package version and verifies; `previous_packaging_run` overrides it.
+`packaging_run`. The older build comes from the newest retained release run on `main` that
+published its Linux packages, started earlier, has a lower package version and verifies;
+`previous_packaging_run` overrides it and may also name a test build.
 The reusable `desktop-linux-session.yml` uses disposable native Ubuntu 24.04 x64
 GNOME/Wayland without a tray host and ARM64 KDE/X11 with StatusNotifier. Automatic
 PR tooling/SDK checks do not download these finite-retention inputs.

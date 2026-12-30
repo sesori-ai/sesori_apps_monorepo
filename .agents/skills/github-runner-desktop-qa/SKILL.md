@@ -252,7 +252,8 @@ gh workflow run desktop-qualification.yml --repo sesori-ai/sesori_apps_monorepo 
 
 Assess that run's exact tooling head, native reports and captures separately from
 ordinary green PR checks. Never use fixed producer defaults. Without
-`previous_packaging_run` the workflow picks the newest older run that verifies.
+`previous_packaging_run` the workflow picks the newest older run
+that published its Linux packages and verifies.
 
 SSH proves access; an RFB handshake proves forwarding. A screenshot proves one
 visible frame; a manual Quit observation proves that specific interaction.

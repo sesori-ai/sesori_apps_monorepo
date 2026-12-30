@@ -3,6 +3,7 @@
 import argparse
 from contextlib import suppress
 import csv
+from datetime import datetime, timedelta
 from enum import StrEnum
 import io
 import json
@@ -18,7 +19,7 @@ import time
 
 from build_linux_repository import verify_release
 from github_release_assets import github
-from prepare_desktop_release import PRODUCER_WORKFLOWS, read_json, require
+from prepare_desktop_release import read_json, require
 from publish_desktop_linux import Channel, MANIFEST, TRUSTED_PRIMARY_FINGERPRINT, prepare as prepare_signed
 from publish_linux_repository import REPOSITORY, version_order
 
@@ -36,6 +37,12 @@ LOGIN_REGISTRATION = ("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Seso
 HIDDEN_LAUNCH = ["/opt/sesori-desktop/sesori_desktop", "--hidden"]
 
 
+# The workflows whose Linux packages reach users, and their jobs that hand them out.
+PUBLICATION_JOBS = {
+    ".github/workflows/release-all-platforms.yml": "Attach Linux desktop internal previews / publish",
+    ".github/workflows/submit-release.yml": "Attach Linux desktop packages to the approved release / publish",
+}
+PACKAGE_RETENTION = timedelta(days=14)
 PRODUCER_ARTIFACTS = {f"desktop-linux-{kind}-{arch}" for kind in ("packages", "evidence") for arch in ("x64", "arm64")}
 
 
@@ -100,14 +107,23 @@ def prepare_producer(*, root: Path, output: Path, run_id: int, current_run_id: i
 
 
 def prepare_newest_older(*, root: Path, output: Path, current: int, current_release: dict, tooling_sha: str) -> dict:
-    """Download and verify the newest retained Linux packages older than the current run and its version."""
+    """Download and verify the newest published, retained Linux packages older than the current run and its version."""
     started = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{current}"]))["created_at"]
-    runs = json.loads(github(arguments=[
-        "api", f"repos/{REPOSITORY}/actions/runs?status=success&branch=main&event=workflow_dispatch"
-               f"&created=%3C{started}&per_page=100"]))["workflow_runs"]
-    for run_info in runs:
+    oldest = (datetime.fromisoformat(started) - PACKAGE_RETENTION).strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = github(arguments=[
+        "api", "--paginate", "--jq", ".workflow_runs[] | {id, path}",
+        f"repos/{REPOSITORY}/actions/runs?status=success&branch=main&event=workflow_dispatch"
+        f"&created={oldest}..{started}&per_page=100"])
+    for run_info in map(json.loads, runs.splitlines()):
         run_id = run_info["id"]
-        if run_info["path"] not in PRODUCER_WORKFLOWS:
+        publication = PUBLICATION_JOBS.get(run_info["path"])
+        if run_id == current or publication is None:
+            continue
+        # All attempts: a retry of another job must not hide a publication that already happened.
+        published = github(arguments=[
+            "api", "--paginate", "--jq", '.jobs[] | select(.conclusion == "success") | .name',
+            f"repos/{REPOSITORY}/actions/runs/{run_id}/jobs?filter=all&per_page=100"])
+        if publication not in published.splitlines():
             continue
         artifacts = json.loads(github(arguments=[
             "api", f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100"]))["artifacts"]

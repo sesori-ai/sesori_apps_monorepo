@@ -221,8 +221,10 @@ class LinuxSessionQualificationTest(unittest.TestCase):
         (bundle / "dart-defines.env").write_text(f"SESORI_DESKTOP_RELEASE_CHANNEL={channel}\n")
 
     def test_blank_previous_run_picks_the_newest_older_build_that_verifies(self):
-        # Newest first, as GitHub lists them. 60: another workflow. 59: no Linux packages. 58: expired.
-        # 57: same build as the current run. 56: fails the checks. 55: the pick. 54: never reached.
+        # Newest first, as GitHub lists them, over all pages. 70: the current run. 62: a test build nobody
+        # received. 61: its Linux publication failed. 60: another workflow. 59: no Linux packages.
+        # 58: expired. 57: same build as the current run. 56: fails the checks. 55: the pick. 54: never reached.
+        workflows = {62: "desktop-qualification.yml", 60: "bridge-npm-publish.yml", 55: "submit-release.yml"}
         builds = {57: 9, 56: 8, 55: 7, 54: 6}
         names = qualification.PRODUCER_ARTIFACTS
 
@@ -233,16 +235,23 @@ class LinuxSessionQualificationTest(unittest.TestCase):
                     self.write_producer(root=Path(arguments[arguments.index("--dir") + 1]), build=builds[run_id],
                                         source=f"{run_id}" * 20, channel="internal")
                 return ""
-            endpoint = arguments[1]
+            endpoint = arguments[-1]
             if "/runs?" in endpoint:
-                self.assertIn("status=success&branch=main&event=workflow_dispatch&created=%3C2026-12-30T08:00:00Z", endpoint)
-                return json.dumps({"workflow_runs": [
-                    {"id": run_id, "path": ".github/workflows/"
-                     + ("bridge-npm-publish.yml" if run_id == 60 else "release-all-platforms.yml")}
-                    for run_id in range(60, 53, -1)]})
+                self.assertIn("--paginate", arguments)
+                self.assertIn("status=success&branch=main&event=workflow_dispatch"
+                              "&created=2026-12-16T08:00:00Z..2026-12-30T08:00:00Z&", endpoint)
+                return "\n".join(json.dumps({
+                    "id": run_id, "path": f".github/workflows/{workflows.get(run_id, 'release-all-platforms.yml')}"})
+                    for run_id in (70, *range(62, 53, -1)))
+            if "/jobs?filter=all&" in endpoint:
+                self.assertIn("--paginate", arguments)
+                run_id = int(endpoint.split("/")[-2])
+                self.assertNotIn(run_id, (70, 62, 60))
+                name = {55: "packages to the approved release"}.get(run_id, "internal previews")
+                return "Tag\n" + ("" if run_id == 61 else f"Attach Linux desktop {name} / publish\n")
             if endpoint.endswith("/artifacts?per_page=100"):
                 run_id = int(endpoint.split("/")[-2])
-                self.assertNotEqual(run_id, 60)
+                self.assertNotIn(run_id, (70, 62, 61, 60))
                 return json.dumps({"artifacts": [{"name": name, "expired": run_id == 58} for name in names
                                                  if run_id != 59]})
             return json.dumps({"id": int(endpoint.rsplit("/", 1)[1]), "created_at": "2026-12-30T08:00:00Z"})
@@ -272,6 +281,14 @@ class LinuxSessionQualificationTest(unittest.TestCase):
                 builds.update({55: 10, 54: 11})
                 with self.assertRaisesRegex(ValueError, "older than run 70 passes the checks"):
                     qualification.prepare(output=root / "none", **arguments)
+
+    def test_publication_jobs_exist_under_the_names_the_selection_looks_for(self):
+        root = Path(__file__).parents[2]
+        self.assertIn("  publish:\n", (root / ".github/workflows/desktop-linux-release.yml").read_text())
+        for workflow, job in qualification.PUBLICATION_JOBS.items():
+            text = (root / workflow).read_text().split("  publish-desktop-linux:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"    name: {job.removesuffix(' / publish')}\n", text)
+            self.assertIn("uses: ./.github/workflows/desktop-linux-release.yml\n", text)
 
     def test_stable_packages_are_published_only_after_their_own_session_test(self):
         workflows = Path(__file__).parents[1] / "workflows"
