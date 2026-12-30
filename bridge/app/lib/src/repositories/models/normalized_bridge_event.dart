@@ -36,6 +36,7 @@ final class const NormalizedQuotaInterruptionEvent({
   required final String errorMessageId,
   required final DateTime observedAt,
   required final DateTime? resetAt,
+  required final String? limitedModel,
 }) extends NormalizedBridgePayload;
 
 /// An already id-normalized plugin event whose payload keeps its plugin shape.

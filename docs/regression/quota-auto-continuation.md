@@ -28,7 +28,7 @@ lists the rows that stayed unexecuted.
   times, unresolved day boundaries, invalid dates, malformed times, unknown zones
   and DST gaps/ambiguity remain unknown. Session and weekly limits share the rule;
   unrecognized reset text reports an unknown reset rather than leaving the
-  preference idle.
+  preference idle. More text after the reset (`· out of usage credits`) does not hide it.
 - Pi reports only recognized `openai-codex` assistant errors after native
   `agent_settled`. Intermediate `agent_end`, retry status and a subsequently
   successful response never report a terminal quota interruption.

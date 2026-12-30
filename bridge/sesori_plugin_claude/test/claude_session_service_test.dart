@@ -120,6 +120,61 @@ void main() {
       });
     }
 
+    test("the message of a used-up 5-hour limit reports its own reset time once", () async {
+      const text = "You've hit your 5-hour limit · resets 6:20am (Europe/Sofia)";
+      const resetsAt = 1798604400;
+      unawaited(harness.enqueue("prompt", model: "haiku"));
+      final process = await harness.firstProcess;
+      await _waitForUserFrames(process, 1);
+      process.emit(_replayOf(_userFrames(process).single, uuid: "user-replay"));
+      // As Claude Code recorded it on a subscription, without its ids.
+      process.emit({
+        "type": "assistant",
+        "session_id": testSessionId,
+        "timestamp": "2026-12-30T02:02:00Z",
+        "isApiErrorMessage": true,
+        "error": "rate_limit",
+        "apiError": "usage_limit_reached",
+        "apiErrorParams": {
+          "rate_limit_info": {
+            "status": "rejected",
+            "resetsAt": resetsAt,
+            "rateLimitType": "five_hour",
+            "overageStatus": "rejected",
+            "overageDisabledReason": "org_level_disabled",
+            "isUsingOverage": false,
+          },
+          "limit_kind": "session",
+          "plan_limit_line": text,
+        },
+        "quotaLimits": {
+          "status": "rejected",
+          "resetsAt": resetsAt,
+          "rateLimitType": "five_hour",
+          "upgradePaths": ["upgrade_plan", "overage"],
+        },
+        "message": {
+          "id": "quota-error",
+          "model": "<synthetic>",
+          "stop_reason": "stop_sequence",
+          "content": [
+            {"type": "text", "text": text},
+          ],
+        },
+      });
+      process.emit({..._result(), "is_error": true});
+      await harness.waitForIdle();
+      await pump();
+
+      final report = harness.events.whereType<BridgeSseSessionQuotaBlocked>().single;
+      expect(report.sessionID, testSessionId);
+      expect(report.interruption.limitedModel, isNull);
+      expect(
+        (report.interruption.reset as PluginQuotaResetKnown).resetAt,
+        DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+      );
+    });
+
     test("an exit under a steered turn reports one failure for the turn", () async {
       final failures = <({String sessionId, Object cause})>[];
       final subscription = harness.service.turnFailures.listen(failures.add);

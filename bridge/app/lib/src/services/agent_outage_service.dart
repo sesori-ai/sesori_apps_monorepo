@@ -158,10 +158,15 @@ class AgentOutageService({
 
   Future<void> _startOutage({required SesoriAgent agent, required AgentOutage outage}) async {
     final known = await _outages.read(sessionId: agent.sessionId);
-    final saysMore = known is AgentOutageFailed && outage is AgentOutageUsedUp;
-    if (known != null && _isCurrent(outage: known) && !saysMore) return;
+    final saysNoMore = switch ((known, outage)) {
+      (null, _) || (AgentOutageFailed(), AgentOutageUsedUp()) => false,
+      // One model's limit and the whole login's are two outages.
+      (AgentOutageUsedUp(limitedModel: final before), AgentOutageUsedUp(limitedModel: final now)) => before == now,
+      (AgentOutageFailed() || AgentOutageUsedUp(), AgentOutageFailed()) => true,
+    };
+    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) return;
     // The allowance may have come back while this waited.
-    if (!_isCurrent(outage: outage)) return;
+    if (!await _isCurrent(agent: agent, outage: outage)) return;
     switch (agent.role) {
       case SesoriAgentRole.orchestrator:
         // After a push that failed, the next failed turn tries it again.
@@ -175,8 +180,11 @@ class AgentOutageService({
   }
 
   Future<void> _endOutage({required SesoriAgent agent}) async {
-    if (await _outages.read(sessionId: agent.sessionId) == null) return;
+    final known = await _outages.read(sessionId: agent.sessionId);
+    if (known == null) return;
     await _outages.remove(sessionId: agent.sessionId);
+    // On another model it never stopped working.
+    if (known is AgentOutageUsedUp && !await _isCovered(agent: agent, limitedModel: known.limitedModel)) return;
     switch (agent.role) {
       case SesoriAgentRole.orchestrator:
         break;
@@ -188,24 +196,41 @@ class AgentOutageService({
     }
   }
 
-  /// Whether the reset of [outage], if it has one, is still to come.
-  static bool _isCurrent({required AgentOutage outage}) => switch (outage) {
-    AgentOutageUsedUp(:final resetAt?) => clock.now().isBefore(resetAt),
-    AgentOutageUsedUp() || AgentOutageFailed() => true,
+  /// Whether [outage] still keeps [agent] from working: its reset, if it has
+  /// one, is to come and the agent is not on another model than the used-up one.
+  Future<bool> _isCurrent({required SesoriAgent agent, required AgentOutage outage}) async => switch (outage) {
+    AgentOutageUsedUp(:final resetAt, :final limitedModel) =>
+      (resetAt == null || clock.now().isBefore(resetAt)) && await _isCovered(agent: agent, limitedModel: limitedModel),
+    AgentOutageFailed() => true,
   };
+
+  /// Whether the limit of [limitedModel] covers the model of [agent]'s next
+  /// turn, as its harness says. True without one, or with no model picked.
+  Future<bool> _isCovered({required SesoriAgent agent, required String? limitedModel}) async {
+    if (limitedModel == null) return true;
+    final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    final modelId = session?.promptDefaults?.model?.modelID;
+    return modelId == null ||
+        _sessions.modelLimitCovers(pluginId: agent.pluginId, limitedModel: limitedModel, modelId: modelId);
+  }
 
   Future<SessionNotice> _outageNotice({required SesoriAgent agent, required AgentOutage outage}) async {
     final harness = _plugins.displayName(pluginId: agent.pluginId);
     final account = await _accountName(agent: agent);
     return switch (outage) {
       AgentOutageFailed() => _texts.failed(agent: agent, harness: harness, account: account),
-      AgentOutageUsedUp(:final resetAt) => _texts.usedUp(
+      AgentOutageUsedUp(:final resetAt, :final limitedModel) => _texts.usedUp(
         agent: agent,
         harness: harness,
         account: account,
         resetAt: resetAt,
+        limitedModel: limitedModel,
         end: _endOf(sessionId: agent.sessionId, resetAt: resetAt),
-        canMove: await _canMove(pluginId: agent.pluginId),
+        // Beside an added account there is always the computer's own login.
+        hasOtherAccount: (await _accounts.accountsOf(pluginId: agent.pluginId)).isNotEmpty,
+        hasOtherHarness: _plugins.metadataSnapshot.any(
+          (harness) => harness.id != agent.pluginId && _plugins.startBlocker(pluginId: harness.id) == null,
+        ),
         now: clock.now(),
       ),
     };
@@ -227,6 +252,7 @@ class AgentOutageService({
   Future<bool> _notifyPhone({required SesoriAgent sesori, required AgentOutageUsedUp outage}) async {
     final (:title, :body) = _texts.sesoriUsedUp(
       resetAt: outage.resetAt,
+      limitedModel: outage.limitedModel,
       end: _endOf(sessionId: sesori.sessionId, resetAt: outage.resetAt),
       now: clock.now(),
     );
@@ -248,14 +274,6 @@ class AgentOutageService({
     return account == null ? "the computer's own login" : "the account “${account.label}”";
   }
 
-  /// Whether an agent on [pluginId] has another login or harness to go to.
-  Future<bool> _canMove({required String pluginId}) async =>
-      // Beside an added account there is always the computer's own login.
-      (await _accounts.accountsOf(pluginId: pluginId)).isNotEmpty ||
-      _plugins.metadataSnapshot.any(
-        (harness) => harness.id != pluginId && _plugins.startBlocker(pluginId: harness.id) == null,
-      );
-
   AgentOutageEnd _endOf({required String sessionId, required DateTime? resetAt}) {
     if (resetAt == null) return AgentOutageEnd.resetUnknown;
     return _views.continuesAfterQuota(sessionId: sessionId, enabled: false)
@@ -268,7 +286,9 @@ class AgentOutageService({
     final outage = await _outages.read(sessionId: agent.sessionId);
     return (
       account: await _accountName(agent: agent),
-      outage: outage != null && _isCurrent(outage: outage) ? _texts.status(outage: outage, now: clock.now()) : null,
+      outage: outage != null && await _isCurrent(agent: agent, outage: outage)
+          ? _texts.status(outage: outage, now: clock.now())
+          : null,
     );
   }
 
@@ -276,10 +296,11 @@ class AgentOutageService({
   /// it is not known to be.
   Future<String?> messageWaits({required SesoriAgent agent}) async {
     final outage = await _outages.read(sessionId: agent.sessionId);
-    if (outage is! AgentOutageUsedUp || !_isCurrent(outage: outage)) return null;
+    if (outage is! AgentOutageUsedUp || !await _isCurrent(agent: agent, outage: outage)) return null;
     return _texts.messageWaits(
       name: agent.name,
       resetAt: outage.resetAt,
+      limitedModel: outage.limitedModel,
       end: _endOf(sessionId: agent.sessionId, resetAt: outage.resetAt),
       now: clock.now(),
     );

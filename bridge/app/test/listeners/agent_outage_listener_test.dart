@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:claude_plugin/claude_plugin.dart" show ClaudePluginDescriptor;
 import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
@@ -127,7 +128,8 @@ void main() {
           notices.sent.single.notice.guidance,
           "The Fake Code allowance of the computer's own login is used up. Affected: SEO (agent_id: ${seo.id}). "
           "${resetAt == null ? "Fake Code gave no reset time, so nothing continues by itself: message SEO once the allowance is back." : "SEO continues by itself after the reset, so don't message SEO about it."} "
-          "To go on sooner, move SEO to another account or harness with set_agent_model.",
+          "To go on sooner, move SEO to another account or harness with set_agent_model. On another harness SEO goes on "
+          "by itself; after a new account, message SEO to go on.",
         );
 
         bridge.turn(usedUpUntil: () => resetAt);
@@ -139,7 +141,8 @@ void main() {
 
   test("a reset at night names the day before midnight and only the time after it", () {
     final resetAt = DateTime(2026, 12, 26, 2).toUtc();
-    String words({required DateTime now}) => const AgentOutageTextBuilder().outOfUsage(resetAt: resetAt, now: now);
+    String words({required DateTime now}) =>
+        const AgentOutageTextBuilder().outOfUsage(limitedModel: null, resetAt: resetAt, now: now);
     expect(words(now: DateTime(2026, 12, 25, 23, 50)), "out of usage until Sat 02:00");
     expect(words(now: DateTime(2026, 12, 26, 0, 10)), "out of usage until 02:00");
   });
@@ -518,23 +521,201 @@ void main() {
     });
   }
 
+  group("a limit on one model", () {
+    test("is told with the model's name as the harness gives it", () {
+      run((async, bridge) {
+        // No other account or harness: another model is still a way out.
+        bridge.accounts.added = [];
+        bridge.plugins.startable = [];
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Fable");
+        bridge.turn(sessionId: "Docs");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Fable usage until 20:20"], reason: "Docs, on the same login, works on");
+        expect(
+          notices.sent.single.notice.guidance,
+          "The Fable allowance of the computer's own login is used up; other models still work. Affected: SEO "
+          "(agent_id: ${seo.id}). SEO continues by itself after the reset, so don't message SEO about it. To go on "
+          "sooner, move SEO to another model with set_agent_model, then message SEO to go on.",
+        );
+        String? outage({required SesoriAgent agent}) => resultOf(
+          async: async,
+          future: bridge.service.statusOf(agent: agent),
+        ).outage;
+        expect((outage(agent: seo), outage(agent: docs)), ("out of Fable usage until 20:20", null));
+        expect(
+          resultOf(
+            async: async,
+            future: bridge.service.messageWaits(agent: seo),
+          ),
+          startsWith("SEO is out of Fable usage until 20:20. Your message still goes into its conversation now"),
+        );
+      });
+    });
+
+    test("is told on the phone with the model when Sesori hits it", () {
+      run((async, bridge) {
+        bridge.turn(sessionId: "Sesori", usedUpUntil: () => null, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(push.sent, [
+          ("out of Opus usage, reset time unknown", "Message Sesori once the allowance is back."),
+        ]);
+      });
+    });
+
+    test("counts only while the agent is on that model, and ends with the next good turn", () {
+      run((async, bridge) {
+        (String?, String?) shown() => (
+          resultOf(
+            async: async,
+            future: bridge.service.statusOf(agent: seo),
+          ).outage,
+          resultOf(
+            async: async,
+            future: bridge.service.messageWaits(agent: seo),
+          ),
+        );
+        sessions.models["SEO"] = "claude-opus-4-8";
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(shown().$1, "out of Opus usage until 20:20");
+        for (final other in ["sonnet", "claude-haiku-4-5"]) {
+          sessions.models["SEO"] = other;
+          expect(shown(), (null, null), reason: "the harness, not the name, says what the limit covers: $other");
+        }
+        sessions.models["SEO"] = "opus";
+        expect(shown().$1, "out of Opus usage until 20:20", reason: "Opus is still used up");
+
+        sessions.models["SEO"] = "sonnet";
+        bridge.turn();
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Opus usage until 20:20"], reason: "Sonnet never stopped working");
+        sessions.models["SEO"] = "opus";
+        expect(shown(), (null, null));
+
+        bridge.turn(usedUpUntil: () => _today);
+        async.elapse(AgentOutageService.settleAfter);
+        sessions.models["SEO"] = "sonnet";
+        expect(shown().$1, "out of usage until 20:20", reason: "the whole login is out on any model");
+      });
+    });
+
+    test("is not told of an agent picked another model while its turn still ran", () {
+      run((async, bridge) {
+        sessions.models["SEO"] = "opus";
+        bridge.busy();
+        sessions.models["SEO"] = "sonnet";
+        bridge
+          ..usedUp(resetAt: _today, limitedModel: "Opus")
+          ..fail()
+          ..idle();
+        async.elapse(const Duration(hours: 1));
+        expect(told(), isEmpty);
+        sessions.models["SEO"] = "opus";
+        expect(
+          resultOf(
+            async: async,
+            future: bridge.service.statusOf(agent: seo),
+          ).outage,
+          null,
+        );
+      });
+    });
+
+    for (final errorAfterIdle in [false, true]) {
+      test("is told of an agent on a model of no known family, error after idle: $errorAfterIdle", () {
+        run((async, bridge) {
+          sessions.models["SEO"] = "custom-large";
+          bridge.busy();
+          if (errorAfterIdle) bridge.idle();
+          bridge
+            ..usedUp(resetAt: null, limitedModel: "Opus")
+            ..fail();
+          if (!errorAfterIdle) bridge.idle();
+          async.elapse(const Duration(hours: 1));
+          expect(told(), ["SEO is out of Opus usage, reset time unknown"]);
+          expect(
+            resultOf(
+              async: async,
+              future: bridge.service.statusOf(agent: seo),
+            ).outage,
+            "out of Opus usage, reset time unknown",
+          );
+          expect(
+            resultOf(
+              async: async,
+              future: bridge.service.messageWaits(agent: seo),
+            ),
+            startsWith("SEO is out of Opus usage, reset time unknown."),
+          );
+        });
+      });
+    }
+
+    test("is told on the phone when Sesori's own model is of no known family", () {
+      run((async, bridge) {
+        sessions.models["Sesori"] = "custom-large";
+        bridge.turn(sessionId: "Sesori", usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(push.sent, [("out of Opus usage until 20:20", "Sesori continues by itself after the reset.")]);
+      });
+    });
+
+    test("does not hide that the whole login is out later", () {
+      run((async, bridge) {
+        bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        bridge.turn(usedUpUntil: () => _today);
+        async.elapse(AgentOutageService.settleAfter);
+        expect(told(), ["SEO is out of Opus usage until 20:20", "SEO is out of usage until 20:20"]);
+      });
+    });
+  });
+
   test("offers a move only to where the agent can go", () {
     run((async, bridge) {
       var day = _today;
-      for (final (accounts, harnesses, offered) in [
-        (<HarnessAccountSummary>[], <String>[], false),
-        (<HarnessAccountSummary>[], ["other"], true),
-        (_workAccount, <String>[], true),
-      ]) {
+      const itself = "On another harness SEO goes on by itself";
+      const none = <HarnessAccountSummary>[];
+      final cases = [
+        (null, none, <String>[], null),
+        (null, _workAccount, <String>[], "account with set_agent_model, then message SEO to go on."),
+        (null, none, ["other"], "harness with set_agent_model. $itself."),
+        (
+          null,
+          _workAccount,
+          ["other"],
+          "account or harness with set_agent_model. $itself; after a new account, message SEO to go on.",
+        ),
+        ("Opus", none, <String>[], "model with set_agent_model, then message SEO to go on."),
+        ("Opus", _workAccount, <String>[], "model or account with set_agent_model, then message SEO to go on."),
+        (
+          "Opus",
+          none,
+          ["other"],
+          "model or harness with set_agent_model. $itself; after a new model, message SEO to go on.",
+        ),
+        (
+          "Opus",
+          _workAccount,
+          ["other"],
+          "model, account or harness with set_agent_model. $itself; after a new model or account, message SEO to go on.",
+        ),
+      ];
+      for (final (limitedModel, accounts, harnesses, offered) in cases) {
         bridge.accounts.added = accounts;
         bridge.plugins.startable = harnesses;
-        bridge.turn(usedUpUntil: () => day);
+        bridge.turn(usedUpUntil: () => day, limitedModel: limitedModel);
         async.elapse(AgentOutageService.settleAfter);
-        expect(notices.sent.last.notice.guidance.contains("set_agent_model"), offered);
+        expect(
+          notices.sent.last.notice.guidance,
+          endsWith(
+            "so don't message SEO about it.${offered == null ? "" : " To go on sooner, move SEO to another $offered"}",
+          ),
+        );
         async.elapse(const Duration(hours: 24));
         day = day.add(const Duration(days: 1));
       }
-      expect(notices.sent, hasLength(3));
+      expect(notices.sent, hasLength(cases.length));
     });
   });
 
@@ -686,12 +867,13 @@ class _Bridge({
     event: NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: sessionId)),
   );
 
-  void usedUp({required DateTime? resetAt, String sessionId = "SEO"}) => event(
+  void usedUp({required DateTime? resetAt, String sessionId = "SEO", String? limitedModel}) => event(
     event: NormalizedQuotaInterruptionEvent(
       sessionId: sessionId,
       errorMessageId: "error",
       observedAt: clock.now(),
       resetAt: resetAt?.toUtc(),
+      limitedModel: limitedModel,
     ),
   );
 
@@ -728,10 +910,13 @@ class _Bridge({
     bool fails = false,
     bool errorAfterIdle = false,
     DateTime? Function()? usedUpUntil,
+    String? limitedModel,
   }) {
     busy(sessionId: sessionId);
     reply(sessionId: sessionId);
-    if (usedUpUntil != null) usedUp(sessionId: sessionId, resetAt: usedUpUntil());
+    if (usedUpUntil != null) {
+      usedUp(sessionId: sessionId, resetAt: usedUpUntil(), limitedModel: limitedModel);
+    }
     final hasError = fails || usedUpUntil != null;
     if (hasError && !errorAfterIdle) fail(sessionId: sessionId);
     idle(sessionId: sessionId);
@@ -742,6 +927,18 @@ class _Bridge({
 final class _Sessions() implements SessionRepository {
   final Map<String, String?> accounts = {};
 
+  /// The model picked for each session's next turns.
+  final Map<String, String> models = {};
+
+  AgentModel? _model({required String sessionId}) => switch (models[sessionId]) {
+    final id? => AgentModel(providerID: "anthropic", modelID: id, variant: null),
+    null => null,
+  };
+
+  @override
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      const ClaudePluginDescriptor().modelLimitCovers(limitedModel: limitedModel, modelId: modelId);
+
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async => Session(
     id: sessionId,
@@ -751,7 +948,7 @@ final class _Sessions() implements SessionRepository {
     parentID: null,
     title: null,
     time: null,
-    promptDefaults: null,
+    promptDefaults: SessionPromptDefaults(agent: null, model: _model(sessionId: sessionId), fastMode: false),
     branchName: null,
     lastUserActivityAt: null,
     autoContinuation: null,
@@ -816,7 +1013,7 @@ final class _Accounts() implements HarnessAccountService {
 
 final class _Plugins() implements PluginLifecycleService {
   /// The other harnesses that can start a session.
-  List<String> startable = [];
+  List<String> startable = ["other"];
 
   @override
   List<PluginMetadata> get metadataSnapshot => [

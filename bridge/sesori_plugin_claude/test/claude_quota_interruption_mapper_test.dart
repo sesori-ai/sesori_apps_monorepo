@@ -183,6 +183,93 @@ void main() {
     }
   });
 
+  test("a reset is read although more text follows it", () {
+    const timestamp = {"timestamp": "2026-12-15T12:58:27.453Z"};
+    for (final (text, resetAt) in [
+      (
+        "You've hit your weekly limit · resets Dec 22 at 6pm (Europe/Sofia) · out of usage credits",
+        DateTime.utc(2026, 12, 22, 16),
+      ),
+      (
+        "You've hit your Fable limit · resets Dec 16, 6pm (Europe/Sofia). /model to switch models",
+        DateTime.utc(2026, 12, 16, 16),
+      ),
+    ]) {
+      final interruption = map(text: text, fields: timestamp) ?? fail("quota was not recognized: $text");
+      expect(
+        interruption.reset,
+        isA<PluginQuotaResetKnown>().having((reset) => reset.resetAt, "resetAt", resetAt),
+        reason: text,
+      );
+    }
+  });
+
+  test("a limit on one model names it, one on the whole login does not", () {
+    for (final (limit, model) in [
+      ("Opus limit", "Opus"),
+      ("Sonnet limit", "Sonnet"),
+      ("Fable limit", "Fable"),
+      ("Haiku limit", "Haiku"),
+      // Not a model of Claude Code, so nothing says that other models work.
+      ("Newname limit", null),
+      ("Organization limit", null),
+      ("Weekly limit", null),
+      ("weekly limit", null),
+      ("session limit", null),
+      ("5-hour limit", null),
+      ("usage limit", null),
+      ("limit", null),
+    ]) {
+      final interruption =
+          map(text: "You've hit your $limit · resets 6pm (Europe/Sofia)", fields: const {}) ??
+          fail("quota was not recognized: $limit");
+      expect(interruption.limitedModel, model, reason: limit);
+    }
+  });
+
+  test("a model's limit covers its family, ids outside the catalog too", () {
+    for (final (modelId, isCovered) in [
+      ("opus", true),
+      ("opus[1m]", true),
+      ("claude-opus-4-1-20250805", true),
+      ("sonnet", false),
+      ("claude-sonnet-5-6", false),
+      // A name of no known family: its turn may be the one that hit the limit.
+      ("claude-newname-6", true),
+      ("octopus", true),
+    ]) {
+      expect(
+        const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId),
+        isCovered,
+        reason: modelId,
+      );
+    }
+  });
+
+  test("a model of no known family is logged once, by name", () {
+    final previous = Log.sink;
+    addTearDown(() => Log.sink = previous);
+    final lines = <String>[];
+    Log.sink = lines.add;
+    for (final modelId in ["claude-nextname-6", "claude-nextname-6", "custom-large", "sonnet"]) {
+      const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId);
+    }
+    expect(lines, [contains("claude-nextname-6"), contains("custom-large")]);
+  });
+
+  test("an unknown limit is logged by its name, without the rest of the message", () {
+    final previous = Log.sink;
+    addTearDown(() => Log.sink = previous);
+    final lines = <String>[];
+    Log.sink = lines.add;
+    for (final known in ["session ", "weekly ", "5-hour ", "usage ", "", "Opus "]) {
+      map(text: "You've hit your ${known}limit · resets 6pm (Europe/Sofia)", fields: const {});
+    }
+    expect(lines, isEmpty);
+    map(text: "You've hit your Organization limit · resets 6pm (Europe/Sofia)", fields: const {});
+    expect(lines.single, allOf(contains("'Organization'"), isNot(contains("6pm"))));
+  });
+
   test("a reset without a zone is read in this computer's zone", () {
     const timestamp = {"timestamp": "2026-12-15T12:00:00Z"};
     final observed = DateTime.parse(timestamp["timestamp"] ?? "").toLocal();

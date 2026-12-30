@@ -529,10 +529,18 @@ own, because there a session given one breaks the profile's own servers
     retired agent, or an allowance whose reset has passed by then. A good turn is judged the same way; only a failure
     after it takes the "works again" back. A stopped turn leaves what the turn before it is still to be told.
   - Each agent is judged and told by itself, so five agents on one used-up account give five notices.
-  - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
-    no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
+  - One on a used-up allowance also offers `set_agent_model` to go on sooner, naming only what is there: another model
+    when just one is used up, another login of the harness, another harness that can start. With none of them it offers
+    nothing. Any number of failed turns in a row is one outage, until a turn ends well.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
     no longer show it, and no "works again" follows for the old login, also when the agent comes back to it.
+  - When Claude Code names one model's limit ("You've hit your Opus limit"), only that model is used up: Sesori reads
+    "SEO is out of Opus usage until 20:20" and that other models still work, and `list_agents`, `message_agent` and the
+    phone push name the model too. It counts only while the agent's picked model is of that family: on
+    another model nothing of it is told or shown, and the next good turn there ends it without a word. A picked model of
+    no known family, such as a custom name, counts too, with one warning in the log per name. A limit that names
+    neither a known model nor a known window counts as the whole login's, with a warning in the log that names it and
+    leaves out the rest of the message. The whole login running out later is a new outage.
   - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told
     reset or on another login, or a used-up allowance after a plain failure, is a new outage. The notices are kept
     notices, so one that Sesori's harness can't take now goes out once it can, after a restart too, and in order: it can

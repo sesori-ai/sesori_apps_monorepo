@@ -91,6 +91,11 @@ abstract class const BridgePluginDescriptor() {
   /// default, when the history can't prove that.
   String? historyMessageId({required String promptId}) => null;
 
+  /// Whether a used-up [PluginQuotaInterruption.limitedModel] keeps [modelId]
+  /// from working too. Only a backend that reports such limits is asked, so it
+  /// overrides this; the default counts the limit for every model.
+  bool modelLimitCovers({required String limitedModel, required String modelId}) => true;
+
   /// Live terminal quota reporting, available only for verified plugin seams.
   PluginQuotaReportingSupport get quotaReportingSupport => PluginQuotaReportingSupport.unavailable;
 

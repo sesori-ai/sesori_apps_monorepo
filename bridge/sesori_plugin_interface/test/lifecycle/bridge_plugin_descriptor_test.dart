@@ -14,6 +14,7 @@ void main() {
       expect(descriptor.supportsSideQuestions, isFalse);
       expect(descriptor.replaysHistoryDuringTurn, isTrue);
       expect(descriptor.historyMessageId(promptId: "prm_1"), isNull);
+      expect(descriptor.modelLimitCovers(limitedModel: "Large", modelId: "small"), isTrue);
       expect(descriptor.mcpCapabilities, isEmpty);
       expect(descriptor.mcpScopes, isEmpty);
     });

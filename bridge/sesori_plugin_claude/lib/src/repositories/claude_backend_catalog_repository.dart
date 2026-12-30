@@ -79,7 +79,7 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
 
   /// The families Claude ids carry, used to recognize a model's family and to
   /// build its short alias. Picker order comes from [CatalogStrengthOrder].
-  static const List<String> _families = ["fable", "opus", "sonnet", "haiku"];
+  static const List<String> modelFamilies = ["fable", "opus", "sonnet", "haiku"];
   static const ClaudeEffortLevel _defaultEffort = ClaudeEffortLevel.high;
 
   /// Claude's native `/model`, `/effort` and `/fast` are not offered: the
@@ -138,7 +138,7 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
     ]);
     final models = [for (final entry in entries) entry.model];
     final defaultModel =
-        models.where((model) => _family(modelId: model.id) == _defaultModelFamily).firstOrNull ?? models.firstOrNull;
+        models.where((model) => familyOf(modelId: model.id) == _defaultModelFamily).firstOrNull ?? models.firstOrNull;
     final agentModel = defaultModel == null
         ? null
         : PluginAgentModel(
@@ -278,9 +278,10 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
     return ids;
   }
 
-  String? _family({required String modelId}) {
+  /// The family of [modelId], in the catalog or not; null for an unknown one.
+  static String? familyOf({required String modelId}) {
     final bare = ClaudeBackendCatalog._bareModel(modelId);
-    for (final family in _families) {
+    for (final family in modelFamilies) {
       if (bare == family || bare.startsWith("$family-") || bare.contains("-$family-") || bare.endsWith("-$family")) {
         return family;
       }
@@ -289,7 +290,7 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
   }
 
   String? _familyAlias({required String modelId}) {
-    final family = _family(modelId: modelId);
+    final family = familyOf(modelId: modelId);
     if (family == null) return null;
     final bare = ClaudeBackendCatalog._bareModel(modelId);
     return "$family${modelId.substring(bare.length)}";

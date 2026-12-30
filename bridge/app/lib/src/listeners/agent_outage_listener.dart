@@ -44,10 +44,10 @@ class AgentOutageListener({
         message: MessageAssistant(sessionID: final sessionId, sender: MessageSender.agent),
       ):
         _service.noteReply(sessionId: sessionId);
-      case NormalizedQuotaInterruptionEvent(:final sessionId, :final resetAt):
+      case NormalizedQuotaInterruptionEvent(:final sessionId, :final resetAt, :final limitedModel):
         _noteFailure(
           sessionId: sessionId,
-          failure: AgentOutage.usedUp(resetAt: resetAt),
+          failure: AgentOutage.usedUp(resetAt: resetAt, limitedModel: limitedModel),
         );
       // Not every failed turn comes with a session error: some Pi ones only show their failed row.
       case NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: final sessionId?)) ||
