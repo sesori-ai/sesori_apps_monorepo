@@ -356,11 +356,10 @@ void main() {
         3,
         true,
         null,
-        {"type": "private words", "subtype": "private words"},
-        {"type": "new_frame", "subtype": "new-kind"},
+        {"type": "private", "subtype": "private"},
         {
           "type": "control_response",
-          "response": {"subtype": "success", "request_id": "private words"},
+          "response": {"subtype": "success", "request_id": "private"},
         },
       ]) {
         fake.emitRaw(utf8.encode("${jsonEncode(frame)}\n"));
@@ -372,8 +371,8 @@ void main() {
       for (final kind in ["string", "list", "number", "boolean", "null"]) {
         expect(log, contains("non-object frame: $kind"));
       }
-      expect(log, contains("type=new_frame subtype=new-kind"));
-      expect(received, hasLength(3));
+      expect(log, allOf(contains("unmodelled frame"), contains("control response for an unknown request")));
+      expect(received, hasLength(2));
     });
 
     test("times out when no reply arrives", () async {

@@ -19,7 +19,7 @@ void Function(T message) dropOnError<T extends Object>({
     } on Object catch (error, stack) {
       // Never the error itself: its text can quote the message.
       Log.e(
-        "[claude] dropped a message of session ${sessionIdOf(message)} while $operation: ${error.runtimeType}",
+        "dropped a message of session ${sessionIdOf(message)} while $operation: ${error.runtimeType}",
         null,
         stack,
       );

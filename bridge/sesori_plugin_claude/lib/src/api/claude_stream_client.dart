@@ -449,7 +449,7 @@ class ClaudeStreamClient({
       case ClaudeControlResponseMessage(:final requestId):
         final completer = requestId == null ? null : _pending.remove(requestId);
         if (completer == null) {
-          Log.d("[$_logTag] control response for unknown request_id=${_nameForLog(requestId)}");
+          Log.d("[$_logTag] control response for an unknown request");
         } else if (message.isSuccess) {
           completer.complete(message.payload);
         } else {
@@ -461,10 +461,10 @@ class ClaudeStreamClient({
             StackTrace.current,
           );
         }
-      case ClaudeUnknownMessage(:final type, :final subtype):
+      case ClaudeUnknownMessage():
         // Debug, never a warning per line: the protocol adds message types
         // frequently and a warning would drown the log on a routine upgrade.
-        Log.d("[$_logTag] unmodelled frame type=${_nameForLog(type)} subtype=${_nameForLog(subtype)}");
+        Log.d("[$_logTag] unmodelled frame");
       case ClaudeInitMessage():
       case ClaudeStatusMessage():
       case ClaudeTaskStartedMessage():
@@ -485,12 +485,6 @@ class ClaudeStreamClient({
 
     if (!_messages.isClosed) _messages.add(message);
   }
-
-  static final RegExp _protocolName = RegExp(r"^[\w-]{1,40}$");
-
-  /// [value] when it looks like a protocol name: a damaged frame can hold chat
-  /// text in its place.
-  static String? _nameForLog(String? value) => value == null || _protocolName.hasMatch(value) ? value : "<not a name>";
 
   /// Masks JSON-style secret values before logging a frame. A best-effort
   /// string scrub rather than a JSON re-encode, so a partial or non-JSON frame
