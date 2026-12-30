@@ -336,25 +336,58 @@ void main() {
     });
   });
 
-  test("a good turn is told although the user stops the next one within the minute", () {
+  for (final isGood in [true, false]) {
+    test("a stopped turn leaves the result of the one before it to be told, good: $isGood", () {
+      run((async, bridge) {
+        if (isGood) {
+          bridge.turn(usedUpUntil: () => null);
+          async.elapse(AgentOutageService.settleAfter);
+        }
+        bridge.turn(fails: !isGood);
+        async.elapse(const Duration(seconds: 15));
+        bridge
+          ..busy()
+          ..usedUp(resetAt: null);
+        async.elapse(const Duration(seconds: 5));
+        bridge
+          ..stop()
+          ..idle()
+          ..stop();
+        async.elapse(const Duration(hours: 1));
+        expect(
+          told(),
+          isGood ? ["SEO is out of usage, reset time unknown", "SEO works again"] : ["SEO's last turn failed"],
+        );
+        unawaited(bridge.listener.dispose());
+        expect(
+          resultOf(
+            async: async,
+            future: startBridge().service.statusOf(agent: seo),
+          ).outage,
+          isGood ? null : "last turn failed",
+        );
+      });
+    });
+  }
+
+  test("a minute that ends behind a slow phone push does not judge a newer turn", () {
     run((async, bridge) {
-      bridge.turn(usedUpUntil: () => null);
+      bridge.turn(fails: true);
+      async.elapse(AgentOutageService.settleAfter);
+
+      final sent = push.heldUntil = Completer<void>();
+      bridge
+        ..turn(sessionId: "Sesori", usedUpUntil: () => null)
+        ..turn(fails: true);
       async.elapse(AgentOutageService.settleAfter);
       bridge.turn();
-      async.elapse(const Duration(seconds: 15));
-      bridge
-        ..busy()
-        ..stop()
-        ..idle();
+      sent.complete();
+      async.flushMicrotasks();
+      expect(told(), ["SEO's last turn failed"], reason: "the good turn's own minute is still to come");
+      // The harness reports the failure only after the turn's end.
+      bridge.fail();
       async.elapse(const Duration(hours: 1));
-      expect(told(), ["SEO is out of usage, reset time unknown", "SEO works again"]);
-      expect(
-        resultOf(
-          async: async,
-          future: bridge.service.statusOf(agent: seo),
-        ).outage,
-        null,
-      );
+      expect(told(), ["SEO's last turn failed"]);
     });
   });
 
@@ -748,6 +781,9 @@ final class _Push() implements PushDispatcher {
   final List<(String, String)> sent = [];
   PushSendOutcome outcome = const PushSent(devices: 1);
 
+  /// Holds every send until it completes.
+  Completer<void>? heldUntil;
+
   @override
   Future<PushSendOutcome> sendAgentNotification({
     required String todoId,
@@ -757,6 +793,7 @@ final class _Push() implements PushDispatcher {
     required String title,
     required String body,
   }) async {
+    await heldUntil?.future;
     sent.add((title, body));
     return outcome;
   }

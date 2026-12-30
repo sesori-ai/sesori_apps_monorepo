@@ -66,15 +66,22 @@ class AgentOutageService({
   /// Notes a reply of [sessionId]'s own agent.
   void noteReply({required String sessionId}) => _watchOf(sessionId: sessionId)?.replied = true;
 
-  /// Notes that the turn of [sessionId] was stopped and is not to be judged.
-  void noteStop({required String sessionId}) => _watchOf(sessionId: sessionId)
-    ?..isIgnored = true
-    ..failure = null;
+  /// Notes that the turn of [sessionId] was stopped and is not to be judged:
+  /// the running one, or a failed one that just ended. An earlier turn's
+  /// result stays.
+  void noteStop({required String sessionId}) {
+    final watch = _watchOf(sessionId: sessionId);
+    if (watch == null) return;
+    if (!watch.runs && !watch.isIgnored && watch.finished?.failure != null) watch.finished = null;
+    watch
+      ..isIgnored = true
+      ..failure = null;
+  }
 
   /// Notes that the turn of [sessionId] failed for a missing sign-in.
   void noteSignInFailure({required String sessionId}) {
     noteStop(sessionId: sessionId);
-    _watchOf(sessionId: sessionId)?.recovered = false;
+    _watchOf(sessionId: sessionId)?.finished = null;
   }
 
   /// Notes that the turn of [sessionId] ended. A harness may report one end
@@ -83,43 +90,50 @@ class AgentOutageService({
     final watch = _watchOf(sessionId: sessionId);
     if (watch == null) return false;
     watch.runs = false;
-    if (watch.isIgnored) return false;
-    if (!watch.replied) return watch.failure != null;
-    watch
-      ..replied = false
-      ..failure = null;
-    // The [settle] of an earlier good turn is still to come.
-    if (watch.recovered) return false;
-    watch.recovered = true;
-    return true;
+    if (!watch.isIgnored && watch.replied) {
+      // Otherwise the [settle] of an earlier good turn is still to come.
+      final isFirst = watch.finished == null || watch.finished?.failure != null;
+      watch
+        ..replied = false
+        ..failure = null
+        ..finished = (failure: null);
+      return isFirst;
+    }
+    if (watch.failure case final failure?) watch.finished = (failure: failure);
+    return watch.finished?.failure != null;
   }
 
   /// Notes that the turn of [sessionId] reported [failure], which a harness
-  /// may still retry. True when [settle] is due.
+  /// may still retry while the turn runs. True when [settle] is due.
   bool noteFailure({required String sessionId, required AgentOutage failure}) {
     final watch = _watchOf(sessionId: sessionId);
     if (watch == null || watch.isIgnored) return false;
+    // The used-up allowance says more than the plain error beside it.
+    final known = watch.failure is AgentOutageUsedUp ? watch.failure : failure;
     watch
-      // The used-up allowance says more than the plain error beside it.
-      ..failure = watch.failure is AgentOutageUsedUp ? watch.failure : failure
-      ..replied = false
-      ..recovered = false;
+      ..failure = known
+      ..replied = false;
+    if (watch.runs) return false;
+    watch.finished = (failure: known);
     return true;
   }
 
-  /// Judges what [sessionId] showed last and tells what changed. While a turn
-  /// that failed so far still runs, its end decides instead. Never throws.
-  Future<void> settle({required String sessionId}) => _write(
+  /// Judges how the last finished turn of [sessionId] went and tells what
+  /// changed. After a failed one, a turn that runs decides at its end instead.
+  /// [isCurrent] is asked once the writes before this one are done: false when
+  /// a later [settle] is due by then. Never throws.
+  Future<void> settle({required String sessionId, required bool Function() isCurrent}) => _write(
     sessionId: sessionId,
     body: () async {
       final watch = _watches[sessionId];
-      if (watch == null) return;
-      final _Watch(:recovered, :failure, :runs) = watch;
-      watch.recovered = false;
+      final finished = watch?.finished;
+      if (watch == null || finished == null || !isCurrent()) return;
+      final failure = finished.failure;
+      if (failure != null && watch.runs) return;
+      watch.finished = null;
       final agent = await _agents.agentForSession(sessionId: sessionId);
       if (agent == null || agent.pause != null) return;
-      if (recovered) return await _endOutage(agent: agent);
-      if (failure != null && !runs) await _startOutage(agent: agent, outage: failure);
+      await (failure == null ? _endOutage(agent: agent) : _startOutage(agent: agent, outage: failure));
     },
   );
 
@@ -282,10 +296,10 @@ final class _Watch() {
   /// Whether the agent replied since the last turn's last error.
   bool replied = false;
 
-  /// How the last turn failed.
+  /// How the last turn failed so far.
   AgentOutage? failure;
 
-  /// Whether a turn ended well with no failure since. A later turn that is
-  /// stopped leaves it.
-  bool recovered = false;
+  /// How the last turn that was not stopped ended, well without a failure,
+  /// until [AgentOutageService.settle] judges it.
+  ({AgentOutage? failure})? finished;
 }

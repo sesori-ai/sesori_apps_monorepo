@@ -520,7 +520,7 @@ own, because there a session given one breaks the profile's own servers
   - A failure is judged one minute after its last error or the turn's end: an agent that works again by then, or whose
     harness still retries, is not told about. Neither is a turn the user stopped, a missing sign-in (above), a paused or
     retired agent, or an allowance whose reset has passed by then. A good turn is judged the same way; only a failure
-    after it takes the "works again" back, a stopped turn does not.
+    after it takes the "works again" back. A stopped turn leaves what the turn before it is still to be told.
   - Each agent is judged and told by itself, so five agents on one used-up account give five notices.
   - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
     no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
