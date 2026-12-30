@@ -64,9 +64,9 @@ defaults and queued client sends coherent.
   Its row goes once the bridge lists that prompt id or the transcript shows its
   words, or its picture when it has none: a bridge of v2.0.0 or later lists it as
   not sent, whichever of the block and that listing comes first, and an older one
-  lists nothing. While the block lasts the
-  row offers no action. The first load after it that can tell (see below) shows a
-  message neither has with "Couldn’t send", Retry and Remove. It is never resent
+  lists nothing. While the block lasts the row offers no action. The first load
+  after it that can tell (see below) shows a message neither has with "May not
+  have been sent", Retry and Remove. It is never resent
   by itself and holds back later ones. Its Retry sends under a new prompt id, as
   the bridge answers the first without running it again; two devices that retry the
   same message use the same new id, so it still runs once, and the row on the
@@ -275,7 +275,8 @@ defaults and queued client sends coherent.
   by itself once the chat loaded. Any other (failed, on its way when the app
   closed, or older) shows as waiting and holds back later ones until a loaded
   snapshot could tell: found by prompt id in the transcript or the bridge's
-  queue it is dropped, otherwise it shows "Couldn’t send" with Retry and Remove
+  queue it is dropped, otherwise it shows "Couldn’t send", or "May not have been
+  sent" once the bridge had accepted it, with Retry and Remove
   and is never resent by itself. A snapshot whose queue read failed, or whose
   store is behind its harness, can't tell. When the newest page does not reach
   back to when the message was sent, older pages are searched too; while one
@@ -284,20 +285,29 @@ defaults and queued client sends coherent.
   the composer. Thirty days after its first send
   Retry is gone, as the bridge then forgets the prompt id. Attachments are not
   stored: a message that had some says how many couldn't be brought back, while
-  it waits and under "Couldn’t send", and offers only Remove. A chat left
+  it waits and once it is held for the user, and offers only Remove. A chat left
   mid-send and reopened in the same run shows its messages as waiting and sends
   nothing until the earlier send ended; then they are all looked up. A Stop while
   a message is still being recorded as sent keeps it from leaving and returns it
   to the composer.
   An accepted message follows the same rule: a load that can tell and has it
-  nowhere shows "Couldn’t send" instead of dropping it. A chat that has its id
+  nowhere shows "May not have been sent" instead of dropping it. When it turns up
+  later, live, in a load or on an older page, its row goes by itself; each load
+  searches back to when it was sent. The wording is the same for this app's rows
+  and the bridge's: known not handed to the harness is "Couldn’t send" (refused,
+  never accepted, or listed by the bridge as not sent), handed over or unknown is
+  "May not have been sent" (accepted and found nowhere, or listed by the bridge as
+  maybe sent). A chat that has its id
   but not its words yet does not count, even when its picture is there: the
   message stays stored, without Retry and holding back nothing, until they
-  arrive. A picture-only message goes once its picture shows. When the app no
+  arrive. That holds from the moment its empty message arrives, live or in a load.
+  A later message that had failed goes back behind an accepted one found nowhere,
+  and shows its failure again once it is first in line. A picture-only message goes once its picture shows. When the app no
   longer has that picture nothing is left to keep, so any sign of its id is
   enough.
   Known limit: a command that finished without a message in the chat, whose
-  listing and settlement both missed this device, also shows "Couldn’t send".
+  listing and settlement both missed this device, also shows "May not have been
+  sent", as nothing in a load says that it finished.
 - A client send that fails on the connection it started on (a non-stale error
   response or a thrown failure) is held under its message with "Couldn’t send",
   Retry and Remove; later local sends wait behind it. When the harness refused

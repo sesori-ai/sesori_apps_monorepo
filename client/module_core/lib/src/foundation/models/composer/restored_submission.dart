@@ -11,11 +11,7 @@ class const RestoredSubmission({
   required final QueuedSessionSubmission submission,
   required final DateTime queuedAt,
 
-  /// When it first left the app; null while it never did.
-  required final DateTime? firstSentAt,
-
-  /// Whether the bridge had accepted it.
-  required final bool accepted,
+  required final SubmissionDelivery delivery,
 }) {
   /// A message waiting longer than this asks the user before it goes out.
   static const _sendsByItselfFor = Duration(days: 1);
@@ -27,18 +23,38 @@ class const RestoredSubmission({
   /// Whether it can still go out without asking: nothing of it was ever sent,
   /// it is recent, and it is complete.
   bool sendsByItself({required DateTime now}) =>
-      firstSentAt == null && submission.missingAttachmentCount == 0 && now.difference(queuedAt) <= _sendsByItselfFor;
+      delivery is NeverSentDelivery &&
+      submission.missingAttachmentCount == 0 &&
+      now.difference(queuedAt) <= _sendsByItselfFor;
 
   /// What to hold it with once neither the chat nor the bridge has it. An
   /// accepted one goes out under another id, so the bridge need not remember
   /// this one.
-  PromptSendFailure notFound({required DateTime now}) {
-    final firstSentAt = this.firstSentAt;
-    return PromptSendFailure.notFound(
-      canRetry:
-          submission.missingAttachmentCount == 0 &&
-          (accepted || firstSentAt == null || now.difference(firstSentAt) < _retryIsSafeFor),
-      accepted: accepted,
-    );
-  }
+  PromptSendFailure notFound({required DateTime now}) => PromptSendFailure.notFound(
+    canRetry:
+        submission.missingAttachmentCount == 0 &&
+        switch (delivery) {
+          NeverSentDelivery() || AcceptedDelivery() => true,
+          UnconfirmedDelivery(:final sentAt) => now.difference(sentAt) < _retryIsSafeFor,
+        },
+    accepted: delivery is AcceptedDelivery,
+  );
+
+  /// When it first left the app; null while it never did.
+  DateTime? get firstSentAt => switch (delivery) {
+    NeverSentDelivery() => null,
+    UnconfirmedDelivery(:final sentAt) || AcceptedDelivery(:final sentAt) => sentAt,
+  };
 }
+
+/// How far a message got, as this app knows it.
+@immutable
+sealed class const SubmissionDelivery();
+
+final class const NeverSentDelivery() extends SubmissionDelivery;
+
+/// It first left the app at [sentAt], and the bridge has not accepted it.
+final class const UnconfirmedDelivery({required final DateTime sentAt}) extends SubmissionDelivery;
+
+/// It first left the app at [sentAt], and the bridge accepted it.
+final class const AcceptedDelivery({required final DateTime sentAt}) extends SubmissionDelivery;

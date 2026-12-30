@@ -970,6 +970,103 @@ void main() {
       });
     });
 
+    for (final place in ["a live event", "the newest page", "an older page"]) {
+      test("held for the user, goes by itself once it turns up in $place", () async {
+        final app = await open(online: true);
+        final promptId = await accept(app);
+        await app.cubit.reload();
+        await pumpEventQueue();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+
+        switch (place) {
+          case "a live event":
+            await app.showSent();
+          case "the newest page":
+            app.messages = [_delivered(promptId: promptId)];
+            await app.cubit.reload();
+          case "an older page":
+            app
+              ..messages = [_reply(at: clock.now.add(const Duration(hours: 1)))]
+              ..olderCursor = 90
+              ..olderPages = {
+                90: (messages: [_delivered(promptId: promptId)], olderMessagesCursor: null, userMessagesBefore: null),
+              };
+            await app.cubit.reload();
+        }
+        await pumpEventQueue();
+        expect(app.failure, isNull);
+        expect(app.unsentPromptIds, isEmpty);
+        expect(persister.strings, isEmpty);
+        expect(app.sent, hasLength(1));
+        expectOnePlace(app);
+      });
+    }
+
+    test("held for the user, stops offering Retry once its empty message arrives live", () async {
+      final app = await open(online: true);
+      final promptId = await accept(app);
+      await app.cubit.reload();
+      await pumpEventQueue();
+      expect(app.failure, isA<NotFoundPromptSend>());
+      await app.send(text: "next");
+      await pumpEventQueue();
+      expect(app.sent, hasLength(1));
+
+      final whole = _delivered(promptId: promptId);
+      app.events.add(SesoriMessageUpdated(info: whole.info));
+      await pumpEventQueue();
+      expect(app.failure, isNull);
+      app.cubit.retryFailedSend();
+      await pumpEventQueue();
+      expect([for (final sent in app.sent) sent.text], ["hello", "next"], reason: "the next one goes, once");
+      expect(app.unsentTexts, contains("hello"));
+      expect(persister.strings.toString(), contains("hello"));
+
+      app.events.add(SesoriMessagePartUpdated(part: whole.parts.single));
+      await pumpEventQueue();
+      expect(app.unsentTexts, ["next"]);
+      await app.showSent();
+      expect(persister.strings, isEmpty);
+      expectOnePlace(app);
+    });
+
+    for (final (name, lose) in <(String, Future<void> Function(_App))>[
+      (
+        "a block",
+        (app) async {
+          await app.blockHarness();
+          await app.unblockHarness();
+        },
+      ),
+      ("a load", (app) => app.cubit.reload()),
+    ]) {
+      test("found lost after $name, goes ahead of a later one that was refused", () async {
+        final app = await open(online: true);
+        await accept(app, text: "one");
+        const refused = PromptSendFailure.rejected(reason: null);
+        app.answer = () async => ApiResponse.error(ApiError.notAuthenticated());
+        await app.send(text: "two");
+        await pumpEventQueue();
+        expect(app.failure, refused);
+
+        await lose(app);
+        await pumpEventQueue();
+        expect(app.failure, const PromptSendFailure.notFound(canRetry: true, accepted: true));
+        expect(app.waitingTexts, ["two"]);
+
+        app.answer = () async => ApiResponse.success(null);
+        app.cubit.retryFailedSend();
+        await pumpEventQueue();
+        expect([for (final sent in app.sent) sent.text], ["one", "two", "one"]);
+        expect(app.failure, refused, reason: "at the head again");
+
+        app.cubit.retryFailedSend();
+        await pumpEventQueue();
+        expect([for (final sent in app.sent) sent.text], ["one", "two", "one", "two"]);
+        expectOnePlace(app);
+      });
+    }
+
     group("goes when another device sent it again,", () {
       /// Holds the lost message, with one waiting behind it.
       Future<(_App, String)> lost() async {

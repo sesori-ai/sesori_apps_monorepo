@@ -692,7 +692,13 @@ class SessionDetailCubit(
     unawaited(
       _composerDraftRepository.keepOwed(
         sessionId: _sessionId,
-        messages: [RestoredSubmission(submission: submission, queuedAt: sentAt, firstSentAt: sentAt, accepted: true)],
+        messages: [
+          RestoredSubmission(
+            submission: submission,
+            queuedAt: sentAt,
+            delivery: AcceptedDelivery(sentAt: sentAt),
+          ),
+        ],
       ),
     );
   }
@@ -918,13 +924,18 @@ class SessionDetailCubit(
     final taken = [
       for (final MapEntry(key: promptId, value: (:submission, :sentAt)) in accepted.entries)
         if (!delivered.contains(promptId) && !_returnedPromptIds.contains(promptId))
-          RestoredSubmission(submission: submission, queuedAt: sentAt, firstSentAt: sentAt, accepted: true),
+          RestoredSubmission(
+            submission: submission,
+            queuedAt: sentAt,
+            delivery: AcceptedDelivery(sentAt: sentAt),
+          ),
       for (final submission in withdrawn)
         RestoredSubmission(
           submission: submission,
           queuedAt: now,
-          firstSentAt: failures.containsKey(submission.promptId) ? now : null,
-          accepted: false,
+          delivery: failures.containsKey(submission.promptId)
+              ? UnconfirmedDelivery(sentAt: now)
+              : const NeverSentDelivery(),
         ),
     ];
     final takenIds = {for (final message in taken) message.submission.promptId};
@@ -947,7 +958,10 @@ class SessionDetailCubit(
         for (final message in taken)
           (
             submission: message.submission,
-            failure: message.accepted ? message.notFound(now: now) : failures[message.submission.promptId],
+            failure: switch (message.delivery) {
+              AcceptedDelivery() => message.notFound(now: now),
+              UnconfirmedDelivery() || NeverSentDelivery() => failures[message.submission.promptId],
+            },
           ),
       ]);
       _storedPromptIds.addAll(takenIds);
@@ -2608,17 +2622,20 @@ class SessionDetailCubit(
     final current = state;
     if (current is! SessionDetailLoaded) return;
     final message = current.messages.where((item) => item.info.id == messageId).firstOrNull;
-    if (message == null || !message.hasRenderableUserContent) return;
+    if (message == null) return;
     final info = message.info;
     if (info is! MessageUser) return;
     final promptId = info.promptId;
-    // Its picture can arrive before its words, which are kept until then.
-    if (promptId != null &&
-        !_promptQueue
-            .sentAs(promptId: promptId)
-            .every((submission) => _showsContentOf(message: message, submission: submission))) {
-      return;
+    // The harness has it, so its sends offer no Retry any more, but their
+    // words are kept until it shows them. Its picture can arrive before those.
+    if (promptId != null && _promptQueue.sentAs(promptId: promptId).isNotEmpty) {
+      final standIns = _settleArrived(message: message, promptId: promptId);
+      if (standIns.isNotEmpty || !message.hasRenderableUserContent) {
+        _emitQueueUpdate();
+        return _tryDrainQueue();
+      }
     }
+    if (!message.hasRenderableUserContent) return;
     // Keyed by association, not just id: an upsert that later attaches a
     // prompt id must still reconcile, while repeated part updates of one
     // association stay idempotent.
@@ -3384,12 +3401,26 @@ class SessionDetailCubit(
     if (_canConfirmRestored) _promptQueue.holdUnconfirmedHead();
   }
 
-  /// Whether [messages] reach back to when the first restored message still
-  /// unaccounted for was sent, so one they lack never arrived.
+  /// Whether [messages] reach back to when the first message still unaccounted
+  /// for was sent, also one already held for the user, so one they lack never
+  /// arrived.
   // ponytail: compares this device's clock with the computer's, so clocks more
   // than the margin apart can miss a message; a bridge lookup by prompt id would not.
   bool _showsAllSinceRestoredSend(List<MessageWithParts> messages) {
-    final sentAt = _unconfirmedSent.firstOrNull?.firstSentAt;
+    final heldPromptId = switch (_promptQueue.failed) {
+      LocalSendFailed(:final submission, failure: NotFoundPromptSend()) => submission.promptId,
+      LocalSendFailed() || null => null,
+    };
+    final sentAt = _composerDraftRepository
+        .readQueued(sessionId: _sessionId)
+        .where(
+          (message) =>
+              message.submission.promptId == heldPromptId ||
+              _promptQueue.isUnconfirmed(promptId: message.submission.promptId),
+        )
+        .map((message) => message.firstSentAt)
+        .nonNulls
+        .firstOrNull;
     if (sentAt == null) return true;
     final reachesBackTo = sentAt.subtract(const Duration(minutes: 10)).millisecondsSinceEpoch;
     return messages.any(

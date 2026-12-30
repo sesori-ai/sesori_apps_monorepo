@@ -82,11 +82,17 @@ class ComposerDraftRepository({
       RestoredSubmission(
         submission: _submission(message: message),
         queuedAt: DateTime.fromMillisecondsSinceEpoch(message.queuedAt),
-        firstSentAt: switch (message.firstSentAt) {
-          null => null,
-          final sentAt => DateTime.fromMillisecondsSinceEpoch(sentAt),
+        delivery: switch (message) {
+          // An accepted one was sent; should its time be missing, it was not
+          // before it was queued.
+          StoredQueuedMessage(accepted: true, :final firstSentAt, :final queuedAt) => AcceptedDelivery(
+            sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt ?? queuedAt),
+          ),
+          StoredQueuedMessage(:final firstSentAt?) => UnconfirmedDelivery(
+            sentAt: DateTime.fromMillisecondsSinceEpoch(firstSentAt),
+          ),
+          StoredQueuedMessage(firstSentAt: null) => const NeverSentDelivery(),
         },
-        accepted: message.accepted,
       ),
   ];
 
@@ -159,12 +165,12 @@ class ComposerDraftRepository({
       sessionId: sessionId,
       messages: [
         ...others.where((message) => message.accepted),
-        for (final RestoredSubmission(:submission, :queuedAt, :firstSentAt, :accepted) in messages)
+        for (final RestoredSubmission(:submission, :queuedAt, :firstSentAt, :delivery) in messages)
           _stored(
             submission: submission,
             queuedAt: queuedAt.millisecondsSinceEpoch,
             firstSentAt: storedSentAt[submission.promptId] ?? firstSentAt?.millisecondsSinceEpoch,
-            accepted: accepted,
+            accepted: delivery is AcceptedDelivery,
           ),
         ...others.whereNot((message) => message.accepted),
       ],

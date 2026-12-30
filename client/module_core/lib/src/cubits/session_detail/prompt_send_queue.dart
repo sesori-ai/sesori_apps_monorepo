@@ -96,9 +96,21 @@ class PromptSendQueue() {
 
   /// Takes back submissions the bridge accepted and may have lost, ahead of the
   /// ones queued after them and behind those it dropped before. One with a failure must not
-  /// send by itself; see [holdUnconfirmedHead].
+  /// send by itself; see [holdUnconfirmedHead]. So does a failed one that was
+  /// not accepted: it was sent after them, and keeps its failure until it is at
+  /// the head again.
   void takeBack(List<({QueuedSessionSubmission submission, PromptSendFailure? failure})> taken) {
-    final later = _items.skipWhile((item) => isUnconfirmed(promptId: item.promptId)).toList();
+    if (taken.isEmpty) return;
+    final droppedBefore = takenBackPromptIds;
+    switch (_failed) {
+      case null || LocalSendFailed(failure: NotFoundPromptSend(accepted: true)):
+        break;
+      case LocalSendFailed(:final submission, :final failure):
+        _failed = null;
+        _unconfirmed[submission.promptId] = failure;
+        _items.addFirst(submission);
+    }
+    final later = _items.skipWhile((item) => droppedBefore.contains(item.promptId)).toList();
     _items.removeWhere(later.contains);
     for (final (:submission, :failure) in taken) {
       if (failure != null) _unconfirmed[submission.promptId] = failure;

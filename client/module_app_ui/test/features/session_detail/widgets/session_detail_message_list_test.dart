@@ -3383,6 +3383,70 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets("only a message that may have reached the harness says it may not have been sent", (tester) async {
+    for (final (:accepted, :canRetry) in [
+      (accepted: true, canRetry: true),
+      (accepted: true, canRetry: false),
+      (accepted: false, canRetry: true),
+      (accepted: false, canRetry: false),
+    ]) {
+      final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          key: harnessKey,
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: [_textSubmission(promptId: "prm_lost", text: "first")],
+        ),
+      );
+      await tester.pumpAndSettle();
+      harnessKey.harness.beginSending();
+      await tester.pump();
+      harnessKey.harness.failSendingWith(
+        failure: PromptSendFailure.notFound(canRetry: canRetry, accepted: accepted),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("May not have been sent"), accepted ? findsOneWidget : findsNothing);
+      expect(find.text("Couldn’t send"), accepted ? findsNothing : findsOneWidget);
+      expect(find.widgetWithText(TextButton, "Retry"), canRetry ? findsOneWidget : findsNothing);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // The bridge's own rows say what it knows, whatever this app's rows say.
+    for (final (state, label, other) in [
+      (QueuedPromptDispatchState.notSent, "Couldn’t send", "May not have been sent"),
+      (QueuedPromptDispatchState.maybeSent, "May not have been sent", "Couldn’t send"),
+    ]) {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: const [],
+          initialStreamingText: const {},
+          initialQueuedMessages: const [],
+          initialBridgeQueuedPrompts: [
+            QueuedSessionPrompt(
+              id: "prm_lost",
+              text: "first",
+              command: null,
+              commandSource: null,
+              attachmentCount: 0,
+              createdAt: 100,
+              dispatchState: state,
+              handoff: null,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(other), findsNothing);
+      expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
+      expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
     tester,
   ) async {

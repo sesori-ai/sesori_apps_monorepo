@@ -75,13 +75,41 @@ void main() {
           RestoredSubmission(
             submission: _spoken,
             queuedAt: at,
-            firstSentAt: at,
-            accepted: true,
+            delivery: AcceptedDelivery(sentAt: at),
           ),
         ],
       );
     }
     expect(repository.readQueued(sessionId: "session").single.firstSentAt, DateTime(2026, 1, 1, 0, 1));
+  });
+
+  test("a stored accepted message without a send time never sends by itself", () async {
+    final writer = QueuedMessageStorage(persister: persister);
+    await writer.load();
+    await writer.write(
+      sessionId: "session",
+      messages: [
+        const StoredQueuedMessage(
+          promptId: "prm_1",
+          text: "hello",
+          dictated: false,
+          command: null,
+          commandSource: null,
+          agent: null,
+          agentModel: null,
+          fastMode: false,
+          attachmentCount: 0,
+          queuedAt: 1000,
+          firstSentAt: null,
+          accepted: true,
+        ),
+      ],
+    );
+
+    final repository = await launch(persister: persister);
+    final restored = repository.readQueued(sessionId: "session").single;
+    expect(restored.firstSentAt, DateTime.fromMillisecondsSinceEpoch(1000));
+    expect(restored.sendsByItself(now: DateTime.fromMillisecondsSinceEpoch(2000)), isFalse);
   });
 
   test("a relaunch restores each session's own words with their mixed attribution", () async {
