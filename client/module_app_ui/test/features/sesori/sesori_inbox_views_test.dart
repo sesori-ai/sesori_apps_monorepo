@@ -6,9 +6,11 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -16,7 +18,72 @@ import "package:theme_prego/module_prego.dart";
 import "../../support/image_actions_fixture.dart";
 import "../../support/voice_input_fixture.dart";
 
-class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit {
+  @override
+  VoiceSurface todoVoiceSurface({required String todoId}) =>
+      VoiceSurface(item: todoId, take: ({required field, required words}) => false);
+}
+
+class _MockProfileService() extends Mock implements SesoriProfileService;
+
+class _MockInboxRepository() extends Mock implements InboxRepository;
+
+class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
+
+class _MockSectionsStore() extends Mock implements InboxSectionsStore;
+
+class _MockNoteDrafts() extends Mock implements TodoNoteDraftRepository;
+
+/// The real Inbox, which shows what [spy] says, and keeps notes and sends there.
+class _InboxCubit({
+  required final InboxCubit spy,
+  required super.profileService,
+  required super.inboxRepository,
+  required super.connectionService,
+}) extends InboxCubit {
+  this
+    : super(
+        productAnalyticsService: _MockProductAnalyticsService(),
+        sectionsStore: _MockSectionsStore(),
+        noteDrafts: _MockNoteDrafts(),
+        fileReferenceOpener: MockFileReferenceOpenService(),
+        failureReporter: MockFailureReporter(),
+      ) {
+    emit(spy.state);
+    spy.stream.listen(emit);
+  }
+
+  static _InboxCubit of({required InboxCubit spy}) {
+    final profiles = _MockProfileService();
+    final repository = _MockInboxRepository();
+    final connection = MockConnectionService();
+    when(() => profiles.computer).thenAnswer((_) => BehaviorSubject());
+    when(() => repository.countChanges).thenAnswer((_) => const Stream.empty());
+    when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+    return _InboxCubit(
+      spy: spy,
+      profileService: profiles,
+      inboxRepository: repository,
+      connectionService: connection,
+    );
+  }
+
+  @override
+  String? todoNote({required String todoId}) => spy.todoNote(todoId: todoId);
+
+  @override
+  void setTodoNote({required String todoId, required String note}) => spy.setTodoNote(todoId: todoId, note: note);
+
+  @override
+  void dropClosedTodoNote({required String todoId}) => spy.dropClosedTodoNote(todoId: todoId);
+
+  @override
+  Future<void> markTodoRead({required String todoId}) => spy.markTodoRead(todoId: todoId);
+
+  @override
+  Future<TodoOutcomeResult> markDone({required String todoId, required String note}) =>
+      spy.markDone(todoId: todoId, note: note);
+}
 
 class _MockMcpSignInCubit() extends MockCubit<McpSignInState> implements McpSignInCubit;
 
@@ -204,6 +271,7 @@ void main() {
     String? spoken,
     Future<String>? transcript,
   }) async {
+    final inbox = spoken == null ? cubit : _InboxCubit.of(spy: cubit);
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -214,7 +282,7 @@ void main() {
         builder: (_, child) => imageActionsScope(
           saver: imageSaver ?? RecordingImageSaver(),
           child: BlocProvider<InboxCubit>.value(
-            value: cubit,
+            value: inbox,
             child: spoken == null
                 ? child ?? const SizedBox()
                 : voiceFieldsFixture(spoken: spoken, transcript: transcript, child: child ?? const SizedBox()),
@@ -278,7 +346,6 @@ void main() {
   setUp(() {
     cubit = _MockInboxCubit();
     notes = {};
-    when(() => cubit.isClosed).thenReturn(false);
     when(() => cubit.todoNote(todoId: any(named: "todoId"))).thenAnswer(
       (invocation) => notes[invocation.namedArguments[#todoId]],
     );

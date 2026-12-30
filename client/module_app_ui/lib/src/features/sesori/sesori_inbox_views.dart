@@ -1074,10 +1074,6 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 
   late final InboxCubit _inbox = context.read<InboxCubit>();
   late final VoiceFields? _voiceFields;
-  late final StreamSubscription<InboxState> _voiceRounds;
-
-  /// Takes the words spoken here, until the To-do closes.
-  late VoiceSurface _voiceSurface = _newVoiceSurface();
 
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
@@ -1088,8 +1084,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     super.initState();
     _inbox.dropClosedTodoNote(todoId: widget.todo.id);
     _note = TextEditingController(text: _inbox.todoNote(todoId: widget.todo.id));
+    _inbox.attachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
     _voiceFields = VoiceFieldsScope.maybeRead(context)?..open(surface: _voiceSurface);
-    _voiceRounds = _inbox.stream.listen((state) => _endVoiceRound(state: state));
     _lifecycle = AppLifecycleListener(onResume: _markRead);
   }
 
@@ -1119,9 +1115,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 
   @override
   void dispose() {
-    // Follows the To-do also after its detail closed, until its words are in.
-    final wordsIn = _voiceFields?.wordsIn(surface: _voiceSurface) ?? Future<void>.value();
-    unawaited(wordsIn.then((_) => _voiceRounds.cancel()));
+    _inbox.detachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
     _lifecycle.dispose();
     _note.dispose();
     super.dispose();
@@ -1135,30 +1129,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (_note.text != unsent) _note.text = unsent;
   }
 
-  /// A To-do that closed can come back under its id, as a new one to the user.
-  void _endVoiceRound({required InboxState state}) {
-    if (state case final InboxLoaded loaded when loaded.todoById(id: widget.todo.id)?.state is! SesoriInboxTodoOpen) {
-      _voiceSurface.close();
-      _voiceSurface = _newVoiceSurface();
-    }
-  }
+  VoiceSurface get _voiceSurface => _inbox.todoVoiceSurface(todoId: widget.todo.id);
 
-  VoiceSurface _newVoiceSurface() => VoiceSurface(item: widget.todo.id, take: _addWords);
-
-  /// Puts [words] spoken for the note in at its cursor, or at the end of the
-  /// unsent note after the detail closed.
-  bool _addWords({required VoiceFieldId field, required String words}) {
-    // Nothing tells any more whether the To-do still waits.
-    if (_inbox.isClosed) return false;
-    final value = insertSpokenWords(
-      value: mounted ? _note.value : TextEditingValue(text: _inbox.todoNote(todoId: widget.todo.id) ?? ""),
-      words: words,
-      maxLength: null,
-    );
-    if (mounted) _note.value = value;
-    // Text set from here never reaches the field's own onChanged.
-    _inbox.setTodoNote(todoId: widget.todo.id, note: value.text);
-    return true;
+  String _insertAtCursor({required VoiceFieldKind kind, required String id, required String words}) {
+    _note.value = insertSpokenWords(value: _note.value, words: words, maxLength: null);
+    return _note.text;
   }
 
   @override

@@ -19,6 +19,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
+import "../voice_fields/voice_field_id.dart";
 import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
 import "sesori_opening_card.dart";
@@ -61,6 +62,12 @@ class InboxCubit({
 
   /// Pages marked for the chat's opening that can't show there, reported once each.
   final Set<String> _reportedOpeningPages = {};
+
+  /// Take the words spoken for a To-do's note, by its id, until it closes.
+  final Map<String, VoiceSurface> _noteSurfaces = {};
+
+  /// The boxes on screen that show a To-do's note, by its id.
+  final Map<String, SpokenWordsInserter> _noteBoxes = {};
 
   this : super(const InboxState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -159,6 +166,53 @@ class InboxCubit({
   String? todoNote({required String todoId}) => _noteDrafts.get(todoId: todoId);
 
   void setTodoNote({required String todoId, required String note}) => _noteDrafts.save(todoId: todoId, note: note);
+
+  /// The detail of To-do [todoId] opened, with its note in a box. Words spoken
+  /// in an earlier opening don't go into this one.
+  void attachTodoNote({required String todoId, required SpokenWordsInserter insertAtCursor}) {
+    _noteSurfaces.remove(todoId)?.close();
+    _noteBoxes[todoId] = insertAtCursor;
+  }
+
+  void detachTodoNote({required String todoId, required SpokenWordsInserter insertAtCursor}) {
+    if (_noteBoxes[todoId] == insertAtCursor) _noteBoxes.remove(todoId);
+  }
+
+  VoiceSurface todoVoiceSurface({required String todoId}) =>
+      _noteSurfaces[todoId] ??= VoiceSurface(item: todoId, take: _takeNoteWords);
+
+  /// Puts [words] into the note of the To-do they were spoken for, or at the end
+  /// of the unsent one after its detail closed.
+  bool _takeNoteWords({required VoiceFieldId field, required String words}) {
+    // Nothing tells any more whether the To-do still waits.
+    if (isClosed) return false;
+    final todoId = field.id;
+    final inBox = _noteBoxes[todoId]?.call(kind: field.kind, id: todoId, words: words);
+    // Text set in a box from there never reaches its own onChanged.
+    setTodoNote(
+      todoId: todoId,
+      note:
+          inBox ??
+          appendSpokenWords(
+            text: todoNote(todoId: todoId),
+            words: words,
+          ),
+    );
+    return true;
+  }
+
+  /// A To-do that closed can come back under its id, as a new one to the user.
+  @override
+  void onChange(Change<InboxState> change) {
+    super.onChange(change);
+    if (change.nextState case final InboxLoaded loaded) {
+      _noteSurfaces.removeWhere((todoId, surface) {
+        if (loaded.todoById(id: todoId)?.state is SesoriInboxTodoOpen) return false;
+        surface.close();
+        return true;
+      });
+    }
+  }
 
   /// Drops the unsent note of To-do [todoId], which is open on screen, once the
   /// lists hold it as closed: it isn't there should the To-do come back.
