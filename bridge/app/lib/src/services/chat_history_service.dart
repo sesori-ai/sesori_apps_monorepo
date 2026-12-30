@@ -1490,10 +1490,11 @@ class ChatHistoryService({
   /// one under. A harness can take a prompt only after the bridge that sent it
   /// is gone, and its history doesn't name the prompt; without the id, the app
   /// shows the message beside its own unsent one.
-  Future<Map<String, String>> _promptIdsByMessageId({required String sessionId}) async => {
-    for (final promptId in await _acceptedPrompts.promptIds(sessionId: sessionId))
-      ?await _sessionRepository.historyMessageId(sessionId: sessionId, promptId: promptId): promptId,
-  };
+  Future<Map<String, String>> _promptIdsByMessageId({required String sessionId}) async {
+    final promptIds = await _acceptedPrompts.promptIds(sessionId: sessionId);
+    if (promptIds.isEmpty) return const {};
+    return await _sessionRepository.promptIdsByHistoryMessageId(sessionId: sessionId, promptIds: promptIds);
+  }
 
   /// Throws [PluginSessionHistoryBusyException], as a backend that cannot
   /// replay mid-turn does, when the session's plugin declares its history

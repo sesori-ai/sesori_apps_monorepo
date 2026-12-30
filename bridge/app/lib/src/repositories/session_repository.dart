@@ -1325,6 +1325,19 @@ class SessionRepository({
     return _runtime.historyMessageId(pluginId: binding.pluginId, promptId: promptId);
   }
 
+  /// Each of [promptIds] by the message id [historyMessageId] gives for it,
+  /// without those it gives none for.
+  Future<Map<String, String>> promptIdsByHistoryMessageId({
+    required String sessionId,
+    required List<String> promptIds,
+  }) async {
+    final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.getSessionMessages);
+    return {
+      for (final promptId in promptIds)
+        ?_runtime.historyMessageId(pluginId: binding.pluginId, promptId: promptId): promptId,
+    };
+  }
+
   /// Whether the plugin bound to [sessionId] takes image parts inline.
   Future<bool> inlineImagesSupportedForSession({required String sessionId}) async {
     final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.sendPrompt);
