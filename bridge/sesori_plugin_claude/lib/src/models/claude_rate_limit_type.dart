@@ -17,7 +17,7 @@ enum ClaudeRateLimitType() {
   unknown;
 
   /// Null when the frame names no limit.
-  static ClaudeRateLimitType? parse(Object? raw) => switch (raw) {
+  static ClaudeRateLimitType? parse({required Object? raw}) => switch (raw) {
     null => null,
     "five_hour" => fiveHour,
     "seven_day" => sevenDay,

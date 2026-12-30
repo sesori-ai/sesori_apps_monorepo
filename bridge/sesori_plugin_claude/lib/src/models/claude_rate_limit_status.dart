@@ -7,7 +7,7 @@ enum ClaudeRateLimitStatus() {
   rejected,
   unknown;
 
-  static ClaudeRateLimitStatus parse(Object? raw) {
+  static ClaudeRateLimitStatus parse({required Object? raw}) {
     switch (raw) {
       case "allowed":
         return allowed;

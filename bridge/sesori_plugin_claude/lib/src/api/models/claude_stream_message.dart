@@ -104,8 +104,8 @@ sealed class const ClaudeStreamMessage({
         final info = _mapOrEmpty(json["rate_limit_info"]);
         final resetsAt = _intOrNull(info["resetsAt"]);
         return ClaudeRateLimitEventMessage(
-          status: ClaudeRateLimitStatus.parse(info["status"]),
-          rateLimitType: ClaudeRateLimitType.parse(info["rateLimitType"]),
+          status: ClaudeRateLimitStatus.parse(raw: info["status"]),
+          rateLimitType: ClaudeRateLimitType.parse(raw: info["rateLimitType"]),
           rawRateLimitType: _stringOrNull(info["rateLimitType"]),
           utilization: _doubleOrNull(info["utilization"]),
           resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
