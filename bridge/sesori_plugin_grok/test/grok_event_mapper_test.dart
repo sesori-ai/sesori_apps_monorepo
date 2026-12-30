@@ -5,6 +5,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:grok_plugin/src/api/models/grok_session_notification_dto.dart";
 import "package:grok_plugin/src/grok_event_mapper.dart";
 import "package:grok_plugin/src/trackers/grok_compaction_tracker.dart";
+import "package:grok_plugin/src/trackers/grok_turn_usage_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
 import "package:test/test.dart";
@@ -43,6 +44,7 @@ void main() {
         configurationTracker: configuration,
         childSessions: tracker,
         compactionTracker: GrokCompactionTracker(clock: const ServerClock()),
+        turnUsageTracker: GrokTurnUsageTracker(),
       )..setSessionProject(sessionId: _root, directory: "/project");
       mapper.beginTurn(sessionId: _root, messageId: null);
     });
@@ -379,6 +381,7 @@ void main() {
         configurationTracker: AcpSessionConfigurationTracker(),
         childSessions: tracker,
         compactionTracker: GrokCompactionTracker(clock: clock),
+        turnUsageTracker: GrokTurnUsageTracker(),
       );
       mapper.beginTurn(sessionId: _root, messageId: null);
     });

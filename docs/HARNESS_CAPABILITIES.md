@@ -1107,11 +1107,15 @@ and its send rules are in [Analytics](regression/analytics.md).
 | Claude Code | ✅ | Growth of `modelUsage` in the turn's `result`, sub-agents included. Misses the sub-agents of a resumed session's first turn. |
 | Codex | ✅ | Growth of the thread's `total` in `thread/tokenUsage/updated`; each sub-agent thread counts on its own. Its input includes cached input, which the plugin takes out. Can miss the first turn of a resumed or forked thread, or of a sub-agent that inherited history. Misses a turn that exceeded the context length. |
 | OpenCode v2 | ✅ | Sum of the turn's `session.step.ended` and `session.step.failed` tokens, with reasoning added to output. Misses the calls that write a session title or compact it. |
+| Grok | ✅ | Growth of the session's total in `_x.ai/session/usage`, read after each `turn_completed` that carries usage. It holds foreground and background sub-agents (verified 2.0.25); a background one counts with the next turn that ends after it. Its input includes cached input, which the plugin takes out. Always too low, never too high: misses the calls that write a title or summary or compact the session, a call cut off mid-reply, a turn cut off by a restart, and background sub-agents with no counted turn after them. |
 | OpenCode v1 | ❌ | Reports usage, but v1 support is ending. |
-| Grok, Pi, OMP | ❌ | Usage is visible in their messages (inferred for OMP), but the bridge doesn't read it. |
-| Antigravity, Copilot, Cursor, DeepSeek, Hermes, Muse Code | ❌ | No usage seen in what they send. |
+| Pi, OMP | ❌ | Usage is visible in their messages, but the bridge doesn't read it. |
+| Antigravity, DeepSeek | ❌ | The prompt response carries one prompt's `usage`, but the bridge doesn't read it. DeepSeek's leaves out sub-agents. |
+| Copilot, Hermes | ❌ | The prompt response carries `usage` as a running session total, but the bridge doesn't read it. Hermes' leaves out sub-agents. |
+| Muse Code | ❌ | Documented in `session/tokenUsage`, per model call, but the bridge doesn't read it. |
+| Cursor | ❌ | Can't be counted: it reports no usage in the mode the bridge runs. |
 
-A call cut off mid-reply reports nothing on Codex and OpenCode, and only a partial output count on Claude Code.
+A call cut off mid-reply reports nothing on Codex, Grok and OpenCode, and only a partial output count on Claude Code.
 
 ## Interrupted turns
 

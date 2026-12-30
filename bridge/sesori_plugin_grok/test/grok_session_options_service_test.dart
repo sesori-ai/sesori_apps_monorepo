@@ -342,6 +342,9 @@ class _FakeGrokAcpApi() implements GrokAcpApi {
   Future<Never> cancelSubagent({required AcpStdioClient client, required String subagentId}) =>
       throw StateError("unused");
 
+  @override
+  Future<Never> sessionUsage({required AcpStdioClient client, required String sessionId}) => throw StateError("unused");
+
   final List<Future<AcpInitializeResult> Function()> probes = [];
   final List<({String sessionId, String modelId, String? reasoningEffort})> selections = [];
   int probeCount = 0;

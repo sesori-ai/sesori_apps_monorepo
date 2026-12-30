@@ -174,3 +174,33 @@ sealed class GrokModelStateEnvelopeDto with _$GrokModelStateEnvelopeDto {
 
   factory fromJson(Map<String, dynamic> json) => _$GrokModelStateEnvelopeDtoFromJson(json);
 }
+
+/// The answer to `_x.ai/session/usage`.
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokSessionUsageResponseDto with _$GrokSessionUsageResponseDto {
+  const factory({required GrokSessionUsageDto usage}) = _GrokSessionUsageResponseDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokSessionUsageResponseDtoFromJson(json);
+}
+
+/// What a session used since this Grok process opened it: every ended turn plus
+/// every ended sub-agent, foreground or background. It grows only when one of
+/// them ends, and starts at 0 again when the session is closed and loaded or
+/// the process is replaced (verified 1.0.5, 1.0.30 and 2.0.25).
+@Freezed(fromJson: true, toJson: false)
+sealed class GrokSessionUsageDto with _$GrokSessionUsageDto {
+  const factory({
+    /// Includes [cachedReadTokens] and [cacheCreationTokens].
+    required int inputTokens,
+
+    /// Includes reasoning.
+    required int outputTokens,
+    required int cachedReadTokens,
+
+    /// Only a model behind the Messages API reports this. Grok fills in 0 for
+    /// every other one.
+    required int cacheCreationTokens,
+  }) = _GrokSessionUsageDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GrokSessionUsageDtoFromJson(json);
+}

@@ -1574,4 +1574,311 @@ $GrokSessionModelStateDtoCopyWith<$Res>? get models {
 }
 }
 
+
+/// @nodoc
+mixin _$GrokSessionUsageResponseDto {
+
+ GrokSessionUsageDto get usage;
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GrokSessionUsageResponseDtoCopyWith<GrokSessionUsageResponseDto> get copyWith => _$GrokSessionUsageResponseDtoCopyWithImpl<GrokSessionUsageResponseDto>(this as GrokSessionUsageResponseDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GrokSessionUsageResponseDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokSessionUsageResponseDto&&(identical(other.usage, _this.usage) || other.usage == _this.usage));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GrokSessionUsageResponseDto;
+  return Object.hash(runtimeType,_this.usage);
+}
+
+@override
+String toString() {
+  final _this = this as GrokSessionUsageResponseDto;
+  return 'GrokSessionUsageResponseDto(usage: ${_this.usage})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GrokSessionUsageResponseDtoCopyWith<$Res>  {
+  factory $GrokSessionUsageResponseDtoCopyWith(GrokSessionUsageResponseDto value, $Res Function(GrokSessionUsageResponseDto) _then) = _$GrokSessionUsageResponseDtoCopyWithImpl;
+@useResult
+$Res call({
+ GrokSessionUsageDto usage
+});
+
+
+$GrokSessionUsageDtoCopyWith<$Res> get usage;
+
+}
+/// @nodoc
+class _$GrokSessionUsageResponseDtoCopyWithImpl<$Res>
+    implements $GrokSessionUsageResponseDtoCopyWith<$Res> {
+  _$GrokSessionUsageResponseDtoCopyWithImpl(this._self, this._then);
+
+  final GrokSessionUsageResponseDto _self;
+  final $Res Function(GrokSessionUsageResponseDto) _then;
+
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? usage = null,}) {
+  return _then(GrokSessionUsageResponseDto(
+usage: null == usage ? _self.usage : usage // ignore: cast_nullable_to_non_nullable
+as GrokSessionUsageDto,
+  ));
+}
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GrokSessionUsageDtoCopyWith<$Res> get usage {
+  
+  return $GrokSessionUsageDtoCopyWith<$Res>(_self.usage, (value) {
+    return _then(_self.copyWith(usage: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GrokSessionUsageResponseDto implements GrokSessionUsageResponseDto {
+  const _GrokSessionUsageResponseDto({required this.usage});
+  factory _GrokSessionUsageResponseDto.fromJson(Map<String, dynamic> json) => _$GrokSessionUsageResponseDtoFromJson(json);
+
+@override final  GrokSessionUsageDto usage;
+
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GrokSessionUsageResponseDtoCopyWith<_GrokSessionUsageResponseDto> get copyWith => __$GrokSessionUsageResponseDtoCopyWithImpl<_GrokSessionUsageResponseDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokSessionUsageResponseDto&&(identical(other.usage, usage) || other.usage == usage));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,usage);
+}
+
+@override
+String toString() {
+    return 'GrokSessionUsageResponseDto(usage: $usage)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GrokSessionUsageResponseDtoCopyWith<$Res> implements $GrokSessionUsageResponseDtoCopyWith<$Res> {
+  factory _$GrokSessionUsageResponseDtoCopyWith(_GrokSessionUsageResponseDto value, $Res Function(_GrokSessionUsageResponseDto) _then) = __$GrokSessionUsageResponseDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ GrokSessionUsageDto usage
+});
+
+
+@override $GrokSessionUsageDtoCopyWith<$Res> get usage;
+
+}
+/// @nodoc
+class __$GrokSessionUsageResponseDtoCopyWithImpl<$Res>
+    implements _$GrokSessionUsageResponseDtoCopyWith<$Res> {
+  __$GrokSessionUsageResponseDtoCopyWithImpl(this._self, this._then);
+
+  final _GrokSessionUsageResponseDto _self;
+  final $Res Function(_GrokSessionUsageResponseDto) _then;
+
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? usage = null,}) {
+  return _then(_GrokSessionUsageResponseDto(
+usage: null == usage ? _self.usage : usage // ignore: cast_nullable_to_non_nullable
+as GrokSessionUsageDto,
+  ));
+}
+
+/// Create a copy of GrokSessionUsageResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GrokSessionUsageDtoCopyWith<$Res> get usage {
+  
+  return $GrokSessionUsageDtoCopyWith<$Res>(_self.usage, (value) {
+    return _then(_self.copyWith(usage: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$GrokSessionUsageDto {
+
+/// Includes [cachedReadTokens] and [cacheCreationTokens].
+ int get inputTokens;/// Includes reasoning.
+ int get outputTokens; int get cachedReadTokens;/// Only a model behind the Messages API reports this. Grok fills in 0 for
+/// every other one.
+ int get cacheCreationTokens;
+/// Create a copy of GrokSessionUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GrokSessionUsageDtoCopyWith<GrokSessionUsageDto> get copyWith => _$GrokSessionUsageDtoCopyWithImpl<GrokSessionUsageDto>(this as GrokSessionUsageDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GrokSessionUsageDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokSessionUsageDto&&(identical(other.inputTokens, _this.inputTokens) || other.inputTokens == _this.inputTokens)&&(identical(other.outputTokens, _this.outputTokens) || other.outputTokens == _this.outputTokens)&&(identical(other.cachedReadTokens, _this.cachedReadTokens) || other.cachedReadTokens == _this.cachedReadTokens)&&(identical(other.cacheCreationTokens, _this.cacheCreationTokens) || other.cacheCreationTokens == _this.cacheCreationTokens));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GrokSessionUsageDto;
+  return Object.hash(runtimeType,_this.inputTokens,_this.outputTokens,_this.cachedReadTokens,_this.cacheCreationTokens);
+}
+
+@override
+String toString() {
+  final _this = this as GrokSessionUsageDto;
+  return 'GrokSessionUsageDto(inputTokens: ${_this.inputTokens}, outputTokens: ${_this.outputTokens}, cachedReadTokens: ${_this.cachedReadTokens}, cacheCreationTokens: ${_this.cacheCreationTokens})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GrokSessionUsageDtoCopyWith<$Res>  {
+  factory $GrokSessionUsageDtoCopyWith(GrokSessionUsageDto value, $Res Function(GrokSessionUsageDto) _then) = _$GrokSessionUsageDtoCopyWithImpl;
+@useResult
+$Res call({
+ int inputTokens, int outputTokens, int cachedReadTokens, int cacheCreationTokens
+});
+
+
+
+
+}
+/// @nodoc
+class _$GrokSessionUsageDtoCopyWithImpl<$Res>
+    implements $GrokSessionUsageDtoCopyWith<$Res> {
+  _$GrokSessionUsageDtoCopyWithImpl(this._self, this._then);
+
+  final GrokSessionUsageDto _self;
+  final $Res Function(GrokSessionUsageDto) _then;
+
+/// Create a copy of GrokSessionUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? inputTokens = null,Object? outputTokens = null,Object? cachedReadTokens = null,Object? cacheCreationTokens = null,}) {
+  return _then(GrokSessionUsageDto(
+inputTokens: null == inputTokens ? _self.inputTokens : inputTokens // ignore: cast_nullable_to_non_nullable
+as int,outputTokens: null == outputTokens ? _self.outputTokens : outputTokens // ignore: cast_nullable_to_non_nullable
+as int,cachedReadTokens: null == cachedReadTokens ? _self.cachedReadTokens : cachedReadTokens // ignore: cast_nullable_to_non_nullable
+as int,cacheCreationTokens: null == cacheCreationTokens ? _self.cacheCreationTokens : cacheCreationTokens // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GrokSessionUsageDto implements GrokSessionUsageDto {
+  const _GrokSessionUsageDto({required this.inputTokens, required this.outputTokens, required this.cachedReadTokens, required this.cacheCreationTokens});
+  factory _GrokSessionUsageDto.fromJson(Map<String, dynamic> json) => _$GrokSessionUsageDtoFromJson(json);
+
+/// Includes [cachedReadTokens] and [cacheCreationTokens].
+@override final  int inputTokens;
+/// Includes reasoning.
+@override final  int outputTokens;
+@override final  int cachedReadTokens;
+/// Only a model behind the Messages API reports this. Grok fills in 0 for
+/// every other one.
+@override final  int cacheCreationTokens;
+
+/// Create a copy of GrokSessionUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GrokSessionUsageDtoCopyWith<_GrokSessionUsageDto> get copyWith => __$GrokSessionUsageDtoCopyWithImpl<_GrokSessionUsageDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokSessionUsageDto&&(identical(other.inputTokens, inputTokens) || other.inputTokens == inputTokens)&&(identical(other.outputTokens, outputTokens) || other.outputTokens == outputTokens)&&(identical(other.cachedReadTokens, cachedReadTokens) || other.cachedReadTokens == cachedReadTokens)&&(identical(other.cacheCreationTokens, cacheCreationTokens) || other.cacheCreationTokens == cacheCreationTokens));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,inputTokens,outputTokens,cachedReadTokens,cacheCreationTokens);
+}
+
+@override
+String toString() {
+    return 'GrokSessionUsageDto(inputTokens: $inputTokens, outputTokens: $outputTokens, cachedReadTokens: $cachedReadTokens, cacheCreationTokens: $cacheCreationTokens)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GrokSessionUsageDtoCopyWith<$Res> implements $GrokSessionUsageDtoCopyWith<$Res> {
+  factory _$GrokSessionUsageDtoCopyWith(_GrokSessionUsageDto value, $Res Function(_GrokSessionUsageDto) _then) = __$GrokSessionUsageDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ int inputTokens, int outputTokens, int cachedReadTokens, int cacheCreationTokens
+});
+
+
+
+
+}
+/// @nodoc
+class __$GrokSessionUsageDtoCopyWithImpl<$Res>
+    implements _$GrokSessionUsageDtoCopyWith<$Res> {
+  __$GrokSessionUsageDtoCopyWithImpl(this._self, this._then);
+
+  final _GrokSessionUsageDto _self;
+  final $Res Function(_GrokSessionUsageDto) _then;
+
+/// Create a copy of GrokSessionUsageDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? inputTokens = null,Object? outputTokens = null,Object? cachedReadTokens = null,Object? cacheCreationTokens = null,}) {
+  return _then(_GrokSessionUsageDto(
+inputTokens: null == inputTokens ? _self.inputTokens : inputTokens // ignore: cast_nullable_to_non_nullable
+as int,outputTokens: null == outputTokens ? _self.outputTokens : outputTokens // ignore: cast_nullable_to_non_nullable
+as int,cachedReadTokens: null == cachedReadTokens ? _self.cachedReadTokens : cachedReadTokens // ignore: cast_nullable_to_non_nullable
+as int,cacheCreationTokens: null == cacheCreationTokens ? _self.cacheCreationTokens : cacheCreationTokens // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
 // dart format on
