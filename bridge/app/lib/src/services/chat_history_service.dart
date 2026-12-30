@@ -10,6 +10,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/attachment_spill_storage.dart";
 import "../api/models/archived_session_file_dto.dart";
 import "../auth/bridge_id_provider.dart";
+import "../repositories/accepted_prompts_repository.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/catalog_import_repository.dart" show SessionBackendActivity;
 import "../repositories/chat_history_repository.dart";
@@ -141,6 +142,7 @@ class ChatHistoryService({
   required final SessionOptionsService _sessionOptions,
   required final SesoriAgentRepository _sesoriAgents,
   required final SesoriMessageRepository _sesoriMessages,
+  required final AcceptedPromptsRepository _acceptedPrompts,
 }) {
   final KeyedParallelLock<String> _writeLock = KeyedParallelLock<String>();
   final Map<String, Future<SessionPromptDefaults?>> _inFlightBackfills = {};
@@ -1429,9 +1431,16 @@ class ChatHistoryService({
             observedBefore == null || observedBefore.syncedAt == null || observedBefore.watermark < backendActivityAt;
         final storageScope = await _requireStorageScope(sessionId: sessionId);
         final snapshot = await _sessionRepository.getSessionMessages(sessionId: sessionId);
+        final promptIds = await _promptIdsByMessageId(sessionId: sessionId);
         final messages = [
           for (final message in snapshot.messages)
-            message.copyWith(parts: [for (final part in message.parts) await withSesoriMessageText(part: part)]),
+            message.copyWith(
+              info: switch (message.info) {
+                final MessageUser user => user.copyWith(promptId: user.promptId ?? promptIds[user.id]),
+                final info => info,
+              },
+              parts: [for (final part in message.parts) await withSesoriMessageText(part: part)],
+            ),
         ];
         // A turn can start while the fetch runs, such as a wake-up sent the
         // moment the previous turn ended. The snapshot can then hold its prompt
@@ -1476,6 +1485,15 @@ class ChatHistoryService({
       },
     );
   }
+
+  /// The prompt [sessionId] accepted for each message id its harness records
+  /// one under. A harness can take a prompt only after the bridge that sent it
+  /// is gone, and its history doesn't name the prompt; without the id, the app
+  /// shows the message beside its own unsent one.
+  Future<Map<String, String>> _promptIdsByMessageId({required String sessionId}) async => {
+    for (final promptId in await _acceptedPrompts.promptIds(sessionId: sessionId))
+      ?await _sessionRepository.historyMessageId(sessionId: sessionId, promptId: promptId): promptId,
+  };
 
   /// Throws [PluginSessionHistoryBusyException], as a backend that cannot
   /// replay mid-turn does, when the session's plugin declares its history

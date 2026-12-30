@@ -180,6 +180,7 @@ void main() {
       final service = ChatHistoryService(
         sesoriAgents: const FakeSesoriAgents(),
         sesoriMessages: const FakeSesoriMessages(),
+        acceptedPrompts: const NoAcceptedPrompts(),
         chatHistoryRepository: blockingRepository,
         sessionRepository: _BackfillingSessionRepository(),
         attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
@@ -232,6 +233,7 @@ void main() {
       final service = ChatHistoryService(
         sesoriAgents: const FakeSesoriAgents(),
         sesoriMessages: const FakeSesoriMessages(),
+        acceptedPrompts: const NoAcceptedPrompts(),
         chatHistoryRepository: blockingRepository,
         sessionRepository: _BackfillingSessionRepository(),
         attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
@@ -418,6 +420,7 @@ void main() {
       final service = ChatHistoryService(
         sesoriAgents: const FakeSesoriAgents(),
         sesoriMessages: const FakeSesoriMessages(),
+        acceptedPrompts: const NoAcceptedPrompts(),
         chatHistoryRepository: _FailingWriteRepository(
           chatHistoryDao: history.database.chatHistoryDao,
           attachmentSpillStorage: history.spillStorage,
@@ -460,6 +463,7 @@ void main() {
       final service = ChatHistoryService(
         sesoriAgents: const FakeSesoriAgents(),
         sesoriMessages: const FakeSesoriMessages(),
+        acceptedPrompts: const NoAcceptedPrompts(),
         chatHistoryRepository: _FailingWriteRepository(
           chatHistoryDao: history.database.chatHistoryDao,
           attachmentSpillStorage: history.spillStorage,

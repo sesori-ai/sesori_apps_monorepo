@@ -18,6 +18,10 @@ class AcceptedPromptsDao({required AppDatabase database})
     return row != null;
   }
 
+  Future<List<String>> getPromptIds({required String sessionId}) => (select(
+    acceptedPromptsTable,
+  )..where((table) => table.sessionId.equals(sessionId))).map((row) => row.promptId).get();
+
   /// A prompt sent again from the waiting ones is already recorded.
   Future<void> insertRow({required AcceptedPromptsTableData row}) async {
     await into(acceptedPromptsTable).insert(row, mode: InsertMode.insertOrIgnore);
