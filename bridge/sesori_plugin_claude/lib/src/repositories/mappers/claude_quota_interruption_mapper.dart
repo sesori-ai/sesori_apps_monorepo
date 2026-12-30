@@ -6,6 +6,7 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:timezone/timezone.dart" as tz;
 
 import "../../api/models/claude_stream_message.dart";
+import "../claude_backend_catalog_repository.dart";
 import "claude_content_mapper.dart";
 
 /// Recognizes the tagged quota error observed in Claude Code transcripts.
@@ -21,8 +22,6 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
   // `Jan 2, 2027 at 6pm`. The zone is left out when it is this computer's.
   // More can follow: ` · out of usage credits`, `. /model to switch models`.
   static final _limit = RegExp(r"^You've hit your (?:([\w-]+) )?limit\b");
-  // It writes a model's name with a capital and every other limit's without.
-  static final _modelName = RegExp("^[A-Z]");
   static final _reset = RegExp(
     r"^You've hit your (?:[\w-]+ )?limit [·•] resets "
     r"(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?(?: at|,) )?(\d{1,2})(?::(\d{2}))?(am|pm)(?: \(([^)]+)\))?(?=$| [·•] |\. )",
@@ -43,14 +42,27 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
     ].join("\n").trim();
     final limit = _limit.firstMatch(text);
     if (limit == null) return null;
-    final limitName = limit[1];
     final observed = (message.timestamp ?? observedAt).toUtc();
     return PluginQuotaInterruption(
       errorMessageId: id,
       observedAt: observed,
       reset: _parseReset(text: text, observedAt: observed),
-      limitedModel: limitName != null && _modelName.hasMatch(limitName) ? limitName : null,
+      limitedModel: _limitedModel(limitName: limit[1]),
     );
+  }
+
+  /// [limitName] when it is a model's own limit; every other one counts as the
+  /// whole login's.
+  String? _limitedModel({required String? limitName}) {
+    switch (limitName) {
+      case null || "session" || "weekly" || "5-hour" || "usage":
+        return null;
+      case final name when ClaudeBackendCatalogRepository.modelFamilies.contains(name.toLowerCase()):
+        return name;
+      case String():
+        Log.w("[claude] a usage limit has a name this bridge does not know; counted as the whole login's");
+        return null;
+    }
   }
 
   PluginQuotaReset _parseReset({required String text, required DateTime observedAt}) {

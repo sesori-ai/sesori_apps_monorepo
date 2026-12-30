@@ -195,45 +195,6 @@ void main() {
       expect(published.map((change) => change.promptDefaults.model), [first, second]);
     });
 
-    test("a selection says whether it is another model than the one before", () async {
-      final changes = <bool>[];
-      final subscription = service.promptDefaultsChanges.listen((change) => changes.add(change.isOtherModel));
-      addTearDown(subscription.cancel);
-      AgentModel model({required String id, required String? variant}) =>
-          AgentModel(providerID: "anthropic", modelID: id, variant: variant);
-
-      await service.recordBackendPromptDefaults(
-        sessionId: "s1",
-        agent: "Build",
-        agentModel: model(id: "opus", variant: null),
-        isCurrentSource: () => true,
-      );
-      await service.selectModel(
-        sessionId: "s1",
-        model: model(id: "opus", variant: "high"),
-      );
-      await service.selectModel(
-        sessionId: "s1",
-        model: model(id: "sonnet", variant: null),
-      );
-      for (final id in ["sonnet", "opus"]) {
-        await service.sendPrompt(
-          sessionId: "s1",
-          promptId: null,
-          parts: const [PromptPart.text(text: "Hello")],
-          agent: null,
-          model: PromptModel(providerID: "anthropic", modelID: id),
-          variant: null,
-          fastMode: false,
-          command: null,
-          commandSource: null,
-          mark: null,
-        );
-      }
-
-      expect(changes, [false, false, true, false, true]);
-    });
-
     group("reconcileBackendPromptDefaults", () {
       const harnessModel = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max");
 

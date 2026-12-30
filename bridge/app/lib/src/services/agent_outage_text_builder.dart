@@ -62,7 +62,8 @@ class const AgentOutageTextBuilder() {
             AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $name after it to go on.",
             AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $name once the allowance is back.",
           }}"
-          "${limitedModel != null || canMove ? " To go on sooner, move $name to another ${limitedModel == null ? "" : "model, "}account or harness with set_agent_model." : ""}",
+          "${limitedModel != null || canMove ? " To go on sooner, move $name to another ${limitedModel == null ? "" : "model, "}account or harness with set_agent_model. "
+                    "On another harness $name goes on by itself; after a new ${limitedModel == null ? "" : "model or "}account, message $name to go on." : ""}",
     );
   }
 
