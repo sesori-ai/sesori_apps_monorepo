@@ -257,7 +257,7 @@ void main() {
     expect(lines, [contains("claude-nextname-6"), contains("custom-large")]);
   });
 
-  test("an unknown limit is reported without the words of the message", () {
+  test("an unknown limit is logged by its name, without the rest of the message", () {
     final previous = Log.sink;
     addTearDown(() => Log.sink = previous);
     final lines = <String>[];
@@ -267,7 +267,7 @@ void main() {
     }
     expect(lines, isEmpty);
     map(text: "You've hit your Organization limit · resets 6pm (Europe/Sofia)", fields: const {});
-    expect(lines.single, allOf(contains("does not know"), isNot(contains("Organization")), isNot(contains("6pm"))));
+    expect(lines.single, allOf(contains("'Organization'"), isNot(contains("6pm"))));
   });
 
   test("a reset without a zone is read in this computer's zone", () {

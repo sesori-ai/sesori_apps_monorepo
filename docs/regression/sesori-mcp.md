@@ -539,8 +539,8 @@ own, because there a session given one breaks the profile's own servers
     phone push name the model too. It counts only while the agent's picked model is of that family: on
     another model nothing of it is told or shown, and the next good turn there ends it without a word. A picked model of
     no known family, such as a custom name, counts too, with one warning in the log per name. A limit that names
-    neither a known model nor a known window counts as the whole login's, with a warning in the log that leaves out the
-    message. The whole login running out later is a new outage.
+    neither a known model nor a known window counts as the whole login's, with a warning in the log that names it and
+    leaves out the rest of the message. The whole login running out later is a new outage.
   - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told
     reset or on another login, or a used-up allowance after a plain failure, is a new outage. The notices are kept
     notices, so one that Sesori's harness can't take now goes out once it can, after a restart too, and in order: it can

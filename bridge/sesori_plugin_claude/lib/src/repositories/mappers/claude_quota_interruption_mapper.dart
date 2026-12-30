@@ -59,8 +59,8 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
         return null;
       case final name when ClaudeBackendCatalogRepository.modelFamilies.contains(name.toLowerCase()):
         return name;
-      case String():
-        Log.w("[claude] a usage limit has a name this bridge does not know; counted as the whole login's");
+      case final name:
+        Log.w("[claude] the usage limit '$name' is not one this bridge knows; counted as the whole login's");
         return null;
     }
   }
