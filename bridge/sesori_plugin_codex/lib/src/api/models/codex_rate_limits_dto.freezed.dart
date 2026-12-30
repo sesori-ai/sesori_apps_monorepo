@@ -340,7 +340,8 @@ $CodexRateLimitSnapshotDtoCopyWith<$Res> get rateLimits {
 /// @nodoc
 mixin _$CodexRateLimitSnapshotDto {
 
- String? get limitId; CodexRateLimitWindowDto? get primary; CodexRateLimitWindowDto? get secondary;
+ String? get limitId; CodexRateLimitWindowDto? get primary; CodexRateLimitWindowDto? get secondary;/// Set only on the update a refused turn sends.
+@JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown) CodexRateLimitReachedType? get rateLimitReachedType;
 /// Create a copy of CodexRateLimitSnapshotDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -352,20 +353,20 @@ $CodexRateLimitSnapshotDtoCopyWith<CodexRateLimitSnapshotDto> get copyWith => _$
 @override
 bool operator ==(Object other) {
   final _this = this as CodexRateLimitSnapshotDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRateLimitSnapshotDto&&(identical(other.limitId, _this.limitId) || other.limitId == _this.limitId)&&(identical(other.primary, _this.primary) || other.primary == _this.primary)&&(identical(other.secondary, _this.secondary) || other.secondary == _this.secondary));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRateLimitSnapshotDto&&(identical(other.limitId, _this.limitId) || other.limitId == _this.limitId)&&(identical(other.primary, _this.primary) || other.primary == _this.primary)&&(identical(other.secondary, _this.secondary) || other.secondary == _this.secondary)&&(identical(other.rateLimitReachedType, _this.rateLimitReachedType) || other.rateLimitReachedType == _this.rateLimitReachedType));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CodexRateLimitSnapshotDto;
-  return Object.hash(runtimeType,_this.limitId,_this.primary,_this.secondary);
+  return Object.hash(runtimeType,_this.limitId,_this.primary,_this.secondary,_this.rateLimitReachedType);
 }
 
 @override
 String toString() {
   final _this = this as CodexRateLimitSnapshotDto;
-  return 'CodexRateLimitSnapshotDto(limitId: ${_this.limitId}, primary: ${_this.primary}, secondary: ${_this.secondary})';
+  return 'CodexRateLimitSnapshotDto(limitId: ${_this.limitId}, primary: ${_this.primary}, secondary: ${_this.secondary}, rateLimitReachedType: ${_this.rateLimitReachedType})';
 }
 
 
@@ -376,7 +377,7 @@ abstract mixin class $CodexRateLimitSnapshotDtoCopyWith<$Res>  {
   factory $CodexRateLimitSnapshotDtoCopyWith(CodexRateLimitSnapshotDto value, $Res Function(CodexRateLimitSnapshotDto) _then) = _$CodexRateLimitSnapshotDtoCopyWithImpl;
 @useResult
 $Res call({
- String? limitId, CodexRateLimitWindowDto? primary, CodexRateLimitWindowDto? secondary
+ String? limitId, CodexRateLimitWindowDto? primary, CodexRateLimitWindowDto? secondary,@JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown) CodexRateLimitReachedType? rateLimitReachedType
 });
 
 
@@ -393,12 +394,13 @@ class _$CodexRateLimitSnapshotDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexRateLimitSnapshotDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? limitId = freezed,Object? primary = freezed,Object? secondary = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? limitId = freezed,Object? primary = freezed,Object? secondary = freezed,Object? rateLimitReachedType = freezed,}) {
   return _then(CodexRateLimitSnapshotDto(
 limitId: freezed == limitId ? _self.limitId : limitId // ignore: cast_nullable_to_non_nullable
 as String?,primary: freezed == primary ? _self.primary : primary // ignore: cast_nullable_to_non_nullable
 as CodexRateLimitWindowDto?,secondary: freezed == secondary ? _self.secondary : secondary // ignore: cast_nullable_to_non_nullable
-as CodexRateLimitWindowDto?,
+as CodexRateLimitWindowDto?,rateLimitReachedType: freezed == rateLimitReachedType ? _self.rateLimitReachedType : rateLimitReachedType // ignore: cast_nullable_to_non_nullable
+as CodexRateLimitReachedType?,
   ));
 }
 /// Create a copy of CodexRateLimitSnapshotDto
@@ -434,12 +436,14 @@ $CodexRateLimitWindowDtoCopyWith<$Res>? get secondary {
 @JsonSerializable(createToJson: false)
 
 class _CodexRateLimitSnapshotDto implements CodexRateLimitSnapshotDto {
-  const _CodexRateLimitSnapshotDto({required this.limitId, required this.primary, required this.secondary});
+  const _CodexRateLimitSnapshotDto({required this.limitId, required this.primary, required this.secondary, @JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown) required this.rateLimitReachedType});
   factory _CodexRateLimitSnapshotDto.fromJson(Map<String, dynamic> json) => _$CodexRateLimitSnapshotDtoFromJson(json);
 
 @override final  String? limitId;
 @override final  CodexRateLimitWindowDto? primary;
 @override final  CodexRateLimitWindowDto? secondary;
+/// Set only on the update a refused turn sends.
+@override@JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown) final  CodexRateLimitReachedType? rateLimitReachedType;
 
 /// Create a copy of CodexRateLimitSnapshotDto
 /// with the given fields replaced by the non-null parameter values.
@@ -451,18 +455,18 @@ _$CodexRateLimitSnapshotDtoCopyWith<_CodexRateLimitSnapshotDto> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexRateLimitSnapshotDto&&(identical(other.limitId, limitId) || other.limitId == limitId)&&(identical(other.primary, primary) || other.primary == primary)&&(identical(other.secondary, secondary) || other.secondary == secondary));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexRateLimitSnapshotDto&&(identical(other.limitId, limitId) || other.limitId == limitId)&&(identical(other.primary, primary) || other.primary == primary)&&(identical(other.secondary, secondary) || other.secondary == secondary)&&(identical(other.rateLimitReachedType, rateLimitReachedType) || other.rateLimitReachedType == rateLimitReachedType));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,limitId,primary,secondary);
+    return Object.hash(runtimeType,limitId,primary,secondary,rateLimitReachedType);
 }
 
 @override
 String toString() {
-    return 'CodexRateLimitSnapshotDto(limitId: $limitId, primary: $primary, secondary: $secondary)';
+    return 'CodexRateLimitSnapshotDto(limitId: $limitId, primary: $primary, secondary: $secondary, rateLimitReachedType: $rateLimitReachedType)';
 }
 
 
@@ -473,7 +477,7 @@ abstract mixin class _$CodexRateLimitSnapshotDtoCopyWith<$Res> implements $Codex
   factory _$CodexRateLimitSnapshotDtoCopyWith(_CodexRateLimitSnapshotDto value, $Res Function(_CodexRateLimitSnapshotDto) _then) = __$CodexRateLimitSnapshotDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? limitId, CodexRateLimitWindowDto? primary, CodexRateLimitWindowDto? secondary
+ String? limitId, CodexRateLimitWindowDto? primary, CodexRateLimitWindowDto? secondary,@JsonKey(unknownEnumValue: CodexRateLimitReachedType.unknown) CodexRateLimitReachedType? rateLimitReachedType
 });
 
 
@@ -490,12 +494,13 @@ class __$CodexRateLimitSnapshotDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexRateLimitSnapshotDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? limitId = freezed,Object? primary = freezed,Object? secondary = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? limitId = freezed,Object? primary = freezed,Object? secondary = freezed,Object? rateLimitReachedType = freezed,}) {
   return _then(_CodexRateLimitSnapshotDto(
 limitId: freezed == limitId ? _self.limitId : limitId // ignore: cast_nullable_to_non_nullable
 as String?,primary: freezed == primary ? _self.primary : primary // ignore: cast_nullable_to_non_nullable
 as CodexRateLimitWindowDto?,secondary: freezed == secondary ? _self.secondary : secondary // ignore: cast_nullable_to_non_nullable
-as CodexRateLimitWindowDto?,
+as CodexRateLimitWindowDto?,rateLimitReachedType: freezed == rateLimitReachedType ? _self.rateLimitReachedType : rateLimitReachedType // ignore: cast_nullable_to_non_nullable
+as CodexRateLimitReachedType?,
   ));
 }
 

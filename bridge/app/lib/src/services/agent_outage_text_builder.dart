@@ -10,6 +10,9 @@ enum AgentOutageEnd() {
   /// It would, but the user turned that off.
   continuingIsOff,
 
+  /// The harness gave a reset time, but the bridge never continues it by itself.
+  cannotContinue,
+
   /// The harness gave no reset time, so nothing can be scheduled.
   resetUnknown,
 }
@@ -61,6 +64,7 @@ class const AgentOutageTextBuilder() {
           "${switch (end) {
             AgentOutageEnd.continuesByItself => "$name continues by itself after the reset, so don't message $name about it.",
             AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $name after it to go on.",
+            AgentOutageEnd.cannotContinue => "$name does not continue by itself, so message $name after the reset to go on.",
             AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $name once the allowance is back.",
           }}"
           "${_waysOut(name: name, hasOtherModel: limitedModel != null, hasOtherAccount: hasOtherAccount, hasOtherHarness: hasOtherHarness)}",
@@ -113,7 +117,7 @@ class const AgentOutageTextBuilder() {
       "there: $name can't act on it before the allowance is back. ${switch (end) {
         AgentOutageEnd.continuesByItself => "It continues by itself after the reset, so don't send the message again.",
         AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so send $name one short message after it.",
-        AgentOutageEnd.resetUnknown => "It does not continue by itself, so send $name one short message then.",
+        AgentOutageEnd.cannotContinue || AgentOutageEnd.resetUnknown => "It does not continue by itself, so send $name one short message then.",
       }}";
 
   /// The phone notification when Sesori itself is out of usage; its sender,
@@ -127,7 +131,7 @@ class const AgentOutageTextBuilder() {
     title: outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now),
     body: switch (end) {
       AgentOutageEnd.continuesByItself => "Sesori continues by itself after the reset.",
-      AgentOutageEnd.continuingIsOff => "Message Sesori after the reset to go on.",
+      AgentOutageEnd.continuingIsOff || AgentOutageEnd.cannotContinue => "Message Sesori after the reset to go on.",
       AgentOutageEnd.resetUnknown => "Message Sesori once the allowance is back.",
     },
   );

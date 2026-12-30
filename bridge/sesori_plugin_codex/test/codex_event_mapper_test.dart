@@ -1969,6 +1969,116 @@ void main() {
       expect(parseAsSesori(event), isA<shared.SesoriMessageUpdated>());
     });
 
+    group("a turn refused for usage after a rate-limit update", () {
+      final soon = DateTime.now().toUtc().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000;
+      final later = soon + 3 * 24 * 3600;
+      final past = soon - 24 * 3600;
+
+      // As Codex sends it, the same in 0.179.0 and 0.180.0.
+      PluginQuotaReset resetAfter({
+        required Object? reachedType,
+        required (int, int?) primary,
+        required (int, int?)? secondary,
+      }) {
+        mapper.mapParsed(
+          notification: CodexServerNotification(
+            method: "account/rateLimits/updated",
+            params: {
+              "rateLimits": {
+                "limitId": "codex",
+                "limitName": null,
+                "normalModelSlug": null,
+                "primary": {"usedPercent": primary.$1, "windowDurationMins": 300, "resetsAt": primary.$2},
+                "secondary": secondary == null
+                    ? null
+                    : {"usedPercent": secondary.$1, "windowDurationMins": 10080, "resetsAt": secondary.$2},
+                "credits": {"hasCredits": false, "unlimited": false, "balance": "0"},
+                "individualLimit": null,
+                "spendControlReached": null,
+                "planType": "plus",
+                "rateLimitReachedType": reachedType,
+              },
+            },
+          ),
+        );
+        final events = mapper.mapParsed(
+          notification: const CodexServerNotification(
+            method: "turn/completed",
+            params: {
+              "threadId": "t-quota",
+              "turn": {
+                "id": "u-quota",
+                "items": <Object?>[],
+                "itemsView": "notLoaded",
+                "status": "failed",
+                "error": {
+                  "message": "You’ve hit your usage limit. Try again at 8:20 PM.",
+                  "codexErrorInfo": "usageLimitExceeded",
+                  "additionalDetails": null,
+                },
+                "startedAt": 1700000005,
+                "completedAt": 1700000010,
+                "durationMs": 5000,
+              },
+            },
+          ),
+        );
+        return events.whereType<BridgeSseSessionQuotaBlocked>().single.interruption.reset;
+      }
+
+      for (final (name, primary, secondary, seconds) in [
+        ("5-hour", (100, soon), (40, later), soon),
+        ("weekly", (30, soon), (100, later), later),
+        ("only", (100, soon), null, soon),
+        ("later of two used-up", (100, soon), (100, later), later),
+      ]) {
+        test("has the reset of the $name window", () {
+          expect(
+            resetAfter(reachedType: "rate_limit_reached", primary: primary, secondary: secondary),
+            isA<PluginQuotaResetKnown>().having(
+              (reset) => reset.resetAt,
+              "resetAt",
+              DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true),
+            ),
+          );
+        });
+      }
+
+      for (final type in [
+        null,
+        "workspace_owner_credits_depleted",
+        "workspace_member_credits_depleted",
+        "workspace_owner_usage_limit_reached",
+        "workspace_member_usage_limit_reached",
+        "a_type_of_a_later_codex",
+      ]) {
+        test("has no reset when the reached type is $type", () {
+          expect(
+            resetAfter(reachedType: "rate_limit_reached", primary: (100, soon), secondary: null),
+            isA<PluginQuotaResetKnown>(),
+          );
+          expect(
+            resetAfter(reachedType: type, primary: (100, soon), secondary: (100, later)),
+            isA<PluginQuotaResetUnknown>(),
+            reason: "the last update counts, not an earlier one",
+          );
+        });
+      }
+
+      for (final (name, primary) in [
+        ("is past", (100, past)),
+        ("is missing", (100, null)),
+        ("belongs to a window that is not used up", (99, soon)),
+      ]) {
+        test("has no reset when it $name", () {
+          expect(
+            resetAfter(reachedType: "rate_limit_reached", primary: primary, secondary: (40, later)),
+            isA<PluginQuotaResetUnknown>(),
+          );
+        });
+      }
+    });
+
     for (final Object? kind in [
       null,
       "rateLimitExceeded",

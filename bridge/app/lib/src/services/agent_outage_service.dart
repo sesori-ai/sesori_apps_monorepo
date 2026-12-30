@@ -2,7 +2,7 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show SesoriNotificationKind;
+import "package:sesori_shared/sesori_shared.dart" show AutoContinuationAvailability, SesoriNotificationKind;
 
 import "../push/push_dispatcher.dart";
 import "../push/push_send_outcome.dart";
@@ -225,7 +225,7 @@ class AgentOutageService({
         account: account,
         resetAt: resetAt,
         limitedModel: limitedModel,
-        end: _endOf(sessionId: agent.sessionId, resetAt: resetAt),
+        end: _endOf(agent: agent, resetAt: resetAt),
         // Beside an added account there is always the computer's own login.
         hasOtherAccount: (await _accounts.accountsOf(pluginId: agent.pluginId)).isNotEmpty,
         hasOtherHarness: _plugins.metadataSnapshot.any(
@@ -253,7 +253,7 @@ class AgentOutageService({
     final (:title, :body) = _texts.sesoriUsedUp(
       resetAt: outage.resetAt,
       limitedModel: outage.limitedModel,
-      end: _endOf(sessionId: sesori.sessionId, resetAt: outage.resetAt),
+      end: _endOf(agent: sesori, resetAt: outage.resetAt),
       now: clock.now(),
     );
     final outcome = await _push.sendAgentNotification(
@@ -274,9 +274,12 @@ class AgentOutageService({
     return account == null ? "the computer's own login" : "the account “${account.label}”";
   }
 
-  AgentOutageEnd _endOf({required String sessionId, required DateTime? resetAt}) {
+  AgentOutageEnd _endOf({required SesoriAgent agent, required DateTime? resetAt}) {
     if (resetAt == null) return AgentOutageEnd.resetUnknown;
-    return _views.continuesAfterQuota(sessionId: sessionId, enabled: false)
+    if (_sessions.quotaReportingAvailability(pluginId: agent.pluginId) == AutoContinuationAvailability.unavailable) {
+      return AgentOutageEnd.cannotContinue;
+    }
+    return _views.continuesAfterQuota(sessionId: agent.sessionId, enabled: false)
         ? AgentOutageEnd.continuesByItself
         : AgentOutageEnd.continuingIsOff;
   }
@@ -301,7 +304,7 @@ class AgentOutageService({
       name: agent.name,
       resetAt: outage.resetAt,
       limitedModel: outage.limitedModel,
-      end: _endOf(sessionId: agent.sessionId, resetAt: outage.resetAt),
+      end: _endOf(agent: agent, resetAt: outage.resetAt),
       now: clock.now(),
     );
   }

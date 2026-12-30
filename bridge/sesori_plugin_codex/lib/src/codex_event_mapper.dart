@@ -14,6 +14,7 @@ import "api/parsers/codex_image_bearing_item_parser.dart";
 import "codex_app_server_client.dart";
 import "codex_config_reader.dart";
 import "repositories/mappers/codex_image_attachment_mapper.dart";
+import "repositories/mappers/codex_quota_reset_mapper.dart";
 import "repositories/mappers/codex_rollout_tool_mapper.dart";
 import "repositories/mappers/codex_stopped_turn_mapper.dart";
 import "repositories/mappers/codex_tool_part_mapper.dart";
@@ -98,6 +99,10 @@ class CodexEventMapper({
   /// The turn of each thread that already shows its own failed row, until its
   /// `turn/completed` arrives.
   final Map<String, String> _turnsWithFailedRow = {};
+
+  /// The last rate-limit update. A turn refused for usage sends its own right
+  /// before it fails.
+  CodexRateLimitSnapshotDto? _lastRateLimits;
 
   /// Records the model codex resolved for [threadId] so subsequent
   /// live-streamed assistant messages are stamped with the model actually in
@@ -281,6 +286,7 @@ class CodexEventMapper({
           null => const <BridgeSseEvent>[],
         };
         _forgetStreamedReplies(threadId: threadId);
+        final now = _clock.now().toUtc();
         return [
           _sessionActivityUpdated(
             threadId: threadId,
@@ -290,11 +296,10 @@ class CodexEventMapper({
           if (turnId != null && _isUsageLimitError(error: _asMap(value: turn?["error"])))
             BridgeSseSessionQuotaBlocked(
               sessionID: threadId,
-              // Codex names the reset only in the message, and its account limits do not say which one the turn hit.
               interruption: PluginQuotaInterruption(
                 errorMessageId: turnId,
-                observedAt: _clock.now().toUtc(),
-                reset: const PluginQuotaResetUnknown(),
+                observedAt: now,
+                reset: const CodexQuotaResetMapper().map(lastSnapshot: _lastRateLimits, observedAt: now),
                 limitedModel: null,
               ),
             ),
@@ -364,8 +369,14 @@ class CodexEventMapper({
 
       // Sent after each turn, once per metered bucket.
       case "account/rateLimits/updated":
+        final snapshot = CodexRateLimitsUpdatedDto.fromJson(params).rateLimits;
+        _lastRateLimits = snapshot;
+        if (snapshot.rateLimitReachedType == CodexRateLimitReachedType.unknown) {
+          final type = _asMap(value: params["rateLimits"])?["rateLimitReachedType"];
+          Log.e("[codex] account/rateLimits/updated has an unknown reached type: $type");
+        }
         final allowance = _weeklyAllowanceMapper.fromSnapshot(
-          snapshot: CodexRateLimitsUpdatedDto.fromJson(params).rateLimits,
+          snapshot: snapshot,
           readStartedAt: _clock.now(),
         );
         return allowance == null ? const [] : [BridgeSseWeeklyAllowanceChanged(allowance: allowance)];
