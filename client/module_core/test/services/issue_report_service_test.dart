@@ -181,13 +181,14 @@ void main() {
   });
 
   test("asks for an address only when the auth server says the account has none", () async {
-    for (final (user, asks) in [
-      (testAuthUser(), true),
-      (testAuthUser().copyWith(email: "a@b.example"), false),
-      (null, false),
+    for (final (lookup, asks) in [
+      (() async => testAuthUser(), true),
+      (() async => testAuthUser().copyWith(email: "a@b.example"), false),
+      (() async => null, false),
+      (() => Future<AuthUser?>.error(const FormatException("malformed body")), false),
     ]) {
       final session = _MockAuthSession();
-      when(session.getCurrentUser).thenAnswer((_) async => user);
+      when(session.getCurrentUser).thenAnswer((_) => lookup());
       final service = IssueReportService(
         repository: repository,
         projectRepository: projectRepository,

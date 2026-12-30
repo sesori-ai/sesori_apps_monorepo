@@ -49,10 +49,18 @@ class IssueReportService({
 
   /// Whether the auth server says the account has no email address. False when
   /// it can't be asked, as the report can still be sent without one.
-  Future<bool> accountHasNoEmail() async => switch (await _authSession.getCurrentUser()) {
-    AuthUser(:final email) => email == null,
-    null => false,
-  };
+  Future<bool> accountHasNoEmail() async {
+    try {
+      return switch (await _authSession.getCurrentUser()) {
+        AuthUser(:final email) => email == null,
+        null => false,
+      };
+    } on Object catch (error) {
+      // Only the type: a parse error can quote the account's details.
+      logw("Could not check whether the account has an email address: ${error.runtimeType.toString()}");
+      return false;
+    }
+  }
 
   /// The exact payload [send] would post: the text redacted once more (the
   /// user may have pasted something since the bridge redacted the draft), an
