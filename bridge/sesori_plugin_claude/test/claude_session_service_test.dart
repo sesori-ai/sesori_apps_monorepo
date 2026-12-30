@@ -175,59 +175,90 @@ void main() {
       );
     });
 
-    test("a refused turn is reported once, with the limit of the rate-limit frame before it", () async {
+    group("a turn refused with no readable limit", () {
       final resetsAt = DateTime.utc(2026, 12, 30, 4, 20);
-      Map<String, Object?> refusal({required String id}) => {
-        "type": "assistant",
-        "session_id": testSessionId,
-        "timestamp": "2026-12-30T02:02:00Z",
-        "error": "rate_limit",
-        "message": {
-          "id": id,
-          "content": [
-            {"type": "text", "text": "Usage is used up"},
-          ],
-        },
-      };
-      unawaited(harness.enqueue("prompt", model: "haiku"));
-      final process = await harness.firstProcess;
-      await _waitForUserFrames(process, 1);
-      process.emit(_replayOf(_userFrames(process).single, uuid: "user-replay"));
-      process.emit({
+
+      void rejectLimit(FakeClaudeProcess process, {required String type}) => process.emit({
         "type": "rate_limit_event",
         "session_id": testSessionId,
         "rate_limit_info": {
           "status": "rejected",
           "resetsAt": resetsAt.millisecondsSinceEpoch ~/ 1000,
-          "rateLimitType": "seven_day_opus",
+          "rateLimitType": type,
         },
       });
-      process.emit(refusal(id: "quota-error"));
-      process.emit({..._result(), "is_error": true});
-      process.emit({..._result(), "is_error": true});
-      await harness.waitForIdle();
-      await pump();
 
-      final report = harness.events.whereType<BridgeSseSessionQuotaBlocked>().single;
-      expect(report.interruption.errorMessageId, "quota-error");
-      expect(report.interruption.limitedModel, "Opus");
-      expect((report.interruption.reset as PluginQuotaResetKnown).resetAt, resetsAt);
-
-      // The next process may run on another account.
-      process.exit(0);
-      await pump();
-      unawaited(harness.enqueue("again", model: "haiku"));
-      while (harness.processes.length < 2) {
+      /// Refuses the turn of [process]'s last prompt, and gives every report so far.
+      Future<List<PluginQuotaInterruption>> refuse(FakeClaudeProcess process, {required String id}) async {
+        process.emit(_replayOf(_userFrames(process).last, uuid: "replay-$id"));
+        process.emit({
+          "type": "assistant",
+          "session_id": testSessionId,
+          "timestamp": "2026-12-30T02:02:00Z",
+          "error": "rate_limit",
+          "message": {
+            "id": id,
+            "content": [
+              {"type": "text", "text": "Usage is used up"},
+            ],
+          },
+        });
+        process.emit({..._result(), "is_error": true});
+        process.emit({..._result(), "is_error": true});
+        await harness.waitForIdle();
         await pump();
+        return [for (final event in harness.events.whereType<BridgeSseSessionQuotaBlocked>()) event.interruption];
       }
-      final next = harness.processes.last;
-      await _waitForUserFrames(next, 1);
-      next.emit(_replayOf(_userFrames(next).single, uuid: "again-replay"));
-      next.emit(refusal(id: "other-error"));
-      next.emit({..._result(), "is_error": true});
-      await harness.waitForIdle();
-      await pump();
-      expect(harness.events.whereType<BridgeSseSessionQuotaBlocked>(), hasLength(1));
+
+      Future<FakeClaudeProcess> startOnOpus({required String limitType}) async {
+        unawaited(harness.enqueue("first", model: "opus"));
+        final process = await harness.firstProcess;
+        await _waitForUserFrames(process, 1);
+        rejectLimit(process, type: limitType);
+        return process;
+      }
+
+      Future<void> changeToSonnet(FakeClaudeProcess process) async {
+        unawaited(harness.enqueue("second", model: "sonnet"));
+        final request = await _waitForControlSubtype(process, "set_model");
+        process.emitControlResponse(requestId: request.field<String>("request_id"), payload: const {});
+        await _waitForUserFrames(process, 2);
+      }
+
+      test("is reported once, with the limit of the rate-limit frame before it", () async {
+        final process = await startOnOpus(limitType: "seven_day_opus");
+        final report = (await refuse(process, id: "first-error")).single;
+        expect((report.errorMessageId, report.limitedModel), ("first-error", "Opus"));
+        expect((report.reset as PluginQuotaResetKnown).resetAt, resetsAt);
+      });
+
+      test("doesn't get the old model's limit after a model change", () async {
+        final process = await startOnOpus(limitType: "seven_day_opus");
+        expect(await refuse(process, id: "first-error"), hasLength(1));
+        await changeToSonnet(process);
+        expect(await refuse(process, id: "second-error"), hasLength(1));
+      });
+
+      test("keeps the whole login's limit after a model change", () async {
+        final process = await startOnOpus(limitType: "five_hour");
+        expect(await refuse(process, id: "first-error"), hasLength(1));
+        await changeToSonnet(process);
+        final report = (await refuse(process, id: "second-error")).last;
+        expect((report.errorMessageId, report.limitedModel), ("second-error", null));
+        expect((report.reset as PluginQuotaResetKnown).resetAt, resetsAt);
+      });
+
+      test("doesn't get the old account's limit after an account change", () async {
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+        final process = await startOnOpus(limitType: "five_hour");
+        expect(await refuse(process, id: "first-error"), hasLength(1));
+        unawaited(harness.enqueue("second", model: "opus", accountId: "account-a"));
+        await _waitForStdinClose(process);
+        process.completeStdinClose();
+        final next = await harness.processAt(1);
+        await _waitForUserFrames(next, 1);
+        expect(await refuse(next, id: "second-error"), hasLength(1));
+      });
     });
 
     test("an exit under a steered turn reports one failure for the turn", () async {
@@ -2425,10 +2456,11 @@ final class _ServiceHarness({
     bool fastMode = false,
     bool isSynthetic = false,
     bool createNew = true,
+    String? accountId,
   }) {
     return service
         .enqueueTurn(
-          accountId: null,
+          accountId: accountId,
           isSynthetic: isSynthetic,
           sessionId: testSessionId,
           directory: "/tmp/project",

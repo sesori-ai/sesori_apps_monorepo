@@ -698,6 +698,7 @@ final class ClaudeSessionService({
         mode.settleUnaccepted();
         return _finish(sessionId: sessionId, state: state, outcome: null);
       }
+      final modelBefore = _processes.appliedSelection(sessionId: sessionId)?.model;
       await _processes.ensureResident(
         accountId: accountId,
         sessionId: sessionId,
@@ -711,6 +712,9 @@ final class ClaudeSessionService({
         fastMode: fastMode,
         allowedTools: _approvals.allowedToolsForSession(sessionId: sessionId),
       );
+      // The process sends no new reading for a model change, so the old model's own limit would count for the new one.
+      final isModelChange = model != null && model != modelBefore;
+      if (isModelChange && (state.lastRateLimit?.rateLimitType?.isOneModel ?? false)) state.lastRateLimit = null;
       // Turn off can land while that relaunches the process in accept-edits,
       // after the mode above was read: leave it now that the grant is gone.
       await _processes.switchPermissionMode(
