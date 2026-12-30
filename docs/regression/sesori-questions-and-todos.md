@@ -218,8 +218,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   text, and merging into it is not worth the code.
 - Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
   gone, as in a closed Refine sheet, "Recording saved" shows the same two above the app, which moves down for it, so it
-  covers no button or field. The page it is for still can't be sent. The server's
-  limit says "Too many recordings in a short time. Wait a minute, then try again."
+  covers no button or field. The card and its room ease in and out, at once with reduced motion. The page it is for
+  still can't be sent. The server's limit says "Too many recordings in a short time. Wait a minute, then try again."
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any
   other submit as "skipped by the user": to be asked again only when they can't go on without it. Once the page is

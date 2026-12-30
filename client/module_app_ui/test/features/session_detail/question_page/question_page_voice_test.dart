@@ -18,6 +18,76 @@ import "../../../support/image_actions_fixture.dart";
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 
+/// The real page, which tells [spy] what is written and sent, and sends nothing.
+class _PageCubit({
+  required final PendingPageCubit spy,
+  required Stream<PendingPageState> states,
+  required super.source,
+  required super.drafts,
+  required super.filePreviews,
+  required super.connectionService,
+  required super.fileReferenceOpener,
+}) extends PendingPageCubit {
+  this {
+    states.listen(emit);
+  }
+
+  @override
+  bool get canReject => true;
+
+  @override
+  bool get takesRejectNote => true;
+
+  @override
+  List<PageQuestion> unanswered({
+    required PendingPage page,
+    required PageDraft draft,
+    required QuestionPageReplies replies,
+  }) => const [];
+
+  @override
+  void setText({required String questionId, required String? text}) {
+    spy.setText(questionId: questionId, text: text);
+    super.setText(questionId: questionId, text: text);
+  }
+
+  @override
+  void setQuestionNote({required String questionId, required String? note}) {
+    spy.setQuestionNote(questionId: questionId, note: note);
+    super.setQuestionNote(questionId: questionId, note: note);
+  }
+
+  @override
+  void setNote({required String? note}) {
+    spy.setNote(note: note);
+    super.setNote(note: note);
+  }
+
+  @override
+  void setRefineNote({required String note}) {
+    spy.setRefineNote(note: note);
+    super.setRefineNote(note: note);
+  }
+
+  @override
+  void setRejectNote({required String note}) {
+    spy.setRejectNote(note: note);
+    super.setRejectNote(note: note);
+  }
+
+  @override
+  Future<void> sendAnswers() => spy.sendAnswers();
+
+  @override
+  Future<void> submit() => spy.submit();
+
+  @override
+  Future<void> refine({required String note}) => spy.refine(note: note);
+
+  @override
+  Future<void> reject({required String? note}) => spy.reject(note: note);
+}
+
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
 class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
@@ -147,29 +217,10 @@ void main() {
     addTearDown(states.close);
     authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
     addTearDown(authSession.dispose);
-    when(() => cubit.requiresAnswers).thenReturn(false);
-    when(() => cubit.canReject).thenReturn(true);
-    when(() => cubit.takesRejectNote).thenReturn(true);
-    var (refineNote, rejectNote) = ("", "");
-    when(() => cubit.refineNote).thenAnswer((_) => refineNote);
-    when(() => cubit.rejectNote).thenAnswer((_) => rejectNote);
-    when(() => cubit.setRefineNote(note: any(named: "note"))).thenAnswer((call) {
-      if (call.namedArguments[#note] case final String note) refineNote = note;
-    });
-    when(() => cubit.setRejectNote(note: any(named: "note"))).thenAnswer((call) {
-      if (call.namedArguments[#note] case final String note) rejectNote = note;
-    });
     when(() => cubit.sendAnswers()).thenAnswer((_) async {});
     when(() => cubit.submit()).thenAnswer((_) async {});
     when(() => cubit.refine(note: any(named: "note"))).thenAnswer((_) async {});
     when(() => cubit.reject(note: any(named: "note"))).thenAnswer((_) async {});
-    when(
-      () => cubit.unanswered(
-        page: any(named: "page"),
-        draft: any(named: "draft"),
-        replies: any(named: "replies"),
-      ),
-    ).thenReturn(const []);
   });
 
   Future<void> pumpPage(
@@ -179,14 +230,26 @@ void main() {
     Size size = const Size(375, 1500),
     double textScale = 1,
     PendingPageCubit Function()? createCubit,
+    bool reducedMotion = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    whenListen(
-      cubit,
-      states.stream,
-      initialState: _editing(page: page, draft: draft),
+    final connection = MockConnectionService();
+    when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+    final pageCubit = _PageCubit(
+      spy: cubit,
+      states: states.stream,
+      source: _Source(
+        onBridge: QuestionPageLookup.pending(
+          page: page,
+          round: _editing(page: page, draft: draft).round,
+        ),
+      ),
+      drafts: PageDraftRepository(authSession: authSession)..save(requestId: "page", draft: draft),
+      filePreviews: _MockFilePreviewRepository(),
+      connectionService: connection,
+      fileReferenceOpener: _MockFileReferenceOpenService(),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -194,7 +257,9 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reducedMotion),
           child: PregoInteractionScope(
             mode: mode,
             child: VoiceFieldsScope(
@@ -210,14 +275,14 @@ void main() {
           openSideChat: null,
           messageImageRepository: () => throw UnimplementedError(),
           sessionRepository: () => throw UnimplementedError(),
-          createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+          createPendingPageCubit: ({required requestId, required sessionId}) => pageCubit,
           createPendingFormCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
           createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
           createExternalActionCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
           openExternalLink: ({required url, required mode}) async => false,
           openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
           child: BlocProvider<PendingPageCubit>.value(
-            value: cubit,
+            value: pageCubit,
             child: StatefulBuilder(
               builder: (context, setState) {
                 rebuild = setState;
@@ -777,6 +842,61 @@ void main() {
     expect(cursor().bottom, lessThan(barTop()));
     await letAlertsGo(tester);
   });
+
+  for (final reducedMotion in [false, true]) {
+    testWidgets("the card and its space come and go ${reducedMotion ? "at once with reduced motion" : "smoothly"}", (
+      tester,
+    ) async {
+      double pageTop() => tester.getRect(find.byType(QuestionPageScreen)).top;
+      final words = Completer<String>();
+      transcribe = () => words.future;
+      await pumpPage(tester, draft: typed, size: const Size(393, 760), reducedMotion: reducedMotion);
+      tester.view.padding = const FakeViewPadding(top: 40);
+      await (await hold(tester, sign)).up();
+      states.add(answeredElsewhere);
+      await settle(tester);
+      final title = find.text("Spring market").first;
+      double titleTop() => tester.getRect(title).top;
+      final (closedPage, closedTitle) = (pageTop(), titleTop());
+
+      Future<List<double>> follow() async {
+        final tops = <double>[];
+        for (var frame = 0; frame < 25; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          tops.add(titleTop());
+        }
+        return tops;
+      }
+
+      words.complete("and honey");
+      await tester.pump();
+      final opening = await follow();
+      expect(pageTop(), greaterThan(closedPage));
+      final open = titleTop();
+
+      tester
+          .widget<PregoPopupAlertsNotifications>(
+            find.ancestor(of: find.text("Copy text"), matching: find.byType(PregoPopupAlertsNotifications)),
+          )
+          .onClose
+          ?.call();
+      await tester.pump();
+      if (!reducedMotion) expect(find.text("Copy text"), findsOneWidget, reason: "It leaves with its space.");
+      final closing = await follow();
+      expect(find.text("Copy text"), findsNothing);
+      expect(titleTop(), closedTitle);
+
+      if (reducedMotion) {
+        expect({...opening}, {open});
+        expect({...closing}, {closedTitle});
+      } else {
+        expect(opening, orderedEquals([...opening]..sort()), reason: "The page never jumps back.");
+        expect(opening.first, lessThan(closedTitle + (open - closedTitle) / 2));
+        expect(closing, orderedEquals(([...closing]..sort()).reversed));
+        expect(closing.first, greaterThan(closedTitle + (open - closedTitle) / 2));
+      }
+    });
+  }
 
   testWidgets("a recording saved for a question that left the page can still be retried", (tester) async {
     transcribe = () async => throw VoiceTranscriptionError.networkError(innerError: null);

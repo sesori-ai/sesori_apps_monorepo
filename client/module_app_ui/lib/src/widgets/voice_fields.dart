@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -65,6 +66,7 @@ class const _VoiceFieldsProvider({required final VoiceFields fields, required su
 /// Kept free above and below a field that is scrolled to, past any bar there.
 const _roomAroundField = 96.0;
 const _scrollDuration = Duration(milliseconds: 300);
+const _cardDuration = Duration(milliseconds: 250);
 
 /// Brings the app's text fields and their dictations together: puts the words
 /// where they belong and tells the user what became of a recording.
@@ -76,8 +78,6 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
 
   /// Takes the hint to retry or discard away once the user does.
   VoidCallback? _dropRetryHint;
-
-  bool _hasCard = false;
 
   /// The fields on screen, which show a failed recording themselves.
   final Map<VoiceFieldId, BuildContext> _shown = {};
@@ -201,47 +201,80 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
 /// nothing takes any more, or a saved recording with its Retry and Discard. It
 /// stays until the user decides, whatever alerts come and go meanwhile, and the
 /// app gives way to it, so it covers no button and no field.
-class const _HomelessFrame({required final VoiceFields fields, required final Widget child}) extends StatelessWidget {
+class const _HomelessFrame({required final VoiceFields fields, required final Widget child}) extends StatefulWidget {
+  @override
+  State<_HomelessFrame> createState() => _HomelessFrameState();
+}
+
+class _HomelessFrameState() extends State<_HomelessFrame> {
+  /// The last card, which stays while its space closes.
+  Widget? _card;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: fields,
-    child: child,
-    builder: (context, child) {
+    listenable: widget.fields,
+    child: widget.child,
+    builder: (context, app) {
       final card = _buildCard(context: context);
-      if (card != null && !fields._hasCard) WidgetsBinding.instance.addPostFrameCallback((_) => _showCursor());
-      fields._hasCard = card != null;
-      return Column(
-        children: [
-          if (card != null)
-            ColoredBox(
-              color: context.prego.colors.bgSurface1,
-              child: SafeArea(
-                bottom: false,
-                child: TopBarLeadingClearance.clear(
-                  context: context,
-                  child: Padding(
-                    padding: const EdgeInsets.all(PregoSpacing.xl),
-                    child: Center(
-                      heightFactor: 1,
-                      child: Semantics(liveRegion: true, child: card),
-                    ),
+      _card = card ?? _card;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(end: card == null ? 0 : 1),
+        duration: context.isReducedMotion ? Duration.zero : _cardDuration,
+        curve: Curves.easeOutCubic,
+        onEnd: card == null ? null : () => WidgetsBinding.instance.addPostFrameCallback((_) => _showCursor()),
+        child: app,
+        builder: (context, shown, app) => Column(
+          children: [
+            if (shown > 0)
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: shown,
+                  child: IgnorePointer(
+                    ignoring: card == null,
+                    child: _buildCardSpace(context: context),
                   ),
                 ),
               ),
+            Expanded(
+              // Keeps the app's state as the card comes and goes.
+              key: const ValueKey("app"),
+              child: MediaQuery(
+                data: _roomBelowCard(media: MediaQuery.of(context), shown: shown),
+                child: app ?? const SizedBox.shrink(),
+              ),
             ),
-          Expanded(
-            // Keeps the app's state as the card comes and goes.
-            key: const ValueKey("app"),
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: card != null,
-              child: child ?? const SizedBox.shrink(),
-            ),
-          ),
-        ],
+          ],
+        ),
       );
     },
   );
+
+  Widget _buildCardSpace({required BuildContext context}) => ColoredBox(
+    color: context.prego.colors.bgSurface1,
+    child: SafeArea(
+      bottom: false,
+      child: TopBarLeadingClearance.clear(
+        context: context,
+        child: Padding(
+          padding: const EdgeInsets.all(PregoSpacing.xl),
+          child: Center(
+            heightFactor: 1,
+            child: Semantics(liveRegion: true, child: _card),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// The card takes the top safe area over from the app as it opens.
+  static MediaQueryData _roomBelowCard({required MediaQueryData media, required double shown}) {
+    final taken = media.padding.top * shown;
+    return media.copyWith(
+      padding: media.padding.copyWith(top: media.padding.top - taken),
+      viewPadding: media.viewPadding.copyWith(top: math.max(0, media.viewPadding.top - taken)),
+    );
+  }
 
   /// The card took room from the text the user is typing.
   static void _showCursor() {
@@ -264,7 +297,7 @@ class const _HomelessFrame({required final VoiceFields fields, required final Wi
       );
     }
     final saved = cubit.state.dictations.entries
-        .where((entry) => entry.value is VoiceInputRetryPending && !fields._shown.containsKey(entry.key))
+        .where((entry) => entry.value is VoiceInputRetryPending && !widget.fields._shown.containsKey(entry.key))
         .firstOrNull;
     if (saved == null) return null;
     return PregoPopupAlertsNotifications(
@@ -284,7 +317,7 @@ class const _HomelessFrame({required final VoiceFields fields, required final Wi
   Future<void> _copy({required VoiceFieldsCubit cubit, required String words}) async {
     if (!await copyTextToClipboard(text: words, operation: "spoken words")) return;
     cubit.dropHomelessWords(words: words);
-    if (fields._app case (:final overlay, :final loc)) {
+    if (widget.fields._app case (:final overlay, :final loc)) {
       PregoPopupAlertPresenter.fromOverlayState(overlay)
           .show(title: loc.sessionDetailMessageCopied, variant: PregoPopupAlertsNotificationsVariant.success);
     }
