@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:claude_plugin/claude_plugin.dart" show ClaudePluginDescriptor;
 import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
@@ -577,7 +578,7 @@ void main() {
         bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
         async.elapse(AgentOutageService.settleAfter);
         expect(shown().$1, "out of Opus usage until 20:20");
-        for (final other in ["sonnet", "octopus"]) {
+        for (final other in ["sonnet", "claude-haiku-4-5"]) {
           sessions.models["SEO"] = other;
           expect(shown(), (null, null), reason: "the harness, not the name, says what the limit covers: $other");
         }
@@ -617,6 +618,45 @@ void main() {
           ).outage,
           null,
         );
+      });
+    });
+
+    for (final errorAfterIdle in [false, true]) {
+      test("is told of an agent on a model of no known family, error after idle: $errorAfterIdle", () {
+        run((async, bridge) {
+          sessions.models["SEO"] = "custom-large";
+          bridge.busy();
+          if (errorAfterIdle) bridge.idle();
+          bridge
+            ..usedUp(resetAt: null, limitedModel: "Opus")
+            ..fail();
+          if (!errorAfterIdle) bridge.idle();
+          async.elapse(const Duration(hours: 1));
+          expect(told(), ["SEO is out of Opus usage, reset time unknown"]);
+          expect(
+            resultOf(
+              async: async,
+              future: bridge.service.statusOf(agent: seo),
+            ).outage,
+            "out of Opus usage, reset time unknown",
+          );
+          expect(
+            resultOf(
+              async: async,
+              future: bridge.service.messageWaits(agent: seo),
+            ),
+            startsWith("SEO is out of Opus usage, reset time unknown."),
+          );
+        });
+      });
+    }
+
+    test("is told on the phone when Sesori's own model is of no known family", () {
+      run((async, bridge) {
+        sessions.models["Sesori"] = "custom-large";
+        bridge.turn(sessionId: "Sesori", usedUpUntil: () => _today, limitedModel: "Opus");
+        async.elapse(AgentOutageService.settleAfter);
+        expect(push.sent, [("out of Opus usage until 20:20", "Sesori continues by itself after the reset.")]);
       });
     });
 
@@ -897,7 +937,7 @@ final class _Sessions() implements SessionRepository {
 
   @override
   bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
-      limitedModel == "Opus" && const {"opus", "claude-opus-4-8"}.contains(modelId);
+      const ClaudePluginDescriptor().modelLimitCovers(limitedModel: limitedModel, modelId: modelId);
 
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async => Session(

@@ -233,7 +233,10 @@ void main() {
       ("opus[1m]", true),
       ("claude-opus-4-1-20250805", true),
       ("sonnet", false),
-      ("octopus", false),
+      ("claude-sonnet-5-6", false),
+      // A name of no known family: its turn may be the one that hit the limit.
+      ("claude-newname-6", true),
+      ("octopus", true),
     ]) {
       expect(
         const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId),
@@ -241,6 +244,25 @@ void main() {
         reason: modelId,
       );
     }
+  });
+
+  test("a model of no known family is logged once, by name only when Claude's own", () {
+    final previous = Log.sink;
+    addTearDown(() => Log.sink = previous);
+    final lines = <String>[];
+    Log.sink = lines.add;
+    for (final modelId in [
+      "claude-nextname-6",
+      "claude-nextname-6",
+      "arn:aws:bedrock/1234",
+      "claude-x/1234",
+      "sonnet",
+    ]) {
+      const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId);
+    }
+    expect(lines, hasLength(3));
+    expect(lines.first, contains("claude-nextname-6"));
+    expect(lines.join(), isNot(contains("1234")));
   });
 
   test("an unknown limit is reported without the words of the message", () {

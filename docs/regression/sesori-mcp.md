@@ -537,7 +537,8 @@ own, because there a session given one breaks the profile's own servers
   - When Claude Code names one model's limit ("You've hit your Opus limit"), only that model is used up: Sesori reads
     "SEO is out of Opus usage until 20:20" and that other models still work, and `list_agents`, `message_agent` and the
     phone push name the model too. It counts only while the agent's picked model is of that family: on
-    another model nothing of it is told or shown, and the next good turn there ends it without a word. A limit that names
+    another model nothing of it is told or shown, and the next good turn there ends it without a word. A picked model of
+    no known family, such as a custom name, counts too, with one warning in the log per name. A limit that names
     neither a known model nor a known window counts as the whole login's, with a warning in the log that leaves out the
     message. The whole login running out later is a new outage.
   - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told

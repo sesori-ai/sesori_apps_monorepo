@@ -109,10 +109,22 @@ final class const ClaudePluginDescriptor({
   @override
   String? historyMessageId({required String promptId}) => claudePromptMessageId(promptId: promptId);
 
-  /// Claude Code names a model's limit after its family, such as "Opus".
+  static final RegExp _publicModelId = RegExp(r"^claude-[A-Za-z0-9.-]+(?:\[1m\])?$");
+  static final Set<String> _loggedModelIds = {};
+
+  /// Claude Code names a model's limit after its family, such as "Opus". A model
+  /// of no known family counts too, so that a stopped agent is never kept quiet.
   @override
-  bool modelLimitCovers({required String limitedModel, required String modelId}) =>
-      ClaudeBackendCatalogRepository.familyOf(modelId: modelId) == limitedModel.toLowerCase();
+  bool modelLimitCovers({required String limitedModel, required String modelId}) {
+    final family = ClaudeBackendCatalogRepository.familyOf(modelId: modelId);
+    if (family != null) return family == limitedModel.toLowerCase();
+    if (_loggedModelIds.add(modelId)) {
+      // A custom name may hold an account number or an internal name.
+      final name = _publicModelId.hasMatch(modelId) ? modelId : "with a custom name";
+      Log.w("[claude] a model of no known family counts as covered by another model's limit: $name");
+    }
+    return true;
+  }
 
   @override
   PluginProjectOwnership get projectOwnership => PluginProjectOwnership.bridgeDerived;
