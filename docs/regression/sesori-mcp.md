@@ -385,10 +385,12 @@ own, because there a session given one breaks the profile's own servers
   (`rescanAll`; a harness already importing is scanned again once that import ends) and waits up to
   30 s; a rescan still going is named at the top of the result and keeps running. An agent is refused.
 - A handover can't be undone: retiring the agent doesn't return the session to `list_outside_sessions`. So the tool's
-  description and the orchestrator's playbook have Sesori tell the user in one sentence, before the call, that the
-  session becomes an agent's, that the agent works without asking for each action, that this can't be undone yet and
-  how to go on with it in a terminal, and call it only once they agreed. A user who only wants to go on by hand gets
-  the terminal way and no handover.
+  description and the orchestrator's playbook have Sesori tell the user in one or two sentences, before the call, that
+  the session becomes an agent's, that the agent works without asking for each action, that this can't be undone yet and
+  how to go on with it in a terminal. It calls the tool only after a clear yes to that; an earlier request, even for an
+  agent from that session, isn't one. A user who only wants to go on by hand gets the terminal way and no handover:
+  `claude --resume` in the folder for Claude Code. For other harnesses Sesori says it doesn't know whether the session
+  opens in a terminal.
 - `create_agent_from_session` makes the named session the new agent's one conversation: it checks name, label, role
   and the session's harness as `create_agent` does, refuses an unknown session, a subagent session, an archived one and
   one already any profile's orchestrator's or agent's. Then, on the session's own lane (which archive and delete also
