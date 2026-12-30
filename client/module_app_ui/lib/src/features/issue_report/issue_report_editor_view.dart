@@ -65,29 +65,18 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
   late final _description = TextEditingController(text: _initial.description);
   late final _excerpt = TextEditingController(text: _initial.excerpt);
   late final _contactEmail = TextEditingController(text: _initial.contactEmail);
-  VoiceFields? _voiceFields;
-
-  static int _opened = 0;
 
   /// The description, the only text of the editor that can be spoken: a log
   /// excerpt is not for words.
   late final VoiceFieldId _voiceField = (
-    // Each editor has its own, so words for a closed one never go into the
-    // next, also when that opens the same To-do's report again.
-    surface: "issue-report-${_opened++}",
+    surface: VoiceSurface(take: _addWords),
     kind: VoiceFieldKind.note,
     id: "description",
   );
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _voiceFields = VoiceFieldsScope.maybeOf(context)?..open(surface: _voiceField.surface, receiver: _addWords);
-  }
-
-  @override
   void dispose() {
-    _voiceFields?.close(surface: _voiceField.surface, receiver: _addWords);
+    _voiceField.surface.close();
     _title.dispose();
     _description.dispose();
     _excerpt.dispose();
@@ -105,7 +94,7 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
 
   /// A Send with a field the server would refuse shows why under that field.
   void _send() {
-    if (_voiceFields?.holdsBack(context: context, surface: _voiceField.surface) ?? false) return;
+    if (VoiceFieldsScope.maybeRead(context)?.holdsBack(context: context, surface: _voiceField.surface) ?? false) return;
     if (_formKey.currentState?.validate() != true) return;
     unawaited(context.read<IssueReportCubit>().review());
   }
@@ -212,8 +201,6 @@ class const _EditorFields({
             context: context,
             field: voiceField,
             enabled: editable,
-            // A closed editor keeps nothing.
-            whenClosed: null,
           ),
           label: loc.issueReportDescriptionLabel,
           hintText: loc.issueReportDescriptionHint,

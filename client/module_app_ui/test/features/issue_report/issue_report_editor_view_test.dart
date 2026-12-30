@@ -184,7 +184,9 @@ void main() {
     });
   }
 
-  testWidgets("a recording that can't be written out goes with its closed report, which says so", (tester) async {
+  testWidgets("a recording that can't be written out stays in reach once its report closed, never in the next one", (
+    tester,
+  ) async {
     for (final closesWhileRecording in [true, false]) {
       await pumpEditor(tester: tester, isOffline: true);
       final gesture = await holdMicrophone(tester: tester, field: find.byKey(const Key("issue-report-description")));
@@ -196,7 +198,16 @@ void main() {
       await pumpEditor(tester: tester, isOffline: true);
       if (closesWhileRecording) await gesture.up();
       await tester.pumpAndSettle();
-      expect(find.text("Transcription failed. Record again or type instead."), findsOneWidget);
+      expect(find.text("Recording saved"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key("issue-report-description")),
+          matching: find.text("Recording saved"),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text("Discard"));
+      await tester.pumpAndSettle();
       expect(find.text("Recording saved"), findsNothing);
       await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
     }
