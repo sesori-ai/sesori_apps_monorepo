@@ -13,6 +13,10 @@ import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
 import "support/memory_host_json_store.dart";
 
+/// How long the helpers below wait: starting a process reads and writes real
+/// files, which can take a busy computer longer than any number of pumps.
+const _waitLimit = Duration(seconds: 5);
+
 void main() {
   group("ClaudeSessionService", () {
     late _ServiceHarness harness;
@@ -2533,7 +2537,7 @@ final class _ServiceHarness({
       service.startProcess(accountId: accountId, sessionId: testSessionId, directory: "/tmp/project");
 
   Future<FakeClaudeProcess> processAt(int index) async {
-    for (var attempt = 0; attempt < 100; attempt++) {
+    for (final clock = Stopwatch()..start(); clock.elapsed < _waitLimit;) {
       if (processes.length > index) return processes[index];
       await pump();
     }
@@ -2598,7 +2602,7 @@ String? _userText(FakeClaudeProcess process, int index) {
 }
 
 Future<void> _waitForUserFrames(FakeClaudeProcess process, int count) async {
-  for (var attempt = 0; attempt < 100; attempt++) {
+  for (final clock = Stopwatch()..start(); clock.elapsed < _waitLimit;) {
     if (_userFrames(process).length >= count) return;
     await pump();
   }
@@ -2606,7 +2610,7 @@ Future<void> _waitForUserFrames(FakeClaudeProcess process, int count) async {
 }
 
 Future<void> _waitForStdinClose(FakeClaudeProcess process) async {
-  for (var attempt = 0; attempt < 100; attempt++) {
+  for (final clock = Stopwatch()..start(); clock.elapsed < _waitLimit;) {
     if (process.stdinClosed) return;
     await pump();
   }
@@ -2614,7 +2618,7 @@ Future<void> _waitForStdinClose(FakeClaudeProcess process) async {
 }
 
 Future<Map<String, Object?>> _waitForControlSubtype(FakeClaudeProcess process, String subtype) async {
-  for (var attempt = 0; attempt < 100; attempt++) {
+  for (final clock = Stopwatch()..start(); clock.elapsed < _waitLimit;) {
     for (final frame in process.written) {
       final request = frame["request"];
       if (frame["type"] == "control_request" && request is Map && request["subtype"] == subtype) return frame;
