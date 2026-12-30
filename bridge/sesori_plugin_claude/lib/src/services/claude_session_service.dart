@@ -169,7 +169,16 @@ final class ClaudeSessionService({
   required final Stream<Duration?> _idleTimeoutChanges,
 }) {
   this {
-    _processes.events.listen(dropOnError(handle: _handleProcessEvent, failedTurnEnd: null)).addTo(_subscriptions);
+    _processes.events
+        .listen(
+          dropOnError(
+            operation: "tracking the session's work",
+            sessionIdOf: (event) => event.sessionId,
+            handle: _handleProcessEvent,
+            failedTurnEnd: null,
+          ),
+        )
+        .addTo(_subscriptions);
     _idleTimeoutChanges.listen(_handleIdleTimeoutChange).addTo(_subscriptions);
   }
 

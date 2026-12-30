@@ -70,7 +70,16 @@ final class ClaudePlugin({
               .forEach(_eventBuffer.add),
         )
         .addTo(_subscriptions);
-    _processes.events.listen(dropOnError(handle: _handleProcessEvent, failedTurnEnd: null)).addTo(_subscriptions);
+    _processes.events
+        .listen(
+          dropOnError(
+            operation: "showing it",
+            sessionIdOf: (event) => event.sessionId,
+            handle: _handleProcessEvent,
+            failedTurnEnd: null,
+          ),
+        )
+        .addTo(_subscriptions);
     _weeklyAllowance.readings
         .listen((allowance) => _eventBuffer.add(BridgeSseWeeklyAllowanceChanged(allowance: allowance)))
         .addTo(_subscriptions);

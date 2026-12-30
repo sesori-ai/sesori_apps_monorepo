@@ -956,12 +956,14 @@ final class ClaudeSessionProcessRepository({
 
     process.messages = client.messages.listen(
       dropOnError(
+        operation: "tracking its turn",
+        sessionIdOf: (_) => sessionId,
         handle: handle,
         failedTurnEnd: (message) => message is! ClaudeResultMessage
             ? null
             : ClaudeStreamMessage.parse({
                 "type": "result",
-                "session_id": message.sessionId,
+                "session_id": sessionId,
                 "uuid": message.uuid,
                 "is_error": true,
               }),

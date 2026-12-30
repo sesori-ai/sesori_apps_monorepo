@@ -416,16 +416,29 @@ class ClaudeStreamClient({
       return;
     }
     if (decoded is! Map) {
-      Log.d("[$_logTag] non-object frame: ${_redactForLog(line)}");
+      final kind = switch (decoded) {
+        String() => "string",
+        List() => "list",
+        num() => "number",
+        bool() => "boolean",
+        _ => "null",
+      };
+      Log.d("[$_logTag] non-object frame: $kind");
       return;
     }
 
     dropOnError<Map<String, Object?>>(
+      operation: "reading it",
+      sessionIdOf: (_) => _launchSpec.launch.sessionId,
       handle: (json) => _handleMessage(ClaudeStreamMessage.parse(json)),
       failedTurnEnd: (json) => json["type"] != "result"
           ? null
           : {
-              for (final key in ["type", "session_id", "uuid", "origin"]) key: json[key],
+              "type": "result",
+              "session_id": _launchSpec.launch.sessionId,
+              // The parser takes a uuid only as text and an origin only as a kind it knows.
+              "uuid": json["uuid"],
+              "origin": json["origin"],
               "is_error": true,
             },
     )(decoded.cast());
@@ -436,7 +449,7 @@ class ClaudeStreamClient({
       case ClaudeControlResponseMessage(:final requestId):
         final completer = requestId == null ? null : _pending.remove(requestId);
         if (completer == null) {
-          Log.d("[$_logTag] control response for unknown request_id=$requestId");
+          Log.d("[$_logTag] control response for unknown request_id=${_nameForLog(requestId)}");
         } else if (message.isSuccess) {
           completer.complete(message.payload);
         } else {
@@ -451,7 +464,7 @@ class ClaudeStreamClient({
       case ClaudeUnknownMessage(:final type, :final subtype):
         // Debug, never a warning per line: the protocol adds message types
         // frequently and a warning would drown the log on a routine upgrade.
-        Log.d("[$_logTag] unmodelled frame type=$type subtype=$subtype");
+        Log.d("[$_logTag] unmodelled frame type=${_nameForLog(type)} subtype=${_nameForLog(subtype)}");
       case ClaudeInitMessage():
       case ClaudeStatusMessage():
       case ClaudeTaskStartedMessage():
@@ -472,6 +485,12 @@ class ClaudeStreamClient({
 
     if (!_messages.isClosed) _messages.add(message);
   }
+
+  static final RegExp _protocolName = RegExp(r"^[\w-]{1,40}$");
+
+  /// [value] when it looks like a protocol name: a damaged frame can hold chat
+  /// text in its place.
+  static String? _nameForLog(String? value) => value == null || _protocolName.hasMatch(value) ? value : "<not a name>";
 
   /// Masks JSON-style secret values before logging a frame. A best-effort
   /// string scrub rather than a JSON re-encode, so a partial or non-JSON frame

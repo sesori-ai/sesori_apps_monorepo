@@ -415,10 +415,10 @@ defaults and queued client sends coherent.
   Closing an active child emits its idle status before any deferred root release.
   Unloading a completed child (`notLoaded`) keeps it idle and does not make its
   parent busy again.
-- Claude Code: a message the bridge fails to read or handle is dropped alone: the log names the error's type and stack
-  trace, never its text or the message, the next message is handled, and other chats go on. When the dropped message
-  is a readable line that ends a turn, the turn ends as failed. A dropped control reply ends its request at the usual
-  timeout.
+- Claude Code: a message the bridge fails to read or handle is dropped alone: the log names the session,
+  the step, the error's type and its stack trace, never its text or the message, the next message is handled, and other
+  chats go on. When the dropped message is a readable line that ends a turn, that chat's turn ends as failed, whatever
+  session the message names. A dropped control reply ends its request at the usual timeout.
 - Claude Code: a slash command sent while a background sub-agent works ends with its own result: the session goes back
   to idle, and prompts and Sesori notices sent after it settle and arrive as usual.
 - Claude Code: two Sesori notices sent almost together to an idle session, or right after a bridge restart, start one turn

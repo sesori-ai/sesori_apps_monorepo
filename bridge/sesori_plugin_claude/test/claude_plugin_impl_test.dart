@@ -3212,6 +3212,22 @@ void main() {
           if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
       ];
 
+      /// One failed row and one settled turn, in the session the process was
+      /// started for, whatever the message itself names.
+      void expectFailedOnce() {
+        expect(errorRows(), [ClaudeEventDispatcher.turnFailedMessage]);
+        expect(
+          [
+            for (final event in events)
+              if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.sessionID,
+          ],
+          [testSessionId],
+        );
+        expect(events.whereType<BridgeSseSessionError>().map((event) => event.sessionID), [testSessionId]);
+        expect(events.whereType<BridgeSseSessionIdle>().map((event) => event.sessionID), [testSessionId]);
+        expect(logs.join(), isNot(contains("private words")));
+      }
+
       Future<bool> isIdle() async =>
           (await harness.plugin.getSessionStatuses())[testSessionId] is PluginSessionStatusIdle &&
           harness.sessionService.currentWorkState == PluginWorkState.idle;
@@ -3251,13 +3267,15 @@ void main() {
         await harness.createSession();
       });
 
-      for (final (name, frame) in <(String, Map<String, Object?>)>[
+      for (final (name, operation, frame) in <(String, String, Map<String, Object?>)>[
         (
           "one that cannot be parsed",
+          "reading it",
           {..._reply(id: "msg-bad", text: "private words"), "api_error_status": "<huge>"},
         ),
         (
           "one the session service fails on",
+          "tracking the session's work",
           _assistantToolUse(
             id: "wakeup",
             name: "ScheduleWakeup",
@@ -3266,6 +3284,7 @@ void main() {
         ),
         (
           "one the live mapping fails on",
+          "showing it",
           _blockEvent({
             "type": "content_block_start",
             "index": "<huge>",
@@ -3287,19 +3306,27 @@ void main() {
           expect(events.whereType<BridgeSseSessionError>(), isEmpty);
           // The error's own text can quote the message: only its type is logged.
           final dropped = logs.singleWhere((line) => line.contains("dropped a message"));
-          expect(dropped, allOf(contains("UnsupportedError"), contains("claude_")));
+          expect(
+            dropped,
+            allOf(contains("UnsupportedError"), contains("claude_"), contains("$testSessionId while $operation")),
+          );
           expect(logs.join(), isNot(anyOf(contains("private words"), contains("Infinity"))));
           await expectNextTurnWorks();
         });
       }
 
       test("a turn's end that cannot be parsed fails that turn", () async {
-        emitDamaged({..._result(), "uuid": "result-1", "api_error_status": "<huge>"});
+        emitDamaged({
+          ..._result(),
+          "session_id": "private words",
+          "uuid": "result-1",
+          "origin": {"kind": "private words"},
+          "api_error_status": "<huge>",
+        });
         await pump();
 
         expect(await isIdle(), isTrue);
-        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
-        expect(errorRows(), [ClaudeEventDispatcher.turnFailedMessage]);
+        expectFailedOnce();
         await expectNextTurnWorks();
       });
 
@@ -3309,13 +3336,11 @@ void main() {
           if (line.contains("turn usage not counted")) throw StateError("private words");
           logs.add(line);
         };
-        harness.processes.single.emit({..._result(), "uuid": "result-1"});
+        harness.processes.single.emit({..._result(), "session_id": "private words", "uuid": "result-1"});
         await pump();
 
         expect(await isIdle(), isTrue);
-        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
-        expect(errorRows(), [ClaudeEventDispatcher.turnFailedMessage]);
-        expect(logs.join(), isNot(contains("private words")));
+        expectFailedOnce();
         await expectNextTurnWorks();
       });
 

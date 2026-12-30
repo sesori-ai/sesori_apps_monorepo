@@ -2,7 +2,7 @@ import "dart:async";
 import "dart:convert";
 
 import "package:claude_plugin/claude_plugin.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -331,6 +331,49 @@ void main() {
       expect(await client.sendControlRequest(subtype: "interrupt"), isEmpty);
       // The parser's error quotes the line it failed on.
       expect(logs.join(), allOf(contains("FormatException"), isNot(contains("private"))));
+    });
+
+    test("debug logs name what a frame is, never what it says", () async {
+      final (previousSink, previousLevel) = (Log.sink, Log.level);
+      addTearDown(() {
+        Log.sink = previousSink;
+        Log.level = previousLevel;
+      });
+      final logs = <String>[];
+      final connected = await connectTestClient();
+      final (client, fake) = (connected.client, connected.fake);
+      final received = <ClaudeStreamMessage>[];
+      final subscription = client.messages.listen(received.add);
+      addTearDown(subscription.cancel);
+      Log.sink = logs.add;
+      Log.level = LogLevel.debug;
+
+      for (final frame in <Object?>[
+        "private words",
+        [
+          {"type": "text", "text": "private words"},
+        ],
+        3,
+        true,
+        null,
+        {"type": "private words", "subtype": "private words"},
+        {"type": "new_frame", "subtype": "new-kind"},
+        {
+          "type": "control_response",
+          "response": {"subtype": "success", "request_id": "private words"},
+        },
+      ]) {
+        fake.emitRaw(utf8.encode("${jsonEncode(frame)}\n"));
+      }
+      await pump();
+
+      final log = logs.join("\n");
+      expect(log, isNot(contains("private")));
+      for (final kind in ["string", "list", "number", "boolean", "null"]) {
+        expect(log, contains("non-object frame: $kind"));
+      }
+      expect(log, contains("type=new_frame subtype=new-kind"));
+      expect(received, hasLength(3));
     });
 
     test("times out when no reply arrives", () async {
