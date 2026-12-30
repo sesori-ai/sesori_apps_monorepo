@@ -227,7 +227,7 @@ void main() {
         ..busy()
         ..fail()
         ..event(
-          event: const NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: "SEO")),
+          event: const NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: "SEO", failsHarness: true)),
         )
         ..idle();
       async.elapse(const Duration(hours: 1));
