@@ -34,7 +34,7 @@ As your user and without `sudo`, install the Bridge and sign in once:
 
 ```bash
 curl -fsSL https://sesori.com/install | bash
-sesori-bridge
+~/.local/bin/sesori-bridge
 ```
 
 Stop it with `Ctrl+C`, then create the
@@ -55,11 +55,10 @@ sudo systemctl restart sesori-bridge
 
 ```bash
 systemctl status sesori-bridge --no-pager
-journalctl -u sesori-bridge -n 100
+sudo journalctl -u sesori-bridge -n 100
 ```
 
-Technical details are in `~/.local/share/sesori/logs/bridge.log`. If the system ends processes because memory runs out,
-`sudo dmesg -T | grep -i oom` shows it.
+If the system ends processes because memory runs out, `sudo dmesg -T | grep -i oom` shows it.
 
 ## If your service runs as root
 
