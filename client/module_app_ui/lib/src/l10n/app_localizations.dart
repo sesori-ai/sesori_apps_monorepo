@@ -181,7 +181,7 @@ abstract class AppLocalizations {
   /// macOS 27.3 and later: how to turn on Full Disk Access, in one line on the docked home card and the Settings row. The quoted button is macOS's own.
   ///
   /// In en, this message translates to:
-  /// **'Press + under the list, choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.'**
+  /// **'Choose Full Disk Access, press + under the list and choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.'**
   String get desktopFileAccessStepsAddByHand;
 
   /// Title of the macOS desktop first run's Full Disk Access screen, shown before the AI picker while access is denied.
