@@ -227,6 +227,22 @@ void main() {
     }
   });
 
+  test("a model's limit covers its family, ids outside the catalog too", () {
+    for (final (modelId, isCovered) in [
+      ("opus", true),
+      ("opus[1m]", true),
+      ("claude-opus-4-1-20250805", true),
+      ("sonnet", false),
+      ("octopus", false),
+    ]) {
+      expect(
+        const ClaudePluginDescriptor().modelLimitCovers(limitedModel: "Opus", modelId: modelId),
+        isCovered,
+        reason: modelId,
+      );
+    }
+  });
+
   test("an unknown limit is reported without the words of the message", () {
     final previous = Log.sink;
     addTearDown(() => Log.sink = previous);

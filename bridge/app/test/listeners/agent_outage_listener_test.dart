@@ -525,6 +525,7 @@ void main() {
       run((async, bridge) {
         // No other account or harness: another model is still a way out.
         bridge.accounts.added = [];
+        bridge.plugins.startable = [];
         bridge.turn(usedUpUntil: () => _today, limitedModel: "Fable");
         bridge.turn(sessionId: "Docs");
         async.elapse(AgentOutageService.settleAfter);
@@ -533,8 +534,7 @@ void main() {
           notices.sent.single.notice.guidance,
           "The Fable allowance of the computer's own login is used up; other models still work. Affected: SEO "
           "(agent_id: ${seo.id}). SEO continues by itself after the reset, so don't message SEO about it. To go on "
-          "sooner, move SEO to another model, account or harness with set_agent_model. On another harness SEO goes on by "
-          "itself; after a new model or account, message SEO to go on.",
+          "sooner, move SEO to another model with set_agent_model, then message SEO to go on.",
         );
         String? outage({required SesoriAgent agent}) => resultOf(
           async: async,
@@ -577,8 +577,10 @@ void main() {
         bridge.turn(usedUpUntil: () => _today, limitedModel: "Opus");
         async.elapse(AgentOutageService.settleAfter);
         expect(shown().$1, "out of Opus usage until 20:20");
-        sessions.models["SEO"] = "sonnet";
-        expect(shown(), (null, null));
+        for (final other in ["sonnet", "octopus"]) {
+          sessions.models["SEO"] = other;
+          expect(shown(), (null, null), reason: "the harness, not the name, says what the limit covers: $other");
+        }
         sessions.models["SEO"] = "opus";
         expect(shown().$1, "out of Opus usage until 20:20", reason: "Opus is still used up");
 
@@ -632,20 +634,48 @@ void main() {
   test("offers a move only to where the agent can go", () {
     run((async, bridge) {
       var day = _today;
-      for (final (accounts, harnesses, offered) in [
-        (<HarnessAccountSummary>[], <String>[], false),
-        (<HarnessAccountSummary>[], ["other"], true),
-        (_workAccount, <String>[], true),
-      ]) {
+      const itself = "On another harness SEO goes on by itself";
+      const none = <HarnessAccountSummary>[];
+      final cases = [
+        (null, none, <String>[], null),
+        (null, _workAccount, <String>[], "account with set_agent_model, then message SEO to go on."),
+        (null, none, ["other"], "harness with set_agent_model. $itself."),
+        (
+          null,
+          _workAccount,
+          ["other"],
+          "account or harness with set_agent_model. $itself; after a new account, message SEO to go on.",
+        ),
+        ("Opus", none, <String>[], "model with set_agent_model, then message SEO to go on."),
+        ("Opus", _workAccount, <String>[], "model or account with set_agent_model, then message SEO to go on."),
+        (
+          "Opus",
+          none,
+          ["other"],
+          "model or harness with set_agent_model. $itself; after a new model, message SEO to go on.",
+        ),
+        (
+          "Opus",
+          _workAccount,
+          ["other"],
+          "model, account or harness with set_agent_model. $itself; after a new model or account, message SEO to go on.",
+        ),
+      ];
+      for (final (limitedModel, accounts, harnesses, offered) in cases) {
         bridge.accounts.added = accounts;
         bridge.plugins.startable = harnesses;
-        bridge.turn(usedUpUntil: () => day);
+        bridge.turn(usedUpUntil: () => day, limitedModel: limitedModel);
         async.elapse(AgentOutageService.settleAfter);
-        expect(notices.sent.last.notice.guidance.contains("set_agent_model"), offered);
+        expect(
+          notices.sent.last.notice.guidance,
+          endsWith(
+            "so don't message SEO about it.${offered == null ? "" : " To go on sooner, move SEO to another $offered"}",
+          ),
+        );
         async.elapse(const Duration(hours: 24));
         day = day.add(const Duration(days: 1));
       }
-      expect(notices.sent, hasLength(3));
+      expect(notices.sent, hasLength(cases.length));
     });
   });
 
@@ -866,6 +896,10 @@ final class _Sessions() implements SessionRepository {
   };
 
   @override
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      limitedModel == "Opus" && const {"opus", "claude-opus-4-8"}.contains(modelId);
+
+  @override
   Future<Session?> getCatalogSession({required String sessionId}) async => Session(
     id: sessionId,
     pluginId: "fake",
@@ -939,7 +973,7 @@ final class _Accounts() implements HarnessAccountService {
 
 final class _Plugins() implements PluginLifecycleService {
   /// The other harnesses that can start a session.
-  List<String> startable = [];
+  List<String> startable = ["other"];
 
   @override
   List<PluginMetadata> get metadataSnapshot => [

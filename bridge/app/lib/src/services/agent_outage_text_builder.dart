@@ -39,8 +39,8 @@ class const AgentOutageTextBuilder() {
     };
   }
 
-  /// [canMove] says whether [agent] has another account or harness to go to.
-  /// With only [limitedModel] used up, another model is always left.
+  /// Offers [agent] only the ways out it has. With only [limitedModel] used
+  /// up, another model is always left.
   SessionNotice usedUp({
     required SesoriAgent agent,
     required String harness,
@@ -48,7 +48,8 @@ class const AgentOutageTextBuilder() {
     required DateTime? resetAt,
     required String? limitedModel,
     required AgentOutageEnd end,
-    required bool canMove,
+    required bool hasOtherAccount,
+    required bool hasOtherHarness,
     required DateTime now,
   }) {
     final name = agent.name;
@@ -62,9 +63,30 @@ class const AgentOutageTextBuilder() {
             AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so message $name after it to go on.",
             AgentOutageEnd.resetUnknown => "$harness gave no reset time, so nothing continues by itself: message $name once the allowance is back.",
           }}"
-          "${limitedModel != null || canMove ? " To go on sooner, move $name to another ${limitedModel == null ? "" : "model, "}account or harness with set_agent_model. "
-                    "On another harness $name goes on by itself; after a new ${limitedModel == null ? "" : "model or "}account, message $name to go on." : ""}",
+          "${_waysOut(name: name, hasOtherModel: limitedModel != null, hasOtherAccount: hasOtherAccount, hasOtherHarness: hasOtherHarness)}",
     );
+  }
+
+  static String _waysOut({
+    required String name,
+    required bool hasOtherModel,
+    required bool hasOtherAccount,
+    required bool hasOtherHarness,
+  }) {
+    // After these the agent waits for a message; on another harness it goes on by itself.
+    final sameHarness = [if (hasOtherModel) "model", if (hasOtherAccount) "account"];
+    if (sameHarness.isEmpty && !hasOtherHarness) return "";
+    final targets = [...sameHarness, if (hasOtherHarness) "harness"];
+    final offered = targets.length == 1
+        ? targets.single
+        : "${targets.sublist(0, targets.length - 1).join(", ")} or ${targets.last}";
+    final after = switch ((sameHarness.isNotEmpty, hasOtherHarness)) {
+      (_, false) => ", then message $name to go on.",
+      (false, true) => ". On another harness $name goes on by itself.",
+      (true, true) =>
+        ". On another harness $name goes on by itself; after a new ${sameHarness.join(" or ")}, message $name to go on.",
+    };
+    return " To go on sooner, move $name to another $offered with set_agent_model$after";
   }
 
   SessionNotice failed({required SesoriAgent agent, required String harness, required String account}) => _notice(

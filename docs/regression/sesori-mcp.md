@@ -529,8 +529,9 @@ own, because there a session given one breaks the profile's own servers
     retired agent, or an allowance whose reset has passed by then. A good turn is judged the same way; only a failure
     after it takes the "works again" back. A stopped turn leaves what the turn before it is still to be told.
   - Each agent is judged and told by itself, so five agents on one used-up account give five notices.
-  - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
-    no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
+  - One on a used-up allowance also offers `set_agent_model` to go on sooner, naming only what is there: another model
+    when just one is used up, another login of the harness, another harness that can start. With none of them it offers
+    nothing. Any number of failed turns in a row is one outage, until a turn ends well.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
     no longer show it, and no "works again" follows for the old login, also when the agent comes back to it.
   - When Claude Code names one model's limit ("You've hit your Opus limit"), only that model is used up: Sesori reads

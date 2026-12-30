@@ -1314,6 +1314,10 @@ class SessionRepository({
   /// Whether [pluginId]'s history may be imported while a session runs a turn.
   bool replaysHistoryDuringTurn({required String pluginId}) => _runtime.replaysHistoryDuringTurn(pluginId: pluginId);
 
+  /// Whether [pluginId]'s used-up [limitedModel] keeps [modelId] from working too.
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      _runtime.modelLimitCovers(pluginId: pluginId, limitedModel: limitedModel, modelId: modelId);
+
   /// The id the harness history of [sessionId] gives the user message sent as
   /// [promptId], or null when that history can't tell.
   Future<String?> historyMessageId({required String sessionId, required String promptId}) async {

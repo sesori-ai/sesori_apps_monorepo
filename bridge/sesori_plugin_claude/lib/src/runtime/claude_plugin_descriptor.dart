@@ -109,6 +109,11 @@ final class const ClaudePluginDescriptor({
   @override
   String? historyMessageId({required String promptId}) => claudePromptMessageId(promptId: promptId);
 
+  /// Claude Code names a model's limit after its family, such as "Opus".
+  @override
+  bool modelLimitCovers({required String limitedModel, required String modelId}) =>
+      ClaudeBackendCatalogRepository.familyOf(modelId: modelId) == limitedModel.toLowerCase();
+
   @override
   PluginProjectOwnership get projectOwnership => PluginProjectOwnership.bridgeDerived;
 

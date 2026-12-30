@@ -334,6 +334,9 @@ class PluginRuntime({
   String? historyMessageId({required String pluginId, required String promptId}) =>
       _slots[pluginId]?.registration.descriptor.historyMessageId(promptId: promptId);
 
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      _slots[pluginId]?.registration.descriptor.modelLimitCovers(limitedModel: limitedModel, modelId: modelId) ?? true;
+
   bool supportsSideQuestions({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.supportsSideQuestions ?? false;
 
