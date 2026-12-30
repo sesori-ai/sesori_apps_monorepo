@@ -284,8 +284,13 @@ enum AgentTool({
         "Hand a session from list_outside_sessions to a new long-lived agent in your profile: the session itself "
         "becomes the agent's one conversation, so it keeps everything said so far, on the session's own harness, "
         "folder and model, with every action approved from now on, within its brief's limits. Its role becomes its "
-        "first instructions. Ask "
-        "the user to close the session in their terminal or IDE first, since both would write to it. Sesori only.",
+        "first instructions. This can't be undone yet, not even by retiring the agent. So first tell the user in one "
+        "plain sentence that the session becomes the agent's from then on, that the agent works without asking for "
+        "each action, that this can't be undone yet, and how to go on with it in a terminal. Call this only once they "
+        "agreed to that and closed the session in their terminal or IDE, since both would write to it. If they only "
+        "want to go on with it by hand, tell them how to resume it in a terminal instead: in its folder, from the "
+        "harness's own list of sessions, such as claude --resume for Claude Code. The session_id is Sesori's own, so "
+        "it doesn't work there. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
