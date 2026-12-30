@@ -69,7 +69,7 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
   /// The description, the only text of the editor that can be spoken: a log
   /// excerpt is not for words.
   late final VoiceFieldId _voiceField = (
-    surface: VoiceSurface(take: _addWords),
+    surface: VoiceSurface(item: "issue-report", take: _addWords),
     kind: VoiceFieldKind.note,
     id: "description",
   );

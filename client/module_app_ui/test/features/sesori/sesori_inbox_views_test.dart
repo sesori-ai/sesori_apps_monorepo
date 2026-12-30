@@ -278,6 +278,7 @@ void main() {
   setUp(() {
     cubit = _MockInboxCubit();
     notes = {};
+    when(() => cubit.isClosed).thenReturn(false);
     when(() => cubit.todoNote(todoId: any(named: "todoId"))).thenAnswer(
       (invocation) => notes[invocation.namedArguments[#todoId]],
     );
@@ -1869,18 +1870,78 @@ void main() {
     verify(() => cubit.markDone(todoId: "dns", note: "Added it at nine")).called(1);
   });
 
-  testWidgets("closing the To-do while the user speaks offers the words to copy", (tester) async {
-    notes["dns"] = "Added it";
-    final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine");
-    final gesture = await holdMicrophone(tester: tester, field: note);
-    navigator.pop();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(detail, findsNothing);
-    expect(find.text("Copy text"), findsOneWidget);
-    expect(notes["dns"], "Added it");
+  group("after the user left the To-do,", () {
+    late StreamController<InboxState> states;
+    late Completer<String> transcript;
+
+    Future<NavigatorState> leaveWhileSpeaking(WidgetTester tester) async {
+      states = StreamController<InboxState>();
+      addTearDown(states.close);
+      transcript = Completer<String>();
+      whenListen(cubit, states.stream, initialState: loaded());
+      notes["dns"] = "Added it";
+      final navigator = await pumpDetail(tester, todo: _dns, spoken: "at nine", transcript: transcript.future);
+      final gesture = await holdMicrophone(tester: tester, field: note);
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await gesture.up();
+      await tester.pump();
+      expect(detail, findsNothing);
+      return navigator;
+    }
+
+    testWidgets("words go into its unsent note while it is open", (tester) async {
+      await leaveWhileSpeaking(tester);
+      transcript.complete("at nine");
+      await tester.pumpAndSettle();
+      expect(notes["dns"], "Added it at nine");
+      expect(find.text("Copy text"), findsNothing);
+    });
+
+    testWidgets("words are offered to copy when it closed, also when it came back", (tester) async {
+      await leaveWhileSpeaking(tester);
+      states
+        ..add(
+          loaded(
+            open: const [],
+            settled: [_dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Done", settledAt: 5))],
+          ),
+        )
+        ..add(loaded(open: [_dns.copyWith(updatedAt: 9)]));
+      await tester.pump();
+      transcript.complete("at nine");
+      await tester.pumpAndSettle();
+      expect(notes["dns"], "Added it");
+      expect(find.text("Copy text"), findsOneWidget);
+    });
+
+    testWidgets("words are offered to copy when it is open again", (tester) async {
+      final navigator = await leaveWhileSpeaking(tester);
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(
+            body: SingleChildScrollView(
+              child: SesoriTodoDetail(
+                todo: _dns,
+                openExternalLink: _noLinks,
+                createFilePreviewCubit: _noPreview,
+                knownClosed: false,
+                createMcpSignInCubit: _noMcp,
+                openIssueReportEditor: _noIssueReport,
+                openSender: _noSender,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      transcript.complete("at nine");
+      await tester.pumpAndSettle();
+      expect(notes["dns"], "Added it");
+      expect(find.text("Copy text"), findsOneWidget);
+    });
   });
 
   for (final isOffline in [false, true]) {
