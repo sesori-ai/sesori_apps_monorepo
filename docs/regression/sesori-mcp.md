@@ -519,20 +519,22 @@ own, because there a session given one breaks the profile's own servers
   goes on by itself. One more says "<agent> works again" after a turn that ended well.
   - A failure is judged one minute after its last error or the turn's end: an agent that works again by then, or whose
     harness still retries, is not told about. Neither is a turn the user stopped, a missing sign-in (above), a paused or
-    retired agent.
+    retired agent, or an allowance whose reset has passed by then. A good turn is judged the same way; only a failure
+    after it takes the "works again" back, a stopped turn does not.
+  - Each agent is judged and told by itself, so five agents on one used-up account give five notices.
   - One on a used-up allowance also offers `set_agent_model` to go on sooner, unless the harness has no other login and
     no other harness can start. Any number of failed turns in a row is one outage, until a turn ends well.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
-    no longer show it, and no "works again" follows for the old login.
+    no longer show it, and no "works again" follows for the old login, also when the agent comes back to it.
   - The outage is one `agent_outages` session record, so a restart does not tell it again. A failure after the told
     reset or on another login, or a used-up allowance after a plain failure, is a new outage. The notices are kept
     notices, so one that Sesori's harness can't take now goes out once it can, after a restart too, and in order: it can
-    then tell of an outage that is over, followed by the "works again". A bridge that ends within that minute tells
-    nothing until the next failed turn.
-  - Agents of one harness and login, out until the same time and known when the notice goes out, share it. Agents that
-    work again share theirs too.
+    then tell of an outage that is over, followed by the "works again". Until that minute is over the outage is only in
+    memory, and `list_agents` and `message_agent` don't show it. A bridge that ends within it tells nothing; the next
+    failed turn does, or the next good one for a lost "works again".
   - Only Claude Code, Pi and Codex say that an allowance is used up, Codex without the reset time; a failed turn on any
-    other harness is told as failed. Logs name no account, message or error text.
+    other harness is told as failed. Logs name no account and no message; a database error is
+    logged without its values.
   - `list_agents` shows each agent's login and its outage. `message_agent` to an agent out of usage still sends the
     message at once and says that it waits in the conversation, and whether another message is needed after the reset.
     Both go by the reset time once it passed.

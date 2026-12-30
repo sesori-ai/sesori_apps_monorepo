@@ -152,6 +152,7 @@ void main() {
   late WorkListService work;
   late AddedMcpServerRepository addedServers;
   late SesoriAgentService service;
+  late NoAgentOutages outages;
   late KeptNoticeService keptNotices;
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
@@ -358,7 +359,9 @@ void main() {
     );
     secretRuns = _SecretRuns();
     addedServers = await loadTestAddedMcpServers(database: db);
+    outages = NoAgentOutages();
     service = SesoriAgentService(
+      outages: outages,
       agents: agents,
       duties: duties,
       dutyStates: dutyStates,
@@ -452,7 +455,7 @@ void main() {
       agents: service,
       outsideSessions: outsideSessions,
       worktrees: _UnusedAgentWorktreeService(),
-      outages: const NoAgentOutages(),
+      outages: outages,
     );
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
@@ -678,10 +681,12 @@ void main() {
       expect(atRelease.single.stopped, [agent.sessionId]);
       expect(atRelease.single.account, isNull);
       expect(await accountOf(sessionId: agent.sessionId), "work");
+      expect(outages.forgotten, [agent.sessionId]);
 
       // The account it is on already changes nothing.
       await service.setAccountForUser(agentId: agent.id, accountId: "work");
       expect(plugin.releasedSessions, hasLength(1));
+      expect(outages.forgotten, hasLength(1));
     });
 
     test("switching the orchestrator also keeps the account for its profile", () async {
@@ -1922,6 +1927,7 @@ void main() {
       final moved = await agents.agentById(agentId: agent.id);
       if (moved == null) fail("the agent left the roster");
       expect(moved.pluginId, "other");
+      expect(outages.forgotten, [moved.sessionId]);
       expect(notices.delivered, hasLength(delivered));
       expect(await agents.pendingOpeningNotice(agentId: agent.id), isNotNull);
 

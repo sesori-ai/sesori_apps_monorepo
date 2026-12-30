@@ -5,12 +5,13 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "package:sesori_shared/sesori_shared.dart"
     show MessageAssistant, MessageError, MessageErrorKind, MessageSender, SessionStatusBusy;
 
+import "../repositories/models/agent_outage.dart";
 import "../repositories/models/normalized_bridge_event.dart";
 import "../services/agent_outage_service.dart";
 import "../services/session_event_dispatcher.dart";
 
 /// Reports how the agents' turns go to [AgentOutageService], and has it settle
-/// one [AgentOutageService.settleAfter] after its last error or end.
+/// each session [AgentOutageService.settleAfter] what is to be judged.
 class AgentOutageListener({
   required final Stream<NormalizedSourcedBridgeEvent> _events,
   required final Stream<String> _stoppedSessions,
@@ -26,13 +27,13 @@ class AgentOutageListener({
       // Source errors are surfaced by the dispatcher's own consumers.
       onError: (Object _) {},
     );
-    _stopsSubscription ??= _stoppedSessions.listen((sessionId) => _service.ignoreTurn(sessionId: sessionId));
+    _stopsSubscription ??= _stoppedSessions.listen((sessionId) => _service.noteStop(sessionId: sessionId));
   }
 
   void _observe({required NormalizedBridgeEvent event}) {
     if (idleSessionIdOf(event: event) case final sessionId?) {
       // The bridge stopped the harness under the turn.
-      if (event is NormalizedTerminalHandoff) _service.ignoreTurn(sessionId: sessionId);
+      if (event is NormalizedTerminalHandoff) _service.noteStop(sessionId: sessionId);
       if (_service.noteTurnEnded(sessionId: sessionId)) _schedule(sessionId: sessionId);
       return;
     }
@@ -44,21 +45,28 @@ class AgentOutageListener({
       ):
         _service.noteReply(sessionId: sessionId);
       case NormalizedQuotaInterruptionEvent(:final sessionId, :final resetAt):
-        if (_service.noteUsedUp(sessionId: sessionId, resetAt: resetAt)) _schedule(sessionId: sessionId);
+        _noteFailure(
+          sessionId: sessionId,
+          failure: AgentOutage.usedUp(resetAt: resetAt),
+        );
       // Not every failed turn comes with a session error: some Pi ones only show their failed row.
       case NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: final sessionId?)) ||
           NormalizedMessageEvent(
             message: MessageError(sessionID: final sessionId, kind: MessageErrorKind.failure),
           ):
-        if (_service.noteError(sessionId: sessionId)) _schedule(sessionId: sessionId);
+        _noteFailure(sessionId: sessionId, failure: const AgentOutage.failed());
       case NormalizedOtherEvent(event: BridgeSseSessionSignInFailed(sessionID: final sessionId)):
-        _service.ignoreTurn(sessionId: sessionId);
+        _service.noteSignInFailure(sessionId: sessionId);
       case NormalizedStatusEvent() ||
           NormalizedMessageEvent() ||
           NormalizedQueuedPromptsEvent() ||
           NormalizedOtherEvent() ||
           NormalizedTerminalHandoff():
     }
+  }
+
+  void _noteFailure({required String sessionId, required AgentOutage failure}) {
+    if (_service.noteFailure(sessionId: sessionId, failure: failure)) _schedule(sessionId: sessionId);
   }
 
   void _schedule({required String sessionId}) {
