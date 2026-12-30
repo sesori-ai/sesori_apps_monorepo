@@ -194,6 +194,9 @@ account and per-bridge ownership, and the connection states the app presents.
   (Wi-Fi drop, VPN toggle, sleep/wake) surfaces as a socket close and enters
   reconnect within roughly two ping intervals instead of waiting on request
   timeouts or relay-side reaping.
+- A bridge that comes online in the moment the client is still settling as offline is
+  connected at once; the client never waits for a notice that has already arrived. Restart
+  the relay several times with the app open: app and bridge come back together each time.
 - A reconnect that outlasts the overlay grace window surfaces the mobile banner or desktop pill;
   reconnects that resolve within the window (foreground resume, bridge handover) stay quiet.
   A relay drop observed while the phone is backgrounded (common on Android) parks in connection lost; the
