@@ -203,7 +203,7 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   app, finishes the recording too, and its words are in the field when it opens again.
   Another window over the desktop app does not stop it. Signing out drops what is being said.
 - A page update while the user speaks changes nothing about the recording. Words for a question that left the page go to
-  "Anything else?"; words for a page that was answered or closed meanwhile are offered with "Copy text".
+  "Anything else?", also when the page closed before they arrived; words for a page that was answered or closed meanwhile are offered with "Copy text".
 - Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. The server's
   limit says "Too many recordings in a short time. Wait a minute, then try again."
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it

@@ -43,21 +43,6 @@ class const _VoiceFieldsHost({required final Widget child}) extends StatefulWidg
 
 class _VoiceFieldsHostState() extends State<_VoiceFieldsHost> {
   late final VoiceFields _fields = VoiceFields(cubit: context.read<VoiceFieldsCubit>());
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    // The microphone stops in the background, so what was said so far is kept.
-    // A desktop window is only hidden, also when another one covers it.
-    _lifecycle = AppLifecycleListener(onPause: context.read<VoiceFieldsCubit>().finishAll);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => BlocListener<VoiceFieldsCubit, VoiceFieldsState>(

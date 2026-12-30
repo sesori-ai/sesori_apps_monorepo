@@ -374,19 +374,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     sync(field: _rejectNote, text: cubit.rejectNote);
   }
 
-  /// Puts [words] spoken for [field] in at its cursor. A question that left the
-  /// page while the user spoke leaves them to "Anything else?".
+  /// Puts [words] spoken for [field] in at the cursor of its [spokenWordsTarget].
   bool _addWords({required VoiceFieldId field, required String words}) {
     final cubit = context.read<PendingPageCubit>();
     if (cubit.state case PageEditing(:final page, :final draft)) {
-      final onPage = switch (field.kind) {
-        VoiceFieldKind.answer => _questionsOf(page: page).any(
-          (question) => question.id == field.id && question.kind is PageTextInput,
-        ),
-        VoiceFieldKind.questionNote => _questionsOf(page: page).any((question) => question.id == field.id),
-        VoiceFieldKind.note || VoiceFieldKind.refineNote || VoiceFieldKind.rejectNote => true,
-      };
-      final target = onPage ? field : (surface: field.surface, kind: VoiceFieldKind.note, id: field.surface);
+      final target = spokenWordsTarget(page: page, field: field);
       final answer = draft.answers[target.id];
       final controller = switch (target.kind) {
         VoiceFieldKind.answer => _field(
@@ -406,9 +398,6 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     }
     return false;
   }
-
-  static Iterable<PageQuestion> _questionsOf({required PendingPage page}) =>
-      page.sections.expand((section) => section.questions);
 
   /// Whether the user still speaks into a field of the page, which says so.
   bool _isSpeaking() {
