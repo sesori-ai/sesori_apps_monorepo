@@ -15,7 +15,10 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../support/image_actions_fixture.dart";
 
-class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
+  @override
+  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+}
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 

@@ -352,7 +352,10 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     }
 
     for (final MapEntry(key: id, value: field) in _answerFields.entries) {
-      sync(field: field, text: draft.textOf(questionId: id));
+      sync(
+        field: field,
+        text: draft.textOf(questionId: id),
+      );
     }
     for (final MapEntry(key: id, value: field) in _noteFields.entries) {
       sync(field: field, text: draft.answers[id]?.note);
@@ -384,7 +387,10 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
 
   /// Whether the user still speaks into a field of the page, which says so.
   bool _isSpeaking() => switch ((_voiceSurface, _voiceFields)) {
-    (final surface?, final fields?) when surface == _cubit.voiceSurface => fields.holdsBack(context: context, surface: surface),
+    (final surface?, final fields?) when surface == _cubit.voiceSurface => fields.holdsBack(
+      context: context,
+      surface: surface,
+    ),
     _ => false,
   };
 
