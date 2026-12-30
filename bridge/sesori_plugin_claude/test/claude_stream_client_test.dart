@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -298,6 +299,38 @@ void main() {
         connected.client.sendControlRequest(subtype: "list_models"),
         throwsA(isA<ClaudeControlException>()),
       );
+    });
+
+    test("a damaged reply is dropped: its request ends at the timeout and the next one is answered", () async {
+      final previousSink = Log.sink;
+      addTearDown(() => Log.sink = previousSink);
+      final logs = <String>[];
+      Log.sink = logs.add;
+      final fake = FakeClaudeProcess();
+      fake.onWrite((frame) {
+        final requestId = frame.field<String>("request_id");
+        if (frame.field<Map<String, Object?>>("request")["subtype"] == "list_models") {
+          fake.emitRaw(
+            utf8.encode(
+              '{"type":"control_response","response":{"request_id":"$requestId","response":"private words"\n',
+            ),
+          );
+        } else {
+          fake.emitControlResponse(requestId: requestId, payload: const {});
+        }
+      });
+      final client = ClaudeStreamClient(
+        launchSpec: testLaunchSpec(),
+        processFactory: (_) async => fake,
+        controlTimeout: const Duration(milliseconds: 50),
+      );
+      addTearDown(client.dispose);
+      await client.connect();
+
+      await expectLater(client.sendControlRequest(subtype: "list_models"), throwsA(isA<TimeoutException>()));
+      expect(await client.sendControlRequest(subtype: "interrupt"), isEmpty);
+      // The parser's error quotes the line it failed on.
+      expect(logs.join(), allOf(contains("FormatException"), isNot(contains("private"))));
     });
 
     test("times out when no reply arrives", () async {

@@ -4,6 +4,7 @@ import "dart:io" as io;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../foundation/claude_message_guard.dart";
 import "claude_launch_spec.dart";
 import "claude_process_factory.dart";
 import "models/claude_interrupt_response_dto.dart";
@@ -410,8 +411,8 @@ class ClaudeStreamClient({
     try {
       decoded = jsonDecode(line);
     } on Object catch (error) {
-      // A FormatException can embed a snippet of the offending frame.
-      Log.w("[$_logTag] failed to parse frame: ${_redactForLog("$error")}");
+      // Only the type: a FormatException embeds a snippet of the frame.
+      Log.w("[$_logTag] failed to parse frame: ${error.runtimeType}");
       return;
     }
     if (decoded is! Map) {
@@ -419,7 +420,18 @@ class ClaudeStreamClient({
       return;
     }
 
-    final message = ClaudeStreamMessage.parse(decoded.cast<String, Object?>());
+    dropOnError<Map<String, Object?>>(
+      handle: (json) => _handleMessage(ClaudeStreamMessage.parse(json)),
+      failedTurnEnd: (json) => json["type"] != "result"
+          ? null
+          : {
+              for (final key in ["type", "session_id", "uuid", "origin"]) key: json[key],
+              "is_error": true,
+            },
+    )(decoded.cast());
+  }
+
+  void _handleMessage(ClaudeStreamMessage message) {
     switch (message) {
       case ClaudeControlResponseMessage(:final requestId):
         final completer = requestId == null ? null : _pending.remove(requestId);

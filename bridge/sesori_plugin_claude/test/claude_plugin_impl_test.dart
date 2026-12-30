@@ -3198,6 +3198,156 @@ void main() {
       },
     );
 
+    group("a damaged message ends alone:", () {
+      late List<BridgeSseEvent> events;
+      late List<String> logs;
+
+      /// Puts a number no `int` can hold where [frame] has the text `"<huge>"`:
+      /// JSON allows it, and reading it as a count throws.
+      void emitDamaged(Map<String, Object?> frame) =>
+          harness.processes.single.emitRaw(utf8.encode("${jsonEncode(frame).replaceAll('"<huge>"', "1e400")}\n"));
+
+      Iterable<String?> errorRows() => [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
+      ];
+
+      Future<bool> isIdle() async =>
+          (await harness.plugin.getSessionStatuses())[testSessionId] is PluginSessionStatusIdle &&
+          harness.sessionService.currentWorkState == PluginWorkState.idle;
+
+      /// The next reply is shown and its turn ends without a failure.
+      Future<void> expectNextTurnWorks() async {
+        events.clear();
+        final process = harness.processes.single;
+        await harness.sendQueued(
+          promptId: "next",
+          parts: const [PluginPromptPart.text(text: "next")],
+          origin: PluginPromptOrigin.user,
+        );
+        await _waitForUserText(process, "next");
+        final written = _userFrames(process).last;
+        process
+          ..emit(_replayOf(written, uuid: written.field<String>("uuid")))
+          ..emit(_reply(id: "msg-next", text: "All good"));
+        await pump();
+        expect(await isIdle(), isFalse);
+        process.emit(_result());
+        await pump();
+        expect(await isIdle(), isTrue);
+        expect(events.whereType<BridgeSseMessageUpdated>().map((event) => event.info.id), contains("msg-next"));
+        expect(events.whereType<BridgeSseSessionError>(), isEmpty);
+        expect(errorRows(), isEmpty);
+      }
+
+      setUp(() async {
+        events = [];
+        logs = [];
+        final previousSink = Log.sink;
+        addTearDown(() => Log.sink = previousSink);
+        Log.sink = logs.add;
+        final subscription = harness.plugin.events.listen(events.add);
+        addTearDown(subscription.cancel);
+        await harness.createSession();
+      });
+
+      for (final (name, frame) in <(String, Map<String, Object?>)>[
+        (
+          "one that cannot be parsed",
+          {..._reply(id: "msg-bad", text: "private words"), "api_error_status": "<huge>"},
+        ),
+        (
+          "one the session service fails on",
+          _assistantToolUse(
+            id: "wakeup",
+            name: "ScheduleWakeup",
+            input: {"delaySeconds": "<huge>", "prompt": "private words"},
+          ),
+        ),
+        (
+          "one the live mapping fails on",
+          _blockEvent({
+            "type": "content_block_start",
+            "index": "<huge>",
+            "content_block": {"type": "text", "text": "private words"},
+          }),
+        ),
+      ]) {
+        test(name, () async {
+          final process = harness.processes.single;
+          _startReply(id: "msg-1", text: "Hello").forEach(process.emit);
+          emitDamaged(frame);
+          process
+            ..emit(_reply(id: "msg-2", text: "Still here"))
+            ..emit(_result());
+          await pump();
+
+          expect(events.whereType<BridgeSseMessageUpdated>().map((event) => event.info.id), contains("msg-2"));
+          expect(await isIdle(), isTrue);
+          expect(events.whereType<BridgeSseSessionError>(), isEmpty);
+          // The error's own text can quote the message: only its type is logged.
+          final dropped = logs.singleWhere((line) => line.contains("dropped a message"));
+          expect(dropped, allOf(contains("UnsupportedError"), contains("claude_")));
+          expect(logs.join(), isNot(anyOf(contains("private words"), contains("Infinity"))));
+          await expectNextTurnWorks();
+        });
+      }
+
+      test("a turn's end that cannot be parsed fails that turn", () async {
+        emitDamaged({..._result(), "uuid": "result-1", "api_error_status": "<huge>"});
+        await pump();
+
+        expect(await isIdle(), isTrue);
+        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+        expect(errorRows(), [ClaudeEventDispatcher.turnFailedMessage]);
+        await expectNextTurnWorks();
+      });
+
+      test("a turn's end the process repository fails on fails that turn", () async {
+        // Stands in for any error in that listener: no frame known today causes one.
+        Log.sink = (line) {
+          if (line.contains("turn usage not counted")) throw StateError("private words");
+          logs.add(line);
+        };
+        harness.processes.single.emit({..._result(), "uuid": "result-1"});
+        await pump();
+
+        expect(await isIdle(), isTrue);
+        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+        expect(errorRows(), [ClaudeEventDispatcher.turnFailedMessage]);
+        expect(logs.join(), isNot(contains("private words")));
+        await expectNextTurnWorks();
+      });
+
+      test("the end of a turn Claude started itself, which the session service fails on, leaves it idle", () async {
+        final process = harness.processes.single..emit(_result());
+        await pump();
+        process.emit(_reply(id: "msg-wakeup", text: "Awake"));
+        await pump();
+        expect(await isIdle(), isFalse);
+
+        harness.failNextEndedTurn = true;
+        process.emit(_result());
+        await pump();
+
+        expect(harness.failNextEndedTurn, isFalse);
+        expect(await isIdle(), isTrue);
+        await expectNextTurnWorks();
+      });
+
+      test("a failed turn's end the live mapping fails on leaves the chat idle and failed", () async {
+        harness.failNextErrorRow = true;
+        harness.processes.single.emit({..._result(), "uuid": "result-1", "is_error": true, "result": "private words"});
+        await pump();
+
+        expect(harness.failNextErrorRow, isFalse);
+        expect(await isIdle(), isTrue);
+        expect(events.whereType<BridgeSseSessionError>(), hasLength(1));
+        expect(logs.join(), isNot(contains("private words")));
+        await expectNextTurnWorks();
+      });
+    });
+
     test("persisted cleanup is idempotent for an absent transcript", () async {
       await harness.plugin.deletePersistedSession(backendSessionId: testSessionId);
       await harness.plugin.deletePersistedSession(backendSessionId: testSessionId);
@@ -3208,7 +3358,7 @@ void main() {
 final class _PluginHarness({final bool failInitialize = false, bool failTranscriptDelete = false}) {
   this {
     temporary = Directory.systemTemp.createTempSync("claude-plugin-test-");
-    final eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>();
+    final eventBuffer = _FailingEventBuffer(harness: this);
     processRepository = ClaudeSessionProcessRepository(
       projectSettings: const ClaudeProjectSettingsApi(),
       accountTokens: ClaudeAccountTokenStorage(store: accountTokenStore),
@@ -3244,7 +3394,13 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
       approvals: approvals,
       quotaMapper: ClaudeQuotaInterruptionMapper(contentMapper: const ClaudeContentMapper()),
       clock: const _NeverIdleClock(),
-      resolveIdleTimeout: () => const Duration(minutes: 5),
+      resolveIdleTimeout: () {
+        if (failNextEndedTurn) {
+          failNextEndedTurn = false;
+          throw StateError("private words");
+        }
+        return const Duration(minutes: 5);
+      },
       idleTimeoutChanges: const Stream<Duration?>.empty(),
     );
     const content = ClaudeContentMapper();
@@ -3303,6 +3459,12 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
   /// New processes hold their teardown until the test completes stdin close.
   bool holdStdinClose = false;
 
+  /// The session service throws once as a turn's end settles the session.
+  bool failNextEndedTurn = false;
+
+  /// The plugin throws once as it emits a failed turn's row.
+  bool failNextErrorRow = false;
+
   /// Commands Claude lists besides the sample ones.
   List<String> extraCommands = const [];
 
@@ -3357,6 +3519,18 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
       await process.close();
     }
     temporary.deleteSync(recursive: true);
+  }
+}
+
+final class _FailingEventBuffer({required final _PluginHarness _harness})
+    extends BufferedUntilFirstListener<BridgeSseEvent> {
+  @override
+  void add(BridgeSseEvent value) {
+    if (_harness.failNextErrorRow && value is BridgeSseMessageUpdated && value.info is PluginMessageError) {
+      _harness.failNextErrorRow = false;
+      throw StateError("private words");
+    }
+    super.add(value);
   }
 }
 

@@ -12,6 +12,7 @@ import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
 import "../api/models/claude_stream_message.dart";
+import "../foundation/claude_message_guard.dart";
 import "../foundation/claude_prompt_message_id.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
@@ -902,7 +903,7 @@ final class ClaudeSessionProcessRepository({
       appliedPermissionMode: permissionMode,
       appliedFastMode: false,
     );
-    process.messages = client.messages.listen((received) {
+    void handle(ClaudeStreamMessage received) {
       final message = _withoutMergedMessages(sessionId: sessionId, process: process, message: received);
       final current = _resident[sessionId];
       if ((current?.resumed ?? false) && current?.appliedModel == null && message is ClaudeAssistantMessage) {
@@ -937,13 +938,11 @@ final class ClaudeSessionProcessRepository({
         }
         if (process.earlyEchoIds.remove(uuid)) return;
       }
+      // Read before the turn settles, so an error here still ends it as failed.
+      final usage = message is ClaudeResultMessage ? process.usage.settle(result: message) : null;
       final promptId = _trackTurnMessage(process: process, message: message);
       if (!_events.isClosed) {
-        if (message is ClaudeResultMessage) {
-          if (process.usage.settle(result: message) case final usage?) {
-            _events.add(ClaudeSessionProcessTurnUsage(sessionId: sessionId, usage: usage));
-          }
-        }
+        if (usage != null) _events.add(ClaudeSessionProcessTurnUsage(sessionId: sessionId, usage: usage));
         _events.add(
           ClaudeSessionProcessMessage(
             sessionId: sessionId,
@@ -953,7 +952,21 @@ final class ClaudeSessionProcessRepository({
           ),
         );
       }
-    });
+    }
+
+    process.messages = client.messages.listen(
+      dropOnError(
+        handle: handle,
+        failedTurnEnd: (message) => message is! ClaudeResultMessage
+            ? null
+            : ClaudeStreamMessage.parse({
+                "type": "result",
+                "session_id": message.sessionId,
+                "uuid": message.uuid,
+                "is_error": true,
+              }),
+      ),
+    );
     _resident[sessionId] = process;
     unawaited(client.processExit.then((_) => _handleExit(sessionId: sessionId, process: process)));
   }
