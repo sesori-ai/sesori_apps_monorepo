@@ -3132,7 +3132,6 @@ abstract class AcpPlugin({
     final state = _turnStates[sessionId];
     if (state != null) {
       state.generation++;
-      childSessionTracker.interruptRootHoldWait(sessionId: sessionId);
       var removedQueuedPrompt = false;
       for (final entry in state.queue) {
         // A steering attempt still in flight is dropped too; its reply is
@@ -3149,6 +3148,11 @@ abstract class AcpPlugin({
     }
     if (cancelBufferedInputs && _isPromptFrameWriting(sessionId: sessionId)) {
       _cancelledPromptWriteSessions.add(sessionId);
+    }
+    // The backend may never report the end of a turn it started itself, so a
+    // stop ends it here. A prompt still pending finalizes the text when it settles.
+    if (childSessionTracker.releaseRootHolds(rootSessionId: sessionId) && (state?.pending ?? 0) == 0) {
+      eventMapper.finalizeTurn(sessionId: sessionId).forEach(_eventBuffer.add);
     }
   }
 

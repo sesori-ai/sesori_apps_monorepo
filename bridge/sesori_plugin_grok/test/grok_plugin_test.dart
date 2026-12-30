@@ -669,16 +669,41 @@ void main() {
         },
       );
 
-      Future<void> ownTurnCompleted() => emit(
+      Future<void> ownTurnCompleted({String id = turnId}) => emit(
         method: GrokSessionProtocol.notificationMethod,
         params: {
           "update": {
             "sessionUpdate": "turn_completed",
-            "prompt_id": "subagent-completed-$childId#$turnId",
+            "prompt_id": "subagent-completed-$childId#$id",
             "stop_reason": "end_turn",
           },
         },
       );
+
+      Future<void> text({required String delta}) => emit(
+        method: AcpMethods.sessionUpdate,
+        params: {
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": delta},
+          },
+        },
+      );
+
+      Future<void> sendMeanwhile() async {
+        await plugin.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prompt-meanwhile",
+          sessionId: "root",
+          parts: const [PluginPromptPart.text(text: "Meanwhile")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
 
       Future<void> endPrompt({required Map<String, dynamic> prompt}) async {
         fake.emit({
@@ -690,6 +715,14 @@ void main() {
       }
 
       Future<PluginSessionStatus?> rootStatus() async => (await plugin.getSessionStatuses())["root"];
+
+      Future<void> startOwnTurn() async {
+        await connect();
+        final prompt = await startPrompt(sessionId: "root");
+        await endPrompt(prompt: prompt);
+        await queue(runningPromptId: "remote-turn-$turnId");
+        expect(await rootStatus(), const PluginSessionStatus.busy());
+      }
 
       List<BridgeSseEvent> recordEvents() {
         final events = <BridgeSseEvent>[];
@@ -730,18 +763,7 @@ void main() {
         expect(await rootStatus(), const PluginSessionStatus.busy());
         expect(events.whereType<BridgeSseSessionStatus>().single.status, const PluginSessionStatus.busy());
 
-        await plugin.sendPrompt(
-          accountId: null,
-          origin: PluginPromptOrigin.user,
-          fastMode: false,
-          promptId: "prompt-meanwhile",
-          sessionId: "root",
-          parts: const [PluginPromptPart.text(text: "Meanwhile")],
-          variant: null,
-          agent: null,
-          model: null,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await sendMeanwhile();
         expect(fake.written.where((frame) => frame["method"] == AcpMethods.sessionPrompt), hasLength(1));
 
         await ownTurnCompleted();
@@ -750,13 +772,73 @@ void main() {
         expect(await rootStatus(), const PluginSessionStatus.idle());
       });
 
-      test("ends with the agent process", () async {
-        await connect();
-        final prompt = await startPrompt(sessionId: "root");
-        await endPrompt(prompt: prompt);
-        await queue(runningPromptId: "remote-turn-$turnId");
-        expect(await rootStatus(), const PluginSessionStatus.busy());
+      test("ends at its completion without a later queue change", () async {
+        await startOwnTurn();
+        await ownTurnCompleted();
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+      });
 
+      test("ends at a Stop with no further signal, and the next message goes out", () async {
+        await startOwnTurn();
+        final result = await plugin.abortSession(
+          sessionId: "root",
+          subAgents: PluginAbortSubAgentPolicy.confirm,
+          useAtomicStop: true,
+          knownSubAgentSessionIds: const {},
+        );
+        expect(result, isA<PluginAbortAccepted>());
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+
+        await sendMeanwhile();
+        await endPrompt(prompt: await waitForFrame(method: AcpMethods.sessionPrompt));
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+      });
+
+      test("doesn't open again when its start is repeated after it ended", () async {
+        await startOwnTurn();
+        await ownTurnCompleted();
+        await queue(runningPromptId: null);
+        await queue(runningPromptId: "remote-turn-$turnId");
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+      });
+
+      test("doesn't open when its start arrives after its completion", () async {
+        await connect();
+        await endPrompt(prompt: await startPrompt(sessionId: "root"));
+        await ownTurnCompleted();
+        await queue(runningPromptId: "remote-turn-$turnId");
+        expect(await rootStatus(), const PluginSessionStatus.idle());
+      });
+
+      for (final firstCompletes in [true, false]) {
+        test("followed by another gives two replies, first completion ${firstCompletes ? "seen" : "lost"}", () async {
+          const secondTurnId = "40fb286b-0e18-4745-bc95-241fb65d6633";
+          final events = recordEvents();
+          await startOwnTurn();
+          events.clear();
+          await text(delta: "first");
+          if (firstCompletes) await ownTurnCompleted();
+          await queue(runningPromptId: "remote-turn-$secondTurnId");
+          expect(await rootStatus(), const PluginSessionStatus.busy());
+          await text(delta: "second");
+          await ownTurnCompleted(id: secondTurnId);
+          await queue(runningPromptId: null);
+          expect(await rootStatus(), const PluginSessionStatus.idle());
+
+          final replies = <String, String>{
+            for (final event in events)
+              if (event case BridgeSseMessagePartUpdated(:final PluginMessagePartText part)) part.id: part.text,
+          };
+          for (final event in events.whereType<BridgeSseMessagePartDelta>()) {
+            replies.update(event.partID, (text) => text.isEmpty ? event.delta : text, ifAbsent: () => event.delta);
+          }
+          expect(replies.values, ["first", "second"]);
+        });
+      }
+
+      test("ends with the agent process", () async {
+        await startOwnTurn();
         await plugin.resetConnectionAfterExit();
         await Future<void>.delayed(const Duration(milliseconds: 5));
         expect(await rootStatus(), const PluginSessionStatus.idle());

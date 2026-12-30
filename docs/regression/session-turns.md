@@ -500,13 +500,17 @@ defaults and queued client sends coherent.
   sub-agent row stays hidden behind a stale streaming reply or a finished
   command card that reopened as running.
 - Grok 2 (checked on 2.0.25) no longer announces that turn with `will_wake`;
-  its `_x.ai/queue/changed` names it as `remote-turn-<id>`. The root is busy
-  while the queue names it, also when the root had already gone idle. A message
-  sent meanwhile cancels it, as on Grok 1, and goes out once it ended. Stop and
-  the end of the Grok process end it too. Grok 1 keeps using `will_wake`.
-  Failure signal: the chat shows idle before the answer to a finished
-  background sub-agent arrives, two replies are glued into one, or the chat
-  stays busy with nothing running.
+  its `_x.ai/queue/changed` names it as `remote-turn-<turn>`. The root is busy
+  from then on, also when it had already gone idle, until the `turn_completed`
+  of `subagent-completed-<child>#<turn>`, another turn's start (which keeps it
+  busy with a reply of its own), a queue change that names no such turn, or the
+  end of the Grok process. A turn opens once: a late or repeated start after its
+  end changes nothing, until the session is deleted or the process ends. A
+  message sent meanwhile cancels the turn, as on Grok 1, and goes out once it
+  ended. Grok 1 keeps using `will_wake`. On both, Stop ends the turn even when
+  Grok reports nothing more. Failure signal: the chat shows idle before the
+  answer to a finished background sub-agent arrives, two replies are glued into
+  one, or the chat stays busy, or a new message waits, with nothing running.
 - The bridge's OpenCode session lists (read by v1.16 apps) and the chat agree on a running session. An OpenCode
   v2 session that starts while the bridge's cold start lists sessions still
   shows running in the list once the cold start reads its details. An OpenCode

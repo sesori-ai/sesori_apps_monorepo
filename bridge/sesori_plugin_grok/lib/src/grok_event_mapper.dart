@@ -152,11 +152,9 @@ class GrokEventMapper({
     };
   }
 
-  /// The hold of the one turn a session's queue can name as Grok's own.
-  static const String _queuedTurnHoldId = "queued-autonomous-turn";
-
   /// A manual `/compact` and a turn Grok 2 starts on its own begin when the
-  /// queue names them, and that turn ends when the queue no longer does.
+  /// queue names them. That turn ends at its `turn_completed`, or here once the
+  /// queue names another turn or none.
   List<BridgeSseEvent> _mapQueueChanged({required AcpNotification notification}) {
     final GrokQueueChangedDto queue;
     try {
@@ -165,14 +163,20 @@ class GrokEventMapper({
       Log.w("[grok] ignored malformed queue notification", error, stackTrace);
       return const [];
     }
-    if (queue.runningPromptId?.startsWith(GrokSessionProtocol.queuedAutonomousTurnPrefix) ?? false) {
-      childSessions.holdRoot(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId);
+    final running = queue.runningPromptId;
+    final previous = childSessions
+        .rootHoldIds(rootSessionId: queue.sessionId)
+        .where((holdId) => holdId.startsWith(GrokSessionProtocol.queuedAutonomousTurnPrefix))
+        .toList();
+    // A turn opens once: a repeat of its start, also after its end, changes nothing.
+    if (running != null &&
+        running.startsWith(GrokSessionProtocol.queuedAutonomousTurnPrefix) &&
+        !childSessions.holdRoot(rootSessionId: queue.sessionId, holdId: running)) {
       return const [];
     }
-    // No prompt settles this turn, so its streamed text is finalized here.
-    final ended = childSessions.releaseRootHold(rootSessionId: queue.sessionId, holdId: _queuedTurnHoldId)
-        ? finalizeTurn(sessionId: queue.sessionId)
-        : const <BridgeSseEvent>[];
+    final ended = [
+      for (final holdId in previous) ..._releaseRootTurn(rootSessionId: queue.sessionId, holdId: holdId),
+    ];
     if (!GrokSessionProtocol.isCompactCommand(text: queue.runningText)) return ended;
     return [
       ...ended,
@@ -256,8 +260,16 @@ class GrokEventMapper({
     required String? promptId,
   }) {
     if (promptId == null || !promptId.startsWith(GrokSessionProtocol.autonomousTurnPromptPrefix)) return const [];
-    final holdId = promptId.substring(GrokSessionProtocol.autonomousTurnPromptPrefix.length);
-    if (holdId.isEmpty) return const [];
+    // Grok 1 names the child that woke it, Grok 2 also the turn: `<child>#<turn>`.
+    final [childId, ...turnId] = promptId.substring(GrokSessionProtocol.autonomousTurnPromptPrefix.length).split("#");
+    if (childId.isEmpty) return const [];
+    return _releaseRootTurn(
+      rootSessionId: rootSessionId,
+      holdId: turnId.isEmpty ? childId : "${GrokSessionProtocol.queuedAutonomousTurnPrefix}${turnId.join("#")}",
+    );
+  }
+
+  List<BridgeSseEvent> _releaseRootTurn({required String rootSessionId, required String holdId}) {
     if (!childSessions.releaseRootHold(rootSessionId: rootSessionId, holdId: holdId)) return const [];
     // No prompt settles this turn, so its streamed text is finalized here;
     // left streaming, it would hide the row of still-running sub-agents.
