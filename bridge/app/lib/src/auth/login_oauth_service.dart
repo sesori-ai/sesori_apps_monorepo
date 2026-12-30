@@ -3,18 +3,18 @@ import "dart:io";
 import "dart:math";
 import "dart:typed_data";
 
+import "package:http/http.dart" as http;
 import "package:meta/meta.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show isSshSession;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console, Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "auth_api.dart";
 import "token.dart";
 
-const int _totalLoginTimeoutSeconds = 300; // 5 minutes, matching server session expiry
 const int _perRequestTimeoutSeconds = 35; // Slightly longer than server's 30s long poll
 const Duration _defaultPollInterval = Duration(milliseconds: 250);
-const Duration _defaultPollTimeout = Duration(seconds: _totalLoginTimeoutSeconds);
+const Duration _failedPollRetryDelay = Duration(seconds: 2);
 const Duration _defaultPerRequestTimeout = Duration(seconds: _perRequestTimeoutSeconds);
 
 /// Opens the default browser to [url].
@@ -148,7 +148,7 @@ class LoginOAuthService({
   required final Future<void> Function({required String url}) _browserLauncher,
   required final BrowserOpenability Function() _browserOpenability,
   @visibleForTesting final Duration _pollInterval = _defaultPollInterval,
-  @visibleForTesting final Duration _pollTimeout = _defaultPollTimeout,
+  @visibleForTesting final Duration? _pollTimeout,
   @visibleForTesting final Duration _perRequestTimeout = _defaultPerRequestTimeout,
   @visibleForTesting Future<void> Function(Duration duration)? delay,
 }) {
@@ -196,7 +196,11 @@ class LoginOAuthService({
     }
 
     Console.message("Waiting for authorization...");
-    final tokens = await _pollForCompletion(provider: provider, sessionToken: sessionToken);
+    final tokens = await _pollForCompletion(
+      provider: provider,
+      sessionToken: sessionToken,
+      timeLimit: _pollTimeout ?? Duration(seconds: initResp.expiresIn),
+    );
     return (tokens: tokens, sessionToken: sessionToken);
   }
 
@@ -204,14 +208,17 @@ class LoginOAuthService({
     return _api.ackOAuthSessionCompletion(sessionToken: sessionToken);
   }
 
+  /// Asks until the sign-in ends or [timeLimit] is over. A failed request is
+  /// tried again: the user may still be in the browser when the network drops.
   Future<TokenData> _pollForCompletion({
     required OAuthProvider provider,
     required String sessionToken,
+    required Duration timeLimit,
   }) async {
     final stopwatch = Stopwatch()..start();
     try {
-      while (stopwatch.elapsed < _pollTimeout) {
-        final remaining = _pollTimeout - stopwatch.elapsed;
+      while (stopwatch.elapsed < timeLimit) {
+        final remaining = timeLimit - stopwatch.elapsed;
         if (remaining <= Duration.zero) break;
         final requestTimeout = remaining < _perRequestTimeout ? remaining : _perRequestTimeout;
         final AuthSessionStatusResponse status;
@@ -220,7 +227,17 @@ class LoginOAuthService({
         } on TimeoutException {
           // The server holds each request, so the sign-in's own time usually ends inside one.
           if (requestTimeout == remaining) break;
-          rethrow;
+          await _delay(_failedPollRetryDelay);
+          continue;
+        } on http.ClientException catch (error, stackTrace) {
+          Log.w("Sign-in status request failed; trying again", error, stackTrace);
+          await _delay(_failedPollRetryDelay);
+          continue;
+        } on AuthApiException catch (error) {
+          if (error.statusCode < 500) rethrow;
+          Log.w("Sign-in status request failed; trying again", error);
+          await _delay(_failedPollRetryDelay);
+          continue;
         }
 
         switch (status) {
@@ -255,7 +272,7 @@ class LoginOAuthService({
 
       throw OAuthLoginException(
         failure: OAuthLoginFailure.expired,
-        message: "timed out waiting for authorization after $_pollTimeout",
+        message: "timed out waiting for authorization after $timeLimit",
       );
     } finally {
       stopwatch.stop();

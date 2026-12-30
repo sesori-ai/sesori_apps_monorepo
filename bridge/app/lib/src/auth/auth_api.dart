@@ -95,7 +95,7 @@ class AuthApi({
       return AuthSessionStatusResponse.fromJson(jsonDecodeMap(response.body));
     }
 
-    throw Exception("auth session status failed: status ${response.statusCode}");
+    throw AuthApiException(method: "GET", uri: uri, statusCode: response.statusCode, body: response.body);
   }
 
   Future<void> ackOAuthSessionCompletion({required String sessionToken}) async {

@@ -48,6 +48,8 @@ participates.
   doesn't know gets a general sentence. The file holds the typed cause and stack trace. A log file that can't be
   written never stops the bridge: one line says so, once, and the hint then names `--log-level debug`. Ctrl+C in a
   running bridge prints nothing.
+- A browser sign-in started in the terminal waits as long as the login server says it is valid. A failed request in
+  that time is tried again and doesn't end it.
 - Ctrl+C at a sign-in question (method, email, password) or at the question whether to stop or replace a running bridge
   ends the program right away without a message and with the terminal's echo on. The text after a hidden password starts
   on its own line.

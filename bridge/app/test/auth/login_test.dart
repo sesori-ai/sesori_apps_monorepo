@@ -336,6 +336,41 @@ void main() {
         );
       });
 
+      test('a dropped connection and a server error while waiting are tried again', () async {
+        final authServer = await _OAuthLongPollTestServer.start(
+          failsFirst: true,
+          statusResponses: [const AuthSessionStatusResponse.denied()],
+        );
+        addTearDown(authServer.close);
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          delay: (_) async {},
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.denied)),
+        );
+        expect(authServer.statusRequests, hasLength(3));
+      });
+
+      test('waits as long as the server says the sign-in is valid', () async {
+        final authServer = await _OAuthLongPollTestServer.start(expiresIn: 0, statusResponses: []);
+        addTearDown(authServer.close);
+        final service = _createOAuthService(
+          authServer: authServer,
+          browserLauncher: ({required url}) async {},
+          pollTimeout: null,
+        );
+
+        await expectLater(
+          service.performOAuthLogin(provider: AuthProvider.google),
+          throwsA(isA<OAuthLoginException>().having((e) => e.failure, 'failure', OAuthLoginFailure.expired)),
+        );
+        expect(authServer.statusRequests, isEmpty);
+      });
+
       test('pending status times out', () async {
         final authServer = await _OAuthLongPollTestServer.start(
           statusResponses: [const AuthSessionStatusResponse.pending()],
@@ -576,7 +611,7 @@ LoginOAuthService _createOAuthService({
   required _OAuthLongPollTestServer authServer,
   required Future<void> Function({required String url}) browserLauncher,
   BrowserOpenability Function() browserOpenability = _alwaysOpenableBrowser,
-  Duration pollTimeout = const Duration(seconds: 2),
+  Duration? pollTimeout = const Duration(seconds: 2),
   Duration pollInterval = Duration.zero,
   Future<void> Function(Duration duration)? delay,
 }) {
@@ -681,6 +716,8 @@ class _OAuthLongPollTestServer._({
   required final String authUrl,
   required List<AuthSessionStatusResponse> statusResponses,
   required final Future<void>? _statusHold,
+  required final int _expiresIn,
+  required final bool _failsFirst,
 }) {
   final List<AuthSessionStatusResponse> _statusResponses = List.of(statusResponses);
   final http.Client client = http.Client();
@@ -697,6 +734,8 @@ class _OAuthLongPollTestServer._({
     String authUrl = 'https://example.com/github-login',
     required List<AuthSessionStatusResponse> statusResponses,
     Future<void>? statusHold,
+    int expiresIn = 120,
+    bool failsFirst = false,
   }) async {
     final server = await HttpServer.bind('127.0.0.1', 0);
     return _OAuthLongPollTestServer._(
@@ -704,6 +743,8 @@ class _OAuthLongPollTestServer._({
       authUrl: authUrl,
       statusResponses: statusResponses,
       statusHold: statusHold,
+      expiresIn: expiresIn,
+      failsFirst: failsFirst,
     );
   }
 
@@ -721,13 +762,22 @@ class _OAuthLongPollTestServer._({
             'authUrl': authUrl,
             'state': 'oauth-state',
             'userCode': 'ABCD',
-            'expiresIn': 120,
+            'expiresIn': _expiresIn,
           }),
         );
         await request.response.close();
       } else if (request.uri.path == '/auth/session/status' && request.method == 'GET') {
         statusRequests.add(await _recordRequest(request));
         await _statusHold;
+        if (_failsFirst && statusRequests.length == 1) {
+          (await request.response.detachSocket(writeHeaders: false)).destroy();
+          return;
+        }
+        if (_failsFirst && statusRequests.length == 2) {
+          request.response.statusCode = 502;
+          await request.response.close();
+          return;
+        }
         final status = _statusResponses.isEmpty
             ? const AuthSessionStatusResponse.pending()
             : _statusResponses.removeAt(0);
