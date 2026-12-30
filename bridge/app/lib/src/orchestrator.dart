@@ -431,6 +431,7 @@ import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/turn_usage_analytics_service.dart";
 import "services/unreachable_agent_service.dart";
+import "services/waiting_answer_service.dart";
 import "services/user_notification_service.dart";
 import "services/voice_summary_service.dart";
 import "services/waiting_prompt_service.dart";
@@ -1258,6 +1259,13 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
+    final waitingAnswerService = WaitingAnswerService(
+      agents: _sesoriAgents,
+      keptNotices: keptNoticeService,
+      messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+      pages: questionPageRepository,
+      todos: todoRepository,
+    );
     final sessionContinuationService = SessionContinuationService(
       continuations: sessionContinuations,
       sessions: sessionRepository,
@@ -1268,6 +1276,7 @@ class Orchestrator({
       mutations: sessionMutationDispatcher,
       settings: _bridgeSettingsRepository,
       checkIns: checkInService,
+      waiting: waitingAnswerService,
       resetBuffer: quotaResetBuffer,
       pauseRecheckDelay: const Duration(minutes: 5),
       clock: clock,
@@ -1943,10 +1952,7 @@ class Orchestrator({
         service: RefusedTurnService(
           agents: _sesoriAgents,
           notices: sessionNoticeService,
-          keptNotices: keptNoticeService,
-          messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
-          pages: questionPageRepository,
-          todos: todoRepository,
+          waiting: waitingAnswerService,
           unreachable: unreachableAgentService,
           events: sessionEventDispatcher,
         ),

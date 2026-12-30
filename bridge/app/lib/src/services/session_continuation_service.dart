@@ -15,6 +15,7 @@ import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_service.dart";
 import "session_view_service.dart";
+import "waiting_answer_service.dart";
 
 final class const SessionAutoContinuationUnavailableException() implements Exception;
 
@@ -39,6 +40,7 @@ class const SessionContinuationService({
   required final SessionMutationDispatcher _mutations,
   required final BridgeSettingsRepository _settings,
   required final CheckInService _checkIns,
+  required final WaitingAnswerService _waiting,
   required final Duration _resetBuffer,
   required final Duration _pauseRecheckDelay,
   required final Clock _clock,
@@ -197,6 +199,13 @@ class const SessionContinuationService({
       resetAt: resetAt,
       reason: reason,
     );
+    // What waits for Sesori or an agent goes on with the turn itself. Asked
+    // before the session is read: one no longer waiting by now was sent, and
+    // shows there.
+    if (await _waiting.hasWaiting(sessionId: sessionId)) {
+      await pause(reason: AutoContinuationPauseReason.queued);
+      return;
+    }
     final readiness = await _readiness(sessionId: sessionId);
     if (readiness != SessionReadiness.idle) {
       await pause(reason: _pauseReason(readiness: readiness));

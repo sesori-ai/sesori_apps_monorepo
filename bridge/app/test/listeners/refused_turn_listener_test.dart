@@ -24,6 +24,7 @@ import "package:sesori_bridge/src/services/refused_turn_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
+import "package:sesori_bridge/src/services/waiting_answer_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriMessageDirection, SessionStatus;
 import "package:test/test.dart";
@@ -509,10 +510,13 @@ class _Rig({
     service: RefusedTurnService(
       agents: _agents,
       notices: notices,
-      keptNotices: _keptNotices,
-      messages: _messages,
-      pages: _pages,
-      todos: _todos,
+      waiting: WaitingAnswerService(
+        agents: _agents,
+        keptNotices: _keptNotices,
+        messages: _messages,
+        pages: _pages,
+        todos: _todos,
+      ),
       unreachable: unreachable,
       events: events,
     ),

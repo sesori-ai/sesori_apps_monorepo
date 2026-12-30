@@ -736,6 +736,8 @@ reconnect or restart.
     Sesori's own chat, a page or To-do the user answered, settled or sent back that Sesori hasn't heard about. A page
     or To-do still open for the user, one Sesori withdrew, and an approval page the bridge acts on hold nothing back.
     When the bridge can't read what waits, no notice goes out. An answer given just as the notice goes out follows it.
+  - The same holds after a usage limit's reset, also when the reset passed while the bridge was off: while something
+    waits for Sesori or an agent, no "Continue." goes out (`quota-auto-continuation.md`).
   - In Sesori's own chat a waiting answer holds the notice back even when that answer can't be sent. It stays stored
     and goes out with the next answer, when Claude Code next turns ready, or after a bridge restart.
   - A stored notice the harness surely never read goes out again once the refused turn ended. One nobody knows about

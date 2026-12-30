@@ -140,6 +140,12 @@ lists the rows that stayed unexecuted.
 - A used-up cap holds the continuation: the real reset stays, and the next local
   midnight shows as its continuation time ("Continues at"), with no new pause
   reason. Every pass checks it again, so raising the cap or the new day lets it go.
+- What already waits for Sesori or an agent goes on with the turn alone, by the rule for a refused sign-in in
+  [session-history-and-recovery.md](session-history-and-recovery.md#a-refused-turn-goes-on), also when the reset
+  passed while the bridge was off. "Continue." is then paused as queued work and checked again five minutes later:
+  the answer that went out cancels it, one that stopped waiting without reaching the chat lets it go. When the
+  bridge can't read what waits, nothing goes out and the next pass checks again. Plain sessions, and a retired
+  agent's, get their "Continue." whatever waits. Failure signal: "Continue." beside the user's answer in one chat.
 - When recording the attempt fails before anything is sent, its slot goes back,
   but only on the day it was taken; a slot from before midnight never frees one of
   the new day.
