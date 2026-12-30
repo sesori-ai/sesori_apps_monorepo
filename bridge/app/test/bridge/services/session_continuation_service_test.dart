@@ -2,40 +2,52 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_wake_up_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
+import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_readiness.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/set_session_auto_continuation_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/chat_history_service.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/session_continuation_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
+import "package:sesori_bridge/src/services/waiting_answer_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginOperationException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -55,10 +67,41 @@ void main() {
   late DateTime now;
   late BridgeSettingsRepository bridgeSettings;
   late CheckInService checkIns;
+  late SesoriAgentRepository roster;
+  late KeptNoticeService keptNotices;
+  late SesoriMessageRepository messages;
+  late QuestionPageRepository pages;
+  late TodoRepository todos;
   final roles = <String, SesoriAgentRole>{};
   final retired = <String>{};
   final observed = DateTime.utc(2026, 9, 24, 9);
   final reset = observed.add(const Duration(days: 3));
+
+  /// Starts the services as a bridge does, from what is stored.
+  void start({required SessionNoticeService notices}) {
+    keptNotices = testKeptNotices(notices: notices, database: db);
+    service = SessionContinuationService(
+      continuations: records,
+      sessions: sessions,
+      history: history,
+      views: views,
+      operations: operations,
+      prompts: prompts,
+      mutations: mutations,
+      settings: bridgeSettings,
+      checkIns: checkIns,
+      waiting: WaitingAnswerService(
+        agents: roster,
+        keptNotices: keptNotices,
+        messages: messages,
+        pages: pages,
+        todos: todos,
+      ),
+      resetBuffer: const Duration(minutes: 2),
+      pauseRecheckDelay: const Duration(minutes: 5),
+      clock: Clock(() => now),
+    );
+  }
 
   setUp(() async {
     db = createTestDatabase();
@@ -87,27 +130,28 @@ void main() {
       resetBuffer: const Duration(minutes: 2),
     );
     now = observed;
-    service = SessionContinuationService(
-      continuations: records,
-      sessions: sessions,
-      history: history,
-      views: views,
-      operations: operations,
-      prompts: prompts,
-      mutations: mutations,
-      settings: bridgeSettings,
-      checkIns: checkIns = CheckInService(
-        profiles: await loadTestSesoriProfiles(database: db),
-        agents: FakeSesoriAgents(roles: roles),
-        work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
-        settings: bridgeSettings,
-        notices: const _UnusedNotices(),
-        clock: Clock(() => now),
-      ),
-      resetBuffer: const Duration(minutes: 2),
-      pauseRecheckDelay: const Duration(minutes: 5),
+    roster = await loadTestSesoriAgents(database: db);
+    messages = SesoriMessageRepository(
+      dao: SesoriToolRecordDao(database: db),
       clock: Clock(() => now),
     );
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: Clock(() => now),
+    );
+    todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: Clock(() => now),
+    );
+    checkIns = CheckInService(
+      profiles: await loadTestSesoriProfiles(database: db),
+      agents: FakeSesoriAgents(roles: roles),
+      work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+      settings: bridgeSettings,
+      notices: const _UnusedNotices(),
+      clock: Clock(() => now),
+    );
+    start(notices: const _UnusedNotices());
     await insertTestSession(
       db: db,
       sessionId: "session",
@@ -520,6 +564,177 @@ void main() {
       history.imported.single?.model,
       const AgentModel(providerID: "provider", modelID: "model", variant: "high"),
     );
+  });
+
+  Future<String> addMember({required String sessionId, required SesoriAgentRole role}) async {
+    final profiles = await loadTestSesoriProfiles(database: db);
+    final profile = await profiles.createProfile(
+      name: "A",
+      orchestratorPluginId: "plugin",
+      orchestratorAccountId: null,
+    );
+    await roster.addAgent(
+      profileId: profile.id,
+      role: role,
+      name: "SEO",
+      label: null,
+      sessionId: sessionId,
+      pluginId: "plugin",
+    );
+    roles[sessionId] = role;
+    return profile.id;
+  }
+
+  Future<void> storeNotice({required String sessionId}) => keptNotices.store(
+    sessionId: sessionId,
+    timing: SessionNoticeTiming.derived,
+    kind: KeptNoticeKind.page,
+    notice: const SessionNotice(summary: "Answered", guidance: "Yes", reference: null, detail: null),
+    secretId: null,
+  );
+
+  Future<String> answerPage({required String profileId}) async {
+    final page = (await pages.add(
+      profileId: profileId,
+      sessionId: "session",
+      title: "Page",
+      intro: null,
+      sections: const [],
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+      action: null,
+      opening: null,
+    )).page;
+    await pages.answer(id: page.id, revision: 0, answers: const [], note: "Yes");
+    return page.id;
+  }
+
+  // Each stores what waits, and returns how it stops waiting.
+  for (final (what, role, store) in [
+    (
+      "a stored notice",
+      SesoriAgentRole.agent,
+      ({required String profileId}) async {
+        await storeNotice(sessionId: "session");
+        return () => keptNotices.removeOfSession(sessionId: "session");
+      },
+    ),
+    (
+      "a message to an agent",
+      SesoriAgentRole.agent,
+      ({required String profileId}) async {
+        final message = await messages.add(
+          agentSessionId: "session",
+          direction: SesoriMessageDirection.toAgent,
+          text: "The user answered",
+        );
+        return () => messages.markSent(messages: [message]);
+      },
+    ),
+    (
+      "the answer on Sesori's own page",
+      SesoriAgentRole.orchestrator,
+      ({required String profileId}) async {
+        final id = await answerPage(profileId: profileId);
+        return () => pages.markNotified(ids: [id], pending: false);
+      },
+    ),
+  ]) {
+    Future<Future<void> Function()> holdBack() async {
+      final stopsWaiting = await store(
+        profileId: await addMember(sessionId: "session", role: role),
+      );
+      await observe(resetAt: reset);
+      now = reset.add(const Duration(minutes: 2));
+      await service.runDue();
+      expect(prompts.sent, isEmpty);
+      expect(
+        (await records.read(sessionId: "session")).outcome,
+        isA<SessionContinuationPaused>().having((value) => value.reason, "reason", AutoContinuationPauseReason.queued),
+      );
+      return stopsWaiting;
+    }
+
+    test("$what goes out after the reset without a Continue.", () async {
+      final sent = await holdBack();
+      await sent();
+      sessions.errorId = "newer-message";
+      now = now.add(const Duration(minutes: 5));
+      await service.runDue();
+      expect(prompts.sent, isEmpty);
+      expect((await records.read(sessionId: "session")).outcome, isA<SessionContinuationCancelled>());
+    });
+
+    test("$what that never reached the chat leaves the Continue. to a later pass", () async {
+      final dropped = await holdBack();
+      now = now.add(const Duration(minutes: 5));
+      await service.runDue();
+      expect(prompts.sent, isEmpty);
+
+      await dropped();
+      now = now.add(const Duration(minutes: 5));
+      await service.runDue();
+      expect(prompts.sent, hasLength(1));
+    });
+  }
+
+  test(
+    "an answer whose handoff failed before the bridge ended goes out after the restart without a Continue.",
+    () async {
+      await addMember(sessionId: "session", role: SesoriAgentRole.agent);
+      await observe(resetAt: reset);
+      final refusing = ScriptedSessionNotices()..mode = ScriptedNoticeMode.drop;
+      start(notices: refusing);
+      await storeNotice(sessionId: "session");
+      await keptNotices.resume(sessionId: "session");
+      await pumpEventQueue();
+      expect(refusing.outcomes, [SessionNoticeOutcome.dropped]);
+
+      now = reset.add(const Duration(minutes: 2));
+      final harness = ScriptedSessionNotices();
+      start(notices: harness);
+      await service.runDue();
+      expect(prompts.sent, isEmpty);
+
+      await keptNotices.resumePending();
+      await pumpEventQueue();
+      expect(harness.sent, hasLength(1));
+      sessions.errorId = "newer-message";
+      now = now.add(const Duration(minutes: 5));
+      await service.runDue();
+      expect(prompts.sent, isEmpty);
+    },
+  );
+
+  test("an agent nothing waits for still gets its Continue.", () async {
+    final profileId = await addMember(sessionId: "session", role: SesoriAgentRole.agent);
+    // This waits for Sesori.
+    await answerPage(profileId: profileId);
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent.single.parts, const [PromptPart.text(text: "Continue.")]);
+  });
+
+  test("a plain session gets its Continue. even while a notice waits for it", () async {
+    await storeNotice(sessionId: "session");
+    await arm();
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
+  test("what waits can't be read: no Continue. goes out until it can", () async {
+    await addMember(sessionId: "session", role: SesoriAgentRole.orchestrator);
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    await db.customStatement("ALTER TABLE sesori_todos RENAME TO unreadable");
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
+
+    await db.customStatement("ALTER TABLE unreadable RENAME TO sesori_todos");
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
   });
 
   test("paused deadline survives repository recreation and suppresses premature reads", () async {

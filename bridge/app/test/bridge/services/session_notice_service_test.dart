@@ -36,6 +36,7 @@ import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_refused_exception.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
+import "package:sesori_bridge/src/services/waiting_answer_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
@@ -159,18 +160,21 @@ void main() {
       refusedTurns = RefusedTurnService(
         agents: roster,
         notices: service,
-        keptNotices: answers,
-        messages: SesoriMessageRepository(
-          dao: SesoriToolRecordDao(database: db),
-          clock: const Clock(),
-        ),
-        pages: QuestionPageRepository(
-          dao: SesoriQuestionPageDao(database: db),
-          clock: const Clock(),
-        ),
-        todos: TodoRepository(
-          dao: SesoriTodoDao(database: db),
-          clock: const Clock(),
+        waiting: WaitingAnswerService(
+          agents: roster,
+          keptNotices: answers,
+          messages: SesoriMessageRepository(
+            dao: SesoriToolRecordDao(database: db),
+            clock: const Clock(),
+          ),
+          pages: QuestionPageRepository(
+            dao: SesoriQuestionPageDao(database: db),
+            clock: const Clock(),
+          ),
+          todos: TodoRepository(
+            dao: SesoriTodoDao(database: db),
+            clock: const Clock(),
+          ),
         ),
         unreachable: _NoUnreachable(),
         events: events,
