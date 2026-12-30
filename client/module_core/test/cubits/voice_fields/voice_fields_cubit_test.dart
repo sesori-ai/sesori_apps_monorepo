@@ -5,8 +5,15 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:test/test.dart";
 
-const VoiceFieldId _refine = (surface: "page", kind: VoiceFieldKind.refineNote, id: "page");
-const VoiceFieldId _reject = (surface: "page", kind: VoiceFieldKind.rejectNote, id: "page");
+final _taken = <String>[];
+final _surface = VoiceSurface(
+  take: ({required field, required words}) {
+    _taken.add(words);
+    return true;
+  },
+);
+final VoiceFieldId _refine = (surface: _surface, kind: VoiceFieldKind.refineNote, id: "page");
+final VoiceFieldId _reject = (surface: _surface, kind: VoiceFieldKind.rejectNote, id: "page");
 
 void main() {
   late MockVoiceTranscriptionService service;
@@ -57,6 +64,20 @@ void main() {
     verify(() => service.prewarm(session: session)).called(1);
   });
 
+  test("words go to their own opening of a text only, and are kept once it closed", () {
+    _taken.clear();
+    cubit.deliver(field: _refine, words: "Shorter");
+    expect(_taken, ["Shorter"]);
+    final closed = VoiceSurface(take: ({required field, required words}) => fail("closed"))..close();
+    final VoiceFieldId late = (surface: closed, kind: VoiceFieldKind.note, id: "page");
+    cubit
+      ..deliver(field: late, words: "Late")
+      ..deliver(field: late, words: "Later");
+    expect(cubit.state.homelessWords, ["Late", "Later"]);
+    cubit.dropHomelessWords(words: "Late");
+    expect(cubit.state.homelessWords, ["Later"]);
+  });
+
   for (final (description, ended) in [
     ("signing out", const AuthState.unauthenticated()),
     ("another account taking over", AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2"))),
@@ -64,8 +85,11 @@ void main() {
     test("$description ends every dictation without its words", () async {
       await cubit.startRecording(field: _refine);
       await cubit.startRecording(field: _reject);
+      final closed = VoiceSurface(take: ({required field, required words}) => fail("closed"))..close();
+      cubit.deliver(field: (surface: closed, kind: VoiceFieldKind.note, id: "page"), words: "Late");
       authSession.emit(ended);
       await pumpEventQueue();
+      expect(cubit.state.homelessWords, isEmpty);
       expect(cubit.state.dictations, isEmpty);
       verify(() => service.close(session: session)).called(2);
       verifyNever(() => service.stopAndTranscribe(session: session));

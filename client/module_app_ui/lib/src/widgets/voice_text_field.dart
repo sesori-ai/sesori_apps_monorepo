@@ -25,9 +25,6 @@ class const VoiceTextField({
   required final VoiceFieldId field,
   required final bool enabled,
 
-  /// Takes words that arrive once the field's surface has closed.
-  required final VoiceWordsReceiver whenClosed,
-
   /// The box's own background.
   required final Color fill,
   required final Widget box,
@@ -89,7 +86,7 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
       state: state,
       enabled: widget.enabled && phase == _Phase.takesSpeech,
       look: VoiceFieldLook.corner,
-      onStart: () => fields.begin(context: context, field: widget.field, whenClosed: widget.whenClosed),
+      onStart: () => fields.begin(context: context),
       builder: ({required microphone, required status}) => Stack(
         alignment: AlignmentDirectional.bottomStart,
         children: [
@@ -171,7 +168,6 @@ PregoInputFieldOverlay? voiceInputFieldOverlay({
   required BuildContext context,
   required VoiceFieldId field,
   required bool enabled,
-  required VoiceWordsReceiver whenClosed,
 }) => VoiceFieldsScope.maybeOf(context) == null
     ? null
     : (
@@ -179,7 +175,6 @@ PregoInputFieldOverlay? voiceInputFieldOverlay({
         builder: ({required box}) => VoiceTextField(
           field: field,
           enabled: enabled,
-          whenClosed: whenClosed,
           fill: context.prego.colors.bgSurface3,
           box: box,
         ),

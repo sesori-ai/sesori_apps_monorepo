@@ -186,8 +186,12 @@ void main() {
           },
         ),
       );
-      first = VoiceInputCubit(service: service, session: service.createSession(allowLive: true));
-      second = VoiceInputCubit(service: service, session: service.createSession(allowLive: false));
+      first = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: service.createSession(allowLive: true)),
+      );
+      second = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: service.createSession(allowLive: false)),
+      );
     }
 
     /// A live dictation, with a word heard so it does not restart as a file.

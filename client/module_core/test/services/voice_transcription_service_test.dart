@@ -78,7 +78,9 @@ void main() {
       when(() => otherCapture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
       when(capture.createSession).thenReturn(otherCapture);
       other = service.createSession(allowLive: false);
-      cubit = VoiceInputCubit(service: service, session: session);
+      cubit = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      );
       addTearDown(cubit.close);
     });
 

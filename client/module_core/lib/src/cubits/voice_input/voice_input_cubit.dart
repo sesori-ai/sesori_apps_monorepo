@@ -1,19 +1,13 @@
-import "dart:async";
-
 import "package:bloc/bloc.dart";
 
 import "../../foundation/models/voice/voice_input_state.dart";
 import "../../services/voice_dictation.dart";
-import "../../services/voice_transcription_service.dart";
 import "voice_input.dart";
 
 /// The voice input of one text, which ends with whoever shows it.
 class VoiceInputCubit({
-  required VoiceTranscriptionService service,
-  required VoiceTranscriptionSession session,
+  required final VoiceDictation _dictation,
 }) extends Cubit<VoiceInputState> implements VoiceInput {
-  final VoiceDictation _dictation = VoiceDictation(service: service, session: session);
-
   this : super(const VoiceInputState.idle()) {
     _dictation.states.listen(emit);
   }
