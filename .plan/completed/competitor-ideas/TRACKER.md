@@ -14,14 +14,22 @@ No prompts, transcripts, paths or ids here. Aggregate evidence only.
 
 ## Final pass for 2.0 (2026-12-27 and 2026-12-28)
 
-Muse 1.5.1 on macOS arm64, in a sandbox against a scripted model.
+Muse 1.5.1 on macOS arm64, in a sandbox against a scripted model. "Headless" is a bridge without an app; "iOS" is the
+app in a headless simulator against a live bridge.
 
-| Check | Result |
-| --- | --- |
-| Install from Sesori, text turn, "Allow once", refusing a command | Pass. Refusing hung the turn on the first try; #3672 fixed it, and the check passes with it |
-| Import of a session started in Muse's own terminal app and of a `muse exec` one, then continued | Pass |
-| Disable (sending is refused, history stays readable), enable, restart | Pass |
-| Long session: 17 turns, 12 of them long, read back in order | Pass |
-| Muse in the iOS simulator app, install included | Pass |
-| Live events in an app without the deflate flag: v1.16.0 app on a 2.0 bridge, one new session and a second turn | Pass |
-| Setup turning ready after a real `muse login` | Not run. The owner accepted releasing it untested on 2026-12-26; a failure gets fixed in an update |
+| Check | Headless | iOS |
+| --- | --- | --- |
+| Install from Sesori, text turn | Pass | Pass |
+| Tool use (a shell command) | Pass | Pass |
+| Approval: allow and refuse | Pass. Refusing hung the turn on the first try; #3672 fixed it, and the check passes with it | Pass, with #3672 |
+| Disable and enable, then another turn | Pass; while off, sending is refused and history stays readable | Pass |
+| Restart from setup | Pass | Not tested |
+| Import of a session started in Muse's own terminal app and of a `muse exec` one, then continued | Pass | Not tested |
+| Abort a running turn | Pass, in `muse-serve` step 3 | Not tested |
+| Image prompt | Pass, in `muse-serve` step 3 | Not tested |
+| History after a bridge restart | Pass, in `muse-serve` step 3 | Not tested |
+| Long session: 17 turns, 12 of them long, read back in order | Pass | Not tested |
+| Live events in an app without the deflate flag: v1.16.0 app on a 2.0 bridge, one new session and a second turn | n/a | Pass |
+| Setup turning ready after a real `muse login` | Not tested | Not tested |
+
+The owner accepted releasing the real `muse login` untested on 2026-12-26; a failure gets fixed in an update.

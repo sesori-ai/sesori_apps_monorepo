@@ -14,11 +14,11 @@ stays until this ships, and this plan replaces it.
 
 ## Status
 
-Phase 1 is done: steps 1 to 4 shipped, and step 5 passed on 2026-12-27 in a
-virtual Mac (macOS 27.0, system protection on). The setup screen, the switch and
-password, the grant noticed without a restart, **Not now**, and the card coming
-back after an app restart all work. Not yet seen in a release build: the step
-texts that follow the macOS version (#3678). The plan stays active for phase 2.
+Steps 1 to 4 shipped. Step 5 is partly done: the desktop cells passed in
+virtual Macs, while the command-line cells C2 and C3 and parts of P3 and P4 are
+not tested (see the results below its matrix). Also not yet seen in a release
+build: the step texts that follow the macOS version (#3678). The plan stays
+active for those and for phase 2.
 Mocks are on the
 branch `proposal/full-disk-access-setup`, which is never merged. The terminal
 wording is settled (the final short set in step 3), and so is the `Info.plist`
@@ -158,7 +158,7 @@ Plan steps:
    users and asks nothing; the terminal text is the final short set (see the account-and-onboarding regression doc);
    auth returns an explicit interactive-login flag; Ctrl+C at the question exits.
 4. ✅ 🌱 **[full-disk-access-setup] Regression docs for Full Disk Access in setup [step 4/5]** (#3504)
-5. ✅ 🌱 **[full-disk-access-setup] Verify and retire [step 5/5]** (verified; see Status)
+5. 🌱 **[full-disk-access-setup] Verify and retire [step 5/5]** (partly done; see its results)
 
 Steps 2 and 3 touch different files (client and bridge), so they can run in
 parallel.
@@ -382,6 +382,20 @@ change the real TCC settings. So:
 | C1 | L2 | agent | Step 3's bridge unit tests for each case |
 | C2 | L3 | agent | A sandboxed command-line bridge (`env -i`, isolated HOME, the l3-sandbox) run under `sandbox-exec`, which refuses the TCC.db read the way first-run-opening's matrix did, with a fake `open` on PATH. In a TTY after login, `y` calls the fake `open`. With no TTY, it prints one line and doesn't wait |
 | C3 | packaged | user | Real Terminal on a Mac without FDA for it: the prompt opens the right pane. After granting and reopening Terminal, the line is gone |
+
+Results so far (2026-12-24 to 2026-12-27; virtual Macs with macOS 27.0 and 27.3.1, system protection on):
+
+| Cell | Result |
+|---|---|
+| U1, W1, C1 | Pass, automated tests in CI |
+| W2 | Done, renders in #3501 |
+| B1 | Covered by the signed internal build used for P1 |
+| P1 | Pass: the first run opens on the screen. On 27.3.1 the button lands on Privacy & Security with Full Disk Access in the list, not on the Full Disk Access page itself |
+| P2 | Pass: noticed without a relaunch, with macOS's "Later" chosen |
+| P3 | Partly: with the grant, agents under the app's own bridge read protected folders (on the user's Mac). Not tested: asking from the phone, with no relaunch after the grant |
+| P4 | Partly: the picker shows, and the card returns after an app restart. Not tested: the settings row saying "Not granted" |
+| C2 | Not tested. #3502 left the live run to this step |
+| C3 | Not tested. Only the System Settings steps for Terminal were walked through on 27.3.1, not the bridge's question there nor the line being gone afterwards |
 
 P1 to P4 run on the user's Mac after merge, under the rule "merge, then ask the
 user to try". They aren't a reduction: an agent can't change TCC, so no
