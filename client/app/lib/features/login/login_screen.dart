@@ -243,22 +243,6 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
                                     ),
                                     LoginPolling(:final handoff) => LoginWaitingLine(browser: handoff.browser),
                                     LoginTimeout() => Padding(
-                                      padding: const EdgeInsetsDirectional.only(top: 16),
-                                      child: Text(
-                                        loc.loginTimeout,
-                                        style: prego.textTheme.textSm.regular.copyWith(
-                                          color: prego.colors.textSecondary,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                    LoginIdle() => const SizedBox.shrink(),
-                                    LoginFailed() => const SizedBox.shrink(),
-                                    LoginSuccess() => const SizedBox.shrink(),
-                                  },
-                                  switch (state) {
-                                    LoginFailed() => const SizedBox.shrink(),
-                                    LoginTimeout() => Padding(
                                       padding: const EdgeInsetsDirectional.only(top: 24),
                                       child: Card(
                                         color: prego.colors.bgErrorPrimary,
@@ -284,10 +268,7 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
                                         ),
                                       ),
                                     ),
-                                    LoginIdle() => const SizedBox.shrink(),
-                                    LoginAuthenticating() => const SizedBox.shrink(),
-                                    LoginPolling() => const SizedBox.shrink(),
-                                    LoginSuccess() => const SizedBox.shrink(),
+                                    LoginIdle() || LoginFailed() || LoginSuccess() => const SizedBox.shrink(),
                                   },
                                   const SizedBox(height: 22),
                                   MarkdownBody(

@@ -18,10 +18,11 @@ class DesktopUrlLauncher() implements UrlLauncher {
       // launchUrl throws (rather than returning false) when no default
       // application is configured, e.g. a Linux box without xdg-open. Callers
       // only see the boolean, so log the cause before degrading.
-      // The error itself may contain an OAuth or transcript-derived URL.
+      // Any field of the error may contain an OAuth or transcript-derived URL, so
+      // only its type is logged.
       logw(
-        "Failed to open a desktop resource (${url.diagnosticOrigin})",
-        ExternalLinkLaunchFailure(url: url, innerError: error),
+        "Failed to open a desktop resource (${url.diagnosticOrigin}; ${error.runtimeType.toString()})",
+        null,
         stackTrace,
       );
       return false;

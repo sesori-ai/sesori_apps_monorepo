@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 import "dart:developer" as developer;
+import "dart:io" show TlsException;
 import "dart:math";
 
 import "package:http/http.dart" as http;
@@ -248,7 +249,9 @@ class AuthManager(
             expiresAt: expiresAt,
             isFinalRequest: remaining <= _defaultRequestTimeout,
           );
-        } on http.ClientException catch (error, stackTrace) {
+        } on Exception catch (error, stackTrace) {
+          // package:http wraps a lost connection, but not one lost during the TLS handshake.
+          if (error is! http.ClientException && error is! TlsException) rethrow;
           developer.log(
             "OAuth session status request failed; trying again",
             error: error,
