@@ -30,9 +30,11 @@ the server. Desktop always uses the server.
 - One recording at a time in the whole app. Starting one in another chat or field first finishes the running one, whose
   words land in its own box, unsent. The next one starts once the microphone is free, also when the first one's sheet or
   chat is closing.
-- A start waits at most 5 seconds for an earlier recorder to stop, then says "Recording failed. Please try again.". The
-  field is free again, and nothing records until that recorder answers or the app restarts. Letting go during the wait
-  ends it at once, with no failure after.
+- The microphone is free only once the earlier recorder surely stopped. One that fails to stop is stopped again, then
+  disposed; when both fail it keeps the microphone until its field or chat closes and disposing it works.
+- A start waits at most 5 seconds for that, then says "Recording failed. Please try again.". The field is free again,
+  and the next try waits anew. A recorder that never answers blocks recording until the app restarts. Letting go during
+  the wait ends it at once, with no failure after.
 - When the phone app leaves the screen, a recording finishes the same way, also one a screen reader started; one that is
   still starting is dropped. A covered or minimized desktop window keeps recording.
 - Starting, recording, transcribing, and cancelling are mutually exclusive composer interactions; input from a stale
