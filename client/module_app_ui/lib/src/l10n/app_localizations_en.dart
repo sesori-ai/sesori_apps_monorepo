@@ -57,7 +57,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopFileAccessStepsAddByHand =>
-      'Press + under the list, choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.';
+      'Choose Full Disk Access, press + under the list and choose Sesori, then “Bypass System Protections”. The red warning is macOS\'s normal one.';
 
   @override
   String get desktopFileAccessSetupTitle => 'Keep agents going while you\'re away';

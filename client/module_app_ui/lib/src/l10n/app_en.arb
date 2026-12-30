@@ -18,7 +18,7 @@
   "desktopFileAccessUnknown": "Access could not be confirmed",
   "desktopFileAccessStepsTurnOnInList": "Turn on Sesori in the list. Not there? Press + and choose it.",
   "@desktopFileAccessStepsTurnOnInList": {"description": "Before macOS 27.3: how to turn on Full Disk Access, in one line on the docked home card and the Settings row."},
-  "desktopFileAccessStepsAddByHand": "Press + under the list, choose Sesori, then “Bypass System Protections”. The red warning is macOS's normal one.",
+  "desktopFileAccessStepsAddByHand": "Choose Full Disk Access, press + under the list and choose Sesori, then “Bypass System Protections”. The red warning is macOS's normal one.",
   "@desktopFileAccessStepsAddByHand": {"description": "macOS 27.3 and later: how to turn on Full Disk Access, in one line on the docked home card and the Settings row. The quoted button is macOS's own."},
   "desktopFileAccessSetupTitle": "Keep agents going while you're away",
   "@desktopFileAccessSetupTitle": {"description": "Title of the macOS desktop first run's Full Disk Access screen, shown before the AI picker while access is denied."},

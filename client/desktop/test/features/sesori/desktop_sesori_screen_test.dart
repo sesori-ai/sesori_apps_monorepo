@@ -1258,7 +1258,7 @@ void main() {
     final card = find.byKey(const Key("desktop-file-access-card"));
     expect(card, findsOneWidget);
     expect(find.text("Open System Settings"), findsOneWidget);
-    expect(find.textContaining("Press + under the list, choose Sesori"), findsOneWidget);
+    expect(find.textContaining("Choose Full Disk Access, press + under the list and choose Sesori"), findsOneWidget);
     // Docked: the chat ends where the card's band starts, so the composer stays clear.
     expect(tester.getRect(chat).bottom, lessThanOrEqualTo(tester.getRect(card).top));
   });
