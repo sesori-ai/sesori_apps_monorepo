@@ -371,6 +371,7 @@ import 'package:sesori_dart_core/src/services/session_launch_service.dart'
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
     as _i18;
 import 'package:sesori_dart_core/src/services/sse_event_tracker.dart' as _i508;
+import 'package:sesori_dart_core/src/services/voice_dictation.dart' as _i320;
 import 'package:sesori_dart_core/src/services/voice_transcription_service.dart'
     as _i679;
 import 'package:sesori_persistence/sesori_persistence.dart' as _i903;
@@ -795,6 +796,11 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
         releaseCutoffRepository: gh<_i672.AnalyticsReleaseCutoffRepository>(),
         installedAppBuildRepository: gh<_i507.InstalledAppBuildRepository>(),
+      ),
+    );
+    gh.factory<_i320.VoiceDictation>(
+      () => _i320.VoiceDictation.create(
+        service: gh<_i679.VoiceTranscriptionService>(),
       ),
     );
     gh.lazySingleton<_i183.ComputerPeekClient>(

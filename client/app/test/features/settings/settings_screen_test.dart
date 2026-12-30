@@ -234,6 +234,7 @@ void main() {
     final voiceTranscriptionService = MockVoiceTranscriptionService();
     stubVoiceTranscriptionService(service: voiceTranscriptionService);
     GetIt.instance.registerSingleton<VoiceTranscriptionService>(voiceTranscriptionService);
+    GetIt.instance.registerFactory(() => VoiceDictation.create(service: voiceTranscriptionService));
 
     final store = _MockAppearanceStore();
     when(() => store.write(mode: any(named: "mode"))).thenAnswer((_) async {});

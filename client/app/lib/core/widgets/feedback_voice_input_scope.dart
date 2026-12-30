@@ -11,12 +11,7 @@ class const FeedbackVoiceInputScope({super.key, required final Widget child}) ex
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) {
-        final service = getIt<VoiceTranscriptionService>();
-        return VoiceInputCubit(
-          dictation: VoiceDictation(service: service, session: service.createSession(allowLive: true)),
-        );
-      },
+      create: (_) => VoiceInputCubit(dictation: getIt<VoiceDictation>()),
       child: child,
     );
   }

@@ -419,6 +419,7 @@ void main() {
     );
 
     GetIt.instance.registerSingleton<VoiceTranscriptionService>(voiceTranscriptionService);
+    GetIt.instance.registerFactory(() => VoiceDictation.create(service: voiceTranscriptionService));
 
     attachmentDispatcher = MockComposerAttachmentDispatcher();
     GetIt.instance.registerSingleton<ComposerAttachmentDispatcher>(attachmentDispatcher);

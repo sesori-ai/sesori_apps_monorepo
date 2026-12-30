@@ -28,10 +28,7 @@ class VoiceFieldsCubit({
   }
 
   /// Gets a recorder ready, for when the user speaks into a field on screen.
-  void prepare() => _idle ??= _createDictation();
-
-  VoiceDictation _createDictation() =>
-      VoiceDictation(service: _service, session: _service.createSession(allowLive: true));
+  void prepare() => _idle ??= VoiceDictation.create(service: _service);
 
   Stream<double> amplitudeStream({required VoiceFieldId field}) =>
       _dictations[field]?.amplitudeStream ?? const Stream.empty();
@@ -68,7 +65,7 @@ class VoiceFieldsCubit({
   }
 
   VoiceDictation _begin({required VoiceFieldId field}) {
-    final dictation = _idle ?? _createDictation();
+    final dictation = _idle ?? VoiceDictation.create(service: _service);
     _idle = null;
     _dictations[field] = dictation;
     dictation.states.listen((state) {

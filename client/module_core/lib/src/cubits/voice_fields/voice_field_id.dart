@@ -31,5 +31,19 @@ final class VoiceSurface({
   bool take({required VoiceFieldId field, required String words}) => _isOpen && _take(field: field, words: words);
 }
 
+/// Puts words spoken for the text [id] of its [kind] in at the cursor of its box
+/// on screen and says what the box holds then, or null where no box shows it.
+typedef SpokenWordsInserter = String? Function({
+  required VoiceFieldKind kind,
+  required String id,
+  required String words,
+});
+
+/// [text] with spoken [words] at its end, for a text no box shows.
+String appendSpokenWords({required String? text, required String words}) {
+  if (text == null || text.isEmpty) return words;
+  return RegExp(r"\s$").hasMatch(text) ? "$text$words" : "$text $words";
+}
+
 /// A text the user can speak into: [id] names it among those of its [kind].
 typedef VoiceFieldId = ({VoiceSurface surface, VoiceFieldKind kind, String id});

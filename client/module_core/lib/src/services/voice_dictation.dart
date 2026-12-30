@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:injectable/injectable.dart";
+
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_input_state.dart";
 import "../foundation/models/voice/voice_live.dart";
@@ -8,10 +10,16 @@ import "../logging/logging.dart";
 import "voice_transcription_service.dart";
 
 /// Takes one text's dictation through its states, one recording after another.
+@injectable
 class VoiceDictation({
   required final VoiceTranscriptionService _service,
   required final VoiceTranscriptionSession _session,
 }) {
+  /// A new one, which whoever asked for it closes.
+  @factoryMethod
+  new create({required VoiceTranscriptionService service})
+    : this(service: service, session: service.createSession(allowLive: true));
+
   late final StreamSubscription<void> _maxDurationSubscription;
   late final StreamSubscription<VoiceLiveEvent> _liveEventSubscription;
 

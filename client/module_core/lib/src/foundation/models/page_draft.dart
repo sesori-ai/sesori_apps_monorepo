@@ -72,6 +72,18 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
     note: answers[questionId]?.note,
   );
 
+  /// The text typed for a text question.
+  String? textOf({required String questionId}) => switch (answers[questionId]?.value) {
+    PageTextAnswer(:final text) => text,
+    PageAnswerUnknown() ||
+    PageChoiceAnswer() ||
+    PageChoicesAnswer() ||
+    PageSecretKeyAnswer() ||
+    PageSecretLoginAnswer() ||
+    PageSecretProvided() ||
+    null => null,
+  };
+
   PageDraft withText({required String questionId, required String? text}) {
     final present = _present(text: text);
     return _withAnswer(

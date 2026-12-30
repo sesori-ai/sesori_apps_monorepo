@@ -14,6 +14,7 @@ void main() {
     final service = MockVoiceTranscriptionService();
     stubVoiceTranscriptionService(service: service);
     GetIt.instance.registerSingleton<VoiceTranscriptionService>(service);
+    GetIt.instance.registerFactory(() => VoiceDictation.create(service: service));
 
     await tester.pumpWidget(
       FeedbackVoiceInputScope(

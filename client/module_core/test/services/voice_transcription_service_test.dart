@@ -103,7 +103,9 @@ void main() {
       fakeAsync((async) {
         final free = Completer<void>();
         when(() => capture.microphoneFree).thenAnswer((_) => free.future);
-        final next = VoiceInputCubit(service: service, session: other);
+        final next = VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: other),
+        );
         unawaited(next.startRecording());
         async.elapse(const Duration(milliseconds: 4900));
         expect(next.state, const VoiceInputState.starting());
@@ -131,7 +133,9 @@ void main() {
     test("a start cancelled while it waits fails nothing later, not even a newer start", () {
       fakeAsync((async) {
         when(() => capture.microphoneFree).thenAnswer((_) => Completer<void>().future);
-        final next = VoiceInputCubit(service: service, session: other);
+        final next = VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: other),
+        );
         when(otherCapture.cancel).thenAnswer((_) async {});
         unawaited(next.startRecording());
         async.elapse(const Duration(seconds: 3));

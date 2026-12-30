@@ -17,6 +17,7 @@ import "../../services/file_reference_open_service.dart";
 import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
+import "../voice_fields/voice_field_id.dart";
 import "pending_page_state.dart";
 
 /// One open question page, from its [QuestionPageSource]. The lookup decides
@@ -61,6 +62,71 @@ class PendingPageCubit({
   int _latestLookup = 0;
   final Map<String, Future<FilePreviewImageContent?>> _images = {};
   Future<void>? _wordsIn;
+  VoiceSurface? _voiceSurface;
+
+  SpokenWordsInserter? _insertAtCursor;
+
+  /// Takes the words spoken for the page, until its round ends.
+  VoiceSurface get voiceSurface => _voiceSurface ??= VoiceSurface(item: _source.pageId, take: _takeWords);
+
+  /// The page's screen shows its texts in boxes, until it closes.
+  void attachBoxes({required SpokenWordsInserter insertAtCursor}) => _insertAtCursor = insertAtCursor;
+
+  void detachBoxes({required SpokenWordsInserter insertAtCursor}) {
+    if (_insertAtCursor == insertAtCursor) _insertAtCursor = null;
+  }
+
+  /// Whatever the page says after it settled is a new round, also when it
+  /// comes back here.
+  @override
+  void onChange(Change<PendingPageState> change) {
+    super.onChange(change);
+    final state = change.nextState;
+    if (state is! PageReadOnly && state is! PageSettledHere && state is! PageMissing) return;
+    _voiceSurface?.close();
+    _voiceSurface = null;
+  }
+
+  /// Puts [words] spoken for [field] in, or into "Anything else?" once an update
+  /// took its box off the page. After the screen closed they go to the end of
+  /// the unsent text.
+  bool _takeWords({required VoiceFieldId field, required String words}) {
+    final current = state;
+    if (current is! PageEditing) return false;
+    final PageEditing(:page, :draft) = current;
+    final id = field.id;
+    final question = page.sections.expand((section) => section.questions).where((q) => q.id == id).firstOrNull;
+    final (kind, text, save) = switch ((field.kind, question?.kind)) {
+      (VoiceFieldKind.answer, PageTextInput()) => (
+        VoiceFieldKind.answer,
+        draft.textOf(questionId: id),
+        (String text) => setText(questionId: id, text: text),
+      ),
+      (VoiceFieldKind.questionNote, PageSingleChoice() || PageMultipleChoice()) => (
+        VoiceFieldKind.questionNote,
+        draft.answers[id]?.note,
+        (String text) => setQuestionNote(questionId: id, note: text),
+      ),
+      (VoiceFieldKind.refineNote, _) => (
+        VoiceFieldKind.refineNote,
+        refineNote,
+        (String text) => setRefineNote(note: text),
+      ),
+      (VoiceFieldKind.rejectNote, _) => (
+        VoiceFieldKind.rejectNote,
+        rejectNote,
+        (String text) => setRejectNote(note: text),
+      ),
+      (VoiceFieldKind.answer || VoiceFieldKind.questionNote || VoiceFieldKind.note, _) => (
+        VoiceFieldKind.note,
+        draft.note,
+        (String text) => setNote(note: text),
+      ),
+    };
+    // Text set in a box from there never reaches its own onChanged.
+    save(_insertAtCursor?.call(kind: kind, id: id, words: words) ?? appendSpokenWords(text: text, words: words));
+    return true;
+  }
 
   /// What the page showed when the app left its computer, until a lookup finds
   /// it there again.
