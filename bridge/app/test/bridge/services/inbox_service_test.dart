@@ -4435,7 +4435,7 @@ void main() {
       await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
       await service.askTodo(todoId: refined, question: "Which one?");
       await service.withdrawTodo(caller: _orchestrator, todoId: takenBack, reason: "Not needed");
-      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.deny);
+      await service.answerApproval(todoId: approval.id, answer: const ApprovalDenied());
       await pumpEventQueue();
       expect(
         [for (final item in handled) item.itemId],
