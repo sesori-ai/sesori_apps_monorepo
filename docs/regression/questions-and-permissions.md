@@ -112,8 +112,10 @@ reaches the backend so the turn continues.
 - A Codex request for more access says what it wants (the internet, reading or
   writing), lists every folder and file, and says how long Allow and Always approve
   last: until the answer ends, and for that chat until it has been idle for a while
-  or Codex restarts. When Codex asked for nothing the card says "Codex didn't say
-  which access it wants". Failure signal: an internal method name on the card.
+  or Codex restarts. A command that asks for more access shows the same below its
+  working directory, without how long: it holds for that command only. When Codex
+  asked for nothing the card says "Codex didn't say which access it wants". Failure
+  signal: an internal method name on the card.
 - A Codex approval for an added server's tool is labelled `server: tool`. It shows
   Codex's question, then the tool and every argument, whole, with secret-named ones
   as `[REDACTED]`. Failure signal: `mcpServer/elicitation/request` on the card, or a

@@ -621,7 +621,7 @@ class ApprovalRegistry({
   /// never drift.
   ///
   /// A command approval always shows the exact command (and its working
-  /// directory when codex sends one) ahead of codex's reason: the user must
+  /// directory and extra access when codex sends them) ahead of codex's reason: the user must
   /// see what they are approving. The command goes in an indented Markdown
   /// code block so the client renders it verbatim, line breaks included, and
   /// its first line still summarises the request in single-line surfaces. A file
@@ -661,9 +661,12 @@ class ApprovalRegistry({
       );
     }
     final cwd = entry.params["cwd"];
+    final access = _requestedAccess(requested: entry.params["additionalPermissions"]);
     return [
       markdownCodeBlock(text: command),
       if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: _oneLine(text: cwd))}",
+      // Given to this command only, so it needs no word on how long it lasts.
+      ?access,
       if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
     ].join("\n\n");
   }
