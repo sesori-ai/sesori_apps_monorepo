@@ -14,7 +14,9 @@ Map<String, dynamic> _$PluginActiveSessionToJson(
   'awaitingInput': instance.awaitingInput,
   'isRetrying': instance.isRetrying,
   'childSessionIds': instance.childSessionIds,
-  'backgroundCommands': instance.backgroundCommands.map((e) => e.toJson()).toList(),
+  'backgroundCommands': instance.backgroundCommands
+      .map((e) => e.toJson())
+      .toList(),
 };
 
 Map<String, dynamic> _$PluginBackgroundCommandToJson(
