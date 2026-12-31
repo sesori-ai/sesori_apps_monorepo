@@ -693,7 +693,7 @@ void main() {
     });
 
     test("Open Logs launches the repository-owned local file URI", () async {
-      await cubit.openLogs();
+      expect(await cubit.openLogs(), isTrue);
 
       expect(urlLauncher.launched, <Uri>[Uri.directory("/tmp/sesori/logs")]);
     });

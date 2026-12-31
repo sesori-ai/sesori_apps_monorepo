@@ -548,7 +548,7 @@ void main() {
       tester,
     ) async {
       accessIs(access: FileAccessState.denied);
-      when(fileAccess.openSystemSettingsAndWait).thenAnswer((_) async {});
+      when(fileAccess.openSystemSettingsAndWait).thenAnswer((_) async => true);
       viewThisComputer();
       await showFirstRun(
         tester,

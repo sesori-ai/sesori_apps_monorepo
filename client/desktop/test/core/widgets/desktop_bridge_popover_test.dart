@@ -28,7 +28,7 @@ void main() {
     when(() => bridge.stopBridge()).thenAnswer((_) async {});
     when(() => bridge.recoverConnection()).thenAnswer((_) async {});
     when(() => bridge.takeOver()).thenAnswer((_) async {});
-    when(() => bridge.openLogs()).thenAnswer((_) async {});
+    when(() => bridge.openLogs()).thenAnswer((_) async => true);
   });
   tearDown(() => updates.close());
 

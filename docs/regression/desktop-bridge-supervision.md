@@ -231,7 +231,7 @@ and keep native close/quit behavior safe.
   the version can't be read, and "Choose Full Disk Access, press + under the list and choose Sesori, then “Bypass
   System Protections”. The red warning is macOS's normal one." from 27.3, where the button opens Privacy & Security. It never shows on the first run, which has its own screen
   ([sesori-home-and-first-run.md](sesori-home-and-first-run.md)). Open System Settings never grants access or
-  restarts a helper. macOS judges the bridge by the app that runs it, and its own Quit & Reopen restarts both.
+  restarts a helper, and answers "Could not open System Settings" when they don't open. macOS judges the bridge by the app that runs it, and its own Quit & Reopen restarts both.
   Not now hides the card for this app run; Settings → Bridge → This computer
   retains the status/action, with the same line of steps while access is off. Focus return rechecks without polling. The probe
   opens/closes a protected file read-only without reading its contents; expected
@@ -244,7 +244,8 @@ and keep native close/quit behavior safe.
   immediately rather than only the current route.
 - Open Logs prepares the owner-only logs directory through Layer-1 storage,
   resolves its directory URI through the repository and opens it with the system
-  folder handler, including before either writer emits its first record.
+  folder handler, including before either writer emits its first record. A folder
+  that doesn't open answers "Could not open the logs folder".
   Desktop app diagnostics use `app.log`/`app.log.1`, independently of supervised
   helper `bridge.log`/`bridge.log.1`. Each active file is capped at 5 MiB with
   UTF-8-safe truncation and one predecessor; POSIX directory/file modes are

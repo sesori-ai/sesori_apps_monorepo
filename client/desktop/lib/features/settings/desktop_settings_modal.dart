@@ -16,6 +16,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/desktop_file_access_steps_line.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/open_on_computer.dart";
 import "../../core/widgets/desktop_title_line.dart";
 import "desktop_attention_preference_section.dart";
 import "desktop_general_settings_screen.dart";
@@ -882,7 +883,8 @@ class const _DesktopBridgeSettingsPage({
                             message: loc.desktopFileAccessOpenSettings,
                             child: const Icon(TablerRegular.external_link),
                           ),
-                          onTap: access.openSystemSettings,
+                          onTap: () =>
+                              unawaited(openFileAccessSettings(context: context, open: access.openSystemSettings)),
                         ),
                       PregoGroupedRow(
                         iconDot: null,
@@ -895,7 +897,7 @@ class const _DesktopBridgeSettingsPage({
                         icon: TablerRegular.file_text,
                         title: Text(loc.desktopBridgeOpenLogs),
                         trailing: const Icon(TablerRegular.external_link),
-                        onTap: control.openLogs,
+                        onTap: () => unawaited(openLogsFolder(context: context)),
                       ),
                     ],
                   ),

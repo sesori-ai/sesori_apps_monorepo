@@ -218,7 +218,7 @@ void main() {
       const Stream<FileAccessState>.empty(),
       initialState: FileAccessState.unsupported,
     );
-    when(fileAccess.openSystemSettings).thenAnswer((_) async {});
+    when(fileAccess.openSystemSettings).thenAnswer((_) async => true);
     authGateCubit = _MockAuthGateCubit();
     whenListen(
       authGateCubit,
@@ -229,7 +229,7 @@ void main() {
     whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeState);
     when(bridgeControl.refreshLaunchAtLogin).thenAnswer((_) async {});
     when(() => bridgeControl.setLaunchAtLogin(enabled: any(named: "enabled"))).thenAnswer((_) async {});
-    when(bridgeControl.openLogs).thenAnswer((_) async {});
+    when(bridgeControl.openLogs).thenAnswer((_) async => true);
     appearanceStore = _MockAppearanceStore();
     final chatInputModeStore = _MockChatInputModeStore();
     when(() => appearanceStore.write(mode: any(named: "mode"))).thenAnswer((_) async {});
@@ -1065,6 +1065,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets("a logs folder or System Settings that doesn't open says so", (tester) async {
+    when(bridgeControl.openLogs).thenAnswer((_) async => false);
+    when(fileAccess.openSystemSettings).thenAnswer((_) async => false);
+    whenListen(
+      fileAccess,
+      const Stream<FileAccessState>.empty(),
+      initialState: FileAccessState.denied,
+    );
+    await open(tester: tester, tab: DesktopSettingsTab.bridge);
+
+    for (final (:row, :alert) in [
+      (row: "Open logs", alert: "Could not open the logs folder"),
+      (row: "Full Disk Access", alert: "Could not open System Settings"),
+    ]) {
+      await Scrollable.ensureVisible(tester.element(find.text(row)), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+      expect(find.text(alert), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+      expect(find.text(alert), findsNothing);
+    }
+  });
 
   testWidgets("Bridge distinguishes connected configuration from local diagnostics", (tester) async {
     await open(tester: tester, tab: DesktopSettingsTab.bridge);

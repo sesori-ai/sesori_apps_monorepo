@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -5,6 +7,7 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/desktop_file_access_steps_line.dart";
+import "../../core/open_on_computer.dart";
 
 /// Optional local-computer guidance; never blocks the home pane or remote work.
 /// Docked under Sesori's page while a computer is connected, and at the top of
@@ -42,7 +45,11 @@ class const DesktopFileAccessCard({super.key, required final bool shown}) extend
               Wrap(
                 spacing: PregoSpacing.sm,
                 children: [
-                  TextButton(onPressed: cubit.openSystemSettings, child: Text(loc.desktopFileAccessOpenSettings)),
+                  TextButton(
+                    onPressed: () =>
+                        unawaited(openFileAccessSettings(context: context, open: cubit.openSystemSettings)),
+                    child: Text(loc.desktopFileAccessOpenSettings),
+                  ),
                   TextButton(
                     onPressed: cubit.dismiss,
                     style: TextButton.styleFrom(foregroundColor: context.prego.colors.textSecondary),

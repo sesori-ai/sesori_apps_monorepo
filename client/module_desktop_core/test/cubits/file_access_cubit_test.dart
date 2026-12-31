@@ -235,7 +235,7 @@ void main() {
     await cubit.refresh();
     expect(cubit.state, FileAccessState.unknown);
     when(permission.openSystemSettings).thenThrow(StateError("launcher"));
-    await cubit.openSystemSettings();
+    expect(await cubit.openSystemSettings(), isFalse);
     expect(cubit.state, FileAccessState.unknown);
   });
 }

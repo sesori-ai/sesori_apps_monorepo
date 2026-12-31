@@ -148,6 +148,12 @@ abstract class AppLocalizations {
   /// **'Open System Settings'**
   String get desktopFileAccessOpenSettings;
 
+  /// Alert after Open System Settings for Full Disk Access failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open System Settings'**
+  String get desktopFileAccessSettingsOpenFailed;
+
   /// No description provided for @desktopFileAccessNotNow.
   ///
   /// In en, this message translates to:
@@ -369,6 +375,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open logs'**
   String get desktopBridgeOpenLogs;
+
+  /// Alert after Open logs failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the logs folder'**
+  String get desktopLogsOpenFailed;
 
   /// Heading for controls of the bridge supervised on this computer, not the desktop relay client.
   ///
