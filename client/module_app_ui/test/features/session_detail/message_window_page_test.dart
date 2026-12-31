@@ -350,6 +350,94 @@ void main() {
     );
   });
 
+  // The list corrects its position once for each row it builds below the reader,
+  // and Flutter throws at the tenth correction in one layout. One-word rows at the
+  // smallest text size a phone offers need the most.
+  for (final (width, size) in [("phone", const Size(390, 844)), ("computer", const Size(1000, 760))]) {
+    for (final (rows, isPrompt) in [
+      ("prompts", (int _) => true),
+      ("replies", (int _) => false),
+    ]) {
+      final short = [
+        for (var row = 0; row < 50; row++) _message(id: "short$row", user: isPrompt(row), text: "Yes$row"),
+      ];
+
+      Future<void> expectStill(WidgetTester tester, {required Finder line, required VoidCallback join}) async {
+        final top = tester.getTopLeft(line).dy;
+        join();
+        for (var frame = 0; frame < 30; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.takeException(), isNull, reason: "frame $frame");
+          expect(tester.getTopLeft(line).dy, moreOrLessEquals(top, epsilon: 0.5), reason: "frame $frame");
+        }
+      }
+
+      testWidgets("50 one-word $rows joining below move no row on a $width", (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await openWindow(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = 0.8;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        position(tester).jumpTo(0);
+        await tester.pumpAndSettle();
+        await expectStill(
+          tester,
+          line: inWindow("Answer 14.11"),
+          join: () => newerPage.complete(
+            SessionMessageWindowAvailable(
+              messages: [_window(from: 14, to: 14).messages.last, ...short],
+              olderCursor: 141,
+              newerCursor: null,
+              promptBefore: const SessionPromptBefore.none(),
+            ),
+          ),
+        );
+        expect(position(tester).pixels, greaterThan(0));
+      });
+
+      testWidgets("50 one-word $rows joining above move no row on a $width", (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final olderPage = Completer<ApiResponse<MessageWithPartsResponse>>();
+        when(
+          () => repository.getMessages(
+            sessionId: "session-1",
+            limit: any(named: "limit"),
+            before: 61,
+            storedOnly: true,
+          ),
+        ).thenAnswer((_) => olderPage.future);
+        await openWindow(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = 0.8;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        position(tester).jumpTo(position(tester).maxScrollExtent);
+        await tester.pumpAndSettle();
+        final extent = position(tester).maxScrollExtent;
+        await expectStill(
+          tester,
+          line: inWindow("Answer 6.5"),
+          join: () => olderPage.complete(
+            ApiResponse.success(
+              MessageWithPartsResponse(
+                messages: [...short, _window(from: 6, to: 6).messages.first],
+                nextCursor: null,
+                replayedPromptDefaults: null,
+                userMessagesBefore: 0,
+                promptBefore: const SessionPromptBefore.none(),
+                cannotContinueMessage: null,
+              ),
+            ),
+          ),
+        );
+        expect(position(tester).maxScrollExtent, greaterThan(extent));
+      });
+    }
+  }
+
   testWidgets("a reload of the live transcript keeps the window working", (tester) async {
     await openWindow(tester);
     states.add(const SessionDetailState.loading(launchHandoff: null, seededComposer: null));
