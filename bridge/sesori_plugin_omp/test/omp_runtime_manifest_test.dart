@@ -72,7 +72,7 @@ void main() {
     expect(manifest.supportsManagedInstallOn(target: target), isTrue);
     expect(asset, isA<DirectBinaryRuntimeAsset>());
     expect(asset.assetName, "omp-windows-arm64.exe");
-    expect(asset.sha256, "7ad80bd0fcec4b2df483593c5c3381367f8a259ce9aae621bc7933189fe447c9");
+    expect(asset.sha256, "8cb44213a74cafd9012ed82dcc9835709d1cf79b02d6d9ac64255f9b2d549b62");
     expect(
       manifest.downloadUrlFor(asset: asset),
       "https://github.com/can1357/oh-my-pi/releases/download/v19.9.1/omp-windows-arm64.exe",
