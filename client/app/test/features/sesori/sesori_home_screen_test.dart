@@ -13,10 +13,10 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         AppLocalizations,
-        InboxItemRouteSettings,
         BridgeInstall,
         ConnectionBanner,
         HomeComputerButton,
+        InboxItemRouteSettings,
         SesoriChatActions,
         SesoriChatPlaceholder,
         SesoriFirstRunView,
@@ -132,7 +132,7 @@ const _settledMx = SesoriInboxTodo(
   result: null,
 );
 
-const _withSettledMx = InboxState.loaded(
+const _withSettledMx = InboxLoaded(
   olderPages: InboxOlder.none(),
   olderTodos: InboxOlder.none(),
   filter: InboxFilter.open,
@@ -1340,6 +1340,11 @@ void main() {
     }
 
     testWidgets("opening another item while it loads drops the item", (tester) async {
+      whenListen(
+        inbox,
+        const Stream<InboxState>.empty(),
+        initialState: _withSettledMx.copyWith(filter: InboxFilter.done),
+      );
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
       inboxItemRequests.add(request);
