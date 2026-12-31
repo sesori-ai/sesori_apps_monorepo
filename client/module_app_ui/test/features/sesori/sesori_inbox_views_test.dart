@@ -952,7 +952,7 @@ void main() {
       expect(styleOf(tester, text: "Call baker")?.fontWeight, FontWeight.w400);
     });
 
-    for (final scale in [1.0, 3.12]) {
+    for (final scale in [1.0, 1.3, 3.12]) {
       for (final (name, unread) in [
         ("new", item),
         ("updated", item.copyWith(lastReadAt: 2, updatedAt: 3)),
@@ -973,7 +973,7 @@ void main() {
           tester.view.physicalSize = const Size(390, 2400);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          // One of these fits one line in regular and needs two in bold.
+          // From short to cut off; at the largest size one fits a line in regular but not in bold.
           for (var length = 8; length < 40; length++) {
             final turnRead = await pumpUnread(tester, unread: unread.copyWith(title: "Pay ${"i" * length}"));
             final before = tester.getRect(row);
@@ -989,6 +989,40 @@ void main() {
         });
       }
     }
+
+    testWidgets("at the largest text size a title takes the lines it needs in regular, bold no more", (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      ({double height, bool cut}) title({required String text}) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        );
+        return (height: paragraph.size.height, cut: paragraph.didExceedMaxLines);
+      }
+
+      final heights = <String, double>{};
+      for (final (text, cutInBold, cutInRegular) in [
+        ("Pay", false, false),
+        ("Pay ${"i" * 19}", true, false),
+        ("Pay the florist's invoice before the end of the week", true, true),
+      ]) {
+        final turnRead = await pumpUnread(tester, unread: item.copyWith(title: text));
+        final bold = title(text: text);
+        expect(bold.cut, cutInBold, reason: text);
+        turnRead();
+        await tester.pumpAndSettle();
+        expect(title(text: text), (height: bold.height, cut: cutInRegular), reason: text);
+        heights[text] = bold.height;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+      final [short, justFits, long] = heights.values.toList();
+      expect(justFits, short, reason: "no empty or extra line");
+      expect(long, greaterThan(short * 1.5));
+    });
   });
 
   testWidgets("snoozed items have the read look, opened before or not", (tester) async {

@@ -248,7 +248,6 @@ class _InboxItemsState() extends State<_InboxItems> {
     final hidden = loaded.copyWith(itemFilter: InboxItemFilter.none).countOf(filter: loaded.filter);
     // Rows reach closer to the edges than the rest, for the priority bars.
     final rowInset = compact ? 0.0 : PregoSpacing.xs;
-    final otherInset = PregoSpacing.xl - rowInset;
     return BlocListener<InboxCubit, InboxState>(
       listenWhen: (previous, current) => switch ((previous, current)) {
         (final InboxLoaded was, final InboxLoaded now) => was.filter != now.filter || was.itemFilter != now.itemFilter,
@@ -275,11 +274,9 @@ class _InboxItemsState() extends State<_InboxItems> {
           SesoriSliverFadeIn(
             key: ValueKey((loaded.filter, loaded.itemFilter)),
             sliver: SliverPadding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                rowInset,
-                compact ? PregoSpacing.x2l : PregoSpacing.md,
-                rowInset,
-                PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+              padding: EdgeInsetsDirectional.only(
+                top: compact ? PregoSpacing.x2l : PregoSpacing.md,
+                bottom: PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverMainAxisGroup(
                 slivers: [
@@ -293,15 +290,18 @@ class _InboxItemsState() extends State<_InboxItems> {
                     },
                     itemBuilder: (context, index, entry) => switch (entry) {
                       _ApprovalsHeadingEntry(:final count) => Padding(
-                        padding: EdgeInsets.symmetric(horizontal: otherInset),
+                        padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl),
                         child: _ApprovalsHeading(count: count),
                       ),
-                      _ApprovalEntry(:final item, :final content) => _ApprovalFrame(
-                        child: _inboxRow(item: item, content: content),
+                      _ApprovalEntry(:final item, :final content) => Padding(
+                        padding: EdgeInsets.symmetric(horizontal: rowInset),
+                        child: _ApprovalFrame(
+                          child: _inboxRow(item: item, content: content, inset: 0),
+                        ),
                       ),
                       _ItemEntry(:final item, :final content) => PregoGroupedRowPosition(
                         isLast: index == entries.length - 1 || entries[index + 1] is! _ItemEntry,
-                        child: _row(item: item, content: content),
+                        child: _row(item: item, content: content, inset: rowInset),
                       ),
                       _OlderEntry(:final list, :final older) => _DoneOlder(list: list, older: older),
                     },
@@ -331,7 +331,8 @@ class _InboxItemsState() extends State<_InboxItems> {
     );
   }
 
-  Widget _inboxRow({required InboxOpenItem item, required _RowContent content}) => _InboxRow(
+  Widget _inboxRow({required InboxOpenItem item, required _RowContent content, required double inset}) => _InboxRow(
+    inset: inset,
     item: item,
     content: content,
     mark: widget.loaded.filter == InboxFilter.open ? widget.loaded.markOf(item: item) : InboxItemMark.none,
@@ -341,9 +342,9 @@ class _InboxItemsState() extends State<_InboxItems> {
     },
   );
 
-  Widget _row({required InboxOpenItem item, required _RowContent content}) {
+  Widget _row({required InboxOpenItem item, required _RowContent content, required double inset}) {
     final loaded = widget.loaded;
-    final row = _inboxRow(item: item, content: content);
+    final row = _inboxRow(item: item, content: content, inset: inset);
     return switch (loaded.filter) {
       InboxFilter.open || InboxFilter.snoozed => SesoriInboxItemMenu(
         item: item,
@@ -691,6 +692,9 @@ class const _InboxRow({
   required final InboxOpenItem item,
   required final _RowContent content,
   required final InboxItemMark mark,
+
+  /// How far the row stands from the list's edges, which its background reaches.
+  required final double inset,
   required final VoidCallback onTap,
 }) extends StatefulWidget {
   @override
@@ -784,12 +788,10 @@ class _InboxRowState() extends State<_InboxRow> {
         InboxItemMark.changed => _warningColors(context: context).shape,
       },
       title: large
-          // As tall as the two lines it may use, however many it needs: bold is wider.
-          ? Stack(
-              children: [
-                const SelectionContainer.disabled(child: ExcludeSemantics(child: Text("\n", maxLines: 2))),
-                titleText(maxLines: 2),
-              ],
+          ? LayoutBuilder(
+              builder: (context, constraints) => titleText(
+                maxLines: _regularLines(context: context, title: title, width: constraints.maxWidth),
+              ),
             )
           : Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -848,15 +850,36 @@ class _InboxRowState() extends State<_InboxRow> {
               ),
             ],
           );
-    if (!_unreadBackground || approval != null) return marked;
+    final inset = Padding(
+      padding: EdgeInsets.symmetric(horizontal: widget.inset),
+      child: marked,
+    );
+    if (!_unreadBackground || approval != null) return inset;
     return Material(
       color: prego.colors.bgSurface2.withValues(alpha: emphasis),
-      child: marked,
+      child: inset,
     );
   }
 
   /// How strong a read row's priority bar is.
   static const double _readBarOpacity = 0.4;
+
+  /// How many lines [title] takes in regular weight, two at most. Bold is
+  /// wider but gets no line more, so the row keeps its height.
+  static int _regularLines({required BuildContext context, required String title, required double width}) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: DefaultTextStyle.of(context).style.copyWith(fontWeight: FontWeight.w400),
+      ),
+      maxLines: 2,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines < 2 ? 1 : 2;
+  }
 }
 
 /// The [time] when it has no room beside the title, the item's [state] and

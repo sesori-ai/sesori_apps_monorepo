@@ -41,7 +41,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   grey, its priority bar faded and its Urgent tag outlined instead of filled. The time and the plain tags are a step
   quieter than the title in both. A row that turns read fades (at once with reduced motion) and keeps its height and
   place: the Updated or Back from snooze tag goes but its place stays while the list is open, and at large text sizes
-  the title always has the height of the two lines it may use. Settled and snoozed rows never show as unread. One the user read and Sesori changed since has an orange dot and an orange "Updated" tag
+  the title takes the lines it needs in regular weight, two at most, and a bold one is cut off instead of taking one more. Settled and snoozed rows never show as unread. One the user read and Sesori changed since has an orange dot and an orange "Updated" tag
   instead, until it is read again; no other row or detail has that tag. One changed before the user ever read it, or
   marked unread by hand, is red without the tag. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page
   reads it too. A To-do Sesori changes while its detail is in front of the user is read right away; behind another
