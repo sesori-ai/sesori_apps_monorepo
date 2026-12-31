@@ -91,7 +91,10 @@ reaches the backend so the turn continues.
   runs, with every `cd`, pipe and line, read from the chat step the request names,
   also after a reload. When that step can't be read, the block is headed
   "OpenCode's summary of the command:", because the request itself lists only
-  parts of the command. Long details normally scroll above visible actions,
+  parts of the command. An OpenCode v2 approval of an added server's
+  tool shows `server: tool` and each argument, secret-named ones as
+  `[REDACTED]`; when the server can't be told for sure, OpenCode's joined name
+  `server_tool` stands there instead. Long details normally scroll above visible actions,
   with a scrollbar and, while more follows, a fade at the lower edge. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.
