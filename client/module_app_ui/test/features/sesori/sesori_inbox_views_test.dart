@@ -2074,6 +2074,7 @@ void main() {
                 createFilePreviewCubit: _noPreview,
                 knownClosed: false,
                 createMcpSignInCubit: _noMcp,
+                createMcpServerSetupCubit: _noSetup,
                 openIssueReportEditor: _noIssueReport,
                 openSender: _noSender,
               ),
