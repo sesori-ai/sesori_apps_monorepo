@@ -403,6 +403,32 @@ void main() {
     expect(access.bound, {"token-2": "ses_a", "token-3": "ses_b"});
   });
 
+  test("a damaged message is dropped alone", () async {
+    final logs = <String>[];
+    final previousSink = Log.sink;
+    addTearDown(() => Log.sink = previousSink);
+    Log.sink = logs.add;
+    await service.attach(directory: _directory);
+    final socket = fixture.sockets.single
+      ..send(
+        frame: {
+          "jsonrpc": "2.0",
+          "id": 900,
+          "method": "tools/call",
+          "params": "private words",
+        },
+      );
+
+    final reply = await socket.request(
+      method: "tools/call",
+      params: _call(sessionId: "ses_a"),
+    );
+
+    expect(_text(reply), "token-2 tools/call");
+    expect(logs.join(), contains("dropped a tools message"));
+    expect(logs.join(), isNot(contains("private words")));
+  });
+
   test("attributes a subagent's calls to its root session", () async {
     fixture.parents.addAll({"ses_grandchild": "ses_child", "ses_child": "ses_a"});
     await service.attach(directory: _directory);
@@ -733,6 +759,8 @@ class _OpenCodeSocket({
     _socket.add(jsonEncode({"jsonrpc": "2.0", "id": id, "method": method, "params": ?params}));
     return reply.future.timeout(const Duration(seconds: 5));
   }
+
+  void send({required Map<String, Object?> frame}) => _socket.add(jsonEncode(frame));
 
   Future<void> close() => _socket.close();
 }

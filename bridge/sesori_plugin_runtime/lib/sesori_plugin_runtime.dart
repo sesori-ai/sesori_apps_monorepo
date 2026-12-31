@@ -23,4 +23,5 @@ export "src/provisioning/runtime_version.dart";
 export "src/provisioning/runtime_version_validator.dart";
 export "src/runtime_record_mapper.dart";
 export "src/runtime_restart_policy.dart";
+export "src/transport/message_guard.dart";
 export "src/transport/ndjson_process_client.dart";

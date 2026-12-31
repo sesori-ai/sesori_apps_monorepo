@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show dropOnError;
 
 import "api/models/codex_mcp_elicitation_dto.dart";
 import "api/models/codex_pending_input.dart";
@@ -239,7 +240,11 @@ class ApprovalRegistry({
   void handleRequest(CodexPendingInput input) {
     switch (input) {
       case CodexPendingRequest(:final request):
-        _handleServerRequest(request: request);
+        dropOnError(
+          operation: "reading a Codex request",
+          handle: () => _handleServerRequest(request: request),
+          answerDropped: () => _respondError(request.id, -32602, "The bridge could not read this request."),
+        );
       case CodexPendingNotification(:final notification):
         _handleNotification(notification: notification);
     }
