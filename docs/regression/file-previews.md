@@ -184,9 +184,11 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   the file is never held in memory while it loads; only an image is then read
   whole. A video and a PDF show from that file.
 - The temporary file is deleted on Cancel, on any failure and when the preview
-  closes. It is in the app's own cache folder, never in the temporary directory
-  Linux shares between apps. What a crash left there is cleared at the next
-  start, and nothing outside that folder.
+  closes. It is in a `preview_…` folder in `sesori_file_previews` in the app's
+  own cache folder, never in the temporary directory Linux shares between apps.
+  The next start clears the `preview_…` folders a crash left there, and nothing
+  else. A cache path that is empty or not absolute is an error: nothing is
+  created or deleted, and loading says "Couldn’t load this file".
 - When the connection drops, or the app was in the background, it says
   "Connection lost. It goes on by itself once it’s back." and then goes on from
   the last finished part.

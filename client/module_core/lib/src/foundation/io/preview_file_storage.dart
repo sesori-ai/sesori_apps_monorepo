@@ -11,17 +11,23 @@ import "../platform/application_cache_directory_provider.dart";
 /// video only from a file, and a large file never fits in memory.
 @lazySingleton
 class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cacheDirectoryProvider}) {
-  static const _folderName = "file_previews";
+  static const _folderName = "sesori_file_previews";
+  static const _previewPrefix = "preview_";
 
   Future<Directory> get _folder async => Directory(path.join(await root, _folderName));
 
-  /// A folder on the volume every file is written to.
-  Future<String> get root async => (await _cacheDirectoryProvider.applicationCacheDirectory()).path;
+  /// A folder on the volume every file is written to. Throws when the platform
+  /// names no absolute path, which would mean the current folder.
+  Future<String> get root async {
+    final root = (await _cacheDirectoryProvider.applicationCacheDirectory()).path;
+    if (!path.isAbsolute(root)) throw FileSystemException("The app's cache folder has no absolute path", root);
+    return root;
+  }
 
   /// Creates an empty file with [extension], such as `.mp4`, and returns its
   /// path.
   Future<String> create({required String extension}) async {
-    final folder = await (await (await _folder).create(recursive: true)).createTemp();
+    final folder = await (await (await _folder).create(recursive: true)).createTemp(_previewPrefix);
     return (await File(path.join(folder.path, "file$extension")).create()).path;
   }
 
@@ -47,11 +53,17 @@ class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cach
     if (folder.existsSync()) await folder.delete(recursive: true);
   }
 
-  /// Deletes what earlier runs left behind, such as after a crash. Runs once at
-  /// app start, before any preview opens.
+  /// Deletes the previews earlier runs left behind, such as after a crash, and
+  /// nothing else in their folder. Runs once at app start, before any preview
+  /// opens.
   Future<void> deleteLeftovers() async {
     final folder = await _folder;
-    if (folder.existsSync()) await folder.delete(recursive: true);
+    if (!folder.existsSync()) return;
+    await for (final entry in folder.list(followLinks: false)) {
+      if (entry is Directory && path.basename(entry.path).startsWith(_previewPrefix)) {
+        await entry.delete(recursive: true);
+      }
+    }
   }
 
   /// A page that shows [video], a file beside it, fitted to the view, with the

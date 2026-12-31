@@ -41,20 +41,54 @@ void main() {
     await storage.delete(filePath: pagePath);
   });
 
-  test("clears what earlier runs left, and nothing of anyone else", () async {
-    // A shared temporary directory can hold folders that sound like ours.
-    final others = [
-      for (final name in ["sesori_video_exports", "sesori_preview_old", "recordings"])
-        File(path.join(temporaryDirectory.path, name, "file"))..createSync(recursive: true),
-    ];
+  test("clears the previews earlier runs left, and nothing else", () async {
     final left = await storage.create(extension: ".mov");
+    final others = [
+      for (final other in [
+        path.join(path.dirname(path.dirname(left)), "notes", "file"),
+        path.join(temporaryDirectory.path, "file_previews", "file"),
+      ])
+        File(other)..createSync(recursive: true),
+    ];
 
     await storage.deleteLeftovers();
 
     expect(File(left).existsSync(), isFalse);
     expect([for (final other in others) other.existsSync()], everyElement(isTrue));
-    // Nothing left to clear.
-    await storage.deleteLeftovers();
     expect(File(await storage.create(extension: ".mov")).existsSync(), isTrue);
   });
+
+  test("has nothing to clear before the first preview", () async {
+    await storage.deleteLeftovers();
+    expect(temporaryDirectory.listSync(), isEmpty);
+  });
+
+  test("works behind a link, as macOS' /var is one, and keeps what is not ours there", () async {
+    final target = Directory(path.join(temporaryDirectory.path, "target"))..createSync();
+    final link = Link(path.join(temporaryDirectory.path, "link"))..createSync(target.path);
+    final linked = PreviewFileStorage(
+      cacheDirectoryProvider: _FixedCacheDirectoryProvider(directory: Directory(link.path)),
+    );
+    final left = await linked.create(extension: ".mov");
+    final foreign = File(path.join(target.path, "sesori_file_previews", "foreign.txt"))..createSync();
+
+    await linked.deleteLeftovers();
+
+    expect(File(left).existsSync(), isFalse);
+    expect(foreign.existsSync(), isTrue);
+    // Creating a link needs extra rights on Windows.
+  }, testOn: "!windows");
+
+  for (final (name, cachePath) in [("empty", ""), ("relative", "cache")]) {
+    test("touches nothing when the cache path is $name", () async {
+      final nowhere = PreviewFileStorage(
+        cacheDirectoryProvider: _FixedCacheDirectoryProvider(directory: Directory(cachePath)),
+      );
+
+      await IOOverrides.runZoned(() async {
+        await expectLater(nowhere.deleteLeftovers(), throwsA(isA<FileSystemException>()));
+        await expectLater(nowhere.create(extension: ".mov"), throwsA(isA<FileSystemException>()));
+      }, createDirectory: (path) => fail("Used the folder $path"));
+    });
+  }
 }

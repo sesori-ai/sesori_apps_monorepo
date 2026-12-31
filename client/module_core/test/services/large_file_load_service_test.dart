@@ -10,9 +10,10 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-class _FixedCacheDirectoryProvider({required final Directory _directory}) implements ApplicationCacheDirectoryProvider {
+class _CacheDirectoryProvider({required final Directory Function() _directory})
+    implements ApplicationCacheDirectoryProvider {
   @override
-  Future<Directory> applicationCacheDirectory() async => _directory;
+  Future<Directory> applicationCacheDirectory() async => _directory();
 }
 
 class _FreeSpace({required int free}) implements FreeDiskSpace {
@@ -39,6 +40,7 @@ const _connected = ConnectionStatus.connected(
 
 void main() {
   late Directory folder;
+  late Directory cacheFolder;
   late MockFilesystemApi api;
   late _FreeSpace space;
   late BehaviorSubject<ConnectionStatus> status;
@@ -51,6 +53,7 @@ void main() {
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync("large_file_load_test_");
+    cacheFolder = folder;
     addTearDown(() => folder.deleteSync(recursive: true));
     api = MockFilesystemApi();
     space = _FreeSpace(free: file.length);
@@ -63,7 +66,7 @@ void main() {
       repository: FilePreviewRepository(
         api: api,
         files: PreviewFileStorage(
-          cacheDirectoryProvider: _FixedCacheDirectoryProvider(directory: folder),
+          cacheDirectoryProvider: _CacheDirectoryProvider(directory: () => cacheFolder),
         ),
         diskSpace: space,
         videoPlayback: const _NoVideos(),
@@ -186,6 +189,16 @@ void main() {
     await loading.cancel();
 
     expect(loadedFolders(), isEmpty);
+  });
+
+  test("says that it did not work when the device names no cache folder", () async {
+    cacheFolder = Directory("");
+
+    expect(
+      await load().single,
+      isA<FileLoadStopped>().having((event) => event.reason, "reason", FileLoadStopReason.failed),
+    );
+    verifyNever(() => api.readFilePart(computer: _computer, path: _path, part: 0));
   });
 
   test("says before loading that the file does not fit", () async {
