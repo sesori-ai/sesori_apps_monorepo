@@ -414,6 +414,33 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         .get();
   }
 
+  /// The text and file parts of [messageIds], without reading the others'
+  /// larger ones into memory.
+  Future<List<HistoryPartsTableData>> getTextAndFileParts({
+    required String sessionId,
+    required List<String> messageIds,
+  }) {
+    return (select(historyPartsTable)
+          ..where(
+            (table) =>
+                table.sessionId.equals(sessionId) &
+                table.messageId.isIn(messageIds) &
+                const CustomExpression<bool>(r"json_extract(part_json, '$.type') IN ('text', 'file')"),
+          )
+          ..orderBy([
+            (table) => OrderingTerm(expression: table.messageId),
+            (table) => OrderingTerm(expression: table.orderIndex),
+          ]))
+        .get();
+  }
+
+  Future<List<HistoryMessagesTableData>> getMessagesById({
+    required String sessionId,
+    required List<String> messageIds,
+  }) => (select(
+    historyMessagesTable,
+  )..where((table) => table.sessionId.equals(sessionId) & table.messageId.isIn(messageIds))).get();
+
   /// The session's parts whose JSON holds one of [markers].
   Future<List<HistoryPartsTableData>> getPartsContaining({
     required String sessionId,
@@ -675,6 +702,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         await (delete(historyPartsTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historyMessagesTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historySyncStateTable)..where((table) => table.sessionId.isIn(chunk))).go();
+        await attachedDatabase.chatSearchDao.deleteSessions(sessionIds: chunk);
       }
     });
   }

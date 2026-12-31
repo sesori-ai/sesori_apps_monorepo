@@ -120,6 +120,7 @@ import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
+import "repositories/chat_search_repository.dart";
 import "repositories/disk_space_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
@@ -297,6 +298,7 @@ import "routing/rewind_session_handler.dart";
 import "routing/routed_request.dart";
 import "routing/routed_request_dispatcher.dart";
 import "routing/run_scheduled_task_now_handler.dart";
+import "routing/search_session_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
@@ -359,6 +361,7 @@ import "services/bridge_startup_retry_service.dart";
 import "services/catalog_import_service.dart";
 import "services/chat_history_reconcile_service.dart";
 import "services/chat_history_service.dart";
+import "services/chat_search_service.dart";
 import "services/check_in_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
@@ -465,6 +468,7 @@ typedef OrchestratorComposition = ({
   SessionUnseenService sessionUnseenService,
   SessionViewTracker sessionViewTracker,
   ChatHistoryService chatHistoryService,
+  ChatSearchService chatSearchService,
   RunningTurnListener runningTurnListener,
   WaitingPromptService waitingPromptService,
 });
@@ -920,12 +924,18 @@ class Orchestrator({
       readyPluginIds: _pluginLifecycleService.readyPluginIds,
       catalogImportService: catalogImportService,
     );
+    final chatHistoryRepository = ChatHistoryRepository(
+      chatHistoryDao: _chatHistoryDatabase.chatHistoryDao,
+      attachmentSpillStorage: _attachmentSpillStorage,
+      archivedSessionStorage: _archivedSessionStorage,
+    );
+    final chatSearchService = ChatSearchService(
+      chatHistoryRepository: chatHistoryRepository,
+      chatSearchRepository: ChatSearchRepository(chatSearchDao: _chatHistoryDatabase.chatSearchDao),
+      sesoriAgents: _sesoriAgents,
+    );
     final chatHistoryService = ChatHistoryService(
-      chatHistoryRepository: ChatHistoryRepository(
-        chatHistoryDao: _chatHistoryDatabase.chatHistoryDao,
-        attachmentSpillStorage: _attachmentSpillStorage,
-        archivedSessionStorage: _archivedSessionStorage,
-      ),
+      chatHistoryRepository: chatHistoryRepository,
       sessionRepository: sessionRepository,
       attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
       bridgeIdProvider: _bridgeRegistrationService,
@@ -1776,6 +1786,7 @@ class Orchestrator({
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
         GetSessionPromptPageHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
+        SearchSessionHandler(chatSearchService: chatSearchService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
         GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
         GetSessionPageHandler(
@@ -2098,6 +2109,7 @@ class Orchestrator({
       sessionRepository: sessionRepository,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
+      chatSearchService: chatSearchService,
       chatHistoryService: chatHistoryService,
       runningTurnListener: runningTurnListener,
       waitingPromptService: waitingPromptService,

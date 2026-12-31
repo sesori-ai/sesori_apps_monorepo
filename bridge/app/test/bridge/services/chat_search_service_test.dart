@@ -1,0 +1,308 @@
+import "package:sesori_bridge/src/repositories/chat_search_repository.dart";
+import "package:sesori_bridge/src/repositories/models/message_text.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/services/chat_search_service.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_chat_history.dart";
+
+const _chat = "ses_sesori";
+const _agentChat = "ses_agent";
+
+void main() {
+  late TestChatHistory history;
+  late ChatSearchService service;
+
+  ChatSearchService createService() => ChatSearchService(
+    chatHistoryRepository: history.repository,
+    chatSearchRepository: ChatSearchRepository(chatSearchDao: history.database.chatSearchDao),
+    sesoriAgents: const _Agents(),
+  );
+
+  setUp(() {
+    history = createTestChatHistory();
+    service = createService()..start();
+    addTearDown(() => service.dispose());
+  });
+
+  Future<void> import({required List<MessageWithParts> messages, required int syncedAt, String sessionId = _chat}) =>
+      history.repository.replaceSessionMessages(
+        sessionId: sessionId,
+        storageScope: testAttachmentStorageScope(sessionId: sessionId),
+        messages: messages,
+        lastImportedAt: syncedAt == 100 ? null : syncedAt - 100,
+        watermark: syncedAt,
+        backendActivityAt: syncedAt,
+        syncedAt: syncedAt,
+        interruptedAfterMessageId: null,
+        isTurnOver: true,
+      );
+
+  Future<ChatSearchPage> find({required String query, MessageAuthor? author, int? before, int limit = 50}) async {
+    final page = await service.search(
+      sessionId: _chat,
+      query: query,
+      author: author,
+      before: before,
+      limit: limit,
+    );
+    if (page == null) fail("the chat is not indexed");
+    return page;
+  }
+
+  Future<List<String>> idsOf({required String query, MessageAuthor? author}) async => [
+    for (final match in (await find(query: query, author: author)).matches) match.messageId,
+  ];
+
+  /// The index and the texts it was built from fit together.
+  Future<void> checkIndex() => history.database.customStatement(
+    "INSERT INTO history_search_index(history_search_index, rank) VALUES ('integrity-check', 1)",
+  );
+
+  test("finds the user's messages and the replies, newest first, whatever their case and accents", () async {
+    await import(
+      messages: [
+        _prompt(id: "u1", text: "Ein Käsekuchen für morgen"),
+        _reply(id: "a1", text: "The KASEKUCHEN is in the oven"),
+        _reply(id: "a2", text: "明日の予約は三件あります"),
+        _prompt(id: "u2", text: "100% sure"),
+      ],
+      syncedAt: 100,
+    );
+
+    expect(await idsOf(query: "käsekuchen"), ["a1", "u1"]);
+    expect(await idsOf(query: " kasekuchen "), ["a1", "u1"]);
+    expect(await idsOf(query: "kasekuchen", author: MessageAuthor.user), ["u1"]);
+    expect(await idsOf(query: "kasekuchen", author: MessageAuthor.agent), ["a1"]);
+    expect(await idsOf(query: "予約は三"), ["a2"]);
+    expect(await idsOf(query: "予約"), ["a2"]);
+    expect(await idsOf(query: "KÄ"), isEmpty);
+    expect(await idsOf(query: "0%"), ["u2"]);
+    expect(await idsOf(query: "%s"), isEmpty);
+    expect(await idsOf(query: 'oven" OR "sure'), isEmpty);
+    expect(await idsOf(query: "  "), isEmpty);
+    final match = (await find(query: "kasekuchen")).matches.last;
+    expect(match.author, SessionSearchAuthor.user);
+    expect(match.seq, 1);
+    expect(match.createdAt, 1000);
+    expect(match.excerpt, const SessionPromptExcerpt(before: "Ein ", match: "Käsekuchen", after: " für morgen"));
+  });
+
+  test("leaves out notices, errors, thinking and tool output", () async {
+    await import(
+      messages: [
+        _reply(id: "notice", text: "zebrafinch", sender: MessageSender.sesori),
+        _reply(id: "automation", text: "zebrafinch", sender: MessageSender.system),
+        const MessageWithParts(
+          info: Message.error(
+            id: "error",
+            sessionID: _chat,
+            agent: null,
+            modelID: null,
+            providerID: null,
+            errorName: "zebrafinch",
+            errorMessage: "zebrafinch",
+            time: null,
+            kind: MessageErrorKind.failure,
+          ),
+          parts: [],
+        ),
+        MessageWithParts(
+          info: _reply(id: "work", text: "").info,
+          parts: const [
+            MessagePart.reasoning(id: "work-r", sessionID: _chat, messageID: "work", text: "zebrafinch"),
+            MessagePart.tool(
+              id: "work-t",
+              sessionID: _chat,
+              messageID: "work",
+              tool: "bash",
+              state: ToolState(
+                status: ToolStatus.completed,
+                title: "zebrafinch",
+                shellCommand: "zebrafinch",
+                output: "zebrafinch",
+                error: null,
+              ),
+              sesoriTool: null,
+              sesoriDetail: null,
+            ),
+            MessagePart.text(id: "work-x", sessionID: _chat, messageID: "work", text: "all done"),
+          ],
+        ),
+      ],
+      syncedAt: 100,
+    );
+
+    expect(await idsOf(query: "zebrafinch"), isEmpty);
+    expect(await idsOf(query: "all done"), ["work"]);
+  });
+
+  test("finds a prompt without text by its file's name", () async {
+    await import(
+      messages: [
+        MessageWithParts(
+          info: _prompt(id: "u1", text: "").info,
+          parts: const [
+            MessagePart.file(
+              id: "u1-p",
+              sessionID: _chat,
+              messageID: "u1",
+              attachment: MessageAttachment.inlineImage(mime: "image/png", base64: "aGVsbG8=", filename: "menu.png"),
+            ),
+          ],
+        ),
+      ],
+      syncedAt: 100,
+    );
+
+    expect(await idsOf(query: "menu"), ["u1"]);
+  });
+
+  test("pages through the matches with their total", () async {
+    await import(
+      messages: [for (var index = 1; index <= 700; index++) _reply(id: "m$index", text: "bread $index")],
+      syncedAt: 100,
+    );
+
+    final ids = <String>[];
+    int? before;
+    do {
+      final page = await find(query: "bread", before: before, limit: 300);
+      expect(page.total, 700);
+      ids.addAll([for (final match in page.matches) match.messageId]);
+      before = page.nextCursor;
+    } while (before != null);
+    expect(ids, [for (var index = 700; index >= 1; index--) "m$index"]);
+  });
+
+  test("follows new, edited and removed messages", () async {
+    await import(
+      messages: [
+        _prompt(id: "u1", text: "first words"),
+        _reply(id: "a1", text: "zebrafinch"),
+      ],
+      syncedAt: 100,
+    );
+    expect(await idsOf(query: "zebrafinch"), ["a1"]);
+
+    final live = _reply(id: "a2", text: "a second zebrafinch");
+    await history.repository.upsertMessage(sessionId: _chat, message: live.info, updatedAt: 150);
+    await history.repository.upsertPart(
+      sessionId: _chat,
+      storageScope: testAttachmentStorageScope(sessionId: _chat),
+      part: live.parts.single,
+      updatedAt: 150,
+    );
+    expect(await idsOf(query: "zebrafinch"), ["a2", "a1"]);
+
+    await import(
+      messages: [
+        _prompt(id: "u1", text: "first words"),
+        _reply(id: "a1", text: "snowleopard"),
+        live,
+      ],
+      syncedAt: 200,
+    );
+    expect(await idsOf(query: "zebrafinch"), ["a2"]);
+    expect(await idsOf(query: "snowleopard"), ["a1"]);
+
+    await history.repository.deletePart(sessionId: _chat, messageId: "a1", partId: "a1-p");
+    await history.repository.deleteMessage(sessionId: _chat, messageId: "a2");
+    expect(await idsOf(query: "zebrafinch"), isEmpty);
+    expect(await idsOf(query: "snowleopard"), isEmpty);
+    expect(await idsOf(query: "first words"), ["u1"]);
+    await checkIndex();
+  });
+
+  test("a start catches up with what changed while nothing followed", () async {
+    await import(
+      messages: [
+        _reply(id: "a1", text: "zebrafinch"),
+        _reply(id: "a2", text: "zebrafinch"),
+      ],
+      syncedAt: 100,
+    );
+    expect(await idsOf(query: "zebrafinch"), hasLength(2));
+    await service.dispose();
+    await import(
+      messages: [
+        _reply(id: "a1", text: "snowleopard"),
+        _reply(id: "a3", text: "otter"),
+      ],
+      syncedAt: 200,
+    );
+
+    service = createService()..start();
+
+    expect(await idsOf(query: "zebrafinch"), isEmpty);
+    expect(await idsOf(query: "snowleopard"), ["a1"]);
+    expect(await idsOf(query: "otter"), ["a3"]);
+    await checkIndex();
+  });
+
+  test("keeps no texts of other chats, and none of a deleted one", () async {
+    Future<int> texts() async =>
+        (await history.database.customSelect("SELECT COUNT(*) AS c FROM history_search_texts").getSingle()).read<int>(
+          "c",
+        );
+    await import(
+      messages: [_reply(id: "a1", text: "zebrafinch")],
+      syncedAt: 100,
+    );
+    await import(
+      messages: [_reply(id: "b1", text: "zebrafinch")],
+      syncedAt: 100,
+      sessionId: _agentChat,
+    );
+
+    expect(await service.search(sessionId: _agentChat, query: "zebra", author: null, before: null, limit: 9), isNull);
+    expect(await idsOf(query: "zebrafinch"), ["a1"]);
+    expect(await texts(), 1);
+
+    await history.repository.purgeSessions(sessionIds: [_chat], includeArchive: true);
+    expect(await texts(), 0);
+    await checkIndex();
+  });
+}
+
+class const _Agents() extends FakeSesoriAgents {
+  @override
+  Set<String> get pivotSessionIds => const {_chat, _agentChat};
+
+  @override
+  SesoriAgentRole? roleOfSession({required String sessionId}) => switch (sessionId) {
+    _chat => SesoriAgentRole.orchestrator,
+    _agentChat => SesoriAgentRole.agent,
+    _ => null,
+  };
+}
+
+MessageWithParts _prompt({required String id, required String text}) => MessageWithParts(
+  info: Message.user(
+    invocation: null,
+    handoff: null,
+    id: id,
+    sessionID: _chat,
+    agent: null,
+    time: const MessageTime(created: 1000, completed: null),
+    promptId: null,
+  ),
+  parts: [MessagePart.text(id: "$id-p", sessionID: _chat, messageID: id, text: text)],
+);
+
+MessageWithParts _reply({required String id, required String text, MessageSender sender = MessageSender.agent}) =>
+    MessageWithParts(
+      info: Message.assistant(
+        id: id,
+        sessionID: _chat,
+        agent: null,
+        modelID: null,
+        providerID: null,
+        sender: sender,
+        time: null,
+        notice: null,
+      ),
+      parts: [MessagePart.text(id: "$id-p", sessionID: _chat, messageID: id, text: text)],
+    );
