@@ -194,6 +194,7 @@ class SentNotice({
   required final String sessionId,
   required final String summary,
   required final String guidance,
+  required final bool failed,
   required final String? waitingAs,
   required final SesoriToolNoticeTiming timing,
 }) {
@@ -267,6 +268,7 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
     required String sessionId,
     required String summary,
     required String guidance,
+    required bool failed,
     required String? waitingAs,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
@@ -280,7 +282,14 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
           forced ?? (claim == null || await claim() ? SesoriToolNoticeOutcome.sent : SesoriToolNoticeOutcome.claimLost);
       if (outcome == SesoriToolNoticeOutcome.sent) {
         sent.add(
-          SentNotice(sessionId: sessionId, summary: summary, guidance: guidance, waitingAs: waitingAs, timing: timing),
+          SentNotice(
+            sessionId: sessionId,
+            summary: summary,
+            guidance: guidance,
+            failed: failed,
+            waitingAs: waitingAs,
+            timing: timing,
+          ),
         );
       }
       outcomes.add(outcome);

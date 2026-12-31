@@ -1,3 +1,5 @@
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
+
 import "../repositories/models/agent_outage.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
@@ -57,7 +59,14 @@ class const AgentOutageTextBuilder() {
   }) {
     final name = agent.name;
     return _notice(
-      summary: "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}",
+      summary:
+          "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}.\n\n"
+          "${switch (end) {
+            AgentOutageEnd.continuesByItself => "$name goes on by itself after the reset.",
+            AgentOutageEnd.continuingIsOff || AgentOutageEnd.cannotContinue => "After the reset, Sesori has to message $name.",
+            AgentOutageEnd.resetUnknown => "Once there is usage again, Sesori has to message $name.",
+          }}",
+      needsAction: end != AgentOutageEnd.continuesByItself,
       guidance:
           "The ${limitedModel ?? harness} allowance of $account is used up"
           "${limitedModel == null ? "" : "; other models still work"}. Affected: ${_nameWithId(agent: agent)}. "
@@ -94,7 +103,10 @@ class const AgentOutageTextBuilder() {
   }
 
   SessionNotice failed({required SesoriAgent agent, required String harness, required String account}) => _notice(
-    summary: "${agent.name}'s last turn failed",
+    summary:
+        "${agent.name}'s last turn failed.\n\n"
+        "It won't try again by itself. Sesori can message ${agent.name} to try again.",
+    needsAction: true,
     guidance:
         "The last turn of ${_nameWithId(agent: agent)} on $harness, with $account, ended in an error. "
         "That turn is not retried by itself: message ${agent.name} to try again. If it fails again, tell the user.",
@@ -102,6 +114,7 @@ class const AgentOutageTextBuilder() {
 
   SessionNotice worksAgain({required SesoriAgent agent}) => _notice(
     summary: "${agent.name} works again",
+    needsAction: false,
     guidance: "${_nameWithId(agent: agent)} finished a turn normally again.",
   );
 
@@ -131,8 +144,14 @@ class const AgentOutageTextBuilder() {
     },
   );
 
-  static SessionNotice _notice({required String summary, required String guidance}) =>
-      SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
+  /// Shown as a failure only when Sesori or the user has to act.
+  static SessionNotice _notice({required String summary, required bool needsAction, required String guidance}) =>
+      SessionNotice(
+        summary: summary,
+        guidance: guidance,
+        reference: null,
+        detail: needsAction ? const SesoriNotice.failure() : null,
+      );
 
   static String _nameWithId({required SesoriAgent agent}) => "${agent.name} (agent_id: ${agent.id})";
 

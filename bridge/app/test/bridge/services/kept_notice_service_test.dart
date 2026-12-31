@@ -405,7 +405,7 @@ void main() {
 
     List<SessionNotice> toSesori() => [
       for (final sent in notices.sent)
-        if (sent.notice.summary.endsWith("may not have received a message")) sent.notice,
+        if (sent.notice.summary.contains("may not have received a message.")) sent.notice,
     ];
 
     String aboutSeo({required String line}) =>
@@ -430,7 +430,11 @@ void main() {
 
       expect([for (final sent in notices.sent) sent.sessionId], ["ses-a", "sesori"]);
       final notice = toSesori().single;
-      expect(notice.summary, "SEO may not have received a message");
+      expect(
+        notice.summary,
+        "SEO may not have received a message.\n\nIt isn't sent again by itself. Sesori asks SEO whether it has it.",
+      );
+      expect(notice.detail, const SesoriNotice.failure());
       expect(notice.guidance, aboutSeo(line: "Your command with “API key” succeeded."));
       expect("${notice.summary}${notice.guidance}", isNot(contains("hunter2")));
       expect(await stored(), 0);
@@ -443,7 +447,10 @@ void main() {
 
       expect([for (final sent in notices.sent) sent.sessionId], ["sesori", "sesori"]);
       final notice = toSesori().single;
-      expect(notice.summary, "Sesori may not have received a message");
+      expect(
+        notice.summary,
+        "Sesori may not have received a message.\n\nIt isn't sent again by itself. Sesori checks whether it has it.",
+      );
       expect(
         notice.guidance,
         "Nobody knows whether you received this, and it isn't sent again: \"You picked “Blue”.\". If you don't have "

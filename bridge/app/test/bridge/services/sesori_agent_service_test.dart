@@ -3045,7 +3045,10 @@ void main() {
     expect(await agents.agentById(agentId: seo.id), isNotNull);
     expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
     expect(notices.delivered.last.sessionId, "orchestrator-a");
-    expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: sourceBusy.");
+    expect(
+      notices.delivered.last.notice.summary,
+      "SEO wasn't merged into Docs.\n\nSEO keeps its conversation, work and duties.",
+    );
   });
 
   test("a target paused while the summary is written gets no handoff, and the source stays", () async {
@@ -3064,7 +3067,10 @@ void main() {
     await pumpEventQueue();
 
     expect(await agents.agentById(agentId: seo.id), isNotNull);
-    expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: Docs was paused meanwhile.");
+    expect(
+      notices.delivered.last.notice.summary,
+      "SEO wasn't merged into Docs.\n\nDocs was paused meanwhile. SEO keeps its conversation, work and duties.",
+    );
   });
 
   for (final moved in ["source", "target"]) {
@@ -3090,8 +3096,10 @@ void main() {
       expect(
         last.notice.summary,
         moved == "source"
-            ? "Could not merge SEO into Docs: SEO was retired or moved to another profile meanwhile."
-            : "Could not merge SEO into Docs: Docs was moved to another profile meanwhile.",
+            ? "SEO wasn't merged into Docs.\n\nSEO was retired or moved to another profile meanwhile. "
+                  "SEO keeps its conversation, work and duties."
+            : "SEO wasn't merged into Docs.\n\nDocs was moved to another profile meanwhile. "
+                  "SEO keeps its conversation, work and duties.",
       );
     });
 
@@ -3113,7 +3121,7 @@ void main() {
       expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
       final movedName = moved == "source" ? "SEO was retired or" : "Docs was";
       final last = notices.delivered.lastWhere((delivery) => delivery.sessionId == "orchestrator-a");
-      expect(last.notice.summary, startsWith("Could not finish merging SEO into Docs: $movedName"));
+      expect(last.notice.summary, startsWith("SEO wasn't fully merged into Docs.\n\n$movedName"));
     });
   }
 
@@ -4675,8 +4683,12 @@ void main() {
       expect(await learning.readInstructions(member: seo), "Write the SEO pages.");
       final sent = notices.delivered.single;
       expect(sent.sessionId, "orchestrator-a");
-      expect(sent.notice.summary, "The user approved moving SEO to B, but it did not move.");
-      expect(sent.notice.guidance, "B has a member named SEO now. Nothing moved.");
+      expect(sent.notice.summary, "SEO wasn't moved to B.\n\nB has a member named SEO now. Nothing changed.");
+      expect(
+        sent.notice.guidance,
+        "The user approved it, but it did not move. B has a member named SEO now. Nothing moved.",
+      );
+      expect(sent.notice.detail, const SesoriNotice.failure());
     });
 
     test("an approval whose move throws still tells Sesori it failed", () async {
@@ -4689,7 +4701,11 @@ void main() {
       expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
       final sent = notices.delivered.single;
       expect(sent.sessionId, "orchestrator-a");
-      expect(sent.notice.summary, "The user approved moving SEO to B, but the move failed.");
+      expect(
+        sent.notice.summary,
+        "Moving SEO to B failed.\n\n"
+        "Sesori checks where SEO is now. The bridge log on your computer has the details.",
+      );
     });
 
     test("a target Sesori that waits on the user holds up neither the outcome nor the agent's notice", () async {

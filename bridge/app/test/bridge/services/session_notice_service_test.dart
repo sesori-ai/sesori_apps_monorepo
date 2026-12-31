@@ -444,7 +444,9 @@ void main() {
       await pumpEventQueue();
     }
 
-    List<String?> sent() => [for (final prompt in prompts.sent) parseSessionNotice(text: prompt.text)?.summary];
+    List<String?> sent() => [
+      for (final prompt in prompts.sent) parseSessionNotice(text: prompt.text)?.summary.split("\n\n").first,
+    ];
 
     test("is told while its turn still runs, and the answers behind it wait for the turn's end", () async {
       await addMembers(roles: {"sesori": SesoriAgentRole.orchestrator, "s1": SesoriAgentRole.agent});
@@ -461,7 +463,7 @@ void main() {
 
       reaches.complete(PluginSesoriPromptReach.uncertain);
       await pumpEventQueue();
-      expect(sent(), ["first", "SEO may not have received a message"]);
+      expect(sent(), ["first", "SEO may not have received a message."]);
 
       sessions.quietnessOf.clear();
       expect(await unreachable.tell(sessionId: "s1"), isFalse);
@@ -471,7 +473,7 @@ void main() {
       await pumpEventQueue();
       await kept.resumePending();
       await pumpEventQueue();
-      expect(sent(), ["first", "SEO may not have received a message", "second"]);
+      expect(sent(), ["first", "SEO may not have received a message.", "second"]);
     });
 
     test("whose notice is lost too is told again at the next start, and never in the same run", () async {
@@ -488,13 +490,13 @@ void main() {
         await kept.resumePending();
         await pumpEventQueue();
       }
-      expect(sent(), ["answer", "Sesori may not have received a message"]);
+      expect(sent(), ["answer", "Sesori may not have received a message."]);
 
       for (var bridge = 0; bridge < 2; bridge++) {
         await start().resumePending();
         await pumpEventQueue();
       }
-      expect(sent().skip(2), ["Sesori may not have received a message"], reason: "it arrived this time");
+      expect(sent().skip(2), ["Sesori may not have received a message."], reason: "it arrived this time");
     });
   });
 

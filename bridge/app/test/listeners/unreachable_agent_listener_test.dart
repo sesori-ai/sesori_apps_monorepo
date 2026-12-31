@@ -183,7 +183,11 @@ void main() {
       async.elapse(const Duration(seconds: 1));
       final sent = notices.sent.single;
       expect(sent.sessionId, "orchestrator");
-      expect(sent.notice.summary, "Sesori can't reach SEO");
+      expect(
+        sent.notice.summary,
+        "Sesori can't reach SEO.\n\nFake Code is signed out. Messages to SEO wait and go out once it works again.",
+      );
+      expect(sent.notice.detail, const SesoriNotice.failure());
       expect(
         sent.notice.guidance,
         "SEO (agent_id: ${seo.id}) has been unreachable for 10 minutes: Fake Code is signed out. "
@@ -219,6 +223,13 @@ void main() {
           "SEO (agent_id: ${seo.id}) has been unreachable for 10 minutes: Fake Code $words. "
           "Waiting: $messageId (message from Sesori). $next",
         );
+        final waits = next == _needsMessage ? "until Sesori messages it again" : "and go out once it works again";
+        expect(
+          notices.sent.single.notice.summary,
+          "Sesori can't reach SEO.\n\nFake Code $words. Messages to SEO wait $waits.",
+        );
+        // An old process ends without anybody.
+        expect(notices.sent.single.notice.detail, blocker == null ? null : const SesoriNotice.failure());
       });
     });
   }
@@ -238,6 +249,11 @@ void main() {
           notice.guidance,
           "SEO's (agent_id: ${seo.id}) last turn failed because its sign-in or API key for Fake Code was refused. "
           "Tell the user. Once that is fixed, message SEO to continue.",
+        );
+        expect(
+          notice.summary,
+          "SEO's sign-in or API key was refused.\n\n"
+          "SEO can't work until the sign-in for Fake Code is fixed. After that, Sesori has to message SEO.",
         );
 
         turn(signInFails: true);
@@ -347,6 +363,11 @@ void main() {
         "Unsent: $messageId (message from Sesori). "
         "Check on SEO before you send it again; the first copy may still arrive.",
       );
+      expect(
+        notices.sent.single.notice.summary,
+        "SEO hasn't answered yet.\n\nFake Code hasn't confirmed a message for 10 minutes. It may still arrive.",
+      );
+      expect(notices.sent.single.notice.detail, isNull);
     });
   });
 

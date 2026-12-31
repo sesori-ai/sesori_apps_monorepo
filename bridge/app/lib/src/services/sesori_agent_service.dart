@@ -1496,12 +1496,14 @@ class SesoriAgentService({
     } on _MergeOutdatedException catch (error) {
       Log.w("Did not finish merging agent ${source.id} into ${target.id}: ${error.reason}");
       notice = SessionNotice(
-        summary: "Could not finish merging ${source.name} into ${target.name}: ${error.reason}.",
+        summary:
+            "${source.name} wasn't fully merged into ${target.name}.\n\n"
+            "${error.reason}. ${target.name} has ${source.name}'s summary, but ${source.name} keeps its work and duties.",
         guidance:
             "${target.name} already has ${source.name}'s handoff summary and transcript, but nothing else moved: "
             "${source.name}'s work and duties stay where they are.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
     } on SessionSendRejectedException catch (error) {
       final description = "Could not merge agent ${source.id} into ${target.id}: ${error.code.name}";
@@ -1510,21 +1512,30 @@ class SesoriAgentService({
       } else {
         Log.w(description);
       }
+      final reason = switch (error.userFacingReason ?? error.code.name) {
+        final text when text.endsWith(".") => text,
+        final text => "$text.",
+      };
       notice = SessionNotice(
-        summary: "Could not merge ${source.name} into ${target.name}: ${error.userFacingReason ?? error.code.name}.",
+        summary:
+            "${source.name} wasn't merged into ${target.name}.\n\n"
+            "${error.userFacingReason == null ? "" : "$reason "}"
+            "${source.name} keeps its conversation, work and duties.",
         guidance:
-            "${source.name} keeps its conversation, work and duties. Call merge_agent again once the reason is "
+            "Reason: $reason ${source.name} keeps its conversation, work and duties. Call merge_agent again once the reason is "
             "gone.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
     } on Object catch (error, stackTrace) {
       Log.e("Merging agent ${source.id} into ${target.id} failed", error, stackTrace);
       notice = SessionNotice(
-        summary: "Merging ${source.name} into ${target.name} failed partway.",
+        summary:
+            "Merging ${source.name} into ${target.name} failed partway.\n\n"
+            "Some of ${source.name}'s work may not have moved. Sesori checks both.",
         guidance: "Check both with list_agents, list_work and list_duties, and finish by hand what is missing.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
     }
     final orchestrator = await _agents.orchestratorOf(profileId: source.profileId);
@@ -1845,19 +1856,23 @@ class SesoriAgentService({
       move = await moveToProfile(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
     } on SesoriAgentMoveRefusedException catch (error) {
       Log.i("Did not move agent $agentId to profile $toProfileId the user approved: ${error.reason.name}");
+      final reason = _moveRefusalReason(reason: error.reason, agentName: agentName, toName: toName);
       return SessionNotice(
-        summary: "The user approved moving $agentName to $toName, but it did not move.",
-        guidance: "${_moveRefusalReason(reason: error.reason, agentName: agentName, toName: toName)} Nothing moved.",
+        summary: "$agentName wasn't moved to $toName.\n\n$reason Nothing changed.",
+        guidance: "The user approved it, but it did not move. $reason Nothing moved.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
     } on Object catch (error, stackTrace) {
       Log.e("Could not move agent $agentId to profile $toProfileId the user approved", error, stackTrace);
       return SessionNotice(
-        summary: "The user approved moving $agentName to $toName, but the move failed.",
-        guidance: "Check with list_agents whether $agentName is still in your profile; the bridge log has the error.",
+        summary:
+            "Moving $agentName to $toName failed.\n\n"
+            "Sesori checks where $agentName is now. The bridge log on your computer has the details.",
+        guidance:
+            "The user approved it, but the move failed. Check with list_agents whether $agentName is still in your profile; the bridge log has the error.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
     }
     _tellMoved(move: move);

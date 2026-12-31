@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretRetention, SesoriNotice;
 
 import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/session_notice.dart";
@@ -73,8 +73,18 @@ class const SecretRunTextBuilder() {
       SecretCommandInterruptedBySleep() => "was stopped because the computer slept while it ran",
     };
     final cut = result.stdout.cut || result.stderr.cut;
+    final failure = switch (result) {
+      SecretCommandExited(exitCode: 0) => null,
+      SecretCommandExited(:final exitCode) => "It ended with exit code $exitCode.",
+      SecretCommandTimedOut() => "It timed out and was stopped.",
+      SecretCommandStopped() => "It was stopped because Sesori's bridge shut down.",
+      SecretCommandInterruptedBySleep() => "It was stopped because the computer slept.",
+    };
     return _notice(
-      summary: "Your command with “$secretTitle” $how.",
+      summary: failure == null
+          ? "Your command with “$secretTitle” $how."
+          : "The command with “$secretTitle” failed.\n\n$failure",
+      failed: failure != null,
       guidance:
           "Your run_with_secret command ${_fenced(text: command)}\n$how. The secret is shown as "
           "${SecretOutputMasker.hidden} wherever it was in its output.\n\n"
@@ -85,7 +95,8 @@ class const SecretRunTextBuilder() {
   }
 
   SessionNotice couldNotStart({required String secretTitle, required String command, required String error}) => _notice(
-    summary: "Your command with “$secretTitle” could not start.",
+    summary: "The command with “$secretTitle” couldn't start.\n\nNothing ran.",
+    failed: true,
     guidance: "Your run_with_secret command ${_fenced(text: command)}\ncould not start: $error",
   );
 
@@ -110,6 +121,7 @@ class const SecretRunTextBuilder() {
 
   SessionNotice denied({required String secretTitle, required String command}) => _notice(
     summary: "The user denied your command with “$secretTitle”.",
+    failed: false,
     guidance:
         "The user denied your run_with_secret command ${_fenced(text: command)}\nIt did not run. Don't ask again "
         "for the same command unless the user tells you to.",
@@ -118,6 +130,7 @@ class const SecretRunTextBuilder() {
   /// The run never got an answer, or can no longer happen, for [reason].
   SessionNotice cancelled({required String secretTitle, required String command, required String reason}) => _notice(
     summary: "Your command with “$secretTitle” was cancelled.",
+    failed: false,
     guidance: "Your run_with_secret command ${_fenced(text: command)}\ndid not run: $reason",
   );
 
@@ -151,6 +164,7 @@ class const SecretRunTextBuilder() {
     required PageSecretRetention retention,
   }) => _notice(
     summary: "Saved your command's output as the secret “$secretTitle”.",
+    failed: false,
     guidance:
         "Your save_secret_from_command command ${_fenced(text: command)}\nsucceeded: its output, $bytes bytes, is now "
         "the secret “$secretTitle” with id $secretId, ${_kept(retention: retention)}. Use it with run_with_secret.",
@@ -158,6 +172,7 @@ class const SecretRunTextBuilder() {
 
   SessionNotice saveDenied({required String secretTitle, required String command}) => _notice(
     summary: "The user denied saving your command's output as “$secretTitle”.",
+    failed: false,
     guidance:
         "The user denied your save_secret_from_command command ${_fenced(text: command)}\nIt did not run. Don't ask "
         "again for the same command unless the user tells you to.",
@@ -167,12 +182,16 @@ class const SecretRunTextBuilder() {
   SessionNotice saveCancelled({required String secretTitle, required String command, required String reason}) =>
       _notice(
         summary: "Saving your command's output as “$secretTitle” was cancelled.",
+        failed: false,
         guidance: "Your save_secret_from_command command ${_fenced(text: command)}\ndid not run: $reason",
       );
 
   /// The save ran but kept nothing, for [reason].
   SessionNotice notSaved({required String secretTitle, required String command, required String reason}) => _notice(
-    summary: "Your command's output was not saved as “$secretTitle”.",
+    summary:
+        "The output wasn't saved as “$secretTitle”.\n\n"
+        "The command gave no secret Sesori could keep. The agent knows why.",
+    failed: true,
     guidance: "Your save_secret_from_command command ${_fenced(text: command)}\nsaved nothing: $reason",
   );
 
@@ -208,8 +227,12 @@ class const SecretRunTextBuilder() {
     PageSecretRetention.unknown => "kept 1 day in the bridge's memory and lost when it restarts",
   };
 
-  SessionNotice _notice({required String summary, required String guidance}) =>
-      SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
+  SessionNotice _notice({required String summary, required bool failed, required String guidance}) => SessionNotice(
+    summary: summary,
+    guidance: guidance,
+    reference: null,
+    detail: failed ? const SesoriNotice.failure() : null,
+  );
 
   static String _fenced({required String text}) => "\n${markdownFenced(text: text.trimRight())}";
 }

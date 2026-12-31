@@ -102,7 +102,10 @@ void main() {
     body(async, startBridge());
   }, initialTime: _now);
 
-  List<String> told() => [for (final sent in notices.sent) sent.notice.summary];
+  /// The first line of each notice, without its full stop.
+  List<String> told() => [
+    for (final sent in notices.sent) sent.notice.summary.split("\n\n").first.replaceFirst(RegExp(r"\.$"), ""),
+  ];
 
   T resultOf<T>({required FakeAsync async, required Future<T> future}) {
     late T result;
@@ -125,6 +128,11 @@ void main() {
         async.elapse(const Duration(seconds: 1));
         expect(notices.sent.single.sessionId, "Sesori");
         expect(told(), ["SEO $words"]);
+        final next = resetAt == null
+            ? "Once there is usage again, Sesori has to message SEO."
+            : "SEO goes on by itself after the reset.";
+        expect(notices.sent.single.notice.summary, "SEO $words.\n\n$next");
+        expect(notices.sent.single.notice.detail, resetAt == null ? const SesoriNotice.failure() : null);
         expect(
           notices.sent.single.notice.guidance,
           "The Fake Code allowance of the computer's own login is used up. Affected: SEO (agent_id: ${seo.id}). "

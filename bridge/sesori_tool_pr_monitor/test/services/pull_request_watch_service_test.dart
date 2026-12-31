@@ -395,7 +395,10 @@ void main() {
     expect((await h.service.statusOf(sessionId: "s1")).watches.single.consecutiveFailures, 9);
 
     await h.poll();
-    expect(h.host.sent.single.summary, "PR monitor: sesori/example#42 — GitHub unreachable, still watching");
+    expect(
+      h.host.sent.single.summary,
+      "GitHub can't be reached for sesori/example#42.\n\nSesori keeps trying. Reports go on once it works again.",
+    );
     expect(h.host.sent.single.guidance, contains("GitHub can't be reached; still watching"));
     expect(h.host.sent.single.guidance, endsWith("- Last error: GitHub CLI (gh) failed: HTTP 502"));
 
@@ -450,7 +453,10 @@ void main() {
       await h.poll();
     }
     expect(h.host.sent, hasLength(3));
-    expect(h.host.sent.last.summary, "PR monitor: sesori/example#42 — GitHub unreachable, still watching");
+    expect(
+      h.host.sent.last.summary,
+      "GitHub can't be reached for sesori/example#42.\n\nSesori keeps trying. Reports go on once it works again.",
+    );
   });
 
   test("a PR that is no longer found stops its watch at once, also during an outage", () async {
@@ -463,6 +469,14 @@ void main() {
     await h.poll();
 
     expect(h.host.sent.single.guidance, contains("Monitor stopped: PR not found (deleted or inaccessible)."));
+    expect(
+      (h.host.sent.single.summary, h.host.sent.single.failed),
+      (
+        "Sesori stopped watching sesori/example#42.\n\n"
+            "The PR wasn't found: it was deleted, or this computer has no access to it.",
+        true,
+      ),
+    );
     expect(h.store.sessionRecords["s1"], isEmpty);
   });
 
