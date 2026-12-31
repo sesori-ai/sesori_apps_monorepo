@@ -576,7 +576,7 @@ class const HermesPluginDescriptor({
       // derive-style plugin, so the plugin needs no store of its own.
       launchDirectory: cwd,
       childSessionTracker: childSessionTracker,
-      eventMapper: eventMapper,
+      hermesEventMapper: eventMapper,
       commandTracker: commandTracker,
       processFactory: processFactory,
       hermesSessionOptionsService: sessionOptionsService,

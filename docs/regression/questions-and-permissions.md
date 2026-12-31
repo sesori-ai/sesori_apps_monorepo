@@ -265,9 +265,13 @@ reaches the backend so the turn continues.
   `session/prompt` (any stop reason, or a JSON-RPC error), its turn is over, so
   every request still pending for that exact session retires the same way, before
   the session goes idle; children and other sessions keep theirs. A local prompt
-  timeout retires nothing, because the agent may still be waiting. Failure
-  signal: a Hermes approval left open past its 300 s timeout stays on screen
-  after the turn ends. Every harness is listed in
+  timeout retires nothing, because the agent may still be waiting.
+  When nobody answers a Hermes command approval within its 300 s timeout, the
+  card goes at once and the step reads "Not run: nobody answered in time", live
+  and after a restart; it stays when another open approval of the session is for
+  the same command. Failure signal: such an approval left open past its timeout
+  stays on screen while the turn goes on, or a command that only prints Hermes's
+  sentence closes a card. Every harness is listed in
   [Requests the harness withdrew](../HARNESS_CAPABILITIES.md#requests-the-harness-withdrew).
 - ACP and Codex teardown attempts every pending backend resolution independently,
   logs responder or request-subscription failures, and still clears each stale

@@ -446,6 +446,20 @@ void main() {
           null,
           "terminal failed: BLOCKED: Command denied.",
         ),
+        (
+          "a command nobody approved in time",
+          "failed",
+          "terminal failed: BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command.",
+          null,
+          "Not run: nobody answered in time",
+        ),
+        (
+          "a command that prints such a sentence",
+          "completed",
+          "terminal result\n- **output:** terminal failed: BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command.\n- **exit_code:** 0",
+          "terminal failed: BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command.",
+          null,
+        ),
         ("an unknown frame", "completed", "terminal result\n- **pid:** 7", "terminal result\n- **pid:** 7", null),
       ]) {
         test("$name shows with the whole command", () {
@@ -455,11 +469,10 @@ void main() {
       }
 
       test("the close of an approval adds no row", () {
-        for (final status in ["completed", "failed"]) {
-          expect(
-            send(update: {"sessionUpdate": "tool_call_update", "toolCallId": "perm-check-1", "status": status}),
-            isEmpty,
-          );
+        for (final id in ["perm-check-1", "edit-approval-1"]) {
+          for (final status in ["completed", "failed"]) {
+            expect(send(update: {"sessionUpdate": "tool_call_update", "toolCallId": id, "status": status}), isEmpty);
+          }
         }
       });
 
