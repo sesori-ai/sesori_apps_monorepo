@@ -174,6 +174,12 @@ class AcpApprovalRegistry({
   void withdrawServerRequest({required Object requestId}) =>
       withdrawWhere(matches: (payload) => payload.acpId == requestId);
 
+  @override
+  String? permissionToolCallId({required String requestId}) => switch (pendingPermissionPayload(requestId: requestId)) {
+    _AcpPendingPermission(:final params) => _str(_asMap(params["toolCall"])?["toolCallId"]),
+    _AcpPendingQuestion() || null => null,
+  };
+
   /// Responds to a server request with a result payload.
   void respond({required Object acpId, required Object? result}) => _respond(acpId, result);
 

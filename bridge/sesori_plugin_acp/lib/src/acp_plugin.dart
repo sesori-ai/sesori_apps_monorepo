@@ -3801,8 +3801,9 @@ abstract class AcpPlugin({
     required String sessionId,
     required PluginPermissionReply reply,
   }) async {
+    final toolCallId = _approvalRegistry?.permissionToolCallId(requestId: requestId);
     if (_approvalRegistry?.replyPermission(requestId: requestId, reply: reply) ?? false) {
-      eventMapper.recordPermissionReply(sessionId: sessionId, reply: reply);
+      eventMapper.recordPermissionReply(sessionId: sessionId, toolCallId: toolCallId, reply: reply);
     }
   }
 

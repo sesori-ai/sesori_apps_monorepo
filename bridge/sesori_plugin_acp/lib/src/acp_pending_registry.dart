@@ -21,4 +21,8 @@ abstract class AcpPendingRegistry<TPayload extends Object>({
   /// Retires the entry for the agent request [requestId] that the agent
   /// withdrew with `$/cancel_request`.
   void withdrawServerRequest({required Object requestId});
+
+  /// The step the pending permission [requestId] asks about, or null when it
+  /// names none or is not pending.
+  String? permissionToolCallId({required String requestId});
 }

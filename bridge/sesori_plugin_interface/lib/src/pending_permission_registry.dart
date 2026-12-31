@@ -132,6 +132,13 @@ abstract class PendingPermissionRegistry<TRequest, TPayload extends Object>({
     _PendingPermissionEntry<TPayload>() || null => null,
   };
 
+  /// The payload of the pending permission [requestId], for subclasses.
+  @protected
+  TPayload? pendingPermissionPayload({required String requestId}) => switch (_pending[requestId]) {
+    _PendingPermissionEntry<TPayload>(:final payload) => payload,
+    _PendingQuestionEntry<TPayload>() || null => null,
+  };
+
   /// Typed native replies retire the same entry as legacy question replies.
   @protected
   bool settlePendingQuestion({required String requestId, required PendingQuestionReplyOutcome outcome}) {
