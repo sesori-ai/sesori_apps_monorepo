@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -244,6 +245,43 @@ void main() {
     expect(sheet.state, isA<McpSignInApproving>());
     expect(owners, hasLength(1));
     await sheet.close();
+  });
+
+  test("a sheet ends with Try again when the computer forgot the sign-in before any read showed it", () {
+    final sessions = _Sessions();
+    when(
+      () => sessions.startSessionProcess(sessionId: any(named: "sessionId")),
+    ).thenAnswer((_) async => const SessionProcessStartReady());
+    fakeAsync((async) {
+      start = Completer();
+      final sheet = McpSignInCubit(
+        authentication: service,
+        signIns: McpSignInService(authentication: service, sessions: sessions),
+        inventory: McpInventoryRequest(pluginId: _attempt.pluginId, scope: _target.scope),
+        serverKey: _target.serverKey,
+      );
+      async.flushMicrotasks();
+      // A read from before the sign-in lands first, so the start's own answer counts as older.
+      unawaited(service.refresh());
+      reads.last.complete(_native(state: const McpAuthenticationIdle()));
+      async.flushMicrotasks();
+      start.complete(_native(state: const McpAuthenticationStarting(attempt: _attempt)));
+      async.flushMicrotasks();
+      for (var i = 0; i < 3; i++) {
+        if (!reads.last.isCompleted) reads.last.complete(_native(state: const McpAuthenticationIdle()));
+        async.flushMicrotasks();
+        unawaited(service.refresh());
+        async.flushMicrotasks();
+      }
+      expect(sheet.state, isA<McpSignInPreparing>());
+      async.elapse(const Duration(minutes: 5));
+      expect(
+        sheet.state,
+        isA<McpSignInFailed>().having((state) => state.problem, "problem", McpSignInProblem.failedOnComputer),
+      );
+      unawaited(sheet.close());
+      async.flushMicrotasks();
+    });
   });
 
   test("GET recovery and cancellation work while the original start POST waits", () async {
