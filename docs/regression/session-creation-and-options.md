@@ -101,8 +101,8 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
 
 ### Model and effort catalog rules
 
-- No picker offers an unnamed "Default". Plugins list effort variants strongest first on one ladder (`ultra`,
-  `max`/`highest`, `xhigh`, `high`, `medium`/`mid`, `low`, `minimal`/`min`, `off`/`none`; unknown names follow in
+- No picker offers an unnamed "Default". Plugins list effort variants strongest first on one ladder (`persistent`,
+  `ultra`, `max`/`highest`, `xhigh`, `high`, `medium`/`mid`, `low`, `minimal`/`min`, `off`/`none`; unknown names follow in
   backend order) and declare the default separately: the backend's own where it names one (Claude `high`, Codex,
   DeepSeek, Grok), else the first listed. Hermes exposes none; Claude and Pi drop names outside their closed sets.
 - On a model switch an existing compatible variant is kept; otherwise the agent's declared variant when valid, then the
@@ -238,7 +238,7 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   row closes it; tapping a level commits model and level in one change and closes. Reduced motion moves the strip at
   once. Each segment is a labelled button ("High effort").
 - Eligibility comes from the catalog alone: exactly one provider has available models, every reported effort (ignoring
-  `none`) is on the ladder `off, minimal, low, medium, high, xhigh, max, ultra`, at least one model reports a level, and
+  `none`) is on the ladder `off, minimal, low, medium, high, xhigh, max, ultra, persistent`, at least one model reports a level, and
   a model is selected. One off-ladder name (`mid`, `highest`, Oh My Pi's `auto`) makes the catalog ineligible.
 - The read-only chip matches the agent pill (height, surface, border, shadow, font) and hugs its text: the name in full
   ink, then `· <Level>` in the tertiary colour. Under large text the level takes at most half the room and the name

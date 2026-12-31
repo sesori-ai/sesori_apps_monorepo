@@ -5,8 +5,19 @@ void main() {
   group("CatalogStrengthOrder.variants", () {
     test("orders known efforts strongest first and keeps unknown ones after, in given order", () {
       expect(
-        CatalogStrengthOrder.variants(["low", "zeta", "medium", "off", "high", "alpha", "xhigh", "max", "ultra"]),
-        ["ultra", "max", "xhigh", "high", "medium", "low", "off", "zeta", "alpha"],
+        CatalogStrengthOrder.variants([
+          "low",
+          "zeta",
+          "medium",
+          "off",
+          "high",
+          "alpha",
+          "xhigh",
+          "max",
+          "persistent",
+          "ultra",
+        ]),
+        ["persistent", "ultra", "max", "xhigh", "high", "medium", "low", "off", "zeta", "alpha"],
       );
     });
 
