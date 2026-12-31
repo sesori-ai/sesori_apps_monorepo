@@ -22,7 +22,8 @@ class const CodexToolPartMapper() {
       status: tool.status,
       title: tool.title,
       shellCommand: tool.shellCommand,
-      output: tool.output,
+      // A failed tool's output is its error; in both fields it would show twice.
+      output: tool.status == PluginToolStatus.error ? null : tool.output,
       error: tool.status == PluginToolStatus.error ? tool.output : null,
       attachments: tool.attachments,
     ),

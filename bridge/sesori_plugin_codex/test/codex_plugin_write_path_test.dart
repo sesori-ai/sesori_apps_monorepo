@@ -4444,7 +4444,7 @@ void main() {
         PluginToolStatus.error,
       );
       expect(
-        finalLiveParts["call-failed"]?.state.output,
+        finalLiveParts["call-failed"]?.state.error,
         contains("Process exited with code 1"),
       );
       expect(
