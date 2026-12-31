@@ -142,16 +142,22 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Ends every snooze due at [now] and marks the pages among them that
-  /// wait for the user unread. Returns those woken rows.
+  /// wait for the user unread, returned at [now]. Returns those woken rows.
   Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) => transaction(() async {
     final waiting = _waitsForUser(row: sesoriQuestionPagesTable);
     // A page the user acted on during its snooze only loses it: it is neither unread nor reminded.
     await (update(sesoriQuestionPagesTable)
           ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not()))
         .write(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null)));
-    return await (update(sesoriQuestionPagesTable)
-          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting))
-        .writeReturning(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
+    return await (update(
+      sesoriQuestionPagesTable,
+    )..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting)).writeReturning(
+      SesoriQuestionPagesTableCompanion(
+        snoozedUntil: const Value(null),
+        readAt: const Value(null),
+        returnedAt: Value(now),
+      ),
+    );
   });
 
   /// Replaces the content of page [id] while it is pending, unopened and

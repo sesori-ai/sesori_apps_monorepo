@@ -210,15 +210,22 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// Ends every snooze due at [now] and marks the To-dos among them that wait
-  /// for the user unread. Returns those woken rows.
+  /// for the user unread, returned at [now]. Returns those woken rows.
   Future<List<SesoriTodoDto>> wakeSnoozed({required int now}) => transaction(() async {
     final waiting = _waitsForUser(row: sesoriTodosTable);
     // A To-do the user acted on during its snooze only loses it: it is neither unread nor reminded.
     await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not())).write(
       const SesoriTodosTableCompanion(snoozedUntil: Value(null)),
     );
-    return await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting))
-        .writeReturning(const SesoriTodosTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
+    return await (update(
+      sesoriTodosTable,
+    )..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting)).writeReturning(
+      SesoriTodosTableCompanion(
+        snoozedUntil: const Value(null),
+        readAt: const Value(null),
+        returnedAt: Value(now),
+      ),
+    );
   });
 
   /// Moves To-do [id] from open to [status] in one statement, which ends any

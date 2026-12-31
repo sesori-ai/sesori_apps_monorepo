@@ -69,6 +69,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       readAt: null,
       lastReadAt: null,
       snoozedUntil: null,
+      returnedAt: null,
       handedOverAt: null,
       result: null,
       sentParts: null,
@@ -467,6 +468,10 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       },
       snoozedUntil: switch (row.snoozedUntil) {
         final snoozedUntil? => _time(snoozedUntil),
+        null => null,
+      },
+      returnedAt: switch (row.returnedAt) {
+        final returnedAt? => _time(returnedAt),
         null => null,
       },
       handedOverAt: switch (row.handedOverAt) {

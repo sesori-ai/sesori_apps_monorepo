@@ -181,6 +181,10 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// it is not snoozed.
     required int? snoozedUntil,
 
+    /// When the page last came back from a snooze, in UTC milliseconds; null when
+    /// it never did, and from older bridges.
+    required int? returnedAt,
+
     /// Which of Sesori's first-run questions this page is, shown as a one-tap
     /// card in the chat's opening. Null for every other page; older bridges
     /// never send it.
@@ -291,6 +295,10 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     /// When a snoozed To-do comes back unread, in UTC milliseconds; null when
     /// it is not snoozed.
     required int? snoozedUntil,
+
+    /// When the To-do last came back from a snooze, in UTC milliseconds; null when
+    /// it never did, and from older bridges.
+    required int? returnedAt,
 
     /// When the user's answer went to Sesori or the agent the To-do is for, in UTC
     /// milliseconds, while they have not settled it yet; null otherwise.
