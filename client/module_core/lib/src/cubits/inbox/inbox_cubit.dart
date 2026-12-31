@@ -575,17 +575,16 @@ class InboxCubit({
   /// user now: settled, sent to Sesori or snoozed. The bridge's silent push
   /// does the same sooner, but a phone can delay or drop it.
   void _clearNotifications({required SesoriInbox inbox}) {
+    final items = <(InboxOpenItem, int?)>[
+      for (final page in [...inbox.pages, ...?inbox.handedOverPages]) (InboxOpenPage(page: page), page.notificationId),
+      for (final todo in [...inbox.todos, ...?inbox.handedOverTodos]) (InboxOpenTodo(todo: todo), todo.notificationId),
+    ];
     final handled = {
-      for (final page in [...inbox.pages, ...?inbox.handedOverPages])
-        if (_pageSettledAt(state: page.state) != null || page.handedOverAt != null || page.snoozedUntil != null) ...{
+      for (final (item, notificationId) in items)
+        if (item.settledAt != null || item.handedOverAt != null || item.snoozedUntil != null) ...{
           // The number of the filing is also that of the app's own banner.
-          inboxNotificationId(itemId: page.page.id, announcedAt: null),
-          ?page.notificationId,
-        },
-      for (final todo in [...inbox.todos, ...?inbox.handedOverTodos])
-        if (_settledAt(state: todo.state) != null || todo.handedOverAt != null || todo.snoozedUntil != null) ...{
-          inboxNotificationId(itemId: todo.id, announcedAt: null),
-          ?todo.notificationId,
+          inboxNotificationId(itemId: item.id, announcedAt: null),
+          ?notificationId,
         },
     };
     for (final notificationId in handled.difference(_clearedNotifications)) {

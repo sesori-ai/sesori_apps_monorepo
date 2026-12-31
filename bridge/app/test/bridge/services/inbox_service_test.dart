@@ -4409,6 +4409,17 @@ void main() {
       expect(woken?.announcedAt, isNotNull);
       final waiting = await pages.find(id: pageId);
       expect((waiting?.snoozedUntil, waiting?.returnedAt), (future, null));
+      expect(
+        (
+          woken?.toInboxTodo(forAgent: null, mcpSession: null).notificationId,
+          waiting?.toInboxPage(forAgent: null).notificationId,
+        ),
+        (
+          inboxNotificationId(itemId: todo.id, announcedAt: reminders.single.announcedAt),
+          inboxNotificationId(itemId: pageId, announcedAt: null),
+        ),
+        reason: "the app gets the number each was last pushed under",
+      );
       expect(await unreadAfterEvents(), 1);
       expect(counts.length, countsBefore + 1, reason: "one profile woke");
 

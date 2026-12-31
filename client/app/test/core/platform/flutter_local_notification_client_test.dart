@@ -137,6 +137,19 @@ void main() {
       verify(() => mockPlugin.cancel(id: expectedId, tag: null)).called(1);
     });
 
+    test("cancelForInboxItem dismisses that number", () async {
+      when(
+        () => mockPlugin.cancel(
+          id: any(named: "id"),
+          tag: any(named: "tag"),
+        ),
+      ).thenAnswer((_) async {});
+
+      await client.cancelForInboxItem(notificationId: 66783357);
+
+      verify(() => mockPlugin.cancel(id: 66783357, tag: null)).called(1);
+    });
+
     test("cancelForSession swallows plugin cancel failures", () async {
       when(
         () => mockPlugin.cancel(
@@ -192,6 +205,33 @@ void main() {
       verify(
         () => mockPlugin.show(
           id: expectedId,
+          title: any(named: "title"),
+          body: any(named: "body"),
+          notificationDetails: any(named: "notificationDetails"),
+          payload: any(named: "payload"),
+        ),
+      ).called(1);
+    });
+
+    test("an Inbox item's banner uses the number of its filing", () async {
+      stubPluginShow();
+
+      await client.show(
+        title: "Test Title",
+        body: "Test Body",
+        category: NotificationCategory.sesoriInbox,
+        sessionId: null,
+        projectId: null,
+        sessionTitle: null,
+        accountId: null,
+        bridgeId: null,
+        agentId: null,
+        inboxItem: const NotificationOpenInboxItem(itemId: "page-1", kind: SesoriInboxItemKind.page, profileId: "main"),
+      );
+
+      verify(
+        () => mockPlugin.show(
+          id: inboxNotificationId(itemId: "page-1", announcedAt: null),
           title: any(named: "title"),
           body: any(named: "body"),
           notificationDetails: any(named: "notificationDetails"),

@@ -13,6 +13,8 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
+class _MockNotificationCanceller() extends Mock implements NotificationCanceller;
+
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
@@ -137,6 +139,7 @@ void main() {
   late TodoNoteDraftRepository noteDrafts;
   late MockFileReferenceOpenService fileOpener;
   late MockFailureReporter failureReporter;
+  late _MockNotificationCanceller notificationCanceller;
 
   InboxCubit createCubit({ClockProvider clock = const ClockProvider()}) {
     final cubit = InboxCubit(
@@ -147,6 +150,7 @@ void main() {
       noteDrafts: noteDrafts,
       fileReferenceOpener: fileOpener,
       failureReporter: failureReporter,
+      notificationCanceller: notificationCanceller,
       clock: clock,
     );
     addTearDown(cubit.close);
@@ -181,6 +185,10 @@ void main() {
     noteDrafts = TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
     fileOpener = MockFileReferenceOpenService();
     failureReporter = MockFailureReporter();
+    notificationCanceller = _MockNotificationCanceller();
+    when(
+      () => notificationCanceller.cancelForInboxItem(notificationId: any(named: "notificationId")),
+    ).thenAnswer((_) async {});
     when(
       () => failureReporter.recordFailure(
         error: any(named: "error"),
@@ -305,6 +313,78 @@ void main() {
         handedOverTodos: const [],
       ),
     );
+  });
+
+  group("notifications of handled items", () {
+    int filing({required String id}) => inboxNotificationId(itemId: id, announcedAt: null);
+
+    List<int> cleared() => verify(
+      () => notificationCanceller.cancelForInboxItem(notificationId: captureAny(named: "notificationId")),
+    ).captured.cast<int>();
+
+    void expectNothingCleared() => verifyNever(
+      () => notificationCanceller.cancelForInboxItem(notificationId: any(named: "notificationId")),
+    );
+
+    test("a load clears settled, handed over and snoozed items, not waiting ones", () async {
+      inboxes["main"] = completeInbox(
+        pages: [_answered.copyWith(notificationId: 11), _urgentNew.copyWith(notificationId: 12)],
+        todos: [_settled, _high.copyWith(notificationId: 13), _whenever.copyWith(snoozedUntil: 9, notificationId: 14)],
+      ).copyWith(handedOverPages: [_normalOld.copyWith(handedOverAt: 8, notificationId: 15)], handedOverTodos: []);
+      createCubit();
+      await pumpEventQueue();
+
+      expect(
+        cleared(),
+        unorderedEquals([
+          filing(id: "answered"),
+          11,
+          filing(id: "settled"),
+          filing(id: "whenever"),
+          14,
+          filing(id: "normal-old"),
+          15,
+        ]),
+      );
+    });
+
+    test("a later load clears only what is new, and a reconnect everything again", () async {
+      inboxes["main"] = completeInbox(pages: [_answered, _normalOld], todos: []);
+      createCubit();
+      await pumpEventQueue();
+      expect(cleared(), [filing(id: "answered")]);
+
+      countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0, unread: null));
+      await pumpEventQueue();
+      expectNothingCleared();
+
+      inboxes["main"] = completeInbox(
+        pages: [
+          _answered,
+          _normalOld.copyWith(state: _answered.state),
+        ],
+        todos: [],
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0, unread: null));
+      await pumpEventQueue();
+      expect(cleared(), [filing(id: "normal-old")]);
+
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(cleared(), unorderedEquals([filing(id: "answered"), filing(id: "normal-old")]));
+    });
+
+    test("an item that came back and is handled again clears its new number", () async {
+      inboxes["main"] = completeInbox(pages: [_answered.copyWith(notificationId: 11)], todos: []);
+      createCubit();
+      await pumpEventQueue();
+      cleared();
+
+      inboxes["main"] = completeInbox(pages: [_answered.copyWith(notificationId: 21)], todos: []);
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0, unread: null));
+      await pumpEventQueue();
+      expect(cleared(), [21]);
+    });
   });
 
   group("open items", () {

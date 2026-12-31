@@ -295,6 +295,16 @@ void main() {
       }
     });
 
+    test("a silent push clears the notification it names and shows nothing, whatever the preferences", () async {
+      preferencesService.enabledCategories[NotificationCategory.sesoriInbox] = false;
+      await push(
+        data: {"category": "sesori_inbox", "eventType": "notification_dismissed", "collapseKey": "66783357"},
+      );
+
+      expect(localNotificationClient.cancelledNotificationIds, [66783357]);
+      expect(localNotificationClient.shownNotifications, isEmpty);
+    });
+
     test("disabled category suppresses local notification", () async {
       preferencesService.enabledCategories[NotificationCategory.aiInteraction] = false;
       await dispatcher.start();
@@ -336,9 +346,13 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
   final StreamController<NotificationOpenRequest> _notificationOpenedController =
       StreamController<NotificationOpenRequest>.broadcast();
   final List<ShownNotification> shownNotifications = <ShownNotification>[];
+  final List<int> cancelledNotificationIds = <int>[];
 
   @override
   Future<void> cancelForSession({required String sessionId}) async {}
+
+  @override
+  Future<void> cancelForInboxItem({required int notificationId}) async => cancelledNotificationIds.add(notificationId);
 
   @override
   Future<void> cancelAll() async {}

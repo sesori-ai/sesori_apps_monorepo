@@ -14,7 +14,8 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriTodoCantDo,
         SesoriTodoDone,
         SesoriTodoOutcome,
-        SesoriTodoOutcomeUnknown;
+        SesoriTodoOutcomeUnknown,
+        inboxNotificationId;
 
 import "../models/question_page.dart";
 import "../models/sesori_agent.dart";

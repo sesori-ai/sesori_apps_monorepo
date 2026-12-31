@@ -22,6 +22,8 @@ class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsSer
 
 class _MockFailureReporter() extends Mock implements FailureReporter;
 
+class _MockNotificationCanceller() extends Mock implements NotificationCanceller;
+
 class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
 
 const _profile = SesoriProfileSummary(
@@ -129,6 +131,8 @@ void main() {
       fileReferenceOpener: _MockFileReferenceOpenService(),
       // No page here is marked for the opening, so nothing is reported.
       failureReporter: _MockFailureReporter(),
+      // No item here is handled, so nothing is cleared.
+      notificationCanceller: _MockNotificationCanceller(),
     );
   });
 
