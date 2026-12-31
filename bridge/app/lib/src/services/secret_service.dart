@@ -241,29 +241,33 @@ class SecretService({
   Future<void> endOverTimes({required String id}) async {
     final secret = find(id: id);
     if (secret == null) return;
-    final times = switch (secret.permission) {
-      SecretAlwaysAllowed() => const <String, SecretTimePermission>{},
-      SecretAsks(:final times) => times,
-    };
     bool endsNow({required SecretTimePermission time}) =>
         time.endedAt == null && _isOver(time: time, lastUsedAt: secret.lastUsedAt);
-    if (!times.values.any((time) => endsNow(time: time))) return;
+    if (!_timesOf(permission: secret.permission).values.any((time) => endsNow(time: time))) return;
     final now = clock.now().millisecondsSinceEpoch;
     try {
-      await _setPermission(
+      await _changePermission(
         id: id,
-        permission: SecretAsks(
-          times: {
-            for (final MapEntry(key: agentId, value: time) in times.entries)
-              agentId: endsNow(time: time) ? time.copyWith(endedAt: min(now, time.until)) : time,
-          },
-        ),
+        change: ({required current}) => switch (current) {
+          SecretAlwaysAllowed() => current,
+          SecretAsks(:final times) => SecretAsks(
+            times: {
+              for (final MapEntry(key: agentId, value: time) in times.entries)
+                agentId: endsNow(time: time) ? time.copyWith(endedAt: min(now, time.until)) : time,
+            },
+          ),
+        },
       );
       Log.i("A time permission for secret $id ended");
     } on Object catch (error, stackTrace) {
       Log.w("Marking a time permission for secret $id as ended failed", error, stackTrace);
     }
   }
+
+  static Map<String, SecretTimePermission> _timesOf({required SecretPermission permission}) => switch (permission) {
+    SecretAlwaysAllowed() => const {},
+    SecretAsks(:final times) => times,
+  };
 
   /// Whether the computer's clock says [time] is over: past its end, or so far
   /// before its start or the secret's last use, [lastUsedAt], that the clock
@@ -293,14 +297,11 @@ class SecretService({
       until: until.millisecondsSinceEpoch,
       endedAt: null,
     );
-    await _setPermission(
+    await _changePermission(
       id: id,
-      permission: SecretAsks(
+      change: ({required current}) => SecretAsks(
         times: {
-          ...switch (secret.permission) {
-            SecretAlwaysAllowed() => const {},
-            SecretAsks(:final times) => times,
-          },
+          ..._timesOf(permission: current),
           for (final agentId in agentIds) agentId: time,
         },
       ),
@@ -309,14 +310,17 @@ class SecretService({
 
   /// Always allows runs with the secret [id], or asks for each again, which
   /// also ends every time permission. Does nothing once it is gone.
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) => _setPermission(
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) => _changePermission(
     id: id,
-    permission: alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
+    change: ({required current}) => alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
   );
 
-  Future<void> _setPermission({required String id, required SecretPermission permission}) async {
-    _ephemeral.setPermission(id: id, permission: permission);
-    await _persistent.setPermission(id: id, permission: permission);
+  Future<void> _changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) async {
+    _ephemeral.changePermission(id: id, change: change);
+    await _persistent.changePermission(id: id, change: change);
     _changed();
   }
 

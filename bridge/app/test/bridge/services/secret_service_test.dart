@@ -455,6 +455,37 @@ void main() {
         expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isFalse);
       });
 
+      for (final revokeFirst in [true, false]) {
+        test("a revoke ${revokeFirst ? "just before" : "just after"} an over time is marked stays, "
+            "though another agent's time runs", () async {
+          await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+          await allow(id: "key", agentIds: {"b"}, duration: const Duration(hours: 9));
+
+          await at(
+            time: start.add(const Duration(hours: 2)),
+            action: () {
+              Future<void> revoke() => seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: false);
+              Future<void> mark() => seeded.service.endOverTimes(id: "key");
+              return Future.wait(revokeFirst ? [revoke(), mark()] : [mark(), revoke()]);
+            },
+          );
+
+          expect(await runs(agentId: "b", time: start.add(const Duration(hours: 2))), isFalse);
+          seeded = await loadTestSecrets(database: database, storage: storage);
+          addTearDown(seeded.service.dispose);
+          expect(await runs(agentId: "b", time: start.add(const Duration(hours: 2))), isFalse);
+        });
+      }
+
+      test("times given to two agents at once both hold", () async {
+        await Future.wait([
+          allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1)),
+          allow(id: "key", agentIds: {"b"}, duration: const Duration(hours: 1)),
+        ]);
+        expect(await runs(agentId: "a", time: start), isTrue);
+        expect(await runs(agentId: "b", time: start), isTrue);
+      });
+
       test("asks when the permission can't be read", () async {
         await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
         await database.customStatement("UPDATE persistent_secrets SET time_permissions_json = '{\"byAgentId\": 1}'");

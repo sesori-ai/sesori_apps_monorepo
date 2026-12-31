@@ -13,6 +13,9 @@ class PersistentSecretDao({required AppDatabase database})
 
   Future<List<PersistentSecretDto>> getSecrets() => select(persistentSecretsTable).get();
 
+  Future<PersistentSecretDto?> getSecret({required String id}) =>
+      (select(persistentSecretsTable)..where((table) => table.id.equals(id))).getSingleOrNull();
+
   /// Inserts [secret], or replaces the row of its id.
   Future<void> upsertSecret({required PersistentSecretDto secret}) async {
     await into(persistentSecretsTable).insertOnConflictUpdate(secret);

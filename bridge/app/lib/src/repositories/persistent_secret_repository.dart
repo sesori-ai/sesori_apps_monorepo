@@ -135,14 +135,28 @@ class PersistentSecretRepository._({
     }
   }
 
-  /// Sets which runs with the secret [id] go ahead without asking, changing
+  /// Makes [change] of the stored permission of the secret [id], changing
   /// nothing else. Does nothing once that secret is gone. When the write
   /// fails, nothing changes.
-  Future<void> setPermission({required String id, required SecretPermission permission}) async {
+  ///
+  /// One transaction reads and writes it, so no change undoes another that
+  /// came between. The next transaction waits for this one, so memory takes
+  /// the results over in the same order.
+  Future<void> changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) async {
     if (!_secrets.containsKey(id)) return;
-    final (:alwaysAllowed, :timePermissionsJson) = _permissionRow(permission: permission);
-    await _dao.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
-    if (_secrets[id] case final secret?) _secrets[id] = secret.withPermission(permission: permission);
+    final changed = await _dao.transaction(() async {
+      final row = await _dao.getSecret(id: id);
+      if (row == null) return null;
+      final permission = change(current: _permission(row: row));
+      final (:alwaysAllowed, :timePermissionsJson) = _permissionRow(permission: permission);
+      await _dao.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
+      return permission;
+    });
+    if (changed == null) return;
+    if (_secrets[id] case final secret?) _secrets[id] = secret.withPermission(permission: changed);
   }
 
   /// Names the secret [id] [title] and sets its [note], changing nothing

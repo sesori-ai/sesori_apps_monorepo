@@ -38,10 +38,15 @@ class EphemeralSecretRepository() {
     if (_secrets[id] case final secret?) _secrets[id] = secret.usedAt(at: at);
   }
 
-  /// Sets which runs with the secret [id] go ahead without asking, changing
-  /// nothing else.
-  void setPermission({required String id, required SecretPermission permission}) {
-    if (_secrets[id] case final secret?) _secrets[id] = secret.withPermission(permission: permission);
+  /// Makes [change] of the permission of the secret [id], changing nothing
+  /// else.
+  void changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) {
+    if (_secrets[id] case final secret?) {
+      _secrets[id] = secret.withPermission(permission: change(current: secret.permission));
+    }
   }
 
   void setLabel({required String id, required String title, required String? note}) {

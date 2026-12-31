@@ -70,7 +70,10 @@ void main() {
     );
     await first.save(secret: key);
     await first.save(secret: login);
-    await first.setPermission(id: "key", permission: const SecretAlwaysAllowed());
+    await first.changePermission(
+      id: "key",
+      change: ({required current}) => const SecretAlwaysAllowed(),
+    );
     await first.markUsed(id: "key", at: DateTime.utc(2026, 12, 2));
 
     final next = await load();
