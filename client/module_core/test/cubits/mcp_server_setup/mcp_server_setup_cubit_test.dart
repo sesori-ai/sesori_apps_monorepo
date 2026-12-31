@@ -20,7 +20,13 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      const AnswerApprovalRequest(todoId: "", decision: SesoriApprovalDecision.deny, note: null, key: null),
+      const AnswerApprovalRequest(
+        todoId: "",
+        decision: SesoriApprovalDecision.deny,
+        note: null,
+        key: null,
+        attemptId: null,
+      ),
     );
     registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
     registerFallbackValue(Duration.zero);
@@ -135,14 +141,23 @@ void main() {
     final allowing = allow();
     await allow();
     await cubit.decline(note: null);
-    expect(sent(), hasLength(2), reason: "one request and its timeout");
+    final [request as AnswerApprovalRequest, _] = sent();
 
     cubit.cancel();
     expect(cubit.state, isA<McpServerSetupEditing>().having((it) => it.failure, "failure", isNull));
-    expect(cancelled(), [const CancelAddedMcpServerAddRequest(attemptId: "setup")]);
+    final id = request.attemptId;
+    if (id == null) fail("the try has no id");
+    expect(cancelled(), [CancelAddedMcpServerAddRequest(attemptId: id)]);
     first.complete(ApiResponse.success(const TodoSettleResult.tryFailed(problem: AddedMcpServerProblem.cancelled)));
     await allowing;
     expect(cubit.state, isA<McpServerSetupEditing>().having((it) => it.failure, "failure", isNull));
+
+    // So that a late stop of the first try can't end this one.
+    answer(Future.value(ApiResponse.success(const TodoSettleResult.accepted())));
+    await allow();
+    final [retry as AnswerApprovalRequest, _] = sent();
+    expect(retry.attemptId, allOf(isNotNull, isNot(id)));
+    expect(cubit.state, isA<McpServerSetupDone>());
   });
 
   test("closing the page stops a running try, and only that", () async {

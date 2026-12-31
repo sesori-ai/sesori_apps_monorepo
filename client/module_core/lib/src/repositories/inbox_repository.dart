@@ -249,9 +249,16 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     required String todoId,
     required String? note,
     required String? key,
+    required String attemptId,
   }) => _answerSetup(
     computer: computer,
-    request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.approve, note: note, key: key),
+    request: AnswerApprovalRequest(
+      todoId: todoId,
+      decision: SesoriApprovalDecision.approve,
+      note: note,
+      key: key,
+      attemptId: attemptId,
+    ),
     timeout: _setupTryTimeout,
   );
 
@@ -262,7 +269,13 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     required String? note,
   }) => _answerSetup(
     computer: computer,
-    request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.deny, note: note, key: null),
+    request: AnswerApprovalRequest(
+      todoId: todoId,
+      decision: SesoriApprovalDecision.deny,
+      note: note,
+      key: null,
+      attemptId: null,
+    ),
     timeout: _answerTimeout,
   );
 

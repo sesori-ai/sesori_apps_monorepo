@@ -186,11 +186,19 @@ void main() {
       todoId: any(named: "todoId"),
       note: any(named: "note"),
       key: any(named: "key"),
+      attemptId: any(named: "attemptId"),
     ),
   ).thenAnswer((_) => outcome());
 
-  int allowed({String? note, String? key}) =>
-      verify(() => inbox.allowSetup(computer: _computer, todoId: "setup", note: note, key: key)).callCount;
+  int allowed({String? note, String? key}) => verify(
+    () => inbox.allowSetup(
+      computer: _computer,
+      todoId: "setup",
+      note: note,
+      key: key,
+      attemptId: any(named: "attemptId"),
+    ),
+  ).callCount;
 
   String shown(WidgetTester tester) =>
       [for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data].join("\n");
@@ -283,6 +291,7 @@ void main() {
         todoId: any(named: "todoId"),
         note: any(named: "note"),
         key: any(named: "key"),
+        attemptId: any(named: "attemptId"),
       ),
     );
   });
@@ -359,7 +368,12 @@ void main() {
 
     await tester.tap(cancelButton);
     await tester.pumpAndSettle();
-    verify(() => servers.cancelAdd(computer: _computer, attemptId: "setup")).called(1);
+    verify(
+      () => servers.cancelAdd(
+        computer: _computer,
+        attemptId: any(named: "attemptId"),
+      ),
+    ).called(1);
     expect(cancelButton, findsNothing);
     expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
     running.complete(const McpServerSetupAnswered());
@@ -376,7 +390,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
-    verify(() => servers.cancelAdd(computer: _computer, attemptId: "setup")).called(1);
+    verify(
+      () => servers.cancelAdd(
+        computer: _computer,
+        attemptId: any(named: "attemptId"),
+      ),
+    ).called(1);
   });
 
   group("a failed try stays on the page, fields still filled, and says why", () {

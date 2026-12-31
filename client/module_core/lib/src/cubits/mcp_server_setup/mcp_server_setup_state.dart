@@ -9,7 +9,10 @@ final class const McpServerSetupEditing({
 }) extends McpServerSetupState;
 
 /// The computer tries the server the user allowed, for up to a minute.
-final class const McpServerSetupTrying() extends McpServerSetupState;
+final class const McpServerSetupTrying({
+  /// Names this try to the computer, so that Cancel stops no other device's.
+  required final String attemptId,
+}) extends McpServerSetupState;
 
 final class const McpServerSetupDeclining() extends McpServerSetupState;
 

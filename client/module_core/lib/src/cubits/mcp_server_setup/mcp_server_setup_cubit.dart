@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 
 import "../../capabilities/server_connection/request_computer.dart";
+import "../../foundation/identity/added_mcp_attempt_id.dart";
 import "../../repositories/added_mcp_servers_repository.dart";
 import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/mcp_server_setup_outcome.dart";
@@ -24,14 +25,18 @@ class McpServerSetupCubit({
   this : super(const McpServerSetupEditing(failure: null));
 
   /// Has the computer try the server, and add or change it when that worked.
-  Future<void> allow({required String? note, required String? key}) => _answer(
-    sending: const McpServerSetupTrying(),
-    send: () => _inbox.allowSetup(computer: _computer, todoId: _todoId, note: note, key: key),
-    failureOf: ({required outcome}) => switch (outcome) {
-      McpServerSetupTryFailed(:final problem) => McpServerSetupRefused(problem: problem),
-      McpServerSetupUnconfirmed() => const McpServerSetupAllowUnconfirmed(),
-    },
-  );
+  Future<void> allow({required String? note, required String? key}) {
+    final attemptId = generateAddedMcpAttemptId();
+    return _answer(
+      sending: McpServerSetupTrying(attemptId: attemptId),
+      send: () =>
+          _inbox.allowSetup(computer: _computer, todoId: _todoId, note: note, key: key, attemptId: attemptId),
+      failureOf: ({required outcome}) => switch (outcome) {
+        McpServerSetupTryFailed(:final problem) => McpServerSetupRefused(problem: problem),
+        McpServerSetupUnconfirmed() => const McpServerSetupAllowUnconfirmed(),
+      },
+    );
+  }
 
   Future<void> decline({required String? note}) => _answer(
     sending: const McpServerSetupDeclining(),
@@ -59,11 +64,11 @@ class McpServerSetupCubit({
   /// Stops the try still running, so it changes nothing. When it had just
   /// ended, the Inbox shows the request as allowed.
   void cancel() {
-    if (state is! McpServerSetupTrying) return;
-    _attempt++;
-    emit(const McpServerSetupEditing(failure: null));
-    // The bridge runs the try under the request's id.
-    unawaited(_servers.cancelAdd(computer: _computer, attemptId: _todoId));
+    if (state case McpServerSetupTrying(:final attemptId)) {
+      _attempt++;
+      emit(const McpServerSetupEditing(failure: null));
+      unawaited(_servers.cancelAdd(computer: _computer, attemptId: attemptId));
+    }
   }
 
   @override
