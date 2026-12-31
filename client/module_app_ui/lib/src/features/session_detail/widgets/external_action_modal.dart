@@ -14,6 +14,7 @@ import "../../../platform/go_router_route_source.dart";
 import "pending_request_auto_dismiss.dart";
 
 typedef SessionExternalActionCubitFactory = SessionExternalActionCubit Function({
+  required OnlyComputer computer,
   required String requestId,
   required String sessionId,
 });
@@ -21,6 +22,9 @@ typedef SessionExternalActionCubitFactory = SessionExternalActionCubit Function(
 /// A request-scoped layer; dismissal never sends a native response.
 Future<void> showExternalActionModal({
   required BuildContext context,
+
+  /// The computer the chat is on.
+  required OnlyComputer computer,
   required String requestId,
   required String sessionId,
   required SessionExternalActionCubitFactory createCubit,
@@ -39,7 +43,7 @@ Future<void> showExternalActionModal({
       isPending: isPending,
       onResolved: onPendingDismissed,
       child: BlocProvider(
-        create: (_) => createCubit(requestId: requestId, sessionId: sessionId),
+        create: (_) => createCubit(computer: computer, requestId: requestId, sessionId: sessionId),
         child: ExternalActionModal(topInset: topInset, onSettled: onSettled, onCancelUnavailable: onCancelUnavailable),
       ),
     ),

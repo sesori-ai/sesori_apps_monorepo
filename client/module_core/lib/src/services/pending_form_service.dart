@@ -2,14 +2,19 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/form_draft_value.dart";
 import "../repositories/session_repository.dart";
 
 /// Converts editable drafts without owning the native request's lifetime.
 @lazySingleton
 class PendingFormService({required final SessionRepository _repository}) {
-  Future<PendingForm?> read({required String requestId, required String sessionId}) async {
-    switch (await _repository.getPendingForms(sessionId: sessionId)) {
+  Future<PendingForm?> read({
+    required OnlyComputer computer,
+    required String requestId,
+    required String sessionId,
+  }) async {
+    switch (await _repository.getPendingForms(computer: computer, sessionId: sessionId)) {
       case SuccessResponse(:final data):
         return data.data.where((form) => form.id == requestId && form.sessionID == sessionId).firstOrNull;
       case ErrorResponse(:final error):
@@ -33,7 +38,11 @@ class PendingFormService({required final SessionRepository _repository}) {
     for (final field in form.fields) field.id: ?_defaultDraft(schema: field.schema),
   });
 
-  Future<FormReplyResult> submit({required PendingForm form, required Map<String, FormDraftValue> drafts}) async {
+  Future<FormReplyResult> submit({
+    required OnlyComputer computer,
+    required PendingForm form,
+    required Map<String, FormDraftValue> drafts,
+  }) async {
     if (!supportsSubmission(form: form)) return const FormUnsupportedChoice();
     final values = <String, FormValue>{};
     final errors = <String, FormValidationIssue>{};
@@ -52,6 +61,7 @@ class PendingFormService({required final SessionRepository _repository}) {
     }
     if (errors.isNotEmpty) return FormValidationFailed(fieldErrors: errors);
     return switch (await _repository.replyToForm(
+      computer: computer,
       request: ReplyToFormRequest(
         requestId: form.id,
         sessionId: form.sessionID,
@@ -63,9 +73,14 @@ class PendingFormService({required final SessionRepository _repository}) {
     };
   }
 
-  Future<FormReplyResult> decline({required PendingForm form, required FormDismissalChoice choice}) async {
+  Future<FormReplyResult> decline({
+    required OnlyComputer computer,
+    required PendingForm form,
+    required FormDismissalChoice choice,
+  }) async {
     if (choice == FormDismissalChoice.unknown) return const FormUnsupportedChoice();
     return switch (await _repository.declineForm(
+      computer: computer,
       request: DeclineFormRequest(
         requestId: form.id,
         sessionId: form.sessionID,

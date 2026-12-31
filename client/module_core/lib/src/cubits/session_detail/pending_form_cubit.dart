@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/models/form_draft_value.dart";
 import "../../services/pending_form_service.dart";
 import "pending_form_state.dart";
@@ -14,6 +15,9 @@ import "pending_form_state.dart";
 class PendingFormCubit({
   required final PendingFormService _service,
   required final ConnectionService _connectionService,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String requestId,
   required final String sessionId,
 }) extends Cubit<PendingFormState> {
@@ -66,7 +70,7 @@ class PendingFormCubit({
     if (state is FormReady || state is FormSettled) return;
     emit(const FormLoading());
     try {
-      final form = await _service.read(requestId: requestId, sessionId: sessionId);
+      final form = await _service.read(computer: _computer, requestId: requestId, sessionId: sessionId);
       if (!_active || state is! FormLoading) return;
       emit(
         form == null
@@ -127,9 +131,17 @@ class PendingFormCubit({
     emit(current.withSubmission(submission: FormSubmitting(intent: intent)));
     try {
       final result = await switch (intent) {
-        FormSubmissionIntent.submit => _service.submit(form: current.form, drafts: current.drafts),
-        FormSubmissionIntent.decline => _service.decline(form: current.form, choice: FormDismissalChoice.decline),
-        FormSubmissionIntent.cancel => _service.decline(form: current.form, choice: FormDismissalChoice.cancel),
+        FormSubmissionIntent.submit => _service.submit(computer: _computer, form: current.form, drafts: current.drafts),
+        FormSubmissionIntent.decline => _service.decline(
+          computer: _computer,
+          form: current.form,
+          choice: FormDismissalChoice.decline,
+        ),
+        FormSubmissionIntent.cancel => _service.decline(
+          computer: _computer,
+          form: current.form,
+          choice: FormDismissalChoice.cancel,
+        ),
       };
       final latest = state;
       if (!_active || latest is! FormReady) return;

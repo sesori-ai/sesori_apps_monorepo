@@ -14,10 +14,17 @@ import "../../../platform/go_router_route_source.dart";
 import "pending_form_field_editor.dart";
 import "pending_request_auto_dismiss.dart";
 
-typedef PendingFormCubitFactory = PendingFormCubit Function({required String requestId, required String sessionId});
+typedef PendingFormCubitFactory = PendingFormCubit Function({
+  required OnlyComputer computer,
+  required String requestId,
+  required String sessionId,
+});
 
 Future<void> showPendingFormModal({
   required BuildContext context,
+
+  /// The computer the chat is on.
+  required OnlyComputer computer,
   required String requestId,
   required String sessionId,
   required PendingFormCubitFactory createCubit,
@@ -36,7 +43,7 @@ Future<void> showPendingFormModal({
       isPending: isPending,
       onResolved: onPendingDismissed,
       child: BlocProvider(
-        create: (_) => createCubit(requestId: requestId, sessionId: sessionId),
+        create: (_) => createCubit(computer: computer, requestId: requestId, sessionId: sessionId),
         child: PendingFormModal(topInset: topInset, onSettled: onSettled, onCancelUnavailable: onCancelUnavailable),
       ),
     ),

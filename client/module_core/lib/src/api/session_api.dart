@@ -580,58 +580,74 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
-  Future<ApiResponse<PendingExternalActionsResponse>> getPendingExternalActions({required String sessionId}) {
+  Future<ApiResponse<PendingExternalActionsResponse>> getPendingExternalActions({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
     // Authorization URLs must not be retained in response-error bodies.
     return _client.postWithTimeout(
       "/session/external-actions",
       fromJson: PendingExternalActionsResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
       timeout: const Duration(seconds: 30),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   Future<ApiResponse<ExternalActionReplyResult>> replyToExternalAction({
+    required OnlyComputer computer,
     required ReplyToExternalActionRequest request,
   }) {
     return _client.post(
       "/external-action/reply",
       fromJson: ExternalActionReplyResult.fromJson,
       body: request,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
-  Future<ApiResponse<PendingFormsResponse>> getPendingForms({required String sessionId}) => _client.postWithTimeout(
+  Future<ApiResponse<PendingFormsResponse>> getPendingForms({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) => _client.postWithTimeout(
     "/session/forms",
     fromJson: PendingFormsResponse.fromJson,
     body: SessionIdRequest(sessionId: sessionId),
     timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<FormReplyResult>> replyToForm({required ReplyToFormRequest request}) => _client.postWithTimeout(
+  Future<ApiResponse<FormReplyResult>> replyToForm({
+    required OnlyComputer computer,
+    required ReplyToFormRequest request,
+  }) => _client.postWithTimeout(
     "/form/reply",
     fromJson: FormReplyResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<FormReplyResult>> declineForm({required DeclineFormRequest request}) => _client.postWithTimeout(
+  Future<ApiResponse<FormReplyResult>> declineForm({
+    required OnlyComputer computer,
+    required DeclineFormRequest request,
+  }) => _client.postWithTimeout(
     "/form/decline",
     fromJson: FormReplyResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<PageLookupResponse>> lookupPage({required PageLookupRequest request}) => _client.postWithTimeout(
+  Future<ApiResponse<PageLookupResponse>> lookupPage({
+    required OnlyComputer computer,
+    required PageLookupRequest request,
+  }) => _client.postWithTimeout(
     "/page",
     fromJson: PageLookupResponse.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   Future<ApiResponse<PageSubmitResult>> submitPage({

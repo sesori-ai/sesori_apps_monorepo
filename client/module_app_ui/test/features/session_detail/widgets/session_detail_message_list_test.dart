@@ -689,10 +689,10 @@ Widget _presentedOpening({
 }) => SessionDetailPresentationScope(
   messageImageRepository: _UnpreviewedImageRepository.new,
   sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
-  createExternalActionCubit: ({required requestId, required sessionId}) =>
+  createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
       throw UnimplementedError("External actions are not under test"),
   createPendingPageCubit: createPendingPageCubit,
-  createPendingFormCubit: ({required requestId, required sessionId}) =>
+  createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
       throw UnimplementedError("Forms are not under test"),
   createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
   openExternalLink: openExternalLink,

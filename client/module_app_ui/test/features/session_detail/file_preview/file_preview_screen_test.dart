@@ -158,9 +158,10 @@ Widget _app({
     messageImageRepository: () => throw UnimplementedError(),
     sessionRepository: () => throw UnimplementedError(),
     createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-    createPendingFormCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
+    createPendingFormCubit: ({required computer, required requestId, required sessionId}) => throw UnimplementedError(),
     createFilePreviewCubit: createFilePreviewCubit,
-    createExternalActionCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
+    createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
+        throw UnimplementedError(),
     openExternalLink: openExternalLink,
     openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
     child: Scaffold(body: child),

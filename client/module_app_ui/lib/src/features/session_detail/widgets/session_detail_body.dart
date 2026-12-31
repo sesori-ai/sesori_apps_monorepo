@@ -1600,6 +1600,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
         isPending: isPending,
         onWithdrawn: null,
         closed: showPendingFormModal(
+          computer: context.read<SessionDetailCubit>().computer,
           context: context,
           requestId: question.id,
           sessionId: question.sessionID,
@@ -1629,6 +1630,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
         isPending: isPending,
         onWithdrawn: null,
         closed: showExternalActionModal(
+          computer: context.read<SessionDetailCubit>().computer,
           context: context,
           requestId: question.id,
           sessionId: question.sessionID,

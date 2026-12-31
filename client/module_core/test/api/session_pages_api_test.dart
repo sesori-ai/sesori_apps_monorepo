@@ -63,6 +63,7 @@ void main() {
     });
 
     final lookup = await api.lookupPage(
+      computer: const OnlyComputer(bridgeId: null),
       request: const PageLookupRequest(sessionId: "root", requestId: "sesori-page-1"),
     );
     expect((lookup as SuccessResponse<PageLookupResponse>).data, const PageLookupPending(page: page));
@@ -93,6 +94,7 @@ void main() {
       );
       final ApiResponse<Object> response = path == "/page"
           ? await api.lookupPage(
+              computer: const OnlyComputer(bridgeId: null),
               request: const PageLookupRequest(sessionId: "root", requestId: "sesori-page-1"),
             )
           : await api.submitPage(

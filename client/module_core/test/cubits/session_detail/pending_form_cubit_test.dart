@@ -19,6 +19,8 @@ const replaced = ConnectionStatus.connected(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() {
     registerFallbackValue(const ReplyToFormRequest(requestId: "request", sessionId: "owner", values: {}));
     registerFallbackValue(
@@ -34,16 +36,29 @@ void main() {
     statuses = BehaviorSubject.seeded(connected);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     when(() => connection.status).thenAnswer((_) => statuses);
-    when(() => repository.getPendingForms(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
-    when(() => repository.replyToForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
-    when(() => repository.declineForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
+    when(
+      () => repository.getPendingForms(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
+    when(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
     addTearDown(statuses.close);
   });
   PendingFormCubit create() {
     final cubit = PendingFormCubit(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       service: PendingFormService(repository: repository),
       connectionService: connection,
       requestId: "request",
@@ -77,9 +92,24 @@ void main() {
     expect(state.drafts["integer"], isA<FormInputDraft>().having((draft) => draft.text, "text", "1."));
     expect(state.drafts.clear, throwsUnsupportedError);
     expect(cubit.canSubmit, isTrue);
-    verify(() => repository.getPendingForms(sessionId: "owner")).called(1);
-    verifyNever(() => repository.replyToForm(request: any(named: "request")));
-    verifyNever(() => repository.declineForm(request: any(named: "request")));
+    verify(
+      () => repository.getPendingForms(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).called(1);
+    verifyNever(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
+    verifyNever(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   test("invalid numeric draft stays editable and never sends a flattened answer", () async {
@@ -93,11 +123,21 @@ void main() {
     final state = cubit.state as FormReady;
     expect(state.drafts["integer"], isA<FormInputDraft>().having((draft) => draft.text, "text", "-"));
     expect((state.submission as FormSubmissionInvalid).fieldErrors, {"integer": FormValidationIssue.invalidType});
-    verifyNever(() => repository.replyToForm(request: any(named: "request")));
+    verifyNever(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   test("native validation keeps all drafts and edits clear only the affected field issue", () async {
-    when(() => repository.replyToForm(request: any(named: "request"))).thenAnswer(
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(
         const FormValidationFailed(
           fieldErrors: {"integer": FormValidationIssue.outOfRange, "text": FormValidationIssue.invalidLength},
@@ -130,20 +170,32 @@ void main() {
       draft: const FormInputDraft(text: "corrected"),
     );
     expect((cubit.state as FormReady).submission, isA<FormSubmissionIdle>());
-    when(() => repository.replyToForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
     await cubit.submit();
     expect((cubit.state as FormReplySent).intent, FormSubmissionIntent.submit);
-    final requests = verify(() => repository.replyToForm(request: captureAny(named: "request"))).captured
-        .cast<ReplyToFormRequest>();
+    final requests = verify(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: captureAny(named: "request"),
+      ),
+    ).captured.cast<ReplyToFormRequest>();
     expect(requests.last.values["integer"], const FormIntegerValue(value: 2));
     expect(requests.last.values["text"], const FormTextValue(value: "corrected"));
   });
 
   test("transport failure retains its cause and optional answers can be cleared", () async {
     final error = NonSuccessCodeError(errorCode: 503, rawErrorString: null);
-    when(() => repository.replyToForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(error));
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(error));
     final cubit = create();
     await ready(cubit: cubit);
     cubit.edit(
@@ -160,7 +212,12 @@ void main() {
 
   test("in-flight submission blocks edits, duplicate submits and cancellation", () async {
     final response = Completer<ApiResponse<FormReplyResult>>();
-    when(() => repository.replyToForm(request: any(named: "request"))).thenAnswer((_) => response.future);
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await ready(cubit: cubit);
     final first = cubit.submit();
@@ -175,8 +232,18 @@ void main() {
     response.complete(ApiResponse.success(const FormReplyAccepted()));
     await first;
     expect(cubit.state, isA<FormReplySent>());
-    verify(() => repository.replyToForm(request: any(named: "request"))).called(1);
-    verifyNever(() => repository.declineForm(request: any(named: "request")));
+    verify(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).called(1);
+    verifyNever(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   for (final choice in [FormDismissalChoice.decline, FormDismissalChoice.cancel]) {
@@ -185,7 +252,12 @@ void main() {
       await ready(cubit: cubit);
       await cubit.decline(choice: choice);
       final request =
-          verify(() => repository.declineForm(request: captureAny(named: "request"))).captured.single
+          verify(
+                () => repository.declineForm(
+                  computer: any(named: "computer"),
+                  request: captureAny(named: "request"),
+                ),
+              ).captured.single
               as DeclineFormRequest;
       expect(request.sessionId, "owner");
       expect(request.choice, choice);
@@ -195,8 +267,12 @@ void main() {
 
   for (final result in [const FormReplyUnknown(), const FormUnsupportedChoice()]) {
     test("${result.runtimeType} retains the draft without claiming settlement", () async {
-      when(() => repository.replyToForm(request: any(named: "request")))
-          .thenAnswer((_) async => ApiResponse.success(result));
+      when(
+        () => repository.replyToForm(
+          computer: any(named: "computer"),
+          request: any(named: "request"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(result));
       final cubit = create();
       await ready(cubit: cubit);
       await cubit.submit();
@@ -213,7 +289,12 @@ void main() {
       ((cubit.state as FormReady).submission as FormSubmissionRefused).reason,
       FormRefusalReason.unsupportedChoice,
     );
-    verifyNever(() => repository.declineForm(request: any(named: "request")));
+    verifyNever(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   test("disconnect keeps visible drafts but cannot reactivate controls after reconnect", () async {
@@ -232,12 +313,22 @@ void main() {
     expect((cubit.state as FormReady).connection, FormConnectionOwnership.retired);
     expect((cubit.state as FormReady).drafts["integer"], isA<FormInputDraft>().having((v) => v.text, "text", "1."));
     expect(cubit.canSubmit, isFalse);
-    verifyNever(() => repository.replyToForm(request: any(named: "request")));
+    verifyNever(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   test("bridge replacement during submission fences a late acceptance", () async {
     final response = Completer<ApiResponse<FormReplyResult>>();
-    when(() => repository.replyToForm(request: any(named: "request"))).thenAnswer((_) => response.future);
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await ready(cubit: cubit);
     final submitted = cubit.submit();
@@ -251,12 +342,22 @@ void main() {
 
   test("closing an observer does not cancel the request and ignores late data", () async {
     final response = Completer<ApiResponse<PendingFormsResponse>>();
-    when(() => repository.getPendingForms(sessionId: "owner")).thenAnswer((_) => response.future);
+    when(
+      () => repository.getPendingForms(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await cubit.close();
     response.complete(ApiResponse.success(const PendingFormsResponse(data: [form])));
     await Future<void>.delayed(Duration.zero);
     expect(cubit.isClosed, isTrue);
-    verifyNever(() => repository.declineForm(request: any(named: "request")));
+    verifyNever(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 }

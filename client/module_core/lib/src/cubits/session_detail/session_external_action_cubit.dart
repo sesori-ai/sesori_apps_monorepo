@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../platform/url_launcher.dart";
 import "../../services/session_external_action_service.dart";
 import "session_external_action_state.dart";
@@ -15,6 +16,9 @@ class SessionExternalActionCubit({
   required final SessionExternalActionService _service,
   required final ConnectionService _connectionService,
   required final UrlLauncher _urlLauncher,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String requestId,
   required final String sessionId,
 }) extends Cubit<SessionExternalActionState> {
@@ -43,7 +47,7 @@ class SessionExternalActionCubit({
     if (state is ExternalActionReady || state is ExternalActionSettled) return;
     emit(const ExternalActionLoading());
     try {
-      final action = await _service.read(requestId: requestId, sessionId: sessionId);
+      final action = await _service.read(computer: _computer, requestId: requestId, sessionId: sessionId);
       if (!_active) return;
       emit(
         action == null
@@ -67,7 +71,7 @@ class SessionExternalActionCubit({
     if (!_active || current is! ExternalActionReady || current.submission is ExternalActionSubmitting) return;
     emit(current.withSubmission(submission: ExternalActionSubmitting(choice: choice)));
     try {
-      final result = await _service.reply(action: current.action, choice: choice);
+      final result = await _service.reply(computer: _computer, action: current.action, choice: choice);
       final latest = state;
       if (!_active || latest is! ExternalActionReady) return;
       switch (result) {

@@ -94,7 +94,7 @@ class AgentQuestionPageSource({
   @override
   Future<QuestionPageLookup> lookup() async {
     final askedOn = _connectionService.currentComputer;
-    final found = await _service.lookup(requestId: requestId, sessionId: sessionId);
+    final found = await _service.lookup(computer: askedOn, requestId: requestId, sessionId: sessionId);
     if (found is! PageLookupMissing && found is! PageLookupUnknown) _foundOn = askedOn;
     return switch (found) {
       PageLookupPending(:final page) => QuestionPageLookupPending(

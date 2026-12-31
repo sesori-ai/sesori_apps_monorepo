@@ -89,12 +89,24 @@ class _Harness() {
   this {
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     when(() => connection.status).thenAnswer((_) => statuses);
-    when(() => repository.getPendingForms(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [_form])));
-    when(() => repository.replyToForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
-    when(() => repository.declineForm(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
+    when(
+      () => repository.getPendingForms(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [_form])));
+    when(
+      () => repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
+    when(
+      () => repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FormReplyAccepted()));
   }
   late final router = GoRouter(
     routes: [
@@ -104,10 +116,12 @@ class _Harness() {
           body: Center(
             child: FilledButton(
               onPressed: () => showPendingFormModal(
+                computer: const OnlyComputer(bridgeId: "bridge-a"),
                 context: context,
                 requestId: "request",
                 sessionId: "owner",
-                createCubit: ({required requestId, required sessionId}) => PendingFormCubit(
+                createCubit: ({required computer, required requestId, required sessionId}) => PendingFormCubit(
+                  computer: const OnlyComputer(bridgeId: "bridge-a"),
                   service: PendingFormService(repository: repository),
                   connectionService: connection,
                   requestId: requestId,
@@ -148,6 +162,8 @@ class _Harness() {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() {
     registerFallbackValue(const ReplyToFormRequest(requestId: "request", sessionId: "owner", values: {}));
     registerFallbackValue(
@@ -208,7 +224,12 @@ void main() {
     await tester.pump();
     await tap(tester: tester, label: "Submit answers");
     final request =
-        verify(() => harness.repository.replyToForm(request: captureAny(named: "request"))).captured.single
+        verify(
+              () => harness.repository.replyToForm(
+                computer: any(named: "computer"),
+                request: captureAny(named: "request"),
+              ),
+            ).captured.single
             as ReplyToFormRequest;
     expect(request.sessionId, "owner");
     expect(request.values, {
@@ -222,7 +243,12 @@ void main() {
   });
 
   testWidgets("validation keeps raw drafts and the same input controller", (tester) async {
-    when(() => harness.repository.replyToForm(request: any(named: "request"))).thenAnswer(
+    when(
+      () => harness.repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer(
       (_) async =>
           ApiResponse.success(const FormValidationFailed(fieldErrors: {"count": FormValidationIssue.outOfRange})),
     );
@@ -291,7 +317,12 @@ void main() {
 
   testWidgets("authoritative settlement dismisses before a late HTTP reply", (tester) async {
     final reply = Completer<ApiResponse<FormReplyResult>>();
-    when(() => harness.repository.declineForm(request: any(named: "request"))).thenAnswer((_) => reply.future);
+    when(
+      () => harness.repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => reply.future);
     await open(tester: tester);
     await tap(tester: tester, label: "Decline request");
     harness.pending = false;
@@ -309,6 +340,7 @@ void main() {
     expect(tester.takeException(), isNull);
     verify(
       () => harness.repository.declineForm(
+        computer: any(named: "computer"),
         request: const DeclineFormRequest(requestId: "request", sessionId: "owner", choice: FormDismissalChoice.cancel),
       ),
     ).called(1);
@@ -319,14 +351,29 @@ void main() {
     await open(tester: tester);
     harness.router.pop();
     await tester.pumpAndSettle();
-    verifyNever(() => harness.repository.replyToForm(request: any(named: "request")));
-    verifyNever(() => harness.repository.declineForm(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
+    verifyNever(
+      () => harness.repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
     expect(harness.pending, isTrue);
   });
 
   testWidgets("retiring an in-flight form shows connection change and retains read-only drafts", (tester) async {
     final reply = Completer<ApiResponse<FormReplyResult>>();
-    when(() => harness.repository.declineForm(request: any(named: "request"))).thenAnswer((_) => reply.future);
+    when(
+      () => harness.repository.declineForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => reply.future);
     await open(tester: tester);
     await tap(tester: tester, label: "Decline request");
     harness.statuses.add(const ConnectionStatus.disconnected());
@@ -358,8 +405,12 @@ void main() {
         ),
       ],
     );
-    when(() => harness.repository.getPendingForms(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
+    when(
+      () => harness.repository.getPendingForms(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
     await open(tester: tester);
     expect(
       tester.widget<PregoButtonsSolid>(find.widgetWithText(PregoButtonsSolid, "Submit answers")).onPressed,
@@ -367,7 +418,12 @@ void main() {
     );
     await tap(tester: tester, label: "Decline request");
     expect(harness.settlements, 1);
-    verifyNever(() => harness.repository.replyToForm(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToForm(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   testWidgets("empty text and an emptied selection stay explicit instead of becoming omission", (tester) async {
@@ -378,7 +434,12 @@ void main() {
     await tap(tester: tester, label: "Visible multiple option");
     await tap(tester: tester, label: "Submit answers");
     final request =
-        verify(() => harness.repository.replyToForm(request: captureAny(named: "request"))).captured.single
+        verify(
+              () => harness.repository.replyToForm(
+                computer: any(named: "computer"),
+                request: captureAny(named: "request"),
+              ),
+            ).captured.single
             as ReplyToFormRequest;
     expect(request.values["text"], const FormTextValue(value: ""));
     expect(request.values["choices"], const FormChoicesValue(optionIds: []));
@@ -400,7 +461,12 @@ void main() {
     testWidgets("${validation ? 'validation' : 'transport failure'} stays visible above scrolled fields", (
       tester,
     ) async {
-      when(() => harness.repository.replyToForm(request: any(named: "request"))).thenAnswer(
+      when(
+        () => harness.repository.replyToForm(
+          computer: any(named: "computer"),
+          request: any(named: "request"),
+        ),
+      ).thenAnswer(
         (_) async => validation
             ? ApiResponse.success(const FormValidationFailed(fieldErrors: {"count": FormValidationIssue.outOfRange}))
             : ApiResponse.error(ApiError.generic()),
@@ -438,7 +504,12 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     (tester) async {
       // The text field last, so it stays in view at the end of the form.
-      when(() => harness.repository.getPendingForms(sessionId: "owner")).thenAnswer(
+      when(
+        () => harness.repository.getPendingForms(
+          computer: any(named: "computer"),
+          sessionId: "owner",
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.success(
           PendingFormsResponse(
             data: [

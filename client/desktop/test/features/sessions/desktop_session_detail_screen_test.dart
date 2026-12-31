@@ -344,11 +344,11 @@ void main() {
               sessionRepository: _MockSessionRepository.new,
               createPendingPageCubit: ({required requestId, required sessionId}) =>
                   throw StateError("Unused fixture page"),
-              createPendingFormCubit: ({required requestId, required sessionId}) =>
+              createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
                   throw StateError("Unused fixture form"),
               createFilePreviewCubit: ({required reference, required computer}) =>
                   throw UnimplementedError("File previews are not under test"),
-              createExternalActionCubit: ({required requestId, required sessionId}) =>
+              createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
                   throw UnimplementedError("External actions are not under test"),
               createSideChatCubit: _unusedSideChatCubit,
             ),
@@ -465,11 +465,11 @@ void main() {
                 sessionRepository: _MockSessionRepository.new,
                 createPendingPageCubit: ({required requestId, required sessionId}) =>
                     throw StateError("Unused fixture page"),
-                createPendingFormCubit: ({required requestId, required sessionId}) =>
+                createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
                     throw StateError("Unused fixture form"),
                 createFilePreviewCubit: ({required reference, required computer}) =>
                     throw UnimplementedError("File previews are not under test"),
-                createExternalActionCubit: ({required requestId, required sessionId}) =>
+                createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
                     throw UnimplementedError("External actions are not under test"),
                 createSideChatCubit: _unusedSideChatCubit,
               ),
@@ -584,10 +584,11 @@ void main() {
           messageImageRepository: _MockMessageImageRepository.new,
           sessionRepository: _MockSessionRepository.new,
           createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-          createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+          createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+              throw StateError("Unused fixture form"),
           createFilePreviewCubit: ({required reference, required computer}) =>
               throw UnimplementedError("File previews are not under test"),
-          createExternalActionCubit: ({required requestId, required sessionId}) =>
+          createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
               throw UnimplementedError("External actions are not under test"),
           createSideChatCubit:
               ({

@@ -45,7 +45,10 @@ void main() {
   late StreamController<SseEvent> events;
 
   void lookupAnswers(PageLookupResponse response) => when(
-    () => repository.lookupPage(request: any(named: "request")),
+    () => repository.lookupPage(
+      computer: any(named: "computer"),
+      request: any(named: "request"),
+    ),
   ).thenAnswer((_) async => ApiResponse.success(response));
 
   const sentElsewhere = [
@@ -135,6 +138,7 @@ void main() {
     expect((await editing(first)).draft.answers, isEmpty);
     verify(
       () => repository.lookupPage(
+        computer: any(named: "computer"),
         request: PageLookupRequest(sessionId: "root", requestId: page.id),
       ),
     ).called(1);
@@ -243,7 +247,12 @@ void main() {
       intro: page.intro,
       sections: page.sections,
     );
-    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((invocation) async {
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((invocation) async {
       final request = invocation.namedArguments[#request] as PageLookupRequest;
       return ApiResponse.success(PageLookupResponse.pending(page: pageWith(id: request.requestId)));
     });
@@ -610,8 +619,12 @@ void main() {
   });
 
   test("a failed open shows the failure and retries", () async {
-    when(() => repository.lookupPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await until<PageLoadFailed>(cubit);
     lookupAnswers(const PageLookupResponse.pending(page: page));
@@ -626,7 +639,12 @@ void main() {
       ..setChoice(questionId: "plan", optionId: "b")
       ..setSecretKey(questionId: "token", key: "sk-123");
     final slow = Completer<ApiResponse<PageLookupResponse>>();
-    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((_) => slow.future);
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => slow.future);
     events.add(
       SseEvent(
         data: SesoriSseEvent.questionReplied(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
@@ -702,7 +720,12 @@ void main() {
 
   test("a page that settles elsewhere while it loads still shows how it settled", () async {
     final slow = Completer<ApiResponse<PageLookupResponse>>();
-    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((_) => slow.future);
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => slow.future);
     final cubit = create();
     await pumpEventQueue();
     events.add(
@@ -719,7 +742,12 @@ void main() {
     final cubit = create();
     await editing(cubit);
     final slow = Completer<ApiResponse<PageLookupResponse>>();
-    when(() => repository.lookupPage(request: any(named: "request"))).thenAnswer((_) => slow.future);
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => slow.future);
     statuses
       ..add(_reconnecting)
       ..add(_connected);
@@ -755,7 +783,12 @@ void main() {
     connection.emitDataMayBeStale();
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
-    verify(() => repository.lookupPage(request: any(named: "request"))).called(2);
+    verify(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).called(2);
     expect((cubit.state as PageEditing).draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
   });
 

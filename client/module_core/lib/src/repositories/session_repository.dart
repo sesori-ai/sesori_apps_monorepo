@@ -320,27 +320,39 @@ class SessionRepository({
     return _api.getPendingQuestions(sessionId: sessionId);
   }
 
-  Future<ApiResponse<PendingExternalActionsResponse>> getPendingExternalActions({required String sessionId}) {
-    return _api.getPendingExternalActions(sessionId: sessionId);
+  Future<ApiResponse<PendingExternalActionsResponse>> getPendingExternalActions({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
+    return _api.getPendingExternalActions(computer: computer, sessionId: sessionId);
   }
 
   Future<ApiResponse<ExternalActionReplyResult>> replyToExternalAction({
+    required OnlyComputer computer,
     required ReplyToExternalActionRequest request,
   }) {
-    return _api.replyToExternalAction(request: request);
+    return _api.replyToExternalAction(computer: computer, request: request);
   }
 
-  Future<ApiResponse<PendingFormsResponse>> getPendingForms({required String sessionId}) =>
-      _api.getPendingForms(sessionId: sessionId);
+  Future<ApiResponse<PendingFormsResponse>> getPendingForms({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) => _api.getPendingForms(computer: computer, sessionId: sessionId);
 
-  Future<ApiResponse<FormReplyResult>> replyToForm({required ReplyToFormRequest request}) =>
-      _api.replyToForm(request: request);
+  Future<ApiResponse<FormReplyResult>> replyToForm({
+    required OnlyComputer computer,
+    required ReplyToFormRequest request,
+  }) => _api.replyToForm(computer: computer, request: request);
 
-  Future<ApiResponse<FormReplyResult>> declineForm({required DeclineFormRequest request}) =>
-      _api.declineForm(request: request);
+  Future<ApiResponse<FormReplyResult>> declineForm({
+    required OnlyComputer computer,
+    required DeclineFormRequest request,
+  }) => _api.declineForm(computer: computer, request: request);
 
-  Future<ApiResponse<PageLookupResponse>> lookupPage({required PageLookupRequest request}) =>
-      _api.lookupPage(request: request);
+  Future<ApiResponse<PageLookupResponse>> lookupPage({
+    required OnlyComputer computer,
+    required PageLookupRequest request,
+  }) => _api.lookupPage(computer: computer, request: request);
 
   Future<ApiResponse<PageSubmitResult>> submitPage({
     required OnlyComputer computer,

@@ -4,6 +4,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -49,9 +50,13 @@ void main() {
         }),
       );
     });
-    final snapshot = await api.getPendingForms(sessionId: "owner");
+    final snapshot = await api.getPendingForms(
+      computer: const OnlyComputer(bridgeId: null),
+      sessionId: "owner",
+    );
     expect((snapshot as SuccessResponse<PendingFormsResponse>).data.data.single, form);
     final submitted = await api.replyToForm(
+      computer: const OnlyComputer(bridgeId: null),
       request: const ReplyToFormRequest(
         requestId: "request",
         sessionId: "owner",
@@ -63,6 +68,7 @@ void main() {
       const FormValidationFailed(fieldErrors: {"integer": FormValidationIssue.outOfRange}),
     );
     await api.declineForm(
+      computer: const OnlyComputer(bridgeId: null),
       request: const DeclineFormRequest(requestId: "request", sessionId: "owner", choice: FormDismissalChoice.cancel),
     );
     expect(requests.map((r) => r.path), ["/session/forms", "/form/reply", "/form/decline"]);
@@ -98,11 +104,16 @@ void main() {
           ),
         );
         final ApiResponse<Object> response = switch (path) {
-          "/session/forms" => await api.getPendingForms(sessionId: "owner"),
+          "/session/forms" => await api.getPendingForms(
+            computer: const OnlyComputer(bridgeId: null),
+            sessionId: "owner",
+          ),
           "/form/reply" => await api.replyToForm(
+            computer: const OnlyComputer(bridgeId: null),
             request: const ReplyToFormRequest(requestId: "request", sessionId: "owner", values: {}),
           ),
           _ => await api.declineForm(
+            computer: const OnlyComputer(bridgeId: null),
             request: const DeclineFormRequest(
               requestId: "request",
               sessionId: "owner",

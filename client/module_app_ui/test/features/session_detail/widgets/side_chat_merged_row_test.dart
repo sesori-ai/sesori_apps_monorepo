@@ -15,9 +15,10 @@ Widget _app({required int exchanges}) => MaterialApp(
     messageImageRepository: () => throw UnimplementedError(),
     sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
     createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-    createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+    createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+        throw StateError("Unused fixture form"),
     createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
-    createExternalActionCubit: ({required requestId, required sessionId}) =>
+    createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
         throw UnimplementedError("External actions are not under test"),
     openExternalLink: ({required url, required mode}) async => false,
     openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},

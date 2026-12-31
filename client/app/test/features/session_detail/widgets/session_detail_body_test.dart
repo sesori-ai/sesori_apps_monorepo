@@ -127,12 +127,13 @@ Widget _buildApp({
                 ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
             createPendingFormCubit:
                 createPendingFormCubit ??
-                ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+                ({required computer, required requestId, required sessionId}) =>
+                    throw StateError("Unused fixture form"),
             createFilePreviewCubit: ({required reference}) =>
                 throw UnimplementedError("File previews are not under test"),
             createExternalActionCubit:
                 createExternalActionCubit ??
-                ({required requestId, required sessionId}) =>
+                ({required computer, required requestId, required sessionId}) =>
                     throw UnimplementedError("External actions are not under test"),
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
@@ -358,6 +359,8 @@ const _userWords = MessageWithParts(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockSessionDetailCubit cubit;
   late MockVoiceTranscriptionService voiceTranscriptionService;
   late MockVoiceTranscriptionSession voiceSession;
@@ -3771,14 +3774,32 @@ void main() {
         message: "Review the fixture request.",
         fields: [],
       );
-      when(() => repository.getPendingForms(sessionId: "session-1"))
-          .thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
+      when(
+        () => repository.getPendingForms(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const PendingFormsResponse(data: [form])));
       final formReply = Completer<ApiResponse<FormReplyResult>>();
-      when(() => repository.declineForm(request: any(named: "request"))).thenAnswer((_) => formReply.future);
-      when(() => repository.getPendingExternalActions(sessionId: "session-1"))
-          .thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [action])));
+      when(
+        () => repository.declineForm(
+          computer: any(named: "computer"),
+          request: any(named: "request"),
+        ),
+      ).thenAnswer((_) => formReply.future);
+      when(
+        () => repository.getPendingExternalActions(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [action])));
       final reply = Completer<ApiResponse<ExternalActionReplyResult>>();
-      when(() => repository.replyToExternalAction(request: any(named: "request"))).thenAnswer((_) => reply.future);
+      when(
+        () => repository.replyToExternalAction(
+          computer: any(named: "computer"),
+          request: any(named: "request"),
+        ),
+      ).thenAnswer((_) => reply.future);
       final questions = StreamController<SesoriQuestionAsked>.broadcast();
       final states = StreamController<SessionDetailState>.broadcast();
       addTearDown(() async {
@@ -3793,19 +3814,22 @@ void main() {
       await tester.pumpWidget(
         _buildApp(
           cubit: cubit,
-          createPendingFormCubit: ({required requestId, required sessionId}) => PendingFormCubit(
+          createPendingFormCubit: ({required computer, required requestId, required sessionId}) => PendingFormCubit(
+            computer: const OnlyComputer(bridgeId: "bridge-a"),
             service: PendingFormService(repository: repository),
             connectionService: connection,
             requestId: requestId,
             sessionId: sessionId,
           ),
-          createExternalActionCubit: ({required requestId, required sessionId}) => SessionExternalActionCubit(
-            service: SessionExternalActionService(repository: repository),
-            connectionService: connection,
-            urlLauncher: core_testing.MockUrlLauncher(),
-            requestId: requestId,
-            sessionId: sessionId,
-          ),
+          createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
+              SessionExternalActionCubit(
+                computer: const OnlyComputer(bridgeId: "bridge-a"),
+                service: SessionExternalActionService(repository: repository),
+                connectionService: connection,
+                urlLauncher: core_testing.MockUrlLauncher(),
+                requestId: requestId,
+                sessionId: sessionId,
+              ),
         ),
       );
       await tester.pumpAndSettle();

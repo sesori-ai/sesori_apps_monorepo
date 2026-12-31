@@ -19,6 +19,8 @@ const replaced = ConnectionStatus.connected(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() {
     registerFallbackValue(Uri.parse("https://fixture.example"));
     registerFallbackValue(
@@ -36,15 +38,24 @@ void main() {
     statuses = BehaviorSubject.seeded(connected);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     when(() => connection.status).thenAnswer((_) => statuses);
-    when(() => repository.getPendingExternalActions(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [action])));
-    when(() => repository.replyToExternalAction(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const ExternalActionReplyAccepted()));
+    when(
+      () => repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [action])));
+    when(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const ExternalActionReplyAccepted()));
     when(() => launcher.launch(any(), mode: UrlLaunchMode.externalApp)).thenAnswer((_) async => true);
     addTearDown(statuses.close);
   });
   SessionExternalActionCubit create() {
     final cubit = SessionExternalActionCubit(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       service: SessionExternalActionService(repository: repository),
       connectionService: connection,
       urlLauncher: launcher,
@@ -71,11 +82,21 @@ void main() {
     verifyNever(() => launcher.launch(any(), mode: UrlLaunchMode.externalApp));
     await cubit.openBrowser();
     expect((cubit.state as ExternalActionReady).browser, isA<ExternalActionBrowserOpened>());
-    verifyNever(() => repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
     await cubit.reply(choice: ExternalActionChoice.accept);
     expect(cubit.state, isA<ExternalActionReplySent>());
     final request =
-        verify(() => repository.replyToExternalAction(request: captureAny(named: "request"))).captured.single
+        verify(
+              () => repository.replyToExternalAction(
+                computer: any(named: "computer"),
+                request: captureAny(named: "request"),
+              ),
+            ).captured.single
             as ReplyToExternalActionRequest;
     expect(request.sessionId, "owner");
     expect(request.choice, ExternalActionChoice.accept);
@@ -105,7 +126,12 @@ void main() {
 
   test("pending native reply blocks duplicate intent and preserves exact choice", () async {
     final response = Completer<ApiResponse<ExternalActionReplyResult>>();
-    when(() => repository.replyToExternalAction(request: any(named: "request"))).thenAnswer((_) => response.future);
+    when(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await ready(cubit);
     final first = cubit.reply(choice: ExternalActionChoice.decline);
@@ -113,12 +139,21 @@ void main() {
     response.complete(ApiResponse.success(const ExternalActionReplyAccepted()));
     await first;
     expect((cubit.state as ExternalActionReplySent).choice, ExternalActionChoice.decline);
-    verify(() => repository.replyToExternalAction(request: any(named: "request"))).called(1);
+    verify(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).called(1);
   });
   test("lost native response retains typed cause and never claims settlement", () async {
     final error = NonSuccessCodeError(errorCode: 503, rawErrorString: null);
-    when(() => repository.replyToExternalAction(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(error));
+    when(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(error));
     final cubit = create();
     await ready(cubit);
     await cubit.reply(choice: ExternalActionChoice.cancel);
@@ -126,7 +161,12 @@ void main() {
   });
   test("disconnect during read retires the observer even after reconnect", () async {
     final response = Completer<ApiResponse<PendingExternalActionsResponse>>();
-    when(() => repository.getPendingExternalActions(sessionId: "owner")).thenAnswer((_) => response.future);
+    when(
+      () => repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     statuses.add(const ConnectionStatus.disconnected());
     await disconnected(cubit);
@@ -135,11 +175,21 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(cubit.state, isA<ExternalActionDisconnected>());
     await cubit.reply(choice: ExternalActionChoice.accept);
-    verifyNever(() => repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
   test("bridge replacement during consent ignores a late acceptance", () async {
     final response = Completer<ApiResponse<ExternalActionReplyResult>>();
-    when(() => repository.replyToExternalAction(request: any(named: "request"))).thenAnswer((_) => response.future);
+    when(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await ready(cubit);
     final submitted = cubit.reply(choice: ExternalActionChoice.accept);
@@ -165,12 +215,22 @@ void main() {
   });
   test("closing during a read ignores late data and sends no native cancellation", () async {
     final response = Completer<ApiResponse<PendingExternalActionsResponse>>();
-    when(() => repository.getPendingExternalActions(sessionId: "owner")).thenAnswer((_) => response.future);
+    when(
+      () => repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) => response.future);
     final cubit = create();
     await cubit.close();
     response.complete(ApiResponse.success(const PendingExternalActionsResponse(data: [action])));
     await Future<void>.delayed(Duration.zero);
     expect(cubit.isClosed, isTrue);
-    verifyNever(() => repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 }

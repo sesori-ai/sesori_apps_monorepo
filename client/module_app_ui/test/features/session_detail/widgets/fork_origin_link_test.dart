@@ -33,9 +33,11 @@ void main() {
             sessionRepository: () => throw UnimplementedError(),
             createPendingPageCubit: ({required requestId, required sessionId}) =>
                 throw StateError("Unused fixture page"),
-            createPendingFormCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
+            createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+                throw UnimplementedError(),
             createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
-            createExternalActionCubit: ({required requestId, required sessionId}) => throw UnimplementedError(),
+            createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
+                throw UnimplementedError(),
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             openSideChat: null,

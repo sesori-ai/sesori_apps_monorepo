@@ -42,10 +42,18 @@ class _Harness() {
   this {
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     when(() => connection.status).thenAnswer((_) => statuses);
-    when(() => repository.getPendingExternalActions(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [_action])));
-    when(() => repository.replyToExternalAction(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const ExternalActionReplyAccepted()));
+    when(
+      () => repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [_action])));
+    when(
+      () => repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const ExternalActionReplyAccepted()));
     when(() => launcher.launch(any(), mode: UrlLaunchMode.externalApp)).thenAnswer((_) async => true);
   }
   late final router = GoRouter(
@@ -56,16 +64,19 @@ class _Harness() {
           body: Center(
             child: FilledButton(
               onPressed: () => showExternalActionModal(
+                computer: const OnlyComputer(bridgeId: "bridge-a"),
                 context: context,
                 requestId: "request",
                 sessionId: "owner",
-                createCubit: ({required requestId, required sessionId}) => SessionExternalActionCubit(
-                  service: SessionExternalActionService(repository: repository),
-                  connectionService: connection,
-                  urlLauncher: launcher,
-                  requestId: requestId,
-                  sessionId: sessionId,
-                ),
+                createCubit: ({required computer, required requestId, required sessionId}) =>
+                    SessionExternalActionCubit(
+                      computer: const OnlyComputer(bridgeId: "bridge-a"),
+                      service: SessionExternalActionService(repository: repository),
+                      connectionService: connection,
+                      urlLauncher: launcher,
+                      requestId: requestId,
+                      sessionId: sessionId,
+                    ),
                 isPendingStream: pendingChanges.stream,
                 isPending: () => pending,
                 onPendingDismissed: () {},
@@ -103,6 +114,8 @@ class _Harness() {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() {
     registerFallbackValue(Uri.parse("https://fixture.example"));
     registerFallbackValue(
@@ -136,11 +149,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text("Open browser")), before);
     expect(find.textContaining("does not confirm authorization"), findsOneWidget);
-    verifyNever(() => harness.repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
     await tester.tap(find.widgetWithText(PregoButtonsSolid, "Decline request"));
     await tester.pumpAndSettle();
     final request =
-        verify(() => harness.repository.replyToExternalAction(request: captureAny(named: "request"))).captured.single
+        verify(
+              () => harness.repository.replyToExternalAction(
+                computer: any(named: "computer"),
+                request: captureAny(named: "request"),
+              ),
+            ).captured.single
             as ReplyToExternalActionRequest;
     expect(request.sessionId, "owner");
     expect(request.choice, ExternalActionChoice.decline);
@@ -154,24 +177,47 @@ void main() {
     expect(harness.pending, isTrue);
     expect(harness.settled, 0);
     expect(harness.fallbackCancels, 0);
-    verifyNever(() => harness.repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
     await tester.tap(find.text("Open request"));
     await tester.pumpAndSettle();
     expect(find.text("Fixture MCP"), findsOneWidget);
-    verify(() => harness.repository.getPendingExternalActions(sessionId: "owner")).called(2);
+    verify(
+      () => harness.repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).called(2);
   });
   testWidgets("a request settled while closed is acknowledged and dismissed on read", (tester) async {
-    when(() => harness.repository.getPendingExternalActions(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [])));
+    when(
+      () => harness.repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PendingExternalActionsResponse(data: [])));
     await open(tester);
     expect(harness.settled, 1);
     expect(find.byType(ExternalActionModal), findsNothing);
-    verifyNever(() => harness.repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   testWidgets("unreadable snapshot keeps an explicit legacy cancel path", (tester) async {
-    when(() => harness.repository.getPendingExternalActions(sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.error(NonSuccessCodeError(errorCode: 422, rawErrorString: null)));
+    when(
+      () => harness.repository.getPendingExternalActions(
+        computer: any(named: "computer"),
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(NonSuccessCodeError(errorCode: 422, rawErrorString: null)));
     await open(tester);
     expect(find.text("Open browser"), findsNothing);
     await tester.tap(find.widgetWithText(PregoButtonsSolid, "Cancel request"));
@@ -191,8 +237,12 @@ void main() {
         purpose: purpose,
         choices: const [ExternalActionChoice.unknown, ExternalActionChoice.cancel],
       );
-      when(() => harness.repository.getPendingExternalActions(sessionId: "owner"))
-          .thenAnswer((_) async => ApiResponse.success(PendingExternalActionsResponse(data: [action])));
+      when(
+        () => harness.repository.getPendingExternalActions(
+          computer: any(named: "computer"),
+          sessionId: "owner",
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(PendingExternalActionsResponse(data: [action])));
       await open(tester);
       expect(find.text("Continue in coding agent"), findsNothing);
       expect(find.text("Decline request"), findsNothing);
@@ -200,7 +250,12 @@ void main() {
       await tester.tap(find.widgetWithText(PregoButtonsSolid, "Cancel request"));
       await tester.pumpAndSettle();
       final request =
-          verify(() => harness.repository.replyToExternalAction(request: captureAny(named: "request"))).captured.single
+          verify(
+                () => harness.repository.replyToExternalAction(
+                  computer: any(named: "computer"),
+                  request: captureAny(named: "request"),
+                ),
+              ).captured.single
               as ReplyToExternalActionRequest;
       expect(request.choice, ExternalActionChoice.cancel);
     });
@@ -215,7 +270,12 @@ void main() {
     expect(find.text("Open browser"), findsNothing);
     expect(find.text("Continue in coding agent"), findsNothing);
     expect(find.textContaining("connection changed"), findsOneWidget);
-    verifyNever(() => harness.repository.replyToExternalAction(request: any(named: "request")));
+    verifyNever(
+      () => harness.repository.replyToExternalAction(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   testWidgets("a trackpad overscroll stretches steadily while the buttons slide under a resting cursor", (

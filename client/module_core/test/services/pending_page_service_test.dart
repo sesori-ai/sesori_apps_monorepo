@@ -92,18 +92,41 @@ void main() {
   );
 
   test("lookup asks for the request under the given session and throws a failed request", () async {
-    when(() => repository.lookupPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.success(const PageLookupResponse.pending(page: page)));
-    expect(await service.lookup(requestId: page.id, sessionId: "root"), const PageLookupPending(page: page));
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PageLookupResponse.pending(page: page)));
+    expect(
+      await service.lookup(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        requestId: page.id,
+        sessionId: "root",
+      ),
+      const PageLookupPending(page: page),
+    );
     verify(
       () => repository.lookupPage(
+        computer: any(named: "computer"),
         request: const PageLookupRequest(sessionId: "root", requestId: "sesori-page-1"),
       ),
     ).called(1);
 
-    when(() => repository.lookupPage(request: any(named: "request")))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-    await expectLater(service.lookup(requestId: page.id, sessionId: "root"), throwsA(isA<ApiError>()));
+    when(
+      () => repository.lookupPage(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    await expectLater(
+      service.lookup(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        requestId: page.id,
+        sessionId: "root",
+      ),
+      throwsA(isA<ApiError>()),
+    );
   });
 
   test("a note alone answers its question, a blank one doesn't", () {
@@ -241,7 +264,10 @@ void main() {
         sessionId: "owner",
       ),
     ).thenAnswer((_) async => ApiResponse.success(null));
-    await service.dismiss(computer: const OnlyComputer(bridgeId: null), page: page);
+    await service.dismiss(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
+      page: page,
+    );
     expect(reported().single.parameters, {"outcome": "dismissed", "question_count": "2_5", "has_images": "true"});
   });
 
@@ -254,7 +280,10 @@ void main() {
       ),
     ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     await expectLater(
-      service.dismiss(computer: const OnlyComputer(bridgeId: null), page: page),
+      service.dismiss(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        page: page,
+      ),
       throwsA(isA<ApiError>()),
     );
     expectNothingReported();

@@ -91,9 +91,10 @@ Widget _presentationScope({required Widget child, required bool canShareImages})
       messageImageRepository: dependencies.get<MessageImageRepository>,
       sessionRepository: () => throw UnimplementedError("Prompt search is not under test"),
       createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-      createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+      createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+          throw StateError("Unused fixture form"),
       createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
-      createExternalActionCubit: ({required requestId, required sessionId}) =>
+      createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
           throw UnimplementedError("External actions are not under test"),
       openExternalLink: ({required url, required mode}) => dependencies<UrlLauncher>().launch(url, mode: mode),
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
@@ -203,6 +204,8 @@ Future<void> _doubleTap({required WidgetTester tester, required Finder finder}) 
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockUrlLauncher urlLauncher;
   late _FakeImageSaver imageSaver;
   late _FakeImageClipboard imageClipboard;

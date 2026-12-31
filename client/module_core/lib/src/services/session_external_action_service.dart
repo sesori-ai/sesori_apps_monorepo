@@ -2,13 +2,18 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../repositories/session_repository.dart";
 
 /// Reads and answers one native request without owning its lifetime.
 @lazySingleton
 class SessionExternalActionService({required final SessionRepository _repository}) {
-  Future<PendingExternalAction?> read({required String requestId, required String sessionId}) async {
-    switch (await _repository.getPendingExternalActions(sessionId: sessionId)) {
+  Future<PendingExternalAction?> read({
+    required OnlyComputer computer,
+    required String requestId,
+    required String sessionId,
+  }) async {
+    switch (await _repository.getPendingExternalActions(computer: computer, sessionId: sessionId)) {
       case SuccessResponse(:final data):
         for (final action in data.data) {
           if (action.id == requestId && action.sessionID == sessionId) return action;
@@ -28,6 +33,7 @@ class SessionExternalActionService({required final SessionRepository _repository
   }
 
   Future<ExternalActionReplyResult> reply({
+    required OnlyComputer computer,
     required PendingExternalAction action,
     required ExternalActionChoice choice,
   }) async {
@@ -37,6 +43,7 @@ class SessionExternalActionService({required final SessionRepository _repository
       return const ExternalActionUnsupportedChoice();
     }
     return switch (await _repository.replyToExternalAction(
+      computer: computer,
       request: ReplyToExternalActionRequest(
         requestId: action.id,
         sessionId: action.sessionID,

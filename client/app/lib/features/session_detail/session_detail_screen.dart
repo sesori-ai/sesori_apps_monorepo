@@ -187,7 +187,8 @@ class const _MobileSessionDetailBody({
     return SessionDetailPresentationScope(
       messageImageRepository: getIt.get<MessageImageRepository>,
       sessionRepository: getIt.get<SessionRepository>,
-      createPendingFormCubit: ({required requestId, required sessionId}) => PendingFormCubit(
+      createPendingFormCubit: ({required computer, required requestId, required sessionId}) => PendingFormCubit(
+        computer: computer,
         service: getIt<PendingFormService>(),
         connectionService: getIt<ConnectionService>(),
         requestId: requestId,
@@ -200,13 +201,15 @@ class const _MobileSessionDetailBody({
         connectionService: getIt<ConnectionService>(),
         fileReferenceOpener: getIt<FileReferenceOpenService>(),
       ),
-      createExternalActionCubit: ({required requestId, required sessionId}) => SessionExternalActionCubit(
-        service: getIt<SessionExternalActionService>(),
-        connectionService: getIt<ConnectionService>(),
-        urlLauncher: getIt<UrlLauncher>(),
-        requestId: requestId,
-        sessionId: sessionId,
-      ),
+      createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
+          SessionExternalActionCubit(
+            computer: computer,
+            service: getIt<SessionExternalActionService>(),
+            connectionService: getIt<ConnectionService>(),
+            urlLauncher: getIt<UrlLauncher>(),
+            requestId: requestId,
+            sessionId: sessionId,
+          ),
       createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
         computer: context.read<SessionDetailCubit>().computer,
         repository: getIt<FilePreviewRepository>(),

@@ -4,6 +4,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/api/session_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/session_external_action_service.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -45,10 +46,18 @@ void main() {
     final service = SessionExternalActionService(
       repository: SessionRepository(api: SessionApi(client: RelayHttpApiClient(connection))),
     );
-    final read = await service.read(requestId: "request", sessionId: "owner");
+    final read = await service.read(
+      computer: const OnlyComputer(bridgeId: null),
+      requestId: "request",
+      sessionId: "owner",
+    );
     expect(read?.authorizationUrl, action.authorizationUrl);
     expect(
-      await service.reply(action: read ?? fail("no pending external action"), choice: ExternalActionChoice.decline),
+      await service.reply(
+        computer: const OnlyComputer(bridgeId: null),
+        action: read ?? fail("no pending external action"),
+        choice: ExternalActionChoice.decline,
+      ),
       isA<ExternalActionReplyAccepted>(),
     );
     expect(requests.map((r) => r.path), ["/session/external-actions", "/external-action/reply"]);
@@ -81,7 +90,10 @@ void main() {
         ),
       );
       final api = SessionApi(client: RelayHttpApiClient(connection));
-      final response = await api.getPendingExternalActions(sessionId: "owner");
+      final response = await api.getPendingExternalActions(
+        computer: const OnlyComputer(bridgeId: null),
+        sessionId: "owner",
+      );
       final Matcher error = status == 200
           ? isA<JsonParsingError>()
                 .having((e) => e.jsonString, "body", "Sensitive response omitted")

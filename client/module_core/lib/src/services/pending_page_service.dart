@@ -20,8 +20,13 @@ class PendingPageService({
   required final ProductAnalyticsService _productAnalyticsService,
 }) {
   /// Throws the [ApiError] when the lookup fails.
-  Future<PageLookupResponse> lookup({required String requestId, required String sessionId}) async {
+  Future<PageLookupResponse> lookup({
+    required OnlyComputer computer,
+    required String requestId,
+    required String sessionId,
+  }) async {
     return switch (await _repository.lookupPage(
+      computer: computer,
       request: PageLookupRequest(sessionId: sessionId, requestId: requestId),
     )) {
       SuccessResponse(:final data) => data,
