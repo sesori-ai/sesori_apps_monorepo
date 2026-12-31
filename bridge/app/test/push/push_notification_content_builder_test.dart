@@ -22,11 +22,11 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: questionEvent)?.category,
+        contentBuilder.extractNotificationData(event: questionEvent, pluginId: null)?.category,
         NotificationCategory.aiInteraction,
       );
       expect(
-        contentBuilder.extractNotificationData(event: permissionEvent)?.category,
+        contentBuilder.extractNotificationData(event: permissionEvent, pluginId: null)?.category,
         NotificationCategory.aiInteraction,
       );
     });
@@ -34,11 +34,17 @@ void main() {
     test("maps installation.update-available to system_update", () {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "1.2.3");
 
-      expect(contentBuilder.extractNotificationData(event: event)?.category, NotificationCategory.systemUpdate);
+      expect(
+        contentBuilder.extractNotificationData(event: event, pluginId: null)?.category,
+        NotificationCategory.systemUpdate,
+      );
     });
 
     test("returns null for unsupported events", () {
-      expect(contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat()), isNull);
+      expect(
+        contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat(), pluginId: null),
+        isNull,
+      );
     });
   });
 
@@ -51,7 +57,8 @@ void main() {
         questions: [QuestionInfo(question: "Ship it?", header: "Prompt")],
       );
 
-      final data = contentBuilder.extractNotificationData(event: event) ?? fail("expected notification data");
+      final data =
+          contentBuilder.extractNotificationData(event: event, pluginId: null) ?? fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -80,7 +87,8 @@ void main() {
     test("omits session data for non-session events", () {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "2.0.0");
 
-      final data = contentBuilder.extractNotificationData(event: event) ?? fail("expected notification data");
+      final data =
+          contentBuilder.extractNotificationData(event: event, pluginId: null) ?? fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -231,7 +239,7 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event)?.session,
+        contentBuilder.extractNotificationData(event: event, pluginId: null)?.session,
         equals((displaySessionId: "root", ownerSessionId: "child")),
       );
     });
@@ -246,7 +254,7 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event)?.session,
+        contentBuilder.extractNotificationData(event: event, pluginId: null)?.session,
         equals((displaySessionId: "child", ownerSessionId: "child")),
       );
     });
@@ -261,7 +269,7 @@ void main() {
     );
 
     expect(
-      contentBuilder.extractNotificationData(event: event)?.body,
+      contentBuilder.extractNotificationData(event: event, pluginId: null)?.body,
       "git commit -m `date`\ngit push\nWorking directory: /tmp/a`b\nNeeds network",
     );
   });
@@ -276,9 +284,29 @@ void main() {
             tool: "exec",
             description: description,
           ),
+          pluginId: null,
         )
         ?.body;
 
     expect(body(description: "    echo *a* `b`\n    ```\n    [x](y)"), "echo *a* `b`\n```\n[x](y)");
+  });
+
+  test("a Claude Code permission says what kind of step waits, never its text", () {
+    for (final (tool, body) in [
+      ("Bash", "Claude Code wants to run a command. Open Sesori to see it."),
+      ("Write", "Claude Code wants to change a file. Open Sesori to see it."),
+      ("mcp__shop__delete_order", "Claude Code wants to use a tool. Open Sesori to see it."),
+    ]) {
+      final event = SesoriSseEvent.permissionAsked(
+        requestID: "r-1",
+        sessionID: "s-1",
+        displaySessionId: null,
+        tool: tool,
+        description: "    export API_KEY=abc\n\nClaude's description: List files",
+      );
+
+      expect(contentBuilder.extractNotificationData(event: event, pluginId: "claude")?.body, body);
+      expect(contentBuilder.extractNotificationData(event: event, pluginId: "codex")?.body, contains("export"));
+    }
   });
 }

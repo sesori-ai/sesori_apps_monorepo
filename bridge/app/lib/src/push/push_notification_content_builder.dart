@@ -1,3 +1,4 @@
+import "package:claude_plugin/claude_plugin.dart" show ClaudePlugin;
 import "package:sesori_shared/sesori_shared.dart";
 
 /// The question page or To-do an inbox push is about, and its profile.
@@ -31,7 +32,7 @@ class const PushNotificationContentBuilder() {
     String body,
     ({String displaySessionId, String ownerSessionId})? session,
   })?
-  extractNotificationData({required SesoriSseEvent event}) {
+  extractNotificationData({required SesoriSseEvent event, required String? pluginId}) {
     return switch (event) {
       SesoriQuestionAsked(:final questions, :final sessionID, :final displaySessionId) => (
         category: NotificationCategory.aiInteraction,
@@ -44,7 +45,9 @@ class const PushNotificationContentBuilder() {
         category: NotificationCategory.aiInteraction,
         eventType: NotificationEventType.permissionAsked,
         title: "Permission requested",
-        body: description.isNotEmpty
+        body: _hidesPermissionDetails(pluginId: pluginId)
+            ? _permissionKind(pluginId: pluginId, tool: tool)
+            : description.isNotEmpty
             ? _markdownToPlainText(markdown: description)
             : "The assistant requested permission to run $tool.",
         session: (displaySessionId: displaySessionId ?? sessionID, ownerSessionId: sessionID),
@@ -208,6 +211,21 @@ class const PushNotificationContentBuilder() {
     required String title,
     required String body,
   }) => (title: "$senderName: ${title.trim()}", body: body.trim());
+
+  /// Whether a permission push says only what kind of step waits, because a
+  /// push is not end-to-end encrypted. Return true to let every harness follow.
+  static bool _hidesPermissionDetails({required String? pluginId}) => pluginId == ClaudePlugin.pluginId;
+
+  static String _permissionKind({required String? pluginId, required String tool}) {
+    final who = pluginId == ClaudePlugin.pluginId ? "Claude Code" : "The assistant";
+    // Claude's own tool names; other harnesses have their own words.
+    final what = switch (tool) {
+      "Bash" => "run a command",
+      "Edit" || "Write" || "NotebookEdit" => "change a file",
+      _ => "use a tool",
+    };
+    return "$who wants to $what. Open Sesori to see it.";
+  }
 
   /// A permission description is Markdown rendered by the app; the OS shows
   /// the push body verbatim. Drop the code-block indentation and fences and

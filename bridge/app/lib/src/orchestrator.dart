@@ -2721,7 +2721,7 @@ class OrchestratorSession._({
 
     await _permissionAutoApprovalService.approvePending();
     final startupSummary = await _buildProjectsSummary();
-    if (startupSummary != null) _feedLocalObservers(startupSummary);
+    if (startupSummary != null) _feedLocalObservers(event: startupSummary, pluginId: null);
     _chatHistoryService.historyRefreshes
         .listen((refresh) {
           // An outside turn may have switched agent or model. Sent first, so
@@ -3639,6 +3639,7 @@ class OrchestratorSession._({
   }) {
     return _deliverToConsumers(
       delivery: delivery,
+      pluginId: pluginId,
       isCurrent: () => _isCurrentSource(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop),
     );
   }
@@ -3648,13 +3649,18 @@ class OrchestratorSession._({
   Future<void> _deliverBridgeEvent({required SesoriSseEvent event}) {
     return _deliverToConsumers(
       delivery: SseEventDelivery.uniform(event: event),
+      pluginId: null,
       isCurrent: () => !_cancelled,
     );
   }
 
   /// Feeds local observers, the wire, unseen activity and project activity,
   /// while [isCurrent] holds.
-  Future<void> _deliverToConsumers({required SseEventDelivery delivery, required bool Function() isCurrent}) async {
+  Future<void> _deliverToConsumers({
+    required SseEventDelivery delivery,
+    required String? pluginId,
+    required bool Function() isCurrent,
+  }) async {
     if (!isCurrent()) return;
     // Bridge-local consumers observe the released inline shape; only the wire
     // is shaped per subscriber.
@@ -3719,7 +3725,7 @@ class OrchestratorSession._({
     Log.v(
       "[sse] mapped to: ${event.runtimeType} — enqueuing (subscribers: ${_sseManager.subscriberCount})",
     );
-    _feedLocalObservers(event);
+    _feedLocalObservers(event: event, pluginId: pluginId);
     // A newly announced root must be queryable as soon as a phone receives
     // the event; unlike other activity, its binding is mandatory first.
     if (event is SesoriSessionCreated) {
@@ -3796,7 +3802,7 @@ class OrchestratorSession._({
         if (_cancelled) return;
         final summary = await _buildProjectsSummary();
         if (_cancelled || summary == null) return;
-        _feedLocalObservers(summary);
+        _feedLocalObservers(event: summary, pluginId: null);
         _enqueueWireEvent(summary);
       },
     );
@@ -3878,9 +3884,10 @@ class OrchestratorSession._({
 
   /// Feeds an outgoing event to the in-process observers: question and permission pushes,
   /// the first-session milestone and, for a projects summary, the desktop
-  /// status notifier.
-  void _feedLocalObservers(SesoriSseEvent event) {
-    _interactionPushListener.handleSseEvent(event: event);
+  /// status notifier. [pluginId] is the harness it came from, or null when
+  /// the bridge raised it itself.
+  void _feedLocalObservers({required SesoriSseEvent event, required String? pluginId}) {
+    _interactionPushListener.handleSseEvent(event: event, pluginId: pluginId);
     _firstSessionTurnListener.handleSseEvent(event: event);
     _scheduledTaskActivity.recordEvent(event: event);
     if (event is SesoriProjectsSummary) {
@@ -4732,7 +4739,7 @@ class OrchestratorSession._({
           if (_cancelled) return;
           if (projectsSummary != null) {
             _enqueueWireEvent(projectsSummary);
-            _feedLocalObservers(projectsSummary);
+            _feedLocalObservers(event: projectsSummary, pluginId: null);
           }
           Log.v("initial projectsSummary enqueued");
         } on Object catch (error, stackTrace) {

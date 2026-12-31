@@ -97,6 +97,24 @@ Future<void> _openPermissionModal(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets("sets the command in the code typeface and the words around it in the normal one", (tester) async {
+    final router = _createRouter(
+      permission: _permission.copyWith(description: "    $_command\n\nClaude's description: Build it"),
+      capture: _ReplyCapture(),
+    );
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+
+    final prego = PregoDesignSystem.light;
+    final command = tester.widget<SelectableText>(
+      find.byWidgetPredicate((widget) => widget is SelectableText && widget.data == _command),
+    );
+    final words = tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet?.p;
+    expect(command.style?.fontFamily, prego.textTheme.code.fontFamily);
+    expect(words?.fontFamily, prego.textTheme.textSm.regular.fontFamily);
+    expect(prego.textTheme.code.fontFamily, isNot(prego.textTheme.textSm.regular.fontFamily));
+  });
+
   testWidgets("uses the floating Prego sheet and preserves complete request details", (tester) async {
     final router = _createRouter(permission: _permission, capture: _ReplyCapture());
     await tester.pumpWidget(_buildApp(router: router));
@@ -120,7 +138,7 @@ void main() {
     final markdown = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
     expect(markdown.data, _command);
     expect(markdown.selectable, isTrue);
-    expect(markdown.styleSheet?.p?.fontSize, 12);
+    expect(markdown.styleSheet?.p?.fontSize, 14);
     final codeBlockDecoration = markdown.styleSheet?.codeblockDecoration;
     if (codeBlockDecoration is! BoxDecoration) fail("The markdown has no code block box decoration.");
     expect(codeBlockDecoration.color, isNot(decoration.color));

@@ -53,6 +53,15 @@ reaches the backend so the turn continues.
   must never appear as ordinary plain-text input.
 - Allow once, allow always, and reject each reach the backend with the meaning
   the user chose. Once is never escalated to a broader grant.
+- A Claude Code approval shows what will really run, from the tool's own input:
+  a command whole and first, then "Claude's description: …" in ordinary text; a
+  file's path, for an edit with the old and new lines; for an MCP or any other
+  tool its name and every input value, with secrets only named. Without a
+  readable input it says "Claude didn't say what it wants to run". A sub-agent's
+  approval does the same. Its push says only what kind of step waits ("Claude
+  Code wants to run a command. Open Sesori to see it."), because pushes are not
+  end-to-end encrypted. Failure signal: a Claude approval showing only a
+  description, or a command ending in "…".
 - Permission dialogs use the shared Prego action sheet in both themes. Like
   the question form, it floats on phone and is a centred dialog on desktop. It
   shows a generic action heading, the complete backend tool label and selectable,

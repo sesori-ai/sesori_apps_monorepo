@@ -254,12 +254,12 @@ void main() {
       );
       final permission = registry.pendingPermissionsForSession(sessionId: "session-1").single;
       expect(permission.tool, "mcp__fixture__echo");
-      expect(permission.description, "MCP server Fixture server: Run echo");
+      expect(permission.description, "    MCP server Fixture server: mcp__fixture__echo");
       expect(registry.replyPermission(id: permission.id, reply: PluginPermissionReply.once), isTrue);
       expect(responses.single.payload, {"behavior": "allow", "updatedInput": <String, Object?>{}});
     });
 
-    test("surfaces a permission with sanitized detail and capability", () {
+    test("surfaces a permission with its file and capability", () {
       registry.handle(
         sessionId: "session-1",
         message: _request(
@@ -277,10 +277,116 @@ void main() {
       expect(asked.requestID, "br-1");
       expect(asked.sessionID, "session-1");
       expect(asked.tool, "Write");
-      expect(asked.description, "Review this write");
+      expect(asked.description, "    a.dart");
       expect(asked.allowAlways, isFalse);
       final pending = registry.pendingPermissionsForSession(sessionId: "session-1").single;
       expect(pending.allowAlways, isFalse);
+    });
+
+    // Requests recorded from Claude Code 2.1.358, which sends no title.
+    group("says what the request is really about", () {
+      PluginPendingPermission ask({required Map<String, Object?> request}) {
+        registry.handle(
+          sessionId: "session-1",
+          message: _request(requestId: "recorded", request: request),
+        );
+        return registry.pendingPermissionsForSession(sessionId: "session-1").last;
+      }
+
+      test("a command comes first and whole, whatever Claude calls it", () {
+        const command = "rm -f ./uploads/*_b_* &&\n  echo `whoami` ~~x~~ <b> ```";
+        final permission = ask(
+          request: {
+            "tool_name": "Bash",
+            "input": {"command": command, "description": "List files in *the* current directory"},
+            "description": "List files in *the* current directory",
+            "decision_reason": "A nested command in this command can't be checked before it runs",
+          },
+        );
+        expect(
+          permission.description,
+          "    rm -f ./uploads/*_b_* &&\n      echo `whoami` ~~x~~ <b> ```\n\n"
+          r"Claude's description: List files in \*the\* current directory",
+        );
+      });
+
+      test("a long command without a description is not cut, also for a sub-agent", () {
+        final command = "echo ${List.filled(400, "word").join(" ")}";
+        final permission = ask(
+          request: {
+            "tool_name": "Bash",
+            "agent_id": "task-1",
+            "input": {"command": command, "dangerouslyDisableSandbox": true},
+            "description": "${command.substring(0, 49)}…",
+          },
+        );
+        expect(permission.sessionID, "agent-task-1");
+        expect(permission.description, "    $command\n\ndangerouslyDisableSandbox: true");
+      });
+
+      test("an edit names its file and what changes", () {
+        final permission = ask(
+          request: {
+            "tool_name": "Edit",
+            "input": {"file_path": "/a/e.txt", "old_string": "one\ntwo", "new_string": "# three", "replace_all": true},
+            "description": "/a/e.txt",
+          },
+        );
+        expect(permission.description, "    /a/e.txt\n    - one\n    - two\n    + # three\n    replace_all: true");
+      });
+
+      test("an MCP call shows its values, but only names a secret", () {
+        final permission = ask(
+          request: {
+            "tool_name": "mcp__shop__delete_order",
+            "mcp_server": {"name": "shop", "source": "project"},
+            "input": {
+              "id": "42\nforce: false",
+              "password": "two words",
+              "options": {
+                "api_key": "abc",
+                "tags": ["a", "token=abc"],
+              },
+            },
+          },
+        );
+        expect(permission.description.split("\n").map((line) => line.replaceFirst("    ", "")), [
+          "MCP server shop: mcp__shop__delete_order",
+          "id: 42",
+          "  force: false",
+          "password: [REDACTED]",
+          "options: {",
+          '    "api_key": "[REDACTED]",',
+          '    "tags": [',
+          '      "a",',
+          '      "token=[REDACTED]"',
+          "    ]",
+          "  }",
+        ]);
+      });
+
+      test("any other tool shows its name and input", () {
+        final permission = ask(
+          request: {
+            "tool_name": "NotebookEdit",
+            "input": {"notebook_path": "/a/n.ipynb", "new_source": "x = 1"},
+          },
+        );
+        expect(permission.description, "    NotebookEdit\n    notebook_path: /a/n.ipynb\n    new_source: x = 1");
+      });
+
+      test("says so when the input doesn't tell", () {
+        const unsaid = "Claude didn't say what it wants to run";
+        for (final (tool, input, expected) in <(String, Object?, String)>[
+          ("Bash", {"command": " ", "description": "Harmless"}, "$unsaid\n\nClaude's description: Harmless"),
+          ("Bash", {"command": 1}, unsaid),
+          ("Write", <String, Object?>{}, unsaid),
+          ("mcp__shop__list", null, unsaid),
+        ]) {
+          final permission = ask(request: {"tool_name": tool, "input": input, "description": "Harmless"});
+          expect(permission.description, expected, reason: "$tool $input");
+        }
+      });
     });
 
     test("a sub-agent permission belongs to its child session and is answered through the root", () {

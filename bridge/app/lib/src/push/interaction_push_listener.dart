@@ -12,9 +12,11 @@ class InteractionPushListener({
   // and agents run in YOLO.
   required final bool Function({required String sessionId}) _isSesoriAgentSession,
 }) {
-  void handleSseEvent({required SesoriSseEvent event}) {
+  void handleSseEvent({required SesoriSseEvent event, required String? pluginId}) {
     _tracker.handleEvent(event: event);
-    if (!_isAgentRequest(event: event)) _dispatcher.dispatchImmediateIfApplicable(event: event);
+    if (!_isAgentRequest(event: event)) {
+      _dispatcher.dispatchImmediateIfApplicable(event: event, pluginId: pluginId);
+    }
   }
 
   bool _isAgentRequest({required SesoriSseEvent event}) {

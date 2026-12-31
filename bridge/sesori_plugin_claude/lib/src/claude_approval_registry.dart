@@ -5,6 +5,7 @@ import "api/models/claude_stream_message.dart";
 import "claude_form_schema.dart";
 import "models/claude_permission_mode.dart";
 import "models/claude_subagent_session_id.dart";
+import "repositories/mappers/claude_permission_description_mapper.dart";
 
 typedef ClaudeApprovalResponder = bool Function({
   required String sessionId,
@@ -233,7 +234,11 @@ final class ClaudeApprovalRegistry({
       sessionId: attributedSessionId,
       ownerSessionId: ownerSessionId,
       tool: tool,
-      description: _description(request),
+      description: ClaudePermissionDescriptionMapper.map(
+        tool: tool,
+        input: request["input"],
+        mcpServer: _mcpServer(request: request),
+      ),
       input: input,
       alwaysGrant: request["suppress_always_allow_rule"] == true
           ? null
@@ -764,9 +769,15 @@ String _description(Map<String, Object?> request) {
   final description =
       values.map(_nonEmptyString).whereType<String>().map((value) => stripAnsi(value: value)).firstOrNull ??
       "Claude Code requested permission.";
-  final server = _nonEmptyString(_map(request["mcp_server"])["name"]);
-  return server == null ? description : "MCP server ${stripAnsi(value: server)}: $description";
+  final server = _mcpServer(request: request);
+  return server == null ? description : "MCP server $server: $description";
 }
+
+String? _mcpServer({required Map<String, Object?> request}) =>
+    switch (_nonEmptyString(_map(request["mcp_server"])["name"])) {
+      final name? => stripAnsi(value: name),
+      null => null,
+    };
 
 String? _nonEmptyString(Object? value) => value is String && value.isNotEmpty ? value : null;
 
