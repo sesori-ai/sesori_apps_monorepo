@@ -315,12 +315,18 @@ class AcpApprovalRegistry({
   @protected
   String permissionSubject({required String title, required String? kind}) => title;
 
+  /// A command the title doesn't hold in full stands in its place: Oh My Pi
+  /// cuts a long or multi-line one.
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
     final title = _str(toolCall["title"]);
     final subject = title == null
         ? _str(toolCall["toolCallId"])
         : permissionSubject(title: title, kind: _str(toolCall["kind"]));
+    final command = toolCall["kind"] == "execute" ? _str(_asMap(toolCall["rawInput"])?["command"]) : null;
+    if (command != null && !(subject ?? "").contains(command)) {
+      return (tool: "execute", description: markdownCodeBlock(text: command));
+    }
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
       description: subject == null

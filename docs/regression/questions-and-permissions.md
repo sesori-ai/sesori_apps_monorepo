@@ -200,8 +200,9 @@ reaches the backend so the turn continues.
   independently excluded. Invalid or ambiguous input cancels instead of guessing, escalating, or leaving hidden work.
 - An ACP approval shows the harness's own title. Below it, one line each, stand
   the files and folders the request names and the title doesn't, such as the
-  path below Copilot's "Create file". A command gets no such line. Failure
-  signal: a file approval that names no file although the request does.
+  path below Copilot's "Create file". A command gets no such line; one that the
+  title doesn't hold in full is shown instead of the title. Failure signal: a
+  file approval that names no file although the request does, or a cut command.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
   call. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps
