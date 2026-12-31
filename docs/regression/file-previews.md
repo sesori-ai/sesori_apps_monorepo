@@ -169,19 +169,53 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     password-protected one, shows "Couldn’t load this file".
   - A video plays with native controls in a web view on iOS, Android and
     macOS, from a temporary copy the app deletes when the preview closes.
-    The app always sets `acceptsVideo`; Windows and Linux show "This file
-    can’t be previewed".
+    The app sets `acceptsVideo` there; Windows and Linux, which can't play
+    one, don't, and show "This file can’t be previewed".
   - Every other outcome is a one-line message. A `404` from an older bridge
     shows "Update the bridge to preview files".
+
+### Files over the limit in the client
+
+- An image, PDF or video over 20 MB shows its name and size with "Load anyway",
+  and nothing loads before that tap. A `too_large` without a size, from an
+  older bridge, shows "File too large to preview" instead.
+- Loading shows a progress bar, "24 of 68 MB" and Cancel, which offers the file
+  again. It asks for one part at a time and writes each to a temporary file, so
+  the file is never held in memory while it loads; only an image is then read
+  whole. A video and a PDF show from that file.
+- The temporary file is deleted on Cancel, on any failure and when the preview
+  closes. It is in a `preview_…` folder in `sesori_file_previews` in the app's
+  own cache folder, never in the temporary directory Linux shares between apps.
+  The next start clears the `preview_…` folders a crash left there, and nothing
+  else. A cache path that is empty or not absolute is an error: nothing is
+  created or deleted, and loading says "Couldn’t load this file".
+- When the connection drops, or the app was in the background, it says
+  "Connection lost. It goes on by itself once it’s back." and then goes on from
+  the last finished part.
+- Every part goes only to the computer the file is on. With another computer
+  connected it stops with "This file is on another computer."
+- A file that changed while it was loading stops with "It changed on your
+  computer while it was loading."; Try again loads the new one from the start.
+  A file that got under the limit opens as a normal preview.
+- Before loading, too little free space on the device says how much the file
+  needs and how much is free. A disk that fills up while loading says the same.
+  A device that can't tell its free space just loads.
+- A text over the limit opens at once with its first 1 MiB as source, also
+  Markdown and HTML, above "First 1 of 31 MB" and "Load more". Each tap adds
+  the next 1 MiB and keeps the scroll position; the bar goes once the text is
+  complete. Copy copies what is loaded. The same messages for a lost
+  connection, a changed file and another computer show in the bar, with the
+  loaded text still there. A line reference beyond the loaded text does not
+  scroll.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf` and `acceptsVideo`; video with and without `acceptsVideo` and over the cap; wire tags, a `too_large` without a size, and a request without `acceptsPdf` or `acceptsVideo`; file parts: first, middle, last and past the end, whole whatever a request names, refused for a file within the limit or of size 0 and at every part of a large binary, and of a file that grew, changed, shrank or was deleted between two parts. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, a video's temporary copy deleted on close, also when its write finishes after the close, the preview page for each state, a file link on a question page, Questions card and To-do opened locally, previewed, or refused when relative, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
+| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf` and `acceptsVideo`; video with and without `acceptsVideo` and over the cap; wire tags, a `too_large` without a size, and a request without `acceptsPdf` or `acceptsVideo`; file parts: first, middle, last and past the end, whole whatever a request names, refused for a file within the limit or of size 0 and at every part of a large binary, and of a file that grew, changed, shrank or was deleted between two parts. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, a video's temporary copy deleted on close, also when its write finishes after the close, the preview page for each state; a file over the limit: parts in order, going on after a lost connection, a changed file, another computer, cancel, too little space before and during loading, leftovers cleared, each message at 320 points with large text, and a long text's first part, Load more and a character cut between two parts; a file link on a question page, Questions card and To-do opened locally, previewed, or refused when relative, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
 | L2 Routine | Headless bridge: request a text file, an image, and a missing path, and confirm each outcome. Request a video over 20 MiB, confirm its size, read it in parts and compare the joined parts with the file. |
-| L3 Release | Phone on a remote bridge: tap a `path:line` in a reply and confirm the preview slides up scrolled to that line; tap a Markdown file and toggle its source, and confirm its Mermaid blocks draw as diagrams; tap an image path; tap a sent PDF's path from its `Attached file` note and confirm its pages render, zoom by pinching and by double tap, scroll, and that the last page clears the home indicator. HTML on iOS, Android and macOS (desktop on a remote bridge): the page renders with its scripts run, a page with its own background fills to the bottom edge with no app-coloured strip above the home indicator, and scrolled to its end a page that ends flush with no bottom margin, and one that sets `html,body{height:100%}`, keeps its last line clear of the indicator, scrolls, keeps its place across the source toggle, and a web link opens outside the app while the page stays. A self-contained HTML page of 10+ MiB with inline images renders, and its source opens within about half a second and scrolls sideways smoothly; Markdown of several MiB opens on its source with no toggle. Desktop on the same computer: confirm the file opens in its default app. Phone on a remote bridge: on a question page, a Questions card and a To-do, tap a Markdown link to an absolute `.mp4` path and confirm the video plays, then tap a link to an image, a PDF and a Markdown file. A Claude Code session repeats the Sesori note when asked, a Codex session's rollout records it as a developer message, and neither transcript shows it, new or resumed. |
-| L4 Extended | A client against a bridge older than this route shows "Update the bridge to preview files", and a PDF against a bridge that predates PDF previews shows "This file can’t be previewed". Headless bridge: on macOS, request a file under a Full Disk Access-protected folder without access and confirm `denied`. |
+| L3 Release | Phone on a remote bridge: tap a `path:line` in a reply and confirm the preview slides up scrolled to that line; tap a Markdown file and toggle its source, and confirm its Mermaid blocks draw as diagrams; tap an image path; tap a sent PDF's path from its `Attached file` note and confirm its pages render, zoom by pinching and by double tap, scroll, and that the last page clears the home indicator. HTML on iOS, Android and macOS (desktop on a remote bridge): the page renders with its scripts run, a page with its own background fills to the bottom edge with no app-coloured strip above the home indicator, and scrolled to its end a page that ends flush with no bottom margin, and one that sets `html,body{height:100%}`, keeps its last line clear of the indicator, scrolls, keeps its place across the source toggle, and a web link opens outside the app while the page stays. A self-contained HTML page of 10+ MiB with inline images renders, and its source opens within about half a second and scrolls sideways smoothly; Markdown of several MiB opens on its source with no toggle. Desktop on the same computer: confirm the file opens in its default app. Phone on a remote bridge: on a question page, a Questions card and a To-do, tap a Markdown link to an absolute `.mp4` path and confirm the video plays, then tap a link to an image, a PDF and a Markdown file. Tap a video over 20 MB, confirm its size, load it anyway, lose the connection midway and confirm it goes on and plays; cancel another one; load more of a text over 20 MB and confirm it stays where it was scrolled. A Claude Code session repeats the Sesori note when asked, a Codex session's rollout records it as a developer message, and neither transcript shows it, new or resumed. |
+| L4 Extended | A client against a bridge older than this route shows "Update the bridge to preview files", one that predates reading in parts shows "File too large to preview" for a large file, and a PDF against a bridge that predates PDF previews shows "This file can’t be previewed". Headless bridge: on macOS, request a file under a Full Disk Access-protected folder without access and confirm `denied`. |
 | L5 Full | No additional coverage. |
 
 ## Failure Signals
@@ -206,6 +240,9 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   link can't be opened" for an absolute path, or opens a relative one.
 - An image opened from a question page, Questions card or To-do without its
   copy, share and save actions.
+- A file over the limit that loads without being asked for, starts again from
+  zero after a lost connection, mixes two versions of a file, or stays in the
+  temporary folder after its preview closed or after the next start.
 - A PDF preview that stays blank, stays loading, or crashes the app instead
   of showing its pages or "Couldn’t load this file".
 - A `500` without a bridge log line naming the path.
@@ -238,7 +275,13 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 - `client/module_core/lib/src/services/file_reference_open_service.dart`
 - `bridge/sesori_bridge_foundation/lib/src/sesori_agent_instructions.dart`
 - `client/module_core/lib/src/cubits/file_preview/file_preview_cubit.dart`
-- `client/module_core/lib/src/foundation/io/video_preview_file_storage.dart`
+- `client/module_core/lib/src/foundation/models/file_preview/long_text.dart`
+- `client/module_core/lib/src/services/large_file_load_service.dart`
+- `client/module_core/lib/src/foundation/io/preview_file_storage.dart`
+- `client/app/lib/core/platform/channel_free_disk_space.dart`
+- `client/desktop/lib/core/platform/desktop_free_disk_space.dart`
+- `client/module_core/lib/src/foundation/platform/video_playback.dart`
+- `client/module_app_ui/lib/src/features/session_detail/file_preview/large_file_views.dart`
 - `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`
 - `client/module_app_ui/lib/src/features/session_detail/file_preview/`
 - `client/module_app_ui/lib/src/features/session_detail/session_detail_markdown_link_handler.dart`

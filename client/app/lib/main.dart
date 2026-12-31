@@ -127,6 +127,7 @@ Future<void> _startSesoriApp() {
       );
       await getIt<SesoriSetupStore>().load();
       await getIt<ComposerDraftRepository>().load();
+      unawaited(getIt<FilePreviewRepository>().deleteLeftovers());
       return analyticsBootstrap;
     },
     prepareSingularAttributionFn: _prepareSingularAttribution,

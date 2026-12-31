@@ -21,6 +21,8 @@ class _MockMcpSignInCubit() extends MockCubit<McpSignInState> implements McpSign
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
+
 PageQuestion _question({required String id, required PageQuestionKind kind}) =>
     PageQuestion(id: id, title: id, body: null, images: const [], kind: kind, isRequired: true);
 
@@ -1758,6 +1760,7 @@ void main() {
         previewed.add(reference);
         return FilePreviewCubit(
           repository: previews,
+          largeFiles: _MockLargeFileLoadService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         );
@@ -1796,6 +1799,7 @@ void main() {
       todo: _dns,
       createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
         repository: previews,
+        largeFiles: _MockLargeFileLoadService(),
         reference: reference,
         computer: const OnlyComputer(bridgeId: "bridge"),
       ),

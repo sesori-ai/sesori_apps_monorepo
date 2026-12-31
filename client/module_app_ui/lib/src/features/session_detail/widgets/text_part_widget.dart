@@ -211,7 +211,13 @@ class const _FileImageContent({
     ),
     FilePreviewShowsText() ||
     FilePreviewShowsPdf() ||
+    FilePreviewShowsPdfFile() ||
     FilePreviewShowsVideo() ||
+    FilePreviewShowsLongText() ||
+    FilePreviewOverLimit() ||
+    FilePreviewLoadingAnyway() ||
+    FilePreviewInterrupted() ||
+    FilePreviewNeedsSpace() ||
     FilePreviewUnavailable() => _UnavailableFileImage(reference: reference, semanticLabel: semanticLabel),
   };
 }

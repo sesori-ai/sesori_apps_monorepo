@@ -44,6 +44,8 @@ import 'package:sesori_desktop/core/platform/desktop_firebase_analytics.dart'
     as _i286;
 import 'package:sesori_desktop/core/platform/desktop_firebase_sdk.dart'
     as _i644;
+import 'package:sesori_desktop/core/platform/desktop_free_disk_space.dart'
+    as _i1065;
 import 'package:sesori_desktop/core/platform/desktop_installed_app_build_source.dart'
     as _i1050;
 import 'package:sesori_desktop/core/platform/desktop_lifecycle_observer.dart'
@@ -60,6 +62,8 @@ import 'package:sesori_desktop/core/platform/desktop_route_source.dart'
     as _i911;
 import 'package:sesori_desktop/core/platform/desktop_url_launcher.dart'
     as _i137;
+import 'package:sesori_desktop/core/platform/desktop_video_playback.dart'
+    as _i378;
 import 'package:sesori_desktop/core/platform/flutter_desktop_application_support_directory.dart'
     as _i11;
 import 'package:sesori_desktop/core/platform/flutter_system_tray.dart' as _i81;
@@ -113,6 +117,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i553.RelayCryptoService>(
       () => registerModule.relayCryptoService,
     );
+    gh.lazySingleton<_i948.ApplicationCacheDirectoryProvider>(
+      () => registerModule.applicationCacheDirectoryProvider,
+    );
     gh.lazySingleton<_i948.TemporaryDirectoryProvider>(
       () => registerModule.temporaryDirectoryProvider,
     );
@@ -140,6 +147,12 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.singleton<_i948.LifecycleSource>(() => _i670.DesktopLifecycleObserver());
+    gh.lazySingleton<_i948.VideoPlayback>(
+      () => const _i378.DesktopVideoPlayback(),
+    );
+    gh.lazySingleton<_i948.FreeDiskSpace>(
+      () => const _i1065.DesktopFreeDiskSpace(),
+    );
     gh.lazySingleton<_i316.LaunchAtLogin>(() => _i122.IoLaunchAtLogin());
     gh.lazySingleton<_i316.SystemTray>(
       () => _i81.FlutterSystemTray(),

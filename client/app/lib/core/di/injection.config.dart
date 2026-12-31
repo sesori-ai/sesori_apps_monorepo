@@ -34,6 +34,8 @@ import 'package:sesori_mobile/core/platform/app_lifecycle_observer.dart'
 import 'package:sesori_mobile/core/platform/app_settings_client.dart' as _i273;
 import 'package:sesori_mobile/core/platform/application_support_directory_client.dart'
     as _i441;
+import 'package:sesori_mobile/core/platform/channel_free_disk_space.dart'
+    as _i299;
 import 'package:sesori_mobile/core/platform/channel_on_device_speech_source.dart'
     as _i140;
 import 'package:sesori_mobile/core/platform/crashlytics_failure_reporter.dart'
@@ -99,6 +101,8 @@ import 'package:sesori_mobile/core/platform/mobile_go_router_route_source.dart'
     as _i177;
 import 'package:sesori_mobile/core/platform/mobile_photo_image_saver.dart'
     as _i481;
+import 'package:sesori_mobile/core/platform/mobile_video_playback.dart'
+    as _i996;
 import 'package:sesori_mobile/core/platform/package_info_client.dart' as _i1024;
 import 'package:sesori_mobile/core/platform/package_info_installed_app_build_source.dart'
     as _i186;
@@ -142,6 +146,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i948.RouteDispatcher>(
       () => registerModule.routeDispatcher,
+    );
+    gh.lazySingleton<_i948.ApplicationCacheDirectoryProvider>(
+      () => registerModule.applicationCacheDirectoryProvider,
     );
     gh.lazySingleton<_i948.TemporaryDirectoryProvider>(
       () => registerModule.temporaryDirectoryProvider,
@@ -187,6 +194,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.singleton<_i948.LifecycleSource>(() => _i875.AppLifecycleObserver());
+    gh.lazySingleton<_i948.VideoPlayback>(
+      () => const _i996.MobileVideoPlayback(),
+    );
     gh.singleton<_i948.RouteSource>(() => _i177.MobileGoRouterRouteSource());
     gh.lazySingleton<_i948.ImageSaver>(
       () => _i481.MobilePhotoImageSaver(galClient: gh<_i227.GalClient>()),
@@ -204,6 +214,9 @@ extension GetItInjectableX on _i174.GetIt {
         plugin: gh<_i163.FlutterLocalNotificationsPlugin>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i948.FreeDiskSpace>(
+      () => const _i299.ChannelFreeDiskSpace(),
     );
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i512.FlutterPersistenceDirectory(

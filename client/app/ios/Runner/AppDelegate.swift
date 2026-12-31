@@ -52,5 +52,21 @@ import UserNotifications
         // StoreKit does not report whether its prompt appeared.
         result(nil)
       }
+    // Reading the free space is declared in PrivacyInfo.xcprivacy.
+    FlutterMethodChannel(name: "com.sesori.app/disk_space", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "freeBytes", let folder = call.arguments as? String else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        do {
+          // Counts what the system clears for a file the person asked for.
+          let values = try URL(fileURLWithPath: folder)
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+          result(values.volumeAvailableCapacityForImportantUsage)
+        } catch {
+          result(FlutterError(code: "unreadable", message: error.localizedDescription, details: nil))
+        }
+      }
   }
 }

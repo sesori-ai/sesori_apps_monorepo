@@ -3808,6 +3808,102 @@ abstract class AppLocalizations {
   /// **'Couldn’t load this file'**
   String get filePreviewFailed;
 
+  /// A file size or free space in megabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} MB'**
+  String filePreviewMegabytes(String count);
+
+  /// A file size or free space in gigabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} GB'**
+  String filePreviewGigabytes(String count);
+
+  /// Title for a file that is over the preview limit. size is such as 68 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is {size}'**
+  String filePreviewOverLimit(String name, String size);
+
+  /// Below the size of a file that is over the preview limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Files over 20 MB load only when you ask.'**
+  String get filePreviewOverLimitBody;
+
+  /// Button that loads a file over the preview limit. size is such as 68 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'Load anyway · {size}'**
+  String filePreviewLoadAnyway(String size);
+
+  /// How much of a file is loaded, such as 24 of 68 MB. loaded has no unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{loaded} of {total}'**
+  String filePreviewLoaded(String loaded, String total);
+
+  /// Button that stops loading a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get filePreviewCancel;
+
+  /// While loading a file waits for the connection to the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. It goes on by itself once it’s back.'**
+  String get filePreviewConnectionLost;
+
+  /// Why a file did not load.
+  ///
+  /// In en, this message translates to:
+  /// **'It changed on your computer while it was loading.'**
+  String get filePreviewChanged;
+
+  /// Why a file did not load: the app is connected to another computer.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is on another computer.'**
+  String get filePreviewOtherComputer;
+
+  /// Button that loads a file again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get filePreviewTryAgain;
+
+  /// Title when a file does not fit on the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space on this phone'**
+  String get filePreviewNoSpacePhone;
+
+  /// Title when a file does not fit on the computer the app runs on.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space on this computer'**
+  String get filePreviewNoSpaceComputer;
+
+  /// size and free are such as 68 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs {size}, and {free} are free. Free up some space, then try again.'**
+  String filePreviewNoSpaceBody(String name, String size, String free);
+
+  /// How much of a long text shows, such as First 1 of 31 MB. loaded has no unit.
+  ///
+  /// In en, this message translates to:
+  /// **'First {loaded} of {total}'**
+  String filePreviewFirstPart(String loaded, String total);
+
+  /// Button that loads the next part of a long text.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get filePreviewLoadMore;
+
   /// No description provided for @sessionDetailImageOpen.
   ///
   /// In en, this message translates to:

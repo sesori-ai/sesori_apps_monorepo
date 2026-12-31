@@ -153,6 +153,7 @@ class const DesktopSesoriScreen({
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           computer: getIt<ConnectionService>().currentComputer,
           repository: getIt<FilePreviewRepository>(),
+          largeFiles: getIt<LargeFileLoadService>(),
           reference: reference,
         ),
         createAgentCubit: ({required agentId}) => AgentDetailCubit(

@@ -33,17 +33,36 @@ void main() {
     await api.readFilePreview(
       path: "/a/report.pdf",
       computer: const OnlyComputer(bridgeId: "bridge"),
+      acceptsVideo: false,
     );
 
     verify(
       () => client.postDecodedInBackground<FilePreviewResponse>(
         path: "/filesystem/file",
         fromJson: any(named: "fromJson"),
-        body: const FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true, acceptsVideo: true),
+        body: const FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true, acceptsVideo: false),
         sensitiveResponse: true,
         timeout: const Duration(minutes: 2),
         computer: any(named: "computer"),
       ),
     ).called(1);
+  });
+
+  test("asks for one part of a file on its computer", () async {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    when(
+      () => client.postDecodedInBackground<FilePartResponse>(
+        path: "/filesystem/file-part",
+        fromJson: any(named: "fromJson"),
+        body: const FilePartRequest(path: "/a/tour.mp4", part: 7),
+        sensitiveResponse: true,
+        timeout: const Duration(minutes: 2),
+        computer: computer,
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const FilePartResponse.missing()));
+
+    final response = await api.readFilePart(computer: computer, path: "/a/tour.mp4", part: 7);
+
+    expect(response, isA<SuccessResponse<FilePartResponse>>());
   });
 }

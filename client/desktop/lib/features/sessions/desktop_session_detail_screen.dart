@@ -102,6 +102,7 @@ class const DesktopSessionDetailScreen({
               createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
                 computer: getIt<ConnectionService>().currentComputer,
                 repository: getIt<FilePreviewRepository>(),
+                largeFiles: getIt<LargeFileLoadService>(),
                 reference: reference,
               ),
               createSideChatCubit:

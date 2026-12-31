@@ -1764,6 +1764,120 @@
     "description": "Shown in the file preview when the connected bridge predates file previews."
   },
   "filePreviewFailed": "Couldn’t load this file",
+  "filePreviewMegabytes": "{count} MB",
+  "@filePreviewMegabytes": {
+    "description": "A file size or free space in megabytes.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewGigabytes": "{count} GB",
+  "@filePreviewGigabytes": {
+    "description": "A file size or free space in gigabytes.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewOverLimit": "{name} is {size}",
+  "@filePreviewOverLimit": {
+    "description": "Title for a file that is over the preview limit. size is such as 68 MB.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewOverLimitBody": "Files over 20 MB load only when you ask.",
+  "@filePreviewOverLimitBody": {
+    "description": "Below the size of a file that is over the preview limit."
+  },
+  "filePreviewLoadAnyway": "Load anyway · {size}",
+  "@filePreviewLoadAnyway": {
+    "description": "Button that loads a file over the preview limit. size is such as 68 MB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewLoaded": "{loaded} of {total}",
+  "@filePreviewLoaded": {
+    "description": "How much of a file is loaded, such as 24 of 68 MB. loaded has no unit.",
+    "placeholders": {
+      "loaded": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewCancel": "Cancel",
+  "@filePreviewCancel": {
+    "description": "Button that stops loading a file."
+  },
+  "filePreviewConnectionLost": "Connection lost. It goes on by itself once it’s back.",
+  "@filePreviewConnectionLost": {
+    "description": "While loading a file waits for the connection to the computer."
+  },
+  "filePreviewChanged": "It changed on your computer while it was loading.",
+  "@filePreviewChanged": {
+    "description": "Why a file did not load."
+  },
+  "filePreviewOtherComputer": "This file is on another computer.",
+  "@filePreviewOtherComputer": {
+    "description": "Why a file did not load: the app is connected to another computer."
+  },
+  "filePreviewTryAgain": "Try again",
+  "@filePreviewTryAgain": {
+    "description": "Button that loads a file again."
+  },
+  "filePreviewNoSpacePhone": "Not enough free space on this phone",
+  "@filePreviewNoSpacePhone": {
+    "description": "Title when a file does not fit on the phone."
+  },
+  "filePreviewNoSpaceComputer": "Not enough free space on this computer",
+  "@filePreviewNoSpaceComputer": {
+    "description": "Title when a file does not fit on the computer the app runs on."
+  },
+  "filePreviewNoSpaceBody": "{name} needs {size}, and {free} are free. Free up some space, then try again.",
+  "@filePreviewNoSpaceBody": {
+    "description": "size and free are such as 68 MB.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewFirstPart": "First {loaded} of {total}",
+  "@filePreviewFirstPart": {
+    "description": "How much of a long text shows, such as First 1 of 31 MB. loaded has no unit.",
+    "placeholders": {
+      "loaded": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "filePreviewLoadMore": "Load more",
+  "@filePreviewLoadMore": {
+    "description": "Button that loads the next part of a long text."
+  },
   "sessionDetailImageOpen": "Open image",
   "sessionDetailImageClose": "Close image",
   "sessionDetailImageShare": "Share image",
