@@ -4836,10 +4836,26 @@ void main() {
         ),
         parts: [MessagePart.text(id: "prompt-text", sessionID: sessionId, messageID: "prompt", text: "Build it")],
       );
+      const error = MessageWithParts(
+        info: Message.error(
+          id: "error",
+          sessionID: sessionId,
+          agent: null,
+          modelID: null,
+          providerID: null,
+          errorName: "api_error",
+          errorMessage: "API Error: Connection closed mid-response.",
+          time: null,
+        ),
+        parts: [],
+      );
       SessionInterruption interruption({required bool unacknowledged}) =>
           SessionInterruption(afterMessageId: "prompt", unacknowledged: unacknowledged);
 
-      void stubTranscript({required SessionInterruption? cutOff, MessageWithParts? failure}) {
+      void stubTranscript({
+        required SessionInterruption? cutOff,
+        List<MessageWithParts> later = const [],
+      }) {
         stubSessionRepositoryGetSession(
           repository: mockSessionRepository,
           sessionId: sessionId,
@@ -4855,7 +4871,7 @@ void main() {
         ).thenAnswer(
           (_) async => ApiResponse.success(
             MessageWithPartsResponse(
-              messages: [prompt, ?failure],
+              messages: [prompt, ...later],
               nextCursor: null,
               userMessagesBefore: null,
               promptBefore: null,
@@ -4901,34 +4917,58 @@ void main() {
             continueRefusal: null,
           ),
         );
-        expect(await cubit.continueTurn(), isNull);
+        expect(await cubit.continueTurn(afterMessageId: "prompt"), isNull);
         verify(continueSend).called(1);
       });
 
       test("Continue under a failed turn sends its prompt once, however often it is tapped", () async {
         stubTranscript(
           cutOff: null,
-          failure: const MessageWithParts(
-            info: Message.error(
-              id: "error",
-              sessionID: sessionId,
-              agent: null,
-              modelID: null,
-              providerID: null,
-              errorName: "api_error",
-              errorMessage: "API Error: Connection closed mid-response.",
-              time: null,
-            ),
-            parts: [],
-          ),
+          later: [error],
         );
         final cubit = buildCubit();
         addTearDown(cubit.close);
         await _awaitLoaded(cubit);
 
-        final answers = await Future.wait([cubit.continueTurn(), cubit.continueTurn()]);
+        final answers = await Future.wait([
+          for (var tap = 0; tap < 2; tap++) cubit.continueTurn(afterMessageId: "error"),
+        ]);
         expect(answers, [null, TurnContinueRefusal.promptPending]);
         verify(() => continueSend(text: "Continue where you stopped.")).called(1);
+      });
+
+      test("a stale Continue of an earlier turn never continues the newer failed one", () async {
+        stubTranscript(
+          cutOff: interruption(unacknowledged: false),
+          later: [
+            const MessageWithParts(
+              info: Message.user(
+                invocation: null,
+                handoff: null,
+                id: "later-prompt",
+                sessionID: sessionId,
+                agent: null,
+                time: null,
+                promptId: null,
+              ),
+              parts: [
+                MessagePart.text(id: "later-text", sessionID: sessionId, messageID: "later-prompt", text: "Go on"),
+              ],
+            ),
+            error,
+          ],
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await _awaitLoaded(cubit);
+
+        expect(await cubit.continueTurn(afterMessageId: "prompt"), TurnContinueRefusal.laterTurn);
+        expect(await cubit.continueTurn(afterMessageId: "older-error"), TurnContinueRefusal.noTurnToContinue);
+        verifyNever(continueSend);
+        verifyNever(() => continueSend(text: SessionDetailCubit.continueFailedTurnPrompt));
+
+        expect(await cubit.continueTurn(afterMessageId: "error"), isNull);
+        verify(() => continueSend(text: SessionDetailCubit.continueFailedTurnPrompt)).called(1);
       });
 
       test("Continue sends nothing without an interrupted turn", () async {
@@ -4937,7 +4977,7 @@ void main() {
         addTearDown(cubit.close);
         await _awaitLoaded(cubit);
 
-        expect(await cubit.continueTurn(), TurnContinueRefusal.noTurnToContinue);
+        expect(await cubit.continueTurn(afterMessageId: "prompt"), TurnContinueRefusal.noTurnToContinue);
         verifyNever(continueSend);
       });
 

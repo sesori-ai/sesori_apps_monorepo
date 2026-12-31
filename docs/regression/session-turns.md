@@ -178,8 +178,8 @@ defaults and queued client sends coherent.
   composer, and a tap sends nothing and says why in a popup alert (while an edit is stopping or sending, in the composer's words);
   while the session works, as during an edit's
   Stop and resend, Continue folds away as it does for any working session. Every refused tap answers with an alert
-  saying why, including one on a Continue folding away; a tap on a detached reader's frozen view also returns to the
-  newest rows. An open session view that receives a new unacknowledged interruption declares its view again, so the
+  saying why, including one on a Continue folding away; a tap on a detached reader's frozen view only ever continues the
+  turn it sits under, never a newer one, and when refused also returns to the newest rows. An open session view that receives a new unacknowledged interruption declares its view again, so the
   list's label clears while the user is looking. An older bridge sends no interruption and an older app ignores it.
 - A turn that failed offers the same small "Continue" button under its red error text while that error is the
   transcript's last message. It sends "Continue where you stopped." like a typed prompt. It shows, dims and answers

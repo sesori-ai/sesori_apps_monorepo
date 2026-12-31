@@ -406,7 +406,7 @@ void main() {
 
     await cubit.editMessage(message: edited);
 
-    expect(await cubit.continueTurn(), TurnContinueRefusal.editOpen);
+    expect(await cubit.continueTurn(afterMessageId: "m1"), TurnContinueRefusal.editOpen);
     verifyNever(
       () => sessionRepository.sendMessage(
         promptId: any(named: "promptId"),

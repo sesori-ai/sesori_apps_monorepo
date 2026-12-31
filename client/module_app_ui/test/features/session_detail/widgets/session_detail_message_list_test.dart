@@ -403,13 +403,15 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           onStopBackgroundCommands: ({required commandIds}) => stopBackgroundCommandTaps.add(commandIds),
           interruptedTurn: _interruptedTurn,
           failedTurn: _failedTurn,
-          onContinueTurn: () async {
+          onContinueTurn: ({required afterMessageId}) async {
             continueTaps++;
-            // Answers as the cubit does: the shown turn's refusal, if any.
-            if (_failedTurn case FailedTurnShown(:final continueRefusal)) return continueRefusal;
-            return switch (_interruptedTurn) {
-              InterruptedTurnShown(:final continueRefusal) => continueRefusal,
-              InterruptedTurnAbsent() => TurnContinueRefusal.noTurnToContinue,
+            // Answers as the cubit does: the refusal of the live turn, when the tapped one still is it.
+            return switch ((_failedTurn, _interruptedTurn)) {
+              (FailedTurnShown(:final messageId, :final continueRefusal), _) when messageId == afterMessageId =>
+                continueRefusal,
+              (_, InterruptedTurnShown(afterMessageId: final id, :final continueRefusal)) when id == afterMessageId =>
+                continueRefusal,
+              _ => TurnContinueRefusal.noTurnToContinue,
             };
           },
           retryErrorMessage: _retryErrorMessage,
@@ -10362,6 +10364,40 @@ void main() {
       expect(continueButton, findsNothing);
       expect(errorText, findsOneWidget);
       await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    });
+
+    testWidgets("a detached reader's tap names the turn it sits under, not a newer failed one, and gets an answer", (
+      tester,
+    ) async {
+      final harness = await _pumpTurns(
+        tester,
+        messages: [
+          ..._page(prefix: "older", count: 20),
+          prompt,
+          error,
+        ],
+      );
+      harness.setFailedTurn(const FailedTurnView.shown(messageId: "error", continueRefusal: null));
+      await tester.pumpAndSettle();
+      // Just far enough to detach with the button still in view.
+      await tester.drag(find.byKey(_listViewKey), const Offset(0, 45));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_jumpToLatestKey), findsOneWidget);
+      expect(continueButton, findsOneWidget);
+
+      harness
+        ..appendNewestMessage(_message(messageId: "later", role: "user", text: "Go on", createdAtMs: 200))
+        ..appendNewestMessage(error.copyWith(info: error.info.copyWith(id: "later-error")))
+        ..setFailedTurn(const FailedTurnView.shown(messageId: "later-error", continueRefusal: null));
+      await tester.pumpAndSettle();
+      expect(continueButton, findsOneWidget);
+      await tester.tap(continueButton);
+      await tester.pump();
+
+      expect(harness.continueTaps, 1);
+      expect(find.text("This turn already continued."), findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+      expect(find.byKey(_jumpToLatestKey), findsNothing, reason: "the reader is back at the newest rows");
     });
   });
 

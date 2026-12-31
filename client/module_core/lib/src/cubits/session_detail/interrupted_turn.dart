@@ -56,7 +56,7 @@ enum TurnContinueRefusal({
   /// an edit holds it only until the edit ends.
   required final bool locksContinue,
 }) {
-  /// The transcript ends with no turn to continue.
+  /// The transcript no longer ends with the tapped turn.
   noTurnToContinue(locksContinue: false),
 
   /// A later turn follows the interrupted one.

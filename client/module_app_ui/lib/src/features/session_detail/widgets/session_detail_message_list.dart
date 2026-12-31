@@ -126,9 +126,10 @@ class const SessionDetailMessageList({
   /// The failed turn the transcript ends with.
   required final FailedTurnView failedTurn,
 
-  /// Sends the prompt that continues the interrupted or failed turn, answering
-  /// why it sent nothing; null on a surface that cannot send.
-  required final Future<TurnContinueRefusal?> Function()? onContinueTurn,
+  /// Sends the prompt that continues the interrupted or failed turn that ended
+  /// at [afterMessageId], answering why it sent nothing; null on a surface that
+  /// cannot send.
+  required final Future<TurnContinueRefusal?> Function({required String afterMessageId})? onContinueTurn,
 
   /// Requests the page of messages before the ones shown, or null when the
   /// start of the transcript is already loaded.
@@ -2137,6 +2138,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               followsReply: showsReply,
               continueTurn: switch (_failedTurn) {
                 FailedTurnShown(:final messageId, :final continueRefusal) when messageId == end.id => _continueAction(
+                  afterMessageId: messageId,
                   refusal: continueRefusal,
                 ),
                 FailedTurnShown() || FailedTurnAbsent() => null,
@@ -2163,26 +2165,31 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// message [messageId]. It offers Continue only while the turn can be picked
   /// up and this surface can send.
   Widget? _interruptedLine({required String? messageId, required bool followsReply}) {
-    if (_interruptedTurn case InterruptedTurnShown(:final lineAfterMessageId, :final continueRefusal)
+    if (_interruptedTurn
+        case InterruptedTurnShown(:final afterMessageId, :final lineAfterMessageId, :final continueRefusal)
         when lineAfterMessageId == messageId) {
       return SizedBox(
         key: const ValueKey("interrupted"),
         width: double.infinity,
         child: InterruptedTurnLine(
           followsReply: followsReply,
-          continueTurn: _continueAction(refusal: continueRefusal),
+          continueTurn: _continueAction(afterMessageId: afterMessageId, refusal: continueRefusal),
         ),
       );
     }
     return null;
   }
 
-  /// Continue for a turn that [refusal] holds, or null while it is not offered:
-  /// the turn cannot be picked up, or this surface cannot send.
-  ContinueTurnAction? _continueAction({required TurnContinueRefusal? refusal}) {
+  /// Continue for the turn that ended at [afterMessageId] and that [refusal]
+  /// holds, or null while it is not offered: the turn cannot be picked up, or
+  /// this surface cannot send.
+  ContinueTurnAction? _continueAction({required String afterMessageId, required TurnContinueRefusal? refusal}) {
     final onContinue = widget.onContinueTurn;
     if (onContinue == null || (refusal != null && !refusal.locksContinue)) return null;
-    return (onPressed: () => _continue(onContinue: onContinue), locked: refusal != null);
+    return (
+      onPressed: () => _continue(onContinue: () => onContinue(afterMessageId: afterMessageId)),
+      locked: refusal != null,
+    );
   }
 
   /// Continues the interrupted or failed turn, or says why it can't: an edit holds a

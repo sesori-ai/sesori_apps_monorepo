@@ -4448,21 +4448,27 @@ class SessionDetailCubit(
   /// What Continue sends to pick up a turn that failed.
   static const String continueFailedTurnPrompt = "Continue where you stopped.";
 
-  /// Picks up the turn a bridge stop cut off, or the failed turn the
-  /// transcript ends with: sends its prompt like a typed one, with the
+  /// Picks up the turn that ended at [afterMessageId], the shown
+  /// [InterruptedTurnShown.afterMessageId] or [FailedTurnShown.messageId]. A
+  /// frozen transcript may still show a turn that a newer one followed, so any
+  /// turn but the live one is refused. Sends its prompt like a typed one, with the
   /// composer's current agent and model. The prompt is pending before this
   /// first waits, so a second tap is refused. Returns why it sent nothing, or
   /// null once the prompt is on its way.
-  Future<TurnContinueRefusal?> continueTurn() async {
+  Future<TurnContinueRefusal?> continueTurn({required String afterMessageId}) async {
     final turn = switch (state) {
-      SessionDetailLoaded(failedTurn: FailedTurnShown(:final continueRefusal)) => (
-        prompt: continueFailedTurnPrompt,
-        refusal: continueRefusal,
-      ),
-      SessionDetailLoaded(interruptedTurn: InterruptedTurnShown(:final continueRefusal)) => (
-        prompt: continueInterruptedTurnPrompt,
-        refusal: continueRefusal,
-      ),
+      SessionDetailLoaded(failedTurn: FailedTurnShown(:final messageId, :final continueRefusal))
+          when messageId == afterMessageId =>
+        (
+          prompt: continueFailedTurnPrompt,
+          refusal: continueRefusal,
+        ),
+      SessionDetailLoaded(interruptedTurn: InterruptedTurnShown(afterMessageId: final id, :final continueRefusal))
+          when id == afterMessageId =>
+        (
+          prompt: continueInterruptedTurnPrompt,
+          refusal: continueRefusal,
+        ),
       SessionDetailLoading() ||
       SessionDetailLoaded() ||
       SessionDetailHarnessUnavailable() ||
