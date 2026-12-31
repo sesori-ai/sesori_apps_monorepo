@@ -72,16 +72,16 @@ reaches the backend so the turn continues.
   sent, then Codex's reason; the needs-you card and push lead with the command's
   first line. The push body is plain text, without code-block indentation,
   fences or code-span backticks. Failure signal: a Codex approval showing only
-  `exec` and a reason. A Codex file change approval lists every file it touches, one
-  per line and a move as `old → new`, then Codex's reason; when Codex named no
-  files it says "Codex didn't say which files it wants to change", and lists
-  the ones it did name under "Files it named:". Failure signal:
-  an internal method name on the card. Long details normally scroll above visible actions. When the viewport is
+  `exec` and a reason. Long details normally scroll above visible actions. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.
   Keyboard and safe-area insets keep the floating surface clear of system UI.
   Scrim, swipe, or Escape dismissal leaves the request pending; external settlement closes
   it without a reply.
+- A Codex file change approval lists every file it touches, one per line and a
+  move as `old → new`, then Codex's reason; when Codex named no files it says
+  "Codex didn't say which files it wants to change", and lists the ones it did
+  name under "Files it named:". Failure signal: an internal method name on the card.
 - MCP typed form requests use one shared overlay on both shells. Numeric typing
   remains raw until submission; optional omission stays distinct from false, zero
   and empty text. Validation retains drafts and focus, while closing sends no reply.
