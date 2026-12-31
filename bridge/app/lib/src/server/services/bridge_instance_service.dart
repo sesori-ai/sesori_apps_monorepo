@@ -65,20 +65,6 @@ class BridgeInstanceService({
     }
   }
 
-  /// Looks for other bridges on this computer and, only with [end], ends them.
-  Future<OtherBridgesExitCode> checkOtherBridges({required int currentPid, required bool end}) async {
-    final before = await _bridgeInstanceRepository.listLiveBridgeCandidates(currentPid: currentPid);
-    if (before.isEmpty) return OtherBridgesExitCode.none;
-    if (!end) return OtherBridgesExitCode.running;
-
-    await terminateBridges(currentPid: currentPid, existingBridges: before);
-    final after = await _bridgeInstanceRepository.listLiveBridgeCandidates(currentPid: currentPid);
-    if (after.isEmpty) return OtherBridgesExitCode.none;
-    return before.any((bridge) => _containsSameIdentity(candidates: after, bridge: bridge))
-        ? OtherBridgesExitCode.survived
-        : OtherBridgesExitCode.running;
-  }
-
   Future<BridgeInstanceResolutionStatus> resolveStartupLockContention({
     required BridgeStartupLock lock,
     required ProcessMatch holder,
@@ -133,6 +119,20 @@ class BridgeInstanceService({
         Log.e('Failed to kill Sesori bridge startup lock holder pid ${lock.bridgePid}');
         return BridgeInstanceResolutionStatus.declined;
     }
+  }
+
+  /// Looks for other bridges on this computer and, only with [end], ends them.
+  Future<OtherBridgesExitCode> checkOtherBridges({required int currentPid, required bool end}) async {
+    final before = await _bridgeInstanceRepository.listLiveBridgeCandidates(currentPid: currentPid);
+    if (before.isEmpty) return OtherBridgesExitCode.none;
+    if (!end) return OtherBridgesExitCode.running;
+
+    await terminateBridges(currentPid: currentPid, existingBridges: before);
+    final after = await _bridgeInstanceRepository.listLiveBridgeCandidates(currentPid: currentPid);
+    if (after.isEmpty) return OtherBridgesExitCode.none;
+    return before.any((bridge) => _containsSameIdentity(candidates: after, bridge: bridge))
+        ? OtherBridgesExitCode.survived
+        : OtherBridgesExitCode.running;
   }
 
   Future<List<ProcessIdentity>> terminateBridges({
