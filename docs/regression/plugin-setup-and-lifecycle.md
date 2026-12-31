@@ -647,7 +647,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - Browser challenges require a current client, exact loopback callback-shape validation, and one-shot redirect
   submission; unknown challenges fail closed with update guidance.
 - A start says whether the app passes a browser return on (`acceptsBrowserReturn`). Older apps don't send it and keep
-  getting a code. A harness that can't start its browser sign-in may answer with a device code instead.
+  getting a code. A harness that can't start its browser sign-in may answer with a code instead.
 - When the app can't go on with a browser sign-in, such as when the callback port is taken, it asks for the way with a
   code by itself (`POST /plugin/:id/authentication/use-code`). The bridge replaces the running attempt for the same
   login; the replaced one reports no outcome and a cancellation meanwhile wins. A later request returns the same code; a
@@ -657,6 +657,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   computer's login, "Sign in again" and added accounts. The bridge passes on only a return with this sign-in's exact
   address and state, once, directly to Codex. When Codex answers with its own local page, the bridge opens that page
   too. When that doesn't finish the sign-in, the app goes on with a code.
+- Claude Code signs in the same way on macOS and Linux bridges, with a pasted code as the way out; see
+  [Claude Code authentication](claude-code-authentication.md).
 - While a browser sign-in waits, the sheet and the first setup screen offer "Open the sign-in page again" and "Use a
   code instead". Closing the page on the phone keeps the sign-in open and says so; it used to cancel it. On the
   computer the page is in the user's browser, so Sesori can't tell that it was closed.

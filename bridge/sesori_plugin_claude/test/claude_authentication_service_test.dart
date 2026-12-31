@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
+import "dart:math";
 
 import "package:claude_plugin/claude_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
@@ -11,6 +12,11 @@ import "package:test/test.dart";
 import "support/memory_host_json_store.dart";
 
 const String _url = "https://claude.com/cai/oauth/authorize?code=true&client_id=client&state=private-state";
+
+/// The page Claude Code opens itself: it returns to the port it listens on.
+String _browserUrl({required int port}) =>
+    "https://claude.com/cai/oauth/authorize?code=true&client_id=client"
+    "&redirect_uri=http%3A%2F%2Flocalhost%3A$port%2Fcallback&state=private-state";
 const String _code = "private-code#private-state";
 const String _token = "sk-ant-oat01-Private_Token-value-AA";
 
@@ -95,7 +101,7 @@ void main() {
         command: ClaudeLoginCommand.setupToken,
         accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
       );
-      final events = <PluginAuthenticationPastedCodeEvent>[];
+      final events = <PluginAuthenticationEvent>[];
       final done = operation.events.forEach(events.add);
       final process = await processes.spawnedProcess();
       expect(processes.executables.single, "/usr/bin/script");
@@ -159,7 +165,7 @@ void main() {
         command: ClaudeLoginCommand.setupToken,
         accountTokens: _accountTokens(authMethod: "api_key", store: MemoryHostJsonStore()),
       );
-      late List<PluginAuthenticationPastedCodeEvent> events;
+      late List<PluginAuthenticationEvent> events;
       final logs = await _logsOf(
         body: () async {
           final done = operation.events.toList();
@@ -215,11 +221,282 @@ void main() {
     });
   });
 
+  group("ClaudeBrowserChallenge", () {
+    final challenge = ClaudeBrowserChallenge.tryParse(value: _browserUrl(port: 50123));
+
+    test("reads the page and the local address its return goes to", () {
+      expect(challenge?.authorizationUri, Uri.parse(_browserUrl(port: 50123)));
+      expect(challenge?.callbackUri, Uri.parse("http://localhost:50123/callback"));
+      expect("$challenge", isNot(contains("private-state")));
+    });
+
+    test("refuses a page that does not return to this computer", () {
+      final page = _browserUrl(port: 50123);
+      for (final value in [
+        "",
+        _url,
+        page.replaceFirst("https", "http"),
+        page.replaceFirst("localhost", "example.com"),
+        page.replaceFirst("%3A50123", ""),
+        page.replaceFirst("state=private-state", "state="),
+        "$page&state=other",
+        "$page#fragment",
+        "$page&x=${"a" * 16384}",
+      ]) {
+        expect(
+          ClaudeBrowserChallenge.tryParse(value: value),
+          isNull,
+          reason: value.substring(0, min(value.length, 200)),
+        );
+      }
+    });
+
+    test("accepts only this sign-in's return", () {
+      const base = "http://localhost:50123/callback";
+      bool accepts(String uri) => challenge?.accepts(uri: Uri.parse(uri)) ?? false;
+      expect(accepts("$base?code=c&state=private-state"), isTrue);
+      expect(accepts("$base?error=access_denied&state=private-state"), isTrue);
+      for (final uri in [
+        "$base?code=c&state=other",
+        "$base?code=c",
+        "$base?code=c&state=private-state&state=private-state",
+        "$base?code=c&code=d&state=private-state",
+        "$base?state=private-state",
+        "$base?code=c&error=e&state=private-state",
+        "http://localhost:50124/callback?code=c&state=private-state",
+        "http://127.0.0.1:50123/callback?code=c&state=private-state",
+        "https://localhost:50123/callback?code=c&state=private-state",
+        "http://localhost:50123/other?code=c&state=private-state",
+        "http://user@localhost:50123/callback?code=c&state=private-state",
+        "$base?code=c&state=private-state#x",
+        "callback?code=c&state=private-state",
+      ]) {
+        expect(accepts(uri), isFalse, reason: uri);
+      }
+    });
+  });
+
+  group("ClaudeAuthenticationService through the browser", testOn: "mac-os || linux", () {
+    late Directory directory;
+    late HttpServer listener;
+    late List<Uri> returns;
+    late int answer;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp("claude-sign-in");
+      listener = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      returns = [];
+      answer = 200;
+      listener.listen((request) {
+        returns.add(request.requestedUri);
+        request.response.statusCode = answer;
+        unawaited(request.response.close());
+      });
+    });
+    tearDown(() async {
+      await listener.close(force: true);
+      await directory.delete(recursive: true);
+    });
+
+    Uri returnUri({String state = "private-state"}) => Uri.http(
+      "localhost:${listener.port}",
+      "/callback",
+      {"code": "private-return", "state": state},
+    );
+
+    Future<({PluginAuthenticationBrowserOrPastedCodeOperation operation, _LoginProcess process, Future<void> done})>
+    begin({
+      required _LoginProcesses processes,
+      required List<PluginAuthenticationEvent> events,
+      required String? address,
+      ClaudeLoginCommand command = ClaudeLoginCommand.authLogin,
+      ClaudeAccountTokenRepository? accountTokens,
+      Duration tokenBudget = const Duration(seconds: 15),
+    }) async {
+      final operation = _operation(
+        processes: processes,
+        command: command,
+        accountTokens: accountTokens,
+        browserApi: ClaudeSignInBrowserApi(executor: _RealExecutor(), directory: directory.path),
+        browserBudget: address == null ? const Duration(milliseconds: 100) : const Duration(seconds: 20),
+        tokenBudget: tokenBudget,
+      );
+      final done = operation.events.forEach(events.add);
+      await _eventually(condition: () => processes.spawned.isNotEmpty);
+      final environment = processes.environments.single;
+      if (address != null) {
+        // As Claude Code opens the browser: one program, the address its only argument.
+        final opened = await Process.run(environment["BROWSER"] ?? "", [address], environment: environment);
+        expect(opened.exitCode, 0, reason: "${opened.stderr}");
+      }
+      final process = processes.spawned.single;
+      process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
+      await _eventually(condition: () => events.isNotEmpty);
+      return (operation: operation, process: process, done: done);
+    }
+
+    test("hands the page's return to Claude Code and logs neither", () async {
+      final events = <PluginAuthenticationEvent>[];
+      final logs = await _logsOf(
+        body: () async {
+          final login = await begin(
+            processes: _LoginProcesses(),
+            events: events,
+            address: _browserUrl(port: listener.port),
+          );
+          expect(
+            events.single,
+            isA<PluginAuthenticationBrowserChallenge>()
+                .having((it) => it.authorizationUri, "page", Uri.parse(_browserUrl(port: listener.port)))
+                .having((it) => it.expectedCallbackUri, "return", Uri.http("localhost:${listener.port}", "/callback")),
+          );
+
+          await login.operation.submitRedirect(redirectUri: returnUri());
+          login.process.emitStderr(text: "refused private-return for private-state\n");
+          login.process.exit(code: 1);
+          await login.done;
+        },
+      );
+
+      expect(returns, [returnUri()]);
+      expect(events.last, isA<PluginAuthenticationFailed>());
+      expect(logs, allOf(contains("refused <code> for <code>"), isNot(contains("private-"))));
+      // The script holds nothing of the sign-in.
+      final kept = directory.listSync().whereType<File>().map((file) => file.readAsStringSync()).join();
+      expect(kept, isNot(contains("private-")));
+    });
+
+    test("completes when Claude Code exits with success", () async {
+      final events = <PluginAuthenticationEvent>[];
+      answer = 302;
+      final login = await begin(
+        processes: _LoginProcesses(),
+        events: events,
+        address: _browserUrl(port: listener.port),
+      );
+      await login.operation.submitRedirect(redirectUri: returnUri());
+      login.process.exit(code: 0);
+      await login.done;
+
+      expect(returns, hasLength(1));
+      expect(events.last, isA<PluginAuthenticationCompleted>());
+    });
+
+    test("passes on nothing for another sign-in's return", () async {
+      final events = <PluginAuthenticationEvent>[];
+      final login = await begin(
+        processes: _LoginProcesses(),
+        events: events,
+        address: _browserUrl(port: listener.port),
+      );
+      await expectLater(
+        login.operation.submitRedirect(redirectUri: returnUri(state: "other")),
+        throwsA(isA<ClaudeAuthenticationException>().having((it) => "$it", "text", isNot(contains("private-return")))),
+      );
+
+      expect(returns, isEmpty);
+      login.process.exit(code: 1);
+      await login.done;
+    });
+
+    test("reports a return Claude Code refuses or never answers, without the return", () async {
+      for (final closed in [false, true]) {
+        final events = <PluginAuthenticationEvent>[];
+        answer = 400;
+        final login = await begin(
+          processes: _LoginProcesses(),
+          events: events,
+          address: _browserUrl(port: listener.port),
+        );
+        final redirectUri = returnUri();
+        if (closed) await listener.close(force: true);
+        await expectLater(
+          login.operation.submitRedirect(redirectUri: redirectUri),
+          throwsA(isA<ClaudeAuthenticationException>().having((it) => "$it", "text", isNot(contains("private-")))),
+        );
+        login.process.exit(code: 1);
+        await login.done;
+      }
+    });
+
+    test("goes on with a code in the same attempt when no usable address comes", () async {
+      for (final address in [null, _url]) {
+        final processes = _LoginProcesses();
+        final events = <PluginAuthenticationEvent>[];
+        final login = await begin(processes: processes, events: events, address: address);
+        expect(
+          events.single,
+          isA<PluginAuthenticationPastedCodeChallenge>().having((it) => it.authorizationUri, "page", Uri.parse(_url)),
+        );
+        await login.operation.submitCode(code: _code);
+        expect(login.process.stdin.text, "$_code\n");
+        login.process.exit(code: 0);
+        await login.done;
+
+        expect(events.last, isA<PluginAuthenticationCompleted>());
+        expect(processes.spawned, hasLength(1));
+      }
+    });
+
+    test("an added account saves the token its return brings", () async {
+      final store = MemoryHostJsonStore();
+      final events = <PluginAuthenticationEvent>[];
+      final login = await begin(
+        processes: _LoginProcesses(),
+        events: events,
+        address: _browserUrl(port: listener.port),
+        command: ClaudeLoginCommand.setupToken,
+        accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
+      );
+      final submitted = login.operation.submitRedirect(redirectUri: returnUri());
+      await _eventually(condition: () => returns.isNotEmpty);
+      login.process.emitStdout(bytes: utf8.encode("$_token\n\nStore this token securely.\n"));
+      await submitted;
+      await login.done;
+
+      expect(events.last, isA<PluginAuthenticationCompleted>());
+      expect(await ClaudeAccountTokenStorage(store: store).read(accountId: "account-a"), _token);
+    });
+
+    test("an added account's refused return is reported although Claude Code keeps running", () async {
+      final processes = _LoginProcesses();
+      final events = <PluginAuthenticationEvent>[];
+      final login = await begin(
+        processes: processes,
+        events: events,
+        address: _browserUrl(port: listener.port),
+        command: ClaudeLoginCommand.setupToken,
+        accountTokens: _accountTokens(authMethod: "oauth_token", store: MemoryHostJsonStore()),
+        tokenBudget: const Duration(milliseconds: 100),
+      );
+      await expectLater(
+        login.operation.submitRedirect(redirectUri: returnUri()),
+        throwsA(isA<ClaudeAuthenticationException>()),
+      );
+      login.process.exit(code: 1);
+      await login.done;
+    });
+
+    test("takes an address only with this sign-in's key", () async {
+      final browser = await ClaudeSignInBrowserApi(executor: _RealExecutor(), directory: directory.path).open();
+      Future<void> open({required String key, required String address}) => Process.run(
+        browser.environment["BROWSER"] ?? "",
+        [address],
+        environment: {...browser.environment, "SESORI_SIGN_IN_KEY": key},
+      );
+      await open(key: "guessed", address: "https://example.com/other");
+      await open(key: browser.environment["SESORI_SIGN_IN_KEY"] ?? "", address: "https://example.com/right");
+
+      expect(await browser.address, "https://example.com/right");
+      await browser.close();
+    });
+  });
+
   group("ClaudeAuthenticationService", () {
     test("publishes the URL from fragmented output, writes the code, and completes on exit 0", () async {
       final processes = _LoginProcesses();
       final operation = _operation(processes: processes);
-      final events = <PluginAuthenticationPastedCodeEvent>[];
+      final events = <PluginAuthenticationEvent>[];
       final done = operation.events.forEach(events.add);
       final process = await processes.spawnedProcess();
 
@@ -305,7 +582,7 @@ void main() {
 
     test("does not signal a CLI that exited while a descendant holds its pipes", () async {
       final processes = _LoginProcesses();
-      final events = <PluginAuthenticationPastedCodeEvent>[];
+      final events = <PluginAuthenticationEvent>[];
       final done = _operation(
         processes: processes,
         overallBudget: const Duration(milliseconds: 200),
@@ -327,7 +604,7 @@ void main() {
         body: () async {
           final processes = _LoginProcesses();
           final operation = _operation(processes: processes);
-          final events = <PluginAuthenticationPastedCodeEvent>[];
+          final events = <PluginAuthenticationEvent>[];
           final done = operation.events.forEach(events.add);
           final process = await processes.spawnedProcess();
           process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
@@ -370,7 +647,7 @@ void main() {
       final processes = _LoginProcesses();
       final abort = StartAbortController();
       final operation = _operation(processes: processes, aborted: abort.signal);
-      final events = <PluginAuthenticationPastedCodeEvent>[];
+      final events = <PluginAuthenticationEvent>[];
       final done = operation.events.forEach(events.add);
       final process = await processes.spawnedProcess();
       process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
@@ -393,7 +670,7 @@ void main() {
           // The outcome must not depend on how the stopped CLI exits.
           final processes = _LoginProcesses()..gracefulExitCode = 0;
           final operation = _operation(processes: processes);
-          final events = <PluginAuthenticationPastedCodeEvent>[];
+          final events = <PluginAuthenticationEvent>[];
           final done = operation.events.forEach(events.add);
           final process = await processes.spawnedProcess();
           process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
@@ -456,7 +733,7 @@ final class _StatusExecutor({required final String _stdout}) implements CommandE
   }) async => CommandResult(exitCode: 0, stdout: _stdout, stderr: "");
 }
 
-PluginAuthenticationPastedCodeOperation _operation({
+PluginAuthenticationBrowserOrPastedCodeOperation _operation({
   required _LoginProcesses processes,
   ClaudeLoginCommand command = ClaudeLoginCommand.authLogin,
   ClaudeAccountTokenRepository? accountTokens,
@@ -464,6 +741,9 @@ PluginAuthenticationPastedCodeOperation _operation({
   Duration urlBudget = const Duration(seconds: 30),
   Duration overallBudget = const Duration(seconds: 30),
   Duration killGrace = const Duration(seconds: 5),
+  ClaudeSignInBrowserApi? browserApi,
+  Duration browserBudget = const Duration(seconds: 5),
+  Duration tokenBudget = const Duration(seconds: 15),
 }) {
   final operation = ClaudeAuthenticationService(
     repository: ClaudeAuthenticationRepository(
@@ -472,20 +752,24 @@ PluginAuthenticationPastedCodeOperation _operation({
       binaryPath: "claude",
       workingDirectory: "/state",
       environment: ClaudeLoginEnvironment.overrides,
+      browserApi: browserApi,
+      returnApi: ClaudeSignInReturnApi(),
       killGrace: killGrace,
+      browserBudget: browserBudget,
+      tokenBudget: tokenBudget,
     ),
     accountTokens: accountTokens,
     aborted: aborted ?? StartAbortSignal.never,
     urlBudget: urlBudget,
     overallBudget: overallBudget,
   ).authenticate();
-  if (operation is! PluginAuthenticationPastedCodeOperation) fail("Claude login must be a pasted-code operation");
+  if (operation is! PluginAuthenticationBrowserOrPastedCodeOperation) fail("Claude login takes a return or a code");
   return operation;
 }
 
 /// The last event of an added account's sign-in whose CLI prints [token] and
 /// keeps running.
-Future<PluginAuthenticationPastedCodeEvent> _signInPrinting({
+Future<PluginAuthenticationEvent> _signInPrinting({
   required String token,
   required MemoryHostJsonStore store,
 }) async {
@@ -510,6 +794,29 @@ Future<String> _logsOf({required Future<void> Function() body}) async {
   return logs.text;
 }
 
+/// Waits for something that takes real time, such as a process.
+Future<void> _eventually({required bool Function() condition}) async {
+  for (var turn = 0; turn < 1000; turn++) {
+    if (condition()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail("condition was not reached");
+}
+
+final class _RealExecutor() implements CommandExecutor {
+  @override
+  Future<CommandResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    required Duration? timeout,
+  }) async {
+    final result = await Process.run(executable, arguments);
+    return CommandResult(exitCode: result.exitCode, stdout: "${result.stdout}", stderr: "${result.stderr}");
+  }
+}
+
 Future<void> _pump() async {
   for (var turn = 0; turn < 10; turn++) {
     await Future<void>.delayed(Duration.zero);
@@ -528,6 +835,7 @@ final class _LoginProcesses() implements HostProcessService {
   final List<_LoginProcess> spawned = [];
   final List<String> executables = [];
   final List<List<String>> arguments = [];
+  final List<Map<String, String>> environments = [];
   final List<int> gracefulSignals = [];
   final List<int> forceSignals = [];
 
@@ -553,6 +861,7 @@ final class _LoginProcesses() implements HostProcessService {
     if (spawnError case final error?) throw error;
     executables.add(executable);
     this.arguments.add(arguments);
+    environments.add(environment ?? const {});
     final process = _LoginProcess(pid: 100 + spawned.length);
     spawned.add(process);
     return process;

@@ -751,7 +751,8 @@ class PluginRuntime({
           PluginAuthenticationPastedCodeOperation() ||
           PluginAuthenticationLinkOperation():
         return _wrongKindContinuation;
-      case PluginAuthenticationBrowserOperation(:final submitRedirect):
+      case PluginAuthenticationBrowserOperation(:final submitRedirect) ||
+          PluginAuthenticationBrowserOrPastedCodeOperation(:final submitRedirect):
         return await _submitContinuation(
           authentication: authentication,
           submit: () => submitRedirect(redirectUri: redirectUri),
@@ -771,7 +772,8 @@ class PluginRuntime({
           PluginAuthenticationBrowserOperation() ||
           PluginAuthenticationLinkOperation():
         return _wrongKindContinuation;
-      case PluginAuthenticationPastedCodeOperation(:final submitCode):
+      case PluginAuthenticationPastedCodeOperation(:final submitCode) ||
+          PluginAuthenticationBrowserOrPastedCodeOperation(:final submitCode):
         return await _submitContinuation(
           authentication: authentication,
           submit: () => submitCode(code: code),

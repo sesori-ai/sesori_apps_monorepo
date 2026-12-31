@@ -403,6 +403,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   "No message found with message.uuid", so Sesori's refusal stays; recheck on
   each bump. The check runs offline: resume a fixture transcript that holds a
   `compact_boundary` at a uuid before it.
+  The sign-in through the browser rests on `BROWSER`, which Claude Code doesn't document for it. On every new version
+  run the check in `docs/regression/claude-code-authentication.md` ("Sign-in through the browser") for `auth login` and
+  `setup-token`, with a throwaway config directory, a made-up code and no account.
 - **Audit:** stream-json/control envelopes, tool and subagent lifecycle, replay,
   permissions, questions, models and settings. This plugin drives the CLI seam,
   not an arbitrary new SDK feature. Use approved live probes for adopted changes.

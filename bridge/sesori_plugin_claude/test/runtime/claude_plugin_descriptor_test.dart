@@ -579,6 +579,48 @@ void main() {
         {"HOME": "/Users/test", "BROWSER": "true"},
       ]);
     });
+
+    test("signs in through the browser when the app passes the return on", testOn: "mac-os || linux", () async {
+      const page =
+          "https://claude.com/cai/oauth/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A50123%2Fcallback&state=private-state";
+      final state = await Directory.systemTemp.createTemp("claude-descriptor");
+      addTearDown(() => state.delete(recursive: true));
+      final login = _ProbeProcess(stdoutText: "visit: https://claude.com/code\n", exitCode: Completer<int>().future);
+      final processes = _ProcessService([_ProbeProcess(stdoutText: "", exitCode: Future.value(0)), login]);
+
+      final operation = const ClaudePluginDescriptor().authenticate(
+        acceptsBrowserReturn: true,
+        target: const PluginAuthenticationTarget.computer(),
+        config: const PluginConfig(values: {ClaudePluginDescriptor.binOption: "/custom/claude"}),
+        processes: processes,
+        environment: const {"HOME": "/Users/test", "BROWSER": "firefox"},
+        stateDirectory: state.path,
+        store: const _UnusedStore(),
+        aborted: StartAbortSignal.never,
+      );
+      final events = StreamIterator(operation.events);
+      final first = events.moveNext();
+      while (processes.executables.length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final script = "${state.path}/claude-sign-in-browser.sh";
+      expect(processes.executables, ["chmod", "/custom/claude"]);
+      expect(processes.arguments.first, ["700", script]);
+      expect(processes.environments.last, containsPair("BROWSER", script));
+      await Process.run("bash", [script, page], environment: processes.environments.last);
+
+      expect(await first, isTrue);
+      expect(
+        events.current,
+        isA<PluginAuthenticationBrowserChallenge>()
+            .having((it) => it.authorizationUri, "page", Uri.parse(page))
+            .having((it) => it.expectedCallbackUri, "return", Uri.parse("http://localhost:50123/callback")),
+      );
+      login.completeExit(0);
+      expect(await events.moveNext(), isTrue);
+      expect(events.current, isA<PluginAuthenticationCompleted>());
+      expect(await events.moveNext(), isFalse);
+    });
   });
 }
 

@@ -7,7 +7,10 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/claude_process_factory.dart";
 import "../api/claude_process_launch.dart";
+import "../api/claude_sign_in_browser_api.dart";
+import "../api/claude_sign_in_return_api.dart";
 import "../models/claude_authentication_exception.dart";
+import "../models/claude_browser_challenge.dart";
 import "../models/claude_login_command.dart";
 import "../models/claude_pasted_code.dart";
 import "parsers/claude_login_output_parser.dart";
@@ -21,7 +24,13 @@ final class ClaudeAuthenticationRepository({
   required final String _binaryPath,
   required final String _workingDirectory,
   required final Map<String, String> _environment,
+
+  /// Null when the sign-in goes with a pasted code from the start.
+  required final ClaudeSignInBrowserApi? _browserApi,
+  required final ClaudeSignInReturnApi _returnApi,
   final Duration _killGrace = const Duration(seconds: 5),
+  final Duration _browserBudget = const Duration(seconds: 5),
+  final Duration _tokenBudget = const Duration(seconds: 15),
 }) {
   static const int _stderrTailLines = 20;
   static const Duration _enterDelay = Duration(milliseconds: 200);
@@ -33,6 +42,8 @@ final class ClaudeAuthenticationRepository({
   final CompositeSubscription _pipes = CompositeSubscription();
   final List<String> _stderrTail = [];
   Future<ClaudeProcessHandle>? _spawn;
+  ClaudeSignInBrowser? _browser;
+  ClaudeBrowserChallenge? _browserChallenge;
   Future<void>? _disposal;
   final Completer<String> _oauthToken = Completer<String>();
 
@@ -43,28 +54,16 @@ final class ClaudeAuthenticationRepository({
   /// accepted. Never completes for `auth login`.
   Future<String> get oauthToken => _oauthToken.future;
 
-  ClaudePastedCode? _submittedCode;
+  /// Parts of the submitted code or return, kept out of [stderrTail].
+  List<String> _submittedSecrets = const [];
 
-  /// The last stderr lines with URLs and the submitted code removed, for local failure logs.
+  /// The last stderr lines with URLs and the submitted code or return removed, for local failure logs.
   String get stderrTail => _stderrTail.join("\n");
 
   /// Spawns the CLI and completes with the sign-in URL it prints. Fails when
   /// the CLI prints an unusable URL or exits first; the caller bounds the wait.
   Future<Uri> start() async {
-    final launch = ClaudeProcessLaunch(
-      binaryPath: _binaryPath,
-      arguments: switch (_command) {
-        ClaudeLoginCommand.authLogin => const ["auth", "login", "--claudeai"],
-        ClaudeLoginCommand.setupToken => const ["setup-token"],
-      },
-      workingDirectory: _workingDirectory,
-      environment: _environment,
-    );
-    final spawn = switch (_command) {
-      ClaudeLoginCommand.authLogin => _processFactory.spawn(launch),
-      // With plain pipes `setup-token` prints nothing.
-      ClaudeLoginCommand.setupToken => _processFactory.spawnTerminal(launch: launch),
-    };
+    final spawn = _launch();
     _spawn = spawn;
     final process = await spawn;
     // Broken pipes surface on `stdin.done`; the exit code reports the failure.
@@ -141,14 +140,90 @@ final class ClaudeAuthenticationRepository({
     return await _authorizationUri.future;
   }
 
+  Future<ClaudeProcessHandle> _launch() async {
+    final browser = await _openBrowser();
+    _browser = browser;
+    final launch = ClaudeProcessLaunch(
+      binaryPath: _binaryPath,
+      arguments: switch (_command) {
+        ClaudeLoginCommand.authLogin => const ["auth", "login", "--claudeai"],
+        ClaudeLoginCommand.setupToken => const ["setup-token"],
+      },
+      workingDirectory: _workingDirectory,
+      environment: {..._environment, ...?browser?.environment},
+    );
+    return await switch (_command) {
+      ClaudeLoginCommand.authLogin => _processFactory.spawn(launch),
+      // With plain pipes `setup-token` prints nothing.
+      ClaudeLoginCommand.setupToken => _processFactory.spawnTerminal(launch: launch),
+    };
+  }
+
+  Future<ClaudeSignInBrowser?> _openBrowser() async {
+    try {
+      return await _browserApi?.open();
+    } on Object catch (error, stackTrace) {
+      Log.w("[claude] the sign-in goes on with a code", error, stackTrace);
+      return null;
+    }
+  }
+
+  /// The page to sign in on through the browser, or null when Claude Code
+  /// handed over no usable address soon after it printed the one for a code.
+  Future<ClaudeBrowserChallenge?> browserChallenge() async {
+    final browser = _browser;
+    if (browser == null) return null;
+    try {
+      final address = await browser.address.timeout(_browserBudget);
+      final challenge = ClaudeBrowserChallenge.tryParse(value: address);
+      if (challenge == null) Log.w("[claude] unusable browser sign-in address; the sign-in goes on with a code");
+      return _browserChallenge = challenge;
+    } on TimeoutException {
+      Log.w("[claude] no browser sign-in address; the sign-in goes on with a code");
+      return null;
+    }
+  }
+
+  /// Hands the sign-in page's return to Claude Code, which reports the outcome
+  /// itself. Its errors never hold the return.
+  Future<void> submitRedirect({required Uri redirectUri}) async {
+    final challenge = _browserChallenge;
+    if (challenge == null) throw StateError("No Claude Code browser sign-in waits for a return");
+    if (!challenge.accepts(uri: redirectUri)) {
+      throw ClaudeAuthenticationException(message: "The return does not match this sign-in");
+    }
+    _submittedSecrets = [
+      for (final name in const ["code", "state"]) ?redirectUri.queryParameters[name],
+    ];
+    try {
+      final statusCode = await _returnApi.open(returnUri: redirectUri);
+      if (statusCode >= 400) {
+        throw ClaudeAuthenticationException(message: "Claude Code answered the return with HTTP $statusCode");
+      }
+      // `setup-token` keeps running after a refused return.
+      if (_command == ClaudeLoginCommand.setupToken) {
+        await Future.any<Object>([oauthToken, _exitCode.future]).timeout(_tokenBudget);
+      }
+    } on ClaudeAuthenticationException {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      // Claude Code already reported the outcome, and with it the listener closed.
+      if (_oauthToken.isCompleted || _exitCode.isCompleted) return;
+      Error.throwWithStackTrace(
+        ClaudeAuthenticationException(message: "Claude Code did not take the return (${error.runtimeType})"),
+        stackTrace,
+      );
+    }
+  }
+
   String _withoutCode({required String line}) =>
-      _submittedCode?.value.split("#").fold<String>(line, (rest, part) => rest.replaceAll(part, "<code>")) ?? line;
+      _submittedSecrets.fold(line, (rest, part) => part.isEmpty ? rest : rest.replaceAll(part, "<code>"));
 
   /// Writes [code] to the CLI as one line. The bridge runtime allows one
   /// submission per operation.
   Future<void> submitCode({required ClaudePastedCode code}) async {
     final process = await _started();
-    _submittedCode = code;
+    _submittedSecrets = code.value.split("#");
     switch (_command) {
       case ClaudeLoginCommand.authLogin:
         process.stdin.add(utf8.encode("${code.value}\n"));
@@ -177,6 +252,14 @@ final class ClaudeAuthenticationRepository({
   Future<void> dispose() => _disposal ??= _stop();
 
   Future<void> _stop() async {
+    try {
+      await _stopProcess();
+    } finally {
+      await _browser?.close();
+    }
+  }
+
+  Future<void> _stopProcess() async {
     final ClaudeProcessHandle process;
     try {
       // An in-flight spawn is awaited so a cancelled login leaves no CLI behind.
