@@ -561,7 +561,7 @@ void main() {
       _setup(
         connection: const McpServerSetupConnection.web(
           address: "https://mcp.typefully.com/mcp",
-          signIn: AddedMcpServerSignIn.browser,
+          signIn: AddedMcpServerSignIn.unknown,
         ),
       ),
     ),
