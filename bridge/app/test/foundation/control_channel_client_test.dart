@@ -22,7 +22,7 @@ void main() {
       expect(connection.authorizationHeader, equals("Bearer s3cr3t-token"));
     });
 
-    test("connects directly when the environment names a proxy", () async {
+    test("always connects directly", () async {
       final server = await _FakeControlServer.start();
       addTearDown(server.close);
 
