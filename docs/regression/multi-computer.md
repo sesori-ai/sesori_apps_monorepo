@@ -17,7 +17,8 @@ area documents linked below own the detail.
   jump, as long as the account still has it. With nothing stored, the relay serves the account's default computer, the most recently connected one, and
   the app adopts the id the relay reports without reconnecting. Older apps that name no computer get that default
   ([bridge connectivity](bridge-connectivity.md)).
-- **Switch flow.** Every switch goes through one dispatcher: it replaces the route stack with Sesori's home, then
+- **Switch flow.** Every switch goes through one dispatcher: it closes everything open over Sesori's home, pages
+  and popups alike and without asking them, replaces the route stack with the home, then
   records the pick and retargets the connection, so no deeper screen ever has its computer change underneath it. The
   previous computer's socket is detached first, its late answers are dropped, and its bridge-scoped caches reset.
   Sesori's home then loads Sesori on the new computer and reopens the profile last open there, else its oldest
@@ -121,6 +122,9 @@ area documents linked below own the detail.
   the request only while it works on it. Otherwise nothing is sent and the action's usual failure shows. This holds
   for settings and harness actions, secrets, MCP servers, connectors, profiles, a new chat and its first message, and
   answers to a question page. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
+- **An open question page shows only on its computer.** Once the app is on another computer, a question page still
+  open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
+  with its picks and texts, or offers to try again when it can't be read.
 - **Unsent words wait for their computer.** A chat's queued messages are sent once its own computer is connected
   again, and a question page keeps its picks and texts. An added account's new name, a new account's name and an idle
   timeout that could not be saved show again when the same editor opens on the same computer, until they are saved,

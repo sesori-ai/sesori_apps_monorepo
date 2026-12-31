@@ -13,6 +13,7 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
   final void Function(String route) _goRoute;
   final Future<void> Function(String route) _pushRoute;
   final VoidCallback _dismissPopups;
+  final VoidCallback _closeAllOverFirst;
   final Future<void> _routerReady;
   @override
   final String homePath;
@@ -33,6 +34,14 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
            navigatorKey.currentState?.popUntil((route) => !_isPopupRoute(route: route));
          }
        }),
+       _closeAllOverFirst = (() {
+         // The home stays the same page across a move, so replacing the stack
+         // alone would leave open what was pushed over it without an address.
+         final shells = router.configuration.routes.whereType<ShellRoute>().map((shell) => shell.navigatorKey);
+         for (final navigatorKey in {...shells, router.routerDelegate.navigatorKey}) {
+           navigatorKey.currentState?.popUntil((route) => route.isFirst);
+         }
+       }),
        _routerReady = routerReady,
        homePath = home.buildPath();
 
@@ -41,11 +50,13 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
     required void Function(String route) goRoute,
     required Future<void> Function(String route) pushRoute,
     required VoidCallback dismissPopups,
+    required VoidCallback closeAllOverFirst,
     required Future<void> routerReady,
     required AppRoute home,
   }) : _goRoute = goRoute,
        _pushRoute = pushRoute,
        _dismissPopups = dismissPopups,
+       _closeAllOverFirst = closeAllOverFirst,
        _routerReady = routerReady,
        homePath = home.buildPath();
 
@@ -54,6 +65,12 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
     action: _dismissPopups,
     failureMessage: "Failed to dismiss notification popups",
   );
+
+  @override
+  void returnHome() {
+    _enqueue(action: _closeAllOverFirst, failureMessage: "Failed to close what was open over the home");
+    replaceStack(stack: RouteStack(paths: [homePath]));
+  }
 
   @override
   void replaceStack({required RouteStack stack}) {

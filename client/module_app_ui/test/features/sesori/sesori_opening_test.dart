@@ -1059,6 +1059,7 @@ void main() {
     testWidgets("a page Sesori changes while it shows says so, not that an answer failed", (tester) async {
       final connection = _MockConnectionService();
       when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+      when(() => connection.currentStatus).thenReturn(const ConnectionStatus.disconnected());
       when(() => connection.dataMayBeStale).thenAnswer((_) => const Stream.empty());
       final source = _LiveSource(page: _pastSessions.page);
       addTearDown(source.changed.close);

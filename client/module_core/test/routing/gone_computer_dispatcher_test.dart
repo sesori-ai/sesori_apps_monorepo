@@ -14,6 +14,9 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   void dismissPopups() => _calls.add("dismiss");
 
   @override
+  void returnHome() => _calls.add("home");
+
+  @override
   void replaceStack({required RouteStack stack}) => _calls.addAll(stack.paths);
 }
 
@@ -45,7 +48,7 @@ void main() {
     load.add(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     await pumpEventQueue();
 
-    expect(calls, ["dismiss", "/shell-home", "leave"]);
+    expect(calls, ["home", "leave"]);
   });
 
   // As after a removal in this app, which changes the list without a load.
@@ -79,6 +82,6 @@ void main() {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
     load.add(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     await pumpEventQueue();
-    expect(calls, ["dismiss", "/shell-home", "leave"]);
+    expect(calls, ["home", "leave"]);
   });
 }
