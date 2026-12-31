@@ -1,13 +1,21 @@
 import "dart:async" show TimeoutException;
 import "dart:convert";
 import "dart:io";
+import "dart:math" show min;
 import "dart:typed_data";
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart"
-    show FilePreviewResponse, FilesystemSuggestion, FilesystemSuggestions, maxFilePreviewBytes, maxTranscriptImageBytes;
+    show
+        FilePartResponse,
+        FilePreviewResponse,
+        FilesystemSuggestion,
+        FilesystemSuggestions,
+        maxFilePartBytes,
+        maxFilePreviewBytes,
+        maxTranscriptImageBytes;
 
 import "../api/drive_roots_api.dart";
 import "../api/filesystem_api.dart";
@@ -67,7 +75,7 @@ final class const ImageFileMissing() extends ImageFileReadResult;
 final class const ImageFileDenied() extends ImageFileReadResult;
 
 /// Over [maxTranscriptImageBytes].
-final class const ImageFileTooLarge() extends ImageFileReadResult;
+final class const ImageFileTooLarge({required final int byteLength}) extends ImageFileReadResult;
 
 /// Not a regular file, or its extension is not a previewable image's.
 final class const ImageFileUnsupported() extends ImageFileReadResult;
@@ -273,10 +281,12 @@ class FilesystemRepository({
         ),
         ImageFileMissing() => const FilePreviewResponse.missing(),
         ImageFileDenied() => const FilePreviewResponse.denied(),
-        ImageFileTooLarge() => const FilePreviewResponse.tooLarge(),
+        ImageFileTooLarge(:final byteLength) => FilePreviewResponse.tooLarge(byteLength: byteLength),
         ImageFileUnsupported() => const FilePreviewResponse.unsupported(),
       };
     }
+    FilePreviewResponse tooLarge() =>
+        FilePreviewResponse.tooLarge(byteLength: _filesystemApi.fileLength(path: absolutePath));
     return _readRegularFile(
       path: absolutePath,
       missing: const FilePreviewResponse.missing(),
@@ -285,24 +295,63 @@ class FilesystemRepository({
       read: () {
         if (extension == "pdf" && acceptsPdf) {
           final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-          if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+          if (bytes.length > maxFilePreviewBytes) return tooLarge();
           return FilePreviewResponse.pdf(base64: base64Encode(bytes));
         }
         if (acceptsVideo && _previewVideoExtensions.contains(extension)) {
           final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-          if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+          if (bytes.length > maxFilePreviewBytes) return tooLarge();
           return FilePreviewResponse.video(base64: base64Encode(bytes));
         }
         if (_binaryExtensions.contains(extension)) return const FilePreviewResponse.unsupported();
 
         final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-        if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+        if (bytes.length > maxFilePreviewBytes) return tooLarge();
         if (bytes.contains(0)) return const FilePreviewResponse.unsupported();
         try {
           return FilePreviewResponse.text(content: utf8.decode(bytes));
         } on FormatException {
           return const FilePreviewResponse.unsupported();
         }
+      },
+    );
+  }
+
+  /// Up to [length] bytes, and at most [maxFilePartBytes], of the file at
+  /// [absolutePath] from byte [offset]. Serves the files [readPreviewFile] does,
+  /// whatever their size, except that only the client sees whether a whole text
+  /// is UTF-8: a part can start or end inside a character.
+  ///
+  /// Rethrows a [FileSystemException] that is neither a permission denial nor
+  /// a missing file.
+  FilePartResponse readFilePart({required String absolutePath, required int offset, required int length}) {
+    final extension = _extensionOf(path: absolutePath);
+    final isMedia =
+        extension == "pdf" ||
+        _previewImageMimeTypes.containsKey(extension) ||
+        _previewVideoExtensions.contains(extension);
+    return _readRegularFile(
+      path: absolutePath,
+      missing: const FilePartResponse.missing(),
+      denied: const FilePartResponse.denied(),
+      notRegularFile: const FilePartResponse.unsupported(),
+      read: () {
+        if (!isMedia && _binaryExtensions.contains(extension)) return const FilePartResponse.unsupported();
+
+        // Taken before reading: a file that changes meanwhile then differs from
+        // this mark in the next part.
+        final stat = _filesystemApi.fileStat(path: absolutePath);
+        final bytes = _filesystemApi.readFilePart(
+          path: absolutePath,
+          offset: offset,
+          length: min(length, maxFilePartBytes),
+        );
+        if (!isMedia && bytes.contains(0)) return const FilePartResponse.unsupported();
+        return FilePartResponse.part(
+          base64: base64Encode(bytes),
+          byteLength: stat.size,
+          changeMark: "${stat.size}-${stat.modified.millisecondsSinceEpoch}",
+        );
       },
     );
   }
@@ -324,7 +373,9 @@ class FilesystemRepository({
       notRegularFile: const ImageFileUnsupported(),
       read: () {
         final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxTranscriptImageBytes);
-        if (bytes.length > maxTranscriptImageBytes) return const ImageFileTooLarge();
+        if (bytes.length > maxTranscriptImageBytes) {
+          return ImageFileTooLarge(byteLength: _filesystemApi.fileLength(path: absolutePath));
+        }
         return ImageFileContent(bytes: Uint8List.fromList(bytes), mime: mime);
       },
     );

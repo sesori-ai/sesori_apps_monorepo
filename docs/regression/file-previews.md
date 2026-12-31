@@ -28,7 +28,9 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   - `video`: base64 bytes of an `mp4`, `m4v` or `mov` file up to 20 MiB,
     only when the request sets `acceptsVideo`; otherwise, as from an app
     that predates video previews, a video is `unsupported`.
-  - `too_large`: over the cap for its kind.
+  - `too_large`: over the cap for its kind, with the file's size as
+    `byteLength`. A bridge that predates `POST /filesystem/file-part` leaves
+    the size out, and an older app ignores it.
   - `missing`: no file, including a link whose target is gone.
   - `unsupported`: a directory, a pipe, socket, or other non-regular file
     (never opened), another known binary extension, a NUL byte, or invalid
@@ -39,6 +41,23 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   path and error.
 - An older bridge without the route answers `404`. Because every domain
   outcome is a `200`, a `404` always means the route is missing.
+
+### Reading a file in parts
+
+- `POST /filesystem/file-part` returns the bytes of one file from `offset` on,
+  as many as `length` asks for but never more than 1 MiB, so one answer never
+  holds up the computer's other relay messages for long. Only that range is
+  read.
+- It follows the path rules above and serves the same kinds of file, whatever
+  their size. A text part with a NUL byte is `unsupported`; whether a whole
+  text is UTF-8 is up to the client, as a part can end inside a character.
+- A `part` carries the whole file's size and a `changeMark`, made of its size
+  and modification time. A different mark means the file changed between two
+  parts. From the file's end on, a part is empty.
+- `missing`, `unsupported` and `denied` mean what they do for a preview. A
+  negative `offset` or a `length` under 1 gets `400`.
+- A client asks for a part only after a `too_large` answer with a size, so it
+  never asks a bridge without the route.
 
 ### Client flow
 
@@ -150,8 +169,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf` and `acceptsVideo`; video with and without `acceptsVideo` and over the cap; wire tags and a request without `acceptsPdf` or `acceptsVideo`. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, a video's temporary copy deleted on close, also when its write finishes after the close, the preview page for each state, a file link on a question page, Questions card and To-do opened locally, previewed, or refused when relative, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
-| L2 Routine | Headless bridge: request a text file, an image, and a missing path, and confirm each outcome. |
+| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf` and `acceptsVideo`; video with and without `acceptsVideo` and over the cap; wire tags, a `too_large` without a size, and a request without `acceptsPdf` or `acceptsVideo`; file parts at the start, middle and end, past the end, over the part cap, and of a file that grew, changed or was deleted between two parts. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, a video's temporary copy deleted on close, also when its write finishes after the close, the preview page for each state, a file link on a question page, Questions card and To-do opened locally, previewed, or refused when relative, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
+| L2 Routine | Headless bridge: request a text file, an image, and a missing path, and confirm each outcome. Request a video over 20 MiB, confirm its size, read it in parts and compare the joined parts with the file. |
 | L3 Release | Phone on a remote bridge: tap a `path:line` in a reply and confirm the preview slides up scrolled to that line; tap a Markdown file and toggle its source, and confirm its Mermaid blocks draw as diagrams; tap an image path; tap a sent PDF's path from its `Attached file` note and confirm its pages render, zoom by pinching and by double tap, scroll, and that the last page clears the home indicator. HTML on iOS, Android and macOS (desktop on a remote bridge): the page renders with its scripts run, a page with its own background fills to the bottom edge with no app-coloured strip above the home indicator, and scrolled to its end a page that ends flush with no bottom margin, and one that sets `html,body{height:100%}`, keeps its last line clear of the indicator, scrolls, keeps its place across the source toggle, and a web link opens outside the app while the page stays. A self-contained HTML page of 10+ MiB with inline images renders, and its source opens within about half a second and scrolls sideways smoothly; Markdown of several MiB opens on its source with no toggle. Desktop on the same computer: confirm the file opens in its default app. Phone on a remote bridge: on a question page, a Questions card and a To-do, tap a Markdown link to an absolute `.mp4` path and confirm the video plays, then tap a link to an image, a PDF and a Markdown file. A Claude Code session repeats the Sesori note when asked, a Codex session's rollout records it as a developer message, and neither transcript shows it, new or resumed. |
 | L4 Extended | A client against a bridge older than this route shows "Update the bridge to preview files", and a PDF against a bridge that predates PDF previews shows "This file can’t be previewed". Headless bridge: on macOS, request a file under a Full Disk Access-protected folder without access and confirm `denied`. |
 | L5 Full | No additional coverage. |
@@ -160,6 +179,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 
 - A domain outcome answered with a non-200 status.
 - A text file over 20 MiB, or an image over the image cap, returned in full.
+- A file part over 1 MiB, one served for a file or path a preview refuses, or
+  the same change mark after the file changed.
 - A preview under the cap that times out on a slow link before two minutes.
 - A large file's source or Markdown view freezes the app for seconds or
   balloons its memory, for example a line of megabytes laid out whole.

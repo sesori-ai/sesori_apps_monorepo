@@ -124,7 +124,7 @@ void main() {
 
   final unavailable = <FilePreviewResponse, FilePreviewUnavailableReason>{
     const FilePreviewResponse.missing(): FilePreviewUnavailableReason.missing,
-    const FilePreviewResponse.tooLarge(): FilePreviewUnavailableReason.tooLarge,
+    const FilePreviewResponse.tooLarge(byteLength: null): FilePreviewUnavailableReason.tooLarge,
     const FilePreviewResponse.unsupported(): FilePreviewUnavailableReason.unsupported,
     const FilePreviewResponse.denied(): FilePreviewUnavailableReason.denied,
   };

@@ -12,6 +12,11 @@ part "file_preview.g.dart";
 /// deflated.
 const maxFilePreviewBytes = 20 * 1024 * 1024;
 
+/// The most bytes `POST /filesystem/file-part` returns at once. The relay
+/// forwards a bridge's messages one after another, so everything else from that
+/// computer waits while one part is on its way.
+const maxFilePartBytes = 1024 * 1024;
+
 /// Asks the bridge for a read-only preview of the file at [path], which must
 /// be absolute. The client resolves a relative reference before sending it.
 @Freezed(fromJson: true, toJson: true)
@@ -68,8 +73,15 @@ sealed class FilePreviewResponse with _$FilePreviewResponse {
   @FreezedUnionValue("missing")
   const factory missing() = FilePreviewMissing;
 
+  /// Over the limit for its kind. The client can still read it in parts with a
+  /// [FilePartRequest].
   @FreezedUnionValue("too_large")
-  const factory tooLarge() = FilePreviewTooLarge;
+  const factory tooLarge({
+    // COMPATIBILITY 2026-12-31 (v2.0.3): null comes from a bridge that predates
+    // file parts, so the client must not ask it for one. Make it non-nullable
+    // once the minimum supported bridge sends it.
+    required int? byteLength,
+  }) = FilePreviewTooLarge;
 
   /// A directory, a binary file, or text that is not UTF-8.
   @FreezedUnionValue("unsupported")
@@ -80,4 +92,48 @@ sealed class FilePreviewResponse with _$FilePreviewResponse {
   const factory denied() = FilePreviewDenied;
 
   factory fromJson(Map<String, dynamic> json) => _$FilePreviewResponseFromJson(json);
+}
+
+/// Asks the bridge for up to [length] bytes, from byte [offset], of the file at
+/// [path], which must be absolute. The bridge returns at most
+/// [maxFilePartBytes].
+@Freezed(fromJson: true, toJson: true)
+sealed class FilePartRequest with _$FilePartRequest {
+  const factory({
+    required String path,
+    required int offset,
+    required int length,
+  }) = _FilePartRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$FilePartRequestFromJson(json);
+}
+
+/// The bridge's answer to `POST /filesystem/file-part`. Every variant is a
+/// domain outcome sent with HTTP 200.
+@Freezed(unionKey: "type", fromJson: true, toJson: true)
+sealed class FilePartResponse with _$FilePartResponse {
+  /// The bytes read, which are empty from the file's end on.
+  @FreezedUnionValue("part")
+  const factory part({
+    required String base64,
+
+    /// The size of the whole file.
+    required int byteLength,
+
+    /// Differs once the file changed. Compare it only for equality.
+    required String changeMark,
+  }) = FilePartContent;
+
+  @FreezedUnionValue("missing")
+  const factory missing() = FilePartMissing;
+
+  /// Not a regular file, or one no preview can show.
+  @FreezedUnionValue("unsupported")
+  const factory unsupported() = FilePartUnsupported;
+
+  /// The host refused the bridge permission to read the file.
+  @FreezedUnionValue("denied")
+  const factory denied() = FilePartDenied;
+
+  factory fromJson(Map<String, dynamic> json) => _$FilePartResponseFromJson(json);
 }

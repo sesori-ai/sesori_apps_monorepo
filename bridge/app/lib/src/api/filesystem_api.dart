@@ -1,4 +1,5 @@
 import "dart:io";
+import "dart:typed_data";
 
 import "package:collection/collection.dart";
 import "package:path/path.dart" as p;
@@ -174,6 +175,25 @@ class const FilesystemApi() {
 
   /// Moves the directory at [from] to [to], which must not exist yet.
   Future<void> renameDirectory({required String from, required String to}) => Directory(from).rename(to);
+
+  /// The size in bytes of the file at [path], following links.
+  int fileLength({required String path}) => File(path).lengthSync();
+
+  /// The metadata of whatever is at [path], following links. Its type is
+  /// [FileSystemEntityType.notFound] when nothing is there.
+  FileStat fileStat({required String path}) => File(path).statSync();
+
+  /// Up to [length] bytes of the file at [path], from byte [offset]. Empty from
+  /// the file's end on.
+  Uint8List readFilePart({required String path, required int offset, required int length}) {
+    final file = File(path).openSync();
+    try {
+      file.setPositionSync(offset);
+      return file.readSync(length);
+    } finally {
+      file.closeSync();
+    }
+  }
 
   List<int> readFilePrefix({required String path, required int maxBytes}) {
     final file = File(path).openSync();

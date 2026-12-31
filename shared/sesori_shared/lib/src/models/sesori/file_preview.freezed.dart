@@ -587,15 +587,20 @@ String toString() {
 @JsonSerializable()
 
 class FilePreviewTooLarge implements FilePreviewResponse {
-  const FilePreviewTooLarge({ String? $type}): $type = $type ?? 'too_large';
+  const FilePreviewTooLarge({required this.byteLength,  String? $type}): $type = $type ?? 'too_large';
   factory FilePreviewTooLarge.fromJson(Map<String, dynamic> json) => _$FilePreviewTooLargeFromJson(json);
 
-
+ final  int? byteLength;
 
 @JsonKey(name: 'type')
 final String $type;
 
 
+/// Create a copy of FilePreviewResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FilePreviewTooLargeCopyWith<FilePreviewTooLarge> get copyWith => _$FilePreviewTooLargeCopyWithImpl<FilePreviewTooLarge>(this, _$identity);
 
 @override
 Map<String, dynamic> toJson() {
@@ -604,23 +609,54 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewTooLarge);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewTooLarge&&(identical(other.byteLength, byteLength) || other.byteLength == byteLength));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,byteLength);
+}
 
 @override
 String toString() {
-    return 'FilePreviewResponse.tooLarge()';
+    return 'FilePreviewResponse.tooLarge(byteLength: $byteLength)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $FilePreviewTooLargeCopyWith<$Res> implements $FilePreviewResponseCopyWith<$Res> {
+  factory $FilePreviewTooLargeCopyWith(FilePreviewTooLarge value, $Res Function(FilePreviewTooLarge) _then) = _$FilePreviewTooLargeCopyWithImpl;
+@useResult
+$Res call({
+ int? byteLength
+});
 
 
+
+
+}
+/// @nodoc
+class _$FilePreviewTooLargeCopyWithImpl<$Res>
+    implements $FilePreviewTooLargeCopyWith<$Res> {
+  _$FilePreviewTooLargeCopyWithImpl(this._self, this._then);
+
+  final FilePreviewTooLarge _self;
+  final $Res Function(FilePreviewTooLarge) _then;
+
+/// Create a copy of FilePreviewResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? byteLength = freezed,}) {
+  return _then(FilePreviewTooLarge(
+byteLength: freezed == byteLength ? _self.byteLength : byteLength // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
 
 /// @nodoc
 @JsonSerializable()
@@ -692,6 +728,416 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'FilePreviewResponse.denied()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$FilePartRequest {
+
+ String get path; int get offset; int get length;
+/// Create a copy of FilePartRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FilePartRequestCopyWith<FilePartRequest> get copyWith => _$FilePartRequestCopyWithImpl<FilePartRequest>(this as FilePartRequest, _$identity);
+
+  /// Serializes this FilePartRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as FilePartRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartRequest&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.offset, _this.offset) || other.offset == _this.offset)&&(identical(other.length, _this.length) || other.length == _this.length));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as FilePartRequest;
+  return Object.hash(runtimeType,_this.path,_this.offset,_this.length);
+}
+
+@override
+String toString() {
+  final _this = this as FilePartRequest;
+  return 'FilePartRequest(path: ${_this.path}, offset: ${_this.offset}, length: ${_this.length})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FilePartRequestCopyWith<$Res>  {
+  factory $FilePartRequestCopyWith(FilePartRequest value, $Res Function(FilePartRequest) _then) = _$FilePartRequestCopyWithImpl;
+@useResult
+$Res call({
+ String path, int offset, int length
+});
+
+
+
+
+}
+/// @nodoc
+class _$FilePartRequestCopyWithImpl<$Res>
+    implements $FilePartRequestCopyWith<$Res> {
+  _$FilePartRequestCopyWithImpl(this._self, this._then);
+
+  final FilePartRequest _self;
+  final $Res Function(FilePartRequest) _then;
+
+/// Create a copy of FilePartRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? offset = null,Object? length = null,}) {
+  return _then(FilePartRequest(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
+as int,length: null == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _FilePartRequest implements FilePartRequest {
+  const _FilePartRequest({required this.path, required this.offset, required this.length});
+  factory _FilePartRequest.fromJson(Map<String, dynamic> json) => _$FilePartRequestFromJson(json);
+
+@override final  String path;
+@override final  int offset;
+@override final  int length;
+
+/// Create a copy of FilePartRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FilePartRequestCopyWith<_FilePartRequest> get copyWith => __$FilePartRequestCopyWithImpl<_FilePartRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FilePartRequest&&(identical(other.path, path) || other.path == path)&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.length, length) || other.length == length));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path,offset,length);
+}
+
+@override
+String toString() {
+    return 'FilePartRequest(path: $path, offset: $offset, length: $length)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FilePartRequestCopyWith<$Res> implements $FilePartRequestCopyWith<$Res> {
+  factory _$FilePartRequestCopyWith(_FilePartRequest value, $Res Function(_FilePartRequest) _then) = __$FilePartRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String path, int offset, int length
+});
+
+
+
+
+}
+/// @nodoc
+class __$FilePartRequestCopyWithImpl<$Res>
+    implements _$FilePartRequestCopyWith<$Res> {
+  __$FilePartRequestCopyWithImpl(this._self, this._then);
+
+  final _FilePartRequest _self;
+  final $Res Function(_FilePartRequest) _then;
+
+/// Create a copy of FilePartRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? offset = null,Object? length = null,}) {
+  return _then(_FilePartRequest(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
+as int,length: null == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+FilePartResponse _$FilePartResponseFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'part':
+          return FilePartContent.fromJson(
+            json
+          );
+                case 'missing':
+          return FilePartMissing.fromJson(
+            json
+          );
+                case 'unsupported':
+          return FilePartUnsupported.fromJson(
+            json
+          );
+                case 'denied':
+          return FilePartDenied.fromJson(
+            json
+          );
+        
+          default:
+            throw CheckedFromJsonException(
+  json,
+  'type',
+  'FilePartResponse',
+  'Invalid union type "${json['type']}"!'
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$FilePartResponse {
+
+
+
+  /// Serializes this FilePartResponse to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartResponse);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FilePartResponse()';
+}
+
+
+}
+
+/// @nodoc
+class $FilePartResponseCopyWith<$Res>  {
+$FilePartResponseCopyWith(FilePartResponse _, $Res Function(FilePartResponse) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePartContent implements FilePartResponse {
+  const FilePartContent({required this.base64, required this.byteLength, required this.changeMark,  String? $type}): $type = $type ?? 'part';
+  factory FilePartContent.fromJson(Map<String, dynamic> json) => _$FilePartContentFromJson(json);
+
+ final  String base64;
+/// The size of the whole file.
+ final  int byteLength;
+/// Differs once the file changed. Compare it only for equality.
+ final  String changeMark;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of FilePartResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FilePartContentCopyWith<FilePartContent> get copyWith => _$FilePartContentCopyWithImpl<FilePartContent>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartContentToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartContent&&(identical(other.base64, base64) || other.base64 == base64)&&(identical(other.byteLength, byteLength) || other.byteLength == byteLength)&&(identical(other.changeMark, changeMark) || other.changeMark == changeMark));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,base64,byteLength,changeMark);
+}
+
+@override
+String toString() {
+    return 'FilePartResponse.part(base64: $base64, byteLength: $byteLength, changeMark: $changeMark)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FilePartContentCopyWith<$Res> implements $FilePartResponseCopyWith<$Res> {
+  factory $FilePartContentCopyWith(FilePartContent value, $Res Function(FilePartContent) _then) = _$FilePartContentCopyWithImpl;
+@useResult
+$Res call({
+ String base64, int byteLength, String changeMark
+});
+
+
+
+
+}
+/// @nodoc
+class _$FilePartContentCopyWithImpl<$Res>
+    implements $FilePartContentCopyWith<$Res> {
+  _$FilePartContentCopyWithImpl(this._self, this._then);
+
+  final FilePartContent _self;
+  final $Res Function(FilePartContent) _then;
+
+/// Create a copy of FilePartResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? base64 = null,Object? byteLength = null,Object? changeMark = null,}) {
+  return _then(FilePartContent(
+base64: null == base64 ? _self.base64 : base64 // ignore: cast_nullable_to_non_nullable
+as String,byteLength: null == byteLength ? _self.byteLength : byteLength // ignore: cast_nullable_to_non_nullable
+as int,changeMark: null == changeMark ? _self.changeMark : changeMark // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePartMissing implements FilePartResponse {
+  const FilePartMissing({ String? $type}): $type = $type ?? 'missing';
+  factory FilePartMissing.fromJson(Map<String, dynamic> json) => _$FilePartMissingFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartMissingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartMissing);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FilePartResponse.missing()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePartUnsupported implements FilePartResponse {
+  const FilePartUnsupported({ String? $type}): $type = $type ?? 'unsupported';
+  factory FilePartUnsupported.fromJson(Map<String, dynamic> json) => _$FilePartUnsupportedFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartUnsupportedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartUnsupported);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FilePartResponse.unsupported()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePartDenied implements FilePartResponse {
+  const FilePartDenied({ String? $type}): $type = $type ?? 'denied';
+  factory FilePartDenied.fromJson(Map<String, dynamic> json) => _$FilePartDeniedFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartDeniedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartDenied);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FilePartResponse.denied()';
 }
 
 

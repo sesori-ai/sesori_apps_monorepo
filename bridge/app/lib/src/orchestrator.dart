@@ -274,6 +274,7 @@ import "routing/post_plugin_lifecycle_command_handler.dart";
 import "routing/post_sesori_profile_handler.dart";
 import "routing/post_sesori_setup_handler.dart";
 import "routing/post_session_options_handler.dart";
+import "routing/read_file_part_handler.dart";
 import "routing/read_file_preview_handler.dart";
 import "routing/reject_inbox_page_handler.dart";
 import "routing/reject_question_handler.dart";
@@ -1866,6 +1867,7 @@ class Orchestrator({
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
         ReadFilePreviewHandler(filesystemRepository: filesystemRepository),
+        ReadFilePartHandler(filesystemRepository: filesystemRepository),
         CreateDirectoryHandler(filesystemRepository: filesystemRepository),
         StartCatalogImportHandler(service: catalogImportService),
         CancelCatalogImportHandler(service: catalogImportService),
