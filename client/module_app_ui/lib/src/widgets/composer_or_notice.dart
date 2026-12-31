@@ -141,8 +141,10 @@ class _ComposerOrNoticeState() extends State<ComposerOrNotice> with TickerProvid
       shown: notice == null,
       child: ComposerSetAside._(setAside: notice != null, child: widget.composer),
     );
-    // Plugin-provided guidance can outgrow a short phone at large text.
-    final noticeMaxHeight = MediaQuery.sizeOf(context).height / 2;
+    // Plugin-provided guidance can outgrow a short phone at large text. There
+    // it gets more room, so that a button whose label wraps still fits whole.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) > 15;
+    final noticeMaxHeight = MediaQuery.sizeOf(context).height * (largeText ? 2 / 3 : 1 / 2);
     return _CrossFadeRoom(
       alignment: widget.alignment,
       // The one arriving paints over the one leaving.

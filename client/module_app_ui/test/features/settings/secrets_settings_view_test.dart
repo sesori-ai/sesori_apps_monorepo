@@ -738,6 +738,8 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        final name = tester.widget<Text>(find.text("Read-only sales database password"));
+        expect(name.maxLines, scale > 1.3 ? 2 : 1);
         await tester.tap(find.byKey(const ValueKey("secret-s2")));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

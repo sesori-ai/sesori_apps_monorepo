@@ -81,10 +81,16 @@ class const PregoBottomSheet({
   /// caller not behind that wrapper — the sheet falls back to
   /// [MediaQuery.paddingOf].
   final double? topInset,
+
+  /// See [PregoTopNavigationSheets.titleMayWrap].
+  final bool titleMayWrap = true,
 }) extends StatelessWidget {
   /// Extra height, below the header, over which the scroll-edge gradient fades
   /// content out.
   static const double _fadeExtent = PregoSpacing.x3l;
+
+  /// How far above the end of the fade the gradient starts to thin out.
+  static const double _fadeOutExtent = 21;
 
   /// Height of the sheet chrome above the body: the glass header plus the
   /// scroll-edge fade below it.
@@ -93,7 +99,26 @@ class const PregoBottomSheet({
   /// this (and the top inset the sheet keeps clear) from the screen height so
   /// the sheet tops out exactly at its cap instead of spilling into the outer
   /// scroll.
-  static const double contentTopInset = PregoTopNavigationSheets.headerHeight + _fadeExtent;
+  ///
+  /// The header is as [PregoModalSurface] shows it: a centred title, a close
+  /// button and, when [hasBack], a back button.
+  static double contentTopInsetOf(
+    BuildContext context, {
+    required String title,
+    required String? subtitle,
+    required bool hasBack,
+  }) => _insetUnder(
+    context,
+    header: PregoTopNavigationSheets(
+      title: title,
+      subtitle: subtitle,
+      onBack: hasBack ? () {} : null,
+      onClose: () {},
+    ),
+  );
+
+  static double _insetUnder(BuildContext context, {required PregoTopNavigationSheets header}) =>
+      header.heightOf(context) + _fadeExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +130,17 @@ class const PregoBottomSheet({
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final surface = surfaceColor ?? colors.bgSecondary;
+    final header = PregoTopNavigationSheets(
+      title: title,
+      subtitle: subtitle,
+      alignment: alignment,
+      onClose: onClose,
+      onBack: onBack,
+      actions: actions,
+      leading: leading,
+      titleMayWrap: titleMayWrap,
+    );
+    final contentTopInset = _insetUnder(context, header: header);
 
     // Cap the sheet just below the status bar. Size is unaffected by the modal's
     // padding removal, so subtracting the real [topInset] stops a full-height
@@ -142,7 +178,7 @@ class const PregoBottomSheet({
                   // Clear the header plus the fade below it, so resting content
                   // starts fully legible and only dissolves once it scrolls up
                   // under the bar.
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: SizedBox(height: contentTopInset),
                   ),
                   SliverToBoxAdapter(
@@ -168,7 +204,7 @@ class const PregoBottomSheet({
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0, 0.75, 1.0],
+                        stops: [0, 1 - _fadeOutExtent / contentTopInset, 1],
                         colors: [
                           surface.withMultipliedOpacity(1),
                           surface.withMultipliedOpacity(0.9),
@@ -191,15 +227,7 @@ class const PregoBottomSheet({
                 right: 0,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  child: PregoTopNavigationSheets(
-                    title: title,
-                    subtitle: subtitle,
-                    alignment: alignment,
-                    onClose: onClose,
-                    onBack: onBack,
-                    actions: actions,
-                    leading: leading,
-                  ),
+                  child: header,
                 ),
               ),
             ],
@@ -265,6 +293,10 @@ Future<T?> showPregoBottomSheet<T>({
     enableDrag: isDismissible,
     sheetAnimationStyle: prefersReducedMotion(context) ? AnimationStyle.noAnimation : null,
     builder: (sheetContext) {
+      // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
+      final onClose = isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null;
+      // A full sheet is full because its body needs every point.
+      final titleMayWrap = bodySize != PregoBottomSheetBodySize.full;
       Widget body = builder(sheetContext);
       if (bodySize != PregoBottomSheetBodySize.natural) {
         final screenHeight = MediaQuery.heightOf(sheetContext);
@@ -272,9 +304,19 @@ Future<T?> showPregoBottomSheet<T>({
         final bottomInset = keyboard > 0
             ? keyboard
             : (handleBottomSafeArea ? MediaQuery.paddingOf(sheetContext).bottom : 0.0);
+        final header = PregoTopNavigationSheets(
+          title: title,
+          subtitle: subtitle,
+          alignment: alignment,
+          onClose: onClose,
+          onBack: onBack,
+          actions: actions,
+          leading: leading,
+          titleMayWrap: titleMayWrap,
+        );
         final maxBody = math.max(
           0.0,
-          screenHeight - topInset - PregoBottomSheet.contentTopInset - bottomInset,
+          screenHeight - topInset - PregoBottomSheet._insetUnder(sheetContext, header: header) - bottomInset,
         );
         // A keyboard rising under a seventy-percent sheet takes its room from
         // the body, so the header and a just-tapped search field stay still.
@@ -296,8 +338,8 @@ Future<T?> showPregoBottomSheet<T>({
         contentPadding: contentPadding,
         handleBottomSafeArea: handleBottomSafeArea,
         topInset: topInset,
-        // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
-        onClose: isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null,
+        onClose: onClose,
+        titleMayWrap: titleMayWrap,
         child: body,
       );
     },

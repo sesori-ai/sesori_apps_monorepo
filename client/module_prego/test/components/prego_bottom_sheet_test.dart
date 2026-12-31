@@ -51,6 +51,60 @@ void main() {
       }
     });
 
+    testWidgets("a title takes a second line at large text sizes only, clear of the sheet's content", (tester) async {
+      tester.view.physicalSize = const Size(320, 640) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.reset);
+      const body = Key("body");
+      Future<int> lines({
+        required double textScale,
+        String title = "Add a server for all agents",
+        String? subtitle,
+      }) async {
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: _harness(
+              _sheet(
+                title: title,
+                subtitle: subtitle,
+                onClose: () {},
+                child: const SizedBox(key: body, height: 120),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: "$textScale");
+        final text = tester.getRect(find.text(title));
+        expect(tester.getRect(find.byKey(body)).top, greaterThanOrEqualTo(text.bottom), reason: "$textScale");
+        return (text.height / (18 * 1.2 * textScale)).round();
+      }
+
+      expect(await lines(textScale: 1), 1);
+      expect(
+        tester.getRect(find.byKey(body)).top - tester.getRect(find.byType(PregoBottomSheet)).top,
+        84,
+        reason: "as before",
+      );
+      expect(await lines(textScale: 1.35), 1);
+      for (final large in [1.6, 2.0, 3.1]) {
+        expect(await lines(textScale: large), 2, reason: "$large");
+        expect(
+          await lines(textScale: large, subtitle: "Step 1 of 2"),
+          1,
+          reason: "$large",
+        );
+      }
+
+      // A title that fits on one line keeps the header at one.
+      expect(await lines(textScale: 2, title: "Ask"), 1);
+      expect(
+        tester.getRect(find.byKey(body)).top - tester.getRect(find.byType(PregoBottomSheet)).top,
+        84,
+        reason: "as at normal sizes",
+      );
+    });
+
     testWidgets("close button is labelled and invokes onClose", (tester) async {
       var closed = 0;
       await tester.pumpWidget(_harness(_sheet(onClose: () => closed++)));
@@ -256,7 +310,7 @@ void main() {
       await pumpSheet(PregoBottomSheetBodySize.full);
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset, 0.5),
+        closeTo(600 - _sizedSheetInset(tester), 0.5),
       );
     });
 
@@ -323,7 +377,7 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset - 500, 0.5),
+        closeTo(600 - _sizedSheetInset(tester) - 500, 0.5),
       );
     });
 
@@ -354,7 +408,7 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset - 34, 0.5),
+        closeTo(600 - _sizedSheetInset(tester) - 34, 0.5),
       );
     });
 
@@ -387,3 +441,11 @@ void main() {
     });
   });
 }
+
+/// The room above the body of the sheets titled "Sized".
+double _sizedSheetInset(WidgetTester tester) => PregoBottomSheet.contentTopInsetOf(
+  tester.element(find.byType(PregoBottomSheet)),
+  title: "Sized",
+  subtitle: null,
+  hasBack: false,
+);

@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -72,6 +74,10 @@ class const PregoTopNavigationSheets({
   /// arrow. It governs only the leading slot, so it leaves the trailing
   /// [onClose] button untouched.
   final Widget? leading,
+
+  /// Whether a title too wide for one line takes a second at large text sizes;
+  /// false where the sheet's body needs all the room there is.
+  final bool titleMayWrap = true,
 }) extends StatelessWidget implements PreferredSizeWidget {
   /// Height of the drag-grabber block above the nav row.
   static const double grabberBlockHeight = PregoSheetGrabber.blockHeight;
@@ -79,9 +85,48 @@ class const PregoTopNavigationSheets({
   /// Height of the nav (controls) row — matches the glass button diameter.
   static const double controlsRowHeight = 44;
 
+  /// The widest a sheet gets on a big screen, as [BottomSheet] caps it.
+  static const double _maxSheetWidth = 640;
+
+  static bool _isLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
+  bool get _hasSubtitle => subtitle?.isNotEmpty ?? false;
+
+  /// Whether the title takes a second line: at large text sizes, when it is too
+  /// wide for one. Beside [actions] or a [leading] of unknown width it stays on
+  /// one line, and so it does above a [subtitle].
+  bool _titleWraps(BuildContext context) {
+    if (!titleMayWrap || !_isLargeText(context) || _hasSubtitle || actions != null || leading != null) return false;
+    final buttons = [onBack, onClose].nonNulls.length * controlsRowHeight;
+    // The bar's own padding, then the title's gap to the buttons.
+    const padding = PregoSpacing.xl * 4;
+    final room = math.min(MediaQuery.widthOf(context), _maxSheetWidth) - padding - buttons;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: _SheetTitle.styleOf(context, alignment: alignment),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final wraps = painter.width > room;
+    painter.dispose();
+    return wraps;
+  }
+
+  /// [controlsRowHeight], or more at large text sizes when the title needs it.
+  double _controlsRowHeightOf(BuildContext context) {
+    final titleSize = context.prego.textTheme.textLg.bold.fontSize;
+    if (titleSize == null || !_isLargeText(context)) return controlsRowHeight;
+    // Text lays out in lines of whole pixels.
+    final line = (MediaQuery.textScalerOf(context).scale(titleSize) * _titleLineHeight).ceilToDouble();
+    return math.max(controlsRowHeight, _hasSubtitle || _titleWraps(context) ? line * 2 : line);
+  }
+
   /// Total header height, exposed so [PregoBottomSheet] can reserve the space
   /// its body must scroll behind.
-  static const double headerHeight = grabberBlockHeight + controlsRowHeight;
+  double heightOf(BuildContext context) => grabberBlockHeight + _controlsRowHeightOf(context);
 
   /// Line-height multiplier for the title/subtitle, overriding the body-text
   /// leading so a two-line title+subtitle stack fits the fixed
@@ -90,7 +135,7 @@ class const PregoTopNavigationSheets({
   static const double _titleLineHeight = 1.2;
 
   @override
-  Size get preferredSize => Size.fromHeight(showGrabber ? headerHeight : controlsRowHeight);
+  Size get preferredSize => Size.fromHeight(showGrabber ? grabberBlockHeight + controlsRowHeight : controlsRowHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +147,7 @@ class const PregoTopNavigationSheets({
     // full-width row so the centred title is centred across the whole bar (not
     // just the gap between side widgets), and shifted only if it would overlap.
     final controls = SizedBox(
-      height: controlsRowHeight,
+      height: _controlsRowHeightOf(context),
       child: NavigationToolbar(
         centerMiddle: isCenter,
         // The title carries its own gap to the side buttons, as in
@@ -119,6 +164,7 @@ class const PregoTopNavigationSheets({
             subtitle: subtitle,
             alignment: alignment,
             lineHeight: _titleLineHeight,
+            wraps: _titleWraps(context),
           ),
         ),
         trailing: trailing,
@@ -239,14 +285,23 @@ class const _SheetTitle({
   required final String? subtitle,
   required final PregoSheetTitleAlignment alignment,
   required final double lineHeight,
+
+  /// Whether the title takes a second line.
+  required final bool wraps,
 }) extends StatelessWidget {
+  static TextStyle styleOf(BuildContext context, {required PregoSheetTitleAlignment alignment}) => switch (alignment) {
+    PregoSheetTitleAlignment.center => context.prego.textTheme.textLg.bold,
+    PregoSheetTitleAlignment.start => context.prego.textTheme.textMd.medium,
+  };
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final subtitle = this.subtitle;
+    final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
     final isCenter = alignment == PregoSheetTitleAlignment.center;
     final textAlign = isCenter ? TextAlign.center : TextAlign.start;
-    final titleStyle = isCenter ? prego.textTheme.textLg.bold : prego.textTheme.textMd.medium;
+    final titleStyle = styleOf(context, alignment: alignment);
     final subtitleStyle = isCenter ? prego.textTheme.textMd.regular : prego.textTheme.textXs.regular;
     final subtitleColor = isCenter ? prego.colors.textSecondary : prego.colors.textTertiary;
 
@@ -258,11 +313,11 @@ class const _SheetTitle({
         Text(
           title,
           style: titleStyle.copyWith(color: prego.colors.textPrimary, height: lineHeight),
-          maxLines: 1,
+          maxLines: wraps ? 2 : 1,
           overflow: TextOverflow.ellipsis,
           textAlign: textAlign,
         ),
-        if (subtitle != null && subtitle.isNotEmpty)
+        if (hasSubtitle)
           Text(
             subtitle,
             style: subtitleStyle.copyWith(color: subtitleColor, height: lineHeight),

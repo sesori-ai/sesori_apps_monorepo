@@ -2,6 +2,7 @@ import "package:material_ui/material_ui.dart";
 
 import "../../motion/prego_reduced_motion.dart";
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 
 /// How much room a [PregoFilterChip] takes.
 enum PregoFilterChipSize() {
@@ -39,6 +40,11 @@ class const PregoFilterChip({
       PregoFilterChipSize.regular => (PregoSpacing.lg, prego.textTheme.textSm.medium, tapHeight),
       PregoFilterChipSize.small => (PregoSpacing.md, prego.textTheme.textXs.medium, 0.0),
     };
+    // Fully round on one line. A label that wraps keeps these corners, so its
+    // text stays clear of the curve.
+    final lineHeight = (textStyle.fontSize ?? kDefaultFontSize) * (textStyle.height ?? 1);
+    final growth = MediaQuery.textScalerOf(context).growthOf(style: textStyle);
+    final borderRadius = BorderRadius.circular((lineHeight * growth).ceilToDouble() / 2 + PregoSpacing.sm + 1);
     // A chip is a control: a drag over the page selects around its label.
     return SelectionContainer.disabled(
       // One button to a screen reader, its label included.
@@ -63,13 +69,13 @@ class const PregoFilterChip({
                     child: InkWell(
                       mouseCursor: WidgetStateMouseCursor.clickable,
                       onTap: onTap,
-                      borderRadius: BorderRadius.circular(PregoRadius.full),
+                      borderRadius: borderRadius,
                       child: AnimatedContainer(
                         duration: duration,
                         padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: PregoSpacing.sm),
                         decoration: BoxDecoration(
                           color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
-                          borderRadius: BorderRadius.circular(PregoRadius.full),
+                          borderRadius: borderRadius,
                           border: Border.all(
                             color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
                           ),
@@ -88,6 +94,7 @@ class const PregoFilterChip({
                                   ),
                               ],
                             ),
+                            textWidthBasis: TextWidthBasis.longestLine,
                           ),
                         ),
                       ),

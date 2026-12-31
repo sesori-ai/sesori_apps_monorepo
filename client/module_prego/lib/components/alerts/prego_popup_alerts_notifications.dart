@@ -123,7 +123,7 @@ class const PregoPopupAlertsNotifications({
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildActions(colors),
+                          Flexible(child: _buildActions(colors)),
                           if (onClose case final onClose?) _CloseButton(onPressed: onClose),
                         ],
                       ),
@@ -194,8 +194,11 @@ class const PregoPopupAlertsNotifications({
     style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
   );
 
-  Widget _buildActions(PregoColors colors) => Row(
-    mainAxisSize: MainAxisSize.min,
+  /// The actions side by side, or below each other when large text leaves no
+  /// room.
+  Widget _buildActions(PregoColors colors) => Wrap(
+    runSpacing: PregoSpacing.sm,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       if (secondaryAction case final action?)
         PregoButtonsSolid(
@@ -206,16 +209,18 @@ class const PregoPopupAlertsNotifications({
           size: PregoButtonsSolidSize.sm,
           onPressed: action.onPressed,
         ),
-      if (primaryAction case final action?) ...[
-        const SizedBox(width: PregoSpacing.lg),
-        PregoButtonsSolid(
-          label: action.label,
-          hierarchy: _primaryButtonHierarchy,
-          size: PregoButtonsSolidSize.sm,
-          type: _primaryButtonType,
-          onPressed: action.onPressed,
+      if (primaryAction case final action?)
+        Padding(
+          // Not the Wrap's own spacing, which its intrinsic width leaves out.
+          padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
+          child: PregoButtonsSolid(
+            label: action.label,
+            hierarchy: _primaryButtonHierarchy,
+            size: PregoButtonsSolidSize.sm,
+            type: _primaryButtonType,
+            onPressed: action.onPressed,
+          ),
         ),
-      ],
     ],
   );
 

@@ -68,6 +68,7 @@ class const HarnessBlockedNotice({
                           label: loc.sessionDetailOpenHarnessSettings,
                           hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                           size: PregoButtonsSolidSize.sm,
+                          labelWraps: true,
                           onPressed: onOpenHarnessSettings,
                         ),
                       if (onShowBridgeUpdate != null)
@@ -76,6 +77,7 @@ class const HarnessBlockedNotice({
                           label: loc.bridgeUpdateHowTo,
                           hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                           size: PregoButtonsSolidSize.sm,
+                          labelWraps: true,
                           onPressed: onShowBridgeUpdate,
                         ),
                       if (recheck != null) _RecheckButton(recheck: recheck),
@@ -163,7 +165,7 @@ class _RecheckButtonState() extends State<_RecheckButton> {
                 duration: transcriptMotionDuration,
                 curve: transcriptMotionCurve,
                 alwaysIncludeSemantics: true,
-                child: Text(label),
+                child: Text(label, textAlign: TextAlign.center),
               ),
               Positioned.fill(
                 child: AnimatedSwitcher(
