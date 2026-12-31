@@ -16,8 +16,9 @@ class ChatSearchService({
   required final ChatSearchRepository _chatSearchRepository,
   required final SesoriAgentRepository _sesoriAgents,
 }) {
-  /// How long a search waits for texts that are still being compared.
-  static const _followTimeout = Duration(seconds: 3);
+  /// How long a search waits for texts that are still being compared: a little
+  /// less than the app waits for an answer, so it gets one.
+  static const _followTimeout = Duration(seconds: 25);
 
   /// Few enough that a chat opened meanwhile hardly waits.
   static const _messagesPerStep = 250;

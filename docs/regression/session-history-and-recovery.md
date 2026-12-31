@@ -231,7 +231,7 @@ reconnect or restart.
   compares only the messages written since, right before a search reads. So an
   edited, deleted or re-read message is right in the next search, also one that
   an older bridge wrote in between, which knows nothing of the copy. A search
-  whose texts aren't ready within 3 seconds, and one in an agent's, another
+  whose texts aren't ready within 25 seconds, and one in an agent's, another
   session's or an archived chat, answers `notIndexed`, and the app searches the
   prompts instead. Deleting a chat deletes its texts and index entries with it.
 - The load-through (`POST /session/messages/through`) returns, in one

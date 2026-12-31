@@ -1,9 +1,14 @@
+import "dart:async";
+
+import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/listeners/chat_search_listener.dart";
+import "package:sesori_bridge/src/repositories/chat_history_repository.dart";
 import "package:sesori_bridge/src/repositories/chat_search_repository.dart";
 import "package:sesori_bridge/src/repositories/models/message_text.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/services/chat_search_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:test/fake.dart";
 import "package:test/test.dart";
 
 import "../../helpers/sesori_roster_test_support.dart";
@@ -307,6 +312,96 @@ void main() {
     expect(await texts(), 0);
     await checkIndex();
   });
+
+  group("while the texts are still being compared", () {
+    late _SlowHistory slowHistory;
+
+    ChatSearchService createSlow() => ChatSearchService(
+      chatHistoryRepository: slowHistory = _SlowHistory(),
+      chatSearchRepository: _EmptySearch(),
+      sesoriAgents: const _Agents(),
+    );
+
+    test("a search waits for them, up to 25 seconds", () {
+      fakeAsync((async) {
+        final service = createSlow();
+        final answers = <ChatSearchPage?>[];
+        void search() => unawaited(
+          service.search(sessionId: _chat, query: "zebra", author: null, before: null, limit: 9).then(answers.add),
+        );
+
+        search();
+        async.elapse(const Duration(seconds: 24));
+        expect(answers, isEmpty);
+        async.elapse(const Duration(seconds: 1));
+        expect(answers, [null]);
+
+        search();
+        async.elapse(const Duration(seconds: 10));
+        slowHistory.compared.complete();
+        async.flushMicrotasks();
+        expect(answers, [null, _emptyPage]);
+      });
+    });
+
+    test("an archived chat is answered at once", () {
+      fakeAsync((async) {
+        final service = createSlow()..start();
+        slowHistory.isArchived = true;
+        var isAnswered = false;
+        unawaited(
+          service.search(sessionId: _chat, query: "zebra", author: null, before: null, limit: 9).then((page) {
+            expect(page, isNull);
+            isAnswered = true;
+          }),
+        );
+        async.flushMicrotasks();
+        expect(isAnswered, isTrue);
+      });
+    });
+  });
+}
+
+const ChatSearchPage _emptyPage = (matches: [], nextCursor: null, total: 0);
+
+/// Reads no texts before [compared] completes.
+class _SlowHistory() extends Fake implements ChatHistoryRepository {
+  final Completer<void> compared = Completer();
+  bool isArchived = false;
+
+  @override
+  Future<bool> hasArchive({required String sessionId}) async => isArchived;
+
+  @override
+  Future<({List<String> messageIds, List<MessageText> texts, int? nextCursor})> getMessageTextsBefore({
+    required String sessionId,
+    required int? before,
+    required int limit,
+  }) async {
+    await compared.future;
+    return (messageIds: const <String>[], texts: const <MessageText>[], nextCursor: null);
+  }
+}
+
+class _EmptySearch() extends Fake implements ChatSearchRepository {
+  @override
+  Future<void> keepOnly({required Set<String> sessionIds}) async {}
+
+  @override
+  Future<void> saveTexts({
+    required String sessionId,
+    required List<String> messageIds,
+    required List<MessageText> texts,
+  }) async {}
+
+  @override
+  Future<ChatSearchPage> find({
+    required String sessionId,
+    required String query,
+    required MessageAuthor? author,
+    required int? before,
+    required int limit,
+  }) async => _emptyPage;
 }
 
 class const _Agents() extends FakeSesoriAgents {
