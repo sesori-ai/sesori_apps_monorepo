@@ -61,6 +61,7 @@ class ProductAnalyticsService({
     final envelope = ProductAnalyticsEnvelope(event: event, occurredAtUtc: occurredAtUtc);
     final context = _preferenceService.deliveryContext;
     if (context != null) {
+      if (!_preferenceService.mayCollect(occurredAtUtc: occurredAtUtc)) return AnalyticsDeliveryResult.failed;
       _retryActiveGenerationDispatch(context: context);
       return await _deliver(envelope: envelope, context: context);
     }

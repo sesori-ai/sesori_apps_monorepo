@@ -9,6 +9,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
 import "package:sesori_dart_core/src/repositories/models/product_analytics_preference_models.dart";
 import "package:sesori_dart_core/src/services/product_analytics_preference_service.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 const _userKeyA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -147,6 +149,16 @@ void main() {
   late _RecordingAnalyticsRepository analyticsRepository;
   late ProductAnalyticsPreferenceService preferenceService;
   late ProductAnalyticsService service;
+  late FakeLifecycleSource lifecycleSource;
+  late BehaviorSubject<ConnectionStatus> connectionStatus;
+  late MockConnectionService connectionService;
+
+  setUp(() {
+    lifecycleSource = FakeLifecycleSource();
+    connectionStatus = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
+    connectionService = MockConnectionService();
+    when(() => connectionService.status).thenAnswer((_) => connectionStatus.stream);
+  });
 
   void createService() {
     authSession = _FakeAuthSession(initialState: const AuthState.authenticated(user: _userA));
@@ -156,6 +168,8 @@ void main() {
       capability: const AnalyticsRuntimeCapability.enabled(),
       authSession: authSession,
       preferenceRepository: preferenceRepository,
+      lifecycleSource: lifecycleSource,
+      connectionService: connectionService,
     );
     service = ProductAnalyticsService(
       analyticsRepository: analyticsRepository,
@@ -171,6 +185,8 @@ void main() {
       capability: capability,
       authSession: authSession,
       preferenceRepository: preferenceRepository,
+      lifecycleSource: lifecycleSource,
+      connectionService: connectionService,
     );
     service = ProductAnalyticsService(
       analyticsRepository: analyticsRepository,
@@ -188,6 +204,8 @@ void main() {
   tearDown(() async {
     await service.dispose();
     await authSession.dispose();
+    await lifecycleSource.close();
+    await connectionStatus.close();
   });
 
   test("disposed preference lifecycle ignores later work", () async {
@@ -2202,5 +2220,179 @@ void main() {
     authSession.emit(state: const AuthState.authenticated(user: _userA));
     await Future<void>.delayed(Duration.zero);
     expect(preferenceRepository.reconcileCalls, hasLength(2));
+  });
+
+  group("asking again after the first request got no answer", () {
+    const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
+    const connected = ConnectionStatus.connected(
+      config: config,
+      health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
+    );
+
+    Future<ProductAnalyticsPreferenceRepositoryResult> noAnswer(
+      String userId,
+      LocalProductAnalyticsPreference? local,
+    ) async => const ProductAnalyticsPreferenceFailed();
+
+    Future<ProductAnalyticsPreferenceRepositoryResult> enabled(
+      String userId,
+      LocalProductAnalyticsPreference? local,
+    ) async => ProductAnalyticsPreferenceSynchronized(
+      record: _record(
+        userId: userId,
+        userKey: userId == _userA.id ? _userKeyA : _userKeyB,
+        preference: ProductAnalyticsPreference.enabled,
+      ),
+    );
+
+    // One that is kept in memory while the first request runs.
+    const event = ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived);
+
+    Future<AnalyticsDeliveryResult> report({required DateTime at}) => service.logEvent(
+      event: event,
+      occurredAtUtc: at,
+    );
+
+    Iterable<String> keysOfSentReports() => [
+      for (final call in analyticsRepository.calls)
+        if (call.envelope.event.wireName == event.wireName) call.userKey,
+    ];
+
+    void comeToFront() => lifecycleSource
+      ..emitState(LifecycleState.paused)
+      ..emitState(LifecycleState.resumed);
+
+    void reconnect() => connectionStatus
+      ..add(const ConnectionStatus.reconnecting(config: config))
+      ..add(connected);
+
+    Future<void> startWithoutAnswer() async {
+      createService();
+      preferenceRepository.reconcileHandlers.add(noAnswer);
+      await service.start();
+      await service.markPostSplashReady();
+      expect(preferenceRepository.reconcileCalls, hasLength(1));
+      expect(service.state.isActive, isFalse);
+    }
+
+    for (final (name, comeBack) in [("comes to the front", comeToFront), ("reconnects", reconnect)]) {
+      test("asks once more when the app $name, and leaves out what it saw before the answer", () async {
+        await startWithoutAnswer();
+        final answer = Completer<void>();
+        preferenceRepository.reconcileHandlers.add((userId, local) async {
+          await answer.future;
+          return await enabled(userId, local);
+        });
+        final whileUnknown = DateTime.now().toUtc();
+        expect(await report(at: whileUnknown), AnalyticsDeliveryResult.failed);
+
+        comeBack();
+        await pumpEventQueue();
+        expect(preferenceRepository.reconcileCalls, hasLength(2));
+        // Seen while the second request runs: neither sent nor kept.
+        expect(await report(at: whileUnknown), AnalyticsDeliveryResult.failed);
+        expect(analyticsRepository.calls, isEmpty);
+
+        answer.complete();
+        await pumpEventQueue();
+        expect(service.state.isActive, isTrue);
+        expect(keysOfSentReports(), isEmpty);
+        // A reporter that kept its own note of it is refused too.
+        expect(await report(at: whileUnknown), AnalyticsDeliveryResult.failed);
+        expect(keysOfSentReports(), isEmpty);
+
+        expect(await report(at: DateTime.now().toUtc()), AnalyticsDeliveryResult.acceptedBySdk);
+        expect(keysOfSentReports(), [_userKeyA]);
+
+        comeToFront();
+        reconnect();
+        await pumpEventQueue();
+        expect(preferenceRepository.reconcileCalls, hasLength(2));
+      });
+    }
+
+    test("asks only when the app comes back, and sends nothing while no answer comes", () {
+      fakeAsync((async) {
+        unawaited(startWithoutAnswer());
+        async.flushMicrotasks();
+        async.elapse(const Duration(hours: 1));
+        expect(preferenceRepository.reconcileCalls, hasLength(1));
+
+        for (final (index, comeBack) in [comeToFront, reconnect, comeToFront].indexed) {
+          preferenceRepository.reconcileHandlers.add(noAnswer);
+          comeBack();
+          unawaited(report(at: DateTime.now().toUtc()));
+          async.elapse(const Duration(hours: 1));
+          expect(preferenceRepository.reconcileCalls, hasLength(index + 2));
+        }
+        expect(service.state.preference, isA<ProductAnalyticsPreferenceUnknown>());
+        expect(analyticsRepository.calls, isEmpty);
+      });
+    });
+
+    test("one request is enough when it is answered at once", () async {
+      createService();
+      preferenceRepository.reconcileHandlers.add(enabled);
+      await service.start();
+      comeToFront();
+      reconnect();
+      await pumpEventQueue();
+      expect(preferenceRepository.reconcileCalls, isEmpty);
+
+      final ready = service.markPostSplashReady();
+      comeToFront();
+      reconnect();
+      await ready;
+      comeToFront();
+      reconnect();
+      await pumpEventQueue();
+
+      expect(preferenceRepository.reconcileCalls, hasLength(1));
+      expect(service.state.isActive, isTrue);
+    });
+
+    test("coming back signed out asks nothing", () async {
+      await startWithoutAnswer();
+      authSession.emit(state: const AuthState.unauthenticated());
+      await pumpEventQueue();
+
+      comeToFront();
+      reconnect();
+      await pumpEventQueue();
+
+      expect(preferenceRepository.reconcileCalls, hasLength(1));
+      expect(analyticsRepository.calls, isEmpty);
+    });
+
+    test("an answer for the account before never counts for the next one", () async {
+      await startWithoutAnswer();
+      final lateAnswer = Completer<void>();
+      preferenceRepository.reconcileHandlers
+        ..add((userId, local) async {
+          await lateAnswer.future;
+          return await enabled(userId, local);
+        })
+        ..add(noAnswer);
+      comeToFront();
+      await pumpEventQueue();
+
+      authSession.emit(state: const AuthState.authenticated(user: _userB));
+      await pumpEventQueue();
+      lateAnswer.complete();
+      await pumpEventQueue();
+      expect(preferenceRepository.reconcileCalls.map((call) => call.userId), [_userA.id, _userA.id, _userB.id]);
+      expect(service.state.isActive, isFalse);
+      final whileUnknown = DateTime.now().toUtc();
+      expect(await report(at: whileUnknown), AnalyticsDeliveryResult.failed);
+      expect(analyticsRepository.calls, isEmpty);
+
+      preferenceRepository.reconcileHandlers.add(enabled);
+      reconnect();
+      await pumpEventQueue();
+      expect(preferenceRepository.reconcileCalls.last.userId, _userB.id);
+      expect(keysOfSentReports(), isEmpty);
+      expect(await report(at: DateTime.now().toUtc()), AnalyticsDeliveryResult.acceptedBySdk);
+      expect(analyticsRepository.calls.map((call) => call.userKey).toSet(), {_userKeyB});
+    });
   });
 }
