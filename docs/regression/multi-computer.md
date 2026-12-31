@@ -130,6 +130,8 @@ area documents linked below own the detail.
   chats, pull request watches, forms and external actions. Each of them says so when it could not be sent, also Stop
   and Retry. A form that can't be read there is not shown as settled.
   Older messages, images, tool output, the prompt list and search are loaded from the chat's computer too.
+  An MCP sign-in that hasn't started when the app moves starts nowhere, and its sheet says the computer couldn't be
+  reached.
 - **An open question page shows only on its computer.** Once the app is on another computer, a question page still
   open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
   with its picks and texts, or offers to try again when it can't be read.
