@@ -1,7 +1,7 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
-import "dart:math" show Random;
+import "dart:math" show Random, min;
 import "dart:typed_data";
 
 import "package:fake_async/fake_async.dart";
@@ -564,87 +564,126 @@ void main() {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
-    FilePartResponse part(String name, {required int offset, required int length}) =>
-        repository.readFilePart(absolutePath: "${tempDir.path}/$name", offset: offset, length: length);
+    FilePartResponse part(String name, {required int part}) =>
+        repository.readFilePart(absolutePath: "${tempDir.path}/$name", part: part);
 
-    FilePartContent content(String name, {required int offset, required int length}) =>
-        switch (part(name, offset: offset, length: length)) {
+    FilePartContent content(String name, {required int part}) =>
+        switch (repository.readFilePart(absolutePath: "${tempDir.path}/$name", part: part)) {
           final FilePartContent content => content,
+          final FilePartWithinLimit other => fail("$other"),
           final FilePartMissing other => fail("$other"),
           final FilePartUnsupported other => fail("$other"),
           final FilePartDenied other => fail("$other"),
         };
 
-    test("reads the first, a middle and the last part, and nothing past the end", () {
-      File("${tempDir.path}/clip.mp4").writeAsBytesSync([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    /// Three bytes over the limit of 20 parts, each part filled with its number
+    /// plus [first].
+    File large(String name, {required int first}) {
+      final bytes = Uint8List(maxFilePreviewBytes + 3);
+      for (var part = 0; part <= 20; part++) {
+        bytes.fillRange(part * filePartBytes, min(bytes.length, (part + 1) * filePartBytes), first + part);
+      }
+      return File("${tempDir.path}/$name")..writeAsBytesSync(bytes);
+    }
+
+    test("returns whole parts: the first, a middle and the last, and nothing past the end", () {
+      large("clip.mp4", first: 0);
 
       final parts = [
-        for (final offset in [0, 4, 8, 10, 50]) content("clip.mp4", offset: offset, length: 4),
+        for (final part in [0, 7, 20, 21, 5000]) content("clip.mp4", part: part),
       ];
 
-      expect(
-        [for (final part in parts) base64Decode(part.base64)],
-        [
-          [0, 1, 2, 3],
-          [4, 5, 6, 7],
-          [8, 9],
-          isEmpty,
-          isEmpty,
-        ],
-      );
-      expect({for (final part in parts) part.byteLength}, {10});
+      final [first, middle, last, past, farPast] = [for (final part in parts) base64Decode(part.base64)];
+      expect(first, List.filled(filePartBytes, 0));
+      expect(middle, List.filled(filePartBytes, 7));
+      expect(last, [20, 20, 20]);
+      expect(past, isEmpty);
+      expect(farPast, isEmpty);
+      expect({for (final part in parts) part.byteLength}, {maxFilePreviewBytes + 3});
       expect({for (final part in parts) part.changeMark}, hasLength(1));
     });
 
-    test("returns at most the cap, however much is asked for", () {
-      File("${tempDir.path}/big.pdf").writeAsBytesSync(Uint8List(maxFilePartBytes + 1));
+    test("reads only a file over the limit for its kind", () {
+      File("${tempDir.path}/empty.txt").createSync();
+      File("${tempDir.path}/small.txt").writeAsStringSync("abc");
+      File("${tempDir.path}/nul.txt").writeAsBytesSync([0x61, 0x00, 0x62]);
+      File("${tempDir.path}/fits.pdf").writeAsBytesSync(Uint8List(maxFilePreviewBytes));
+      File("${tempDir.path}/fits.png").writeAsBytesSync(Uint8List(maxTranscriptImageBytes));
 
-      final first = content("big.pdf", offset: 0, length: 1 << 40);
-
-      expect(base64Decode(first.base64), hasLength(maxFilePartBytes));
-      expect(first.byteLength, maxFilePartBytes + 1);
+      for (final name in ["empty.txt", "small.txt", "nul.txt", "fits.pdf", "fits.png"]) {
+        expect(part(name, part: 0), const FilePartResponse.withinLimit(), reason: name);
+      }
     });
 
-    test("marks a file that grew, or changed at the same size, as changed", () {
-      final file = File("${tempDir.path}/log.txt")
-        ..writeAsStringSync("one")
-        ..setLastModifiedSync(DateTime(2026));
-      final first = content("log.txt", offset: 0, length: 2);
+    test("refuses every part of a binary file whose first part has a NUL", () {
+      final file = large("core", first: 1).openSync(mode: FileMode.append)
+        ..setPositionSync(filePartBytes - 1)
+        ..writeByteSync(0);
+      file.closeSync();
 
-      file.writeAsStringSync("one more");
-      file.setLastModifiedSync(DateTime(2026));
-      final grown = content("log.txt", offset: 2, length: 2);
-      expect(grown.changeMark, isNot(first.changeMark));
-      expect(grown.byteLength, 8);
-
-      file.writeAsStringSync("two more");
-      file.setLastModifiedSync(DateTime(2027));
-      expect(content("log.txt", offset: 2, length: 2).changeMark, isNot(grown.changeMark));
+      for (var part = 0; part <= 20; part++) {
+        expect(
+          repository.readFilePart(absolutePath: "${tempDir.path}/core", part: part),
+          const FilePartResponse.unsupported(),
+          reason: "$part",
+        );
+      }
     });
 
-    test("reports a file deleted between two parts as missing", () {
-      final file = File("${tempDir.path}/shot.png")..writeAsBytesSync([1, 2, 3]);
-      content("shot.png", offset: 0, length: 2);
-
-      file.deleteSync();
-
-      expect(part("shot.png", offset: 2, length: 2), const FilePartResponse.missing());
-    });
-
-    test("reads a part that ends inside a character", () {
-      File("${tempDir.path}/notes.md").writeAsStringSync("é!");
-
-      expect(base64Decode(content("notes.md", offset: 0, length: 1).base64), [0xC3]);
-    });
-
-    test("refuses what a preview refuses: other binary files, NUL bytes in text, and directories", () {
-      File("${tempDir.path}/archive.zip").writeAsStringSync("plain");
-      File("${tempDir.path}/nul.txt").writeAsBytesSync([0x61, 0x00]);
+    test("refuses a whole text part with a NUL, and other binary endings", () {
+      final file = large("log.txt", first: 1).openSync(mode: FileMode.append)
+        ..setPositionSync(5 * filePartBytes)
+        ..writeByteSync(0);
+      file.closeSync();
+      large("archive.zip", first: 1);
       Directory("${tempDir.path}/folder").createSync();
 
-      for (final name in ["archive.zip", "nul.txt", "folder"]) {
-        expect(part(name, offset: 0, length: 4), const FilePartResponse.unsupported(), reason: name);
-      }
+      expect(part("log.txt", part: 4), isA<FilePartContent>());
+      expect(part("log.txt", part: 5), const FilePartResponse.unsupported());
+      expect(part("archive.zip", part: 0), const FilePartResponse.unsupported());
+      expect(part("folder", part: 0), const FilePartResponse.unsupported());
+    });
+
+    test("judges and reads one opened file, even when another takes its path", () {
+      large("core", first: 0);
+      File("${tempDir.path}/other").writeAsBytesSync(Uint8List(maxFilePreviewBytes + 1)..fillRange(0, 9, 1));
+      final swapped = FilesystemRepository(
+        filesystemApi: _SwappingFilesystemApi(replacement: "${tempDir.path}/other"),
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      );
+
+      expect(
+        swapped.readFilePart(absolutePath: "${tempDir.path}/core", part: 3),
+        const FilePartResponse.unsupported(),
+      );
+      expect(File("${tempDir.path}/core").lengthSync(), maxFilePreviewBytes + 1);
+      // Windows does not replace a file that is open.
+    }, testOn: "!windows");
+
+    test("marks a file that grew, or changed at the same size, as changed", () {
+      final file = large("log.txt", first: 1)..setLastModifiedSync(DateTime(2026));
+      final before = content("log.txt", part: 0);
+
+      file.writeAsStringSync("more", mode: FileMode.append);
+      file.setLastModifiedSync(DateTime(2026));
+      final grown = content("log.txt", part: 1);
+      expect(grown.changeMark, isNot(before.changeMark));
+      expect(grown.byteLength, before.byteLength + 4);
+
+      file.setLastModifiedSync(DateTime(2027));
+      expect(content("log.txt", part: 1).changeMark, isNot(grown.changeMark));
+    });
+
+    test("tells a file that shrank or was deleted between two parts", () {
+      final file = large("shot.png", first: 0);
+      content("shot.png", part: 0);
+
+      file.writeAsBytesSync([1, 2, 3]);
+      expect(part("shot.png", part: 1), const FilePartResponse.withinLimit());
+
+      file.deleteSync();
+      expect(part("shot.png", part: 1), const FilePartResponse.missing());
     });
 
     test("reports a permission denial as denied, and never opens a pipe", () {
@@ -662,23 +701,21 @@ void main() {
         driveRootsApi: windowsDriveRootsApi,
       );
 
-      expect(
-        denied.readFilePart(absolutePath: "/locked/a.txt", offset: 0, length: 1),
-        const FilePartResponse.denied(),
-      );
-      expect(
-        pipe.readFilePart(absolutePath: "/run/a.txt", offset: 0, length: 1),
-        const FilePartResponse.unsupported(),
-      );
+      expect(denied.readFilePart(absolutePath: "/locked/a.txt", part: 0), const FilePartResponse.denied());
+      expect(pipe.readFilePart(absolutePath: "/run/a.txt", part: 0), const FilePartResponse.unsupported());
     });
 
     test("adds little to a part of random bytes on the wire once deflated", () {
       final random = Random(1);
-      File("${tempDir.path}/clip.mov").writeAsBytesSync([for (var i = 0; i < 512 * 1024; i++) random.nextInt(256)]);
+      final bytes = Uint8List(maxFilePreviewBytes + 1);
+      for (var i = 0; i < filePartBytes; i++) {
+        bytes[i] = random.nextInt(256);
+      }
+      File("${tempDir.path}/clip.mov").writeAsBytesSync(bytes);
 
-      final json = utf8.encode(jsonEncode(content("clip.mov", offset: 0, length: 512 * 1024)));
+      final json = utf8.encode(jsonEncode(content("clip.mov", part: 0)));
 
-      expect(encodeRelayPlaintext(json: json, deflate: true).length, lessThan(512 * 1024 * 1.05));
+      expect(encodeRelayPlaintext(json: json, deflate: true).length, lessThan(filePartBytes * 1.05));
     });
   });
 
@@ -740,6 +777,16 @@ void main() {
       expect(repository.canonicalFolder(path: "/base/gone"), completion("/real/gone"));
     });
   });
+}
+
+/// Moves the file at [replacement] over each file it opens.
+class _SwappingFilesystemApi({required final String replacement}) extends FilesystemApi {
+  @override
+  RandomAccessFile openFileForReading({required String path}) {
+    final file = super.openFileForReading(path: path);
+    File(replacement).renameSync(path);
+    return file;
+  }
 }
 
 /// Fake whose link resolution answers with [resolve].
@@ -883,8 +930,7 @@ class _PermissionDeniedFilesystemApi() implements FilesystemApi {
   FileStat fileStat({required String path}) => throw UnimplementedError();
 
   @override
-  Uint8List readFilePart({required String path, required int offset, required int length}) =>
-      throw UnimplementedError();
+  RandomAccessFile openFileForReading({required String path}) => throw UnimplementedError();
 
   @override
   String resolveDirectoryPath({required String path}) => throw UnimplementedError();

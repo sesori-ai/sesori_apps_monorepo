@@ -36,6 +36,7 @@ void main() {
     const part = FilePartResponse.part(base64: "AA==", byteLength: 9, changeMark: "9-1");
     expect(part.toJson(), {"type": "part", "base64": "AA==", "byteLength": 9, "changeMark": "9-1"});
     expect(FilePartResponse.fromJson(part.toJson()), part);
+    expect(const FilePartResponse.withinLimit().toJson(), {"type": "within_limit"});
     expect(const FilePartResponse.missing().toJson(), {"type": "missing"});
     expect(const FilePartResponse.unsupported().toJson(), {"type": "unsupported"});
     expect(const FilePartResponse.denied().toJson(), {"type": "denied"});

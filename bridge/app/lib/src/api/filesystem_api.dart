@@ -1,5 +1,4 @@
 import "dart:io";
-import "dart:typed_data";
 
 import "package:collection/collection.dart";
 import "package:path/path.dart" as p;
@@ -183,17 +182,9 @@ class const FilesystemApi() {
   /// [FileSystemEntityType.notFound] when nothing is there.
   FileStat fileStat({required String path}) => File(path).statSync();
 
-  /// Up to [length] bytes of the file at [path], from byte [offset]. Empty from
-  /// the file's end on.
-  Uint8List readFilePart({required String path, required int offset, required int length}) {
-    final file = File(path).openSync();
-    try {
-      file.setPositionSync(offset);
-      return file.readSync(length);
-    } finally {
-      file.closeSync();
-    }
-  }
+  /// Opens the file at [path], following links, for reading. The caller closes
+  /// it.
+  RandomAccessFile openFileForReading({required String path}) => File(path).openSync();
 
   List<int> readFilePrefix({required String path, required int maxBytes}) {
     final file = File(path).openSync();

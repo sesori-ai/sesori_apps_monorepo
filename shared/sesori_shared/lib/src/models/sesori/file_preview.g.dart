@@ -93,14 +93,12 @@ Map<String, dynamic> _$FilePreviewDeniedToJson(FilePreviewDenied instance) => <S
 
 _FilePartRequest _$FilePartRequestFromJson(Map json) => _FilePartRequest(
   path: json['path'] as String,
-  offset: (json['offset'] as num).toInt(),
-  length: (json['length'] as num).toInt(),
+  part: (json['part'] as num).toInt(),
 );
 
 Map<String, dynamic> _$FilePartRequestToJson(_FilePartRequest instance) => <String, dynamic>{
   'path': instance.path,
-  'offset': instance.offset,
-  'length': instance.length,
+  'part': instance.part,
 };
 
 FilePartContent _$FilePartContentFromJson(Map json) => FilePartContent(
@@ -116,6 +114,12 @@ Map<String, dynamic> _$FilePartContentToJson(FilePartContent instance) => <Strin
   'changeMark': instance.changeMark,
   'type': instance.$type,
 };
+
+FilePartWithinLimit _$FilePartWithinLimitFromJson(Map json) => FilePartWithinLimit($type: json['type'] as String?);
+
+Map<String, dynamic> _$FilePartWithinLimitToJson(
+  FilePartWithinLimit instance,
+) => <String, dynamic>{'type': instance.$type};
 
 FilePartMissing _$FilePartMissingFromJson(Map json) => FilePartMissing($type: json['type'] as String?);
 

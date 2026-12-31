@@ -12,10 +12,10 @@ part "file_preview.g.dart";
 /// deflated.
 const maxFilePreviewBytes = 20 * 1024 * 1024;
 
-/// The most bytes `POST /filesystem/file-part` returns at once. The relay
-/// forwards a bridge's messages one after another, so everything else from that
-/// computer waits while one part is on its way.
-const maxFilePartBytes = 1024 * 1024;
+/// The size of the parts `POST /filesystem/file-part` returns; a file's last
+/// part is shorter. The relay forwards a bridge's messages one after another,
+/// so everything else from that computer waits while one part is on its way.
+const filePartBytes = 1024 * 1024;
 
 /// Asks the bridge for a read-only preview of the file at [path], which must
 /// be absolute. The client resolves a relative reference before sending it.
@@ -94,15 +94,14 @@ sealed class FilePreviewResponse with _$FilePreviewResponse {
   factory fromJson(Map<String, dynamic> json) => _$FilePreviewResponseFromJson(json);
 }
 
-/// Asks the bridge for up to [length] bytes, from byte [offset], of the file at
-/// [path], which must be absolute. The bridge returns at most
-/// [maxFilePartBytes].
+/// Asks the bridge for one part of the file at [path], which must be absolute
+/// and too large for a [FilePreviewRequest]. Part 0 is the first
+/// [filePartBytes] bytes, part 1 the next, and so on.
 @Freezed(fromJson: true, toJson: true)
 sealed class FilePartRequest with _$FilePartRequest {
   const factory({
     required String path,
-    required int offset,
-    required int length,
+    required int part,
   }) = _FilePartRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$FilePartRequestFromJson(json);
@@ -112,7 +111,7 @@ sealed class FilePartRequest with _$FilePartRequest {
 /// domain outcome sent with HTTP 200.
 @Freezed(unionKey: "type", fromJson: true, toJson: true)
 sealed class FilePartResponse with _$FilePartResponse {
-  /// The bytes read, which are empty from the file's end on.
+  /// The whole part, which is empty past the file's end.
   @FreezedUnionValue("part")
   const factory part({
     required String base64,
@@ -123,6 +122,11 @@ sealed class FilePartResponse with _$FilePartResponse {
     /// Differs once the file changed. Compare it only for equality.
     required String changeMark,
   }) = FilePartContent;
+
+  /// The file is not, or no longer, over the limit for its kind: a
+  /// [FilePreviewRequest] reads it.
+  @FreezedUnionValue("within_limit")
+  const factory withinLimit() = FilePartWithinLimit;
 
   @FreezedUnionValue("missing")
   const factory missing() = FilePartMissing;

@@ -740,7 +740,7 @@ String toString() {
 /// @nodoc
 mixin _$FilePartRequest {
 
- String get path; int get offset; int get length;
+ String get path; int get part;
 /// Create a copy of FilePartRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -754,20 +754,20 @@ $FilePartRequestCopyWith<FilePartRequest> get copyWith => _$FilePartRequestCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as FilePartRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartRequest&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.offset, _this.offset) || other.offset == _this.offset)&&(identical(other.length, _this.length) || other.length == _this.length));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartRequest&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.part, _this.part) || other.part == _this.part));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as FilePartRequest;
-  return Object.hash(runtimeType,_this.path,_this.offset,_this.length);
+  return Object.hash(runtimeType,_this.path,_this.part);
 }
 
 @override
 String toString() {
   final _this = this as FilePartRequest;
-  return 'FilePartRequest(path: ${_this.path}, offset: ${_this.offset}, length: ${_this.length})';
+  return 'FilePartRequest(path: ${_this.path}, part: ${_this.part})';
 }
 
 
@@ -778,7 +778,7 @@ abstract mixin class $FilePartRequestCopyWith<$Res>  {
   factory $FilePartRequestCopyWith(FilePartRequest value, $Res Function(FilePartRequest) _then) = _$FilePartRequestCopyWithImpl;
 @useResult
 $Res call({
- String path, int offset, int length
+ String path, int part
 });
 
 
@@ -795,11 +795,10 @@ class _$FilePartRequestCopyWithImpl<$Res>
 
 /// Create a copy of FilePartRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? offset = null,Object? length = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? part = null,}) {
   return _then(FilePartRequest(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
-as String,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
-as int,length: null == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
+as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -812,12 +811,11 @@ as int,
 @JsonSerializable()
 
 class _FilePartRequest implements FilePartRequest {
-  const _FilePartRequest({required this.path, required this.offset, required this.length});
+  const _FilePartRequest({required this.path, required this.part});
   factory _FilePartRequest.fromJson(Map<String, dynamic> json) => _$FilePartRequestFromJson(json);
 
 @override final  String path;
-@override final  int offset;
-@override final  int length;
+@override final  int part;
 
 /// Create a copy of FilePartRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -832,18 +830,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FilePartRequest&&(identical(other.path, path) || other.path == path)&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.length, length) || other.length == length));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FilePartRequest&&(identical(other.path, path) || other.path == path)&&(identical(other.part, part) || other.part == part));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,offset,length);
+    return Object.hash(runtimeType,path,part);
 }
 
 @override
 String toString() {
-    return 'FilePartRequest(path: $path, offset: $offset, length: $length)';
+    return 'FilePartRequest(path: $path, part: $part)';
 }
 
 
@@ -854,7 +852,7 @@ abstract mixin class _$FilePartRequestCopyWith<$Res> implements $FilePartRequest
   factory _$FilePartRequestCopyWith(_FilePartRequest value, $Res Function(_FilePartRequest) _then) = __$FilePartRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String path, int offset, int length
+ String path, int part
 });
 
 
@@ -871,11 +869,10 @@ class __$FilePartRequestCopyWithImpl<$Res>
 
 /// Create a copy of FilePartRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? offset = null,Object? length = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? part = null,}) {
   return _then(_FilePartRequest(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
-as String,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
-as int,length: null == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
+as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -889,6 +886,10 @@ FilePartResponse _$FilePartResponseFromJson(
         switch (json['type']) {
                   case 'part':
           return FilePartContent.fromJson(
+            json
+          );
+                case 'within_limit':
+          return FilePartWithinLimit.fromJson(
             json
           );
                 case 'missing':
@@ -1028,6 +1029,45 @@ as String,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePartWithinLimit implements FilePartResponse {
+  const FilePartWithinLimit({ String? $type}): $type = $type ?? 'within_limit';
+  factory FilePartWithinLimit.fromJson(Map<String, dynamic> json) => _$FilePartWithinLimitFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePartWithinLimitToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePartWithinLimit);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FilePartResponse.withinLimit()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 @JsonSerializable()
