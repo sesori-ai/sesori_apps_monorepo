@@ -937,8 +937,8 @@ failure. Submission failure does not imply cancellation or trigger automatic
 resubmission. Status space stays fixed during changes; large text scrolls and
 transitions respect reduced motion. Native presentation recording is deferred
 at the user's request and remains part of final qualification.
-Unsupported native forms receive a decline attempt and a session-attributed
-warning through the existing desktop/mobile toast presenter. A successful native
+Unsupported native forms receive a decline attempt, and their chat one Sesori
+notice (see questions-and-permissions.md). A successful native
 write settles the request. A failed write is logged with the native request and
 session IDs; the unsupported request is not retained or retried and may remain
 unresolved until native teardown.

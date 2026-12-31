@@ -76,9 +76,9 @@ void main() {
     declines(reason: PluginFormDeclineReason.unsupported);
     declines(server: null);
     await pumpEventQueue();
-    expect(summaries().skip(1), [
-      "Sesori declined a form: It can't show what Team Notes asked for.\n"
-          "Sesori declined a form: A tool asked for something secret.",
+    expect(summaries().last.split("\n"), [
+      "Sesori declined a form: It can't show what Team Notes asked for.",
+      "Sesori declined a form: A tool asked for something secret.",
     ]);
 
     turnEnds();
