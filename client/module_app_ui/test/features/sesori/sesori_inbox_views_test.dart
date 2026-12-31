@@ -974,8 +974,8 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           // One of these fits one line in regular and needs two in bold.
-          for (var length = 8; length < 18; length++) {
-            final turnRead = await pumpUnread(tester, unread: unread.copyWith(title: "n" * length));
+          for (var length = 8; length < 40; length++) {
+            final turnRead = await pumpUnread(tester, unread: unread.copyWith(title: "Pay ${"i" * length}"));
             final before = tester.getRect(row);
             final nextBefore = tester.getRect(find.byKey(const Key("sesori-todo-next")));
             turnRead();
