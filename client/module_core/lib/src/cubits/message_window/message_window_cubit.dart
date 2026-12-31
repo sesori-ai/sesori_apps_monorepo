@@ -57,7 +57,6 @@ class MessageWindowCubit({
         :final messages,
         :final olderCursor,
         :final newerCursor,
-        :final userMessagesBefore,
         :final promptBefore,
       ):
         _ready = MessageWindowLoaded(
@@ -66,7 +65,6 @@ class MessageWindowCubit({
           messages: messages,
           olderCursor: olderCursor,
           newerCursor: newerCursor,
-          userMessagesBefore: userMessagesBefore,
           promptBefore: promptBefore,
           isLoadingOlder: false,
           isLoadingNewer: false,
@@ -76,7 +74,7 @@ class MessageWindowCubit({
       case SessionMessageWindowUnsupported():
         return MessageWindowOpening.loadThrough;
       case SessionMessageWindowFailure(:final error):
-        logw("Failed to load the messages around an old one: ${error.toString()}");
+        logw("Failed to load the messages around an old one", error);
         return MessageWindowOpening.failed;
     }
   }
@@ -124,7 +122,7 @@ class MessageWindowCubit({
     if (isClosed || latest is! MessageWindowLoaded || latest.opening != current.opening) return;
     switch (response) {
       case ErrorResponse(:final error):
-        logw("Failed to load older messages of a window: ${error.toString()}");
+        logw("Failed to load older messages of a window", error);
         emit(latest.withPaging(isLoadingOlder: false, isLoadingNewer: latest.isLoadingNewer, isStale: latest.isStale));
       case SuccessResponse(:final data) when data.messages.lastOrNull?.info.id != latest.messages.first.info.id:
         emit(latest.withPaging(isLoadingOlder: false, isLoadingNewer: latest.isLoadingNewer, isStale: true));
@@ -163,7 +161,7 @@ class MessageWindowCubit({
     if (isClosed || latest is! MessageWindowLoaded || latest.opening != current.opening) return;
     switch (result) {
       case SessionMessageWindowFailure(:final error):
-        logw("Failed to load newer messages of a window: ${error.toString()}");
+        logw("Failed to load newer messages of a window", error);
         emit(latest.withPaging(isLoadingOlder: latest.isLoadingOlder, isLoadingNewer: false, isStale: latest.isStale));
       // Another bridge took over meanwhile; it can't continue this window.
       case SessionMessageWindowUnsupported():

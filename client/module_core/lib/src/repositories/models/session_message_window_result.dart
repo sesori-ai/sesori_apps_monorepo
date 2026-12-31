@@ -14,7 +14,6 @@ final class const SessionMessageWindowAvailable({
 
   /// The `seq` of the last message, or null at the newest stored one.
   required final int? newerCursor,
-  required final int userMessagesBefore,
   required final SessionPromptBefore promptBefore,
 }) extends SessionMessageWindowResult;
 

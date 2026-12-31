@@ -179,7 +179,6 @@ class SessionRepository({
         messages: data.messages,
         olderCursor: data.olderCursor,
         newerCursor: data.newerCursor,
-        userMessagesBefore: data.userMessagesBefore,
         promptBefore: data.promptBefore,
       ),
       // COMPATIBILITY 2026-12-31 (v2.0.3): a bridge without the

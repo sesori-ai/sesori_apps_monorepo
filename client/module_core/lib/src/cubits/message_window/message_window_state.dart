@@ -26,7 +26,6 @@ final class const MessageWindowLoaded({
 
   /// Where the page below [messages] starts; null at the newest message.
   required final int? newerCursor,
-  required final int? userMessagesBefore,
   required final SessionPromptBefore? promptBefore,
   required final bool isLoadingOlder,
   required final bool isLoadingNewer,
@@ -55,7 +54,6 @@ final class const MessageWindowLoaded({
     messages: messages,
     olderCursor: olderCursor,
     newerCursor: newerCursor,
-    userMessagesBefore: userMessagesBefore,
     promptBefore: promptBefore,
     isLoadingOlder: isLoadingOlder,
     isLoadingNewer: isLoadingNewer,

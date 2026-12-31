@@ -34,7 +34,6 @@ SessionMessageWindowAvailable _window({required int from, required int to, requi
       messages: _messages(from: from, to: to),
       olderCursor: from == 1 ? null : from,
       newerCursor: to == newest ? null : to,
-      userMessagesBefore: from - 1,
       promptBefore: const SessionPromptBefore.none(),
     );
 
@@ -117,7 +116,6 @@ void main() {
     expect(ids(cubit), idsOf(from: 1, to: 100));
     expect(loaded(cubit).olderCursor, isNull);
     expect(loaded(cubit).newerCursor, isNull);
-    expect(loaded(cubit).userMessagesBefore, 0);
     expect(loaded(cubit).isLoadingOlder || loaded(cubit).isLoadingNewer, isFalse);
 
     clearInteractions(repository);
