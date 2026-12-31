@@ -1237,6 +1237,7 @@ void main() {
       final answer = Completer<ApiResponse<TodoSettleResult>>();
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
