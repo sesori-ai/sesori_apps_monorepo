@@ -168,8 +168,8 @@ class OmpEventMapper({
   static const String _commandEcho = r"$ ";
 
   /// Shows only what a shell command printed. OMP starts the content of a shell
-  /// call with the command and repeats output that trimming changes; `rawOutput`
-  /// has the output once.
+  /// call with the command and repeats output that trimming changes; the shared
+  /// mapper reads it from `rawOutput` instead, which has it once.
   static Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
     if (params["update"]
         case {
@@ -180,17 +180,12 @@ class OmpEventMapper({
             } &&
             final Map<Object?, Object?> update
         when echo.startsWith(_commandEcho)) {
+      final plain = update.cast<String, dynamic>();
       return {
         ...params,
-        "update": {
-          ...update.cast<String, dynamic>(),
-          "content": switch (update["rawOutput"]) {
-            {"content": final List<Object?> output} => [
-              for (final block in output) {"type": "content", "content": block},
-            ],
-            _ => rest,
-          },
-        },
+        "update": plain.containsKey("rawOutput")
+            ? (Map<String, dynamic>.of(plain)..remove("content"))
+            : {...plain, "content": rest},
       };
     }
     return params;

@@ -441,7 +441,7 @@ void main() {
     });
 
     for (final (name, status, content, rawOutput, output, error) in [
-      ("output", "completed", ["a\nb\n", "a\nb"], "a\nb\n", "a\nb\n", null),
+      ("output", "completed", ["a\nb\n", "a\nb"], "a\nb\n", "a\nb", null),
       ("a failure", "failed", ["oops\n\n[exit code 3]"], "oops\n\n[exit code 3]", null, "oops\n\n[exit code 3]"),
       (
         "a refusal",
