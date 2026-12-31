@@ -606,6 +606,8 @@ void main() {
       expect(drafts.get(requestId: "page")?.note, "and honey");
     });
 
+    const tooLate = "This is already closed. What you said wasn't added.";
+    const pageChanged = "This page has changed. What you said wasn't added.";
     final answered = QuestionPageLookup.answered(
       page: page,
       answers: const [],
@@ -613,9 +615,9 @@ void main() {
       sentEarlier: const [],
       followUp: null,
     );
-    for (final (what, changes) in [
-      ("answered elsewhere", [answered]),
-      ("answered elsewhere and back", [answered, waiting]),
+    for (final (what, changes, title) in [
+      ("answered elsewhere", [answered], tooLate),
+      ("answered elsewhere and back", [answered, waiting], pageChanged),
     ]) {
       testWidgets("words are offered to copy when it was $what", (tester) async {
         await leaveWhileSpeaking(tester);
@@ -626,6 +628,7 @@ void main() {
         transcript.complete("and honey");
         await settleAll(tester);
         expect(find.text("Copy text"), findsOneWidget);
+        expect(find.text(title), findsOneWidget);
         expect(drafts.get(requestId: "page"), isNull);
       });
     }
@@ -673,6 +676,7 @@ void main() {
       await settleAll(tester);
       expect(textOf(tester, sign), "");
       expect(find.text("Copy text"), findsOneWidget);
+      expect(find.text(pageChanged), findsOneWidget);
     });
 
     for (final isKnown in [true, false]) {
@@ -697,6 +701,7 @@ void main() {
           await settleAll(tester);
           expect(textOf(tester, sign), "Bread");
           expect(find.text("Copy text"), findsOneWidget);
+          expect(find.text(pageChanged), findsOneWidget);
         },
       );
     }

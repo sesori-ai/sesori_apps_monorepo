@@ -145,9 +145,16 @@ class VoiceFieldsCubit({
     if (field.surface.take(field: field, words: words)) return;
     final spokenOn = _computers[field.surface];
     final selected = _connectionService.currentStatus.targetBridgeId;
+    final isElsewhere = spokenOn != null && selected != null && selected != spokenOn;
     _homelessWords.add((
       words: words,
-      isElsewhere: spokenOn != null && selected != null && selected != spokenOn,
+      reason: isElsewhere
+          ? HomelessReason.elsewhere
+          : switch (field.surface.itemRound) {
+              null => HomelessReason.closed,
+              VoicePageRound() => HomelessReason.pageChanged,
+              VoiceTodoRound() => HomelessReason.todoChanged,
+            },
     ));
     _emitAll();
   }

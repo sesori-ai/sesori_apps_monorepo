@@ -288,7 +288,12 @@ class _HomelessFrameState() extends State<_HomelessFrame> {
     final cubit = context.watch<VoiceFieldsCubit>();
     if (cubit.state.homelessWords.firstOrNull case final spoken?) {
       return PregoPopupAlertsNotifications(
-        title: spoken.isElsewhere ? loc.voiceElsewhereTitle : loc.voiceTooLateTitle,
+        title: switch (spoken.reason) {
+          HomelessReason.closed => loc.voiceTooLateTitle,
+          HomelessReason.pageChanged => loc.voicePageChangedTitle,
+          HomelessReason.todoChanged => loc.voiceTodoChangedTitle,
+          HomelessReason.elsewhere => loc.voiceElsewhereTitle,
+        },
         variant: PregoPopupAlertsNotificationsVariant.warning,
         primaryAction: PregoPopupAlertsNotificationsAction(
           label: loc.voiceTooLateCopy,

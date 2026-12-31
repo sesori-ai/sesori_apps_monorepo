@@ -5380,6 +5380,18 @@ abstract class AppLocalizations {
   /// **'This is already closed. What you said wasn\'t added.'**
   String get voiceTooLateTitle;
 
+  /// Notice when a question page is still open, but was changed since the user spoke into one of its fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This page has changed. What you said wasn\'t added.'**
+  String get voicePageChangedTitle;
+
+  /// Notice when a To-do is still open, but was changed since the user spoke into its note.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do has changed. What you said wasn\'t added.'**
+  String get voiceTodoChangedTitle;
+
   /// Notice when the user switched to another computer before the words they spoke into a question page or To-do of the first one were written out.
   ///
   /// In en, this message translates to:

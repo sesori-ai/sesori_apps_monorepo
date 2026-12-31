@@ -86,19 +86,26 @@ void main() {
     cubit
       ..deliver(field: late, words: "Late")
       ..deliver(field: late, words: "Later");
-    expect(cubit.state.homelessWords, [(words: "Late", isElsewhere: false), (words: "Later", isElsewhere: false)]);
-    cubit.dropHomelessWords(words: (words: "Late", isElsewhere: false));
-    expect(cubit.state.homelessWords, [(words: "Later", isElsewhere: false)]);
+    expect(cubit.state.homelessWords, [
+      (words: "Late", reason: HomelessReason.closed),
+      (words: "Later", reason: HomelessReason.closed),
+    ]);
+    cubit.dropHomelessWords(words: (words: "Late", reason: HomelessReason.closed));
+    expect(cubit.state.homelessWords, [(words: "Later", reason: HomelessReason.closed)]);
   });
 
-  for (final (computer, isElsewhere) in [("office", true), ("studio", false), (null, false)]) {
+  for (final (computer, reason) in [
+    ("office", HomelessReason.elsewhere),
+    ("studio", HomelessReason.closed),
+    (null, HomelessReason.closed),
+  ]) {
     test("lost words know that the computer is now $computer", () async {
       final surface = VoiceSurface(item: "other", take: ({required field, required words}) => false, round: () => null);
       final VoiceFieldId field = (surface: surface, kind: VoiceFieldKind.note, id: "other");
       await cubit.startRecording(field: field);
       when(() => connection.currentStatus).thenReturn(_on(computer: computer));
       cubit.deliver(field: field, words: "Late");
-      expect(cubit.state.homelessWords, [(words: "Late", isElsewhere: isElsewhere)]);
+      expect(cubit.state.homelessWords, [(words: "Late", reason: reason)]);
     });
   }
 

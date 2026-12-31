@@ -1,9 +1,23 @@
 import "../../foundation/models/voice/voice_input_state.dart";
 import "voice_field_id.dart";
 
-/// Spoken [words] whose field is gone; [isElsewhere] when the app has switched
-/// to another computer since the user said them.
-typedef HomelessWords = ({String words, bool isElsewhere});
+/// Why nothing takes some spoken words any more.
+enum HomelessReason() {
+  /// The page or To-do is no longer open.
+  closed,
+
+  /// The page is open, but no longer as the user saw it when they spoke.
+  pageChanged,
+
+  /// The To-do is open, but no longer as the user saw it when they spoke.
+  todoChanged,
+
+  /// The app has switched to another computer since.
+  elsewhere,
+}
+
+/// Spoken [words] whose field is gone.
+typedef HomelessWords = ({String words, HomelessReason reason});
 
 /// The dictations of the app's text fields, each from its start until its words
 /// are in or it is dropped.
