@@ -138,6 +138,8 @@ SessionDetailLoaded _loadedState({required List<MessageWithParts> messages}) {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(AnalyticsPromptsEntry.sessionBar));
+
   late _MockSessionDetailCubit cubit;
 
   setUp(() {
