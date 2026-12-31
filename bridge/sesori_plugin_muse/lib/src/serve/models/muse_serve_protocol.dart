@@ -351,6 +351,15 @@ sealed class MuseSessionStartResult with _$MuseSessionStartResult {
   factory fromJson(Map<String, dynamic> json) => _$MuseSessionStartResultFromJson(json);
 }
 
+/// A finished `bash` step's `visibleOutput` is this result as JSON; while the
+/// command runs it is the plain output.
+@Freezed(fromJson: true, toJson: false)
+sealed class MuseShellResult with _$MuseShellResult {
+  const factory({required String output}) = _MuseShellResult;
+
+  factory fromJson(Map<String, dynamic> json) => _$MuseShellResultFromJson(json);
+}
+
 @Freezed(fromJson: true, toJson: false)
 sealed class MuseToolDisplayLabel with _$MuseToolDisplayLabel {
   const factory({required String active, required String done, required String neutral}) = _MuseToolDisplayLabel;

@@ -251,6 +251,9 @@ _MuseAcpToolMeta _$MuseAcpToolMetaFromJson(Map json) =>
 Map<String, dynamic> _$MuseAcpToolMetaToJson(_MuseAcpToolMeta instance) =>
     <String, dynamic>{'museTool': ?instance.museTool};
 
+_MuseAcpShellInput _$MuseAcpShellInputFromJson(Map json) =>
+    _MuseAcpShellInput(command: json['command'] as String?);
+
 Map<String, dynamic> _$MuseAcpCommandToJson(_MuseAcpCommand instance) =>
     <String, dynamic>{
       'name': instance.name,
@@ -305,6 +308,7 @@ Map<String, dynamic> _$MuseAcpToolCallUpdateToJson(
   'toolCallId': instance.toolCallId,
   'title': ?instance.title,
   'status': _$MuseAcpToolStatusEnumMap[instance.status]!,
+  'rawInput': ?instance.rawInput,
   'content': ?instance.content?.map((e) => e.toJson()).toList(),
   '_meta': instance.meta.toJson(),
   'sessionUpdate': instance.$type,

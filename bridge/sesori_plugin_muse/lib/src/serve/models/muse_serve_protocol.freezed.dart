@@ -1389,6 +1389,142 @@ $MuseSessionCopyWith<$Res> get session {
 
 
 /// @nodoc
+mixin _$MuseShellResult {
+
+ String get output;
+/// Create a copy of MuseShellResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseShellResultCopyWith<MuseShellResult> get copyWith => _$MuseShellResultCopyWithImpl<MuseShellResult>(this as MuseShellResult, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MuseShellResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseShellResult&&(identical(other.output, _this.output) || other.output == _this.output));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as MuseShellResult;
+  return Object.hash(runtimeType,_this.output);
+}
+
+@override
+String toString() {
+  final _this = this as MuseShellResult;
+  return 'MuseShellResult(output: ${_this.output})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseShellResultCopyWith<$Res>  {
+  factory $MuseShellResultCopyWith(MuseShellResult value, $Res Function(MuseShellResult) _then) = _$MuseShellResultCopyWithImpl;
+@useResult
+$Res call({
+ String output
+});
+
+
+
+
+}
+/// @nodoc
+class _$MuseShellResultCopyWithImpl<$Res>
+    implements $MuseShellResultCopyWith<$Res> {
+  _$MuseShellResultCopyWithImpl(this._self, this._then);
+
+  final MuseShellResult _self;
+  final $Res Function(MuseShellResult) _then;
+
+/// Create a copy of MuseShellResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? output = null,}) {
+  return _then(MuseShellResult(
+output: null == output ? _self.output : output // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _MuseShellResult implements MuseShellResult {
+  const _MuseShellResult({required this.output});
+  factory _MuseShellResult.fromJson(Map<String, dynamic> json) => _$MuseShellResultFromJson(json);
+
+@override final  String output;
+
+/// Create a copy of MuseShellResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MuseShellResultCopyWith<_MuseShellResult> get copyWith => __$MuseShellResultCopyWithImpl<_MuseShellResult>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseShellResult&&(identical(other.output, output) || other.output == output));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,output);
+}
+
+@override
+String toString() {
+    return 'MuseShellResult(output: $output)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MuseShellResultCopyWith<$Res> implements $MuseShellResultCopyWith<$Res> {
+  factory _$MuseShellResultCopyWith(_MuseShellResult value, $Res Function(_MuseShellResult) _then) = __$MuseShellResultCopyWithImpl;
+@override @useResult
+$Res call({
+ String output
+});
+
+
+
+
+}
+/// @nodoc
+class __$MuseShellResultCopyWithImpl<$Res>
+    implements _$MuseShellResultCopyWith<$Res> {
+  __$MuseShellResultCopyWithImpl(this._self, this._then);
+
+  final _MuseShellResult _self;
+  final $Res Function(_MuseShellResult) _then;
+
+/// Create a copy of MuseShellResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? output = null,}) {
+  return _then(_MuseShellResult(
+output: null == output ? _self.output : output // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$MuseToolDisplayLabel {
 
  String get active; String get done; String get neutral;

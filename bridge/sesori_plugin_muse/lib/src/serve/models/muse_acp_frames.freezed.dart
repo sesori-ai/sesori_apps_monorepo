@@ -2945,6 +2945,45 @@ Map<String, dynamic> toJson() {
 
 
 
+
+/// @nodoc
+mixin _$MuseAcpShellInput {
+
+ String? get command;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _MuseAcpShellInput implements MuseAcpShellInput {
+  const _MuseAcpShellInput({required this.command});
+  factory _MuseAcpShellInput.fromJson(Map<String, dynamic> json) => _$MuseAcpShellInputFromJson(json);
+
+@override final  String? command;
+
+
+
+
+
+
+
+
+}
+
+
+
+
 /// @nodoc
 mixin _$MuseAcpCommand {
 
@@ -3146,12 +3185,21 @@ Map<String, dynamic> toJson() {
 @JsonSerializable(createFactory: false)
 
 class MuseAcpToolCallUpdate implements MuseAcpUpdate {
-  const MuseAcpToolCallUpdate({required this.toolCallId, required this.title, required this.status, required  List<MuseAcpToolContent>? content, @JsonKey(name: "_meta") required this.meta,  String? $type}): _content = content,$type = $type ?? 'tool_call_update';
+  const MuseAcpToolCallUpdate({required this.toolCallId, required this.title, required this.status, required  Map<String, dynamic>? rawInput, required  List<MuseAcpToolContent>? content, @JsonKey(name: "_meta") required this.meta,  String? $type}): _rawInput = rawInput,_content = content,$type = $type ?? 'tool_call_update';
   
 
  final  String toolCallId;
  final  String? title;
  final  MuseAcpToolStatus status;
+ final  Map<String, dynamic>? _rawInput;
+ Map<String, dynamic>? get rawInput {
+  final value = _rawInput;
+  if (value == null) return null;
+  if (_rawInput is EqualUnmodifiableMapView) return _rawInput;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
  final  List<MuseAcpToolContent>? _content;
  List<MuseAcpToolContent>? get content {
   final value = _content;

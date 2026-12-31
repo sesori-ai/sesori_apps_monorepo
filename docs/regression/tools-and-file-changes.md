@@ -347,6 +347,10 @@ sub-agent parts.
   and failed deltas preserve commands; reordered initial calls cannot overwrite
   newer evidence. Antigravity exit-only updates retain output and nonzero exit
   annotations do not change the adapter's existing ACP status semantics.
+  A Muse Code `bash` step shows its command and what it printed, not the JSON
+  result Muse wraps around it, live and after a bridge restart. A failed one
+  shows its output or, without any, Muse's reason; a refused one shows its
+  command and why it was refused.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.

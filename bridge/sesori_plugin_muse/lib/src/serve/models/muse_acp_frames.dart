@@ -260,6 +260,15 @@ sealed class MuseAcpToolMeta with _$MuseAcpToolMeta {
   factory fromJson(Map<String, dynamic> json) => _$MuseAcpToolMetaFromJson(json);
 }
 
+/// The arguments of Muse's `bash` tool, read back from a tool update's
+/// `rawInput`.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false, toStringOverride: false)
+sealed class MuseAcpShellInput with _$MuseAcpShellInput {
+  const factory({required String? command}) = _MuseAcpShellInput;
+
+  factory fromJson(Map<String, dynamic> json) => _$MuseAcpShellInputFromJson(json);
+}
+
 @Freezed(fromJson: false, toJson: true, copyWith: false, equal: false, toStringOverride: false)
 sealed class MuseAcpCommand with _$MuseAcpCommand {
   const factory({required String name, required String description}) = _MuseAcpCommand;
@@ -297,6 +306,7 @@ sealed class MuseAcpUpdate with _$MuseAcpUpdate {
     required String toolCallId,
     required String? title,
     required MuseAcpToolStatus status,
+    required Map<String, dynamic>? rawInput,
     required List<MuseAcpToolContent>? content,
     @JsonKey(name: "_meta") required MuseAcpToolMeta meta,
   }) = MuseAcpToolCallUpdate;
