@@ -85,7 +85,7 @@ class const ExternalActionModal({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: MediaQuery.textScalerOf(context).scale(84),
+                  height: 84 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
                   child: Semantics(
                     liveRegion: true,
                     child: AnimatedSwitcher(

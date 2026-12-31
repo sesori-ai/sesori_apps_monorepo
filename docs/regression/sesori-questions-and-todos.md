@@ -196,6 +196,9 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
 - Refine opens a sheet with one required text (4,000 characters at most). An empty send says to write something. The
   sheet says how many answers stay unsent, and that typed secrets are not kept. The answers stay as a draft on the device
   and are there when the page returns; a secret is in neither the draft nor the request.
+- At large text on a narrow phone, such as 320 px with 2x text, a sheet's two buttons stand one below the other with the
+  action on top, so neither label is cut off. That holds for every sheet with this pair of buttons. At normal text sizes
+  they stay side by side. The same goes for Android's 200% font size, which enlarges small text more than large text.
 - An unsent Refine message or Reject note is still there after the sheet or the page closes and opens again, until it is
   sent, the page settles while it is open, the page opens as settled, the user signs out or the app quits. Signing out
   drops unsent answers too. A list that loads never drops a note, so an unopened page answered elsewhere and given back

@@ -68,7 +68,7 @@ class _PendingFormFieldEditorState() extends State<PendingFormFieldEditor> {
             ),
           ),
           SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(40),
+            height: 40 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
             child: switch (widget.issue) {
               null => null,
               final issue => Semantics(
