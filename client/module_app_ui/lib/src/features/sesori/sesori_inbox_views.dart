@@ -39,7 +39,7 @@ MarkdownTapLinkCallback _inboxLinkTapHandler({
 
 /// The Inbox tab: a row of filters over the one list they choose, of what
 /// waits on the user, what Sesori has, what is snoozed, or what is done. A
-/// page's row opens it through [onOpenPage]; a To-do's row or approval card
+/// page's row opens it through [onOpenPage]; a To-do's row or pinned approval
 /// opens it through [onOpenTodo]. Its heading and filters scroll away with the
 /// list, behind whatever its host lays over its top. Loading, failing and the
 /// list cross-fade into each other.

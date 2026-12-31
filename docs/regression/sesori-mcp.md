@@ -717,7 +717,7 @@ own, because there a session given one breaks the profile's own servers
   saving an Always allow or running send their result notice to the new session, in the folder and with the command
   the user approved. When the user always allows the secret, the script runs with `SESORI_SECRET` (a key) or
   `SESORI_USERNAME`/`SESORI_PASSWORD` (a login) added to its `SESORI_DUTY_*` environment and the secret is marked
-  used. Otherwise the run does not run: it files one secret-run approval To-do (the same card and push as
+  used. Otherwise the run does not run: it files one secret-run approval To-do (the same request and push as
   `run_with_secret`; title "Duty “<name>”, runs every <interval>: run its script with “<secret>”", the details naming
   the duty and its interval too). While it is open, due runs are skipped quietly: no second To-do, no failure; once the secret is always allowed
   meanwhile, the next due run withdraws the To-do and runs.
