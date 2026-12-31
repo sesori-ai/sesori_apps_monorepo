@@ -4473,146 +4473,6 @@ void main() {
     await tester.pump();
   }
 
-  group("Jump to latest beside a tall draft", () {
-    const jumpToLatest = Key("session-detail-jump-to-latest");
-
-    // The test font's square letters wrap where the app's do not.
-    setUpAll(() async {
-      final font = FontLoader(PregoTextTheme.fontFamily);
-      for (final weight in const ["Regular", "Medium", "Bold"]) {
-        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
-      }
-      await font.load();
-    });
-
-    /// Opens a long chat on [screen] and scrolls into its history, ready to type.
-    Future<void> openHistory({
-      required WidgetTester tester,
-      required Size screen,
-      required FakeViewPadding safeArea,
-      required double keyboard,
-      required double textScale,
-      required bool underTabBar,
-    }) async {
-      tester.view
-        ..physicalSize = screen
-        ..devicePixelRatio = 1
-        ..viewPadding = safeArea
-        ..padding = keyboard > 0 ? FakeViewPadding(top: safeArea.top) : safeArea
-        ..viewInsets = FakeViewPadding(bottom: keyboard);
-      tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final state = _loadedState(
-        pendingQuestions: const [],
-        pendingPermissions: const [],
-        messages: [
-          for (var index = 0; index < 40; index++)
-            MessageWithParts(
-              info: Message.user(
-                invocation: null,
-                handoff: null,
-                promptId: null,
-                id: "user-$index",
-                sessionID: "session-1",
-                agent: null,
-                time: null,
-              ),
-              parts: [
-                MessagePart.text(
-                  id: "user-$index-text",
-                  sessionID: "session-1",
-                  messageID: "user-$index",
-                  text: "Message $index",
-                ),
-              ],
-            ),
-        ],
-      );
-      when(() => cubit.state).thenReturn(state);
-      whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
-      await tester.pumpWidget(_buildApp(cubit: cubit, underTabBar: underTabBar, inSesoriChat: underTabBar));
-      await tester.pumpAndSettle();
-      await tester.dragFrom(Offset(screen.width / 2, safeArea.top + 90), const Offset(0, 180));
-      await tester.pumpAndSettle();
-      await enterTypingMode(tester);
-    }
-
-    Future<void> draft({required WidgetTester tester, required int lines}) async {
-      await tester.enterText(find.byType(EditableText), List.filled(lines, "Bake").join("\n"));
-      // Would time out if the pill came and went at the limit.
-      await tester.pumpAndSettle();
-    }
-
-    void expectWholePillTappable({required String reason}) {
-      for (final edge in const [Alignment(0, -0.95), Alignment.center, Alignment(0, 0.95)]) {
-        expect(find.byKey(jumpToLatest).hitTestable(at: edge), findsOneWidget, reason: "$reason at $edge");
-      }
-    }
-
-    const small = FakeViewPadding(top: 20);
-    const large = FakeViewPadding(top: 62, bottom: 34);
-    // The most draft lines, of the composer's six, that leave the pill room at
-    // each text size.
-    for (final (name, screen, safeArea, keyboard, underTabBar, roomUpTo) in const [
-      ("320x640", Size(320, 640), FakeViewPadding(top: 24), 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 4)]),
-      ("375x667", Size(375, 667), small, 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 5)]),
-      ("375x667 with the keyboard", Size(375, 667), small, 260.0, false, [(1.0, 6), (1.35, 4), (2.0, 2), (3.12, 1)]),
-      ("375x667 with the tab bar", Size(375, 667), small, 0.0, true, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 3)]),
-      ("402x874", Size(402, 874), large, 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 6)]),
-      ("402x874 with the keyboard", Size(402, 874), large, 336.0, false, [(1.0, 6), (1.35, 6), (2.0, 5), (3.12, 2)]),
-      ("402x874 with the tab bar", Size(402, 874), large, 0.0, true, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 5)]),
-    ]) {
-      for (final (textScale, mostLines) in roomUpTo) {
-        testWidgets("shows whole or not at all on $name at text size $textScale", (tester) async {
-          await openHistory(
-            tester: tester,
-            screen: screen,
-            safeArea: safeArea,
-            keyboard: keyboard,
-            textScale: textScale,
-            underTabBar: underTabBar,
-          );
-          for (var lines = 1; lines <= 6; lines++) {
-            await draft(tester: tester, lines: lines);
-            if (lines <= mostLines) {
-              expectWholePillTappable(reason: "$lines lines");
-            } else {
-              expect(find.byKey(jumpToLatest), findsNothing, reason: "$lines lines");
-            }
-          }
-        });
-      }
-    }
-
-    testWidgets("comes back when the keyboard closes, and still jumps", (tester) async {
-      await openHistory(
-        tester: tester,
-        screen: const Size(375, 667),
-        safeArea: small,
-        keyboard: 260,
-        textScale: 1.35,
-        underTabBar: false,
-      );
-      await draft(tester: tester, lines: 6);
-      expect(find.byKey(jumpToLatest), findsNothing);
-
-      tester.view.viewInsets = FakeViewPadding.zero;
-      await tester.pumpAndSettle();
-      expectWholePillTappable(reason: "keyboard closed");
-
-      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
-      await tester.pumpAndSettle();
-      expect(find.byKey(jumpToLatest), findsNothing);
-
-      await draft(tester: tester, lines: 1);
-      await tester.tap(find.byKey(jumpToLatest));
-      await tester.pumpAndSettle();
-      expect(find.byKey(jumpToLatest), findsNothing);
-      expect(find.text("Message 39").hitTestable(), findsOneWidget);
-    });
-  });
-
   testWidgets("reconnect management refresh preserves composer focus and typing", (tester) async {
     var loaded = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
     final states = StreamController<SessionDetailState>();
@@ -8413,6 +8273,148 @@ void main() {
 
         expect(link, findsNothing);
       });
+    });
+  });
+
+  group("Jump to latest beside a tall draft", () {
+    const jumpToLatest = Key("session-detail-jump-to-latest");
+
+    // The test font's square letters wrap where the app's do not.
+    // Last in this file: a loaded font stays, and a test above reads pixels
+    // drawn with the test font.
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in const ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    /// Opens a long chat on [screen] and scrolls into its history, ready to type.
+    Future<void> openHistory({
+      required WidgetTester tester,
+      required Size screen,
+      required FakeViewPadding safeArea,
+      required double keyboard,
+      required double textScale,
+      required bool underTabBar,
+    }) async {
+      tester.view
+        ..physicalSize = screen
+        ..devicePixelRatio = 1
+        ..viewPadding = safeArea
+        ..padding = keyboard > 0 ? FakeViewPadding(top: safeArea.top) : safeArea
+        ..viewInsets = FakeViewPadding(bottom: keyboard);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final state = _loadedState(
+        pendingQuestions: const [],
+        pendingPermissions: const [],
+        messages: [
+          for (var index = 0; index < 40; index++)
+            MessageWithParts(
+              info: Message.user(
+                invocation: null,
+                handoff: null,
+                promptId: null,
+                id: "user-$index",
+                sessionID: "session-1",
+                agent: null,
+                time: null,
+              ),
+              parts: [
+                MessagePart.text(
+                  id: "user-$index-text",
+                  sessionID: "session-1",
+                  messageID: "user-$index",
+                  text: "Message $index",
+                ),
+              ],
+            ),
+        ],
+      );
+      when(() => cubit.state).thenReturn(state);
+      whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+      await tester.pumpWidget(_buildApp(cubit: cubit, underTabBar: underTabBar, inSesoriChat: underTabBar));
+      await tester.pumpAndSettle();
+      await tester.dragFrom(Offset(screen.width / 2, safeArea.top + 90), const Offset(0, 180));
+      await tester.pumpAndSettle();
+      await enterTypingMode(tester);
+    }
+
+    Future<void> draft({required WidgetTester tester, required int lines}) async {
+      await tester.enterText(find.byType(EditableText), List.filled(lines, "Bake").join("\n"));
+      // Would time out if the pill came and went at the limit.
+      await tester.pumpAndSettle();
+    }
+
+    void expectWholePillTappable({required String reason}) {
+      for (final edge in const [Alignment(0, -0.95), Alignment.center, Alignment(0, 0.95)]) {
+        expect(find.byKey(jumpToLatest).hitTestable(at: edge), findsOneWidget, reason: "$reason at $edge");
+      }
+    }
+
+    const small = FakeViewPadding(top: 20);
+    const large = FakeViewPadding(top: 62, bottom: 34);
+    // The most draft lines, of the composer's six, that leave the pill room at
+    // each text size.
+    for (final (name, screen, safeArea, keyboard, underTabBar, roomUpTo) in const [
+      ("320x640", Size(320, 640), FakeViewPadding(top: 24), 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 4)]),
+      ("375x667", Size(375, 667), small, 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 5)]),
+      ("375x667 with the keyboard", Size(375, 667), small, 260.0, false, [(1.0, 6), (1.35, 4), (2.0, 2), (3.12, 1)]),
+      ("375x667 with the tab bar", Size(375, 667), small, 0.0, true, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 3)]),
+      ("402x874", Size(402, 874), large, 0.0, false, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 6)]),
+      ("402x874 with the keyboard", Size(402, 874), large, 336.0, false, [(1.0, 6), (1.35, 6), (2.0, 5), (3.12, 2)]),
+      ("402x874 with the tab bar", Size(402, 874), large, 0.0, true, [(1.0, 6), (1.35, 6), (2.0, 6), (3.12, 5)]),
+    ]) {
+      for (final (textScale, mostLines) in roomUpTo) {
+        testWidgets("shows whole or not at all on $name at text size $textScale", (tester) async {
+          await openHistory(
+            tester: tester,
+            screen: screen,
+            safeArea: safeArea,
+            keyboard: keyboard,
+            textScale: textScale,
+            underTabBar: underTabBar,
+          );
+          for (var lines = 1; lines <= 6; lines++) {
+            await draft(tester: tester, lines: lines);
+            if (lines <= mostLines) {
+              expectWholePillTappable(reason: "$lines lines");
+            } else {
+              expect(find.byKey(jumpToLatest), findsNothing, reason: "$lines lines");
+            }
+          }
+        });
+      }
+    }
+
+    testWidgets("comes back when the keyboard closes, and still jumps", (tester) async {
+      await openHistory(
+        tester: tester,
+        screen: const Size(375, 667),
+        safeArea: small,
+        keyboard: 260,
+        textScale: 1.35,
+        underTabBar: false,
+      );
+      await draft(tester: tester, lines: 6);
+      expect(find.byKey(jumpToLatest), findsNothing);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expectWholePillTappable(reason: "keyboard closed");
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      expect(find.byKey(jumpToLatest), findsNothing);
+
+      await draft(tester: tester, lines: 1);
+      await tester.tap(find.byKey(jumpToLatest));
+      await tester.pumpAndSettle();
+      expect(find.byKey(jumpToLatest), findsNothing);
+      expect(find.text("Message 39").hitTestable(), findsOneWidget);
     });
   });
 }
