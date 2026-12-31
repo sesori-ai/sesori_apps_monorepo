@@ -789,8 +789,11 @@ class Orchestrator({
     final interactionPushListener = InteractionPushListener(
       tracker: pushTracker,
       dispatcher: pushDispatcher,
-      isSesoriAgentSession: ({required sessionId}) =>
-          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.agent,
+      roleOfSession: _sesoriAgents.roleOfSession,
+      profileNameOfChat: ({required sessionId}) async {
+        final chat = await _sesoriAgents.agentForSession(sessionId: sessionId);
+        return chat == null ? null : (await _sesoriProfiles.profileById(id: chat.profileId))?.name;
+      },
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,

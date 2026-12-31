@@ -201,6 +201,7 @@ Future<SendNotificationPayload> _payload({
       allowAlways: asked.allowAlways,
     ),
     permissionAsker: asker,
+    ownChat: null,
   );
   await pumpEventQueue();
   return client.sent.single;

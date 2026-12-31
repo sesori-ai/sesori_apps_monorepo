@@ -20,8 +20,14 @@ class PushDispatcher({
   /// Whether it was logged that the auth server can't take pushes back yet.
   bool _loggedMissingDismiss = false;
 
-  void dispatchImmediateIfApplicable({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
-    _sendImmediateNotificationIfApplicable(event: event, permissionAsker: permissionAsker);
+  /// [ownChat] when [event] is a request of Sesori's own chat, whose push is
+  /// titled by its profile.
+  void dispatchImmediateIfApplicable({
+    required SesoriSseEvent event,
+    required PushPermissionAsker? permissionAsker,
+    required PushOwnChat? ownChat,
+  }) {
+    _sendImmediateNotificationIfApplicable(event: event, permissionAsker: permissionAsker, ownChat: ownChat);
   }
 
   /// A scheduled task run that could not start. It names no session, so it
@@ -157,6 +163,7 @@ class PushDispatcher({
   void _sendImmediateNotificationIfApplicable({
     required SesoriSseEvent event,
     required PushPermissionAsker? permissionAsker,
+    required PushOwnChat? ownChat,
   }) {
     final notificationData = _contentBuilder.extractNotificationData(event: event, permissionAsker: permissionAsker);
     if (notificationData == null) {
@@ -188,7 +195,7 @@ class PushDispatcher({
     _sendNotification(
       category: notificationData.category,
       eventType: notificationData.eventType,
-      title: notificationData.title,
+      title: ownChat == null ? notificationData.title : _contentBuilder.sesoriTitle(profileName: ownChat.profileName),
       body: notificationData.body,
       sessionId: sessionId,
       projectId: projectId,

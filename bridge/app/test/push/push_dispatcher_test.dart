@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
 import "package:sesori_bridge/src/push/push_send_exception.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -53,6 +54,7 @@ void main() {
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
         permissionAsker: null,
+        ownChat: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -61,6 +63,57 @@ void main() {
       expect(payload.data?.eventType, equals(NotificationEventType.questionAsked));
       expect(payload.data?.bridgeId, equals("br_this_computer"));
     });
+
+    for (final (:name, :title) in [
+      (name: "Work", title: "Sesori · Work"),
+      (name: "*Side* [x](y) `#1` _z_ <b>", title: "Sesori · *Side* [x](y) `#1` _z_ <b>"),
+      (
+        name: "The very long name of a profile for all the work of the week",
+        title: "Sesori · The very long name of a profile for all...",
+      ),
+      (name: null, title: "Sesori"),
+    ]) {
+      test("the own chat of profile $name titles its question and permission '$title'", () async {
+        final harness = _newHarness(ownChats: {"sesori": name});
+        const question = QuestionInfo(header: "Prompt", question: "Continue?");
+        for (final sessionId in ["sesori", "other"]) {
+          harness.listener.handleSseEvent(
+            event: SesoriSseEvent.questionAsked(
+              id: "q-$sessionId",
+              sessionID: "$sessionId-child",
+              displaySessionId: sessionId,
+              questions: const [question],
+            ),
+            permissionAsker: null,
+          );
+          harness.listener.handleSseEvent(
+            event: SesoriSseEvent.permissionAsked(
+              requestID: "p-$sessionId",
+              sessionID: sessionId,
+              displaySessionId: null,
+              tool: "bash",
+              description: "Run ls",
+            ),
+            permissionAsker: (name: "Codex", viaSesori: false),
+          );
+        }
+        await pumpEventQueue();
+
+        List<({String title, String body})> sentFor({required String sessionId}) => [
+          for (final payload in harness.client.sentPayloads)
+            if (payload.data?.sessionId == sessionId) (title: payload.title, body: payload.body),
+        ];
+        const permissionBody = "Codex wants to run a command. Open Sesori to see it.";
+        expect(sentFor(sessionId: "sesori"), [
+          (title: title, body: "Continue?"),
+          (title: title, body: permissionBody),
+        ]);
+        expect(sentFor(sessionId: "other"), [
+          (title: "Question requires input", body: "Continue?"),
+          (title: "Permission requested", body: permissionBody),
+        ]);
+      });
+    }
 
     test("rapid permissions and questions all notify their display session", () {
       final harness = _newHarness(now: () => DateTime(2026, 1, 1));
@@ -148,6 +201,7 @@ void main() {
           description: "Run ls",
         ),
         permissionAsker: null,
+        ownChat: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -169,6 +223,7 @@ void main() {
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
         permissionAsker: null,
+        ownChat: null,
       );
       harness.dispatcher.dispatchImmediateIfApplicable(
         event: const SesoriSseEvent.permissionAsked(
@@ -179,6 +234,7 @@ void main() {
           description: "Run tests",
         ),
         permissionAsker: null,
+        ownChat: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(2));
@@ -195,6 +251,7 @@ void main() {
       harness.dispatcher.dispatchImmediateIfApplicable(
         event: const SesoriSseEvent.installationUpdateAvailable(version: "1.2.3"),
         permissionAsker: null,
+        ownChat: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -562,6 +619,7 @@ _newHarness({
   FakePushNotificationClient? client,
   PushSessionStateTracker? tracker,
   DateTime Function()? now,
+  Map<String, String?> ownChats = const {},
 }) {
   final resolvedClient = client ?? FakePushNotificationClient();
   final resolvedTracker = tracker ?? PushSessionStateTracker(now: now ?? DateTime.now);
@@ -575,7 +633,11 @@ _newHarness({
   final listener = InteractionPushListener(
     tracker: resolvedTracker,
     dispatcher: dispatcher,
-    isSesoriAgentSession: ({required String sessionId}) => false,
+    roleOfSession: ({required sessionId}) => ownChats.containsKey(sessionId) ? SesoriAgentRole.orchestrator : null,
+    profileNameOfChat: ({required sessionId}) async => switch (ownChats[sessionId]) {
+      null => throw StateError("no profile"),
+      final name => name,
+    },
   );
   final maintenanceListener = MaintenancePushListener(tracker: resolvedTracker);
 
