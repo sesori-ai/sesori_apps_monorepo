@@ -3484,7 +3484,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailContinuePromptPending => 'Your message is already on its way.';
 
   @override
-  String get sessionDetailContinueAlreadyContinued => 'This turn already continued.';
+  String get sessionDetailContinueAlreadyContinued => 'This answer was already continued.';
 
   @override
   String get sessionDetailCompactionTurnEnded => 'the turn ended first';

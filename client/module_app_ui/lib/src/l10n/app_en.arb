@@ -2745,7 +2745,7 @@
   "@sessionDetailContinueSessionWorking": {"description": "Alert shown when the user taps Continue under an interrupted turn just as the session started working."},
   "sessionDetailContinuePromptPending": "Your message is already on its way.",
   "@sessionDetailContinuePromptPending": {"description": "Alert shown when the user taps Continue under an interrupted turn while a message is already being sent, such as after a second tap on Continue."},
-  "sessionDetailContinueAlreadyContinued": "This turn already continued.",
+  "sessionDetailContinueAlreadyContinued": "This answer was already continued.",
   "@sessionDetailContinueAlreadyContinued": {"description": "Alert shown when the user taps Continue under an interrupted turn that a later turn has already followed."},
   "sessionDetailCompactionTurnEnded": "the turn ended first",
   "@sessionDetailCompactionTurnEnded": {"description": "Reason after 'Compaction failed' when the agent's turn ended, or the agent exited, before the compaction finished, e.g. 'Compaction failed · the turn ended first'. Lowercase because it follows a separator."},

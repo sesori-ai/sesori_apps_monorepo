@@ -5851,7 +5851,7 @@ abstract class AppLocalizations {
   /// Alert shown when the user taps Continue under an interrupted turn that a later turn has already followed.
   ///
   /// In en, this message translates to:
-  /// **'This turn already continued.'**
+  /// **'This answer was already continued.'**
   String get sessionDetailContinueAlreadyContinued;
 
   /// Reason after 'Compaction failed' when the agent's turn ended, or the agent exited, before the compaction finished, e.g. 'Compaction failed · the turn ended first'. Lowercase because it follows a separator.

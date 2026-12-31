@@ -10395,7 +10395,7 @@ void main() {
       await tester.pump();
 
       expect(harness.continueTaps, 1);
-      expect(find.text("This turn already continued."), findsOneWidget);
+      expect(find.text("This answer was already continued."), findsOneWidget);
       await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
       expect(find.byKey(_jumpToLatestKey), findsNothing, reason: "the reader is back at the newest rows");
     });
