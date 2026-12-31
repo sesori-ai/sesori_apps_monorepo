@@ -301,39 +301,48 @@ void main() {
     ]);
   });
 
-  testWidgets("a right-click on a link in the question offers Copy link", (tester) async {
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
-      return null;
-    });
-    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    final router = _createRouter(
-      question: _questionAsked(
-        questions: const [
-          QuestionInfo(
-            question: "Follow [the guide](https://example.com/guide)?",
-            header: "Guide",
-            multiple: false,
-            custom: false,
-            options: [QuestionOption(label: "Yes", description: "Follow it")],
-          ),
-        ],
-      ),
-      capture: _ReplyCapture(),
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_buildApp(router: router));
-    await _openQuestionModal(tester);
+  for (final (:label, :question, :target) in [
+    (label: "a link", question: "Follow [the guide](https://example.com/guide)?", target: find.byType(ChatLink)),
+    (
+      label: "a picture that is a link",
+      question: "Follow [![Guide](https://example.com/guide.png)](https://example.com/guide)",
+      target: find.byType(MarkdownMessageImage),
+    ),
+  ]) {
+    testWidgets("a right-click on $label in the question offers Copy link", (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final router = _createRouter(
+        question: _questionAsked(
+          questions: [
+            QuestionInfo(
+              question: question,
+              header: "Guide",
+              multiple: false,
+              custom: false,
+              options: const [QuestionOption(label: "Yes", description: "Follow it")],
+            ),
+          ],
+        ),
+        capture: _ReplyCapture(),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_buildApp(router: router));
+      await _openQuestionModal(tester);
 
-    await tester.tap(find.byType(ChatLink), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("Copy link"));
-    await tester.pump();
+      await tester.tap(target, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Copy link"));
+      await tester.pump();
 
-    expect(copied, "https://example.com/guide");
-    await tester.pumpAndSettle(const Duration(seconds: 5));
-  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+      expect(copied, "https://example.com/guide");
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+  }
 
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
     final capture = _ReplyCapture();
