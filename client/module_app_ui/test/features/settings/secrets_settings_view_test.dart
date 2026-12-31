@@ -210,6 +210,36 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets("rounds what is left to the minute, never to 0m and without empty parts", (tester) async {
+      final picked = DateTime(2026, 5, 4, 12);
+      var now = picked;
+      await withClock(Clock(() => now), () async {
+        for (final (chosen, passed, shown) in const [
+          (Duration(hours: 4), Duration.zero, "4h left"),
+          (Duration(hours: 4), Duration(seconds: 3), "4h left"),
+          // The computer's clock is ahead of the phone's.
+          (Duration(hours: 4), Duration(seconds: -3), "4h left"),
+          (Duration(hours: 4), Duration(seconds: 50), "3h 59m left"),
+          (Duration(days: 7), Duration(seconds: 3), "7d left"),
+          (Duration(days: 7), Duration(minutes: 1), "6d 23h left"),
+          (Duration(minutes: 5), Duration(minutes: 4, seconds: 50), "1m left"),
+        ]) {
+          now = picked;
+          final secret = allowed(left: {"Orders": chosen, "Sesori": chosen});
+          now = picked.add(passed);
+          await tester.pumpWidget(const SizedBox());
+          await pump(
+            tester,
+            state: SecretsReady(secrets: [secret], pending: const {}),
+          );
+          await tester.tap(find.byKey(const ValueKey("secret-s2")));
+          await tester.pumpAndSettle();
+          expect(find.textContaining(", $shown"), findsOneWidget, reason: "$chosen, $passed later");
+        }
+      });
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets("names the agents it counts for when it isn't all of them", (tester) async {
       await withClock(Clock.fixed(DateTime(2026, 5, 4, 16, 30)), () async {
         await pump(
