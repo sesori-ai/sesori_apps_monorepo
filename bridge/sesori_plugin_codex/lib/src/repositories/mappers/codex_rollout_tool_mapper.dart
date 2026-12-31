@@ -639,6 +639,9 @@ class const CodexRolloutToolMapper({
     // and no executor envelope. Its `success: false` stays internal and is not
     // written to the rollout, so this leading prefix is the only signal.
     if (output.startsWith("exec_command failed: ")) return true;
+    // Codex heads the result of a code-mode script that threw with this line,
+    // also when the script threw because its command was refused.
+    if (output.startsWith("Script failed\n")) return true;
     final lines = output.split(RegExp(r"\r?\n"));
     final outputBoundary = lines.indexWhere(
       (line) => RegExp(r"^(?:Final )?Output:\s*$", caseSensitive: false).hasMatch(line),
