@@ -82,6 +82,7 @@ const Set<String> sesoriToolNames = {
   "set_agent_model",
   "set_pr_auto_merge",
   "share_skill",
+  "start_one_off_task",
   "unblock_work_item",
   "unmark_pr_ready",
   "unwatch_pr",
