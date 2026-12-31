@@ -98,6 +98,23 @@ void main() {
       expect(controller.offset, 500);
     });
 
+    // The controls clear the home indicator as the keyboard uncovers it, so they
+    // grow by what the page gains and only a rounding error is left.
+    testWidgets("detached, the rows stay put as the keyboard's last pixels close", (tester) async {
+      for (final offset in [500.0, 1500.0, 3000.0]) {
+        await pumpList(tester, inset: 120, detached: true, keyboard: 34);
+        controller.jumpTo(offset);
+        await tester.pump();
+        final index = offset ~/ 50 + 5;
+        final top = rowTop(tester, index: index);
+        for (var keyboard = 34.0; keyboard > 0.01; keyboard *= 0.83) {
+          await pumpList(tester, inset: 154 - keyboard, detached: true, keyboard: keyboard);
+          expect(tester.takeException(), isNull, reason: "$keyboard px left at $offset");
+          expect(rowTop(tester, index: index), moreOrLessEquals(top), reason: "$keyboard px left at $offset");
+        }
+      }
+    });
+
     testWidgets("following the newest end, the rows rise with the inset and the keyboard", (tester) async {
       await pumpList(tester, inset: 0, detached: false, keyboard: 0);
       final top = rowTop(tester, index: 0);
