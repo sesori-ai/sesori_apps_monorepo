@@ -161,11 +161,12 @@ void main() {
         "All agents",
         "The server refused your key. To use a new one, remove the server and add it again.",
         "The server no longer answers without a key. Remove it and add it again with one.",
-        "Sign in again",
         "Update the app to see its state",
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
+      // A sign-in in the browser shares it with one this app doesn't know.
+      expect(find.text("Sign in again"), findsNWidgets(2));
     });
 
     testWidgets("says who may use each server, with its tools when known", (tester) async {
@@ -355,11 +356,12 @@ void main() {
     testWidgets("has a sentence for every problem, and keeps the fields", (tester) async {
       await openSheet(tester);
       await fill(tester);
-      final sentences = <String>{};
-      for (final failure in <AddMcpServerFailure>[
-        for (final problem in AddedMcpServerProblem.values) AddMcpServerRefused(problem: problem, name: "Tickets"),
-        const AddMcpServerUnconfirmed(),
-      ]) {
+      // What each sentence is shown for; null is the lost connection.
+      final sentences = <String, Set<AddedMcpServerProblem?>>{};
+      for (final problem in [...AddedMcpServerProblem.values, null]) {
+        final AddMcpServerFailure failure = problem == null
+            ? const AddMcpServerUnconfirmed()
+            : AddMcpServerRefused(problem: problem, name: "Tickets");
         addStates.add(const AddMcpServerTrying(attemptId: "a1"));
         await tester.pump();
         addStates.add(AddMcpServerEditing(failure: failure));
@@ -367,12 +369,25 @@ void main() {
         final shown = find.byWidgetPredicate(
           (widget) => widget is Text && "${widget.key}".contains("add-mcp-server-problem-"),
         );
-        sentences.add(tester.widget<Text>(shown).data ?? "");
+        sentences.putIfAbsent(tester.widget<Text>(shown).data ?? "", () => {}).add(problem);
         expect(find.descendant(of: find.byKey(_address), matching: find.textContaining("example")), findsOneWidget);
       }
-      expect(sentences, hasLength(AddedMcpServerProblem.values.length + 1));
-      expect(sentences, contains("Tickets didn't accept this key. Nothing was added. Check it and try again."));
-      expect(sentences.where((sentence) => sentence.contains("this computer")), isEmpty);
+      // This sheet can't sign in in the browser yet, so those problems share the general sentence.
+      expect(sentences.values.where((problems) => problems.length > 1), [
+        {
+          AddedMcpServerProblem.browserSignInUnavailable,
+          AddedMcpServerProblem.signInAddressRefused,
+          AddedMcpServerProblem.signInDeclined,
+          AddedMcpServerProblem.signInExpired,
+          AddedMcpServerProblem.signInReturnRefused,
+          AddedMcpServerProblem.signInRefused,
+          AddedMcpServerProblem.signInTooLong,
+          AddedMcpServerProblem.serverChanged,
+          AddedMcpServerProblem.unknown,
+        },
+      ]);
+      expect(sentences.keys, contains("Tickets didn't accept this key. Nothing was added. Check it and try again."));
+      expect(sentences.keys.where((sentence) => sentence.contains("this computer")), isEmpty);
     });
   });
 
