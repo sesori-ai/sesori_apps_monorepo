@@ -164,7 +164,7 @@ class _ScreenState() extends State<_Screen> {
                       Expanded(
                         // The page beneath leaves the keyboard to its composer.
                         child: Padding(
-                          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                          padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
                           child: _buildBody(context: context, pages: pages),
                         ),
                       ),
