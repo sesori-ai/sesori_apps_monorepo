@@ -9,7 +9,7 @@ listens on `127.0.0.1` only.
 
 ## Start and stop
 
-Needs macOS, Python 3.10+, Go and Claude Code. Build the bridge and the relay once:
+Needs macOS, Python 3.10+, Go and npm. Build the bridge and the relay once:
 
 ```bash
 (cd bridge && dart pub get) && make -C bridge/app build
@@ -17,9 +17,18 @@ git clone https://github.com/sesori-ai/sesori_relay_server.git /private/tmp/seso
 go build -C /private/tmp/sesori-relay -o /private/tmp/sesori-relay/relay-bin ./cmd/relay
 ```
 
+Download a copy of Claude Code too. An installed one can update itself in the middle of a test, so `up.sh` doesn't take
+it. npm checks the download against the published checksum (on an Intel Mac, use `darwin-x64`):
+
+```bash
+mkdir -p /private/tmp/claude-copy && cd /private/tmp/claude-copy
+npm pack @anthropic-ai/claude-code-darwin-arm64@2.1.332 && tar -xzf *.tgz
+```
+
 Then, from this folder:
 
 ```bash
+export CLAUDE_BIN=/private/tmp/claude-copy/package/claude
 ./up.sh /private/tmp/my-test ../../bridge/app/build/cli/bundle/bin/bridge /private/tmp/sesori-relay/relay-bin
 ./drv.py /private/tmp/my-test GET /projects
 python3 -c 'from drv import *; print(create("/private/tmp/my-test", "/private/tmp/my-test/work", "SAY hello"))'
@@ -41,7 +50,7 @@ If `up.sh` already failed while creating the sandbox, `down.sh` refuses; run `./
 |---|---|
 | `PORT` | First of four ports: login, relay, model, debug server. Default 9940; pick another range for a parallel run. |
 | `TAP=1` | Logs Claude Code's stream-json frames to `log/frames-<session>.jsonl`. |
-| `CLAUDE_BIN` | Another Claude Code binary. |
+| `CLAUDE_BIN` | Required: the downloaded copy of Claude Code. `up.sh` stops without it, or when it is the installed one. The sandbox turns its updater off. |
 
 `fake_anthropic.py` explains the prompt markers (`SAY`, `CALL`, `PLAN`) that script a turn. All logs are in
 `<dir>/log`.
