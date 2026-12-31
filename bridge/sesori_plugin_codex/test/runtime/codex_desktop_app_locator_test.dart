@@ -7,18 +7,27 @@ import "package:test/test.dart";
 
 void main() {
   group("codexDesktopAppCliCandidates", () {
-    test("macOS probes both bundle names under system and user Applications", () {
+    test("macOS probes both bundle names and CLI places under system and user Applications", () {
       final candidates = codexDesktopAppCliCandidates(
         environment: const {"HOME": "/Users/dev"},
         os: PlatformOs.macos,
       );
 
-      expect(candidates, [
-        p.join("/Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
-        p.join("/Applications", "Codex.app", "Contents", "Resources", "codex"),
-        p.join("/Users/dev", "Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
-        p.join("/Users/dev", "Applications", "Codex.app", "Contents", "Resources", "codex"),
-      ]);
+      const inApp = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+      const inOlderApp = "Contents/Resources/codex";
+      expect(
+        candidates,
+        [
+          "/Applications/ChatGPT.app/$inApp",
+          "/Applications/ChatGPT.app/$inOlderApp",
+          "/Applications/Codex.app/$inApp",
+          "/Applications/Codex.app/$inOlderApp",
+          "/Users/dev/Applications/ChatGPT.app/$inApp",
+          "/Users/dev/Applications/ChatGPT.app/$inOlderApp",
+          "/Users/dev/Applications/Codex.app/$inApp",
+          "/Users/dev/Applications/Codex.app/$inOlderApp",
+        ].map(p.normalize),
+      );
     });
 
     test("macOS omits user Applications without a home directory", () {
@@ -27,7 +36,7 @@ void main() {
         os: PlatformOs.macos,
       );
 
-      expect(candidates, hasLength(2));
+      expect(candidates, hasLength(4));
       expect(candidates, everyElement(startsWith("/Applications")));
     });
 
