@@ -1,11 +1,13 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
@@ -21,6 +23,7 @@ import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
+import "secret_time_sheet.dart";
 import "sesori_agent_parts.dart";
 import "sesori_inbox_filter_view.dart";
 import "sesori_inbox_item_menu.dart";
@@ -909,7 +912,11 @@ _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations
     detail: todo.result == null ? _nonBlank(text: reason) : null,
   ),
   // An approval closes as the user answered it.
-  (InboxTodoPlacement.approval, SesoriInboxTodoDone()) => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),
+  // Its note says when the answer to another request covered it.
+  (InboxTodoPlacement.approval, SesoriInboxTodoDone(:final note)) => (
+    tag: loc.sesoriApprovalOutcomeApproved,
+    detail: _nonBlank(text: note),
+  ),
   (InboxTodoPlacement.approval, SesoriInboxTodoCantDo()) => (tag: loc.sesoriApprovalOutcomeDenied, detail: null),
   // A bug report closes as sent to Sesori, or not sent with the user's note.
   (InboxTodoPlacement.bugReport, SesoriInboxTodoDone()) => (tag: loc.sesoriIssueReportOutcomeSent, detail: null),
@@ -943,24 +950,27 @@ Future<void> showSesoriTodo({
   required SesoriSenderOpener openSender,
 }) {
   final cubit = context.read<InboxCubit>();
+  final detail = SesoriTodoDetail(
+    todo: todo,
+    openExternalLink: openExternalLink,
+    createFilePreviewCubit: createFilePreviewCubit,
+    knownClosed: knownClosed,
+    createMcpSignInCubit: createMcpSignInCubit,
+    openIssueReportEditor: openIssueReportEditor,
+    openSender: openSender,
+  );
+  final scrolls = SesoriTodoDetail.scrollsItself(todo: todo);
   return showPregoModal<void>(
     context: context,
     title: _todoTitle(todo: todo, loc: context.loc),
-    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    bodySize: scrolls ? PregoBottomSheetBodySize.full : PregoBottomSheetBodySize.seventyPercent,
     routeSettings: InboxItemRouteSettings(itemId: todo.id),
     builder: (_) => BlocProvider.value(
       value: cubit,
-      child: SingleChildScrollView(
-        child: SesoriTodoDetail(
-          todo: todo,
-          openExternalLink: openExternalLink,
-          createFilePreviewCubit: createFilePreviewCubit,
-          knownClosed: knownClosed,
-          createMcpSignInCubit: createMcpSignInCubit,
-          openIssueReportEditor: openIssueReportEditor,
-          openSender: openSender,
-        ),
-      ),
+      // The surface colour, so the answers' fade matches it.
+      child: scrolls
+          ? Material(color: context.prego.colors.bgSecondary, child: detail)
+          : SingleChildScrollView(child: detail),
     ),
   );
 }
@@ -1013,6 +1023,15 @@ class const SesoriTodoPage({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final detail = SesoriTodoDetail(
+      todo: todo,
+      openExternalLink: openExternalLink,
+      createFilePreviewCubit: createFilePreviewCubit,
+      knownClosed: knownClosed,
+      createMcpSignInCubit: createMcpSignInCubit,
+      openIssueReportEditor: openIssueReportEditor,
+      openSender: openSender,
+    );
     return PregoGlassScaffold(
       title: _todoTitle(todo: todo, loc: context.loc),
       titleLeading: null,
@@ -1021,17 +1040,11 @@ class const SesoriTodoPage({
       slivers: [
         SliverPadding(
           padding: EdgeInsetsDirectional.fromSTEB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
-          sliver: SliverToBoxAdapter(
-            child: SesoriTodoDetail(
-              todo: todo,
-              openExternalLink: openExternalLink,
-              createFilePreviewCubit: createFilePreviewCubit,
-              knownClosed: knownClosed,
-              createMcpSignInCubit: createMcpSignInCubit,
-              openIssueReportEditor: openIssueReportEditor,
-              openSender: openSender,
-            ),
-          ),
+          sliver: SesoriTodoDetail.scrollsItself(todo: todo)
+              ? SliverFillRemaining(
+                  child: Material(color: context.prego.colors.bgSurface1, child: detail),
+                )
+              : SliverToBoxAdapter(child: detail),
         ),
       ],
     );
@@ -1085,6 +1098,11 @@ class const SesoriTodoDetail({
   /// Opens the chat of the agent, or Sesori, that sent a notification To-do.
   required final SesoriSenderOpener openSender,
 }) extends StatefulWidget {
+  /// Whether [todo]'s detail scrolls by itself in the height it gets, as an
+  /// approval does to keep its answers in place, rather than taking all the
+  /// height it needs.
+  static bool scrollsItself({required SesoriInboxTodo todo}) => todo.kind is SesoriInboxApproval;
+
   @override
   State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
 }

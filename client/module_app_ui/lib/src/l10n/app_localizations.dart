@@ -10210,6 +10210,66 @@ abstract class AppLocalizations {
   /// **'Approve'**
   String get sesoriApprovalApprove;
 
+  /// Answer to an agent's request to use a saved secret: this command only.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow once'**
+  String get sesoriApprovalAllowOnce;
+
+  /// Answer to an agent's request to use a saved secret: opens the choice of how long.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow for a time'**
+  String get sesoriApprovalAllowForATime;
+
+  /// Answer to an agent's request to use a saved secret: without asking for this long.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow for {time}'**
+  String sesoriApprovalAllowFor(String time);
+
+  /// No description provided for @sesoriSecretTimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow for how long?'**
+  String get sesoriSecretTimeTitle;
+
+  /// No description provided for @sesoriSecretTimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 minute} other{{count} minutes}}'**
+  String sesoriSecretTimeMinutes(int count);
+
+  /// No description provided for @sesoriSecretTimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 hour} other{{count} hours}}'**
+  String sesoriSecretTimeHours(int count);
+
+  /// No description provided for @sesoriSecretTimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 day} other{{count} days}}'**
+  String sesoriSecretTimeDays(int count);
+
+  /// Under a time a secret can be allowed for: when it ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time} today'**
+  String sesoriSecretTimeUntilToday(String time);
+
+  /// No description provided for @sesoriSecretTimeUntilTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Until tomorrow {time}'**
+  String sesoriSecretTimeUntilTomorrow(String time);
+
+  /// No description provided for @sesoriSecretTimeUntilDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {day}, {time}'**
+  String sesoriSecretTimeUntilDay(String day, String time);
+
   /// No description provided for @sesoriApprovalDeny.
   ///
   /// In en, this message translates to:
@@ -10234,11 +10294,11 @@ abstract class AppLocalizations {
   /// **'This approval is already answered.'**
   String get sesoriApprovalAlreadyAnswered;
 
-  /// No description provided for @sesoriApprovalFrom.
+  /// Approval detail fact label: why the agent asks, in its own words.
   ///
   /// In en, this message translates to:
-  /// **'From'**
-  String get sesoriApprovalFrom;
+  /// **'Reason'**
+  String get sesoriApprovalReason;
 
   /// No description provided for @sesoriApprovalSecret.
   ///
@@ -10264,11 +10324,35 @@ abstract class AppLocalizations {
   /// **'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.'**
   String get sesoriApprovalRunsAsYou;
 
-  /// Approval detail: what Approve and Always allow do. Always allow covers every later run with the secret, whoever asks.
+  /// Approval detail, from a computer that can't allow a time: what Allow once and Always allow do. Always allow covers every later run with the secret, whoever asks.
   ///
   /// In en, this message translates to:
   /// **'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
   String get sesoriApprovalRunsOnce;
+
+  /// No description provided for @sesoriApprovalCoversTime.
+  ///
+  /// In en, this message translates to:
+  /// **'For {time}, every command from {agent} with this secret runs without asking, also those waiting now.'**
+  String sesoriApprovalCoversTime(String time, String agent);
+
+  /// No description provided for @sesoriApprovalFromSesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori'**
+  String get sesoriApprovalFromSesori;
+
+  /// No description provided for @sesoriApprovalStopInSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'You can stop it in Settings › Secrets.'**
+  String get sesoriApprovalStopInSettings;
+
+  /// Right above the answers of a request to use a saved secret, when the agent named no time: what they cover.
+  ///
+  /// In en, this message translates to:
+  /// **'It runs once. Allow for a time or Always allow lets waiting and later runs with this secret go ahead without asking, until the time is up or you stop it in Settings › Secrets.'**
+  String get sesoriApprovalRunsOnceOrTime;
 
   /// Approval detail: what approving a command whose output is saved as a new secret means.
   ///

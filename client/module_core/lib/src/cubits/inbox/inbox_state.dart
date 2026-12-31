@@ -482,6 +482,7 @@ enum TodoOutcomeKind() {
   /// An approval's answers.
   approve,
   deny,
+  allowForTime,
   alwaysAllow,
 }
 

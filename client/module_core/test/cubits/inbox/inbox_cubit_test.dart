@@ -777,13 +777,17 @@ void main() {
 
     test("Approve settles the approval as done, unreported", () async {
       when(
-        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.alwaysAllow),
+        () => inboxRepository.answerApproval(
+          todoId: "high",
+          decision: SesoriApprovalDecision.alwaysAllow,
+          allowFor: null,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
 
       expect(
-        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.alwaysAllow),
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.alwaysAllow, allowFor: null),
         TodoOutcomeResult.sent,
       );
 
@@ -795,26 +799,26 @@ void main() {
 
     test("Deny settles the approval as can't do; an answered one says so", () async {
       when(
-        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny),
+        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny, allowFor: null),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
       final cubit = createCubit();
       await pumpEventQueue();
 
       expect(
-        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny),
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny, allowFor: null),
         TodoOutcomeResult.alreadySettled,
       );
     });
 
     test("a failed approval answer keeps it open with its failure", () async {
       when(
-        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve),
+        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve, allowFor: null),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final cubit = createCubit();
       await pumpEventQueue();
 
       expect(
-        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve),
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve, allowFor: null),
         TodoOutcomeResult.failed,
       );
       final loaded = cubit.state as InboxLoaded;

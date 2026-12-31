@@ -323,15 +323,21 @@ class InboxCubit({
 
   /// Answers the approval To-do [todoId]. The bridge closes an approved one
   /// as done and a denied one as "can't do", as shown here until the reload.
-  Future<TodoOutcomeResult> answerApproval({required String todoId, required SesoriApprovalDecision decision}) {
+  /// [allowFor] is as in [InboxRepository.answerApproval].
+  Future<TodoOutcomeResult> answerApproval({
+    required String todoId,
+    required SesoriApprovalDecision decision,
+    required Duration? allowFor,
+  }) {
     final (kind, approved) = switch (decision) {
-      SesoriApprovalDecision.approve || SesoriApprovalDecision.allowForTime => (TodoOutcomeKind.approve, true),
+      SesoriApprovalDecision.approve => (TodoOutcomeKind.approve, true),
+      SesoriApprovalDecision.allowForTime => (TodoOutcomeKind.allowForTime, true),
       SesoriApprovalDecision.alwaysAllow => (TodoOutcomeKind.alwaysAllow, true),
       SesoriApprovalDecision.deny || SesoriApprovalDecision.unknown => (TodoOutcomeKind.deny, false),
     };
     return _settle(
       todoId: todoId,
-      send: () => _inboxRepository.answerApproval(todoId: todoId, decision: decision),
+      send: () => _inboxRepository.answerApproval(todoId: todoId, decision: decision, allowFor: allowFor),
       settledState: ({required settledAt}) => approved
           ? SesoriInboxTodoState.done(note: null, settledAt: settledAt)
           : SesoriInboxTodoState.cantDo(note: "", settledAt: settledAt),

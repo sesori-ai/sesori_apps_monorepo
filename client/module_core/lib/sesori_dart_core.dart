@@ -324,6 +324,7 @@ export "src/foundation/platform/plugin_authentication_browser.dart";
 export "src/foundation/platform/temporary_directory_provider.dart";
 export "src/foundation/platform/video_playback.dart";
 export "src/foundation/platform/voice_mode_config_source.dart";
+export "src/foundation/secret_time_choices.dart";
 export "src/logging/logging.dart";
 export "src/migrations/deprecated_native_storage_v1/foundation/models/legacy_storage_migration_exception.dart";
 export "src/migrations/deprecated_native_storage_v1/foundation/platform/legacy_native_storage.dart";
