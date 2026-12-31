@@ -14,6 +14,7 @@ import "../session_detail_opening_scope.dart";
 import "../session_detail_presentation_scope.dart";
 import "edit_message_dialogs.dart";
 import "handoff_session_link.dart";
+import "message_window_transcript.dart";
 import "sent_bubble_landing.dart";
 import "session_auto_continuation_notice.dart";
 import "session_composer_extent.dart";
@@ -88,6 +89,9 @@ class SessionDetailLoadedView extends StatelessWidget {
   final TranscriptJumpNotifier jumpNotifier;
   final void Function({required Offset focalPoint}) onPinchIn;
 
+  /// The old part of the chat shown in place of the live transcript, if any.
+  final MessageWindow? window;
+
   const new readOnly({
     super.key,
     required this.projectId,
@@ -101,6 +105,7 @@ class SessionDetailLoadedView extends StatelessWidget {
     required this.currentPromptId,
     required this.jumpNotifier,
     required this.onPinchIn,
+    required this.window,
   }) : readOnly = true;
 
   const new interactive({
@@ -116,6 +121,7 @@ class SessionDetailLoadedView extends StatelessWidget {
     required this.currentPromptId,
     required this.jumpNotifier,
     required this.onPinchIn,
+    required this.window,
   }) : readOnly = false;
 
   @override
@@ -208,11 +214,22 @@ class SessionDetailLoadedView extends StatelessWidget {
                     : PregoTopBarInsetBuilder(
                         builder: (context, topInset, _) => _TranscriptHeldWhileRequestSettles(
                           state: state,
-                          builder: (state) => _buildTranscript(
-                            context: context,
-                            state: state,
-                            topInset: topInset,
-                            transcriptInset: transcriptInset,
+                          builder: (state) => MessageWindowSwitcher(
+                            window: window,
+                            live: _buildTranscript(
+                              context: context,
+                              state: state,
+                              topInset: topInset,
+                              transcriptInset: transcriptInset,
+                            ),
+                            windowBuilder: ({required window, required loaded}) => _buildWindowTranscript(
+                              context: context,
+                              state: state,
+                              window: window,
+                              loaded: loaded,
+                              topInset: topInset,
+                              transcriptInset: transcriptInset,
+                            ),
                           ),
                         ),
                       ),
@@ -468,6 +485,65 @@ class SessionDetailLoadedView extends StatelessWidget {
       horizontalInset: transcriptInset,
     );
   }
+
+  /// An old part of the chat, read-only: nothing in it is on its way, and
+  /// whatever the live transcript offers to send, edit or continue stays there.
+  Widget _buildWindowTranscript({
+    required BuildContext context,
+    required SessionDetailLoaded state,
+    required MessageWindow window,
+    required MessageWindowLoaded loaded,
+    required double topInset,
+    required double transcriptInset,
+  }) => SessionDetailMessageList(
+    projectId: projectId,
+    messages: loaded.messages,
+    localSend: const LocalSendIdle(),
+    queuedMessages: const [],
+    lockedPromptIds: const {},
+    harnessName: state.interaction.harnessDisplayName,
+    launchHandoff: null,
+    launchStartedAt: null,
+    onRetryFailedSend: null,
+    onRemoveFailedSend: null,
+    launchFollowUps: const [],
+    promptTurnShapes: loaded.promptTurnShapes,
+    onRetryLaunchFollowUp: null,
+    onRemoveLaunchFollowUp: null,
+    bridgeQueuedPrompts: const [],
+    bridgePromptAttachments: const {},
+    onRetryBridgeQueuedPrompt: null,
+    removingBridgePromptIds: const {},
+    streamingText: const {},
+    children: state.children,
+    childStatuses: state.childStatuses,
+    isBusy: false,
+    mainAgentRunning: false,
+    backgroundCommands: const [],
+    stoppingBackgroundCommandIds: const {},
+    onStopBackgroundCommands: null,
+    interruptedTurn: const InterruptedTurnView.absent(),
+    onContinueInterruptedTurn: null,
+    onLoadOlderMessages: loaded.olderCursor == null ? null : window.cubit.loadOlder,
+    promptBefore: loaded.promptBefore,
+    promptIndex: null,
+    onLoadThrough: window.onLoadThrough,
+    onCancelQueuedMessage: null,
+    onEditUnsentMessage: null,
+    isLoadingOlderMessages: loaded.isLoadingOlder,
+    isRefreshing: false,
+    currentPromptId: window.currentPromptId,
+    jumpNotifier: window.jumpNotifier,
+    onPinchIn: onPinchIn,
+    onEditMessage: null,
+    forkedFrom: state.session.forkedFrom,
+    onOpenForkOrigin: ({required sessionId, required sessionTitle}) =>
+        unawaited(openForkOrigin(context: context, sessionId: sessionId)),
+    editingMessageId: null,
+    topInset: topInset,
+    horizontalInset: transcriptInset,
+    window: (onLoadNewer: loaded.newerCursor == null ? null : window.cubit.loadNewer, onLeave: window.onLeave),
+  );
 }
 
 /// A session waiting on the user is not working; its card says so.

@@ -19,6 +19,7 @@ import "../session_detail_presentation_scope.dart";
 import "agent_model_buttons.dart";
 import "edit_message_dialogs.dart";
 import "external_action_modal.dart";
+import "message_window_transcript.dart";
 import "pending_form_modal.dart";
 import "permission_modal.dart";
 import "question_modal.dart";
@@ -227,6 +228,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   /// The prompt the transcript is on, as it last laid out.
   final _currentPromptId = ValueNotifier<String?>(null);
   final _jumpNotifier = TranscriptJumpNotifier();
+
+  /// The old part of the chat on screen; null shows the live transcript.
+  MessageWindow? _window;
+
+  /// An old part that has loaded for a tapped prompt, until the page moves to it.
+  MessageWindow? _loadedWindow;
   final _composerKey = GlobalKey();
 
   /// How many times the unavailable notice has given way, which keys the
@@ -286,7 +293,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     });
     _permissionSub = cubit.permissionStream.listen((permission) => mounted ? _showPermissionModal(permission) : null);
     _noticeSub = cubit.noticeStream.listen((notice) => mounted ? _showNotice(notice) : null);
-    _promptSentSub = cubit.promptSentStream.listen((_) => _jumpNotifier.returnToLatest());
+    _promptSentSub = cubit.promptSentStream.listen((_) => mounted ? _returnToLatest() : null);
     cubit.clearNotifications();
   }
 
@@ -298,6 +305,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     _promptSentSub?.cancel();
     _currentPromptId.dispose();
     _jumpNotifier.dispose();
+    _loadedWindow?.dispose();
     _shown.dispose();
     _fade.dispose();
     _transition.dispose();
@@ -312,7 +320,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     if (_prompts != null || state is! SessionDetailLoaded) return;
     setState(
       () => _prompts = (
-        anchorMessageId: _currentPromptId.value,
+        anchorMessageId: (_window?.currentPromptId ?? _currentPromptId).value,
         list: _promptListOf(state: state),
         origin: _alignmentOf(globalPoint: origin),
       ),
@@ -358,6 +366,80 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     );
   }
 
+  /// Loads what a tap on the unloaded prompt [messageId] at [seq] moves to. One
+  /// near the loaded messages joins them. A farther one loads as an old part
+  /// of the chat, so reaching it never loads everything in between.
+  Future<LoadThroughOutcome> _loadPrompt({required String messageId, required int seq}) async {
+    final cubit = context.read<SessionDetailCubit>();
+    if (cubit.state case SessionDetailLoaded(olderMessagesCursor: final cursor?)
+        when cursor - seq > MessageWindowCubit.pageSize) {
+      final window = MessageWindow(
+        cubit: MessageWindowCubit(
+          sessionRepository: SessionDetailPresentationScope.read(context).sessionRepository(),
+          sessionId: widget.sessionId,
+          messageId: messageId,
+          seq: seq,
+        ),
+        messageId: messageId,
+        onLeave: _returnToLatest,
+        onLoadThrough: _openPromptAbove,
+      );
+      final opened = await window.cubit.stream.first;
+      if (!mounted) {
+        window.dispose();
+        return const LoadThroughSuperseded();
+      }
+      switch (opened) {
+        case MessageWindowLoaded():
+          _loadedWindow?.dispose();
+          _loadedWindow = window;
+          return const LoadThroughLoaded();
+        case MessageWindowUnavailable(:final problem):
+          window.dispose();
+          switch (problem) {
+            case MessageWindowProblem.messageGone:
+              return const LoadThroughTargetMissing();
+            case MessageWindowProblem.failed:
+              return const LoadThroughFailed();
+            // An older bridge loads everything up to the prompt, as before.
+            case MessageWindowProblem.bridgeUpdateRequired:
+              break;
+          }
+        case MessageWindowLoading():
+          break;
+      }
+    }
+    return await _loadThrough(messageId: messageId, seq: seq);
+  }
+
+  /// Opens the part around the prompt pinned above an old part.
+  Future<LoadThroughOutcome> _openPromptAbove({required String messageId, required int seq}) async {
+    final outcome = await _loadPrompt(messageId: messageId, seq: seq);
+    if (mounted && outcome is LoadThroughLoaded) unawaited(_moveTo(messageId: messageId));
+    return outcome;
+  }
+
+  /// Shows [messageId], in its old part when one has loaded for it, else in
+  /// the live transcript. Completes once the transcript has landed on it.
+  Future<void> _moveTo({required String messageId}) async {
+    final loaded = _loadedWindow;
+    if (loaded == null || loaded.messageId != messageId) {
+      setState(() => _window = null);
+      return await _jumpNotifier.jumpTo(messageId: messageId);
+    }
+    _loadedWindow = null;
+    setState(() => _window = loaded);
+    // Its list takes the jump once it is built.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && identical(_window, loaded)) await loaded.jumpNotifier.jumpTo(messageId: messageId);
+  }
+
+  /// Leaves an old part, if one shows, for the newest message.
+  void _returnToLatest() {
+    if (_window != null) setState(() => _window = null);
+    _jumpNotifier.returnToLatest();
+  }
+
   /// Loads the transcript up to an unloaded prompt for the Prompts screen.
   /// The range's prompts join the open screen, and a landed target is in the
   /// transcript's rows before the screen asks to move to it.
@@ -400,7 +482,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     // A far tap's load can land while the screen is already leaving; closing
     // it cancelled the move.
     if (_transition.status == AnimationStatus.reverse) return;
-    unawaited(_jumpNotifier.jumpTo(messageId: messageId).then((_) => _closePrompts()));
+    unawaited(_moveTo(messageId: messageId).then((_) => _closePrompts()));
   }
 
   /// An edge swipe takes the open screen, or one still settling from the last
@@ -716,7 +798,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                           isLoadEarlierBusy: promptsState.isLoadingOlderMessages || promptsState.isRefreshing,
                           autofocusSearch: pageChrome != null,
                           onPromptTap: _returnToPrompt,
-                          onLoadThrough: _loadThrough,
+                          onLoadThrough: _loadPrompt,
                           onClose: _closePrompts,
                         ),
                       ),
@@ -1120,6 +1202,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
+                window: _window,
               )
             : SessionDetailLoadedView.interactive(
                 projectId: widget.projectId,
@@ -1133,6 +1216,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
+                window: _window,
               ),
       SessionDetailHarnessUnavailable(
         :final interaction,
