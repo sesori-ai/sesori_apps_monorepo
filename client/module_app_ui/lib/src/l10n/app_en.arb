@@ -4581,6 +4581,8 @@
   "@settingsMcpServersContinue": {"description": "Button that tries the new MCP server and goes on to its sign-in when it needs one."},
   "settingsMcpServersSignInEnded": "{server} ended the sign-in. Agents can't use it until you sign in again.",
   "@settingsMcpServersSignInEnded": {"description": "On the sheet that signs in again to an MCP server.", "placeholders": {"server": {"type": "String", "example": "Typefully"}}},
+  "settingsMcpServersSignInStarted": "{server} now wants you to sign in. Agents can't use it until you do.",
+  "@settingsMcpServersSignInStarted": {"description": "On the sheet that signs in to an MCP server that worked without a sign-in until now.", "placeholders": {"server": {"type": "String"}}},
   "settingsMcpServersTrying": "Trying the server. This can take up to a minute.",
   "@settingsMcpServersTrying": {"description": "Shown while the computer tries a new MCP server."},
   "settingsMcpServersCancel": "Cancel",

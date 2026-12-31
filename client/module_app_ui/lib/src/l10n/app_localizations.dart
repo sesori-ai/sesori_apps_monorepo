@@ -11986,6 +11986,12 @@ abstract class AppLocalizations {
   /// **'{server} ended the sign-in. Agents can\'t use it until you sign in again.'**
   String settingsMcpServersSignInEnded(String server);
 
+  /// On the sheet that signs in to an MCP server that worked without a sign-in until now.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} now wants you to sign in. Agents can\'t use it until you do.'**
+  String settingsMcpServersSignInStarted(String server);
+
   /// Shown while the computer tries a new MCP server.
   ///
   /// In en, this message translates to:

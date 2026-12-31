@@ -7250,6 +7250,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String settingsMcpServersSignInStarted(String server) {
+    return '$server now wants you to sign in. Agents can\'t use it until you do.';
+  }
+
+  @override
   String get settingsMcpServersTrying => 'Trying the server. This can take up to a minute.';
 
   @override

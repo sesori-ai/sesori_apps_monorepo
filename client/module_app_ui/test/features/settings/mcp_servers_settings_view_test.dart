@@ -786,9 +786,19 @@ void main() {
     expect(find.byKey(const ValueKey("mcp-server-sign-in-tickets")), findsNothing);
     expect(find.text("The server now wants you to sign in"), findsOneWidget);
     expect(find.byKey(const ValueKey("mcp-server-sign-in-docs")), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey("mcp-server-sign-in-docs")));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Server docs now wants you to sign in. Agents can't use it until you do."),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byKey(const Key("mcp-server-sign-in")))).pop();
+    await tester.pumpAndSettle();
+    clearInteractions(signingIn);
     await tester.tap(find.byKey(const ValueKey("mcp-server-sign-in-posts")));
     await tester.pumpAndSettle();
     verify(signingIn.signIn).called(1);
+    expect(find.text("Server posts ended the sign-in. Agents can't use it until you sign in again."), findsOneWidget);
 
     states.add(
       const McpServerSignInRunning(
