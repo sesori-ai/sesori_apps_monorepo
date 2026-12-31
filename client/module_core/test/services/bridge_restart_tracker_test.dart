@@ -227,7 +227,11 @@ void main() {
   });
 
   test("a stored restart that can't be read is ignored", () {
-    for (final stored in ["not json", "{}", '{"version":1,"bridgeId":"studio","app":"later","startedAt":0}']) {
+    for (final stored in [
+      "not json",
+      "{}",
+      '{"bridgeId":"studio","app":"later","startedAt":"2026-12-31T12:00:00.000Z"}',
+    ]) {
       fakeAsync((async) {
         persister.strings[StringPreferenceKey.bridgeRestart.storageKey] = stored;
         setUpTracker(initial: _offline("studio"));

@@ -8,6 +8,7 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../repositories/bridge_restart_store.dart";
 import "../repositories/models/bridge_restart.dart";
+import "../repositories/models/stored_bridge_restart.dart";
 
 /// Tracks the restart into an update that this app asked a computer for, so
 /// the connection banner can tell the drop it brings from a disconnect.
@@ -30,6 +31,10 @@ class BridgeRestartTracker(
   /// How long until the app says the computer hasn't come back.
   static const Duration notBackAfter = Duration(minutes: 5);
 
+  /// How long after a restart started the computer can still be seen going
+  /// down for it.
+  static const Duration _goingDownWindow = Duration(minutes: 2);
+
   final BehaviorSubject<BridgeRestart?> _restart = BehaviorSubject<BridgeRestart?>.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   Timer? _stepTimer;
@@ -45,18 +50,18 @@ class BridgeRestartTracker(
   /// The restart under way, or null when none is.
   ValueStream<BridgeRestart?> get restart => _restart.stream;
 
+  /// Whether a computer last seen at [lastSeenAt] came back from [restart] and
+  /// left again, so it is offline for another reason.
+  static bool cameBack({required BridgeRestart restart, required DateTime? lastSeenAt}) =>
+      lastSeenAt != null && lastSeenAt.isAfter(restart.startedAt.add(_goingDownWindow));
+
   /// [bridgeId]'s computer accepted a restart of [app] into its update.
   void markStarted({required String bridgeId, required RestartingApp app}) {
     // The drop can arrive before the bridge's answer to the request.
     _dropped = _connectionService.currentStatus is! ConnectionConnected;
-    final restart = BridgeRestart(
-      bridgeId: bridgeId,
-      app: app,
-      startedAt: _clock(),
-      step: BridgeRestartStep.restarting,
-    );
-    unawaited(_store.write(restart: restart));
-    _show(restart: restart);
+    final started = StoredBridgeRestart(bridgeId: bridgeId, app: app, startedAt: _clock().toUtc());
+    unawaited(_store.write(restart: started));
+    _show(started: started);
   }
 
   /// [bridgeId]'s computer never went: Desktop dropped the restart, so the
@@ -70,25 +75,30 @@ class BridgeRestartTracker(
     final stored = await _store.read();
     if (stored == null || _restart.isClosed || _restart.value != null) return;
     _dropped = true;
-    _show(restart: stored);
+    _show(started: stored);
     // The app starts out disconnected; only a later disconnect ends the wait.
     final status = _connectionService.currentStatus;
     if (status is! ConnectionDisconnected) _onStatus(status);
   }
 
-  /// Shows [restart] at the step the clock puts it on, until the next one is
+  /// Shows [started] at the step the clock puts it on, until the next one is
   /// due.
-  void _show({required BridgeRestart restart}) {
+  void _show({required StoredBridgeRestart started}) {
     _stepTimer?.cancel();
-    final elapsed = _clock().difference(restart.startedAt);
+    final elapsed = _clock().difference(started.startedAt);
     final (step, nextAfter) = switch (elapsed) {
       < slowAfter => (BridgeRestartStep.restarting, slowAfter),
       < notBackAfter => (BridgeRestartStep.slow, notBackAfter),
       _ => (BridgeRestartStep.notBack, null),
     };
-    final shown = restart.copyWith(step: step);
+    final shown = BridgeRestart(
+      bridgeId: started.bridgeId,
+      app: started.app,
+      startedAt: started.startedAt,
+      step: step,
+    );
     if (shown != _restart.value) _restart.add(shown);
-    _stepTimer = nextAfter == null ? null : Timer(nextAfter - elapsed, () => _show(restart: shown));
+    _stepTimer = nextAfter == null ? null : Timer(nextAfter - elapsed, () => _show(started: started));
   }
 
   void _onStatus(ConnectionStatus status) {
@@ -108,7 +118,9 @@ class BridgeRestartTracker(
           _dropped = true;
           // Timers stand still while the app is in the background, and coming
           // back reconnects.
-          _show(restart: restart);
+          _show(
+            started: StoredBridgeRestart(bridgeId: restart.bridgeId, app: restart.app, startedAt: restart.startedAt),
+          );
         }
     }
   }
@@ -123,8 +135,8 @@ class BridgeRestartTracker(
 
   @disposeMethod
   Future<void> dispose() async {
-    _stepTimer?.cancel();
     await _statusSubscription.cancel();
+    _stepTimer?.cancel();
     await _restart.close();
   }
 }

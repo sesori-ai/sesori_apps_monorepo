@@ -128,10 +128,6 @@ class ConnectionOverlayCubit(
     };
   }
 
-  /// How long after a restart started the computer can still be seen going
-  /// down for it. Seen later than that, it came back and left again.
-  static const Duration _goingDownWindow = Duration(minutes: 2);
-
   /// The restart banner, when [restart] is of the computer [status] targets
   /// and the account's list names it; otherwise the offline park reads as
   /// usual.
@@ -143,8 +139,7 @@ class ConnectionOverlayCubit(
     if (restart == null || restart.bridgeId != status.targetBridgeId) return null;
     final computer = bridges.where((bridge) => bridge.id == restart.bridgeId).firstOrNull;
     if (computer == null) return null;
-    final lastSeenAt = computer.lastSeenAt;
-    if (lastSeenAt != null && lastSeenAt.isAfter(restart.startedAt.add(_goingDownWindow))) return null;
+    if (BridgeRestartTracker.cameBack(restart: restart, lastSeenAt: computer.lastSeenAt)) return null;
     return ConnectionOverlayState.bridgeRestarting(computerName: computer.name, app: restart.app, step: restart.step);
   }
 
