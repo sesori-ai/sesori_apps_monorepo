@@ -128,6 +128,12 @@ reconnect or restart.
   turn and does not separate the replayed turns around it. Failure signals
   after a reload or forced re-import: a live prompt shown twice, or all
   replayed prompts first and the live turns repeated below them.
+- When a Grok sub-agent finishes after its turn, Grok tells the model with a
+  user message of its own, which its replay marks as hidden. That message never
+  shows, and the replies before and after it stay two messages, as they were
+  live. A message the user sent always shows, even with the same text. Failure
+  signals when such a chat is opened for the first time after the sub-agent
+  finished: a `<system_notification>` bubble, or the replies shown twice.
 - Every ACP harness replays each tool call as its own message, the shape the
   live stream captured, also after reasoning or text chunks stamped with a
   message id (Oh My Pi and DeepSeek stamp them). Text the stamped message

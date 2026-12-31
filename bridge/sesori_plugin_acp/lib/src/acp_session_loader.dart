@@ -141,6 +141,15 @@ class AcpReplayCollector({
   /// was cut off can replay as nothing, so two prompts arrive back to back.
   void startUserMessage() => _startsUserMessage = true;
 
+  /// Makes the next chunk start a message of its own, whatever its role.
+  ///
+  /// For a harness that leaves a replayed message out: the replies before and
+  /// after it belong to two turns.
+  void endMessage() {
+    _pendingAssistantContent = null;
+    _entries.add(const _MessageEnd());
+  }
+
   void consume(Map<String, dynamic> rawParams) {
     final params = sessionUpdateNormalizer?.call(params: rawParams) ?? rawParams;
     final update = _asMap(params["update"]);
@@ -420,6 +429,8 @@ class AcpReplayCollector({
               parts: entry.parts,
             ),
           );
+        case _MessageEnd():
+          break;
       }
     }
     return messages;
@@ -771,7 +782,9 @@ class AcpReplayCollector({
   };
 }
 
-sealed class _ReplayEntry();
+sealed class const _ReplayEntry();
+
+final class const _MessageEnd() extends _ReplayEntry;
 
 final class _InsertedAssistantMessage({
   required final String messageId,

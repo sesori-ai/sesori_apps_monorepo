@@ -19,7 +19,13 @@ class GrokSessionReplayCollector({
 
   @override
   void consumeNotification({required AcpNotification notification}) {
-    _separatePrompts(notification: notification);
+    final userMeta = _userChunkMeta(notification: notification);
+    if (userMeta?.hideFromScrollback ?? false) {
+      // Never shown live either. The replies around it are two turns.
+      standardCollector.endMessage();
+      return;
+    }
+    if (userMeta != null) _separatePrompts(promptIndex: userMeta.promptIndex);
     standardCollector.consumeNotification(notification: notification);
     if (notification.method != GrokSessionProtocol.updateMethod &&
         notification.method != GrokSessionProtocol.notificationMethod) {
@@ -104,24 +110,26 @@ class GrokSessionReplayCollector({
 
   /// Grok leaves the unfinished work of a killed turn out of its replay, so the
   /// next prompt can follow that turn's prompt directly.
-  void _separatePrompts({required AcpNotification notification}) {
+  void _separatePrompts({required int? promptIndex}) {
+    if (promptIndex != _promptIndex) standardCollector.startUserMessage();
+    _promptIndex = promptIndex;
+  }
+
+  GrokUserChunkMetaDto? _userChunkMeta({required AcpNotification notification}) {
     final update = notification.params["update"];
     if (notification.method != AcpMethods.sessionUpdate ||
         update is! Map<String, dynamic> ||
         update["sessionUpdate"] != "user_message_chunk") {
-      return;
+      return null;
     }
     final meta = update["_meta"];
-    if (meta is! Map<String, dynamic>) return;
-    final int? promptIndex;
+    if (meta is! Map<String, dynamic>) return null;
     try {
-      promptIndex = GrokUserChunkMetaDto.fromJson(meta).promptIndex;
+      return GrokUserChunkMetaDto.fromJson(meta);
     } on Object catch (error, stackTrace) {
-      Log.w("[grok] ignored a malformed prompt index on a replayed user chunk", error, stackTrace);
-      return;
+      Log.w("[grok] ignored malformed metadata on a replayed user chunk", error, stackTrace);
+      return null;
     }
-    if (promptIndex != _promptIndex) standardCollector.startUserMessage();
-    _promptIndex = promptIndex;
   }
 
   @override

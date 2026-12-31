@@ -1078,7 +1078,7 @@ as int?,
 /// @nodoc
 mixin _$GrokUserChunkMetaDto {
 
- int? get promptIndex;
+ int? get promptIndex; bool? get hideFromScrollback;
 /// Create a copy of GrokUserChunkMetaDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1090,20 +1090,20 @@ $GrokUserChunkMetaDtoCopyWith<GrokUserChunkMetaDto> get copyWith => _$GrokUserCh
 @override
 bool operator ==(Object other) {
   final _this = this as GrokUserChunkMetaDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokUserChunkMetaDto&&(identical(other.promptIndex, _this.promptIndex) || other.promptIndex == _this.promptIndex));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GrokUserChunkMetaDto&&(identical(other.promptIndex, _this.promptIndex) || other.promptIndex == _this.promptIndex)&&(identical(other.hideFromScrollback, _this.hideFromScrollback) || other.hideFromScrollback == _this.hideFromScrollback));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GrokUserChunkMetaDto;
-  return Object.hash(runtimeType,_this.promptIndex);
+  return Object.hash(runtimeType,_this.promptIndex,_this.hideFromScrollback);
 }
 
 @override
 String toString() {
   final _this = this as GrokUserChunkMetaDto;
-  return 'GrokUserChunkMetaDto(promptIndex: ${_this.promptIndex})';
+  return 'GrokUserChunkMetaDto(promptIndex: ${_this.promptIndex}, hideFromScrollback: ${_this.hideFromScrollback})';
 }
 
 
@@ -1114,7 +1114,7 @@ abstract mixin class $GrokUserChunkMetaDtoCopyWith<$Res>  {
   factory $GrokUserChunkMetaDtoCopyWith(GrokUserChunkMetaDto value, $Res Function(GrokUserChunkMetaDto) _then) = _$GrokUserChunkMetaDtoCopyWithImpl;
 @useResult
 $Res call({
- int? promptIndex
+ int? promptIndex, bool? hideFromScrollback
 });
 
 
@@ -1131,10 +1131,11 @@ class _$GrokUserChunkMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of GrokUserChunkMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? promptIndex = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? promptIndex = freezed,Object? hideFromScrollback = freezed,}) {
   return _then(GrokUserChunkMetaDto(
 promptIndex: freezed == promptIndex ? _self.promptIndex : promptIndex // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,hideFromScrollback: freezed == hideFromScrollback ? _self.hideFromScrollback : hideFromScrollback // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
@@ -1146,10 +1147,11 @@ as int?,
 @JsonSerializable(createToJson: false)
 
 class _GrokUserChunkMetaDto implements GrokUserChunkMetaDto {
-  const _GrokUserChunkMetaDto({required this.promptIndex});
+  const _GrokUserChunkMetaDto({required this.promptIndex, required this.hideFromScrollback});
   factory _GrokUserChunkMetaDto.fromJson(Map<String, dynamic> json) => _$GrokUserChunkMetaDtoFromJson(json);
 
 @override final  int? promptIndex;
+@override final  bool? hideFromScrollback;
 
 /// Create a copy of GrokUserChunkMetaDto
 /// with the given fields replaced by the non-null parameter values.
@@ -1161,18 +1163,18 @@ _$GrokUserChunkMetaDtoCopyWith<_GrokUserChunkMetaDto> get copyWith => __$GrokUse
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokUserChunkMetaDto&&(identical(other.promptIndex, promptIndex) || other.promptIndex == promptIndex));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GrokUserChunkMetaDto&&(identical(other.promptIndex, promptIndex) || other.promptIndex == promptIndex)&&(identical(other.hideFromScrollback, hideFromScrollback) || other.hideFromScrollback == hideFromScrollback));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,promptIndex);
+    return Object.hash(runtimeType,promptIndex,hideFromScrollback);
 }
 
 @override
 String toString() {
-    return 'GrokUserChunkMetaDto(promptIndex: $promptIndex)';
+    return 'GrokUserChunkMetaDto(promptIndex: $promptIndex, hideFromScrollback: $hideFromScrollback)';
 }
 
 
@@ -1183,7 +1185,7 @@ abstract mixin class _$GrokUserChunkMetaDtoCopyWith<$Res> implements $GrokUserCh
   factory _$GrokUserChunkMetaDtoCopyWith(_GrokUserChunkMetaDto value, $Res Function(_GrokUserChunkMetaDto) _then) = __$GrokUserChunkMetaDtoCopyWithImpl;
 @override @useResult
 $Res call({
- int? promptIndex
+ int? promptIndex, bool? hideFromScrollback
 });
 
 
@@ -1200,10 +1202,11 @@ class __$GrokUserChunkMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of GrokUserChunkMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? promptIndex = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? promptIndex = freezed,Object? hideFromScrollback = freezed,}) {
   return _then(_GrokUserChunkMetaDto(
 promptIndex: freezed == promptIndex ? _self.promptIndex : promptIndex // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,hideFromScrollback: freezed == hideFromScrollback ? _self.hideFromScrollback : hideFromScrollback // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
