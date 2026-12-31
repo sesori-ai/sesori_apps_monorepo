@@ -14,6 +14,9 @@ final _leading = RegExp(
   r"""|[A-Za-z_]\w*=(?:"[^"\\`$]*"|'[^']*'|[^\s'"\\`$;&|()<>]*)\s+)""",
 );
 
+/// A first word that can only be a program or its path. An assignment, a quote,
+/// a variable or an address in it would make its last path part a key's end.
+final _programPath = RegExp(r"^[\w.~+/-]+$");
 final _program = RegExp(r"^[A-Za-z]{1,20}(?:[._-][a-z]{1,12}){0,2}[0-9]{0,2}(?:\.[0-9]{1,2})?$");
 final _plainWord = RegExp(r"^[a-z]{1,16}(?:[:_-][a-z]{1,16}){0,2}$");
 
@@ -31,6 +34,7 @@ String? commandShortName({required String command}) {
     rest = rest.substring(skipped.end);
   }
   final words = rest.split(RegExp(r"\s+"));
+  if (!_programPath.hasMatch(words.first)) return null;
   final program = words.first.split("/").last;
   if (!_program.hasMatch(program)) return null;
   if (!_taskRunners.contains(program)) return program;

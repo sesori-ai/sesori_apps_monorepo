@@ -21,6 +21,11 @@ void main() {
     // A bare word after a program we don't know may be a password.
     "sshpass madeupkey ssh host": "sshpass",
     "mytool login madeupkey": "mytool",
+    // A command that sets the key itself shows only its own name.
+    "env API_KEY=made/upkey npm run dev": "env",
+    "export API_KEY=made/upkey; npm run dev": "export",
+    "sudo API_KEY=made/upkey npm run dev": "sudo",
+    "API_KEY=made/upkey\nnpm run dev": "npm run dev",
   };
   shown.forEach((command, name) => test(command, () => expect(commandShortName(command: command), name)));
 
@@ -34,6 +39,23 @@ void main() {
     "sk-madeup-a1b2c3d4e5f6",
     "gh1madeup2key3",
     r'"$TOOL" madeupkey',
+    // A value the leading-assignment rule can't skip never reads as a path.
+    r"API_KEY=$PREFIX/madeupkey npm run dev",
+    r'API_KEY="$PREFIX/madeupkey rest" npm run dev',
+    "API_KEY=made/upkey",
+    "API_KEY='made'/upkey npm test",
+    r"API_KEY=made\ up/key npm test",
+    "API_KEY=made/upkey&&npm run dev",
+    "API_KEY=made/upkey && npm run dev",
+    "API_KEY=made/upkey; npm run dev",
+    "API_KEY=(made up/key) npm run dev",
+    "API_KEY+=made/upkey npm run dev",
+    "PORT=1 API_KEY='made'/upkey npm test",
+    r"$env:API_KEY='made/upkey'; npm run dev",
+    r"bash -lc 'API_KEY=$PREFIX/madeupkey npm run dev'",
+    "/bin/zsh -lc 'API_KEY=made/upkey'",
+    "https://user:madeupkey@x.test/madeupkey",
+    "made;up/key",
   ];
   for (final command in onlyCounted) {
     test("only counted: $command", () => expect(commandShortName(command: command), isNull));
