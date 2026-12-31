@@ -60,6 +60,7 @@ void main() {
       voiceStates.add(const VoiceInputState.idle());
     });
     when(voiceCubit.retry).thenAnswer((_) async {});
+    when(() => voiceCubit.isWaiting).thenReturn(false);
     addTearDown(voiceStates.close);
     addTearDown(voiceCubit.close);
   });
@@ -651,7 +652,7 @@ void main() {
         await complete(tester: tester, transcript: "spoken words", outcome: VoiceDictationOutcome.finished);
       });
 
-      testWidgets("a hold under 200 ms sends nothing", (tester) async {
+      testWidgets("a hold under 200 ms sends nothing and says to hold", (tester) async {
         final composer = await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
 
         final gesture = await tester.startGesture(tester.getCenter(_holdTarget(mode: mode)));
@@ -665,6 +666,35 @@ void main() {
         verifyNever(() => voiceCubit.stopAndTranscribe(limitReached: false));
         expect(composer.sent, isEmpty);
         expect(composer.finishes, isEmpty);
+        expect(find.text("Hold the button while you speak."), findsOneWidget);
+      });
+
+      testWidgets("letting go while the microphone is still taken cancels at once, with no failure later", (
+        tester,
+      ) async {
+        final start = Completer<void>();
+        when(voiceCubit.startRecording).thenAnswer((_) {
+          voiceStates.add(const VoiceInputState.starting());
+          return start.future;
+        });
+        when(() => voiceCubit.isWaiting).thenReturn(true);
+        final composer = await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
+
+        final gesture = await hold(tester: tester, mode: mode);
+        await gesture.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        verify(voiceCubit.cancel).called(1);
+
+        // The next hold does not wait for the abandoned start.
+        final again = await hold(tester: tester, mode: mode);
+        verify(voiceCubit.startRecording).called(2);
+        await again.up();
+        start.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 4));
+        expect(composer.sent, isEmpty);
+        expect(find.text("Recording failed. Please try again."), findsNothing);
       });
 
       testWidgets("an empty transcript sends nothing, not even what the box holds", (tester) async {

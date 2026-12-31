@@ -6,6 +6,7 @@ library;
 // AuthUser field can resolve their generated nested copyWith.
 export "package:sesori_shared/sesori_shared.dart" show $AuthUserCopyWith, AuthProvider, AuthUser;
 
+export "src/account_ended.dart";
 export "src/auth_config.dart";
 export "src/client/api_error.dart";
 export "src/client/api_response.dart";

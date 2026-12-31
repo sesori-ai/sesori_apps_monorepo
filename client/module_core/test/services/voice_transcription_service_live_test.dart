@@ -7,6 +7,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/api/on_device_speech_api.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_protocol.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 import "package:test/test.dart";
 
 import "../capabilities/voice/fake_realtime_voice_channel.dart";
@@ -139,6 +140,7 @@ void main() {
 
     when(platform.createSession).thenReturn(capture);
     when(platform.prewarm).thenAnswer((_) async {});
+    when(() => platform.microphoneFree).thenAnswer((_) async {});
     when(voiceModeRepository.load).thenAnswer((_) async {});
     when(() => voiceModeRepository.mode).thenAnswer((_) => mode);
     when(() => voiceModeRepository.onDeviceEnabled).thenAnswer((_) => onDeviceEnabled);
@@ -172,6 +174,7 @@ void main() {
       repository: repository,
       voiceModeRepository: voiceModeRepository,
       capture: platform,
+      lifecycleSource: FakeLifecycleSource(),
     );
   });
 
@@ -652,8 +655,8 @@ void main() {
       });
     });
 
-    test("nothing is ever more than 4 s ahead of real time, however it is held and released", () {
-      for (final heldFrames in const [41, 70, 300]) {
+    for (final heldFrames in const [41, 70, 300]) {
+      test("nothing is ever more than 4 s ahead of real time, held for $heldFrames frames and released", () {
         whileHeld((async) {
           speak(async, from: 0, count: heldFrames);
           final readyAt = async.elapsed;
@@ -675,8 +678,8 @@ void main() {
           expect(sentNumbers(), List.generate(heldFrames + 20, (index) => index));
           expect(mostAhead, const Duration(seconds: 4), reason: "It uses the whole allowance and never passes it.");
         });
-      }
-    });
+      });
+    }
 
     test("a frame that doesn't fit yet waits whole, so no sample is ever cut", () {
       whileHeld((async) {
@@ -1040,10 +1043,12 @@ void main() {
       final platform = _MockVoiceCapture();
       when(platform.createSession).thenReturn(capture);
       when(platform.prewarm).thenAnswer((_) => prewarm.future);
+      when(() => platform.microphoneFree).thenAnswer((_) async {});
       service = VoiceTranscriptionService(
         repository: repository,
         voiceModeRepository: voiceModeRepository,
         capture: platform,
+        lifecycleSource: FakeLifecycleSource(),
       );
       session = await createSession();
       unawaited(service.prewarm(session: session));

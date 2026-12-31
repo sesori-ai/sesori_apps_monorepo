@@ -10,6 +10,7 @@ import "package:sesori_app_ui/src/platform/voice/flutter_voice_capture.dart";
 import "package:sesori_app_ui/src/platform/voice/recording_file_provider.dart";
 import "package:sesori_app_ui/src/platform/voice/wake_lock_service.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 
 class MockAudioRecorder() extends Mock implements AudioRecorder;
 
@@ -19,6 +20,24 @@ abstract interface class _RecorderPrewarmTarget() {
 }
 
 class MockRecorderPrewarm() extends Mock implements _RecorderPrewarmTarget;
+
+class _MockVoiceRepository() extends Mock implements VoiceRepository;
+
+class _MockVoiceModeRepository() extends Mock implements VoiceModeRepository;
+
+class _Socket(final StreamController<VoiceRealtimeEvent> _events) implements VoiceRealtimeConnection {
+  @override
+  Stream<VoiceRealtimeEvent> get events => _events.stream;
+
+  @override
+  bool sendAudio({required Uint8List frame}) => true;
+
+  @override
+  void finish() {}
+
+  @override
+  Future<void> cancel() async {}
+}
 
 class MockRecordingFileProvider() extends Mock implements RecordingFileProvider;
 
@@ -42,6 +61,7 @@ void main() {
     registerFallbackValue(const RecordConfig());
     registerFallbackValue(Duration.zero);
     registerFallbackValue(AudioEncoder.pcm16bits);
+    registerFallbackValue(VoiceRealtimeSampleRate.hz16000);
   });
 
   setUp(() async {
@@ -84,6 +104,291 @@ void main() {
   tearDown(() async {
     await amplitudeController.close();
     await tempDirectory.delete(recursive: true);
+  });
+
+  group("the next dictation starts once the microphone is free", () {
+    late List<String> events;
+    late Completer<void> native;
+    late StreamController<VoiceRealtimeEvent> socket;
+    late StreamController<Uint8List> chunks;
+    late FakeLifecycleSource lifecycle;
+    late VoiceInputCubit first;
+    late VoiceInputCubit second;
+    late void Function() reachLimit;
+
+    /// [startHangs] and [stopHangs] wait for [native].
+    AudioRecorder recorderNamed(
+      String name, {
+      bool startHangs = false,
+      bool startFails = false,
+      bool stopHangs = false,
+      int stopFailures = 0,
+      int disposeFailures = 0,
+    }) {
+      final recorder = MockAudioRecorder();
+      var stopFailuresLeft = stopFailures;
+      var disposeFailuresLeft = disposeFailures;
+      Future<void> start() async {
+        events.add("start $name");
+        if (startHangs) await native.future;
+      }
+
+      when(recorder.hasPermission).thenAnswer((_) async => true);
+      when(() => recorder.isEncoderSupported(any())).thenAnswer((_) async => true);
+      when(() => recorder.setOnConfigChanged(any())).thenAnswer((_) async {});
+      when(() => recorder.start(any(), path: any(named: "path"))).thenAnswer((_) => start());
+      when(() => recorder.startStream(any())).thenAnswer((_) async {
+        await start();
+        return chunks.stream;
+      });
+      when(recorder.stop).thenAnswer((_) async {
+        events.add("stop $name");
+        if (stopHangs) await native.future;
+        if (stopFailuresLeft-- > 0) throw StateError("stop failed");
+        events.add("stopped $name");
+        return recordingPath;
+      });
+      when(() => recorder.onAmplitudeChanged(any())).thenAnswer(
+        (_) => startFails ? throw StateError("start failed") : const Stream<Amplitude>.empty(),
+      );
+      when(recorder.dispose).thenAnswer((_) async {
+        if (disposeFailuresLeft-- > 0) throw StateError("dispose failed");
+        events.add("disposed $name");
+      });
+      return recorder;
+    }
+
+    void prepare({required AudioRecorder recorder, VoiceMode mode = const VoiceModeLive()}) {
+      events = [];
+      native = Completer<void>();
+      socket = StreamController<VoiceRealtimeEvent>();
+      chunks = StreamController<Uint8List>();
+      lifecycle = FakeLifecycleSource();
+      addTearDown(() async {
+        if (!native.isCompleted) native.complete();
+        await [first.close(), second.close(), lifecycle.dispose()].wait;
+      });
+      final recorders = [recorder, recorderNamed("B"), recorderNamed("new A")].iterator;
+      final repository = _MockVoiceRepository();
+      when(() => repository.openRealtime(sampleRate: any(named: "sampleRate")))
+          .thenAnswer((_) async => _Socket(socket));
+      final voiceMode = _MockVoiceModeRepository();
+      when(voiceMode.load).thenAnswer((_) async {});
+      when(() => voiceMode.onDeviceEnabled).thenReturn(false);
+      when(() => voiceMode.mode).thenReturn(mode);
+      final service = VoiceTranscriptionService(
+        repository: repository,
+        voiceModeRepository: voiceMode,
+        lifecycleSource: lifecycle,
+        capture: FlutterVoiceCapture(
+          recorderPrewarm: null,
+          fileProvider: fileProvider,
+          wakeLockService: wakeLockService,
+          audioFormat: audioFormat,
+          pcmCaptureToolCheck: () async => true,
+          recorderFactory: () {
+            recorders.moveNext();
+            return recorders.current;
+          },
+        ),
+      );
+      first = VoiceInputCubit(service: service, session: service.createSession(allowLive: true));
+      second = VoiceInputCubit(service: service, session: service.createSession(allowLive: false));
+    }
+
+    /// A live dictation, with a word heard so it does not restart as a file.
+    Future<void> recordLive() async {
+      await pumpEventQueue();
+      runZoned(
+        () => unawaited(first.startRecording()),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            if (duration == maxRecordingDuration) reachLimit = callback;
+            return parent.createTimer(zone, duration, callback);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      socket.add(const VoiceRealtimeReady());
+      await pumpEventQueue();
+      chunks.add(Uint8List(3200));
+      await pumpEventQueue();
+      expect(first.state, isA<VoiceInputLiveRecording>());
+    }
+
+    final ways = <String, void Function()>{
+      "another takes over": () {},
+      "the user releases": () => unawaited(first.stopAndTranscribe(limitReached: false)),
+      "the user cancels": () => unawaited(first.cancel()),
+      "the duration limit": () => reachLimit(),
+      "the app leaves the screen": () => lifecycle.emitState(LifecycleState.paused),
+      "its field closes": () => unawaited(first.close()),
+      "the server completes": () => socket.add(
+        const VoiceRealtimeCompleted(outcome: VoiceDictationOutcome.limitReached, dailySecondsRemaining: 0),
+      ),
+      "the connection is lost": () => socket.add(
+        VoiceRealtimeFailed(error: VoiceTranscriptionError.networkError(innerError: null)),
+      ),
+      "the recorder fails": () => chunks.addError(StateError("recorder failed")),
+    };
+    for (final MapEntry(key: way, value: end) in ways.entries) {
+      test("after $way", () async {
+        prepare(recorder: recorderNamed("A", stopHangs: true));
+        await recordLive();
+        end();
+        await pumpEventQueue();
+
+        unawaited(second.startRecording());
+        await pumpEventQueue();
+        expect(events, ["start A", "stop A"]);
+
+        native.complete();
+        await pumpEventQueue();
+        expect(events.indexOf("stopped A"), lessThan(events.indexOf("start B")));
+        expect(events.where((event) => event == "start A"), hasLength(1));
+        expect(second.state, const VoiceInputState.recording());
+      });
+    }
+
+    test("after a start that fails and has to stop again", () async {
+      prepare(recorder: recorderNamed("A", startFails: true, stopHangs: true));
+      await pumpEventQueue();
+      unawaited(first.startRecording());
+      await pumpEventQueue();
+      unawaited(second.startRecording());
+      await pumpEventQueue();
+      expect(events, isNot(contains("start B")));
+
+      native.complete();
+      await pumpEventQueue();
+      expect(events.last, "start B");
+      expect(events.where((event) => event == "start A"), hasLength(1));
+      expect(second.state, const VoiceInputState.recording());
+    });
+
+    test("after a cancel while it still starts", () async {
+      prepare(recorder: recorderNamed("A", startHangs: true));
+      await pumpEventQueue();
+      unawaited(first.startRecording());
+      await pumpEventQueue();
+      unawaited(first.cancel());
+      await pumpEventQueue();
+      unawaited(second.startRecording());
+      await pumpEventQueue();
+      expect(events, ["start A"]);
+
+      native.complete();
+      await pumpEventQueue();
+      expect(events, ["start A", "stop A", "stopped A", "start B"]);
+      expect(second.state, const VoiceInputState.recording());
+    });
+
+    test("when the same field starts again after the app was left while it waited", () async {
+      prepare(recorder: recorderNamed("A", stopHangs: true));
+      await recordLive();
+      unawaited(first.cancel());
+      unawaited(second.startRecording());
+      await pumpEventQueue();
+      lifecycle.emitState(LifecycleState.paused);
+      await pumpEventQueue();
+      unawaited(second.startRecording());
+      await pumpEventQueue();
+      expect(events, ["start A", "stop A"]);
+
+      native.complete();
+      await pumpEventQueue();
+      expect(events, ["start A", "stop A", "stopped A", "start B"]);
+      expect(second.state, const VoiceInputState.recording());
+    });
+
+    for (final (description, mode) in const [
+      ("a live dictation", VoiceModeLive()),
+      ("a recording", VoiceModeAfterRecording()),
+    ]) {
+      group("when $description can't stop", () {
+        Future<void> record({required int stopFailures, required int disposeFailures}) async {
+          prepare(
+            recorder: recorderNamed("A", stopFailures: stopFailures, disposeFailures: disposeFailures),
+            mode: mode,
+          );
+          if (mode is VoiceModeLive) return await recordLive();
+          await first.startRecording();
+          expect(first.state, const VoiceInputState.recording());
+        }
+
+        test("a cancel that stops it frees the microphone", () async {
+          await record(stopFailures: 1, disposeFailures: 0);
+          unawaited(second.startRecording());
+          await pumpEventQueue();
+          expect(events, ["start A", "stop A", "stop A", "stopped A", "start B"]);
+          expect(second.state, const VoiceInputState.recording());
+        });
+
+        test("disposing it frees the microphone, and its field records again", () async {
+          await record(stopFailures: 9, disposeFailures: 0);
+          unawaited(second.startRecording());
+          await pumpEventQueue();
+          expect(events, ["start A", "stop A", "stop A", "disposed A", "start B"]);
+          expect(second.state, const VoiceInputState.recording());
+
+          await [second.cancel(), first.cancel()].wait;
+          unawaited(first.startRecording());
+          await pumpEventQueue();
+          expect(events, contains("start new A"));
+        });
+
+        test("the next one fails, until closing its field silences it", () async {
+          await record(stopFailures: 9, disposeFailures: 2);
+          late void Function() giveUp;
+          runZoned(
+            () => unawaited(second.startRecording()),
+            zoneSpecification: ZoneSpecification(
+              createTimer: (self, parent, zone, duration, callback) {
+                final timer = parent.createTimer(zone, duration, callback);
+                if (duration == const Duration(seconds: 5)) {
+                  giveUp = () {
+                    timer.cancel();
+                    callback();
+                  };
+                }
+                return timer;
+              },
+            ),
+          );
+          await pumpEventQueue();
+          expect(events, ["start A", "stop A", "stop A"]);
+          giveUp();
+          await pumpEventQueue();
+          expect(
+            second.state,
+            isA<VoiceInputStartFailed>().having((state) => state.error, "error", isA<RecordingFailedError>()),
+          );
+          second.acknowledgeOutcome();
+
+          await first.close();
+          await second.startRecording();
+          expect(events, containsAllInOrder(["disposed A", "start B"]));
+          expect(second.state, const VoiceInputState.recording());
+        });
+      });
+    }
+  });
+
+  test("a cancel that is still cleaning up leaves the next recording alone", () async {
+    final released = Completer<void>();
+    when(wakeLockLease.release).thenAnswer((_) => released.future);
+    final paths = ["${tempDirectory.path}/cancelled.m4a", recordingPath];
+    when(() => fileProvider.createRecordingPath()).thenAnswer((_) async => paths.removeAt(0));
+    final session = capture.createSession();
+    await session.start();
+    final cancelled = session.cancel();
+    await capture.microphoneFree;
+
+    await session.start();
+    await File(recordingPath).writeAsBytes([1]);
+    released.complete();
+    await cancelled;
+    expect((await session.stop()).path, recordingPath);
   });
 
   test("prewarm checks permission without prompting and disposes its recorder", () async {

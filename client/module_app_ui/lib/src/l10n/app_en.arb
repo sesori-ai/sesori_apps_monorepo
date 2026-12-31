@@ -2375,6 +2375,11 @@
   "voiceErrorTranscription": "Transcription failed. Record again or type instead.",
   "voiceErrorSavedRecordingMissing": "The saved recording is no longer available. Record again or type instead.",
   "voiceErrorNotAuthenticated": "Sign in to use voice input",
+  "voiceErrorTooMany": "Too many recordings in a short time. Wait a minute, then try again.",
+  "voiceHoldToSpeak": "Hold the button while you speak.",
+  "@voiceHoldToSpeak": {
+    "description": "Notice after a microphone button that records while held was let go too soon to hold any speech."
+  },
   "voiceRecordingLimitReached": "Recording limit reached (15 minutes)",
   "questionReplyFailed": "Failed to send answer. Please try again.",
   "questionRejectFailed": "Failed to reject question. Please try again.",

@@ -17,6 +17,7 @@ Only these types are exported. Everything else is internal (`lib/src/`).
 - `AuthTokenProvider` — read-only access to a fresh token (`getFreshAccessToken()`). Injected by consumers that need a raw token string (e.g. relay WebSocket auth).
 - `OAuthFlowProvider` — drives OAuth login: PKCE generation, auth URL fetch, code exchange. Injected by `LoginCubit`.
 - `AuthSession` — auth state stream, getCurrentUser, logout. Used by consumers such as `ConnectionService`, `LoginCubit`, `SplashCubit` and `SettingsCubit`.
+- `accountEnded` on `AuthSession` — fires when what the user wrote or said must go with their account: they signed out, or another account took its place. Each owner of such data clears its own.
 - `BridgeIdentityKeyRegistrar` — writes a bridge's identity key to the auth server's key directory with the refresh token (`KeyDirectoryService`). Injected by the desktop app's `HostedBridgeIdentityKeyService`, since its hosted bridge holds only an access token.
 - `DeviceKeyEnrollment` — enrolls the device public key with the current login (refresh token), once per login per process (`KeyDirectoryService`). Throws on failure; the next call retries. module_core's relay signer owns the device key and calls it before signing; logout deletes the enrollment.
 
@@ -35,6 +36,7 @@ Only these types are exported. Everything else is internal (`lib/src/`).
 
 ```
 lib/src/
+├── account_ended.dart      AuthSession.accountEnded
 ├── auth_config.dart        authBaseUrl, AuthProvider enum
 ├── auth_manager.dart       AuthManager — single owner of auth lifecycle (NOT exported)
 ├── client/

@@ -1017,6 +1017,14 @@ class _PromptInputState() extends State<PromptInput> {
       _handleRecordDragUpdate(pointer: (id: pointer.id, origin: pointer.origin, position: event.position));
     }
     final interaction = _voiceInteraction;
+    final tooShort = switch (interaction) {
+      _VoiceStarting() => true,
+      _VoiceRecording(:final minimumDurationReached) => !minimumDurationReached,
+      _VoiceIdle() || _VoiceTranscribing() || _VoiceCancelling() => false,
+    };
+    if (tooShort && !systemCancelled && _dragArm != _VoiceDragArm.cancel) {
+      _showComposerNotice(context.loc.voiceHoldToSpeak);
+    }
     _voiceInteraction = switch (interaction) {
       _VoiceStarting(:final id, :final pinnedLayout, :final releaseRequested) => _VoiceStarting(
         id: id,
@@ -1103,17 +1111,7 @@ class _PromptInputState() extends State<PromptInput> {
 
   Future<void> _endRecording({required _VoiceFinish finish}) async {
     final interaction = _voiceInteraction;
-    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer)) {
-      _updateComposerState(
-        update: () => _voiceInteraction = _VoiceStarting(
-          id: id,
-          pinnedLayout: pinnedLayout,
-          releaseRequested: true,
-          pointer: pointer,
-        ),
-      );
-      return;
-    }
+    if (interaction is _VoiceStarting) return await _cancelVoiceInteraction();
     if (interaction is! _VoiceRecording) return;
     if (_dragArm == _VoiceDragArm.cancel || !interaction.minimumDurationReached) {
       await _cancelVoiceInteraction();
@@ -1393,7 +1391,7 @@ class _PromptInputState() extends State<PromptInput> {
 
   Future<void> _cancelVoiceInteraction() async {
     final interaction = _voiceInteraction;
-    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer)) {
+    if (interaction case _VoiceStarting(:final id, :final pinnedLayout, :final pointer) when !_voiceCubit.isWaiting) {
       // Native startup must settle before it can be safely cancelled.
       _updateComposerState(
         update: () => _voiceInteraction = _VoiceStarting(
@@ -1405,7 +1403,7 @@ class _PromptInputState() extends State<PromptInput> {
       );
       return;
     }
-    if (interaction is _VoiceRecording || interaction is _VoiceTranscribing) {
+    if (interaction is _VoiceStarting || interaction is _VoiceRecording || interaction is _VoiceTranscribing) {
       await _cancelSettledVoiceInteraction();
     }
   }

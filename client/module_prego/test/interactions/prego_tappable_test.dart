@@ -122,6 +122,20 @@ void main() {
     expect(calls, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  testWidgets("removing a held iOS control drops the press", (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_harness(child: _button(onTap: () => calls++)));
+    final gesture = await tester.startGesture(tester.getCenter(find.byType(PregoTappable)));
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(_pressColor(tester: tester), Colors.blue);
+
+    await tester.pumpWidget(_harness(child: const SizedBox()));
+    expect(tester.takeException(), isNull);
+    await gesture.up();
+    await tester.pump();
+    expect(calls, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   for (final useIosPreference in [true, false]) {
     testWidgets(
       "${useIosPreference ? 'iOS Reduce Motion' : 'MediaQuery disableAnimations'} keeps static press feedback",

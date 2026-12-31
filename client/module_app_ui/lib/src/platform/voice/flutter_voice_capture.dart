@@ -71,6 +71,12 @@ class FlutterVoiceCapture({
   Future<void>? _prewarmFuture;
   int _activeCaptures = 0;
 
+  /// One per capture, from before its recorder starts until it has surely stopped.
+  final Set<Completer<void>> _microphoneHolds = {};
+
+  @override
+  Future<void> get microphoneFree => [for (final hold in _microphoneHolds) hold.future].wait;
+
   @override
   Future<void> prewarm() {
     final recorderPrewarm = _recorderPrewarm;
@@ -212,7 +218,7 @@ final class const _CaptureRecordingFile() extends _CaptureMode;
 final class _CaptureStreamingPcm({required final _PcmCapture pcmCapture}) extends _CaptureMode;
 
 final class _FlutterVoiceCaptureSession({
-  required final AudioRecorder _recorder,
+  required var AudioRecorder _recorder,
   required final RecordingFileProvider _fileProvider,
   required final WakeLockService _wakeLockService,
   required final AudioFormatConfig _audioFormat,
@@ -224,6 +230,7 @@ final class _FlutterVoiceCaptureSession({
   _CaptureMode _captureMode = const _CaptureIdle();
   WakeLockLease? _wakeLockLease;
   _VoiceCaptureActivityLease? _activityLease;
+  Completer<void>? _microphoneHold;
   String? _currentPath;
   bool _isClosed = false;
 
@@ -249,15 +256,43 @@ final class _FlutterVoiceCaptureSession({
   Future<T> _startLeased<T>({required Future<T> Function() startNative}) async {
     if (_isClosed || _captureMode is! _CaptureIdle) throw VoiceCaptureError.failed(innerError: null);
 
-    final activityLease = await _owner._acquireActivity();
+    _owner._microphoneHolds.add(_microphoneHold = Completer<void>());
+    _VoiceCaptureActivityLease? activityLease;
     try {
+      activityLease = await _owner._acquireActivity();
       final started = await startNative();
       _activityLease = activityLease;
       return started;
     } on Object {
-      activityLease.release();
+      activityLease?.release();
+      if (_captureMode is _CaptureIdle) _releaseMicrophone();
       rethrow;
     }
+  }
+
+  /// Stops the recorder, or disposes one that can't stop. Without either nobody
+  /// knows whether it is silent, so it keeps the microphone until a later try.
+  Future<void> _silence() async {
+    try {
+      await _recorder.stop();
+    } catch (error, stackTrace) {
+      loge("Failed to stop recorder; disposing it", error, stackTrace);
+      try {
+        await _recorder.dispose();
+      } catch (error, stackTrace) {
+        loge("Failed to dispose a recorder that could not stop", error, stackTrace);
+        return;
+      }
+      _recorder = _owner._recorderFactory();
+    }
+    _captureMode = const _CaptureIdle();
+    _releaseMicrophone();
+  }
+
+  void _releaseMicrophone() {
+    final hold = _microphoneHold;
+    _microphoneHold = null;
+    if (_owner._microphoneHolds.remove(hold)) hold?.complete();
   }
 
   Future<void> _requirePermission() async {
@@ -313,15 +348,8 @@ final class _FlutterVoiceCaptureSession({
       _wakeLockLease = _wakeLockService.acquire();
     } catch (error, stackTrace) {
       loge("Failed to start recording", error, stackTrace);
-      if (_captureMode is _CaptureRecordingFile) {
-        try {
-          await _recorder.stop();
-        } catch (rollbackError, rollbackStackTrace) {
-          loge("Failed to stop recorder after incomplete startup", rollbackError, rollbackStackTrace);
-        }
-      }
+      if (_captureMode is _CaptureRecordingFile) await _silence();
       _stopAmplitudeMonitoring();
-      _captureMode = const _CaptureIdle();
       await releaseOperation();
       await _deletePath(path: path);
       _currentPath = null;
@@ -351,14 +379,9 @@ final class _FlutterVoiceCaptureSession({
       loge("Failed to start PCM capture", error, stackTrace);
       if (_captureMode is _CaptureStreamingPcm) {
         pcmCapture.expectEnd();
-        try {
-          await _recorder.stop();
-        } catch (rollbackError, rollbackStackTrace) {
-          loge("Failed to stop recorder after incomplete PCM startup", rollbackError, rollbackStackTrace);
-        }
+        await _silence();
       }
       _stopAmplitudeMonitoring();
-      _captureMode = const _CaptureIdle();
       pcmCapture.end();
       await releaseOperation();
       throw VoiceCaptureError.failed(innerError: error);
@@ -380,6 +403,7 @@ final class _FlutterVoiceCaptureSession({
     }
     _stopAmplitudeMonitoring();
     _captureMode = const _CaptureIdle();
+    _releaseMicrophone();
     mode.pcmCapture.end();
   }
 
@@ -391,12 +415,14 @@ final class _FlutterVoiceCaptureSession({
     try {
       path = await _recorder.stop();
     } catch (error, stackTrace) {
+      // The microphone may still be on, so the mode stays for cancel to stop it again.
       loge("Failed to stop recorder", error, stackTrace);
       throw VoiceCaptureError.failed(innerError: error);
     } finally {
       _stopAmplitudeMonitoring();
-      _captureMode = const _CaptureIdle();
     }
+    _captureMode = const _CaptureIdle();
+    _releaseMicrophone();
 
     if (path == null || path.isEmpty) throw VoiceCaptureError.failed(innerError: null);
     _currentPath = path;
@@ -423,19 +449,13 @@ final class _FlutterVoiceCaptureSession({
     _stopAmplitudeMonitoring();
     final mode = _captureMode;
     if (mode is _CaptureStreamingPcm) mode.pcmCapture.expectEnd();
-    if (mode is! _CaptureIdle) {
-      try {
-        await _recorder.stop();
-      } catch (error, stackTrace) {
-        loge("Failed to stop recorder during cancel", error, stackTrace);
-      }
-    }
-    _captureMode = const _CaptureIdle();
+    // Not while it still starts: that start frees the microphone, or the cancel after it.
+    if (mode is! _CaptureIdle) await _silence();
     if (mode is _CaptureStreamingPcm) mode.pcmCapture.end();
-    await releaseOperation();
-
+    // The next recording can start from here on, and has a path of its own.
     final path = _currentPath;
     _currentPath = null;
+    await releaseOperation();
     if (path != null) await _deletePath(path: path);
   }
 
@@ -474,6 +494,7 @@ final class _FlutterVoiceCaptureSession({
     await _amplitudeController.close();
     try {
       await _recorder.dispose();
+      _releaseMicrophone();
     } catch (error, stackTrace) {
       logw("Failed to dispose AudioRecorder", error, stackTrace);
     }

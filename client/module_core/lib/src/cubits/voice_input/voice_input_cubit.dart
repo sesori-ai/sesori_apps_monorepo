@@ -26,6 +26,8 @@ class VoiceInputCubit({
 
   Stream<double> get amplitudeStream => _service.amplitudeStream(session: _session);
 
+  bool get isWaiting => _service.isWaiting(session: _session);
+
   Future<void> startRecording() async {
     if (state is! VoiceInputIdle) return;
     emit(const VoiceInputState.starting());
@@ -38,6 +40,8 @@ class VoiceInputCubit({
             ? const VoiceInputState.liveRecording(words: LiveWords.none)
             : const VoiceInputState.recording(),
       );
+    } on TranscriptionCancelledError {
+      // Whoever cancelled it set the state, which can be a newer start's by now.
     } on VoiceTranscriptionError catch (error, stackTrace) {
       if (error is! MicrophonePermissionDeniedError) {
         loge("Failed to start recording", error, stackTrace);
@@ -222,6 +226,9 @@ class VoiceInputCubit({
           _logTranscriptionFailure(error: error, stackTrace: StackTrace.current);
           emit(VoiceInputState.transcriptionFailed(error: error));
         }
+      case VoiceTakenOver():
+        // Still starting, it has no words to keep.
+        unawaited(current is VoiceInputStarting ? cancel() : stopAndTranscribe(limitReached: false));
     }
   }
 

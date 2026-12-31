@@ -3,6 +3,7 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
 import "package:test/test.dart";
 
 class MockVoiceRepository() extends Mock implements VoiceRepository;
@@ -18,6 +19,7 @@ void main() {
   late MockVoiceModeRepository voiceModeRepository;
   late MockVoiceCapture capture;
   late MockVoiceCaptureSession captureSession;
+  late FakeLifecycleSource lifecycle;
   late VoiceTranscriptionService service;
   late VoiceTranscriptionSession session;
 
@@ -36,6 +38,7 @@ void main() {
     captureSession = MockVoiceCaptureSession();
     when(capture.createSession).thenReturn(captureSession);
     when(capture.prewarm).thenAnswer((_) async {});
+    when(() => capture.microphoneFree).thenAnswer((_) async {});
     when(() => captureSession.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
     when(captureSession.start).thenAnswer((_) async {});
     when(captureSession.stop).thenAnswer((_) async => artifact);
@@ -52,12 +55,126 @@ void main() {
         mimeType: any(named: "mimeType"),
       ),
     ).thenAnswer((_) async => const VoiceTranscriptionOutcome.success(transcript: "hello"));
+    lifecycle = FakeLifecycleSource();
+    addTearDown(lifecycle.dispose);
     service = VoiceTranscriptionService(
       repository: repository,
       voiceModeRepository: voiceModeRepository,
       capture: capture,
+      lifecycleSource: lifecycle,
     );
     session = service.createSession(allowLive: false);
+  });
+
+  group("one recording at a time", () {
+    late MockVoiceCaptureSession otherCapture;
+    late VoiceTranscriptionSession other;
+    late VoiceInputCubit cubit;
+
+    setUp(() {
+      otherCapture = MockVoiceCaptureSession();
+      when(otherCapture.start).thenAnswer((_) async {});
+      when(otherCapture.close).thenAnswer((_) async {});
+      when(() => otherCapture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
+      when(capture.createSession).thenReturn(otherCapture);
+      other = service.createSession(allowLive: false);
+      cubit = VoiceInputCubit(service: service, session: session);
+      addTearDown(cubit.close);
+    });
+
+    test("a second one waits until the microphone is free, and the first gets its words", () async {
+      await cubit.startRecording();
+
+      final free = Completer<void>();
+      when(() => capture.microphoneFree).thenAnswer((_) => free.future);
+      final second = service.start(session: other);
+      await pumpEventQueue();
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
+      verifyNever(otherCapture.start);
+
+      free.complete();
+      await second;
+      verify(otherCapture.start).called(1);
+    });
+
+    test("an earlier recorder that never stops fails the next start after 5 s, until it does stop", () {
+      fakeAsync((async) {
+        final free = Completer<void>();
+        when(() => capture.microphoneFree).thenAnswer((_) => free.future);
+        final next = VoiceInputCubit(service: service, session: other);
+        unawaited(next.startRecording());
+        async.elapse(const Duration(milliseconds: 4900));
+        expect(next.state, const VoiceInputState.starting());
+
+        async.elapse(const Duration(milliseconds: 200));
+        expect(
+          next.state,
+          isA<VoiceInputStartFailed>().having((s) => s.error, "error", isA<RecordingFailedError>()),
+        );
+        verifyNever(otherCapture.start);
+
+        next.acknowledgeOutcome();
+        unawaited(next.startRecording());
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.starting());
+        free.complete();
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.recording());
+        verify(otherCapture.start).called(1);
+        unawaited(next.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test("a start cancelled while it waits fails nothing later, not even a newer start", () {
+      fakeAsync((async) {
+        when(() => capture.microphoneFree).thenAnswer((_) => Completer<void>().future);
+        final next = VoiceInputCubit(service: service, session: other);
+        when(otherCapture.cancel).thenAnswer((_) async {});
+        unawaited(next.startRecording());
+        async.elapse(const Duration(seconds: 3));
+        expect(next.isWaiting, isTrue);
+        unawaited(next.cancel());
+        async.flushMicrotasks();
+        expect(next.state, const VoiceInputState.idle());
+
+        unawaited(next.startRecording());
+        async.elapse(const Duration(seconds: 3));
+        expect(next.state, const VoiceInputState.starting());
+        unawaited(next.cancel());
+        async.elapse(const Duration(seconds: 10));
+        expect(next.state, const VoiceInputState.idle());
+        unawaited(next.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test("one still starting is cancelled, with nothing said and no failure shown", () async {
+      final started = Completer<void>();
+      when(captureSession.start).thenAnswer((_) => started.future);
+      final first = cubit.startRecording();
+      await pumpEventQueue();
+
+      await service.start(session: other);
+      started.complete();
+      await first;
+      expect(cubit.state, const VoiceInputState.idle());
+      verifyNever(captureSession.stop);
+    });
+
+    test("the app leaving the screen finishes it, and its words stay", () async {
+      await cubit.startRecording();
+      lifecycle
+        ..emitState(LifecycleState.inactive)
+        ..emitState(LifecycleState.hidden);
+      await pumpEventQueue();
+      expect(cubit.state, const VoiceInputState.recording());
+
+      lifecycle.emitState(LifecycleState.paused);
+      await pumpEventQueue();
+      verify(captureSession.stop).called(1);
+      expect(cubit.state, isA<VoiceInputCompleted>().having((s) => s.transcript, "transcript", "hello"));
+    });
   });
 
   test("creates one distinct platform session for each composer", () {

@@ -19,7 +19,7 @@ import 'package:sesori_dart_core/src/api/agents_api.dart' as _i611;
 import 'package:sesori_dart_core/src/api/analytics_api.dart' as _i727;
 import 'package:sesori_dart_core/src/api/analytics_release_cutoff_api.dart'
     as _i649;
-import 'package:sesori_dart_core/src/api/attribution_api.dart' as _i557;
+import 'package:sesori_dart_core/src/api/attribution_api.dart' as _i556;
 import 'package:sesori_dart_core/src/api/bridge_api.dart' as _i385;
 import 'package:sesori_dart_core/src/api/bridge_settings_api.dart' as _i415;
 import 'package:sesori_dart_core/src/api/calendar_api.dart' as _i256;
@@ -217,7 +217,7 @@ import 'package:sesori_dart_core/src/repositories/notification_repository.dart'
 import 'package:sesori_dart_core/src/repositories/open_sesori_profile_store.dart'
     as _i720;
 import 'package:sesori_dart_core/src/repositories/page_draft_repository.dart'
-    as _i556;
+    as _i557;
 import 'package:sesori_dart_core/src/repositories/permission_repository.dart'
     as _i680;
 import 'package:sesori_dart_core/src/repositories/plugin_repository.dart'
@@ -393,12 +393,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i456.PluginAuthenticationLoopbackServer>(
       () => _i456.PluginAuthenticationLoopbackServer(),
     );
-    gh.lazySingleton<_i556.PageDraftRepository>(
-      () => _i556.PageDraftRepository(),
-    );
-    gh.lazySingleton<_i131.TodoNoteDraftRepository>(
-      () => _i131.TodoNoteDraftRepository(),
-    );
     gh.lazySingleton<_i293.ComposerImageDownscaleBuilder>(
       () => const _i293.ComposerImageDownscaleBuilder(),
     );
@@ -518,8 +512,8 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i509.VoiceModeRepository(configApi: gh<_i276.VoiceModeConfigApi>()),
     );
-    gh.lazySingleton<_i557.AttributionApi>(
-      () => _i557.AttributionApi(client: gh<_i14.AttributionClient>()),
+    gh.lazySingleton<_i556.AttributionApi>(
+      () => _i556.AttributionApi(client: gh<_i14.AttributionClient>()),
     );
     gh.lazySingleton<_i298.FounderCallConfigApi>(
       () => _i298.FounderCallConfigApi(
@@ -533,6 +527,14 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i812.HarnessTextDraftRepository(
         authSession: gh<_i442.AuthSession>(),
       ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i557.PageDraftRepository>(
+      () => _i557.PageDraftRepository(authSession: gh<_i442.AuthSession>()),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i131.TodoNoteDraftRepository>(
+      () => _i131.TodoNoteDraftRepository(authSession: gh<_i442.AuthSession>()),
       dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i835.LegalApi>(
@@ -691,7 +693,7 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i993.AttributionRepository>(
       () => _i993.AttributionRepository(
-        api: gh<_i557.AttributionApi>(),
+        api: gh<_i556.AttributionApi>(),
         claimStorage: gh<_i275.AttributionClaimStorage>(),
       ),
     );
@@ -769,6 +771,15 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i572.BridgeRestartTracker(gh<_i369.ConnectionService>()),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i679.VoiceTranscriptionService>(
+      () => _i679.VoiceTranscriptionService(
+        repository: gh<_i107.VoiceRepository>(),
+        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
+        capture: gh<_i359.VoiceCapture>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
@@ -806,13 +817,6 @@ extension GetItInjectableX on _i174.GetIt {
         preferenceService: gh<_i555.ProductAnalyticsPreferenceService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i679.VoiceTranscriptionService>(
-      () => _i679.VoiceTranscriptionService(
-        repository: gh<_i107.VoiceRepository>(),
-        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
-        capture: gh<_i359.VoiceCapture>(),
-      ),
     );
     gh.lazySingleton<_i959.ConnectionNotificationObservationService>(
       () => _i959.ConnectionNotificationObservationService(
