@@ -3225,7 +3225,21 @@ void main() {
       }
       notices.delivered.clear();
 
-      await succeeded(tool: tool, sessionId: "orchestrator-a", arguments: {"agent_id": seo.id, ...extra(docs.id)});
+      final reply = await succeeded(
+        tool: tool,
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, ...extra(docs.id)},
+      );
+      if (tool == "retire_agent") {
+        expect(
+          reply,
+          "Retired SEO.\n\n"
+          "SEO owned no duties.\n\n"
+          "These Inbox items are on your list now: The user answered “Launch” (id: ${answered.id}).\n\n"
+          "These open items stay on SEO's list as history; add what still matters to another agent's list:\n"
+          "- Publish (id: ${publish.item.id}), blocked: After the answer",
+        );
+      }
       await pumpEventQueue();
 
       final orchestrator = await agents.orchestratorOf(profileId: profileA) ?? fail("No Sesori");

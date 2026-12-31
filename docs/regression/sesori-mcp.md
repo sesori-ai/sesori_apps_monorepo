@@ -44,7 +44,7 @@ own, because there a session given one breaks the profile's own servers
 | `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). With `account` (an added account id of the agent's harness, or of the given harness) or `computer_login: true`, puts the agent on that account or the computer's own login; model and account can be set together or alone. |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
-| `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
+| `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties and its items about the user's answers in the Inbox come back to Sesori, and the reply lists them and its open work. |
 | `merge_agent` | Orchestrator: merges `agent_id` into `into_agent_id` (both its profile's agents) in the background: a handoff, then the first's open work and duties go to the second and the first is retired. |
 | `list_profiles` | Orchestrator: every profile on this computer, archived ones included, oldest first: name, id, its own and archived marked. |
 | `move_agent` | Orchestrator: files a bridge-owned page asking the user to approve moving `agent_id` to `to_profile_id`; on Approve the agent moves with its session, duties, instructions and own skills. |
@@ -344,8 +344,8 @@ own, because there a session given one breaks the profile's own servers
   once: the marker and the duties' hand-back to the orchestrator (owner null) commit in one transaction, a running turn
   stops the way Stop does (sub-agents included), its harness process is let go, its auto-continuation is turned off,
   and its waiting opening notice is dropped. Its one-off duties are handed back with the rest. No bridge notice starts
-  a turn in a retired agent's session. The reply names each handed-back duty with its id and each open
-  work item, which stays on the retired agent's list as history. From then on every tool reads the agent id as unknown
+  a turn in a retired agent's session. The reply names each handed-back duty with its id, in one line the items about
+  the user's answers in the Inbox that moved to Sesori's list, and each other open work item, which stays on the retired agent's list as history. From then on every tool reads the agent id as unknown
   (`message_agent`, work, duty, learning and `retire_agent` again), `list_agents` and `get_brief` leave it out, no
   outbox delivers to it, and its name is free for a new agent. The tool host reports its session as ended, so the PR
   monitor ends its watches silently at the next poll. Its history routes (`/agents/:id/work`, messages, skills) still

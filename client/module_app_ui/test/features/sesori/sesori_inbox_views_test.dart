@@ -1458,6 +1458,31 @@ void main() {
     expect(find.byType(SesoriInboxView), findsNothing);
   });
 
+  testWidgets("a To-do changed without a reply says so, whole at the largest text", (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final changed = _dns.copyWith(
+      question: const SesoriInboxTodoQuestion.answered(
+        question: "Which zone?",
+        askedAt: 2,
+        reply: null,
+        answeredAt: 3,
+      ),
+      updatedAt: 3,
+    );
+    when(() => cubit.state).thenReturn(loaded(open: [changed]));
+    await pumpDetail(tester, todo: changed);
+
+    final line = find.text("The To-do was updated.");
+    expect(tester.renderObject<RenderParagraph>(line).didExceedMaxLines, isFalse);
+    expect(tester.getRect(line).left, greaterThanOrEqualTo(0));
+    expect(tester.getRect(line).right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets("a To-do shows its details, the user's question and Sesori's reply", (tester) async {
     final answered = _dns.copyWith(
       details: "See [the zone](https://example.com/zone).",

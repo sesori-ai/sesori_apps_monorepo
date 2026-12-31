@@ -4993,7 +4993,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageChangedMarked => 'This page was updated. Check the questions marked Updated.';
 
   @override
-  String get questionPageUpdatedHeading => 'Sesori updated this page';
+  String get questionPageUpdatedHeading => 'This page was updated';
 
   @override
   String questionPageSentEarlier(int count) {
@@ -6515,7 +6515,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoUpdatedTag => 'Updated';
 
   @override
-  String get sesoriTodoAnsweredNoReply => 'Sesori updated the To-do.';
+  String get sesoriTodoAnsweredNoReply => 'The To-do was updated.';
 
   @override
   String get sesoriTodoOutcomeDone => 'Done';

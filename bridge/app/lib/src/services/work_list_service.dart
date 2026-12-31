@@ -428,9 +428,13 @@ class WorkListService({
   /// [from], which is leaving the profile, to that profile's orchestrator,
   /// with the waits on them. Without one they go, which ends those waits, and
   /// the inbox adds them again once there is one. Runs in the caller's
-  /// transaction; returns the members to tell once it commits.
-  Future<List<SesoriAgent>> handInboxItemsToOrchestrator({required SesoriAgent from}) async {
+  /// transaction; returns the items the orchestrator has now, and the members
+  /// to tell once it commits.
+  Future<({List<WorkItem> handed, List<SesoriAgent> toTell})> handInboxItemsToOrchestrator({
+    required SesoriAgent from,
+  }) async {
     final orchestrator = await _agents.orchestratorOf(profileId: from.profileId);
+    final handed = <WorkItem>[];
     final toTell = <SesoriAgent>[];
     for (final item in await openItemsOf(member: from)) {
       if (item.inboxItemId == null) continue;
@@ -467,9 +471,10 @@ class WorkListService({
         waitEnded: false,
         now: _now(),
       );
+      handed.add(item);
       toTell.add(orchestrator);
     }
-    return toTell;
+    return (handed: handed, toTell: toTell);
   }
 
   static WorkBlock _movedBlock({required WorkBlock block, required WorkLink Function(WorkLink link) moved}) =>

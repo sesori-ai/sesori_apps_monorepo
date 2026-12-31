@@ -8476,10 +8476,10 @@ abstract class AppLocalizations {
   /// **'This page was updated. Check the questions marked Updated.'**
   String get questionPageChangedMarked;
 
-  /// Heading over the line Sesori left on what it changed on a question page it gave back.
+  /// Heading over the line that says what changed on a question page that came back. Sesori or the agent the page is for changed it; the app doesn't know which.
   ///
   /// In en, this message translates to:
-  /// **'Sesori updated this page'**
+  /// **'This page was updated'**
   String get questionPageUpdatedHeading;
 
   /// On a question page that came back: how many answers the user sent before. A Show button beside it unfolds them.
@@ -10780,10 +10780,10 @@ abstract class AppLocalizations {
   /// **'Updated'**
   String get sesoriTodoUpdatedTag;
 
-  /// Under the user's refine request, when Sesori answered by changing the To-do without a reply line.
+  /// Under the user's refine request, when the To-do was changed without a reply line. Sesori or the agent it is for changed it; the app doesn't know which.
   ///
   /// In en, this message translates to:
-  /// **'Sesori updated the To-do.'**
+  /// **'The To-do was updated.'**
   String get sesoriTodoAnsweredNoReply;
 
   /// No description provided for @sesoriTodoOutcomeDone.
