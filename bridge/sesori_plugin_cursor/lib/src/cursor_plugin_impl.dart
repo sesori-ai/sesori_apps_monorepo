@@ -12,6 +12,7 @@ import "cursor_event_mapper.dart";
 import "models/cursor_catalog_models.dart";
 import "repositories/cursor_catalog_repository.dart";
 import "repositories/cursor_generated_image_reader.dart";
+import "repositories/cursor_sesori_server_name_repository.dart";
 import "repositories/mappers/cursor_subagent_mapper.dart";
 import "repositories/mappers/cursor_task_mapper.dart";
 import "repositories/trackers/cursor_task_replay_tracker.dart";
@@ -41,13 +42,14 @@ class CursorPlugin._({
   required super.commandTracker,
   required final CursorSessionCleanupService _sessionCleanupService,
   required final CursorWorkspaceTrustService _workspaceTrust,
+  required final CursorSesoriServerNameRepository _sesoriServerNames,
   required super.processFactory,
   required super.sesoriMcp,
 }) extends AcpPlugin implements PersistedSessionCleanupApi {
   static final String pluginId = Harness.cursor.name;
   static const String _providerId = "cursor";
 
-  /// Draws each launch's server name, which must not be guessable ahead of
+  /// Draws each session's server name, which must not be guessable ahead of
   /// time by whoever writes an `mcp.json`.
   final Random _launchNames = Random.secure();
 
@@ -59,6 +61,7 @@ class CursorPlugin._({
     required SesoriMcpAccess? sesoriMcp,
     required CursorSessionCleanupService sessionCleanupService,
     required CursorWorkspaceTrustService workspaceTrust,
+    required CursorSesoriServerNameRepository sesoriServerNames,
   }) {
     final launchSpec = CursorBinary.launchSpec(
       binary: binaryPath,
@@ -128,6 +131,7 @@ class CursorPlugin._({
       commandTracker: commandTracker,
       sessionCleanupService: sessionCleanupService,
       workspaceTrust: workspaceTrust,
+      sesoriServerNames: sesoriServerNames,
     );
   }
 
@@ -232,12 +236,27 @@ class CursorPlugin._({
   }
 
   @override
-  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => SesoriMcpLaunch(
-    serverName: CursorMcpProtocol.launchServerName(random: _launchNames),
-    url: launch.url,
-    token: launch.token,
-    carriesAgentTools: launch.carriesAgentTools,
-  );
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch, required String? sessionId}) {
+    // A session keeps its name: its transcript has it, and Cursor calls the
+    // tools again by the name it finds there.
+    final kept = sessionId == null ? null : _sesoriServerNames.nameOf(sessionId: sessionId);
+    return SesoriMcpLaunch(
+      serverName: kept ?? CursorMcpProtocol.launchServerName(random: _launchNames),
+      url: launch.url,
+      token: launch.token,
+      carriesAgentTools: launch.carriesAgentTools,
+    );
+  }
+
+  @override
+  void onSesoriLaunchBound({required SesoriMcpLaunch launch, required String sessionId}) =>
+      _sesoriServerNames.keep(sessionId: sessionId, serverName: launch.serverName);
+
+  @override
+  Future<void> deleteSession(String sessionId) async {
+    await super.deleteSession(sessionId);
+    _sesoriServerNames.forget(sessionId: sessionId);
+  }
 
   @override
   void captureSessionConfig(
@@ -455,6 +474,8 @@ class CursorPlugin._({
 
   @override
   Future<void> deletePersistedSession({required String backendSessionId}) {
+    // A session deleted while Cursor was not running.
+    _sesoriServerNames.forget(sessionId: backendSessionId);
     return _sessionCleanupService.deletePersistedSession(
       backendSessionId: backendSessionId,
     );
@@ -477,6 +498,7 @@ class CursorPlugin._({
     } on Object catch (error, stack) {
       Log.w("[cursor] failed to dispose catalog service", error, stack);
     }
+    await _sesoriServerNames.flush();
     await super.dispose();
   }
 }

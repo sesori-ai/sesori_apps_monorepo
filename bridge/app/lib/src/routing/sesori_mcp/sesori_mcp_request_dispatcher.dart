@@ -223,7 +223,7 @@ class SesoriMcpRequestDispatcher({
     final id = request.id;
     switch (request.method) {
       case "initialize":
-        _access.recordConnected(token: token);
+        _access.recordInitialized(token: token);
         return _result(
           id: id,
           result: _initialize(params: request.params, groups: groups, guides: guides),
@@ -231,6 +231,7 @@ class SesoriMcpRequestDispatcher({
       case "ping":
         return _result(id: id, result: const <String, Object?>{});
       case "tools/list":
+        _access.recordToolsListed(token: token);
         return _result(
           id: id,
           result: _toolList(groups: groups, guides: guides),

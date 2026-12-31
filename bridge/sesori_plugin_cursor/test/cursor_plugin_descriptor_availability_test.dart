@@ -10,6 +10,8 @@ import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/memory_host_json_store.dart";
+
 void main() {
   group("CursorPluginDescriptor.needsManagedRuntimeUpgrade", () {
     const config = PluginConfig(
@@ -504,6 +506,7 @@ void main() {
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
               required CursorWorkspaceTrustService workspaceTrust,
+              required CursorSesoriServerNameRepository sesoriServerNames,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               handed = sesoriMcp;
@@ -532,6 +535,7 @@ void main() {
                 required AcpProcessFactory processFactory,
                 required CursorSessionCleanupService sessionCleanupService,
                 required CursorWorkspaceTrustService workspaceTrust,
+                required CursorSesoriServerNameRepository sesoriServerNames,
                 required SesoriMcpAccess? sesoriMcp,
               }) {
                 handed = binaryPath;
@@ -561,6 +565,7 @@ void main() {
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
               required CursorWorkspaceTrustService workspaceTrust,
+              required CursorSesoriServerNameRepository sesoriServerNames,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               return CursorPlugin(
@@ -575,6 +580,7 @@ void main() {
                 },
                 sessionCleanupService: sessionCleanupService,
                 workspaceTrust: workspaceTrust,
+                sesoriServerNames: sesoriServerNames,
               );
             },
       );
@@ -640,6 +646,9 @@ class _StartPluginHost({@override required final HostProcessService processes, f
     implements PluginHost {
   @override
   final SesoriMcpAccess sesoriMcp = RecordingSesoriMcpAccess(enabled: true);
+
+  @override
+  final HostJsonStore store = MemoryHostJsonStore();
 
   @override
   PluginConfig get config => PluginConfig(

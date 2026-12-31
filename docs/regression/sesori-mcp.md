@@ -1180,14 +1180,16 @@ own, because there a session given one breaks the profile's own servers
   `sesori_bridge__<tool>` in a session whose harness connected to Sesori's server; every other tool, and the same name
   in any other session, still asks the user.
 - Cursor: Cursor asks its own permission before every MCP tool and names the tool only in the request title
-  `<server>-<tool>: <tool>`. The plugin gives Sesori's server a random name per launch, `sesori_bridge_<12 hex>`, and
-  answers allow-once only for a title with the session's own name, once its harness connected. A user or project
-  `mcp.json` server, whatever its name, cannot carry that title, so it always asks; so does every other tool.
-- Both harnesses: "connected" means Sesori's endpoint answered `initialize` for the session's current launch, since
-  it was minted or last re-sent on a load or resume. Sending the server is not enough: when Sesori's fails to load
+  `<server>-<tool>: <tool>`. The plugin gives Sesori's server a random name per session, `sesori_bridge_<12 hex>`, and
+  answers allow-once only for a title with the session's own name, once its harness connected; everything else asks.
+  The name stays the same after a restart, an idle stop and a takeover, so the first Sesori call after one runs
+  without Cursor's prompt. It lives in the plugin's state (`sesori-server-names.json`, readable only by the user), never
+  in the project folder or a log, and goes with the session. The token is new for every launch.
+- Both harnesses: "connected" means Sesori's endpoint answered `initialize` and then `tools/list` for the session's
+  current launch, since it was minted or last re-sent on a load or resume. Sending the server is not enough: when Sesori's fails to load
   (endpoint down, timeout, a team policy blocking it), the harness keeps a same-named configured server, so the
   plugin asks and the user sees the prompt twice. Cursor's tool parts are marked as Sesori's from
-  `rawInput.providerIdentifier` (`sesori_bridge` or any launch name) and `toolName`, so a configured server of that
+  `rawInput.providerIdentifier` (`sesori_bridge` or any session's name) and `toolName`, so a configured server of that
   shape would be marked too; that mark is cosmetic and grants nothing.
 - Pi: the startup extension that every session process loads registers each listed tool with `pi.registerTool` as
   `mcp__sesori_bridge__<tool>` and forwards calls to the endpoint. Only the resident session process gets the URL and a

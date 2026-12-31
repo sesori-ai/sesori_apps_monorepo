@@ -91,7 +91,7 @@ void main() {
       expect(grants.lookup(token: token), isA<SesoriMcpGrantBound>());
     });
 
-    test("reports a launch connected once its harness initializes, until the plugin resets it", () {
+    test("reports a launch connected once its harness initializes and lists the tools, until the plugin resets it", () {
       final grants = SesoriMcpGrantRepository(random: Random.secure());
       final access = BridgeSesoriMcpAccessImpl(
         pluginId: "cursor",
@@ -104,13 +104,16 @@ void main() {
       final launch = access.mint() ?? fail("a group is on, so a launch is minted");
       expect(access.connected(launch: launch), isFalse);
 
-      grants.markConnected(token: launch.token);
+      grants.markInitialized(token: launch.token);
+      expect(access.connected(launch: launch), isFalse);
+      grants.markToolsListed(token: launch.token);
       expect(access.connected(launch: launch), isTrue);
 
       access.resetConnection(launch: launch);
       expect(access.connected(launch: launch), isFalse);
 
-      grants.markConnected(token: "made-up");
+      grants.markInitialized(token: "made-up");
+      grants.markToolsListed(token: "made-up");
       expect(grants.isConnected(token: "made-up"), isFalse);
     });
 

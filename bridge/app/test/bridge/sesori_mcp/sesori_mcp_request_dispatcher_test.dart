@@ -246,7 +246,10 @@ class _GrantingAccess({required final SesoriToolGroupId _group}) implements Seso
   Future<SesoriToolCaller?> resolve({required String token}) async => const SesoriToolCaller(sessionId: "s1");
 
   @override
-  void recordConnected({required String token}) {}
+  void recordInitialized({required String token}) {}
+
+  @override
+  void recordToolsListed({required String token}) {}
 }
 
 class _UnreadableAccess() implements SesoriMcpAccessService {
@@ -257,7 +260,10 @@ class _UnreadableAccess() implements SesoriMcpAccessService {
   Future<SesoriToolCaller?> resolve({required String token}) async => null;
 
   @override
-  void recordConnected({required String token}) {}
+  void recordInitialized({required String token}) {}
+
+  @override
+  void recordToolsListed({required String token}) {}
 }
 
 enum _Lookup() {
@@ -290,7 +296,10 @@ class _DelayedAccess({required final SesoriToolGroupId _group, required final _L
   }
 
   @override
-  void recordConnected({required String token}) {}
+  void recordInitialized({required String token}) {}
+
+  @override
+  void recordToolsListed({required String token}) {}
 }
 
 class _StalledToolGroup() implements SesoriToolGroup {

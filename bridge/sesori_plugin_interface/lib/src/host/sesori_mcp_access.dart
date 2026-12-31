@@ -123,7 +123,8 @@ String? sesoriToolNameAfter({required String prefix, required String qualifiedNa
 ///
 /// [token] is a per-launch secret. Hand it to the harness only through its
 /// process environment or a request header, never in argv or a URL, and never
-/// log it. [toString] leaves it out.
+/// log it. [toString] leaves it out, and [serverName] too: a harness may be
+/// given a name of its own per session, which stays out of the logs.
 final class const SesoriMcpLaunch({
   required final String serverName,
 
@@ -139,7 +140,7 @@ final class const SesoriMcpLaunch({
   required final bool carriesAgentTools,
 }) {
   @override
-  String toString() => "SesoriMcpLaunch(serverName: $serverName, url: $url)";
+  String toString() => "SesoriMcpLaunch(url: $url)";
 }
 
 /// The skills Sesori writes for its tool groups, one per enabled group with a
@@ -170,9 +171,9 @@ abstract class SesoriMcpAccess() {
   /// the session this launch serves.
   void bind({required SesoriMcpLaunch launch, required String backendSessionId});
 
-  /// Whether a harness opened an MCP session with [launch]'s token (Sesori's
-  /// server answered its `initialize`) since the launch was minted or last
-  /// passed to [resetConnection]. A harness that also loads same-named servers
+  /// Whether a harness completed an MCP connection with [launch]'s token (it
+  /// sent `initialize`, then asked for the tools) since the launch was minted
+  /// or last passed to [resetConnection]. A harness that also loads same-named servers
   /// from user configuration keeps those when Sesori's fails to load, so only
   /// a confirmed connection shows that a `sesori_bridge` tool is Sesori's.
   bool connected({required SesoriMcpLaunch launch});

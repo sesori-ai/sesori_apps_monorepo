@@ -7,6 +7,8 @@ import "package:cursor_plugin/src/repositories/trackers/cursor_task_replay_track
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/memory_host_json_store.dart";
+
 void main() {
   group("CursorPlugin", () {
     late FakeAcpProcess fake;
@@ -14,6 +16,7 @@ void main() {
     late _FakeCursorSessionCleanupService sessionCleanupService;
     late _FakeCursorWorkspaceTrustService workspaceTrust;
     late Set<Object?> handledFrameIds;
+    late CursorSesoriServerNameRepository sesoriServerNames;
 
     Map<String, dynamic> catalogResult() => {
       "sessionId": "s1",
@@ -98,7 +101,8 @@ void main() {
       );
     }
 
-    setUp(() {
+    setUp(() async {
+      sesoriServerNames = await CursorSesoriServerNameRepository.load(store: MemoryHostJsonStore());
       fake = FakeAcpProcess();
       sessionCleanupService = _FakeCursorSessionCleanupService();
       workspaceTrust = _FakeCursorWorkspaceTrustService();
@@ -110,6 +114,7 @@ void main() {
         processFactory: (_) async => fake,
         sessionCleanupService: sessionCleanupService,
         workspaceTrust: workspaceTrust,
+        sesoriServerNames: sesoriServerNames,
       );
     });
 
@@ -128,22 +133,6 @@ void main() {
       ]) {
         expect(CursorBinary.loginActionHint(binaryPath: path), contains(command));
       }
-    });
-
-    test("gives each Sesori launch a server name of its own, keeping its token", () {
-      const minted = SesoriMcpLaunch(
-        serverName: sesoriMcpServerName,
-        url: "http://127.0.0.1:4100/mcp",
-        token: "token-1",
-        carriesAgentTools: true,
-      );
-
-      final first = plugin.harnessSesoriLaunch(launch: minted);
-      final second = plugin.harnessSesoriLaunch(launch: minted);
-
-      expect(first.serverName, matches(RegExp(r"^sesori_bridge_[0-9a-f]{12}$")));
-      expect(second.serverName, isNot(first.serverName));
-      expect((first.url, first.token, first.carriesAgentTools), (minted.url, "token-1", true));
     });
 
     Future<void> pump() => Future<void>.delayed(Duration.zero);
@@ -183,6 +172,7 @@ void main() {
           processFactory: (_) async => fake,
           sessionCleanupService: sessionCleanupService,
           workspaceTrust: workspaceTrust,
+          sesoriServerNames: sesoriServerNames,
         );
       });
 
@@ -1638,14 +1628,16 @@ void main() {
     late CursorPlugin plugin;
     const cwd = "/repo";
 
-    setUp(() {
+    setUp(() async {
       fakes.clear();
+      final sesoriServerNames = await CursorSesoriServerNameRepository.load(store: MemoryHostJsonStore());
       plugin = CursorPlugin(
         sesoriMcp: null,
         launchDirectory: cwd,
         apiEndpoint: null,
         sessionCleanupService: _FakeCursorSessionCleanupService(),
         workspaceTrust: _FakeCursorWorkspaceTrustService(),
+        sesoriServerNames: sesoriServerNames,
         processFactory: (_) async {
           final fake = FakeAcpProcess();
           fakes.add(fake);

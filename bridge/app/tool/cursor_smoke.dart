@@ -9,6 +9,8 @@
 import "dart:io";
 
 import "package:cursor_plugin/cursor_plugin.dart";
+import "package:sesori_bridge/src/server/api/runtime_file_api.dart";
+import "package:sesori_bridge/src/server/host/bridge_host_json_store.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show IoHostExecutableLocator, resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -45,6 +47,11 @@ Future<void> main(List<String> args) async {
         api: const CursorSessionStorageApi(),
       ),
       environment: Platform.environment,
+    ),
+    sesoriServerNames: await CursorSesoriServerNameRepository.load(
+      store: BridgeHostJsonStore(
+        fileApi: RuntimeFileApi(runtimeDirectory: Directory.systemTemp.createTempSync("cursor-smoke").path),
+      ),
     ),
   );
   final assistant = StringBuffer();
