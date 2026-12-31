@@ -77,6 +77,7 @@ class AddedMcpConnectionRepository({
       throw const AddedMcpException(
         problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
         callSent: false,
+        cause: null,
       );
     }
     final target = _targetOf(server: server);

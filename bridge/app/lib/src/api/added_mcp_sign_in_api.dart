@@ -119,7 +119,7 @@ class AddedMcpSignInApi({
     final literal = InternetAddress.tryParse(url.host);
     return url.isScheme("https") &&
         !AddedMcpHttpClient.isLoopbackHost(host: url.host) &&
-        (literal == null || isPublicInternetAddress(address: literal));
+        (literal == null || PublicInternetAddress.matches(address: literal));
   }
 
   /// The origin the user entered themselves, or one on this computer for a
@@ -187,9 +187,16 @@ class AddedMcpSignInApi({
       ).timeout(_limit);
     } on TimeoutException {
       throw _problem(kind: AddedMcpProblemKind.timeout);
-    } on IOException catch (error) {
-      Log.d("A sign-in request for an added MCP server failed: ${error.runtimeType}");
-      throw _problem(kind: AddedMcpProblemKind.unreachable);
+    } on IOException catch (error, stackTrace) {
+      Log.w("A sign-in request for an added MCP server failed: ${_textOf(error: error)}", null, stackTrace);
+      Error.throwWithStackTrace(
+        AddedMcpException(
+          problem: const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
+          callSent: false,
+          cause: error,
+        ),
+        stackTrace,
+      );
     } finally {
       client.close(force: true);
     }
@@ -211,7 +218,7 @@ class AddedMcpSignInApi({
     // A proxy looks the name up itself.
     if (proxy == "DIRECT") {
       final addresses = await _lookup(url.host);
-      if (mustBePublic && !addresses.every((address) => isPublicInternetAddress(address: address))) {
+      if (mustBePublic && !addresses.every((address) => PublicInternetAddress.matches(address: address))) {
         throw const AddedMcpSignInAddressException();
       }
       // Connected before the task is made: HttpClient leaves the error of a
@@ -276,14 +283,24 @@ class AddedMcpSignInApi({
     return (status: status, challenge: challenge, body: utf8.decode(bytes.takeBytes(), allowMalformed: true));
   }
 
+  /// Without the address, which [HttpException] quotes with its query.
+  static String _textOf({required IOException error}) => switch (error) {
+    SocketException(:final message, :final osError) || TlsException(:final message, :final osError) =>
+      "${error.runtimeType}: $message${osError == null ? "" : " ($osError)"}",
+    HttpException(:final message) => "HttpException: $message",
+    _ => "${error.runtimeType}",
+  };
+
   static AddedMcpException _problem({required AddedMcpProblemKind kind}) => AddedMcpException(
     problem: AddedMcpConnectionProblem(kind: kind),
     callSent: false,
+    cause: null,
   );
 
   static AddedMcpException _status({required int status}) => AddedMcpException(
     problem: AddedMcpHttpStatusProblem(status: status),
     callSent: false,
+    cause: null,
   );
 }
 

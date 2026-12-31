@@ -152,6 +152,7 @@ void main() {
       access: const AddedMcpAllAgents(),
       toolCount: 1,
       allowed: null,
+      check: null,
     );
     final secondKeyId = storedKeyId(changed);
     expect(

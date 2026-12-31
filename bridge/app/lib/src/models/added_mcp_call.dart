@@ -1,3 +1,5 @@
+import "dart:io" show IOException;
+
 /// Why an added MCP server could not be used. Holds only what may be shown
 /// and logged: never an address, a key or the server's own text.
 sealed class const AddedMcpProblem() {
@@ -57,6 +59,10 @@ final class const AddedMcpException({
   /// Whether it was the tool call itself that failed, not what comes before
   /// one: connecting and listing the tools.
   required final bool callSent,
+
+  /// What went wrong below it, if that is known. Never log its own text: it can
+  /// quote the whole address.
+  required final IOException? cause,
 }) implements Exception {
   /// Whether the tool call may have run all the same, so it must not just be
   /// repeated.

@@ -265,6 +265,101 @@ void main() {
     });
   }
 
+  for (final isCancelled in [true, false]) {
+    test("keeps the present sign-in when ${isCancelled ? "cancelled" : "the address changes"} while storing", () async {
+      final other = await StubMcpServer.start();
+      addTearDown(other.stop);
+      final added = await signIn();
+      final before = {...storage.values};
+      final target = AddedMcpSignInTarget.addedServer(serverId: added.id);
+      final page = await startedPage(target: target);
+      Future<void>? changing;
+      storage.onWrite = () {
+        storage.onWrite = null;
+        if (isCancelled) return signIns.cancel(attemptId: "try");
+        changing = servers.change(
+          id: added.id,
+          name: null,
+          address: "${other.address}",
+          signIn: const AddedMcpNewNoSignIn(),
+          access: null,
+        );
+      };
+      final result = await finish(returned: "${signInServer.agree(page: page)}");
+      await changing;
+      final server = (await servers.serversOf(profileId: "work")).single;
+      if (isCancelled) {
+        expect(result, isA<FinishAddedMcpSignInNotSignedIn>());
+        expect(server.signIn, isA<AddedMcpBrowserSignIn>());
+        expect(storage.values, before);
+      } else {
+        expect(server.address, other.address);
+        expect(server.signIn, isA<AddedMcpNoSignIn>());
+        expect(storage.values, isEmpty);
+      }
+    });
+  }
+
+  test("a sign-in that replaced a cancelled one can be cancelled too", () async {
+    Future<Completer<void>> trying() async {
+      mcp.requests.clear();
+      final held = Completer<void>();
+      mcp.holdsList = held.future;
+      return held;
+    }
+
+    Future<void> asked() async {
+      while (mcp.count(rpcMethod: "tools/list") == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    final firstPage = await startedPage();
+    final firstHeld = await trying();
+    final first = finish(returned: "${signInServer.agree(page: firstPage)}");
+    await asked();
+    final secondPage = await startedPage();
+    expect(await first, isA<FinishAddedMcpSignInNotSignedIn>());
+    firstHeld.complete();
+
+    final secondHeld = await trying();
+    final second = finish(returned: "${signInServer.agree(page: secondPage)}");
+    await asked();
+    signIns.cancel(attemptId: "try");
+    expect(await second, isA<FinishAddedMcpSignInNotSignedIn>());
+    secondHeld.complete();
+    expect(await servers.serversOf(profileId: "work"), isEmpty);
+    expect(storage.values, isEmpty);
+  });
+
+  for (final (said, expiry) in <(String, Duration?)>[
+    ("3600", const Duration(hours: 1)),
+    ("1.5", const Duration(seconds: 1)),
+    ("0", null),
+    ("-1", null),
+    ("1e18", null),
+    ("1e999", null),
+    ("null", null),
+  ]) {
+    test("reads a token's time of $said seconds as ${expiry ?? "not said"}", () async {
+      final page = await startedPage();
+      signInServer.tokenAnswer = (status: 200, body: '{"access_token":"access-token-1","expires_in":$said}');
+      expect(
+        await finish(returned: "${signInServer.agree(page: page)}"),
+        isA<FinishAddedMcpSignInSignedIn>(),
+      );
+      final server = (await servers.serversOf(profileId: "work")).single;
+      expect(
+        server.signIn,
+        isA<AddedMcpBrowserSignIn>().having(
+          (signIn) => signIn.expiresAt?.difference(clock.now()).inMinutes,
+          "minutes left",
+          expiry?.inMinutes == null ? isNull : closeTo(expiry?.inMinutes ?? 0, 1),
+        ),
+      );
+    });
+  }
+
   test("signs in again to a server, replacing its key, and not once its address changed", () async {
     final other = await StubMcpServer.start();
     addTearDown(other.stop);
@@ -342,6 +437,25 @@ void main() {
       signInServer.metadata = {"registration_endpoint": endpoint};
       expect(await start(), notStarted(AddedMcpServerProblem.unreachable));
     }
+  });
+
+  test("logs why a request failed, without the address", () async {
+    final closing = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(closing.close);
+    closing.listen((socket) => socket.listen((_) => socket.close(), onError: (_, _) {}));
+    final log = captureLogOutput();
+    expect(
+      await start(
+        target: AddedMcpSignInTarget.newServer(
+          profileId: "work",
+          name: "Posts",
+          address: "http://127.0.0.1:${closing.port}/mcp?key=made-up-key",
+        ),
+      ),
+      notStarted(AddedMcpServerProblem.unreachable),
+    );
+    expect(log.text, contains("HttpException: Connection closed"));
+    expect(log.text, isNot(contains("made-up-key")));
   });
 
   test("finds the sign-in server's other description behind a web page answered with 200", () async {

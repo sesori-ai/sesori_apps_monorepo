@@ -149,10 +149,6 @@ class AddedMcpServerService({
         ),
         cancelled.future,
       ]);
-      if ((await _serverById(id: id)).address != address) {
-        throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.unknownServer);
-      }
-      if (cancelled.isCompleted) await cancelled.future;
       changed = await _servers.change(
         id: id,
         name: null,
@@ -161,6 +157,12 @@ class AddedMcpServerService({
         access: null,
         toolCount: tools.length,
         allowed: null,
+        check: ({required before}) {
+          if (cancelled.isCompleted) throw _stopped;
+          if (before.address != address) {
+            throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.unknownServer);
+          }
+        },
       );
     } finally {
       _tries.remove(cancelled);
@@ -190,14 +192,15 @@ class AddedMcpServerService({
   void _cancel({required List<Completer<Never>> tries}) {
     for (final stop in tries) {
       _tries.remove(stop);
-      stop.completeError(
-        const AddedMcpException(
-          problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
-          callSent: false,
-        ),
-      );
+      stop.completeError(_stopped);
     }
   }
+
+  static const AddedMcpException _stopped = AddedMcpException(
+    problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
+    callSent: false,
+    cause: null,
+  );
 
   /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
   /// present one, and [allowed] is as for [add]. A key or token is never sent to
@@ -256,6 +259,7 @@ class AddedMcpServerService({
       access: access,
       toolCount: toolCount,
       allowed: allowed,
+      check: null,
     );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
     _notifyChanged();

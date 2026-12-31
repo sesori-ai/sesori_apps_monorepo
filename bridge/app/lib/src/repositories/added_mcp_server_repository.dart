@@ -118,6 +118,7 @@ class AddedMcpServerRepository._({
   }) => _store(
     id: generateRandomHexId(secureRandom: _secureRandom, prefix: "mcp-", byteLength: 8),
     signIn: signIn,
+    check: null,
     write: ({required id, required stored}) async {
       await checkStorable(id: null, profileId: profileId, name: name, signIn: signIn, access: access);
       final columns = _signInColumns(signIn: stored ?? const AddedMcpNoSignIn());
@@ -148,7 +149,8 @@ class AddedMcpServerRepository._({
   /// [signIn] it keeps that too, which it can't when the server has one and
   /// [address] changed. With a new address or sign-in it is ready again. A null
   /// [toolCount], for a server that wasn't asked anew, keeps the present one.
-  /// Throws [AddedMcpRefusedException].
+  /// Throws [AddedMcpRefusedException]. [check] sees the server as it was, last
+  /// of all, and changes nothing when it throws.
   Future<AddedMcpServer> change({
     required String id,
     required String? name,
@@ -157,9 +159,11 @@ class AddedMcpServerRepository._({
     required AddedMcpAccess? access,
     required int? toolCount,
     required AddedMcpSetupAllowed? allowed,
+    required void Function({required AddedMcpServer before})? check,
   }) => _store(
     id: id,
     signIn: signIn,
+    check: check,
     write: ({required id, required stored}) async {
       final current = await _dao.getServer(id: id);
       if (current == null) throw _refused(refusal: AddedMcpRefusal.unknownServer);
@@ -297,6 +301,7 @@ class AddedMcpServerRepository._({
   Future<AddedMcpServer> _store({
     required String id,
     required AddedMcpNewSignIn? signIn,
+    required void Function({required AddedMcpServer before})? check,
     required Future<AddedMcpServerDto> Function({required String id, required AddedMcpSignIn? stored}) write,
     required AddedMcpAccess? access,
     required AddedMcpSetupAllowed? allowed,
@@ -306,7 +311,7 @@ class AddedMcpServerRepository._({
     try {
       written = await _dao.transaction(() async {
         if (allowed != null) await _settleAllowed(allowed: allowed);
-        final before = (await serverById(id: id))?.signIn.secretIds ?? const {};
+        final before = await serverById(id: id);
         final row = await write(id: id, stored: stored);
         if (stored != null) {
           await _dao.replaceSignIn(
@@ -321,7 +326,9 @@ class AddedMcpServerRepository._({
           );
         }
         final server = await _fromRow(row: row);
-        return (server: server, replacedIds: before.difference(server.signIn.secretIds));
+        if (before != null) check?.call(before: before);
+        final oldIds = before?.signIn.secretIds ?? const <String>{};
+        return (server: server, replacedIds: oldIds.difference(server.signIn.secretIds));
       });
     } on Object {
       if (stored != null) await _deleteSecrets(ids: stored.secretIds);

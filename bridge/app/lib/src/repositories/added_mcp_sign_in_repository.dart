@@ -24,6 +24,9 @@ class AddedMcpSignInRepository({required final AddedMcpSignInApi _api, required 
   static final Random _random = Random.secure();
   static final RegExp _token = RegExp(r"^[\x21-\x7e]+$");
 
+  /// A century. What a server says beyond it, or below a second, says nothing.
+  static const int _maxTokenSeconds = 100 * 365 * 24 * 60 * 60;
+
   /// Prepares a sign-in to the MCP server at [server] whose page returns to
   /// [returnAddress]. It registers anew each time, because a registration
   /// holds for one return address.
@@ -162,12 +165,18 @@ class AddedMcpSignInRepository({required final AddedMcpSignInApi _api, required 
       throw const AddedMcpException(
         problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.invalidAnswer),
         callSent: false,
+        cause: null,
       );
     }
     return AddedMcpTokens(
       access: accessToken,
       renewal: refreshToken,
-      expiresAt: expiresIn == null ? null : askedAt.add(Duration(seconds: expiresIn.toInt())),
+      expiresAt: switch (expiresIn) {
+        final seconds? when seconds >= 1 && seconds <= _maxTokenSeconds => askedAt.add(
+          Duration(seconds: seconds.toInt()),
+        ),
+        _ => null,
+      },
     );
   }
 
