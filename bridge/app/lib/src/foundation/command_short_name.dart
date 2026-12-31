@@ -1,8 +1,22 @@
-/// Programs whose next words name a task, so "npm run dev" says more than "npm".
+/// Programs whose next word names a task when it is one of [_tasks], so
+/// "flutter test" says more than "flutter".
 const _taskRunners = {
   "npm", "pnpm", "yarn", "bun", "flutter", "dart", "cargo", "go", "make", "just", //
-  "docker", "git", "gradle", "gradlew", "mvn", "dotnet", "swift", "pytest", "rake", "bundle",
+  "docker", "git", "gradle", "gradlew", "mvn", "dotnet", "swift", "rake",
 };
+
+/// Tasks that take no password or key. A word that isn't one of them can be a
+/// key itself or announce one, as in `docker login`.
+const _tasks = {
+  "test", "run", "build", "dev", "start", "serve", "up", "watch", "compose", //
+  "lint", "format", "analyze", "check", "install", "assemble", "package", "clone", "fetch", "pull", "push",
+};
+
+/// Runners whose next word names a script of the project.
+const _scriptRunners = {"yarn", "make", "just", "rake"};
+
+/// Runners that take a script's name after `run`.
+const _runsScripts = {"npm", "pnpm", "yarn", "bun"};
 
 /// `sh -c '…'`, as harnesses wrap what they run.
 final _shellWrapper = RegExp(r"""^(?:/[\w./-]+/)?(?:ba|z|da)?sh\s+-l?c\s+(['"])(.*)\1$""", dotAll: true);
@@ -24,9 +38,8 @@ final _plainWord = RegExp(r"^[a-z]{1,16}(?:[:_-][a-z]{1,16}){0,2}$");
 /// when it can only be counted.
 ///
 /// It keeps what is known to be harmless instead of removing what looks like a
-/// key: the program's name and, for a [_taskRunners] program, up to two plain
-/// words after it. Flags, addresses, paths, quotes and everything after them
-/// never get through.
+/// key: the program's name, for a [_taskRunners] program its task, and the name
+/// of a script it runs. Nothing after those ever gets through.
 String? commandShortName({required String command}) {
   var rest = command.trim();
   if (_shellWrapper.firstMatch(rest)?.group(2) case final inner?) rest = inner.trim();
@@ -38,5 +51,9 @@ String? commandShortName({required String command}) {
   final program = words.first.split("/").last;
   if (!_program.hasMatch(program)) return null;
   if (!_taskRunners.contains(program)) return program;
-  return [program, ...words.skip(1).take(2).takeWhile(_plainWord.hasMatch)].join(" ");
+  return switch (words.skip(1).takeWhile(_plainWord.hasMatch).toList()) {
+    ["run", final script, ...] when _runsScripts.contains(program) => "$program run $script",
+    [final task, ...] when _tasks.contains(task) || _scriptRunners.contains(program) => "$program $task",
+    _ => program,
+  };
 }

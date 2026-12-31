@@ -268,9 +268,10 @@ client's update steps shown wherever a feature needs a newer bridge.
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
 - `GET /restart-impact` answers what a restart of the bridge would stop right now. No client shows it yet;
   a bridge older than it answers 404. It stops and changes nothing.
-  - Background commands are counted, and at most two named in a short form: the program's name, plus up to two
-    plain words for known task runners such as npm or git. Variables, flags, headers, addresses and paths never
-    get into a name; a command without a safe name is only counted. A command a turn waits for is left out.
+  - Background commands are counted, and at most two named in a short form: the program's name, plus a known
+    harmless task ("flutter test") or the project script it runs ("npm run dev", "make release"). Nothing after
+    that gets into a name, nor do variables, flags, headers, addresses and paths; `docker login` shows as
+    "docker", and a command without a safe name is only counted. A command a turn waits for is left out.
   - Claude Code's come from its running tasks, also while its main agent works; Codex's from its own list of
     background commands, which can include one a working turn still polls. Pi and OpenCode 1 have none.
   - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex), open
