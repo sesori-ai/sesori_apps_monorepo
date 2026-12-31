@@ -339,8 +339,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(line).dy, moreOrLessEquals(top, epsilon: 0.5));
 
-    position(tester).jumpTo(position(tester).minScrollExtent);
-    await tester.pumpAndSettle();
+    // Each drag carries on from the row the last one reached.
+    for (var drags = 0; drags < 20 && inWindow("Answer 20.11").evaluate().isEmpty; drags++) {
+      await tester.drag(window, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
     expect(inWindow("Answer 20.11"), findsOneWidget);
     expect(
       find.descendant(of: window, matching: jumpToLatest),

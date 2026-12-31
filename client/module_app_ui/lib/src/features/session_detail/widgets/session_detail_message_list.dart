@@ -1525,8 +1525,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     // history twin. The row of a send on its way eases in whenever it is first
     // built, wherever the reader is: a glide back to the latest edge reaches it
     // some frames on, and at full height it would throw the list forward then.
-    // The first rows of a list show at once, having nothing to move.
-    final enteringRowIds = context.isReducedMotion || previousRowIds.isEmpty
+    // The first rows of a list show at once, having nothing to move, and so do a
+    // window's pages, which join out of view.
+    final enteringRowIds = context.isReducedMotion || previousRowIds.isEmpty || widget.window != null
         ? const <String>{}
         : {
             ...transientSubmissions.keys,
