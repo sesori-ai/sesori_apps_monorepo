@@ -628,9 +628,13 @@ void main() {
     expect(keyField, findsNothing);
     expect(find.text("Allow and sign in"), findsOneWidget);
     await tap(tester, allowButton);
+    await tester.pump(const Duration(milliseconds: 100));
+    // The second tap of a double tap opens nothing.
+    await tester.tap(allowButton, warnIfMissed: false);
+    verifyNever(() => signIns.openPage(attemptId: any(named: "attemptId")));
     await tester.pumpAndSettle();
     expect(
-      find.text("You sign in at auth.example.org. mcp.typefully.com then gets access to your account there."),
+      find.text("mcp.typefully.com then gets access to your account there."),
       findsOneWidget,
     );
     expect(find.text("Cancel"), findsOneWidget);

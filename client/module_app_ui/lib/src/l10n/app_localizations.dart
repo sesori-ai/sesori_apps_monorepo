@@ -9856,11 +9856,11 @@ abstract class AppLocalizations {
   /// **'Sign-in at'**
   String get mcpSignInAt;
 
-  /// Shown before the sign-in page opens, when it is on another host than the MCP server. Both are hosts, for example auth.example.com and mcp.example.com.
+  /// Shown before the sign-in page opens, below that page's host, when it is not the MCP server's own. serverHost is the MCP server's, for example mcp.example.com.
   ///
   /// In en, this message translates to:
-  /// **'You sign in at {signInHost}. {serverHost} then gets access to your account there.'**
-  String mcpSignInElsewhere(String signInHost, String serverHost);
+  /// **'{serverHost} then gets access to your account there.'**
+  String mcpSignInElsewhere(String serverHost);
 
   /// Button on the sign-in sheet that opens the provider's sign-in page again.
   ///

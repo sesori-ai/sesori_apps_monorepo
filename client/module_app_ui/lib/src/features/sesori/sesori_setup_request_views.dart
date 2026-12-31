@@ -343,7 +343,6 @@ class _SetupFormState() extends State<_SetupForm> {
     final needsKey = request.signIn == AddedMcpServerSignIn.key;
     final cubit = context.read<McpServerSetupCubit>();
     final signIn = state is McpServerSetupSigningIn ? (phase: state.phase) : null;
-    final trying = isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null;
     final isEditing = state is McpServerSetupEditing;
     return BlocListener<McpServerSetupCubit, McpServerSetupState>(
       listener: (_, state) => _onState(state: state),
@@ -406,7 +405,7 @@ class _SetupFormState() extends State<_SetupForm> {
               ),
               const SizedBox(height: PregoSpacing.xl),
             ] else if (request.signIn == AddedMcpServerSignIn.browser && !_cantSignIn(state: state)) ...[
-              AddedMcpServerTryLine(idle: loc.sesoriSetupBrowserNext(request.serverName), running: trying),
+              Text(loc.sesoriSetupBrowserNext(request.serverName), style: secondaryStyle),
               const SizedBox(height: PregoSpacing.xl),
             ],
             KeyedSubtree(
@@ -438,6 +437,9 @@ class _SetupFormState() extends State<_SetupForm> {
               onStart: isEditing && blocked == null ? _allow : null,
               onOpenPage: cubit.openPage,
             ),
+            AddedMcpServerTryingBanner(
+              text: signIn == null ? null : addedMcpServerTryingText(loc: loc, signIn: signIn),
+            ),
             const SizedBox(height: PregoSpacing.xl),
             AnimatedSwitcher(
               duration: _fadeDuration(context: context),
@@ -449,16 +451,7 @@ class _SetupFormState() extends State<_SetupForm> {
                 child: FadeTransition(opacity: animation, child: child),
               ),
               child: isTrying
-                  ? PregoButtonsSolid(
-                      key: const Key("sesori-setup-cancel"),
-                      label: loc.settingsMcpServersCancel,
-                      hierarchy: PregoButtonsSolidHierarchy.secondary,
-                      size: PregoButtonsSolidSize.lg,
-                      fullWidth: true,
-                      labelWraps: true,
-                      labelColor: prego.colors.textPrimary,
-                      onPressed: cubit.cancel,
-                    )
+                  ? AddedMcpServerCancelButton(key: const Key("sesori-setup-cancel"), onCancel: cubit.cancel)
                   : PregoButtonsSolid(
                       key: const Key("sesori-setup-decline"),
                       label: loc.sesoriSetupDecline,

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -118,7 +120,7 @@ class const AddedMcpSignInHostsBanner({
                 ),
                 const SizedBox(height: PregoSpacing.md),
                 Text(
-                  context.loc.mcpSignInElsewhere(signInHost, serverHost),
+                  context.loc.mcpSignInElsewhere(serverHost),
                   style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                 ),
               ],
@@ -132,62 +134,39 @@ class const AddedMcpSignInHostsBanner({
 }
 
 /// Opens below the button while the computer tries a server or the user signs in
-/// to it: Cancel.
-class const AddedMcpServerTryingBanner({
-  super.key,
-  required final bool isRunning,
-  required final Key cancelKey,
-  required final VoidCallback onCancel,
-}) extends StatelessWidget {
+/// to it: what goes on. Null [text] closes it.
+class const AddedMcpServerTryingBanner({super.key, required final String? text}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBanner(
-      banner: isRunning
-          ? Padding(
-              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-              child: PregoButtonsSolid(
-                key: cancelKey,
-                label: context.loc.settingsMcpServersCancel,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.lg,
-                fullWidth: true,
-                labelColor: context.prego.colors.textPrimary,
-                onPressed: onCancel,
-              ),
-            )
-          : null,
-    );
-  }
-}
-
-/// The line above the button: [idle], or [running] in its place while something
-/// goes on. It always has the room of [idle].
-class const AddedMcpServerTryLine({super.key, required final String idle, required final String? running})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final running = this.running;
-    final style = context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary);
-    return Stack(
-      children: [
-        Visibility.maintain(
-          visible: false,
-          child: ExcludeSemantics(child: Text(idle, style: style)),
-        ),
-        AnimatedSwitcher(
-          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-          child: SizedBox(
-            key: ValueKey(running),
-            width: double.infinity,
-            child: Semantics(
-              liveRegion: running != null,
-              child: Text(running ?? idle, style: style),
-            ),
+  Widget build(BuildContext context) => AnimatedBanner(
+    banner: switch (text) {
+      final text? => Padding(
+        padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
         ),
-      ],
-    );
-  }
+      ),
+      null => null,
+    },
+  );
+}
+
+/// Stops a try or sign-in.
+class const AddedMcpServerCancelButton({super.key, required final VoidCallback onCancel}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => PregoButtonsSolid(
+    label: context.loc.settingsMcpServersCancel,
+    hierarchy: PregoButtonsSolidHierarchy.secondary,
+    size: PregoButtonsSolidSize.lg,
+    fullWidth: true,
+    labelWraps: true,
+    labelColor: context.prego.colors.textPrimary,
+    onPressed: onCancel,
+  );
 }
 
 /// The button that starts a try or sign-in: busy while it runs, and the way to
@@ -201,11 +180,40 @@ class const AddedMcpServerStartButton({
   required final ({AddedMcpSignInPhase? phase})? signIn,
   required final VoidCallback? onStart,
   required final VoidCallback onOpenPage,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  /// How long the button stays busy once the page's host shows, so the second
+  /// tap of a double tap never opens a page the user hasn't seen the host of.
+  static const Duration hostsSeenAfter = Duration(seconds: 1);
+
+  @override
+  State<AddedMcpServerStartButton> createState() => _AddedMcpServerStartButtonState();
+}
+
+class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton> {
+  /// Runs while the host has only just come up.
+  Timer? _hostsNew;
+
+  bool get _showsHosts => widget.signIn?.phase is AddedMcpSignInElsewhere;
+
+  @override
+  void didUpdateWidget(AddedMcpServerStartButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_showsHosts || oldWidget.signIn?.phase is AddedMcpSignInElsewhere) return;
+    _hostsNew?.cancel();
+    _hostsNew = Timer(AddedMcpServerStartButton.hostsSeenAfter, () => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _hostsNew?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final AddedMcpServerStartButton(:label, :isRunning, :signIn, :onStart, :onOpenPage) = widget;
     final openLabel = switch (signIn?.phase) {
-      AddedMcpSignInElsewhere() => context.loc.mcpSignInOpen,
+      AddedMcpSignInElsewhere() => (_hostsNew?.isActive ?? false) ? null : context.loc.mcpSignInOpen,
       AddedMcpSignInInBrowser() => context.loc.mcpSignInOpenAgain,
       AddedMcpSignInFinishing() || null => null,
     };

@@ -468,11 +468,18 @@ void main() {
     expect(find.text("Sign-in at"), findsOneWidget);
     expect(find.text("auth.example.org"), findsOneWidget);
     expect(
-      find.text("You sign in at auth.example.org. mcp.example.com then gets access to your account there."),
+      find.text("mcp.example.com then gets access to your account there."),
       findsOneWidget,
     );
     expect(find.text("Open the sign-in page"), findsOneWidget);
     expect(find.byKey(_cancel), findsOneWidget);
+    // What the page was asked for can't change below it.
+    for (final field in [_address, _name]) {
+      expect(tester.widget<PregoInputField>(find.byKey(field)).enabled, isFalse);
+    }
+    for (final id in ["browser", "with-key", "no-sign-in"]) {
+      expect(tester.widget<PregoGroupedRow>(find.byKey(Key("add-mcp-server-$id"))).onTap, isNull);
+    }
     await tapVisible(tester, key: _add);
     verify(adding.openPage).called(1);
 
@@ -493,6 +500,43 @@ void main() {
     await pumpFrames(tester);
     expect(find.byKey(const Key("add-mcp-server-problem-signIn")), findsOneWidget);
     expect(find.text("Open the sign-in page again"), findsNothing);
+  });
+
+  testWidgets("a double tap never opens a page on another host, which has to be seen first", (tester) async {
+    when(
+      () => adding.signIn(
+        name: any(named: "name"),
+        address: any(named: "address"),
+      ),
+    ).thenAnswer((_) async {
+      addStates.add(
+        const AddMcpServerSigningIn(
+          attemptId: "try",
+          phase: AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.example.com"),
+        ),
+      );
+    });
+    await pump(tester, state: _ready(servers: const [], canSignInInBrowser: true));
+    await tester.tap(find.byKey(const Key("mcp-servers-add")));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+    await tester.enterText(find.byKey(_name), "Tickets");
+    await tapVisible(tester, key: _add);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text("auth.example.org"), findsOneWidget);
+    await tester.tap(find.byKey(_add), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    verifyNever(adding.openPage);
+    expect(
+      tester
+          .widget<PregoButtonsSolid>(find.descendant(of: find.byKey(_add), matching: find.byType(PregoButtonsSolid)))
+          .isLoading,
+      isTrue,
+    );
+
+    await pumpFrames(tester);
+    await tapVisible(tester, key: _add);
+    verify(adding.openPage).called(1);
   });
 
   testWidgets("a server whose sign-in ended offers to sign in again, and starts at once", (tester) async {
@@ -529,7 +573,7 @@ void main() {
     );
     await pumpFrames(tester);
     expect(
-      find.text("You sign in at auth.example.org. mcp.example.com then gets access to your account there."),
+      find.text("mcp.example.com then gets access to your account there."),
       findsOneWidget,
     );
     await tester.tap(find.text("Open the sign-in page"));

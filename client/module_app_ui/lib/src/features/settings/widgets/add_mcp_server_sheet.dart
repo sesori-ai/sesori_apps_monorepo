@@ -279,13 +279,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             ),
           ),
           const SizedBox(height: PregoSpacing.xl),
-          AddedMcpServerTryLine(
-            idle: switch (_signIn) {
+          Text(
+            switch (_signIn) {
               AddedMcpServerSignIn.browser => loc.settingsMcpServersPrivacyBrowser,
               AddedMcpServerSignIn.key => loc.settingsMcpServersPrivacyKey,
               AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersPrivacyNone,
             },
-            running: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
+            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
           _part(part: _Part.wholeSheet, child: null),
           const SizedBox(height: PregoSpacing.xl),
@@ -301,10 +301,24 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           Padding(
             key: _cancel,
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-            child: AddedMcpServerTryingBanner(
-              isRunning: isTrying,
-              cancelKey: const Key("add-mcp-server-cancel"),
-              onCancel: cubit.cancel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AddedMcpServerTryingBanner(
+                  text: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
+                ),
+                AnimatedBanner(
+                  banner: isTrying
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                          child: AddedMcpServerCancelButton(
+                            key: const Key("add-mcp-server-cancel"),
+                            onCancel: cubit.cancel,
+                          ),
+                        )
+                      : null,
+                ),
+              ],
             ),
           ),
         ],

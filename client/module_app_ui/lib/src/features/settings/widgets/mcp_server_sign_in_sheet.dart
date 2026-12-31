@@ -41,9 +41,9 @@ class const McpServerSignInSheet({super.key, required final String serverName}) 
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AddedMcpServerTryLine(
-            idle: loc.settingsMcpServersSignInEnded(serverName),
-            running: isRunning ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
+          Text(
+            loc.settingsMcpServersSignInEnded(serverName),
+            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
           AnimatedBanner(
             banner: switch (state) {
@@ -72,16 +72,14 @@ class const McpServerSignInSheet({super.key, required final String serverName}) 
             onStart: () => unawaited(cubit.signIn()),
             onOpenPage: cubit.openPage,
           ),
+          AddedMcpServerTryingBanner(
+            text: isRunning ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
+          ),
           const SizedBox(height: PregoSpacing.lg),
           // Closing the sheet stops the sign-in.
-          PregoButtonsSolid(
+          AddedMcpServerCancelButton(
             key: const Key("mcp-server-sign-in-cancel"),
-            label: loc.settingsMcpServersCancel,
-            hierarchy: PregoButtonsSolidHierarchy.secondary,
-            size: PregoButtonsSolidSize.lg,
-            fullWidth: true,
-            labelColor: context.prego.colors.textPrimary,
-            onPressed: () => context.popModal(),
+            onCancel: () => context.popModal(),
           ),
           const SizedBox(height: PregoSpacing.xl),
         ],

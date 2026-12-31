@@ -101,7 +101,8 @@ are separate: see [MCP management](mcp-management.md).
   sign in" opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
   The sheet says to approve there, can open the page again and offers Cancel, then shows that the computer tries it.
 - When the page's host is not the server's own, the sheet stops before it opens the page, also when signing in again and
-  in a setup request. It shows both hosts, taken from the real addresses, with "Open the sign-in page" and Cancel. A host
+  in a setup request. It shows both hosts, taken from the real addresses, with "Open the sign-in page" and Cancel. The
+  button is busy for the first second, so a double tap never opens a page whose host was not seen. A host
   shows in its ASCII form (`xn--…`) and a long one wraps, never cut. With the same host, the page opens at once.
 - The app opens only `https` pages, or ones of the device itself. It hands the returned address to the computer the
   sign-in began on, once, and waits for it when the connection dropped meanwhile. That address is never stored or logged.

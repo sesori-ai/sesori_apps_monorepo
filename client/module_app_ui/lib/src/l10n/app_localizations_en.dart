@@ -5943,8 +5943,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpSignInAt => 'Sign-in at';
 
   @override
-  String mcpSignInElsewhere(String signInHost, String serverHost) {
-    return 'You sign in at $signInHost. $serverHost then gets access to your account there.';
+  String mcpSignInElsewhere(String serverHost) {
+    return '$serverHost then gets access to your account there.';
   }
 
   @override
