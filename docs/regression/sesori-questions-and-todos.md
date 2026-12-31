@@ -464,7 +464,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   emoji such as 👩‍💻 is fine.
 - `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note. A null title or note
   stays as it is, unchecked, and an empty note is removed; an invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
-- Settings › Secrets lists each secret with its name and its note on one line each, cut with an ellipsis, and a mark:
+- Settings › Secrets lists each secret with its name (up to two lines at large text) and its note on one line
+  each, cut with an ellipsis, and a mark:
   "Always allowed", "Until 18:40" (a date when not today; the last end when agents have different ones) or "Asks each
   time". A tap opens it in full in a sheet, or a dialog on desktop: the whole name and note, who can use it, its type,
   when it was last used and is deleted, and "When an agent wants to use it" with Ask each time, Allow for a time and
