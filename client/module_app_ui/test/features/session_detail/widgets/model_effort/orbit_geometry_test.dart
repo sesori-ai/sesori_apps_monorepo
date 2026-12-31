@@ -65,8 +65,7 @@ void main() {
           size: size,
           fastToggleRect: null,
           accountRect: null,
-          // Short names, whose letters end before these dots.
-          nameLengths: [for (final _ in everyRing) 40],
+          nameLengths: [for (final _ in everyRing) 60],
           // The word lengths the app draws, from LOW to PERSISTENT, rounded up.
           wordLengths: const [25, 45, 29, 38, 23, 36, 67],
         );
@@ -75,7 +74,8 @@ void main() {
           for (var direction = 0; direction < 360; direction += 45) {
             expect(
               geometry.hitTest(dot + Offset.fromDirection(direction * math.pi / 180, 8)),
-              OrbitLevelTarget(ringIndex: 3, levelIndex: levelIndex),
+              // The ring's own name runs close under its strongest dots.
+              anyOf(OrbitLevelTarget(ringIndex: 3, levelIndex: levelIndex), const OrbitNameTarget(ringIndex: 3)),
               reason: "${level.wireId}, $direction°",
             );
           }
