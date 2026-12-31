@@ -7,6 +7,7 @@ import "../models/gh_cli_exception.dart";
 import "../models/pull_request_not_open_exception.dart";
 import "../models/pull_request_target.dart";
 import "../models/reply_not_posted_exception.dart";
+import "../models/thread_reply_refused_exception.dart";
 import "models/pull_request_merge_outcome.dart";
 import "models/pull_request_monitor_config.dart";
 import "models/pull_request_snapshot.dart";
@@ -99,7 +100,8 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
   /// token [tokenCommand] prints for the PR's owner, such as the Sesori Bot
   /// app, or as `gh`'s own account when there is no command. Once a command
   /// is set it never falls back to `gh`'s own account: a command that gives
-  /// no token, or a token GitHub refuses, throws [ReplyNotPostedException].
+  /// no token, or a token GitHub refuses, throws [ReplyNotPostedException]. A
+  /// thread reply GitHub refuses throws [ThreadReplyRefusedException].
   Future<String> reply({
     required PullRequestTarget target,
     required String? threadId,
@@ -107,9 +109,19 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
     required List<String> tokenCommand,
   }) async {
     final text = body.startsWith(sesoriReplyMarker) ? body : "$sesoriReplyMarker\n$body";
-    Future<String> post({required String? token}) => threadId == null
-        ? _api.addComment(target: target, body: text, token: token)
-        : _api.replyToThread(threadId: threadId, body: text, token: token);
+    Future<String> post({required String? token}) async {
+      if (threadId == null) return await _api.addComment(target: target, body: text, token: token);
+      final thread = await _api.fetchReplyThread(threadId: threadId, token: token);
+      final commentId = thread.comments.nodes.firstOrNull?.fullDatabaseId;
+      if (commentId == null) throw GhCliNotFoundException(detail: "$threadId has no comments");
+      try {
+        return await _api.replyToReviewComment(target: target, commentId: commentId, body: text, token: token);
+      } on GhCliCommandFailedException catch (error) {
+        if (error.httpStatus != 422) rethrow;
+        throw ThreadReplyRefusedException(innerError: error);
+      }
+    }
+
     final command = [
       for (final part in tokenCommand) part.replaceAll(PullRequestMonitorConfig.ownerPlaceholder, target.owner),
     ];

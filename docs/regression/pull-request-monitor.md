@@ -208,6 +208,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   its thread or comment count as answered when it comes from the local `gh` account or a reply login; matching
   takes both the REST `name[bot]` and the GraphQL `name` form of an app's login. An unmarked comment from a reply
   login is ordinary feedback.
+- Several thread replies sent at once are all published, none is left as a draft. When GitHub refuses one (422, as
+  while the account has an unsubmitted draft review), `reply_on_pr` fails with "not posted" and the reason.
 - With a reply token command set (`configure_pr_monitor` `reply_token_command`, `{owner}` replaced by the PR's
   owner), `reply_on_pr` runs it and posts with the token it prints through `GH_TOKEN`, so the reply comes from that
   account, such as `sesori-bot[bot]`. With no command the reply posts as the local `gh` account. Once a command is

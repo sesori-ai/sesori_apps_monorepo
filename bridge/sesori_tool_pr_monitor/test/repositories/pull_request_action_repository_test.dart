@@ -10,6 +10,7 @@ import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_not_open_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/reply_not_posted_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/reply_token_command_exception.dart";
+import "package:sesori_tool_pr_monitor/src/models/thread_reply_refused_exception.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repository.dart";
 import "package:test/test.dart";
@@ -499,23 +500,67 @@ void main() {
       expect(executor.invocations, hasLength(4));
     });
 
-    test("a thread reply goes through GraphQL to that thread", () async {
-      executor.enqueueStdout(
-        stdout: jsonEncode({
-          "data": {
-            "addPullRequestReviewThreadReply": {
-              "comment": {"url": "https://github.com/sesori/example/pull/42#discussion_r1"},
-            },
+    String replyThread({required int firstCommentId}) => jsonEncode({
+      "data": {
+        "node": {
+          "comments": {
+            "nodes": [
+              {"fullDatabaseId": "$firstCommentId"},
+            ],
           },
-        }),
-      );
+        },
+      },
+    });
+
+    test("a thread reply answers the thread's first comment as the token's account", () async {
+      executor
+        ..enqueueStdout(stdout: "fake-app-token\n")
+        ..enqueueStdout(stdout: replyThread(firstCommentId: 41))
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#discussion_r1\n");
 
       expect(
-        await actions.reply(target: target, threadId: "PRRT_1", body: "Fixed.", tokenCommand: const []),
+        await actions.reply(target: target, threadId: "PRRT_1", body: "Fixed.", tokenCommand: const ["mint-token"]),
         "https://github.com/sesori/example/pull/42#discussion_r1",
       );
-      expect(executor.invocations.single.field(field: "thread"), "PRRT_1");
-      expect(executor.invocations.single.field(field: "body"), "<!-- sesori-reply -->\nFixed.");
+      final [_, lookup, post] = executor.invocations;
+      expect(lookup.field(field: "thread"), "PRRT_1");
+      expect(post.arguments, contains("repos/sesori/example/pulls/42/comments/41/replies"));
+      expect(post.field(field: "body"), "<!-- sesori-reply -->\nFixed.");
+      expect([lookup.environment, post.environment], everyElement({"GH_TOKEN": "fake-app-token"}));
+    });
+
+    test("of several thread replies at once, the one GitHub refuses says it was not posted and why", () async {
+      executor
+        ..enqueueStdout(stdout: replyThread(firstCommentId: 41))
+        ..enqueueStdout(stdout: replyThread(firstCommentId: 42))
+        ..enqueueStdout(stdout: replyThread(firstCommentId: 43))
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#discussion_r1\n")
+        ..enqueueFailure(exitCode: 1, stderr: "gh: Validation Failed (HTTP 422)")
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#discussion_r3\n");
+
+      Future<String> reply({required String threadId}) => actions
+          .reply(target: target, threadId: threadId, body: "Fixed.", tokenCommand: const [])
+          .onError<ThreadReplyRefusedException>((error, _) => "$error");
+      final results = await Future.wait([
+        reply(threadId: "PRRT_1"),
+        reply(threadId: "PRRT_2"),
+        reply(threadId: "PRRT_3"),
+      ]);
+
+      expect(results, [
+        "https://github.com/sesori/example/pull/42#discussion_r1",
+        startsWith("not posted, because GitHub refused the reply (GitHub CLI (gh) failed: gh: Validation Failed"),
+        "https://github.com/sesori/example/pull/42#discussion_r3",
+      ]);
+      expect(
+        [
+          for (final post in executor.invocations.skip(3))
+            post.arguments.singleWhere((argument) => argument.startsWith("repos/")),
+        ],
+        [
+          for (final id in [41, 42, 43]) "repos/sesori/example/pulls/42/comments/$id/replies",
+        ],
+      );
     });
   });
 }
