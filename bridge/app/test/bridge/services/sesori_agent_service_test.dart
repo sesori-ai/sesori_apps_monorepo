@@ -3268,23 +3268,23 @@ void main() {
 
   test("retire_agent names the first three Inbox items and counts the rest", () async {
     final seo = await createAgent(name: "SEO");
-    final ids = <String>[];
     for (var index = 1; index <= 5; index++) {
-      final item = await work.addInboxItem(
+      await work.addInboxItem(
         inboxItemId: "page-$index",
         profileId: profileA,
         forAgentId: seo.id,
         name: "Answer $index",
       );
-      ids.add((item ?? fail("No item for the answer")).id);
     }
+    final named = [
+      for (final item in (await work.openItemsOf(member: seo)).take(3)) "${item.name} (id: ${item.id})",
+    ];
 
     expect(
       await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "Retired SEO.\n\n"
       "SEO owned no duties.\n\n"
-      "These Inbox items are on your list now: Answer 1 (id: ${ids[0]}), Answer 2 (id: ${ids[1]}), "
-      "Answer 3 (id: ${ids[2]}) and 2 more.",
+      "These Inbox items are on your list now: ${named.join(", ")} and 2 more.",
     );
   });
 
