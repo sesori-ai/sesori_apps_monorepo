@@ -293,6 +293,25 @@ void main() {
     expect(shown().permission, const SesoriSecretPermission.always());
   });
 
+  test("a time up to a picked minute reaches that minute, not the second before it", () async {
+    final tappedAt = DateTime(2026, 5, 4, 14, 16, 18, 301);
+    final picked = DateTime(2026, 5, 4, 14, 19);
+    Future<ApiResponse<SuccessEmptyResponse>> sent() => api.allowForTime(
+      request: const AllowSecretForTimeRequest(secretId: "s1", seconds: 162),
+      computer: any(named: "computer"),
+    );
+    when(sent).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    final cubit = await create();
+
+    await cubit.allowForTime(
+      computer: const OnlyComputer(bridgeId: "bridge"),
+      secretId: "s1",
+      time: picked.difference(tappedAt),
+    );
+
+    verify(sent).called(1);
+  });
+
   test("a permission the bridge never got stays as it was", () async {
     when(
       () => api.setAlwaysAllowed(

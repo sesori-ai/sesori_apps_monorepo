@@ -68,13 +68,17 @@ class SecretsRepository({required final SecretsApi _api}) {
     computer: computer,
   ) is SuccessResponse;
 
-  /// Whether the bridge took the change.
+  /// Whether the bridge took the change. Goes out as full seconds, rounded up:
+  /// cut, a picked end would fall into the minute before it.
   Future<bool> allowForTime({
     required OnlyComputer computer,
     required String secretId,
     required Duration time,
   }) async => await _api.allowForTime(
-    request: AllowSecretForTimeRequest(secretId: secretId, seconds: time.inSeconds),
+    request: AllowSecretForTimeRequest(
+      secretId: secretId,
+      seconds: (time.inMicroseconds / Duration.microsecondsPerSecond).ceil(),
+    ),
     computer: computer,
   ) is SuccessResponse;
 }
