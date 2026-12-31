@@ -867,6 +867,7 @@ void main() {
         opening: null,
       );
       final todo = await todos.add(
+        id: null,
         profileId: work.id,
         title: "Sign",
         details: "",
@@ -882,6 +883,7 @@ void main() {
 
       await todos.settle(id: todo.id, outcome: const TodoOutcomeDone(note: null));
       await todos.add(
+        id: null,
         profileId: home.id,
         title: "Call",
         details: "",

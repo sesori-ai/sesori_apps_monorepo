@@ -14,7 +14,12 @@ import "random_hex_id.dart";
 class TodoRepository({required final SesoriTodoDao _dao, required final Clock _clock}) {
   static final Random _secureRandom = Random.secure();
 
+  /// An id for a To-do still to be filed, for a caller that needs it before.
+  static String newId() => generateRandomHexId(secureRandom: _secureRandom, prefix: "todo-", byteLength: 16);
+
+  /// Files a To-do under [id], or under a new one when it is null.
   Future<Todo> add({
+    required String? id,
     required String profileId,
     required String title,
     required String details,
@@ -24,7 +29,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required TodoKind kind,
   }) async {
     final row = SesoriTodoDto(
-      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "todo-", byteLength: 16),
+      id: id ?? newId(),
       profileId: profileId,
       title: title,
       details: details,
