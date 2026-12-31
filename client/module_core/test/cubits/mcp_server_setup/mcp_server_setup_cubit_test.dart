@@ -10,6 +10,8 @@ class _MockInboxApi() extends Mock implements InboxApi;
 
 class _MockServersApi() extends Mock implements AddedMcpServersApi;
 
+const _computer = OnlyComputer(bridgeId: "studio");
+
 void main() {
   late _MockInboxApi api;
   late _MockServersApi serversApi;
@@ -22,6 +24,7 @@ void main() {
     );
     registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(_computer);
   });
 
   setUp(() {
@@ -30,11 +33,15 @@ void main() {
     when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
     serversApi = _MockServersApi();
     when(
-      () => serversApi.cancelAdd(request: any(named: "request")),
+      () => serversApi.cancelAdd(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     cubit = McpServerSetupCubit(
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
+      computer: _computer,
       todoId: "setup",
     );
     addTearDown(cubit.close);
@@ -42,6 +49,7 @@ void main() {
 
   void answer(Future<ApiResponse<TodoSettleResult>> response) => when(
     () => api.answerApproval(
+      computer: any(named: "computer"),
       request: any(named: "request"),
       timeout: any(named: "timeout"),
     ),
@@ -49,12 +57,18 @@ void main() {
 
   List<Object?> sent() => verify(
     () => api.answerApproval(
+      computer: _computer,
       request: captureAny(named: "request"),
       timeout: captureAny(named: "timeout"),
     ),
   ).captured;
 
-  List<Object?> cancelled() => verify(() => serversApi.cancelAdd(request: captureAny(named: "request"))).captured;
+  List<Object?> cancelled() => verify(
+    () => serversApi.cancelAdd(
+      computer: _computer,
+      request: captureAny(named: "request"),
+    ),
+  ).captured;
 
   Future<void> allow() => cubit.allow(note: "Go", key: "sk-one");
 
@@ -143,8 +157,14 @@ void main() {
     await McpServerSetupCubit(
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
+      computer: _computer,
       todoId: "setup",
     ).close();
-    verifyNever(() => serversApi.cancelAdd(request: any(named: "request")));
+    verifyNever(
+      () => serversApi.cancelAdd(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
   });
 }

@@ -18,6 +18,7 @@ class _MockInbox() extends Mock implements InboxRepository;
 class _MockServers() extends Mock implements AddedMcpServersRepository;
 
 const _key = "sk-FAKE-6f1c";
+const _computer = OnlyComputer(bridgeId: "studio");
 
 McpServerSetupConnection _web({required String address, bool needsKey = true}) => McpServerSetupConnection.web(
   address: address,
@@ -66,11 +67,9 @@ final _moved = _setup(
 );
 
 InboxLoaded _loaded({List<SesoriInboxTodo> open = const [], List<SesoriInboxTodo> settled = const []}) => InboxLoaded(
-  settledPageCount: 0,
   olderPages: const InboxOlder.none(),
-  settledTodoCount: settled.length,
   olderTodos: const InboxOlder.none(),
-  expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+  filter: settled.isEmpty ? InboxFilter.open : InboxFilter.done,
   waitingPages: const [],
   answeredPages: const [],
   openTodos: open,
@@ -104,7 +103,12 @@ void main() {
     addTearDown(states.close);
     when(() => inboxCubit.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     when(() => inboxCubit.refresh()).thenAnswer((_) async {});
-    when(() => servers.cancelAdd(attemptId: any(named: "attemptId"))).thenAnswer((_) async {});
+    when(
+      () => servers.cancelAdd(
+        computer: _computer,
+        attemptId: any(named: "attemptId"),
+      ),
+    ).thenAnswer((_) async {});
   });
 
   /// The Inbox over which the To-do opens in the sheet or dialog the apps use.
@@ -149,7 +153,7 @@ void main() {
                     knownClosed: false,
                     createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
                     createMcpServerSetupCubit: ({required todoId}) =>
-                        McpServerSetupCubit(inbox: inbox, servers: servers, todoId: todoId),
+                        McpServerSetupCubit(inbox: inbox, servers: servers, computer: _computer, todoId: todoId),
                     openIssueReportEditor: ({required context, required origin}) async {},
                     openSender: ({required agent}) {},
                   ),
@@ -166,7 +170,7 @@ void main() {
 
   Future<void> open(WidgetTester tester, {required SesoriInboxTodo todo}) async {
     await pumpInbox(tester, todo: todo);
-    await tester.tap(find.byKey(const Key("sesori-setup-open-setup")));
+    await tester.tap(find.byKey(const Key("sesori-todo-setup")));
     await tester.pumpAndSettle();
   }
 
@@ -178,6 +182,7 @@ void main() {
 
   void onAllow(Future<McpServerSetupOutcome> Function() outcome) => when(
     () => inbox.allowSetup(
+      computer: _computer,
       todoId: any(named: "todoId"),
       note: any(named: "note"),
       key: any(named: "key"),
@@ -185,21 +190,23 @@ void main() {
   ).thenAnswer((_) => outcome());
 
   int allowed({String? note, String? key}) =>
-      verify(() => inbox.allowSetup(todoId: "setup", note: note, key: key)).callCount;
+      verify(() => inbox.allowSetup(computer: _computer, todoId: "setup", note: note, key: key)).callCount;
 
   String shown(WidgetTester tester) =>
       [for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data].join("\n");
 
-  testWidgets("the card says what it is about and opens the whole request, which it can't answer itself", (
+  testWidgets("the row says what it is about and opens the whole request, which it can't answer itself", (
     tester,
   ) async {
     await pumpInbox(tester, todo: _setup());
     expect(find.widgetWithText(PregoTag, "Setup"), findsOneWidget);
+    expect(find.widgetWithText(PregoTag, "Sesori"), findsOneWidget);
+    expect(find.widgetWithText(PregoTag, "Approval"), findsNothing);
     expect(find.text("Set up Typefully"), findsOneWidget);
     expect(find.text("mcp.typefully.com · for Marketing · needs a key"), findsOneWidget);
-    expect(find.byType(PregoButtonsSolid), findsOneWidget, reason: "no Allow or Decline without the whole request");
+    expect(find.byType(PregoButtonsSolid), findsNothing, reason: "no Allow or Decline without the whole request");
 
-    await tester.tap(find.byKey(const Key("sesori-setup-open-setup")));
+    await tester.tap(find.byKey(const Key("sesori-todo-setup")));
     await tester.pumpAndSettle();
     final text = shown(tester);
     for (final line in [
@@ -267,11 +274,12 @@ void main() {
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
     expect(() => field.controller.addListener(() {}), throwsFlutterError, reason: "disposed with the page");
-    await tester.tap(find.byKey(const Key("sesori-setup-open-setup")));
+    await tester.tap(find.byKey(const Key("sesori-todo-setup")));
     await tester.pumpAndSettle();
     expect(find.text(_key), findsNothing);
     verifyNever(
       () => inbox.allowSetup(
+        computer: _computer,
         todoId: any(named: "todoId"),
         note: any(named: "note"),
         key: any(named: "key"),
@@ -283,6 +291,7 @@ void main() {
     await open(tester, todo: _setup());
     when(
       () => inbox.declineSetup(
+        computer: _computer,
         todoId: any(named: "todoId"),
         note: any(named: "note"),
       ),
@@ -296,13 +305,14 @@ void main() {
 
     when(
       () => inbox.declineSetup(
+        computer: _computer,
         todoId: any(named: "todoId"),
         note: any(named: "note"),
       ),
     ).thenAnswer((_) async => const McpServerSetupAnswered());
     await tap(tester, declineButton);
     await tester.pumpAndSettle();
-    verify(() => inbox.declineSetup(todoId: "setup", note: "Not this one")).called(2);
+    verify(() => inbox.declineSetup(computer: _computer, todoId: "setup", note: "Not this one")).called(2);
     expect(sheet, findsNothing);
   });
 
@@ -313,6 +323,7 @@ void main() {
     await tester.pumpAndSettle();
     verifyNever(
       () => inbox.declineSetup(
+        computer: _computer,
         todoId: any(named: "todoId"),
         note: any(named: "note"),
       ),
@@ -327,8 +338,11 @@ void main() {
     onAllow(() => running.future);
     await tester.enterText(keyField, _key);
     await tap(tester, allowButton);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    // The button spins, so nothing ever settles: the banner grows, then scrolls
+    // into sight.
+    for (var frame = 0; frame < 60; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     expect(cancelButton.hitTestable(), findsOneWidget);
     expect(find.text("Trying the server. This can take up to a minute."), findsOneWidget);
 
@@ -337,6 +351,7 @@ void main() {
     expect(find.text("Cancel the try first."), findsOneWidget);
     verifyNever(
       () => inbox.declineSetup(
+        computer: _computer,
         todoId: any(named: "todoId"),
         note: any(named: "note"),
       ),
@@ -344,7 +359,7 @@ void main() {
 
     await tester.tap(cancelButton);
     await tester.pumpAndSettle();
-    verify(() => servers.cancelAdd(attemptId: "setup")).called(1);
+    verify(() => servers.cancelAdd(computer: _computer, attemptId: "setup")).called(1);
     expect(cancelButton, findsNothing);
     expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
     running.complete(const McpServerSetupAnswered());
@@ -361,7 +376,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
-    verify(() => servers.cancelAdd(attemptId: "setup")).called(1);
+    verify(() => servers.cancelAdd(computer: _computer, attemptId: "setup")).called(1);
   });
 
   group("a failed try stays on the page, fields still filled, and says why", () {
@@ -462,7 +477,6 @@ void main() {
   ]) {
     testWidgets("a request with an unknown $name can't be answered here", (tester) async {
       await pumpInbox(tester, todo: todo);
-      expect(find.byKey(const Key("sesori-setup-open-setup")), findsNothing);
       await tester.tap(find.text("Set up Typefully"));
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
@@ -475,7 +489,7 @@ void main() {
     testWidgets("fits a small phone with the largest text and a computer window, $name", (tester) async {
       for (final (size, scale) in [(const Size(320, 640), 2.0), (const Size(1200, 800), 1.0)]) {
         await pumpInbox(tester, todo: _moved, size: size, textScale: scale, theme: theme);
-        await tap(tester, find.byKey(const Key("sesori-setup-open-setup")));
+        await tap(tester, find.byKey(const Key("sesori-todo-setup")));
         await tester.pumpAndSettle();
         await tester.ensureVisible(declineButton);
         expect(tester.takeException(), isNull);
