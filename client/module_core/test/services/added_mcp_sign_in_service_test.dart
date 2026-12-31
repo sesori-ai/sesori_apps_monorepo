@@ -221,6 +221,76 @@ void main() {
     toldToStop();
   });
 
+  group("a setup request whose app moves to another computer", () {
+    late TwoComputers computers;
+    late McpServerSetupCubit setup;
+    late Completer<PluginAuthenticationBrowserFlowResult> page;
+
+    setUp(() async {
+      computers = TwoComputers();
+      addTearDown(computers.dispose);
+      computers.answers["POST /added-mcp-servers/sign-in/start"] = () => (
+        status: 200,
+        body: const StartAddedMcpSignInResult.started(
+          serverHost: "a.example",
+          authorizationUrl: "https://a.example/authorize",
+          expectedCallbackUrl: "http://127.0.0.1:20001/callback",
+        ).toJson(),
+      );
+      computers.answers["POST /added-mcp-servers/sign-in/finish"] = () => (
+        status: 200,
+        body: const FinishAddedMcpSignInResult.notSignedIn(problem: AddedMcpServerProblem.setupClosed).toJson(),
+      );
+      page = Completer();
+      pages = [page.future];
+      final servers = AddedMcpServersRepository(api: AddedMcpServersApi(client: computers.client));
+      setup = McpServerSetupCubit(
+        inbox: InboxRepository(
+          api: InboxApi(client: computers.client),
+          connectionService: computers.connection,
+        ),
+        servers: servers,
+        signIns: AddedMcpSignInService(repository: servers, browser: browser, connection: computers.connection),
+        computer: const OnlyComputer(bridgeId: "a"),
+        todoId: "setup",
+      );
+      addTearDown(setup.close);
+      unawaited(setup.signIn(note: null));
+      await pumpEventQueue();
+      computers.switchToB();
+    });
+
+    test("finishes on the request's own computer, once that is back", () async {
+      page.complete(PluginAuthenticationBrowserCaptured(callbackUri: _returned));
+      await pumpEventQueue();
+      expect(computers.changes, {
+        "a": ["POST /added-mcp-servers/sign-in/start"],
+        "b": isEmpty,
+      });
+
+      computers.switchToA();
+      await pumpEventQueue();
+      expect(computers.changes, {
+        "a": ["POST /added-mcp-servers/sign-in/start", "POST /added-mcp-servers/sign-in/finish"],
+        "b": isEmpty,
+      });
+      expect(setup.state, isA<McpServerSetupClosed>());
+    });
+
+    test("stopped there, tells the other computer nothing and never finishes", () async {
+      setup.cancel();
+      page.complete(PluginAuthenticationBrowserCaptured(callbackUri: _returned));
+      await pumpEventQueue();
+      computers.switchToA();
+      await pumpEventQueue();
+      expect(computers.changes, {
+        "a": ["POST /added-mcp-servers/sign-in/start"],
+        "b": isEmpty,
+      });
+      expect(setup.state, isA<McpServerSetupEditing>());
+    });
+  });
+
   for (final page in [
     "http://a.example/authorize",
     "file:///etc/hosts",
