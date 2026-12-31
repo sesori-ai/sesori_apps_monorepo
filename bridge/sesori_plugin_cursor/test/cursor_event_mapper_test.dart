@@ -320,6 +320,67 @@ void main() {
       });
     });
 
+    // The updates Cursor 2026.12.15 sends, live and on `session/load`.
+    group("shell steps", () {
+      PluginToolState run({required Map<String, dynamic>? rawInput, required Map<String, dynamic>? rawOutput}) {
+        final mapper = buildMapper();
+        return [
+              {
+                "sessionUpdate": "tool_call",
+                "title": "`echo a`",
+                "kind": "execute",
+                "status": "pending",
+                "rawInput": ?rawInput,
+              },
+              {"sessionUpdate": "tool_call_update", "status": "in_progress"},
+              {"sessionUpdate": "tool_call_update", "status": "completed", "rawOutput": ?rawOutput},
+            ]
+            .expand(
+              (update) => mapper.map(
+                AcpNotification(
+                  method: "session/update",
+                  params: {
+                    "sessionId": "s1",
+                    "update": {"toolCallId": "call", ...update},
+                  },
+                ),
+              ),
+            )
+            .whereType<BridgeSseMessagePartUpdated>()
+            .map((event) => event.part)
+            .whereType<PluginMessagePartTool>()
+            .last
+            .state;
+      }
+
+      for (final (name, rawOutput, status, output, error) in [
+        ("output", {"exitCode": 0, "stdout": "a\n", "stderr": "b\n"}, PluginToolStatus.completed, "a\nb", null),
+        ("no output", {"exitCode": 0, "stdout": "", "stderr": ""}, PluginToolStatus.completed, null, null),
+        ("a failure", {"exitCode": 3, "stdout": "", "stderr": "oops\n"}, PluginToolStatus.error, null, "oops"),
+        (
+          "a silent failure",
+          {"exitCode": 4, "stdout": "", "stderr": ""},
+          PluginToolStatus.error,
+          null,
+          "exited with code 4",
+        ),
+        ("a refusal", null, PluginToolStatus.error, null, null),
+      ]) {
+        test("$name shows with the command", () {
+          final state = run(rawInput: {"command": "echo a"}, rawOutput: rawOutput);
+          expect(
+            (state.shellCommand, state.status, state.output, state.error),
+            ("echo a", status, output, error),
+          );
+        });
+      }
+
+      test("another tool that finishes without output stays completed", () {
+        final state = run(rawInput: {"path": "/repo/a"}, rawOutput: null);
+        expect((state.shellCommand, state.status), (null, PluginToolStatus.completed));
+      });
+    });
+
     test("cursor/generate_image maps to a standard inline file part", () async {
       mapper.beginTurn(sessionId: "s-image", messageId: null);
       final file = writeTempPng("cursor-event-mapper");

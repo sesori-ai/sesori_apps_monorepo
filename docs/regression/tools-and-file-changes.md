@@ -358,6 +358,9 @@ sub-agent parts.
   An Oh My Pi `bash` step shows its command, and what it printed once; a failed
   one shows its output and exit code, a refused one OMP's reason, live and after
   a bridge restart. Sesori's own tools run through `bash` keep their own row.
+  A Cursor shell step shows its command and output, live and after a bridge
+  restart. One that exits with an error shows as failed with its output or exit
+  code, a refused one as failed without a reason, which Cursor doesn't send.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.
