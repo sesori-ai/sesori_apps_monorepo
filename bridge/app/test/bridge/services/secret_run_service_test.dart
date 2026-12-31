@@ -377,6 +377,19 @@ void main() {
     expect(notices.sent.single.sessionId, "ses-b");
   });
 
+  for (final decision in [SesoriApprovalDecision.approve, SesoriApprovalDecision.alwaysAllow]) {
+    test("${decision.name} arriving as the agent is retired runs nothing", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
+      agents.retired.add("agent-ses-a");
+
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: decision);
+      await pumpEventQueue();
+
+      expect(commands.environments, isEmpty);
+      expect(secrets.service.find(id: "sec-1")?.lastUsedAt, isNull);
+    });
+  }
+
   test("a run waits for its answer before it is announced, and runs once", () async {
     inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await service.run(caller: _receiver, secretId: "sec-1", command: "once");
@@ -1030,8 +1043,8 @@ void main() {
       service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
       await pumpEventQueue();
 
+      expect(commands.environments, isEmpty);
       expect(savedSecret(), isNull);
-      expect(noticeText(), contains("is gone"));
     });
 
     test("start withdraws the save and run of an agent that moved and then retired, telling no session", () async {

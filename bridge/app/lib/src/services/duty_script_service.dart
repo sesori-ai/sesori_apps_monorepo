@@ -169,7 +169,7 @@ class DutyScriptService({
 
   /// How [due]'s script ran, and the secret it ran with; null when it did
   /// not run because it waits for the user to approve a run with its
-  /// secret, or the user denied one. [approved] when the user approved this
+  /// secret, the user denied one, or its owner was retired meanwhile. [approved] when the user approved this
   /// run.
   Future<({ScheduledCommandResult result, SecretValue? secret})?> _runScript({
     required DueScript due,
@@ -226,7 +226,11 @@ class DutyScriptService({
           secret = found;
       }
       final stateDirectory = await _states.prepare(profileId: duty.profileId, dutyId: duty.id);
-      if (secret != null) await _markUsed(secretId: secret.id);
+      if (secret != null) {
+        // Retired since this run began: the duty's new owner is asked anew.
+        if (await _agents.agentById(agentId: due.owner.id) == null) return null;
+        await _markUsed(secretId: secret.id);
+      }
       final result = await _commands.runForResult(
         outputKey: "duty-script-${duty.id}",
         command: due.script,

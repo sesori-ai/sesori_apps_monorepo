@@ -1570,6 +1570,12 @@ class SesoriAgentService({
         Log.w("Withdrawing approval To-do $todoId of a duty of retired agent ${agent.id} failed", error, stackTrace);
       }
     }
+    try {
+      await _secretRuns.agentRetired(agentId: agent.id);
+    } on Object catch (error, stackTrace) {
+      // One left in the inbox runs nothing once answered.
+      Log.w("Withdrawing the secret requests of retired agent ${agent.id} failed", error, stackTrace);
+    }
     if (newOwnerSessionId != null) {
       for (final duty in secretsLost) {
         unawaited(_tellSecretLost(sessionId: newOwnerSessionId, duty: duty));

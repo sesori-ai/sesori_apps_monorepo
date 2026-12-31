@@ -1188,6 +1188,28 @@ void main() {
       expect(inbox.filed, hasLength(1));
     });
 
+    test("a run whose owner is retired as it starts never runs with the secret", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      service = scriptService(
+        commands: scripts,
+        states: _HookedStates(
+          directoryOf: stateDirectoryOf,
+          preparing: () => agents.retire(agentId: seo.id),
+        ),
+      );
+
+      await runDueAt(at: now);
+
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
@@ -1650,6 +1672,16 @@ class _NamedStates({required final String Function({required String profileId, r
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Runs [preparing] while a run prepares.
+class _HookedStates({required super.directoryOf, required final Future<void> Function() preparing})
+    extends _NamedStates {
+  @override
+  Future<String> prepare({required String profileId, required String dutyId}) async {
+    await preparing();
+    return await super.prepare(profileId: profileId, dutyId: dutyId);
+  }
 }
 
 /// Records each approval filed, and settles nothing on its own.

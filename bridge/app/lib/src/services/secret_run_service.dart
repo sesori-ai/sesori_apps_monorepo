@@ -210,6 +210,7 @@ class SecretRunService({
         await _sessions.getStoredSession(sessionId: caller.sessionId) ??
         (throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone));
     final run = _CommandRun(
+      agentId: asker.id,
       secretId: secretId,
       secretTitle: secret.title,
       sessionId: caller.sessionId,
@@ -450,6 +451,26 @@ class SecretRunService({
     );
     Log.i("The user always allows secret ${run.secretId}");
     await _start(run: run);
+  }
+
+  /// Whether the agent that asked for [run] was retired since, as when the
+  /// user's answer and its retirement cross: nothing runs for it any more.
+  Future<bool> _askerIsGone({required _SessionRun run}) async {
+    if (await _agents.agentById(agentId: run.agentId) != null) return false;
+    Log.i("Dropped a secret run of agent ${run.agentId}, which was retired");
+    return true;
+  }
+
+  /// The agent [agentId] was retired: the runs and saves it still waits for
+  /// the user with leave the inbox. Its script duties' runs are its duties'
+  /// to withdraw.
+  Future<void> agentRetired({required String agentId}) async {
+    for (final MapEntry(key: todoId, value: run) in _waiting.entries.toList()) {
+      if (run is! _SessionRun || run.agentId != agentId) continue;
+      if (await _inbox.withdrawApproval(todoId: todoId, reason: "The agent that asked is gone.")) {
+        _waiting.remove(todoId);
+      }
+    }
   }
 
   /// Forgets the ephemeral secret [secretId], which the calling session
@@ -782,6 +803,7 @@ class SecretRunService({
       );
       return;
     }
+    if (await _askerIsGone(run: run)) return;
     await _save(
       secretId: run.secretId,
       write: () => _secrets.markUsed(id: run.secretId, at: clock.now()),
@@ -847,6 +869,7 @@ class SecretRunService({
   /// its stdout, trimmed, as a new key secret. The output stays in memory:
   /// only the secret's id, title and length reach the session.
   Future<void> _runSave({required _SaveRun run}) async {
+    if (await _askerIsGone(run: run)) return;
     final result = await _commands.run(
       command: run.command,
       workingDirectory: run.folder,
@@ -971,8 +994,14 @@ class SecretRunService({
 sealed class const _Run();
 
 /// A run a session asked for, in its [folder].
-sealed class _SessionRun({required String sessionId, required final String command, required final String folder})
-    extends _Run {
+sealed class _SessionRun({
+  /// The orchestrator or agent that asked. A saved secret goes to its session
+  /// as it is when the secret is kept.
+  required final String agentId,
+  required String sessionId,
+  required final String command,
+  required final String folder,
+}) extends _Run {
   /// The session that hears how it ends; a harness move re-points it.
   String sessionId = sessionId;
 }
@@ -980,6 +1009,7 @@ sealed class _SessionRun({required String sessionId, required final String comma
 final class _CommandRun({
   required final String secretId,
   required final String secretTitle,
+  required super.agentId,
   required super.sessionId,
   required super.command,
   required super.folder,
@@ -988,12 +1018,10 @@ final class _CommandRun({
 /// A save_secret_from_command run, whose output becomes the secret
 /// [secretTitle], kept for [retention].
 final class _SaveRun({
-  /// The orchestrator or agent that asked: the secret goes to its session
-  /// as it is when the secret is kept.
-  required final String agentId,
   required final String secretTitle,
   required final String? secretNote,
   required final PageSecretRetention retention,
+  required super.agentId,
   required super.sessionId,
   required super.command,
   required super.folder,
