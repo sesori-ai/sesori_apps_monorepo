@@ -1,10 +1,12 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.6.6 (bd15a6c20e7fc1af357e209f5627f184e644c40c)
+// Source: anomalyco/opencode@v2.7.0 (0bca64a044e2313bc4120aabb9b7eef995dcee1c)
 
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'model_cache_format.g.dart';
 import 'model_max_tokens_field.g.dart';
 import 'model_media_input.g.dart';
+import 'model_tool_update.g.dart';
 
 @immutable
 class ModelCompatibility {
@@ -21,6 +23,7 @@ class ModelCompatibility {
     required this.supportsThinkingBlockBinding,
     required this.supportsEffortUpdates,
     required this.supportsSystemUpdates,
+    required this.supportsToolUpdates,
     required this.mediaInput,
   });
 
@@ -38,6 +41,7 @@ class ModelCompatibility {
       supportsThinkingBlockBinding: json["supportsThinkingBlockBinding"] as bool?,
       supportsEffortUpdates: json["supportsEffortUpdates"] as bool?,
       supportsSystemUpdates: json["supportsSystemUpdates"] as bool?,
+      supportsToolUpdates: (json["supportsToolUpdates"] as List<dynamic>?)?.map((e) => ModelToolUpdate.fromJson(e as String)).toList(),
       mediaInput: json["mediaInput"] == null ? null : ModelMediaInput.fromJson(json["mediaInput"] as String),
     );
   }
@@ -56,6 +60,7 @@ class ModelCompatibility {
       "supportsThinkingBlockBinding": ?supportsThinkingBlockBinding,
       "supportsEffortUpdates": ?supportsEffortUpdates,
       "supportsSystemUpdates": ?supportsSystemUpdates,
+      "supportsToolUpdates": ?supportsToolUpdates?.map((e) => e.toJson()).toList(),
       "mediaInput": ?mediaInput?.toJson(),
     };
   }
@@ -75,6 +80,7 @@ class ModelCompatibility {
     bool? supportsThinkingBlockBinding,
     bool? supportsEffortUpdates,
     bool? supportsSystemUpdates,
+    List<ModelToolUpdate>? supportsToolUpdates,
     ModelMediaInput? mediaInput,
   }) {
     return ModelCompatibility(
@@ -90,6 +96,7 @@ class ModelCompatibility {
       supportsThinkingBlockBinding: supportsThinkingBlockBinding ?? this.supportsThinkingBlockBinding,
       supportsEffortUpdates: supportsEffortUpdates ?? this.supportsEffortUpdates,
       supportsSystemUpdates: supportsSystemUpdates ?? this.supportsSystemUpdates,
+      supportsToolUpdates: supportsToolUpdates ?? this.supportsToolUpdates,
       mediaInput: mediaInput ?? this.mediaInput,
     );
   }
@@ -110,10 +117,11 @@ class ModelCompatibility {
           other.supportsThinkingBlockBinding == supportsThinkingBlockBinding &&
           other.supportsEffortUpdates == supportsEffortUpdates &&
           other.supportsSystemUpdates == supportsSystemUpdates &&
+          const DeepCollectionEquality().equals(other.supportsToolUpdates, supportsToolUpdates) &&
           other.mediaInput == mediaInput);
 
   @override
-  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, requireSignature, supportsThinkingBlockBinding, supportsEffortUpdates, supportsSystemUpdates, mediaInput);
+  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, requireSignature, supportsThinkingBlockBinding, supportsEffortUpdates, supportsSystemUpdates, const DeepCollectionEquality().hash(supportsToolUpdates), mediaInput);
 
   final String? reasoningField;
   final bool? requireReasoning;
@@ -127,5 +135,6 @@ class ModelCompatibility {
   final bool? supportsThinkingBlockBinding;
   final bool? supportsEffortUpdates;
   final bool? supportsSystemUpdates;
+  final List<ModelToolUpdate>? supportsToolUpdates;
   final ModelMediaInput? mediaInput;
 }
