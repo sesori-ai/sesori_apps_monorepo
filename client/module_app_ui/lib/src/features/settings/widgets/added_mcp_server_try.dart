@@ -181,15 +181,15 @@ class const AddedMcpServerStartButton({
   required final VoidCallback? onStart,
   required final VoidCallback onOpenPage,
 }) extends StatefulWidget {
-  /// How long the button stays busy once the page's host shows, so the second
-  /// tap of a double tap never opens a page the user hasn't seen the host of.
-  static const Duration hostsSeenAfter = Duration(seconds: 1);
-
   @override
   State<AddedMcpServerStartButton> createState() => _AddedMcpServerStartButtonState();
 }
 
 class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton> {
+  /// How long the button stays busy once the page's host shows, so the second
+  /// tap of a double tap never opens a page the user hasn't seen the host of.
+  static const Duration _hostsSeenAfter = Duration(seconds: 1);
+
   /// Runs while the host has only just come up.
   Timer? _hostsNew;
 
@@ -200,7 +200,7 @@ class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton>
     super.didUpdateWidget(oldWidget);
     if (!_showsHosts || oldWidget.signIn?.phase is AddedMcpSignInElsewhere) return;
     _hostsNew?.cancel();
-    _hostsNew = Timer(AddedMcpServerStartButton.hostsSeenAfter, () => setState(() {}));
+    _hostsNew = Timer(_hostsSeenAfter, () => setState(() {}));
   }
 
   @override

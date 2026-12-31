@@ -465,6 +465,7 @@ void main() {
       ),
     );
     await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text("Sign-in at"), findsOneWidget);
     expect(find.text("auth.example.org"), findsOneWidget);
     expect(
@@ -535,6 +536,7 @@ void main() {
     );
 
     await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
     await tapVisible(tester, key: _add);
     verify(adding.openPage).called(1);
   });
@@ -572,6 +574,7 @@ void main() {
       ),
     );
     await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(
       find.text("mcp.example.com then gets access to your account there."),
       findsOneWidget,
