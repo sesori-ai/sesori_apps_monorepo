@@ -416,6 +416,29 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Up to [limit] stored messages at [position], away from the newest ones. A
+  /// bridge that predates the route answers 404.
+  Future<ApiResponse<SessionMessageWindowResponse>> getMessageWindow({
+    required String sessionId,
+    required SessionMessageWindowPosition position,
+    required int limit,
+  }) {
+    return _client.postDecodedInBackground(
+      path: "/session/messages/window",
+      fromJson: SessionMessageWindowResponse.fromJson,
+      body: SessionMessageWindowRequest(
+        sessionId: sessionId,
+        limit: limit,
+        position: position,
+        attachmentDelivery: MessageAttachmentDelivery.storedReference,
+        toolOutputDelivery: ToolOutputDelivery.onExpand,
+      ),
+      sensitiveResponse: false,
+      timeout: RelayHttpApiClient.defaultRequestTimeout,
+      computer: const ConnectedComputer(),
+    );
+  }
+
   /// Starts the session's harness process without running a turn.
   Future<ApiResponse<StartSessionProcessResponse>> startSessionProcess({required String sessionId}) {
     return _client.post(

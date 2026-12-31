@@ -14,6 +14,7 @@ import "../logging/logging.dart";
 import "models/pull_request_watch_auto_merge_result.dart";
 import "models/session_abort_not_accepted_exception.dart";
 import "models/session_abort_rejected_exception.dart";
+import "models/session_message_window_result.dart";
 import "models/session_messages_through_result.dart";
 import "models/session_options_repository_result.dart";
 import "models/session_process_start_result.dart";
@@ -162,6 +163,30 @@ class SessionRepository({
         promptBefore: data.promptBefore,
       ),
       ErrorResponse(:final error) => SessionMessagesThroughFailure(error: error),
+    };
+  }
+
+  /// Up to [limit] stored messages at [position], which need not reach the
+  /// newest one.
+  Future<SessionMessageWindowResult> getMessageWindow({
+    required String sessionId,
+    required SessionMessageWindowPosition position,
+    required int limit,
+  }) async {
+    final response = await _api.getMessageWindow(sessionId: sessionId, position: position, limit: limit);
+    return switch (response) {
+      SuccessResponse(:final data) => SessionMessageWindowAvailable(
+        messages: data.messages,
+        olderCursor: data.olderCursor,
+        newerCursor: data.newerCursor,
+        userMessagesBefore: data.userMessagesBefore,
+        promptBefore: data.promptBefore,
+      ),
+      // COMPATIBILITY 2026-12-31 (v2.0.3): a bridge without the
+      // /session/messages/window route answers with the router's
+      // route-not-found 404. Remove once no supported bridge predates it.
+      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionMessageWindowUnsupported(),
+      ErrorResponse(:final error) => SessionMessageWindowFailure(error: error),
     };
   }
 
