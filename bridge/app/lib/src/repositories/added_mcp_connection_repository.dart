@@ -1,7 +1,9 @@
 import "dart:async";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show isLoopbackHost;
+
 import "../api/added_mcp_client.dart";
-import "../api/added_mcp_http_client.dart";
+
 import "../models/added_mcp_call.dart";
 import "models/added_mcp_server.dart";
 
@@ -24,7 +26,7 @@ class AddedMcpConnectionRepository({
   static const Duration defaultUseLimit = Duration(seconds: 50);
   static const Duration defaultIdleLimit = Duration(minutes: 5);
 
-  static bool isOnThisComputer({required Uri uri}) => AddedMcpHttpClient.isLoopbackHost(host: uri.host);
+  static bool isOnThisComputer({required Uri uri}) => isLoopbackHost(host: uri.host);
 
   final Map<String, _Connection> _connections = {};
   bool _isDisposed = false;

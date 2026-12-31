@@ -14,6 +14,7 @@ export "src/folder_contents.dart";
 export "src/host_executable_locator.dart";
 export "src/host_identity_provider.dart";
 export "src/host_process_command_executor.dart";
+export "src/loopback_http_client.dart";
 export "src/network_reachability_api.dart";
 export "src/os_version_formatter.dart";
 export "src/parallel_lock.dart";

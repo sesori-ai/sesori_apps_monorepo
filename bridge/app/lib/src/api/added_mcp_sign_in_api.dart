@@ -4,11 +4,11 @@ import "dart:io";
 import "dart:typed_data" show BytesBuilder;
 
 import "package:mcp_dart/mcp_dart.dart" show OAuthBearerChallengeParameters;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show isLoopbackHost;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../models/added_mcp_call.dart";
-import "added_mcp_http_client.dart";
 import "models/added_mcp_sign_in.dart";
 import "public_internet_address.dart";
 
@@ -119,7 +119,7 @@ class AddedMcpSignInApi({
     if (_isTrusted(server: server, url: url)) return true;
     final literal = InternetAddress.tryParse(url.host);
     return url.isScheme("https") &&
-        !AddedMcpHttpClient.isLoopbackHost(host: url.host) &&
+        !isLoopbackHost(host: url.host) &&
         (literal == null || PublicInternetAddress.matches(address: literal));
   }
 
@@ -127,8 +127,7 @@ class AddedMcpSignInApi({
   /// server that is on it too.
   static bool _isTrusted({required Uri server, required Uri url}) =>
       (url.isScheme("https") || url.isScheme("http")) &&
-      (url.origin == server.origin ||
-          (AddedMcpHttpClient.isLoopbackHost(host: server.host) && AddedMcpHttpClient.isLoopbackHost(host: url.host)));
+      (url.origin == server.origin || (isLoopbackHost(host: server.host) && isLoopbackHost(host: url.host)));
 
   Future<T?> _get<T>({
     required Uri server,
@@ -216,9 +215,7 @@ class AddedMcpSignInApi({
     required String? body,
     required bool readsBody,
   }) async {
-    final proxy = AddedMcpHttpClient.isLoopbackHost(host: url.host)
-        ? "DIRECT"
-        : HttpClient.findProxyFromEnvironment(url);
+    final proxy = isLoopbackHost(host: url.host) ? "DIRECT" : HttpClient.findProxyFromEnvironment(url);
     client.findProxy = (_) => proxy;
     // A proxy looks the name up itself.
     if (proxy == "DIRECT") {

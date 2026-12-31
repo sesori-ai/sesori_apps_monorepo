@@ -2,6 +2,8 @@ import "dart:async";
 import "dart:convert";
 
 import "package:http/http.dart" as http;
+import "package:http/io_client.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 class SseConnection({
@@ -47,7 +49,7 @@ class SseConnection({
     var reconnectDelay = const Duration(seconds: 1);
 
     while (_active && _generation == generation) {
-      final client = http.Client();
+      final client = IOClient(createLoopbackDirectHttpClient());
       _currentClient = client;
 
       try {
