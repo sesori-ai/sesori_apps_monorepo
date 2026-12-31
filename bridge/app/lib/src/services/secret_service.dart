@@ -260,7 +260,7 @@ class SecretService({
       );
       Log.i("A time permission for secret $id ended");
     } on Object catch (error, stackTrace) {
-      Log.w("Storing that a time permission of secret $id ended failed: ${error.runtimeType}", null, stackTrace);
+      Log.w("Storing that a time permission of secret $id ended failed", error, stackTrace);
     }
   }
 
