@@ -556,6 +556,12 @@ abstract class AppLocalizations {
   /// **'Already restarting. Sesori reopens on its own.'**
   String get desktopUpdatesRestartLockedRestarting;
 
+  /// Tooltip of Restart to update while Sesori asks its bridge what the restart would stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking what a restart stops…'**
+  String get desktopUpdatesRestartChecking;
+
   /// Restart to update's label after the click, while Sesori stops this computer's running agents before it quits.
   ///
   /// In en, this message translates to:
@@ -565,7 +571,7 @@ abstract class AppLocalizations {
   /// Under the Settings row's stopping label after Restart to update was clicked.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Sesori closes and reopens with version {version}.} =1{It continues after the restart. Then Sesori installs {version} and reopens.} other{They continue after the restart. Then Sesori installs {version} and reopens.}}'**
+  /// **'{count, plural, =0{Sesori closes and reopens with version {version}.} =1{Sesori\'s agents go on after the restart. Then Sesori installs {version} and reopens.} other{Sesori\'s agents go on after the restart. Then Sesori installs {version} and reopens.}}'**
   String desktopUpdatesRestartStoppingDescription(int count, String version);
 
   /// Shown after Sesori relaunched into an update, until this computer's bridge connects.

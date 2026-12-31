@@ -117,6 +117,8 @@ Future<void> main(List<String> arguments) async {
         case ControlStatus() ||
             ControlRegistered() ||
             ControlRestartToUpdate() ||
+            ControlRestartImpactRequest() ||
+            ControlRestartImpactResponse() ||
             ControlTokenResponse() ||
             ControlTokenRetryLater() ||
             ControlPromptResponse() ||

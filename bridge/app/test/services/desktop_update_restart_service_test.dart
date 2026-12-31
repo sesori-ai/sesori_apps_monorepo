@@ -10,6 +10,19 @@ const DesktopUpdateVersion _update = DesktopUpdateVersion(version: "1.11.0", int
 const DesktopUpdateVersion _newerUpdate = DesktopUpdateVersion(version: "1.11.1", internalBuildNumber: null);
 const Duration _idleWindow = DesktopUpdateRestartService.idleWindow;
 
+const _impact = RestartImpact(
+  commandCount: 1,
+  commandNames: ["npm run dev"],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: false,
+);
+
 void main() {
   group("DesktopUpdateRestartService", () {
     late FakeControlChannelClient client;
@@ -40,6 +53,20 @@ void main() {
 
         expect(changes, const [DesktopUpdateOffer.ready(update: _update), DesktopUpdateOffer.none()]);
       });
+    });
+
+    test("tells Desktop what a restart stops, and that it can't before the bridge is composed", () async {
+      await service.handleRestartImpactRequest(id: "early");
+      service.provideRestartImpact(impact: () async => _impact);
+      await service.handleRestartImpactRequest(id: "ready");
+      service.provideRestartImpact(impact: () => Future.error(StateError("no list")));
+      await service.handleRestartImpactRequest(id: "failed");
+
+      expect(client.sentMessages, const [
+        ControlMessage.restartImpactResponse(id: "early", impact: null),
+        ControlMessage.restartImpactResponse(id: "ready", impact: _impact),
+        ControlMessage.restartImpactResponse(id: "failed", impact: null),
+      ]);
     });
 
     test("a restart without a ready update is refused", () {

@@ -27,7 +27,7 @@ class DesktopRestartImpactService({required final ControlCommandRepository _cont
     try {
       _controlCommands.requestRestartImpact(id: id);
       return await answer.future.timeout(timeout);
-    } on ControlChannelNotConnectedException {
+    } on ControlHelperNotConnectedException {
       logw("The bridge isn't connected to say what a restart stops");
       return null;
     } on TimeoutException {

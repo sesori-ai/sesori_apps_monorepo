@@ -1100,6 +1100,9 @@ void main() {
       updateService: _MockDesktopUpdateService(),
       controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
       identityKeyService: _MockHostedBridgeIdentityKeyService(),
+      restartImpactService: DesktopRestartImpactService(
+        controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
+      ),
     );
     final BridgeProcessService service = BridgeProcessService.forTesting(
       repository: repository,

@@ -264,6 +264,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopUpdatesRestartLockedRestarting => 'Already restarting. Sesori reopens on its own.';
 
   @override
+  String get desktopUpdatesRestartChecking => 'Checking what a restart stops…';
+
+  @override
   String desktopUpdatesRestartStopping(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -280,8 +283,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'They continue after the restart. Then Sesori installs $version and reopens.',
-      one: 'It continues after the restart. Then Sesori installs $version and reopens.',
+      other: 'Sesori\'s agents go on after the restart. Then Sesori installs $version and reopens.',
+      one: 'Sesori\'s agents go on after the restart. Then Sesori installs $version and reopens.',
       zero: 'Sesori closes and reopens with version $version.',
     );
     return '$_temp0';

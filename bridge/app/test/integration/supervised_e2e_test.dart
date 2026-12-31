@@ -549,6 +549,8 @@ class _ControlHost({
           ControlShutdown() ||
           ControlUpdateAvailability() ||
           ControlRestartToUpdate() ||
+          ControlRestartImpactRequest() ||
+          ControlRestartImpactResponse() ||
           ControlCheckForUpdates() ||
           ControlUpdateCheckFinished() ||
           ControlUnregisterAndExit() ||

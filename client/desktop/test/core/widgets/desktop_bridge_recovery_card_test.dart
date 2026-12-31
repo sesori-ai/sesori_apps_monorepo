@@ -176,6 +176,7 @@ void main() {
       launchAtLogin: launchAtLogin,
       updateService: update,
       exitOrchestrator: DesktopExitOrchestrator(processService: process, updateService: update),
+      restartImpactService: _RestartImpact(),
       hiddenLaunch: false,
     );
     final refusedConnection = DesktopRefusedConnectionOrchestrator(
@@ -268,3 +269,5 @@ class _Logs() extends Mock implements BridgeProcessLogRepository;
 class _Urls() extends Mock implements UrlLauncher;
 
 class _Stdin() extends Mock implements IOSink;
+
+class _RestartImpact() extends Fake implements DesktopRestartImpactService;
