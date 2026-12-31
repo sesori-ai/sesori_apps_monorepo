@@ -357,4 +357,4 @@ _GhReplyThreadCommentConnectionDto _$GhReplyThreadCommentConnectionDtoFromJson(
 );
 
 _GhReplyThreadCommentDto _$GhReplyThreadCommentDtoFromJson(Map json) =>
-    _GhReplyThreadCommentDto(databaseId: (json['databaseId'] as num).toInt());
+    _GhReplyThreadCommentDto(fullDatabaseId: json['fullDatabaseId'] as String);

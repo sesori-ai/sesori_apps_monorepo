@@ -112,7 +112,8 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
     Future<String> post({required String? token}) async {
       if (threadId == null) return await _api.addComment(target: target, body: text, token: token);
       final thread = await _api.fetchReplyThread(threadId: threadId, token: token);
-      final commentId = thread.comments.nodes.first.databaseId;
+      final commentId = thread.comments.nodes.firstOrNull?.fullDatabaseId;
+      if (commentId == null) throw GhCliNotFoundException(detail: "$threadId has no comments");
       try {
         return await _api.replyToReviewComment(target: target, commentId: commentId, body: text, token: token);
       } on GhCliCommandFailedException catch (error) {

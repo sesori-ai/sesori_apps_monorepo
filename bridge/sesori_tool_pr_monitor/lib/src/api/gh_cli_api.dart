@@ -331,7 +331,7 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
   /// GitHub makes for a parallel reply, and the reply stays unpublished.
   Future<String> replyToReviewComment({
     required PullRequestTarget target,
-    required int commentId,
+    required String commentId,
     required String body,
     required String? token,
   }) async {
@@ -630,7 +630,7 @@ const String _replyThreadQuery = r"""
 query($thread: ID!) {
   node(id: $thread) {
     ... on PullRequestReviewThread {
-      comments(first: 1) { nodes { databaseId } }
+      comments(first: 1) { nodes { fullDatabaseId } }
     }
   }
 }""";

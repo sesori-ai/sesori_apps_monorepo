@@ -505,7 +505,7 @@ void main() {
         "node": {
           "comments": {
             "nodes": [
-              {"databaseId": firstCommentId},
+              {"fullDatabaseId": "$firstCommentId"},
             ],
           },
         },

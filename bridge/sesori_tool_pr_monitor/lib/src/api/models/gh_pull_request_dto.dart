@@ -367,7 +367,7 @@ sealed class GhReplyThreadCommentConnectionDto with _$GhReplyThreadCommentConnec
 
 @Freezed(fromJson: true, toJson: false)
 sealed class GhReplyThreadCommentDto with _$GhReplyThreadCommentDto {
-  const factory({required int databaseId}) = _GhReplyThreadCommentDto;
+  const factory({required String fullDatabaseId}) = _GhReplyThreadCommentDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhReplyThreadCommentDtoFromJson(json);
 }
