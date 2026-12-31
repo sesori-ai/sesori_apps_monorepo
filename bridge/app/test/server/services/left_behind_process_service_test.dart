@@ -66,6 +66,7 @@ void main() {
       clock: const ServerClock(),
       currentUser: null,
       isWindows: false,
+      bridgeEnvironment: const {},
     );
     final harness = await host.spawn(
       executable: executable ?? "/bin/sh",
