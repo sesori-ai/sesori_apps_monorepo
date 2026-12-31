@@ -12,7 +12,8 @@ final class const BridgeProcessLoginRequired() extends BridgeProcessState;
 /// The per-spawn control channel and child process are being created.
 final class const BridgeProcessStarting() extends BridgeProcessState;
 
-/// No helper could start because executable resolution requires user repair.
+/// The helper can't start until the user repairs or updates Sesori, as [message]
+/// says: its executable is missing, or its data is from a newer version.
 final class const BridgeProcessStartFailed({required final String message}) extends BridgeProcessState;
 
 /// A supervised helper is currently running.

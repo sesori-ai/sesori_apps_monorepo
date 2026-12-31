@@ -39,7 +39,8 @@ import "package:sesori_shared/sesori_shared.dart"
         BridgeSupervisedExitCode,
         DeviceInfo,
         FullDiskAccessSteps,
-        RelayCryptoService;
+        RelayCryptoService,
+        bridgeDataFromNewerVersionMessage;
 import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:win32/win32.dart" show SetThreadExecutionState;
 
@@ -52,6 +53,7 @@ import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
+import "../api/database/newer_version_data.dart";
 import "../api/filesystem_api.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
@@ -410,6 +412,16 @@ class const BridgeRuntimeRunner._() {
     );
 
     try {
+      // First of all: a step below could replace a setting or key this older
+      // version can't read, or end the newer bridge that is still running.
+      if (isDataFromNewerVersion(dataDirectory: options.dataDirectory)) {
+        Log.e("The databases in ${options.dataDirectory} are from a newer version of Sesori");
+        Console.error(bridgeDataFromNewerVersionMessage);
+        if (!options.isSupervised) return 1;
+        requestedSupervisedExit = BridgeSupervisedExitCode.dataFromNewerVersion;
+        return BridgeSupervisedExitCode.dataFromNewerVersion.code;
+      }
+
       // The bridge identity key (I_b), stored next to the token and bridge id.
       // Loaded before registration so the key reaches the directory before the
       // relay connects.
@@ -1237,6 +1249,7 @@ class const BridgeRuntimeRunner._() {
         switch (requestedSupervisedExit) {
           case BridgeSupervisedExitCode.authRequired:
           case BridgeSupervisedExitCode.bridgeContention:
+          case BridgeSupervisedExitCode.dataFromNewerVersion:
             Log.w(
               "Shutdown error during a supervised sentinel exit; preserving the sentinel exit code",
               error,

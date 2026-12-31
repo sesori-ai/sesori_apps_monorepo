@@ -555,6 +555,25 @@ void main() {
       expect(service.state, isA<BridgeProcessRunning>());
     });
 
+    test("data from a newer version stops the bridge with its reason and without retries", () async {
+      authSession.state = _authenticatedState;
+      await service.start();
+      final int spawns = repository.spawnCalls;
+
+      repository.emitExit(exitCode: BridgeSupervisedExitCode.dataFromNewerVersion.code, expected: false);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(
+        service.state,
+        isA<BridgeProcessStartFailed>().having(
+          (state) => state.message,
+          "message",
+          "Your data is from a newer version of Sesori. Install the newest version again. Nothing is lost.",
+        ),
+      );
+      expect(repository.spawnCalls, spawns);
+    });
+
     group("while another bridge is running", () {
       const Duration helperAnswerTime = Duration(seconds: 1);
       late bool otherBridgeRuns;

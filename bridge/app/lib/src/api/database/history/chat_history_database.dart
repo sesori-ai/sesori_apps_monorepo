@@ -26,8 +26,11 @@ part "chat_history_database.g.dart";
   daos: [ChatHistoryDao],
 )
 class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
+  static const fileName = "chat_history.db";
+  static const currentSchemaVersion = 1;
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -40,7 +43,7 @@ class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
   static ChatHistoryDatabase create({required String dataDirectory}) {
     final directory = createHardenedDirectory(directoryPath: dataDirectory);
     return _openFile(
-      file: createHardenedFile(filePath: path.join(directory.path, "chat_history.db")),
+      file: createHardenedFile(filePath: path.join(directory.path, fileName)),
     );
   }
 

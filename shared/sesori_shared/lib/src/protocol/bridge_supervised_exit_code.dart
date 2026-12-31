@@ -15,7 +15,10 @@ enum BridgeSupervisedExitCode({required final int code}) {
   authRequired(code: 87),
 
   /// Another same-machine bridge retained ownership.
-  bridgeContention(code: 88);
+  bridgeContention(code: 88),
+
+  /// A newer version last used the bridge's data, so this one can't read it.
+  dataFromNewerVersion(code: 89);
 
   static BridgeSupervisedExitCode? fromCode({required int code}) {
     for (final BridgeSupervisedExitCode value in values) {
@@ -26,3 +29,8 @@ enum BridgeSupervisedExitCode({required final int code}) {
     return null;
   }
 }
+
+/// What a bridge says in the terminal, and the desktop app in its window, when
+/// it stops with [BridgeSupervisedExitCode.dataFromNewerVersion].
+const String bridgeDataFromNewerVersionMessage =
+    "Your data is from a newer version of Sesori. Install the newest version again. Nothing is lost.";
