@@ -33,7 +33,11 @@ class const TurnEndCalculator() {
       lineAfterMessageId: turn.messages.last.info.id,
       supersededStoppedIds: {
         for (final message in turn.messages)
-          if (message.info case MessageError(kind: MessageErrorKind.stopped, :final id)) id,
+          if (message.info case MessageError(
+            kind: MessageErrorKind.stopped || MessageErrorKind.permissionRefused,
+            :final id,
+          ))
+            id,
       },
       continueRefusal: switch ((index == turns.length - 1, sessionStatus, editPhase, hasPendingPrompts)) {
         (false, _, _, _) => InterruptedTurnContinueRefusal.laterTurn,

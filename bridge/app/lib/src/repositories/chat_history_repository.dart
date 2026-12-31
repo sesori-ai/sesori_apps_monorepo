@@ -437,7 +437,7 @@ class ChatHistoryRepository({
   }
 
   bool _isStopped({required Message info}) => switch (info) {
-    MessageError(kind: MessageErrorKind.stopped) => true,
+    MessageError(kind: MessageErrorKind.stopped || MessageErrorKind.permissionRefused) => true,
     MessageUser() || MessageAssistant() || MessageError() => false,
   };
 
@@ -1925,14 +1925,13 @@ class ChatHistoryRepository({
   MessageError? _reconciledNotice({required Message imported, required Message stored, required bool sameIdentity}) {
     if ((imported, stored) case (
       final MessageError imported && MessageError(kind: MessageErrorKind.failure),
-      MessageError(kind: MessageErrorKind.stopped, :final errorName, :final errorMessage, :final permissionRefused),
+      MessageError(
+        kind: final kind && (MessageErrorKind.stopped || MessageErrorKind.permissionRefused),
+        :final errorName,
+        :final errorMessage,
+      ),
     )) {
-      return imported.copyWith(
-        kind: MessageErrorKind.stopped,
-        errorName: errorName,
-        errorMessage: errorMessage,
-        permissionRefused: permissionRefused,
-      );
+      return imported.copyWith(kind: kind, errorName: errorName, errorMessage: errorMessage);
     }
     if ((imported, stored) case (final MessageError imported, final MessageError stored)
         when stored.errorMessage != imported.errorMessage) {

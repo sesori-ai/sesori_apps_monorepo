@@ -34,7 +34,22 @@ enum MessageErrorKind() {
 
   /// The user stopped the turn.
   stopped,
+
+  /// The turn ended because the user did not allow a step.
+  permissionRefused,
 }
+
+// COMPATIBILITY 2026-12-31 (v2.0.2): Older apps decode an unknown kind as a failure, so a refused step travels as
+// `stopped` plus `permissionRefused: true`, which they show as the plain stopped line. Send the kind itself once the
+// minimum supported app knows it, then remove both functions and [Message.permissionRefused].
+// ignore: no_slop_linter/prefer_required_named_parameters, no_slop_linter/prefer_specific_type, json_serializable readValue signature
+Object? _readErrorKind(Map<dynamic, dynamic> json, String key) =>
+    json["permissionRefused"] == true ? MessageErrorKind.permissionRefused.name : json[key];
+
+String _errorKindToJson(MessageErrorKind kind) => switch (kind) {
+  MessageErrorKind.failure => MessageErrorKind.failure.name,
+  MessageErrorKind.stopped || MessageErrorKind.permissionRefused => MessageErrorKind.stopped.name,
+};
 
 /// Sealed class representing a message in a session.
 ///
@@ -112,21 +127,25 @@ sealed class const Message._() with _$Message {
     /// The backend-provided error text, unchanged when the backend supplied it.
     required String errorMessage,
 
-    /// Whether the turn failed or the user stopped it.
+    /// Why the turn ended.
     // COMPATIBILITY 2026-11-15 (v1.14.0): Older bridges omit kind because every error row they sent was a failure.
     // Default to failure until the minimum supported bridge always sends kind, then remove @Default.
-    @JsonKey(unknownEnumValue: MessageErrorKind.failure) @Default(MessageErrorKind.failure) MessageErrorKind kind,
-
-    /// Whether a [MessageErrorKind.stopped] turn ended because the user did not
-    /// allow a step, rather than with a Stop. Apps that predate it ignore the
-    /// key and show the plain stopped line.
-    // COMPATIBILITY 2026-12-31 (v2.0.2): Older bridges omit permissionRefused.
-    // Default to false until the minimum supported bridge always sends it, then remove @Default.
-    @Default(false) bool permissionRefused,
+    @JsonKey(readValue: _readErrorKind, toJson: _errorKindToJson, unknownEnumValue: MessageErrorKind.failure)
+    @Default(MessageErrorKind.failure)
+    MessageErrorKind kind,
     required MessageTime? time,
   }) = MessageError;
 
   factory fromJson(Map<String, dynamic> json) => _$MessageFromJson(json);
+
+  /// The second wire key of [MessageErrorKind.permissionRefused], omitted for
+  /// everything else. Read [MessageError.kind] instead.
+  @protected
+  @JsonKey(includeToJson: true, includeFromJson: false)
+  bool? get permissionRefused => switch (this) {
+    MessageError(kind: MessageErrorKind.permissionRefused) => true,
+    MessageUser() || MessageAssistant() || MessageError() => null,
+  };
 }
 
 /// Lifecycle timestamps for a [Message], in milliseconds since the Unix

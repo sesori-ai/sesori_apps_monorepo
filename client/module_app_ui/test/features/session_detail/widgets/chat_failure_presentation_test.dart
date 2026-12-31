@@ -63,7 +63,10 @@ void main() {
   testWidgets("a turn a refused step ended says so after Stopped", (tester) async {
     await tester.pumpWidget(
       _app(
-        child: ErrorMessageCard(message: _stoppedError.message.copyWith(permissionRefused: true), followsReply: false),
+        child: ErrorMessageCard(
+          message: _stoppedError.message.copyWith(kind: MessageErrorKind.permissionRefused),
+          followsReply: false,
+        ),
         brightness: Brightness.light,
         disableAnimations: true,
         width: 320,

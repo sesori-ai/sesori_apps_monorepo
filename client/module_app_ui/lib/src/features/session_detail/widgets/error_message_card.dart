@@ -22,10 +22,12 @@ class const ErrorMessageCard({
   Widget build(BuildContext context) {
     return switch (message.kind) {
       // A cancelled tool's icon, since a Stop or a refused step cancels the turn.
-      MessageErrorKind.stopped => TurnEndLine(
+      MessageErrorKind.stopped || MessageErrorKind.permissionRefused => TurnEndLine(
         icon: TablerSolid.circle_x,
         label: context.loc.sessionDetailTurnStopped,
-        detail: message.permissionRefused ? context.loc.sessionDetailTurnPermissionRefused : null,
+        detail: message.kind == MessageErrorKind.permissionRefused
+            ? context.loc.sessionDetailTurnPermissionRefused
+            : null,
         followsReply: followsReply,
       ),
       MessageErrorKind.failure => Padding(

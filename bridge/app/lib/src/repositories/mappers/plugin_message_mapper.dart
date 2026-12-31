@@ -56,7 +56,6 @@ extension PluginMessageMapper on PluginMessage {
         errorName: errorName,
         errorMessage: errorMessage,
         kind: kind.toShared(),
-        permissionRefused: kind == PluginErrorKind.permissionRefused,
         time: time.toShared(),
       ),
   };
@@ -65,7 +64,8 @@ extension PluginMessageMapper on PluginMessage {
 extension on PluginErrorKind {
   MessageErrorKind toShared() => switch (this) {
     PluginErrorKind.failure => MessageErrorKind.failure,
-    PluginErrorKind.stopped || PluginErrorKind.permissionRefused => MessageErrorKind.stopped,
+    PluginErrorKind.stopped => MessageErrorKind.stopped,
+    PluginErrorKind.permissionRefused => MessageErrorKind.permissionRefused,
   };
 }
 

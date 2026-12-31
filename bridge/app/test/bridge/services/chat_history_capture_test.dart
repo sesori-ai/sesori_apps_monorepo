@@ -2371,15 +2371,13 @@ void main() {
             history: history,
             messages: [
               prompt,
-              _stoppedMessage(id: "h1-user-halt", createdAt: 300, permissionRefused: true),
+              _stoppedMessage(id: "h1-user-halt", createdAt: 300, kind: MessageErrorKind.permissionRefused),
             ],
           );
           await history.service.backfillSession(sessionId: "ses_a");
           expect(
             (await _storedMessages(history: history, sessionId: "ses_a")).last.info,
-            isA<MessageError>()
-                .having((info) => info.kind, "kind", MessageErrorKind.stopped)
-                .having((info) => info.permissionRefused, "permissionRefused", isTrue),
+            isA<MessageError>().having((info) => info.kind, "kind", MessageErrorKind.permissionRefused),
           );
         }
       });
@@ -3998,7 +3996,7 @@ MessageWithParts _errorMessage({
 MessageWithParts _stoppedMessage({
   required String id,
   required int createdAt,
-  bool permissionRefused = false,
+  MessageErrorKind kind = MessageErrorKind.stopped,
 }) => MessageWithParts(
   info: Message.error(
     id: id,
@@ -4006,10 +4004,9 @@ MessageWithParts _stoppedMessage({
     agent: "codex",
     modelID: null,
     providerID: null,
-    kind: MessageErrorKind.stopped,
+    kind: kind,
     errorName: "CodexTurnAborted",
     errorMessage: "Stopped",
-    permissionRefused: permissionRefused,
     time: MessageTime(created: createdAt, completed: createdAt),
   ),
   parts: const [],
