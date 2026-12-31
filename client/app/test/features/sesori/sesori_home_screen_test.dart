@@ -1339,6 +1339,17 @@ void main() {
       });
     }
 
+    testWidgets("opening another item while it loads drops the item", (tester) async {
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      inboxItemRequests.add(request);
+      await tester.pumpAndSettle();
+      verifyNever(() => home.dropInboxItem());
+      await tester.tap(find.byKey(const Key("sesori-todo-mx")).hitTestable().first);
+      await tester.pumpAndSettle();
+      verify(() => home.dropInboxItem()).called(1);
+    });
+
     testWidgets("leaving the Inbox while it loads drops the item", (tester) async {
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();

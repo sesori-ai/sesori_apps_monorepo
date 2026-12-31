@@ -36,6 +36,12 @@ const SesoriComputerState _currentComputerReady = SesoriComputerState.ready(
   openProfile: mainProfile,
 );
 
+const SesoriComputerState _currentComputerWithoutWork = SesoriComputerState.ready(
+  bridgeId: "br_current",
+  sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+  openProfile: mainProfile,
+);
+
 const SesoriComputerState _otherComputerReady = SesoriComputerState.ready(
   bridgeId: "br_other",
   sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
@@ -362,7 +368,20 @@ void main() {
         expect(inboxItems.ready.value?.item, work);
       });
 
+      test("of a profile added while the app was away opens once the profiles are loaded again", () async {
+        computer.add(_currentComputerWithoutWork);
+        when(() => profileService.refresh()).thenAnswer((_) async => computer.add(_currentComputerReady));
+        selectOpens();
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await pumpEventQueue();
+
+        verify(() => profileService.select(profileId: "work")).called(1);
+        expect(inboxItems.ready.value?.item, work);
+      });
+
       test("of a profile that is gone is left to the open one", () async {
+        when(() => profileService.refresh()).thenAnswer((_) async {});
         const gone = NotificationOpenInboxItem(kind: SesoriInboxItemKind.page, itemId: "p", profileId: "gone");
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current", item: gone));
@@ -372,7 +391,7 @@ void main() {
         expect(inboxItems.ready.value?.item, gone);
       });
 
-      test("already open stays as it is", () async {
+      test("already in front stays as it is, and one under another opens again", () async {
         inboxItems.setOpen(itemId: "todo-1", isOpen: true);
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
@@ -380,7 +399,7 @@ void main() {
         expect(routeDispatcher.popupDismissals, 0);
         expect(routeDispatcher.replacedStacks, isEmpty);
 
-        inboxItems.setOpen(itemId: "todo-1", isOpen: false);
+        inboxItems.setOpen(itemId: "page-1", isOpen: true);
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
         await pumpEventQueue();
         expect(routeDispatcher.replacedStacks, hasLength(1));

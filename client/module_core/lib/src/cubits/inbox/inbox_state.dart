@@ -406,7 +406,7 @@ final class const InboxItemFound({required final InboxOpenItem item}) extends In
 /// The open profile has no such item.
 final class const InboxItemGone() extends InboxItemLookup;
 
-/// The older settled items could not be searched for it.
+/// The lists could not be loaded or searched for it.
 final class const InboxItemLookupFailed() extends InboxItemLookup;
 
 /// How a read or snooze change from the Inbox went.

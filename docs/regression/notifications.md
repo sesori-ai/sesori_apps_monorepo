@@ -148,11 +148,12 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - A tap on an `inbox_item` push, from the system tray or the foreground banner, switches to its computer and profile
   when needed, closes the menus and sheets over the home, shows the Inbox tab and opens the item over it once the Inbox
   has loaded anew. Until then, also after a cold start or offline, the home and then the Inbox show their own spinner or
-  Retry. A newer tap, another tab, profile or computer drops the item. One already open stays as it is, with the note
-  being written. A question page of another item stays open under the new one.
+  Retry. A newer tap, another tab, profile or computer, or opening something else drops the item. One already in front
+  stays as it is, with the note being written. A question page of another item stays open under the new one.
   - One that no longer waits opens read-only under a line: "This page is already answered.", "This page is already
     closed." (rejected or withdrawn), "This To-do is already closed.", "This approval is already answered." or "Sesori is
     already working on this.". It is also found among the older settled items not loaded yet.
+  - A failed load with the Inbox already showing says "Couldn't load them from your computer." and opens nothing.
   - One that is gone, or whose profile is gone, leaves the Inbox under "This is no longer waiting in your Inbox.".
   - A push without `inboxItemId`, `inboxItemKind` or `profileId` (an older bridge or auth server), or with a kind the
     app doesn't know, opens Sesori's home.

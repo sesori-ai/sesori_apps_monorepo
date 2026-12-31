@@ -1982,6 +1982,28 @@ void main() {
       expect(found, isA<InboxItemFound>());
     });
 
+    test("with lists shown, says a failed load at once, and offline waits for the connect", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final lists = inboxes["main"] ?? fail("No main inbox");
+      var online = false;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer(
+        (_) async => online ? ApiResponse.success(lists) : ApiResponse.error(ApiError.generic()),
+      );
+      expect(await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "high"), isA<InboxItemLookupFailed>());
+
+      status.add(const ConnectionStatus.disconnected());
+      await pumpEventQueue();
+      InboxItemLookup? found;
+      unawaited(find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "high").then((lookup) => found = lookup));
+      await pumpEventQueue();
+      expect(found, isNull);
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(found, isA<InboxItemFound>());
+    });
+
     test("looks for a To-do past the loaded ones in the older slices, and says when it can't", () async {
       inboxes["main"] = completeInbox(pages: [], todos: [_settled]).copyWith(olderTodos: "cursor-1");
       final responses = [

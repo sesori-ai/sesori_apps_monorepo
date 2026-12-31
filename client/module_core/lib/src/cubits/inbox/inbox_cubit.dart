@@ -52,8 +52,9 @@ class InboxCubit({
   /// snooze sets another field and goes ahead.
   final Set<String> _readingTodos = {};
 
-  /// The lists each load landed.
-  final StreamController<InboxLoaded> _landed = StreamController.broadcast();
+  /// The lists each load landed, or null for one that failed while connected,
+  /// with lists shown that hide it.
+  final StreamController<InboxLoaded?> _landed = StreamController.broadcast();
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
@@ -166,9 +167,11 @@ class InboxCubit({
   Future<InboxItemLookup?> findItem({required SesoriInboxItemKind kind, required String id}) async {
     final landed = _landed.stream.take(1).toList();
     unawaited(refresh());
-    final loaded = (await landed).firstOrNull;
+    final landings = await landed;
     final profileId = _profile?.profileId;
-    if (loaded == null || profileId == null) return null;
+    if (landings.isEmpty || profileId == null) return null;
+    final loaded = landings.first;
+    if (loaded == null) return const InboxItemLookupFailed();
     final ApiResponse<InboxOpenItem?> found;
     switch (kind) {
       case SesoriInboxItemKind.page:
@@ -482,7 +485,9 @@ class InboxCubit({
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
-        if (state is! InboxLoaded) emit(const InboxState.loadFailed());
+        if (state is! InboxLoaded) return emit(const InboxState.loadFailed());
+        // Offline, the connect brings the next load.
+        if (_connectionService.status.value is ConnectionConnected) _landed.add(null);
     }
   }
 

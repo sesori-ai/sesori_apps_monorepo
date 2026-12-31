@@ -752,7 +752,10 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Runs again whenever a sheet or page opens over home or closes.
+    final wasInFront = _homeInFront;
     _homeInFront = ModalRoute.isCurrentOf(context) ?? true;
+    // The user opened something else while a notification's item still loads.
+    if (wasInFront && !_homeInFront) _home.dropInboxItem();
     _reportFront();
   }
 
@@ -820,8 +823,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   }
 
   /// Opens the item of a tapped notification over the Inbox, which shows its
-  /// spinner or Retry until it has loaded. Leaving the Inbox meanwhile, or a
-  /// newer tap, drops it.
+  /// spinner or Retry until it has loaded. Leaving the Inbox or opening
+  /// something else meanwhile, or a newer tap, drops it.
   Future<void> _openRequestedItem({required InboxItemOpenRequest request}) async {
     _select(tab: SesoriTab.inbox);
     final item = request.item;
