@@ -301,6 +301,18 @@ class OpenCodeV2Repository({
     return _modelMapper.mapSessionSelection(session: session, agentNames: names);
   }
 
+  /// When the newest turn of [sessionId] succeeded, or null when it didn't or
+  /// OpenCode doesn't say. While a turn runs, and after the server died during
+  /// one, the session still holds the outcome of the turn before, so that one
+  /// counts only when no turn started after it.
+  Future<DateTime?> newestTurnFinishedAt({required String sessionId}) async {
+    final session = await _api.getSession(sessionId: sessionId);
+    final (startedAt, endedAt) = (session.time.busy, session.time.idle);
+    if (session.outcome != SessionInfoOutcome.succeeded || startedAt == null || endedAt == null) return null;
+    if (endedAt < startedAt) return null;
+    return DateTime.fromMillisecondsSinceEpoch(endedAt.toInt(), isUtc: true);
+  }
+
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) async {
     final session = await _api.getSession(sessionId: sessionId);
     final (messages, names) = await shared.wait2(

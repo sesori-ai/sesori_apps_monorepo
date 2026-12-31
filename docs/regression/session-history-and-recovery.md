@@ -995,7 +995,9 @@ rules where supported.
 
 - A bridge stop mid-turn reports no interruption after restart (by `kill -9` or
   by signal), a running turn the plugin still reports busy is reported
-  interrupted, a failed status read drops the rows, a turn started after the
+  interrupted, a turn OpenCode 2 finished meanwhile shows Interrupted, misses
+  its answer or is told to an agent as cut off, one OpenCode 2 didn't finish
+  counts as finished, a failed status read drops the rows, a turn started after the
   restart is converted, the anchor names a message the store no longer holds,
   the row the cut-off turn ended on shows next to its replayed copy, or opening
   or sending to the session leaves it unacknowledged or announces it more than
@@ -1028,8 +1030,9 @@ rules where supported.
   through its open work items instead; such a session with an empty work list
   is not told.
 - A turn that finished while the bridge was down, which only OpenCode 2 on its
-  shared background server can do, reads idle at restart and shows Interrupted
-  with Continue although it completed. A harness process that dies mid-turn
+  shared background server can do, counts as finished only when OpenCode says it
+  succeeded. One that ended there with an error or a stop shows Interrupted.
+  A harness process that dies mid-turn
   while the bridge stays up and never reports idle keeps its running row until
   the next bridge restart, which then reports it interrupted.
 - A first-ever open or a stale re-read still needs the backend; if it is

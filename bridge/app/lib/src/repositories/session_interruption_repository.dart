@@ -44,6 +44,12 @@ class const SessionInterruptionRepository({required final SessionInterruptionDao
         return true;
       });
 
+  /// Drops the row of a [leftover] turn that finished. Like
+  /// [convertLeftover], it acts only while the row is unchanged.
+  Future<void> dropLeftover({required SessionRunningTurnRecord leftover}) => _dao.transaction(() async {
+    if (await _isUnchanged(leftover: leftover)) await _dao.deleteRunning(sessionId: leftover.sessionId);
+  });
+
   /// Turns a [leftover] turn that is no longer running into the session's
   /// unacknowledged interruption after [afterMessageId], replacing an older
   /// one, and drops its running row, in one transaction. A session with no

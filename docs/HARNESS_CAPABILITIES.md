@@ -1149,12 +1149,14 @@ A call cut off mid-reply reports nothing on Codex and OpenCode, and only a parti
 ## Interrupted turns
 
 The bridge records a running turn for every harness from the session's busy and idle status, with no plugin
-involvement. After a restart it resolves each leftover turn from the owning plugin's session status: still busy is
+involvement but one read. After a restart it resolves each leftover turn from the owning plugin's session status: still busy is
 adopted, idle becomes Interrupted (see [session-history-and-recovery.md](regression/session-history-and-recovery.md)).
 OpenCode 2 on the shared background server keeps running a
-turn after the bridge dies: a turn still busy at restart is adopted and shows no Interrupted line, but one that finished
-while the bridge was down reads idle and shows Interrupted with Continue although it completed. No harness-neutral
-signal tells the two apart.
+turn after the bridge dies: a turn still busy at restart is adopted and shows no Interrupted line. One that finished
+while the bridge was down reads idle, so the plugin asks OpenCode how the session's newest turn ended
+(`FinishedTurnPluginApi`): `outcome` `succeeded` with `time.idle` not before `time.busy`. Then it counts as finished and
+its answer is read. After the server died mid-turn `time.busy` is the newer one, so that turn stays Interrupted, as does
+one that failed or was stopped. OpenCode 1 and the other harnesses don't implement it.
 
 ## Pre-start catalog import
 
