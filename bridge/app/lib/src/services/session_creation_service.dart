@@ -301,7 +301,8 @@ class SessionCreationService({
         ),
       );
     }
-    _startLateMetadata(session: created, firstText: firstText);
+    // Sesori names its own sessions.
+    if (register == null) _startLateMetadata(session: created, firstText: firstText);
     return created;
   }
 

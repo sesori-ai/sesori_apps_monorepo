@@ -117,10 +117,11 @@ void main() {
     ),
   );
 
-  /// Lets the grace pass, reports, and returns what was told since.
+  /// Lets the grace pass, checks twice, and returns what was told since.
   Future<List<({String sessionId, String summary, String guidance})>> report() async {
     now = now.add(OneOffTaskService.startupGrace);
     notices.delivered.clear();
+    await service.reportFinished();
     await service.reportFinished();
     await pumpEventQueue();
     return [
@@ -231,8 +232,24 @@ void main() {
     );
     expect(await report(), isEmpty);
 
+    // The continuation is being sent: idle at one check, running at the next.
+    continuations.outcome = SessionContinuationOutcome.consumed(errorMessageId: "e", promptId: "p", attemptedAt: now);
+    await service.reportFinished();
+    await interruptions.markRunning(sessionId: task, at: now);
+    expect(await report(), isEmpty);
+    await interruptions.clearRunning(sessionId: task);
+    await service.reportFinished();
+    expect(notices.delivered, isEmpty);
+
     // Nothing moves it on by itself, so its asker must hear of it.
-    continuations.enabled[task] = false;
+    continuations
+      ..outcome = SessionContinuationOutcome.resetKnown(
+        errorMessageId: "e",
+        observedAt: now,
+        resetAt: now.add(const Duration(hours: 1)),
+        heldUntil: null,
+      )
+      ..enabled[task] = false;
     expect((await report()).single.summary, "“Check it” didn't finish");
   });
 
@@ -274,6 +291,20 @@ void main() {
     await prompted(sessionId: task);
     await replied(sessionId: task, text: "Done now.");
     expect((await report()).single.summary, "“Check it” is done");
+  });
+
+  test("an earlier turn's reply is not the answer of a turn that only failed", () async {
+    final task = await start();
+    await prompted(sessionId: task);
+    await replied(sessionId: task, text: "First answer.");
+    await prompted(sessionId: task);
+    await failed(sessionId: task, kind: MessageErrorKind.failure);
+    expect((await report()).single.guidance, isNot(contains("First answer.")));
+  });
+
+  test("runs at the model's own effort when none was asked for", () async {
+    await start();
+    expect(creation.requests.single.variant, const SessionVariant(id: "medium"));
   });
 
   test("cuts a very long answer", () async {
@@ -392,7 +423,10 @@ class _AgentService() implements SesoriAgentService {
     required PromptModel? model,
     required SessionVariant? variant,
     required String context,
-  }) async => (projectId: folder, selection: null);
+  }) async => (
+    projectId: folder,
+    selection: const AgentModel(providerID: "openai", modelID: "gpt", variant: "medium"),
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

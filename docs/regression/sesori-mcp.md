@@ -130,7 +130,7 @@ own, because there a session given one breaks the profile's own servers
 - A one-off task's prompt goes out after a note the chat never shows: finish first, ask nobody, and the agents'
   ask-first limits. Its session gets no Sesori-only tools, so it can't start tasks itself, and
   `list_outside_sessions` leaves it out.
-- Its asker is told once, up to 30 seconds after the session went quiet: the last reply (cut at 16,000 characters), or
+- Its asker is told once, 30 to 60 seconds after the session went quiet: the last reply (cut at 16,000 characters), or
   that it failed, was stopped, gave no answer or was cut off by a bridge restart. A restart in between loses nothing.
   An asker that moved harness is told in its new session, a paused one when it resumes, a retired one never. Deleting
   the task's session tells nobody.
