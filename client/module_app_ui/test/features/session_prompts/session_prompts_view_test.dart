@@ -113,9 +113,10 @@ Future<({List<String> taps, List<String> closes})> _pump(
         messageImageRepository: _unused,
         sessionRepository: () => sessionRepository,
         createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture page"),
-        createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused fixture form"),
+        createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+            throw StateError("Unused fixture form"),
         createFilePreviewCubit: ({required reference}) => throw UnimplementedError("File previews are not under test"),
-        createExternalActionCubit: ({required requestId, required sessionId}) =>
+        createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
             throw UnimplementedError("External actions are not under test"),
         openExternalLink: ({required url, required mode}) => _unused(),
         openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},

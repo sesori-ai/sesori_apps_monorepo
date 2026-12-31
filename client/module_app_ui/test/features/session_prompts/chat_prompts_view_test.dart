@@ -150,9 +150,11 @@ void main() {
           messageImageRepository: () => throw StateError("Unused"),
           sessionRepository: () => repository,
           createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
-          createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
+          createPendingFormCubit: ({required computer, required requestId, required sessionId}) =>
+              throw StateError("Unused"),
           createFilePreviewCubit: ({required reference}) => throw StateError("Unused"),
-          createExternalActionCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
+          createExternalActionCubit: ({required computer, required requestId, required sessionId}) =>
+              throw StateError("Unused"),
           openExternalLink: ({required url, required mode}) => throw StateError("Unused"),
           openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
           returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
