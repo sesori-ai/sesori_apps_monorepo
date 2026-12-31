@@ -51,6 +51,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   and goes when a turn ends well, the reset passes, or the agent moves to another login or a model with allowance.
   Sesori's own row shows only the used-up allowance. The state shows on the list and the agent's page, not in a chat's
   header. An older bridge sends nothing, so the row reads "idle".
+- On an agent's page the state stands under the name in the bar, cut to one line. At text over 1.3x the bar shows only
+  the name, and the state opens the page above the chips, in full and without the harness name, which the AI chip has.
 - An agent's page has Stop while the agent runs a turn (stops it and its sub-agents, as Stop in a chat; the agent is
   not paused), Pause on an agent that is not paused, and Resume on a paused one, whoever paused it. Pause stops the
   running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
