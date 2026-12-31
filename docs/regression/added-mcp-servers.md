@@ -116,7 +116,8 @@ are separate: see [MCP management](mcp-management.md).
   When another program has the return's port, the app asks for a new page.
 - Closing the page or the sheet ends the sign-in and adds nothing.
 - A server whose sign-in ended says "Sign in again" with a "Sign in" button, which opens the page at once. One added
-  without a sign-in that now refuses has the same button, when the bridge can sign in in the browser. Removing a
+  without a sign-in that now refuses has the same button, when the bridge can sign in in the browser. Its
+  sheet says that the server now wants a sign-in, not that one ended. Removing a
   server signed in to in the browser says that the computer deletes the sign-in.
 - A setup request for a server with a sign-in in the browser has no key field; "Allow and sign in" opens the page and
   allows the request once the sign-in worked.
