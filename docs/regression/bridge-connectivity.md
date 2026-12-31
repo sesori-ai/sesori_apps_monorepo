@@ -275,6 +275,9 @@ account and per-bridge ownership, and the connection states the app presents.
 - Tray initialization failure keeps the desktop window visible. Linux claims a
   usable tray only when the session bus has a live StatusNotifier watcher, so a
   stock GNOME session without an AppIndicator host cannot become tray-only.
+- The bridge reaches addresses on its own computer directly (the desktop app's control channel, the OpenCode server,
+  Codex's MCP sign-in return, added local MCP servers), also when the environment names a proxy. Other addresses use the
+  environment's proxy as before.
 
 ## Regression Levels
 
