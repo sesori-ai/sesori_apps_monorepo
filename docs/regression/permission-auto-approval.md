@@ -21,6 +21,10 @@ user present. It is a bridge policy, not a client feature.
   instead of being hidden behind a stale awaiting-input badge.
 - Each request is approved at most once. A failed approval is not recorded as
   approved and can be retried.
+- Only requests the harness sends are approved. What a harness's own reviewer
+  refuses, as Codex's does by default from `0.180.0`, stays refused, and a
+  session that asks shows no card for it. See "Commands the harness runs without
+  asking" in [HARNESS_CAPABILITIES.md](../HARNESS_CAPABILITIES.md).
 - Questions are never auto-answered.
 - An agent's proposed task change (the bridge-owned "Sesori: ..." request, see
   [Sesori MCP for agents](sesori-mcp.md)) is never auto-approved, by the bridge

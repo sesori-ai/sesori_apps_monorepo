@@ -929,11 +929,13 @@ at once, and the bridge lists none of its pending requests.
 ## Commands the harness runs without asking
 
 A session that asks for approval shows every request the harness sends. A
-harness can still run some commands under its own built-in rules without
-sending one, so there is nothing for Sesori to show.
+harness can still decide some commands itself, under its own built-in rules or
+with its own reviewer, without sending one, so there is nothing for Sesori to
+show.
 
 | Harness | Status |
 |---|---|
+| Codex | From `0.180.0`, with an OpenAI provider, the workspace-write sandbox and no `approvals_reviewer` in the user's config, Codex's own reviewer (`auto_review`) decides what it used to ask the user, and sends no request. Sesori keeps that default; `approvals_reviewer = "user"` in the Codex config brings the cards back, and older versions ask unless the config says otherwise. A resumed or forked thread keeps the reviewer it started with. YOLO cannot overrule a refusal, since no request reaches the bridge. A refused command's row is a failed one whose output holds the reviewer's reason. After several refusals in a turn Codex ends it, see [Stopped turns](#stopped-turns). Checked on 2026-12-31 against the real `0.179.0` and `0.180.0` app-servers with a scripted model: the default each starts a thread with, the refused command, the ended turn and the next prompt completing. |
 | Grok | Its fixed list of read-only shell commands, plus bare `mkdir` and `touch`, runs without a request in every permission mode, also outside the project (Grok's bundled permissions guide). Verified live on 2026-12-22 on `1.0.116`: over raw ACP `touch` and `mkdir` sent no `session/request_permission`, while `cp`, `echo x > file` and `curl` did; through the bridge, in a session that asks, `curl` and `python3` were shown and their rejection held. An `ask` rule in the user's Grok config makes Grok ask for these too (from the guide, not run). |
 | Hermes | In its default `approvals.mode: smart`, a model reviews each command Hermes flags as dangerous, and one it approves runs without a request. Verified live on 2026-12-22 on `1.0.8` through a sandbox bridge: in the default mode, two `rm -rf` commands on a test folder ran without a request, and Hermes logged a model approval check for each; with `approvals.mode: manual` in the Hermes config, the same command was shown both times, allowing once ran it and rejecting held. From the source, not run: the model can also deny a command or pass it on to the user, and `1.0.6` has the same default and the same review code. |
 
@@ -1086,6 +1088,11 @@ after a reload although it showed no Stopped line live. Claude Code (2.1.325) do
 record before the shutdown ends the process, which a shutdown does not wait for. A Claude Code Stop waits up to 2
 seconds after the CLI acknowledges the interrupt for the turn's record and result, which arrive within milliseconds,
 including for a turn the CLI started on its own, such as a wakeup.
+
+A turn Codex's own approvals reviewer ended after too many refusals also ends `interrupted`, but it is a failure with
+Codex's sentence, never "Stopped". Sesori sets `auto_review.circuit_break_action = "strict"` on its threads, with which
+Codex (from 0.159.0) puts that sentence in the turn's `error`, both in `turn/completed` and in the rollout's
+`turn_aborted`. Without it only a `guardianWarning` notification says so and the rollout looks like a user Stop.
 
 Codex (0.169.0) writes no rollout item for the reply text it was streaming when a Stop interrupted it, so the bridge
 snapshots that text live.

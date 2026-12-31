@@ -164,6 +164,10 @@ defaults and queued client sends coherent.
   line grows and fades in under the reply over the transcript's motion, like any new row, and a reader scrolled up
   into the reply sees nothing they read move. Failures keep their verbatim red text. An older bridge sends no
   kind, so its rows stay failures; an older app ignores the kind and keeps a red row.
+- A turn that Codex's own approvals reviewer ended after refusing too many commands shows Codex's sentence ("Automatic
+  approval review rejected too many approval requests for this turn ...") as a failed turn's red text, live and after a
+  reload, with Continue under it. It never reads "Stopped", and the next prompt runs normally. Each refused command is
+  a failed row with the reviewer's reason in its output, also after a reload.
 - A turn a bridge stop cut off (see session-history-and-recovery.md) ends with a grey "Interrupted · Sesori's bridge
   stopped during this turn" line in the Stopped line's style, after the turn's last loaded message: under the reply
   when it streamed one, under the prompt when the stop came before any output. The turn ends there, so the next
