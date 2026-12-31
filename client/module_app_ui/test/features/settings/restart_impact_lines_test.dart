@@ -3,7 +3,6 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/src/features/settings/widgets/restart_impact_lines.dart";
 import "package:sesori_app_ui/src/l10n/app_localizations.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/components/prego_icon_text_line.dart";
 import "package:theme_prego/module_prego.dart";
 
 const _none = RestartImpact(

@@ -219,27 +219,23 @@ Future<void> _askToRestart({required BuildContext context}) async {
   final impact = await cubit.restartImpact(computer: computer);
   // The app may have moved to another computer meanwhile.
   if (!context.mounted || cubit.computer.bridgeId != computer.bridgeId) return;
+  final _RestartChoice? choice;
   switch (cubit.state) {
     case DesktopRestartOfferReady() when impact?.stopsNothing ?? false:
-      return _run(
-        context: context,
-        choice: _RestartChoice.now,
-        request: () => cubit.restart(computer: computer, timing: DesktopRestartTiming.now),
-      );
+      choice = _RestartChoice.now;
     case DesktopRestartOfferReady() || DesktopRestartOfferScheduled():
-      break;
+      choice = await showPregoModal<_RestartChoice>(
+        context: context,
+        title: context.loc.settingsDesktopRestartSheetTitle,
+        builder: (sheetContext) => BlocProvider.value(
+          value: cubit,
+          child: _DesktopRestartSheetBody(impact: impact),
+        ),
+      );
     // The offer went while the bridge answered; the row already says so.
     case DesktopRestartOfferHidden() || DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated():
       return;
   }
-  final choice = await showPregoModal<_RestartChoice>(
-    context: context,
-    title: context.loc.settingsDesktopRestartSheetTitle,
-    builder: (sheetContext) => BlocProvider.value(
-      value: cubit,
-      child: _DesktopRestartSheetBody(impact: impact),
-    ),
-  );
   if (choice == null || !context.mounted) return;
   await _run(
     context: context,
