@@ -1061,8 +1061,25 @@ app ignores `kind` and shows the row's text in red.
 | Codex | ✅ `turn/completed` `interrupted` for a turn a Stop interrupted, keyed by the turn id. | ✅ Rollout `turn_aborted` with reason `interrupted`, keyed by its turn id. |
 
 Pi and OpenCode do not tell a user Stop from another abort of the turn, so any abort they record reads Stopped.
-OpenCode v2 (2.2.7 source) records the same `aborted` error when the user declines a permission, which ends the turn
-too.
+
+A permission the user refuses ends the turn on some harnesses. That turn ends with "Stopped · You didn't allow this
+step", never red: the row is `kind: stopped` with `permissionRefused: true`. An older app ignores the field and shows
+the plain "Stopped" line. Where the agent goes on after the refusal, nothing is added. A user Stop stays "Stopped" and
+an error stays the error, also after an earlier refusal in the same turn.
+
+| Harness | After a refused permission (live on 2026-12-31, scripted model) |
+|---|---|
+| Grok 2.0.25 | ✅ Ends the turn (`cancelled`); the line. |
+| OpenCode v2 2.6.6 | ✅ Ends the turn (`aborted`); the line. Only the tool call's fixed text "The user declined this tool call" tells it from a Stop, so a reworded one reads plain "Stopped". |
+| OpenCode v1 1.19.6 | ✅ Ends the turn with no error on the message; the line, from the refused call's fixed text in the turn's last reply. With `continue_loop_on_deny` the agent goes on and there is no line. |
+| Antigravity 1.5.29 | ⚠️ Ends the turn (`end_turn`) with nothing after the refused step, seen on the raw protocol only; the line by the shared ACP rule. |
+| Copilot 1.0.129 | Ends the turn after its own reply text "Info: Operation cancelled by user", which shows as normal text; no line. |
+| Muse 1.5.1, OMP 19.8.6, Hermes 1.0.8, DeepSeek adapter 0.3.1 | The agent goes on; no line. |
+| Cursor | ❓ Not tested; the shared ACP rule decides. |
+
+The shared ACP rule: the user refused a permission, no text, thinking, new step or allowed permission followed, and the
+turn ended with `end_turn` or `cancelled` without a Stop. The harness does not record it, so the bridge keeps the live
+line like a Stopped one.
 
 Codex (0.169.0) records the interrupt a bridge shutdown sends the same way as a user Stop, so such a turn reads Stopped
 after a reload although it showed no Stopped line live. Claude Code (2.1.325) does too when the CLI writes its interrupt

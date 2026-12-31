@@ -139,6 +139,10 @@ defaults and queued client sends coherent.
   Codex and OpenCode hold prompts themselves. An edit and a new session's first prompt are not stored.
 - A Codex turn stays Working while Codex reopens a dropped connection by itself (`error` with `willRetry: true`);
   only the error it gives up with ends the turn and shows.
+- A turn that ended because the user refused a permission ends with "Stopped · You didn't allow this step" in the
+  same grey style, live, after a reload and after a bridge restart. Where the agent goes on after the refusal, no line
+  is added, and a user Stop or an error later in the turn keeps its own line. Apps up to 2.0.2 show plain "Stopped".
+  What each harness does is listed under "Stopped turns" in [HARNESS_CAPABILITIES.md](../HARNESS_CAPABILITIES.md).
 - A user Stop ends the turn with a small grey "Stopped" line in the compaction row's quiet style, never a red row
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record
   stopped (Claude Code's interrupt record by its uuid, with the CLI's "No response requested." filler hidden; Codex's
@@ -1409,6 +1413,8 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   while the harness still holds the turn's prompt; a stopped or failed turn loses the text or steps it streamed,
   or a stopped turn loses them after such a reload (Codex's interrupted reply included); or the rows above the line move when it replaces
   the Working row.
+- A turn a refused permission ended shows no line, plain "Stopped" or a red row, or loses its line after a reload or a
+  bridge restart; or the line shows although the agent went on, after a user Stop, or beside an error.
 - A turn a bridge stop cut off shows no Interrupted line, shows it beside a Stopped line, or offers Continue while
   the session works, a prompt is queued or a later turn follows; Continue sends during an open edit, or a refused tap
   shows no alert; Continue sends nothing or sends twice; the prompt
