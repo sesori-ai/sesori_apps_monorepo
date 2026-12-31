@@ -247,7 +247,7 @@ void main() {
           round: _editing(page: page, draft: draft).round,
         ),
       ),
-      drafts: PageDraftRepository(authSession: authSession)..save(requestId: "page", draft: draft),
+      drafts: inMemoryPageDraftRepository(authSession: authSession)..save(requestId: "page", draft: draft),
       filePreviews: _MockFilePreviewRepository(),
       connectionService: connection,
       fileReferenceOpener: _MockFileReferenceOpenService(),
@@ -519,7 +519,7 @@ void main() {
 
     setUp(() {
       source = _Source(onBridge: waiting);
-      drafts = PageDraftRepository(authSession: authSession)..save(requestId: "page", draft: typed);
+      drafts = inMemoryPageDraftRepository(authSession: authSession)..save(requestId: "page", draft: typed);
       opened = [];
     });
 

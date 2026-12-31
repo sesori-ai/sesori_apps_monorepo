@@ -562,14 +562,6 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i557.PageDraftRepository>(
-      () => _i557.PageDraftRepository(authSession: gh<_i442.AuthSession>()),
-      dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i131.TodoNoteDraftRepository>(
-      () => _i131.TodoNoteDraftRepository(authSession: gh<_i442.AuthSession>()),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i835.LegalApi>(
       () => _i835.LegalApi(client: gh<_i442.HttpApiClient>()),
     );
@@ -681,6 +673,20 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i82.BridgeKeyDirectoryService(
         bridgeRepository: gh<_i205.BridgeRepository>(),
       ),
+    );
+    gh.lazySingleton<_i557.PageDraftRepository>(
+      () => _i557.PageDraftRepository(
+        storage: gh<_i64.ComposerDraftStorage>(),
+        authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i131.TodoNoteDraftRepository>(
+      () => _i131.TodoNoteDraftRepository(
+        storage: gh<_i64.ComposerDraftStorage>(),
+        authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i933.LegalRepository>(
       () => _i933.LegalRepository(api: gh<_i835.LegalApi>()),

@@ -212,7 +212,7 @@ void main() {
       api: InboxApi(client: http),
       connectionService: connection,
     );
-    drafts = PageDraftRepository(authSession: session);
+    drafts = inMemoryPageDraftRepository(authSession: session);
     final bridges = MockRegisteredBridgesService()
       ..emitBridges(
         bridges: [testBridgeSummary(id: "b", name: "Other computer")],

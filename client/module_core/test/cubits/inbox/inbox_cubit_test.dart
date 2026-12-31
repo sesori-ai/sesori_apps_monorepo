@@ -137,6 +137,7 @@ void main() {
   late Map<String, SesoriInbox> inboxes;
   late MockProductAnalyticsService analytics;
   late TodoNoteDraftRepository noteDrafts;
+  late PageDraftRepository pageDrafts;
   late MockFileReferenceOpenService fileOpener;
   late MockFailureReporter failureReporter;
   late _MockNotificationCanceller notificationCanceller;
@@ -148,6 +149,7 @@ void main() {
       connectionService: connectionService,
       productAnalyticsService: analytics,
       noteDrafts: noteDrafts,
+      pageDrafts: pageDrafts,
       fileReferenceOpener: fileOpener,
       failureReporter: failureReporter,
       notificationCanceller: notificationCanceller,
@@ -182,7 +184,9 @@ void main() {
     analytics = stubbedProductAnalyticsService();
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
-    noteDrafts = TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
+    final authSession = FakeAuthSession(initialState: const AuthState.initial());
+    noteDrafts = inMemoryTodoNoteDraftRepository(authSession: authSession);
+    pageDrafts = inMemoryPageDraftRepository(authSession: authSession);
     fileOpener = MockFileReferenceOpenService();
     failureReporter = MockFailureReporter();
     notificationCanceller = _MockNotificationCanceller();
@@ -1162,6 +1166,103 @@ void main() {
       expect(noteDrafts.get(todoId: "high"), isNull);
     });
 
+    test("a load drops what is unsent only for items closed for good", () async {
+      const state = SesoriInboxPageState.answered(answers: [], note: null, settledAt: 5);
+      SesoriInboxPage page({required String id, required SesoriInboxPageState state, required int? handedOverAt}) =>
+          _page(
+            id: id,
+            priority: SesoriInboxPriority.normal,
+            createdAt: 1,
+            state: state,
+          ).copyWith(handedOverAt: handedOverAt);
+      final pages = [
+        page(id: "waiting", state: const SesoriInboxPageState.pending(), handedOverAt: null),
+        page(id: "refining", state: const SesoriInboxPageState.pending(), handedOverAt: 5),
+        page(id: "answered, with Sesori", state: state, handedOverAt: 5),
+        page(id: "answered", state: state, handedOverAt: null),
+        page(
+          id: "withdrawn",
+          state: const SesoriInboxPageState.withdrawn(reason: "Not needed", settledAt: 5),
+          handedOverAt: null,
+        ),
+      ];
+      final todos = [_high, _settled.copyWith(id: "with Sesori", handedOverAt: 5), _settled, _withdrawn];
+      for (final page in pages) {
+        pageDrafts.save(
+          requestId: page.page.id,
+          draft: PageDraft.empty.withNote(note: "Mine"),
+        );
+      }
+      for (final todo in [...todos, _whenever]) {
+        noteDrafts.save(todoId: todo.id, note: "Mine");
+      }
+      inboxes["main"] = SesoriInbox(
+        pages: pages,
+        todos: todos,
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
+        unread: null,
+        handedOverPages: null,
+        handedOverTodos: null,
+      );
+      createCubit();
+      await pumpEventQueue();
+      expect(
+        [
+          for (final page in pages)
+            if (pageDrafts.get(requestId: page.page.id) != null) page.page.id,
+        ],
+        ["waiting", "refining", "answered, with Sesori"],
+      );
+      expect(
+        [
+          for (final todo in [...todos, _whenever])
+            if (noteDrafts.get(todoId: todo.id) != null) todo.id,
+        ],
+        // The last one isn't in the lists at all.
+        ["high", "with Sesori", "whenever"],
+      );
+    });
+
+    test("a load never drops the note of a To-do open here, or whose outcome is sending or failed", () async {
+      final settledHigh = _settled.copyWith(id: "high");
+      Future<void> loadAsClosed() async {
+        inboxes["main"] = inboxes.values.first.copyWith(todos: [settledHigh]);
+        countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0, unread: 0));
+        await pumpEventQueue();
+      }
+
+      final answer = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer((_) => answer.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      cubit.setTodoNote(todoId: "high", note: "Paid");
+      String insert({required VoiceFieldKind kind, required String id, required String words}) => words;
+      cubit.attachTodoNote(todoId: "high", insertAtCursor: insert);
+      await loadAsClosed();
+      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "open");
+      final sending = cubit.markDone(todoId: "high", note: "Paid");
+      cubit.detachTodoNote(todoId: "high", insertAtCursor: insert);
+      await loadAsClosed();
+      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "sending");
+      answer.complete(ApiResponse.error(ApiError.generic()));
+      await sending;
+      await loadAsClosed();
+      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "failed");
+
+      final reopened = createCubit();
+      await pumpEventQueue();
+      expect(reopened.todoNote(todoId: "high"), "Paid", reason: "failed before the Inbox was opened again");
+    });
+
     test("a note written while an earlier Refine was on its way stays", () async {
       final answer = Completer<ApiResponse<TodoSettleResult>>();
       when(
@@ -1262,6 +1363,7 @@ void main() {
         ..dropClosedTodoNote(todoId: "high");
       await pumpEventQueue();
       cubit
+        ..attachTodoNote(todoId: "high", insertAtCursor: ({required kind, required id, required words}) => words)
         ..dropClosedTodoNote(todoId: "high")
         ..dropClosedTodoNote(todoId: "elsewhere");
       expect((cubit.todoNote(todoId: "high"), cubit.todoNote(todoId: "elsewhere")), ("Paid", "Later"));
@@ -1274,7 +1376,7 @@ void main() {
         ],
       );
       await cubit.refresh();
-      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "Loading a list drops nothing.");
+      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "Its detail is open.");
       cubit.dropClosedTodoNote(todoId: "high");
       expect(cubit.todoNote(todoId: "high"), isNull);
     });

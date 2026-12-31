@@ -37,6 +37,7 @@ class PendingPageCubit({
   required final FileReferenceOpenService _fileReferenceOpener,
 }) extends Cubit<PendingPageState> {
   this : super(const PageLoading()) {
+    _drafts.hold(requestId: _source.pageId);
     _settlements = _source.settledElsewhere.listen(_onSettledElsewhere);
     // Before [_changes], which looks the page up on the same status.
     _computers = _connectionService.status.listen((_) => _hideElsewhere());
@@ -330,8 +331,10 @@ class PendingPageCubit({
       if (_drafts.rejectNote(requestId: pageId) == sentRejectNote) _drafts.removeRejectNote(requestId: pageId);
     }
 
+    _drafts.sendStarted(requestId: pageId);
     try {
       final result = await request(current);
+      _drafts.sendAnswered(requestId: pageId);
       // What was sent is no draft anymore, even if the page was closed since.
       // A page sent back returns, so what did not go with it stays for that.
       if (result is PageSubmitAlreadySettled) dropAll();
@@ -537,20 +540,25 @@ class PendingPageCubit({
         if (readOnly?.reason is PageClosedElsewhere) return null;
         // Only a version that is about to show counts as shown, never one a
         // dropped lookup brought.
+        final changedQuestionIds = _drafts.showVersion(requestId: _source.pageId, page: page);
         final updatedQuestionIds = switch (round.replies) {
           QuestionPageReplies.whole => const <String>{},
-          QuestionPageReplies.parts ||
-          QuestionPageReplies.decision => _drafts.showVersion(requestId: _source.pageId, page: page),
+          QuestionPageReplies.parts || QuestionPageReplies.decision => changedQuestionIds,
         };
         // The draft kept here is already the new version's; the one on screen
         // also holds the secrets typed.
         final draft = switch (editing) {
-          PageEditing(page: final shown, :final draft)
-              when shown != page && round.replies != QuestionPageReplies.whole =>
-            draft.fitting(page: page, updatedQuestionIds: updatedQuestionIds),
+          PageEditing(page: final shown, :final draft) when shown != page => draft.fitting(
+            page: page,
+            updatedQuestionIds: updatedQuestionIds,
+          ),
           PageEditing(:final draft) => draft,
           null => _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
         };
+        // Reopening the page brings back what is on screen now.
+        if (editing != null && editing.page != page) {
+          _drafts.save(requestId: _source.pageId, draft: draft.withoutSecretValues());
+        }
         return PageEditing(
           page: page,
           round: round.copyWith(updatedQuestionIds: updatedQuestionIds),
@@ -738,6 +746,7 @@ class PendingPageCubit({
     await _settlements.cancel();
     await _computers.cancel();
     await _changes.cancel();
+    _drafts.release(requestId: _source.pageId);
     await super.close();
   }
 }
