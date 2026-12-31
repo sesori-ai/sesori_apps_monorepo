@@ -20,6 +20,7 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_detail_notice
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_attachment.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/question_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/prompt_send_failure.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/queued_session_submission.dart";
 import "package:sesori_dart_core/src/foundation/models/file_reference/file_reference.dart";
@@ -3303,6 +3304,13 @@ void main() {
       },
       act: (cubit) async {
         await _awaitLoaded(cubit);
+        cubit.keepQuestionDrafts(
+          requestId: "question-1",
+          drafts: const [
+            QuestionDraft(selectedLabels: {"Yes"}, customText: "", customSelected: false, isDeclined: false),
+          ],
+        );
+        expect(cubit.questionDrafts(requestId: "question-1"), hasLength(1));
         await cubit.replyToQuestion(
           requestId: "question-1",
           sessionId: sessionId,
@@ -3315,7 +3323,8 @@ void main() {
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions.length, "pendingCount", 1),
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions, "pendingQuestions", isEmpty),
       ],
-      verify: (_) {
+      verify: (cubit) {
+        expect(cubit.questionDrafts(requestId: "question-1"), isNull);
         verify(
           () => mockSourceRepository.replyToQuestion(
             computer: any(named: "computer"),

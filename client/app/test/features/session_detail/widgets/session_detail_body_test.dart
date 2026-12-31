@@ -4474,6 +4474,33 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets("a question sheet closed by a notification keeps its picks for the next time", (tester) async {
+    final questions = StreamController<SesoriQuestionAsked>.broadcast();
+    addTearDown(questions.close);
+    final state = _loadedState(pendingQuestions: const [_question], pendingPermissions: const []);
+    when(() => cubit.state).thenReturn(state);
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+    when(() => cubit.questionStream).thenAnswer((_) => questions.stream);
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    questions.add(_question);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(QuestionModal), matching: find.text("Stable")));
+    await tester.pumpAndSettle();
+
+    Navigator.of(tester.element(find.byType(QuestionModal)), rootNavigator: true).popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    expect(find.byType(QuestionModal), findsNothing);
+
+    final kept = verify(
+      () => cubit.keepQuestionDrafts(
+        requestId: "question-1",
+        drafts: captureAny(named: "drafts"),
+      ),
+    ).captured.single;
+    expect(kept, [isA<QuestionDraft>().having((draft) => draft.selectedLabels, "picked", {"Stable"})]);
+  });
+
   testWidgets("reconnect management refresh preserves composer focus and typing", (tester) async {
     var loaded = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
     final states = StreamController<SessionDetailState>();

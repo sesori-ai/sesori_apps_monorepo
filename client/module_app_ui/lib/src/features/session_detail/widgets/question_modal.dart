@@ -3,6 +3,7 @@ import "dart:math" as math;
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -32,6 +33,12 @@ class const QuestionModal({
   /// before presenting and threaded through.
   required final double topInset,
   required final ExternalLinkOpener openExternalLink,
+
+  /// What was picked here before without being sent, one per question.
+  required final List<QuestionDraft>? initialDrafts,
+
+  /// Told what is picked as the sheet goes, however it does.
+  required final ValueChanged<List<QuestionDraft>> onClosed,
 }) extends StatefulWidget {
   /// Opens the question modal as a content-sized bottom sheet on touch, or a
   /// dialog on pointer, and returns a [Future] that completes when it is
@@ -47,6 +54,8 @@ class const QuestionModal({
     required Stream<bool> isPendingStream,
     required bool Function() isPending,
     required ExternalLinkOpener openExternalLink,
+    required List<QuestionDraft>? initialDrafts,
+    required ValueChanged<List<QuestionDraft>> onClosed,
   }) {
     // Capture before presenting: inside the route the top inset reads as 0.
     final topInset = MediaQuery.paddingOf(context).top;
@@ -63,6 +72,8 @@ class const QuestionModal({
           onReject: onReject,
           topInset: topInset,
           openExternalLink: openExternalLink,
+          initialDrafts: initialDrafts,
+          onClosed: onClosed,
         ),
       ),
     );
@@ -105,8 +116,17 @@ class _QuestionModalState() extends State<QuestionModal> {
     _drafts = List.generate(_totalQuestions, (index) {
       final info = _questions[index];
       final draft = _QuestionDraft();
-      final defaults = info.options.where((option) => option.isDefault).map((option) => option.label);
-      draft.selectedLabels.addAll(info.multiple ? defaults : defaults.take(1));
+      final kept = widget.initialDrafts?.elementAtOrNull(index);
+      if (kept == null) {
+        final defaults = info.options.where((option) => option.isDefault).map((option) => option.label);
+        draft.selectedLabels.addAll(info.multiple ? defaults : defaults.take(1));
+      } else {
+        draft
+          ..selectedLabels.addAll(kept.selectedLabels)
+          ..customController.text = kept.customText
+          ..customSelected = kept.customSelected
+          ..disposition = kept.isDeclined ? _QuestionDisposition.declined : _QuestionDisposition.answer;
+      }
       // A free-text-only question has no "Other" to pick: its field is the answer.
       if (info.custom && info.options.isEmpty) draft.customSelected = true;
       draft.customFocus.addListener(() => _onCustomFocusChanged(index: index));
@@ -117,6 +137,15 @@ class _QuestionModalState() extends State<QuestionModal> {
 
   @override
   void dispose() {
+    widget.onClosed([
+      for (final draft in _drafts)
+        QuestionDraft(
+          selectedLabels: draft.selectedLabels,
+          customText: draft.customController.text,
+          customSelected: draft.customSelected,
+          isDeclined: draft.isDeclined,
+        ),
+    ]);
     for (final draft in _drafts) {
       draft.dispose();
     }

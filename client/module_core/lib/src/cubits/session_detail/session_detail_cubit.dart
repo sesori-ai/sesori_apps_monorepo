@@ -16,6 +16,7 @@ import "../../foundation/identity/prompt_id.dart";
 import "../../foundation/models/composer/composer_attachment.dart";
 import "../../foundation/models/composer/composer_attachment_delivery.dart";
 import "../../foundation/models/composer/composer_draft.dart";
+import "../../foundation/models/composer/question_draft.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
 import "../../foundation/models/composer/restored_submission.dart";
@@ -4988,7 +4989,15 @@ class SessionDetailCubit(
     if (current.interaction.canInteract) _questionStream.add(question);
   }
 
+  /// What the user picked in the sheet of question [requestId] before leaving it.
+  List<QuestionDraft>? questionDrafts({required String requestId}) =>
+      _composerDraftRepository.readQuestion(requestId: requestId);
+
+  void keepQuestionDrafts({required String requestId, required List<QuestionDraft> drafts}) =>
+      _composerDraftRepository.keepQuestion(requestId: requestId, drafts: drafts);
+
   void _onQuestionResolved(String requestId) {
+    _composerDraftRepository.clearQuestion(requestId: requestId);
     final current = state;
     if (current is! SessionDetailLoaded) return;
 

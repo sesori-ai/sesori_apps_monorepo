@@ -1659,6 +1659,12 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
       closed: QuestionModal.show(
         context,
         question: question,
+        initialDrafts: cubit.questionDrafts(requestId: question.id),
+        // A tapped notification may close the sheet with picks in it. They wait
+        // here until the question is settled.
+        onClosed: (drafts) {
+          if (isPending()) cubit.keepQuestionDrafts(requestId: question.id, drafts: drafts);
+        },
         isPendingStream: cubit.stream.map((_) => isPending()).distinct(),
         isPending: isPending,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,

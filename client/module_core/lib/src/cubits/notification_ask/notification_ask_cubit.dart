@@ -7,6 +7,7 @@ import "../../logging/logging.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../repositories/session_repository.dart";
 import "../../services/notification_registration_service.dart";
+import "../../services/sesori_chat_service.dart";
 
 enum NotificationAskState() {
   /// Not time to ask, or nothing to ask.
@@ -28,15 +29,18 @@ class NotificationAskCubit({
 }) extends Cubit<NotificationAskState> {
   late final StreamSubscription<AcceptedMessage> _acceptedMessages;
   Timer? _timer;
-  String? _sessionInFront;
+  final Map<SesoriChatHome, String> _sessionByHome = {};
 
   this : super(NotificationAskState.waiting) {
     _acceptedMessages = sessionRepository.acceptedMessages.listen(_onMessageAccepted);
   }
 
   /// The session of Sesori's chat while the home shows it with nothing over
-  /// it, else null.
-  void setChatInFront({required String? sessionId}) => _sessionInFront = sessionId;
+  /// it, else null. Each home speaks for itself: one on its way out leaves what
+  /// a newer one said.
+  void setChatInFront({required SesoriChatHome home, required String? sessionId}) {
+    sessionId == null ? _sessionByHome.remove(home) : _sessionByHome[home] = sessionId;
+  }
 
   void _onMessageAccepted(AcceptedMessage message) {
     final sessionId = message.sessionId;
@@ -48,7 +52,7 @@ class NotificationAskCubit({
   /// A chat that is covered, or where the user is writing again, waits for the
   /// next message.
   bool _canAskIn({required String sessionId}) =>
-      sessionId == _sessionInFront && _drafts.readForSession(sessionId: sessionId).text.isEmpty;
+      _sessionByHome.containsValue(sessionId) && _drafts.readForSession(sessionId: sessionId).text.isEmpty;
 
   Future<void> _askIfDue({required String sessionId}) async {
     try {

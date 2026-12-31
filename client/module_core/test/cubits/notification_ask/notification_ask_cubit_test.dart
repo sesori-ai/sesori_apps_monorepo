@@ -14,6 +14,7 @@ void main() {
   late SessionRepository sessions;
   late ComposerDraftRepository drafts;
   late NotificationAskCubit cubit;
+  final home = SesoriChatHome();
 
   setUp(() {
     api = MockSessionApi();
@@ -24,7 +25,7 @@ void main() {
     final service = _MockNotificationRegistrationService();
     when(service.shouldAskPermission).thenAnswer((_) async => true);
     cubit = NotificationAskCubit(service: service, drafts: drafts, sessionRepository: sessions, pause: pause)
-      ..setChatInFront(sessionId: "sesori");
+      ..setChatInFront(home: home, sessionId: "sesori");
     addTearDown(cubit.close);
   });
 
@@ -65,6 +66,16 @@ void main() {
   }
 
   Future<void> endPause() => Future<void>.delayed(pause * 3);
+
+  test("asks in the new home after the one it replaced is gone", () async {
+    cubit
+      ..setChatInFront(home: SesoriChatHome(), sessionId: "sesori")
+      ..setChatInFront(home: home, sessionId: null);
+    await send(sessionId: "sesori", accepted: true);
+    await Future<void>.delayed(pause * 3);
+
+    expect(cubit.state, NotificationAskState.asking);
+  });
 
   test("a failed send does not ask, and the next accepted message does", () async {
     await send(sessionId: "sesori", accepted: false);

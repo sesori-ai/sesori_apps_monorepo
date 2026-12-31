@@ -11,6 +11,7 @@ import "../../repositories/models/analytics_delivery_result.dart";
 import "../../routing/app_routes.dart";
 import "../../services/feedback_prompt_service.dart";
 import "../../services/product_analytics_service.dart";
+import "../../services/sesori_chat_service.dart";
 import "feedback_prompt_presentation.dart";
 
 /// Tells [FeedbackPromptService] when the user is on Sesori's Inbox, and acts on
@@ -31,7 +32,7 @@ class FeedbackPromptCubit({
   late final StreamSubscription<void> _subscription;
   late final StreamSubscription<AppRouteDef?> _routeSubscription;
   int _sequence = 0;
-  bool _inboxInFront = false;
+  final Set<SesoriChatHome> _homesOnInbox = {};
   Timer? _inboxTimer;
 
   this : super(const FeedbackPromptPresentation.idle()) {
@@ -40,16 +41,17 @@ class FeedbackPromptCubit({
   }
 
   /// Whether home shows its Inbox tab with no sheet over it. A page outside
-  /// home's navigator may still cover it, which the route tells.
-  void setInboxInFront({required bool isInFront}) {
-    if (isInFront == _inboxInFront) return;
-    _inboxInFront = isInFront;
-    _onInboxChanged();
+  /// home's navigator may still cover it, which the route tells. Each home
+  /// speaks for itself: one on its way out leaves what a newer one said.
+  void setInboxInFront({required SesoriChatHome home, required bool isInFront}) {
+    final wasInFront = _homesOnInbox.isNotEmpty;
+    isInFront ? _homesOnInbox.add(home) : _homesOnInbox.remove(home);
+    if (_homesOnInbox.isNotEmpty != wasInFront) _onInboxChanged();
   }
 
   void _onInboxChanged() {
     _inboxTimer?.cancel();
-    if (!_inboxInFront || _routeSource.currentRoute != AppRouteDef.sesori) return;
+    if (_homesOnInbox.isEmpty || _routeSource.currentRoute != AppRouteDef.sesori) return;
     _inboxTimer = Timer(inboxGrace, () => unawaited(_feedbackPromptService.showIfDue()));
   }
 

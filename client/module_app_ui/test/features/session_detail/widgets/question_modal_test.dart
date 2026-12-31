@@ -5,6 +5,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -14,6 +15,7 @@ class _ReplyCapture() {
   String? rejectedRequestId;
   Stream<bool> pendingStream = const Stream.empty();
   bool isPending = true;
+  List<QuestionDraft>? kept;
 
   void onReply({required String requestId, required List<ReplyAnswer> answers}) {
     this.requestId = requestId;
@@ -50,6 +52,8 @@ GoRouter _createRouter({
                     isPendingStream: capture.pendingStream,
                     isPending: () => capture.isPending,
                     openExternalLink: ({required url, required mode}) async => true,
+                    initialDrafts: capture.kept,
+                    onClosed: (drafts) => capture.kept = drafts,
                   );
                 },
                 child: const Text("Open question modal"),
@@ -125,6 +129,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(capture.rejectedRequestId, "external-request");
     expect(capture.answers, isNull);
+  });
+
+  testWidgets("picks and typed words are back when the sheet closed without sending", (tester) async {
+    final capture = _ReplyCapture();
+    final router = _createRouter(
+      question: _questionAsked(
+        questions: const [
+          QuestionInfo(
+            question: "Which color?",
+            header: "Color",
+            multiple: false,
+            custom: true,
+            options: [
+              QuestionOption(label: "Red", description: "", isDefault: true),
+              QuestionOption(label: "Blue", description: ""),
+            ],
+          ),
+        ],
+      ),
+      capture: capture,
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_buildApp(router: router));
+
+    await _openQuestionModal(tester);
+    await tester.tap(find.text("Blue"));
+    await tester.pumpAndSettle();
+    // As a tapped notification does: no answer, no decline.
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text("Blue"), findsNothing);
+    await _openQuestionModal(tester);
+    await tester.tap(find.byKey(const Key("question-primary-action")));
+    await tester.pumpAndSettle();
+    expect(capture.answers?.single.values, ["Blue"]);
+
+    await _openQuestionModal(tester);
+    await _enterCustomAnswer(tester: tester, text: "Green");
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    await _openQuestionModal(tester);
+    expect(find.text("Green"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("question-primary-action")));
+    await tester.pumpAndSettle();
+    expect(capture.answers?.single.values, ["Green"]);
   });
 
   for (final omitCustom in [false, true]) {

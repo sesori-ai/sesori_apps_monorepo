@@ -132,6 +132,23 @@ void main() {
     expect(relaunched.readForSession(sessionId: "third").text, isEmpty);
   });
 
+  test("unsent picks of a question stay until it settles or the account signs out", () async {
+    const picks = [
+      QuestionDraft(selectedLabels: {"Blue"}, customText: "", customSelected: false, isDeclined: false),
+    ];
+    final repository = await launch(persister: persister);
+    repository
+      ..keepQuestion(requestId: "settled", drafts: picks)
+      ..keepQuestion(requestId: "open", drafts: picks)
+      ..clearQuestion(requestId: "settled");
+    expect(repository.readQuestion(requestId: "settled"), isNull);
+    expect(repository.readQuestion(requestId: "open"), picks);
+
+    authSession.emit(const AuthState.unauthenticated());
+    await pumpEventQueue();
+    expect(repository.readQuestion(requestId: "open"), isNull);
+  });
+
   test("whitespace-only save clears the stored draft and attribution", () async {
     final repository = await launch(persister: persister);
     await repository.saveForSession(
