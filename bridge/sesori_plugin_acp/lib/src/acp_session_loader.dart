@@ -641,7 +641,8 @@ class AcpReplayCollector({
         status: tool.status,
         title: _contentMapper.toolTitle(tool: tool.tool, title: tool.title),
         shellCommand: tool.shellCommand,
-        output: content.output,
+        // A failed tool's output is its error; in both fields it would show twice.
+        output: tool.status == PluginToolStatus.error ? null : content.output,
         error: tool.status == PluginToolStatus.error ? content.output : null,
         attachments: content.attachments,
       ),

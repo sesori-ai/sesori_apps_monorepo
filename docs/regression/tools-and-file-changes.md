@@ -46,6 +46,8 @@ sub-agent parts.
   cancelled or unknown tool and a failed sub-agent keep their own status glyph.
   Only a shell command is
   underlined; a title, path or pattern stays plain text, and none is monospace.
+  A failed command's text shows once in that panel, as the error, on every ACP
+  harness as on Claude Code and Pi.
 - Consecutive tool, thinking and sub-agent parts collapse into one summary row
   that reads only the count of its finished steps, “N steps”: every thinking
   block, tool call and sub-agent is one step, failed ones included, and a lone

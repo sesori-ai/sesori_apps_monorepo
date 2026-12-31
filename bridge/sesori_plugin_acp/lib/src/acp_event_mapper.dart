@@ -1421,7 +1421,8 @@ class AcpEventMapper({
           status: state.status,
           title: _contentMapper.toolTitle(tool: state.tool, title: state.title),
           shellCommand: state.shellCommand,
-          output: content.output,
+          // A failed tool's output is its error; in both fields it would show twice.
+          output: state.status == PluginToolStatus.error ? null : content.output,
           error: state.status == PluginToolStatus.error ? content.output : null,
           attachments: content.attachments,
         ),
