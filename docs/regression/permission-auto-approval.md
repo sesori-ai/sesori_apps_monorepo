@@ -21,6 +21,10 @@ user present. It is a bridge policy, not a client feature.
   instead of being hidden behind a stale awaiting-input badge.
 - Each request is approved at most once. A failed approval is not recorded as
   approved and can be retried.
+- When the retries for one of Sesori's agents run out, Sesori is told that the
+  agent waits. The bridge tries once more right before that, and sends nothing
+  if the request is approved or answered by then, or while the notice still
+  waits to be delivered.
 - Only requests the harness sends are approved. What a harness's own reviewer
   refuses, as Codex's does by default from `0.180.0`, stays refused, and a
   session that asks shows no card for it. See "Commands the harness runs without

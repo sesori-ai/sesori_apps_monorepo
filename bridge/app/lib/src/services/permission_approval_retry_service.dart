@@ -1,7 +1,7 @@
 import "dart:async";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginOperationException;
 
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
@@ -125,11 +125,14 @@ class PermissionApprovalRetryService({
   bool stillWaits({required PermissionRequestKey key}) => !_stopped && _surfaced.contains(key);
 
   /// Tells Sesori, once per request and without waiting, that one of its
-  /// agents waits on [permission]. Call it after showing the request.
+  /// agents waits on [permission]. Call it after showing the request. Nothing
+  /// is sent when a last try approves the request, or when it was answered
+  /// before the notice goes out.
   void tellSesori({required UnapprovedPermission permission, required PermissionRetryOutcome outcome}) {
-    if (_stopped || !outcome.surfaces || !_noticed.add(permission.key)) return;
+    if (_stopped || !outcome.surfaces || !stillWaits(key: permission.key)) return;
+    if (!_noticed.add(permission.key)) return;
     unawaited(
-      _tellSesori(permission: permission, yoloOff: outcome == PermissionRetryOutcome.userToAnswer).catchError((
+      _tellSesori(permission: permission).catchError((
         Object error,
         StackTrace stackTrace,
       ) {
@@ -155,7 +158,7 @@ class PermissionApprovalRetryService({
     return completer.future;
   }
 
-  Future<void> _tellSesori({required UnapprovedPermission permission, required bool yoloOff}) async {
+  Future<void> _tellSesori({required UnapprovedPermission permission}) async {
     if (_agents.roleOfSession(sessionId: permission.rootSessionId) != SesoriAgentRole.agent) return;
     final agent = await _agents.agentForSession(sessionId: permission.rootSessionId);
     if (agent == null || _stopped) return;
@@ -164,7 +167,9 @@ class PermissionApprovalRetryService({
       Log.w("[permissions] agent ${agent.id} waits on request ${permission.requestId}, but has no Sesori to tell");
       return;
     }
-    if (_stopped) return;
+    // Not in the notice's build: that holds Sesori's lane while it runs.
+    final (:waits, :yoloOff) = await _lastTry(permission: permission);
+    if (!waits) return;
     final harness =
         _plugins.metadataSnapshot.where((metadata) => metadata.id == agent.pluginId).firstOrNull?.displayName ??
         agent.pluginId;
@@ -179,18 +184,38 @@ class PermissionApprovalRetryService({
     final outcome = await _notices.deliver(
       sessionId: orchestrator.sessionId,
       timing: SessionNoticeTiming.derived,
-      build: () => SessionNotice(
-        summary: "${agent.name} is waiting for approval of $what",
-        guidance:
-            "Your agent ${agent.name} on $harness asked for permission to use $what. $why, so the agent's turn "
-            "waits until the request is answered. The user can answer it from the agent's page in Sesori; if they "
-            "may not have seen it, file a To-do asking them to.",
-        reference: null,
-        detail: null,
-      ),
+      build: () => stillWaits(key: permission.key)
+          ? SessionNotice(
+              summary: "${agent.name} is waiting for approval of $what",
+              guidance:
+                  "Your agent ${agent.name} on $harness asked for permission to use $what. $why, so the agent's turn "
+                  "waits until the request is answered. The user can answer it from the agent's page in Sesori; if they "
+                  "may not have seen it, file a To-do asking them to.",
+              reference: null,
+              detail: null,
+            )
+          : null,
       onSent: null,
     );
     Log.i("[permissions] told Sesori about unapproved request ${permission.requestId}: ${outcome.name}");
+  }
+
+  /// Tries once more to approve [permission], and says whether it still waits.
+  Future<({bool waits, bool yoloOff})> _lastTry({required UnapprovedPermission permission}) async {
+    const settled = (waits: false, yoloOff: false);
+    if (!stillWaits(key: permission.key)) return settled;
+    try {
+      final result = await _autoApproval.approve(requestId: permission.requestId, sessionId: permission.sessionId);
+      return switch (result) {
+        YoloApproval.approved || YoloApproval.disposed => settled,
+        YoloApproval.notYolo => (waits: true, yoloOff: true),
+        YoloApproval.inFlight => (waits: true, yoloOff: false),
+      };
+    } on Object catch (error, stackTrace) {
+      Log.w("[permissions] the last auto-approval of request ${permission.requestId} failed", error, stackTrace);
+      // Not found: its harness no longer waits, only the reply's event is late.
+      return (waits: !(error is PluginOperationException && error.isNotFound), yoloOff: false);
+    }
   }
 
   /// [text] with its brackets turned to parentheses when it holds a notice

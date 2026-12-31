@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/services/permission_auto_approval_service.dart
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginOperationException;
 import "package:sesori_shared/sesori_shared.dart" show PluginMetadata;
 import "package:test/test.dart";
 
@@ -129,6 +130,38 @@ void main() {
     expect(notices.delivered, hasLength(1));
   });
 
+  test("a last try that approves the request sends no notice", () async {
+    autoApproval.failuresLeft = 3;
+    final outcome = await retry();
+    expect(outcome, PermissionRetryOutcome.gaveUp);
+
+    await tellSesori(outcome: outcome);
+    expect(autoApproval.attempts, 4);
+    expect(notices.started, 0);
+  });
+
+  test("a request its harness no longer knows sends no notice", () async {
+    autoApproval.failuresLeft = 100;
+    final outcome = await retry();
+    autoApproval.error = const PluginOperationException.notFound(operation: "replyToPermission");
+
+    await tellSesori(outcome: outcome);
+    expect(notices.started, 0);
+  });
+
+  test("a request answered while its notice waits takes the notice back", () async {
+    autoApproval.failuresLeft = 100;
+    final outcome = await retry();
+    final sessionIdle = notices.sessionIdle = Completer<void>();
+    await tellSesori(outcome: outcome);
+    expect(notices.started, 1);
+
+    service.settled(key: permission().key);
+    sessionIdle.complete();
+    await pumpEventQueue();
+    expect(notices.delivered, isEmpty);
+  });
+
   test("a request asked again after it was shown is shown again without a second notice", () async {
     autoApproval.failuresLeft = 100;
     await tellSesori(outcome: await retry());
@@ -136,7 +169,7 @@ void main() {
     final again = await retry();
     expect(again, PermissionRetryOutcome.alreadyShown);
     expect(again.surfaces, isTrue);
-    expect(autoApproval.attempts, 3);
+    expect(autoApproval.attempts, 4);
     await tellSesori(outcome: again);
     expect(notices.delivered, hasLength(1));
   });
@@ -277,6 +310,7 @@ class _AutoApproval() implements PermissionAutoApprovalService {
   int failuresLeft = 0;
   int attempts = 0;
   bool yolo = true;
+  Exception error = Exception("backend unreachable");
   List<YoloApproval> results = [];
   void Function()? onAttempt;
 
@@ -290,7 +324,7 @@ class _AutoApproval() implements PermissionAutoApprovalService {
     onAttempt?.call();
     if (failuresLeft > 0) {
       failuresLeft--;
-      throw StateError("backend unreachable");
+      throw error;
     }
     return results.isEmpty ? YoloApproval.approved : results.removeAt(0);
   }
@@ -310,6 +344,7 @@ class _Plugins() implements PluginLifecycleService {
 class _Notices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
   bool hang = false;
+  Completer<void>? sessionIdle;
   int started = 0;
 
   @override
@@ -321,7 +356,9 @@ class _Notices() implements SessionNoticeService {
   }) async {
     started++;
     if (hang) await Completer<void>().future;
-    final notice = await build() ?? fail("A stuck request always has a notice to send");
+    await sessionIdle?.future;
+    final notice = await build();
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }
