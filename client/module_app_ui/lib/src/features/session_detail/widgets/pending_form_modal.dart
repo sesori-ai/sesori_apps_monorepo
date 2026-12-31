@@ -63,7 +63,15 @@ class const PendingFormModal({
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       final bottomInset = keyboard > 0 ? keyboard : MediaQuery.paddingOf(context).bottom;
       final available =
-          MediaQuery.sizeOf(context).height - topInset - PregoBottomSheet.contentTopInsetOf(context) - bottomInset;
+          MediaQuery.sizeOf(context).height -
+          topInset -
+          PregoBottomSheet.contentTopInsetOf(
+            context,
+            title: loc.mcpNativeRequestTitle,
+            subtitle: null,
+            hasBack: false,
+          ) -
+          bottomInset;
       final bodyHeight = math.max(0.0, math.min(620.0, available));
       final statusHeight = math.min(
         bodyHeight,

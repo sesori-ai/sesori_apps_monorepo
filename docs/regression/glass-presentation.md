@@ -35,8 +35,9 @@ mobile and desktop shells without turning solid content or product menus into gl
   cut-out and outline around the selected row.
 - Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
   their existing composition. Premium and glass navigation-shell morphing are not enabled.
-- At large text sizes (1.5 times and up) a phone sheet's title takes up to two lines and the header grows with it, so the
-  content starts below it. A title with a second line of its own stays on one line. Smaller sizes keep the header as it is.
+- At large text sizes (1.5 times and up) a phone sheet's title that is too wide for one line takes a second one. The
+  header is as tall as the title needs and the content starts below it. A title with a line of its own below it, or with
+  actions beside it, stays on one line. Smaller sizes keep the header as it is.
 - On iOS a status-bar tap animates the foreground Prego glass page (Settings
   and every other page on its own scroll) to the top. A
   touch on the status bar never reaches the row scrolled under it. A page whose

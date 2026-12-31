@@ -62,7 +62,12 @@ class const ExternalActionModal({
       final available =
           MediaQuery.sizeOf(context).height -
           topInset -
-          PregoBottomSheet.contentTopInsetOf(context) -
+          PregoBottomSheet.contentTopInsetOf(
+            context,
+            title: loc.mcpNativeRequestTitle,
+            subtitle: null,
+            hasBack: false,
+          ) -
           MediaQuery.paddingOf(context).bottom;
       return PregoModalSurface(
         anchorsTop: false,

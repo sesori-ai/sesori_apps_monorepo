@@ -320,8 +320,13 @@ class _QuestionModalState() extends State<QuestionModal> {
     // Size to content: a short question set wraps; a tall one caps just under
     // the sheet's own cap and scrolls inside the Flexible list while the
     // actions stay pinned.
-    final maxBody = screenHeight - widget.topInset - PregoBottomSheet.contentTopInsetOf(context) - bottomInset;
+    double maxBodyUnder({required String title, required String? subtitle, required bool hasBack}) =>
+        screenHeight -
+        widget.topInset -
+        PregoBottomSheet.contentTopInsetOf(context, title: title, subtitle: subtitle, hasBack: hasBack) -
+        bottomInset;
     if (widget.question.interactionKind != QuestionInteractionKind.question) {
+      final maxBody = maxBodyUnder(title: loc.mcpNativeRequestTitle, subtitle: null, hasBack: false);
       return PregoModalSurface(
         anchorsTop: false,
         title: loc.mcpNativeRequestTitle,
@@ -359,6 +364,17 @@ class _QuestionModalState() extends State<QuestionModal> {
     // In a compact landscape/keyboard viewport, the header still provides Back
     // navigation. Let the question content keep the limited vertical space
     // instead of overflowing fixed navigator and helper rows.
+    final title = _confirmingRequestDecline
+        ? loc.questionModalDeclineAllTitle
+        : (info.header.isNotEmpty ? info.header : loc.questionModalTitle);
+    final subtitle = _isMultiQuestion && !_confirmingRequestDecline
+        ? loc.questionModalStepIndicator(_currentIndex + 1, _totalQuestions)
+        : null;
+    final maxBody = maxBodyUnder(
+      title: title,
+      subtitle: subtitle,
+      hasBack: _confirmingRequestDecline || _currentIndex > 0,
+    );
     final showQuestionNavigator = _isMultiQuestion && maxBody >= 180;
     final unresolvedReason = _unresolvedReason(showQuestionNavigator: showQuestionNavigator);
 
@@ -369,15 +385,8 @@ class _QuestionModalState() extends State<QuestionModal> {
       },
       child: PregoModalSurface(
         anchorsTop: false,
-        title: _confirmingRequestDecline
-            ? loc.questionModalDeclineAllTitle
-            : (info.header.isNotEmpty ? info.header : loc.questionModalTitle),
-        subtitle: _isMultiQuestion && !_confirmingRequestDecline
-            ? loc.questionModalStepIndicator(
-                _currentIndex + 1,
-                _totalQuestions,
-              )
-            : null,
+        title: title,
+        subtitle: subtitle,
         topInset: widget.topInset,
         onBack: _confirmingRequestDecline
             ? _cancelDeclineRequest

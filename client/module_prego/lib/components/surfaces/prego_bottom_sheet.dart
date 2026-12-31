@@ -96,8 +96,26 @@ class const PregoBottomSheet({
   /// this (and the top inset the sheet keeps clear) from the screen height so
   /// the sheet tops out exactly at its cap instead of spilling into the outer
   /// scroll.
-  static double contentTopInsetOf(BuildContext context) =>
-      PregoTopNavigationSheets.headerHeightOf(context) + _fadeExtent;
+  ///
+  /// The header is as [PregoModalSurface] shows it: a centred title, a close
+  /// button and, when [hasBack], a back button.
+  static double contentTopInsetOf(
+    BuildContext context, {
+    required String title,
+    required String? subtitle,
+    required bool hasBack,
+  }) => _insetUnder(
+    context,
+    header: PregoTopNavigationSheets(
+      title: title,
+      subtitle: subtitle,
+      onBack: hasBack ? () {} : null,
+      onClose: () {},
+    ),
+  );
+
+  static double _insetUnder(BuildContext context, {required PregoTopNavigationSheets header}) =>
+      header.heightOf(context) + _fadeExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +127,16 @@ class const PregoBottomSheet({
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final surface = surfaceColor ?? colors.bgSecondary;
-    final contentTopInset = contentTopInsetOf(context);
+    final header = PregoTopNavigationSheets(
+      title: title,
+      subtitle: subtitle,
+      alignment: alignment,
+      onClose: onClose,
+      onBack: onBack,
+      actions: actions,
+      leading: leading,
+    );
+    final contentTopInset = _insetUnder(context, header: header);
 
     // Cap the sheet just below the status bar. Size is unaffected by the modal's
     // padding removal, so subtracting the real [topInset] stops a full-height
@@ -196,15 +223,7 @@ class const PregoBottomSheet({
                 right: 0,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  child: PregoTopNavigationSheets(
-                    title: title,
-                    subtitle: subtitle,
-                    alignment: alignment,
-                    onClose: onClose,
-                    onBack: onBack,
-                    actions: actions,
-                    leading: leading,
-                  ),
+                  child: header,
                 ),
               ),
             ],
@@ -270,6 +289,8 @@ Future<T?> showPregoBottomSheet<T>({
     enableDrag: isDismissible,
     sheetAnimationStyle: prefersReducedMotion(context) ? AnimationStyle.noAnimation : null,
     builder: (sheetContext) {
+      // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
+      final onClose = isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null;
       Widget body = builder(sheetContext);
       if (bodySize != PregoBottomSheetBodySize.natural) {
         final screenHeight = MediaQuery.heightOf(sheetContext);
@@ -277,9 +298,18 @@ Future<T?> showPregoBottomSheet<T>({
         final bottomInset = keyboard > 0
             ? keyboard
             : (handleBottomSafeArea ? MediaQuery.paddingOf(sheetContext).bottom : 0.0);
+        final header = PregoTopNavigationSheets(
+          title: title,
+          subtitle: subtitle,
+          alignment: alignment,
+          onClose: onClose,
+          onBack: onBack,
+          actions: actions,
+          leading: leading,
+        );
         final maxBody = math.max(
           0.0,
-          screenHeight - topInset - PregoBottomSheet.contentTopInsetOf(sheetContext) - bottomInset,
+          screenHeight - topInset - PregoBottomSheet._insetUnder(sheetContext, header: header) - bottomInset,
         );
         // A keyboard rising under a seventy-percent sheet takes its room from
         // the body, so the header and a just-tapped search field stay still.
@@ -301,8 +331,7 @@ Future<T?> showPregoBottomSheet<T>({
         contentPadding: contentPadding,
         handleBottomSafeArea: handleBottomSafeArea,
         topInset: topInset,
-        // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
-        onClose: isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null,
+        onClose: onClose,
         child: body,
       );
     },
