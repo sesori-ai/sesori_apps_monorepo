@@ -62,7 +62,8 @@ reaches the backend so the turn continues.
   an approved command sits off-screen. What a harness asks to run or change is
   such a block (OpenCode, Codex, Antigravity and the ACP harnesses), so it shows
   character for character and never as formatting. Hidden characters, such as
-  zero-width and text direction marks, are written out as `⟨U+202E⟩`. Failure
+  zero-width and text direction marks, and spaces other than the ordinary one are
+  written out as `⟨U+202E⟩`, in Codex's reason and working directory too. Failure
   signal: `*`, `_` or a backtick missing from a command. The needs-you card shows
   the first line and ends in "…" when more follows. A Codex command approval shows the
   exact command verbatim in such a block, then its working directory when

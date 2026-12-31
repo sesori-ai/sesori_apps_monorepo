@@ -16,6 +16,10 @@ void main() {
     ),
     "text direction marks": ("a\u202eb\u202c\u2066\u200f\u061cc", "    a⟨U+202E⟩b⟨U+202C⟩⟨U+2066⟩⟨U+200F⟩⟨U+061C⟩c"),
     "line and paragraph separators": ("a\u2028b\u2029c", "    a⟨U+2028⟩b⟨U+2029⟩c"),
+    "unusual spaces": (
+      "a\u00a0b\u1680c\u2003d\u202fe\u205ff\u3000g\u2800h i",
+      "    a⟨U+00A0⟩b⟨U+1680⟩c⟨U+2003⟩d⟨U+202F⟩e⟨U+205F⟩f⟨U+3000⟩g⟨U+2800⟩h i",
+    ),
     "tag characters": ("a\u{E0041}b", "    a⟨U+E0041⟩b"),
     "other scripts and emoji": ("echo șțâ 日本 שלום 🚀", "    echo șțâ 日本 שלום 🚀"),
     "only hidden characters": ("\ufeff", "    ⟨U+FEFF⟩"),

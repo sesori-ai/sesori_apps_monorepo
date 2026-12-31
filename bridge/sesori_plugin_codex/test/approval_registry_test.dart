@@ -106,6 +106,29 @@ void main() {
       },
     );
 
+    test("command approval writes hidden characters out in every part", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 46,
+          method: "item/commandExecution/requestApproval",
+          params: {
+            "threadId": "t-1",
+            "turnId": "turn-1",
+            "itemId": "i-1",
+            "startedAtMs": 0,
+            "command": "ls\u00a0-a",
+            "cwd": "/work\u200b",
+            "reason": "look\u202e around",
+          },
+        ),
+      );
+      await pump();
+      expect(
+        (emitted.single as BridgeSsePermissionAsked).description,
+        "    ls⟨U+00A0⟩-a\n\nWorking directory: `/work⟨U+200B⟩`\n\nlook⟨U+202E⟩ around",
+      );
+    });
+
     test(
       "command approval keeps every line of a multi-line command verbatim",
       () async {

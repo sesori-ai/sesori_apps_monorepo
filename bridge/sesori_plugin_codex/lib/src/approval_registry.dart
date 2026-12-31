@@ -614,8 +614,8 @@ class ApprovalRegistry({
     final cwd = entry.params["cwd"];
     return [
       markdownCodeBlock(text: command),
-      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: cwd)}",
-      if (reason != null && reason.isNotEmpty) reason,
+      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: visibleText(text: cwd))}",
+      if (reason != null && reason.isNotEmpty) visibleText(text: reason),
     ].join("\n\n");
   }
 
