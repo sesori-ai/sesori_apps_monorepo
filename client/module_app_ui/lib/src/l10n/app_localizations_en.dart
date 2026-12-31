@@ -3370,6 +3370,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String diffPermissionAlwaysHintThisChat(String harness) {
+    return 'What counts as matching depends on $harness. It lasts for this chat.';
+  }
+
+  @override
   String get diffPermissionReject => 'Don’t allow';
 
   @override

@@ -35,7 +35,7 @@ class const PermissionModal({
 
   /// The harness asking, named where Always approve says where its rule lives;
   /// null when not known.
-  required final String? harnessName,
+  required final String? harnessId,
   required final void Function({
     required String requestId,
     required String sessionId,
@@ -53,7 +53,7 @@ class const PermissionModal({
     BuildContext context, {
     required SesoriPermissionAsked permission,
     required String? requestedBy,
-    required String? harnessName,
+    required String? harnessId,
     required void Function({
       required String requestId,
       required String sessionId,
@@ -75,7 +75,7 @@ class const PermissionModal({
         child: PermissionModal(
           permission: permission,
           requestedBy: requestedBy,
-          harnessName: harnessName,
+          harnessId: harnessId,
           onReply: onReply,
           topInset: topInset,
           openExternalLink: openExternalLink,
@@ -143,7 +143,7 @@ class const PermissionModal({
         actions: pointer
             ? _PointerPermissionActions(
                 allowAlways: permission.allowAlways,
-                harnessName: harnessName,
+                harnessId: harnessId,
                 confirmingAlways: confirmingAlways,
                 onConfirmingAlwaysChanged: setConfirmingAlways,
                 onReply: (reply) => _reply(context, reply: reply),
@@ -387,7 +387,7 @@ class _AlwaysStepState() extends State<_AlwaysStep> {
 /// deliberate second step that first says what it hands over.
 class const _PointerPermissionActions({
   required final bool allowAlways,
-  required final String? harnessName,
+  required final String? harnessId,
   required final bool confirmingAlways,
   required final ValueChanged<bool> onConfirmingAlwaysChanged,
   required final ValueChanged<PermissionReply> onReply,
@@ -426,8 +426,11 @@ class const _PointerPermissionActions({
                 style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
               ),
               Text(
-                switch (harnessName) {
-                  final harness? => loc.diffPermissionAlwaysHintNamed(harness),
+                switch (harnessId) {
+                  final id? when id == Harness.claude.name => loc.diffPermissionAlwaysHintThisChat(
+                    PregoBrandLogo.displayNameFor(id),
+                  ),
+                  final id? => loc.diffPermissionAlwaysHintNamed(PregoBrandLogo.displayNameFor(id)),
                   null => loc.diffPermissionAlwaysHint,
                 },
                 style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),

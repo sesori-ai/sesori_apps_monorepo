@@ -432,13 +432,15 @@ void main() {
             rules([
               {"toolName": "Bash", "ruleContent": "echo *start* *"},
               {"toolName": "Read", "ruleContent": "//work/out/**"},
+              {"toolName": "Read", "ruleContent": "//work/*/**"},
+              {"toolName": "Read", "ruleContent": "src/**"},
             ]),
             rules([
               {"toolName": "Bash", "ruleContent": "a\nb"},
             ]),
             acceptEdits,
           ],
-          "\n\nAlways approve covers:\n\n    echo *start* *\n    Read //work/out/**\n    a\n      b",
+          "\n\nAlways approve covers:\n\n    echo *start* *\n    Read files in /work/out\n    Read //work/*/**\n    Read src/**\n    a\n      b",
         ),
         (
           [
@@ -451,7 +453,7 @@ void main() {
         ),
         (
           [acceptEdits],
-          "\n\nAlways approve covers every file change in this chat's folder, and some commands there, such as rm.",
+          "\n\nAlways approve covers every file change in this chat's folder, and some commands there, such as deleting files (rm).",
         ),
         (const <Map<String, Object?>>[], ""),
       ]) {

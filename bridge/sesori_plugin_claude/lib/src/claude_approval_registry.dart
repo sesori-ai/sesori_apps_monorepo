@@ -53,8 +53,12 @@ final class const _SessionRulesGrant({required final List<Map<String, Object?>> 
   @override
   List<Map<String, Object?>> get updatedPermissions => rules;
 
-  /// Every rule by its own text. Later lines of a rule are indented, so they
-  /// can't pass for another one.
+  /// A rule for one whole folder, such as `//work/out/**`. The first of its two
+  /// slashes says that the path starts at the root.
+  static final _folderRule = RegExp(r"^/(/[^*?\[\]!\\\n]+)/\*\*$");
+
+  /// Every rule by its own text, a read of a whole folder in words. Later lines
+  /// of a rule are indented, so they can't pass for another one.
   @override
   String get covers {
     final named = <String>[];
@@ -67,6 +71,8 @@ final class const _SessionRulesGrant({required final List<Map<String, Object?>> 
           whole.add("Always approve covers every use of ${markdownWords(text: toolName)}.");
         case ("Bash", final content?):
           named.add(content.replaceAll("\n", "\n  "));
+        case ("Read", final content?) when _folderRule.hasMatch(content):
+          named.add(content.replaceFirstMapped(_folderRule, (match) => "Read files in ${match[1]}"));
         case (_, final content?):
           named.add("$toolName ${content.replaceAll("\n", "\n  ")}");
       }
@@ -90,7 +96,7 @@ final class const _AcceptEditsGrant() extends _AlwaysGrant {
   /// `mkdir` in the chat's folder without a request.
   @override
   String get covers =>
-      "Always approve covers every file change in this chat's folder, and some commands there, such as rm.";
+      "Always approve covers every file change in this chat's folder, and some commands there, such as deleting files (rm).";
 }
 
 final class const _PendingExternalAction({
