@@ -117,6 +117,7 @@ void main() {
       tester: tester,
       spoken: "It went empty.",
       origin: const IssueReportFromAgent(
+        bridgeId: "bridge-a",
         todoId: "todo-1",
         title: "Sessions vanish",
         description: "Opened the list.",
@@ -165,13 +166,37 @@ void main() {
     ("from Settings", IssueReportFromSettings(), IssueReportFromSettings()),
     (
       "of an agent",
-      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
-      IssueReportFromAgent(todoId: "todo-2", title: "Frozen", description: "Closed it.", report: agentReport),
+      IssueReportFromAgent(
+        bridgeId: "bridge-a",
+        todoId: "todo-1",
+        title: "Lost",
+        description: "Opened it.",
+        report: agentReport,
+      ),
+      IssueReportFromAgent(
+        bridgeId: "bridge-a",
+        todoId: "todo-2",
+        title: "Frozen",
+        description: "Closed it.",
+        report: agentReport,
+      ),
     ),
     (
       "of an agent, opened again,",
-      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
-      IssueReportFromAgent(todoId: "todo-1", title: "Lost", description: "Opened it.", report: agentReport),
+      IssueReportFromAgent(
+        bridgeId: "bridge-a",
+        todoId: "todo-1",
+        title: "Lost",
+        description: "Opened it.",
+        report: agentReport,
+      ),
+      IssueReportFromAgent(
+        bridgeId: "bridge-a",
+        todoId: "todo-1",
+        title: "Lost",
+        description: "Opened it.",
+        report: agentReport,
+      ),
     ),
   ]) {
     testWidgets("words for a closed report $description never go into the next one", (tester) async {
