@@ -272,12 +272,18 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     final cubit = await create();
     const computer = OnlyComputer(bridgeId: "bridge");
-    SesoriSecretSummary shown() => (cubit.state as SecretsReady).secrets.single;
+    SesoriSecretSummary shown() => switch (cubit.state) {
+      SecretsReady(:final secrets) => secrets.single,
+      final other => fail("no list: $other"),
+    };
 
     final before = DateTime.now().millisecondsSinceEpoch;
     expect(await cubit.allowForTime(computer: computer, secretId: "s1", time: const Duration(hours: 1)), isTrue);
     expect(shown().alwaysAllowed, isFalse);
-    final times = (shown().permission as SesoriSecretAllowedForTime).times;
+    final times = switch (shown().permission) {
+      SesoriSecretAllowedForTime(:final times) => times,
+      final other => fail("no time: $other"),
+    };
     expect([for (final time in times) time.agentName], ["Orders", "Sesori"]);
     expect({for (final time in times) time.until}.single, inInclusiveRange(before + 3600000, before + 3660000));
 

@@ -236,7 +236,7 @@ void main() {
           time: any(named: "time"),
         ),
       ).thenAnswer((call) async {
-        sent.add(call.namedArguments[#time] as Duration);
+        if (call.namedArguments[#time] case final Duration time) sent.add(time);
         return true;
       });
       final now = DateTime(2026, 5, 4, 16, 30);
