@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/rendering.dart" show OverflowBoxFit;
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
@@ -188,6 +189,23 @@ Map<String, MarkdownElementBuilder> buildSessionMarkdownBuilders({
     "a": ChatLinkMarkdownBuilder(onTapLink: onTapLink),
   };
 }
+
+/// The list markers of a [MarkdownBody] with [styleSheet], as the package draws
+/// them, but on one line: its column fits two digits and breaks a longer number.
+/// Such a number starts further left instead, so the dots stay in line.
+MarkdownBulletBuilder
+buildMarkdownBulletBuilder({required MarkdownStyleSheet styleSheet}) =>
+    // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.bulletBuilder
+    (parameters) => switch (parameters.style) {
+      BulletStyle.unorderedList => Text("•", textAlign: TextAlign.center, style: styleSheet.listBullet),
+      BulletStyle.orderedList => OverflowBox(
+        alignment: Alignment.centerRight,
+        minWidth: 0,
+        maxWidth: double.infinity,
+        fit: OverflowBoxFit.deferToChild,
+        child: Text("${parameters.index + 1}.", softWrap: false, style: styleSheet.listBullet),
+      ),
+    };
 
 /// Renders a raw HTML block as a code block instead of dropping it.
 ///

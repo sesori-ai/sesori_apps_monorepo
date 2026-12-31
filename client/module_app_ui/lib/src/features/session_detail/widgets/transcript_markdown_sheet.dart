@@ -47,6 +47,10 @@ class const TranscriptSheetMarkdown({
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final styleSheet = buildSessionMarkdownStyleSheet(
+      prego: prego,
+      paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+    );
     return MarkdownBody(
       data: markdown,
       selectable: false,
@@ -54,10 +58,8 @@ class const TranscriptSheetMarkdown({
       imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false),
       onTapLink: onTapLink,
       builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
-      styleSheet: buildSessionMarkdownStyleSheet(
-        prego: prego,
-        paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-      ),
+      styleSheet: styleSheet,
+      bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
     );
   }
 }

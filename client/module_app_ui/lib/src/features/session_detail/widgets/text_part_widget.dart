@@ -27,6 +27,7 @@ class const TextPartWidget({
     if (text.isEmpty) return const SizedBox.shrink();
 
     final onTapLink = buildSessionDetailMarkdownLinkTapHandler(context: context);
+    final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: MarkdownBody(
@@ -41,7 +42,8 @@ class const TextPartWidget({
           semanticLabel: alt,
           isStreaming: isStreaming,
         ),
-        styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+        styleSheet: styleSheet,
+        bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
         blockSyntaxes: sessionMarkdownBlockSyntaxes,
         inlineSyntaxes: sessionMarkdownInlineSyntaxes,
         builders: buildSessionMarkdownBuilders(

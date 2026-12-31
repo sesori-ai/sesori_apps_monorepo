@@ -543,6 +543,7 @@ class const _MarkdownPreview({
   @override
   Widget build(BuildContext context) {
     final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink);
+    final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
     // Its own selection: an island under any area around it, though as an
     // overlay route it sits outside the desktop page's.
     return SelectionContainer.disabled(
@@ -558,7 +559,8 @@ class const _MarkdownPreview({
             data: content,
             selectable: false,
             onTapLink: onTapLink,
-            styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+            styleSheet: styleSheet,
+            bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
             blockSyntaxes: sessionMarkdownBlockSyntaxes,
             builders: {
               ...buildSessionMarkdownBuilders(

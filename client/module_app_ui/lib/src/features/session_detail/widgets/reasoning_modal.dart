@@ -109,6 +109,10 @@ class _ReasoningModalState() extends State<ReasoningModal> {
 
     final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink);
     final prego = context.prego;
+    final styleSheet = buildSessionMarkdownStyleSheet(
+      prego: prego,
+      paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+    );
     final loc = context.loc;
     final screenHeight = MediaQuery.heightOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -183,12 +187,8 @@ class _ReasoningModalState() extends State<ReasoningModal> {
                     selectable: false,
                     onTapLink: onTapLink,
                     builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
-                    styleSheet: buildSessionMarkdownStyleSheet(
-                      prego: prego,
-                      paragraphStyle: prego.textTheme.textSm.regular.copyWith(
-                        color: prego.colors.textSecondary,
-                      ),
-                    ),
+                    styleSheet: styleSheet,
+                    bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
                   ),
                 ),
               ),
