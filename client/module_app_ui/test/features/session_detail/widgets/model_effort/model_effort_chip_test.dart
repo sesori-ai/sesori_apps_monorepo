@@ -282,6 +282,17 @@ void main() {
       ),
     );
 
+    testWidgets("keeps its height at normal text and holds its whole line at the largest", (tester) async {
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high);
+      expect(tester.getSize(chip).height, 36);
+
+      await pumpChip(tester, name: "Opus 5.5", level: EffortLevel.high, textScale: 3.12);
+      await tester.pumpAndSettle();
+      final line = const TextScaler.linear(3.12).lineHeightOf(style: PregoDesignSystem.light.textTheme.textXs.medium);
+      expect(tester.getSize(chip).height, line + 2);
+      expect(tester.getSize(find.text(" · High")).height, line);
+    });
+
     testWidgets("reads the model and level, with a bolt only while fast", (tester) async {
       final bolt = find.descendant(of: chip, matching: find.byIcon(TablerRegular.bolt));
       final caret = find.descendant(of: chip, matching: find.byIcon(TablerRegular.selector));
