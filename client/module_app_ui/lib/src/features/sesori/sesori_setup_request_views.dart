@@ -412,7 +412,8 @@ class _SetupFormState() extends State<_SetupForm> {
     final cubit = context.read<McpServerSetupCubit>();
     final showsToggle = _offersKeyToggle && cubit.canChooseSignIn;
     // The key field, or what the browser is for.
-    final hasPart = needsKey || (_signIn == AddedMcpServerSignIn.browser && !_cantSignIn(state: state));
+    final hasPart =
+        needsKey || (_signIn == AddedMcpServerSignIn.browser && (showsToggle || !_cantSignIn(state: state)));
     final signIn = state is McpServerSetupSigningIn ? (phase: state.phase) : null;
     final isEditing = state is McpServerSetupEditing;
     return BlocListener<McpServerSetupCubit, McpServerSetupState>(

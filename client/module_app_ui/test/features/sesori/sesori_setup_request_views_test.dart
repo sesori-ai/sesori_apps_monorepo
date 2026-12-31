@@ -837,6 +837,7 @@ void main() {
       await tap(tester, noKey);
       await tester.pumpAndSettle();
       expect(find.text("Allow and sign in"), findsOneWidget);
+      expect(find.textContaining("Next, Typefully opens in your browser."), findsOneWidget);
     });
 
     testWidgets("every step fits a small phone with the largest text", (tester) async {
