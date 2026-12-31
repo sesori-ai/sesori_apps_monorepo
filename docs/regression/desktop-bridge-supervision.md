@@ -33,7 +33,9 @@ and keep native close/quit behavior safe.
   fails at once. After a successful send, the wait survives a brief reconnect, so
   an answer Desktop sends on the new connection still finishes the check. With no
   answer, the check fails after 15 minutes. A channel that stays down triggers the
-  helper's 5-second parent-loss shutdown instead.
+  helper's 5-second parent-loss shutdown instead. When Desktop
+  died, the pipe it read the helper's output from is closed too: that only ends
+  the helper's printing, and it still ends its harness processes.
 - If desktop cannot obtain a fresh token while its account remains authenticated,
   it asks the helper to retry later and desktop shows waiting for authentication. Only a missing/signed-out session takes the
   existing login-required path; an offline token refresh must not be treated as

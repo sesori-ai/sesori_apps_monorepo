@@ -3,6 +3,7 @@ import "dart:io";
 import "dart:isolate";
 
 import "ansi_color.dart";
+import "console.dart";
 
 /// Log levels ordered from most to least verbose.
 ///
@@ -38,6 +39,7 @@ class Log._() {
     final callerLevel = level;
     final callerSink = sink;
     return Isolate.run(() {
+      Console.keepRunningWhenOutputCloses();
       level = callerLevel;
       sink = callerSink;
       return body();

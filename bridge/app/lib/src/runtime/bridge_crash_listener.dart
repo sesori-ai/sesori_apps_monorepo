@@ -2,7 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Console, Log;
 import "package:sesori_shared/sesori_shared.dart" show BridgeCrashRecord;
 
 import "../persistence/bridge_crash_record_storage.dart";
@@ -28,6 +28,7 @@ class BridgeCrashListener({
   /// Runs [body] so an uncaught error is recorded, then reported on stderr and
   /// ends the process exactly as the VM's own unhandled-exception path does.
   Future<void> run({required Future<void> Function() body}) {
+    Console.keepRunningWhenOutputCloses();
     final Completer<void> done = Completer<void>();
     runZonedGuarded(
       () async {
