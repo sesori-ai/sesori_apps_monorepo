@@ -90,19 +90,20 @@ No released app offers this yet.
 - While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
   the try; Cancel keeps the fields.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
-- A setup request is a card under "Waiting for your approval" with the tag "Setup", its host, who it is for and whether
-  it needs a key. It has no Allow or Decline: its button opens the request, a sheet on phones and narrow windows and the
-  side panel on wide ones.
+- A setup request is a row under "Waiting for your approval" with the tags "Setup" and "Sesori", its host, who it is for
+  and whether it needs a key. The row has no Allow or Decline: a tap opens the request, a sheet on phones and narrow
+  windows and the side panel on wide ones.
 - The page shows the why line as Sesori's own, the exact address (old and new for a change), what the server is for, who
   may use it, that all its tools run without asking, and the optional note. The key field is there only when the server
   needs a key; a changed address of a server with a key says that it is needed again.
 - The key is hidden and only in that field: not a draft, not logged, not in the cubit's state. It is gone once the page
-  closes or the request is closed. Allow with an empty field says what is missing.
+  closes or the request is closed, and it is sent only to the computer the request came from. Allow with an empty
+  field says what is missing.
 - While the computer tries, the page shows it with Cancel, and Decline answers "Cancel the try first.". Closing the page
   stops the try. A failed try keeps the fields and says why; a lost connection says that the server may have been added.
   Nothing is sent again by itself.
-- A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. The Closed
-  list shows "Allowed" or "Declined" with the note.
+- A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. Done
+  shows "Allowed" or "Declined" with the note.
 - A request with a connection, sign-in or access this app doesn't know shows its details and "Update the Sesori app to
   answer this.", without buttons.
 

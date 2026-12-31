@@ -443,7 +443,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   and the agent sees only its id, title and length. An app that predates it shows "Update the Sesori app to answer
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
 - An approval To-do from `request_added_server` (see [Added MCP servers](added-mcp-servers.md)) has Allow and Decline
-  only, both with an optional note, on its own page rather than on its card. Unlike the other approvals, its outcome
+  only, both with an optional note, on its own page. Unlike the other approvals, its outcome
   reaches Sesori in a notice, and it closes as "Allowed" or "Declined".
 - A secret question carries its own `secret_name` (required) and an optional `secret_note`, separate from the question's
   title: the saved secret takes them, and a page filed by an older bridge falls back to the question's title. The
