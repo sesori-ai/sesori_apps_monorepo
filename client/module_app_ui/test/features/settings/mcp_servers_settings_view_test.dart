@@ -359,6 +359,108 @@ void main() {
       expect(find.byKey(_cancel), findsNothing);
     });
 
+    group("a key belongs to the server it was typed for:", () {
+      const one = "https://one.example.com/mcp";
+      const two = "https://two.example.org/mcp";
+      const refused = AddMcpServerEditing(
+        failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyNeeded, name: "Tickets"),
+      );
+
+      Future<void> type(WidgetTester tester, {required Key field, required String text}) async {
+        await tester.showKeyboard(find.byKey(field));
+        await tester.enterText(find.byKey(field), text);
+        await tester.pumpAndSettle();
+      }
+
+      String typedKey(WidgetTester tester) => tester
+          .widget<EditableText>(find.descendant(of: find.byKey(_key), matching: find.byType(EditableText)))
+          .controller
+          .text;
+
+      List<Object?> sent() => verify(
+        () => adding.add(
+          name: any(named: "name"),
+          address: captureAny(named: "address"),
+          key: captureAny(named: "key"),
+          canSignInInBrowser: any(named: "canSignInInBrowser"),
+        ),
+      ).captured;
+
+      testWidgets("another address empties the field the user opened", (tester) async {
+        await openSheet(tester);
+        await type(tester, field: _address, text: one);
+        await tapVisible(tester, key: _useKey);
+        await type(tester, field: _key, text: "made-up");
+        await type(tester, field: _address, text: two);
+        expect(typedKey(tester), isEmpty);
+
+        await tapVisible(tester, key: _add);
+        await tester.pumpAndSettle();
+        expect(find.text("Enter the key."), findsOneWidget);
+        await type(tester, field: _key, text: "another");
+        await tapVisible(tester, key: _add);
+        expect(sent(), [two, "another"]);
+      });
+
+      testWidgets("the next server that asks gets an empty field", (tester) async {
+        await openSheet(tester);
+        await type(tester, field: _address, text: one);
+        addStates.add(refused);
+        await tester.pumpAndSettle();
+        await type(tester, field: _key, text: "made-up");
+        await type(tester, field: _address, text: two);
+        await tapVisible(tester, key: _add);
+        expect(sent(), [two, null]);
+        addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+        await tester.pump();
+        addStates.add(refused);
+        await tester.pumpAndSettle();
+        expect(typedKey(tester), isEmpty);
+      });
+
+      testWidgets("another path keeps it, also with the host in capitals", (tester) async {
+        await openSheet(tester);
+        await type(tester, field: _address, text: one);
+        await tapVisible(tester, key: _useKey);
+        await type(tester, field: _key, text: "made-up");
+        await type(tester, field: _address, text: "https://ONE.example.com:443/v2/mcp");
+        await tapVisible(tester, key: _add);
+        expect(sent(), ["https://ONE.example.com:443/v2/mcp", "made-up"]);
+      });
+
+      testWidgets("the first address after it, however it is typed, and no other", (tester) async {
+        await openSheet(tester);
+        await tapVisible(tester, key: _useKey);
+        await type(tester, field: _key, text: "made-up");
+        for (final part in ["h", "https://o", "https://one", one]) {
+          await type(tester, field: _address, text: part);
+        }
+        await tapVisible(tester, key: _add);
+        expect(sent(), [one, "made-up"]);
+        await type(tester, field: _address, text: two);
+        expect(typedKey(tester), isEmpty);
+      });
+    });
+
+    testWidgets("the keyboard goes from the address to the next field, then starts", (tester) async {
+      await openSheet(tester);
+      await tester.showKeyboard(find.byKey(_address));
+      await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final name = find.descendant(of: find.byKey(_name), matching: find.byType(EditableText));
+      expect(tester.widget<EditableText>(name).focusNode.hasFocus, isTrue);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      verify(
+        () => adding.add(
+          name: "mcp.example.com",
+          address: "https://mcp.example.com",
+          key: null,
+          canSignInInBrowser: false,
+        ),
+      ).called(1);
+    });
+
     testWidgets("a key can take over at any time, and ends what still runs", (tester) async {
       await openSheet(tester);
       await tester.enterText(find.byKey(_address), "https://mcp.example.com");
@@ -602,6 +704,7 @@ void main() {
     await tapVisible(tester, key: _useKey);
     await tester.enterText(find.byKey(_address), "https://third.example.com/mcp");
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_key), "made-up");
     await tapVisible(tester, key: _add);
     verify(
       () => adding.add(

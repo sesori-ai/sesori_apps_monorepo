@@ -100,6 +100,8 @@ are separate: see [MCP management](mcp-management.md).
 - "Use a key instead" below the address opens that field at any time and ends a try or sign-in still running. With the
   field open the key is used and nothing is tried without it; "Try without a key" goes back. A key typed before stays in
   the field and is not sent meanwhile. Another address closes a field the server's answer opened, and is tried anew.
+- A key belongs to the server it was typed for: another scheme, host or port in the address empties the field, another
+  path keeps it. One typed before any address belongs to the first address entered after it.
 - The key is hidden, never logged or kept as a draft, and is not in analytics.
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
 - The sign-in opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.

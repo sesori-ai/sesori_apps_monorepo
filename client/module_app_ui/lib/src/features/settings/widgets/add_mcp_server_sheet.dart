@@ -60,12 +60,30 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   /// Whether the name is the user's own, not the address's host.
   bool _isNameTyped = false;
 
+  /// The server the key was typed for: null without a key, or while there was no
+  /// address yet, whose first one it then belongs to.
+  String? _keyServer;
+  final FocusNode _addressFocus = FocusNode();
+  final FocusNode _keyFocus = FocusNode();
+  final FocusNode _nameFocus = FocusNode();
+
   /// Whether the press on Cancel began while a try ran.
   bool _pressMeansTry = false;
   _Problem? _problem;
 
   @override
+  void initState() {
+    super.initState();
+    _addressFocus.addListener(() {
+      if (!_addressFocus.hasFocus) _bindKey();
+    });
+  }
+
+  @override
   void dispose() {
+    _addressFocus.dispose();
+    _keyFocus.dispose();
+    _nameFocus.dispose();
     _address.dispose();
     _name.dispose();
     _key.dispose();
@@ -85,6 +103,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       missing = null;
     }
     if (missing != null) return _show(problem: missing);
+    _bindKey();
     setState(() => _problem = null);
     unawaited(
       context.read<AddMcpServerCubit>().add(
@@ -110,9 +129,31 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     if (_problem != null) setState(() => _problem = null);
   }
 
-  /// Another address may be another server, which gets a try of its own.
+  /// The scheme, host and port of the address, or what stands there instead.
+  String? get _server {
+    final address = _address.text.trim();
+    return switch (Uri.tryParse(address)) {
+      final uri? when uri.isScheme("https") || uri.isScheme("http") => uri.host.isEmpty ? address : uri.origin,
+      _ => address.isEmpty ? null : address,
+    };
+  }
+
+  /// A key typed before the address belongs to the first one entered after it.
+  void _bindKey() => _keyServer ??= _key.text.isEmpty ? null : _server;
+
+  void _keyEdited() {
+    _edited();
+    _keyServer = _key.text.isEmpty ? null : _server;
+  }
+
+  /// Another address may be another server, which gets a try of its own and
+  /// never the key of the one before.
   void _addressEdited() {
     _edited();
+    if (_keyServer != null && _keyServer != _server) {
+      _key.clear();
+      _keyServer = null;
+    }
     if (_keyUse == _KeyUse.asked) setState(() => _keyUse = _KeyUse.none);
     if (!_isNameTyped) _name.text = Uri.tryParse(_address.text.trim())?.host ?? "";
   }
@@ -207,12 +248,15 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             child: PregoInputField(
               key: const Key("add-mcp-server-address"),
               controller: _address,
+              focusNode: _addressFocus,
               label: loc.settingsMcpServersAddress,
               enabled: !isTrying,
               autocorrect: false,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.next,
               onChanged: (_) => _addressEdited(),
+              // The quiet button in between would close the keyboard.
+              onSubmitted: (_) => (withKey ? _keyFocus : _nameFocus).requestFocus(),
             ),
           ),
           Align(
@@ -258,12 +302,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                       child: PregoInputField(
                         key: const Key("add-mcp-server-key"),
                         controller: _key,
+                        focusNode: _keyFocus,
                         label: loc.settingsMcpServersKey,
                         enabled: !isTrying,
                         obscureText: true,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
-                        onChanged: (_) => _edited(),
+                        onChanged: (_) => _keyEdited(),
                       ),
                     ),
                   )
@@ -275,6 +320,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             child: PregoInputField(
               key: const Key("add-mcp-server-name"),
               controller: _name,
+              focusNode: _nameFocus,
               label: loc.settingsMcpServersName,
               enabled: !isTrying,
               autocorrect: false,
