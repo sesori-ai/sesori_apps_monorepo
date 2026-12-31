@@ -72,6 +72,9 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
   bool get injectsSesoriTools => DeepSeekSessionService.carriesSesoriTools(adapterVersion: _probed.version);
 
   @override
+  bool get connectsSesoriToolsAtStart => true;
+
+  @override
   bool get namesCommandInvocations => true;
 
   @override

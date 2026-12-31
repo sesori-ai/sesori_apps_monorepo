@@ -168,6 +168,9 @@ class const CodexPluginDescriptor({
   bool get injectsSesoriTools => true;
 
   @override
+  bool get connectsSesoriToolsAtStart => true;
+
+  @override
   bool get namesCommandInvocations => true;
 
   @override

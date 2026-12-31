@@ -23,7 +23,11 @@ class SesoriMcpAccessService({
   /// The session of an orchestrator or agent then keeps its
   /// [SesoriToolGroupIds.pivot] groups, whatever the toggles say; any other
   /// session keeps only the groups still on.
+  ///
+  /// Every request of a harness asks this first, so it also notes that the
+  /// harness reached Sesori.
   Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) async {
+    _grants.markReached(token: token);
     switch (_grants.lookup(token: token)) {
       case null:
         return null;

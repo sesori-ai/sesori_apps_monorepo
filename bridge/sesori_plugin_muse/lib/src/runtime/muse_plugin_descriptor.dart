@@ -93,6 +93,9 @@ final class const MusePluginDescriptor({
   bool get injectsSesoriTools => true;
 
   @override
+  bool get connectsSesoriToolsAtStart => true;
+
+  @override
   List<PluginOption> get options => cliOptions;
 
   String? _explicitBin({required PluginConfig config}) {

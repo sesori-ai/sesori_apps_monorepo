@@ -206,7 +206,10 @@ void main() {
     test("resolves a bound token to the Sesori session holding its backend session", () async {
       final token = boundToken(groups: tasksOnly, backendSessionId: "backend-s1");
 
+      DateTime? unreached() => grants.unreachedSince(pluginId: "fake", backendSessionId: "backend-s1");
+      expect(unreached(), isNotNull);
       expect(await service.groupsFor(token: token), tasksOnly);
+      expect(unreached(), null, reason: "any request shows that the harness reached Sesori");
       expect(
         await service.resolve(token: token),
         isA<SesoriToolCaller>().having((caller) => caller.sessionId, "sessionId", "s1"),
