@@ -120,6 +120,25 @@ void main() {
     expect(await storedIds(), ["a", "live"]);
   });
 
+  test("a part whose message never followed gives way to the replay's message", () async {
+    for (final id in ["a", "lost"]) {
+      await history.repository.upsertPart(
+        sessionId: _sessionId,
+        storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+        part: MessagePart.text(id: "$id-early", sessionID: _sessionId, messageID: id, text: "interim"),
+        updatedAt: 50,
+      );
+    }
+    await import(
+      transcript: [_reply(id: "a", text: "final")],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+
+    expect(await partsWrittenAt(syncedAt: 50), isEmpty);
+    expect(await partsWrittenAt(syncedAt: 100), ["a-p"]);
+  });
+
   test("an interrupted message the replay holds under its own id takes nothing from its neighbor", () async {
     final transcript = [_reply(id: "a", text: "first"), _reply(id: "b", text: "same")];
     await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);

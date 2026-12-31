@@ -353,6 +353,15 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     required int syncedAt,
   }) {
     return transaction(() async {
+      // Parts captured live whose message never followed, so no row the caller
+      // compared names them. The transcript may hold that message with others.
+      final storedMessageIds = selectOnly(historyMessagesTable)
+        ..addColumns([historyMessagesTable.messageId])
+        ..where(historyMessagesTable.sessionId.equals(sessionId));
+      await (delete(historyPartsTable)..where(
+            (table) => table.sessionId.equals(sessionId) & table.messageId.isNotInQuery(storedMessageIds),
+          ))
+          .go();
       await batch((batch) {
         for (final row in removedParts) {
           batch.delete(historyPartsTable, row);
