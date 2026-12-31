@@ -111,7 +111,7 @@ void main() {
       expect(CursorPluginDescriptor.minVersion, "2026.09.23");
       // The managed runtime is the pinned build the manifest installs; the
       // floor above only gates a pre-installed CLI.
-      expect(const CursorRuntimeManifest().bundledVersion.raw, "2026.12.15-99da7c2");
+      expect(const CursorRuntimeManifest().bundledVersion.raw, "2026.12.29-c9d2c23");
     });
 
     test("advertises install without an explicit binary override", () {

@@ -2071,7 +2071,7 @@ subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.129 pin and maps
 no Copilot sub-agent data, so these cells stay 🚫 until a probe confirms usable
 sub-agent identity, lifecycle and per-child stop.
 
-⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.15-99da7c2`;
+⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.29-c9d2c23`;
 shapes derived from the CLI bundle on 2026-10-06 and not yet confirmed on the
 wire) runs each sub-agent as a native child session once the client sends
 `clientCapabilities._meta.subagents: true`, which Sesori always does. A Task
