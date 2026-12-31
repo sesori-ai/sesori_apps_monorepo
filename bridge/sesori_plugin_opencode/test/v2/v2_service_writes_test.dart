@@ -503,8 +503,19 @@ void main() {
     );
   });
 
-  group("a form without a field Sesori can show", () {
-    // As OpenCode 2.7.0 sent it for a link of an MCP server, with made-up ids.
+  group("a form of an MCP server", () {
+    // As OpenCode 2.7.0 sent it, with made-up ids: the owner names no session.
+    Map<String, dynamic> cityForm({required String id}) => {
+      "id": id,
+      "sessionID": "global",
+      "title": "team_notes is requesting input",
+      "metadata": {"kind": "mcp-elicitation", "server": "team_notes", "message": "Which city?"},
+      "fields": [
+        {"key": "city", "title": "City", "required": true, "type": "string"},
+      ],
+    };
+
+    // As OpenCode 2.7.0 sent it for a link, with made-up ids.
     Map<String, dynamic> linkForm({required String owner, List<Map<String, Object>> others = const []}) => {
       "id": "frm_link",
       "sessionID": owner,
@@ -516,37 +527,38 @@ void main() {
       ],
     };
 
-    Future<List<BridgeSseEvent>> ask({required Map<String, dynamic> form}) async {
+    Future<List<BridgeSseEvent>> send({required String type, required Map<String, dynamic> data}) async {
       final events = await service.handleEvent(
         envelope: V2EventEnvelope.fromJson({
           "id": "evt_form",
           "created": 42,
-          "type": "form.created",
+          "type": type,
           "location": {"directory": root.directory},
-          "data": {"form": form},
+          "data": data,
         }),
       );
       await pumpEventQueue();
       return events;
     }
 
-    Future<void> native({required String type, required Map<String, Object> data}) => service.handleEvent(
-      envelope: V2EventEnvelope.fromJson({"id": "evt", "created": 42, "type": type, "data": data}),
+    Future<List<BridgeSseEvent>> ask({required Map<String, dynamic> form}) =>
+        send(type: "form.created", data: {"form": form});
+
+    Future<void> admit({required String messageId, String? sessionId}) => send(
+      type: "session.inbox.enqueued",
+      data: {"sessionID": sessionId ?? root.id, "inboxID": messageId},
     );
 
-    Future<void> admit({required String messageId}) =>
-        native(type: "session.inbox.enqueued", data: {"sessionID": root.id, "inboxID": messageId});
-
-    Future<void> prompt() async {
+    Future<void> prompt({String? sessionId}) async {
       await service.sendPrompt(
-        sessionId: root.id,
+        sessionId: sessionId ?? root.id,
         promptId: null,
         parts: const [PluginPromptPart.text(text: "Go")],
         agent: null,
         model: null,
         variant: null,
       );
-      await admit(messageId: "msg_sent");
+      await admit(messageId: "msg_sent", sessionId: sessionId);
     }
 
     void run({required Set<String> sessionIds}) =>
@@ -554,7 +566,103 @@ void main() {
 
     Iterable<String> declined() => repository.calls.where((call) => call.startsWith("cancel:"));
 
-    test("is declined in its folder, for the session or a sub-agent of it", () async {
+    for (final (name, running) in [
+      ("alone", {root.id}),
+      ("with its sub-agent", {root.id, child.id}),
+      ("only through its sub-agent", {child.id}),
+    ]) {
+      test("shows in the one chat at work $name, and its answer names the folder", () async {
+        await prompt();
+        run(sessionIds: running);
+        final asked = (await ask(form: cityForm(id: "frm_city"))).whereType<BridgeSseQuestionAsked>().single;
+        expect((asked.sessionID, asked.displaySessionId), (root.id, root.id));
+        expect((await service.getPendingQuestions(sessionId: root.id)).single.id, "frm_city");
+        await service.replyToQuestion(
+          questionId: "frm_city",
+          sessionId: root.id,
+          answers: [
+            ["Berlin"],
+          ],
+        );
+        expect(repository.calls.last, "reply:global/frm_city in ${root.directory}");
+        final settled = await send(
+          type: "form.replied",
+          data: {
+            "sessionID": "global",
+            "id": "frm_city",
+            "answer": {"city": "Berlin"},
+          },
+        );
+        expect(settled.whereType<BridgeSseQuestionReplied>().single.sessionID, root.id);
+        expect(await service.getPendingQuestions(sessionId: root.id), isEmpty);
+        expect(declined(), isEmpty);
+      });
+    }
+
+    test("names the folder when the user declines it", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      await ask(form: cityForm(id: "frm_city"));
+      await service.rejectQuestion(questionId: "frm_city", sessionId: root.id);
+      expect(declined(), ["cancel:global/frm_city in ${root.directory}"]);
+      final settled = await send(type: "form.cancelled", data: {"sessionID": "global", "id": "frm_city"});
+      expect(settled.whereType<BridgeSseQuestionRejected>().single.sessionID, root.id);
+    });
+
+    test("is declined, never guessed, when several chats of this bridge are at work", () async {
+      await prompt();
+      await prompt(sessionId: other.id);
+      run(sessionIds: {root.id, other.id});
+      await ask(form: cityForm(id: "frm_city"));
+      expect(declined(), ["cancel:global/frm_city in ${root.directory}"]);
+      for (final id in [root.id, other.id]) {
+        expect(await service.getPendingQuestions(sessionId: id), isEmpty);
+      }
+    });
+
+    test("stays open when another client's chat, or one nobody knows, may have asked", () async {
+      await prompt();
+      for (final running in [
+        {other.id},
+        {root.id, other.id},
+        {root.id, "unknown"},
+      ]) {
+        run(sessionIds: running);
+        await ask(form: cityForm(id: "frm_city"));
+        expect(await service.getPendingQuestions(sessionId: root.id), isEmpty);
+      }
+      expect(declined(), isEmpty);
+    });
+
+    test("goes with the chat that stops, and a late answer reaches no other form", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      await ask(form: cityForm(id: "frm_first"));
+      final stopped = await send(
+        type: "session.execution.interrupted",
+        data: {"sessionID": root.id, "reason": "user"},
+      );
+      expect(stopped.whereType<BridgeSseQuestionRejected>().single.requestID, "frm_first");
+      expect(declined(), ["cancel:global/frm_first in ${root.directory}"]);
+
+      await prompt(sessionId: other.id);
+      await send(type: "session.execution.started", data: {"sessionID": other.id});
+      await ask(form: cityForm(id: "frm_second"));
+      await expectLater(
+        service.replyToQuestion(
+          questionId: "frm_first",
+          sessionId: root.id,
+          answers: [
+            ["Berlin"],
+          ],
+        ),
+        throwsA(isA<PluginOperationException>()),
+      );
+      expect(repository.calls.where((call) => call.startsWith("reply:")), isEmpty);
+      expect((await service.getPendingQuestions(sessionId: other.id)).single.id, "frm_second");
+    });
+
+    test("without a field to show is declined, for the session or a sub-agent of it", () async {
       await prompt();
       for (final running in [
         {root.id},
@@ -567,14 +675,14 @@ void main() {
       }
     });
 
-    test("is declined when its session asked", () async {
+    test("without a field to show is declined when its session asked", () async {
       await prompt();
       run(sessionIds: {root.id});
       await ask(form: linkForm(owner: root.id));
       expect(declined(), ["cancel:${root.id}/frm_link in ${root.directory}"]);
     });
 
-    test("stays when work of another client may have asked", () async {
+    test("without a field to show stays when work of another client may have asked", () async {
       run(sessionIds: {root.id});
       await ask(form: linkForm(owner: "global"));
       await ask(form: linkForm(owner: root.id));
@@ -594,14 +702,14 @@ void main() {
       await admit(messageId: "msg_elsewhere");
       await ask(form: linkForm(owner: "global"));
 
-      await native(type: "session.execution.succeeded", data: {"sessionID": root.id});
+      await send(type: "session.execution.succeeded", data: {"sessionID": root.id});
       run(sessionIds: {root.id});
       await admit(messageId: "msg_elsewhere_2");
       await ask(form: linkForm(owner: "global"));
       await ask(form: linkForm(owner: root.id));
       expect(declined(), isEmpty);
 
-      await native(type: "session.execution.succeeded", data: {"sessionID": root.id});
+      await send(type: "session.execution.succeeded", data: {"sessionID": root.id});
       run(sessionIds: {root.id});
       await admit(
         messageId: V2MessageMapper.withPromptId(messageId: "msg_3", promptId: "p3"),
@@ -610,7 +718,7 @@ void main() {
       expect(declined(), hasLength(1));
     });
 
-    test("is another case than one with a field to show, which still asks", () async {
+    test("with one field to show among others still asks", () async {
       await prompt();
       run(sessionIds: {root.id});
       final events = await ask(
@@ -849,8 +957,13 @@ class WritableRepository() implements OpenCodeV2Repository {
   }
 
   @override
-  Future<void> replyToForm({required String sessionId, required String formId, required FormReply body}) async {
-    calls.add("reply:$sessionId/$formId");
+  Future<void> replyToForm({
+    required String sessionId,
+    required String formId,
+    required FormReply body,
+    required String? directory,
+  }) async {
+    calls.add(["reply:$sessionId/$formId", ?directory].join(" in "));
     if (replyFailure case final failure?) throw failure;
     reply = body;
   }

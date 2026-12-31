@@ -476,10 +476,17 @@ class OpenCodeV2Api({
     );
   }
 
-  Future<void> replyForm({required String sessionId, required String formId, required FormReply body}) async {
+  /// [directory] finds a form of no session; a session's own needs none.
+  Future<void> replyForm({
+    required String sessionId,
+    required String formId,
+    required FormReply body,
+    required String? directory,
+  }) async {
     await _response(
       request: _client.postAnswer(
         path: "${_sessionPath(sessionId: sessionId)}/form/${Uri.encodeComponent(formId)}/reply",
+        queryParameters: _location(directory: directory),
         headers: _jsonHeaders,
         body: jsonEncode(body.toJson()),
       ),

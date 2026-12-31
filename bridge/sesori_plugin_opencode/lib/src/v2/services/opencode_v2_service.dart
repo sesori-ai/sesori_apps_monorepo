@@ -66,6 +66,10 @@ class OpenCodeV2Service({
   /// The messages sent from here without a prompt id, which their id would name.
   final Set<String> _unnamedMessageIds = {};
 
+  /// The forms of MCP servers given to a chat: its root session, and the
+  /// folder OpenCode keeps the form in.
+  final Map<String, ({String rootSessionId, String directory})> _folderForms = {};
+
   PluginWorkState get workState => _tracker.workState;
 
   /// Replaces the activity baseline and returns the status changes it reveals.
@@ -93,11 +97,20 @@ class OpenCodeV2Service({
     _turnMessageIds
       ..clear()
       ..addEntries(active.map((id) => MapEntry(id, {null})));
+    _folderForms.removeWhere((id, _) => !_tracker.forms.any((form) => form.id == id));
+    for (final (_, forms) in pending) {
+      for (final form in forms) {
+        if (_folderForms[form.id] case (:final rootSessionId, directory: _)) {
+          _tracker.rememberForm(form: form.copyWith(sessionID: rootSessionId));
+        }
+      }
+    }
+    final leftBehind = _declineLeftBehind();
     // A session that started after the listing has no metadata, and the
     // activity summary cannot place a session without it.
     await Future.wait([
       for (final id in _tracker.workingSessionIds)
-        if (_tracker.session(sessionId: id) == null) _rememberSession(sessionId: id),
+        if (id != _folderFormSessionId && _tracker.session(sessionId: id) == null) _rememberSession(sessionId: id),
     ]);
     final settled = await Future.wait(
       changes.entries.map(
@@ -108,7 +121,7 @@ class OpenCodeV2Service({
         ],
       ),
     );
-    return [for (final events in settled) ...events];
+    return [...leftBehind, for (final events in settled) ...events];
   }
 
   List<BridgeSseEvent> _endedTurnUsage({required String sessionId}) => [
@@ -701,10 +714,12 @@ class OpenCodeV2Service({
     }
     final answer = _formAnswerMapper.map(form: form, answers: answers);
     _formAnswerValidator.validate(form: form, answer: answer);
+    final folderForm = _folderForms[questionId];
     await _repository.replyToForm(
-      sessionId: form.sessionID,
+      sessionId: folderForm == null ? form.sessionID : _folderFormSessionId,
       formId: questionId,
       body: FormReply(answer: answer),
+      directory: folderForm?.directory,
     );
     _tracker.removeForm(formId: questionId);
   }
@@ -718,24 +733,69 @@ class OpenCodeV2Service({
         message: "OpenCode form is no longer pending.",
       );
     }
-    await _repository.cancelForm(sessionId: owner, formId: questionId, directory: null);
+    final folderForm = _folderForms[questionId];
+    await _repository.cancelForm(
+      sessionId: folderForm == null ? owner : _folderFormSessionId,
+      formId: questionId,
+      directory: folderForm?.directory,
+    );
     _tracker.removeForm(formId: questionId);
   }
 
-  /// Declines [form] when Sesori can show none of its fields, so its agent
-  /// doesn't wait for an answer nobody can give here.
+  /// [event] with the chat of a form that names only its folder.
+  V2EventData _withFormChat({required V2EventData event, required String? directory}) {
+    if (event case V2FormCreated(:final form)) {
+      return V2FormCreated(
+        form: _withChat(form: form, directory: directory),
+      );
+    }
+    if (event case V2FormReplied(:final id, :final answer)) {
+      if (_folderForms[id] case (:final rootSessionId, directory: _)) {
+        return V2FormReplied(id: id, sessionID: rootSessionId, answer: answer);
+      }
+    }
+    if (event case V2FormCancelled(:final id)) {
+      if (_folderForms[id] case (:final rootSessionId, directory: _)) {
+        return V2FormCancelled(id: id, sessionID: rootSessionId);
+      }
+    }
+    return event;
+  }
+
+  /// Gives a form of an MCP server to the chat that asked, which is certain
+  /// only when it is the one chat at work in [directory]. Its sub-agents count
+  /// as the chat. One whose turn got a message elsewhere may be in use there, so
+  /// its form stays there.
+  FormInfo _withChat({required FormInfo form, required String? directory}) {
+    if (form.sessionID != _folderFormSessionId || directory == null) return form;
+    final chats = _tracker.runningRootIds(directory: directory);
+    final chat = chats.firstOrNull;
+    if (chats.length != 1 || chat == null || !_isOurTurn(sessionId: chat)) return form;
+    _folderForms[form.id] = (rootSessionId: chat, directory: directory);
+    return form.copyWith(sessionID: chat);
+  }
+
+  /// Declines [form] when nobody can answer it here, so its agent doesn't wait:
+  /// Sesori can show none of its fields, or can't tell which chat it is for.
   ///
   /// Another client of a shared server can answer it, so it stays when a turn
   /// that didn't get all its messages from here may have asked.
-  void _declineUnshowable({required FormInfo form, required String? directory}) {
-    if (V2ModelMapper.visibleFormFields(form: form).isNotEmpty) return;
-    final askedBy = switch (form.sessionID) {
-      _folderFormSessionId when directory != null => _tracker.runningSessionIds(directory: directory),
-      final sessionId => {sessionId},
+  void _declineUnanswerable({required FormInfo form, required String? directory}) {
+    final isUnclaimed = form.sessionID == _folderFormSessionId;
+    if (!isUnclaimed && V2ModelMapper.visibleFormFields(form: form).isNotEmpty) return;
+    final chats = switch (directory) {
+      final directory? when isUnclaimed => _tracker.runningRootIds(directory: directory),
+      _ => {_tracker.rootSessionId(sessionId: form.sessionID) ?? form.sessionID},
     };
-    final isOurs =
-        askedBy.isNotEmpty && askedBy.every((id) => _isOurTurn(sessionId: _tracker.rootSessionId(sessionId: id) ?? id));
-    if (isOurs) unawaited(_decline(form: form, directory: directory));
+    if (chats.isEmpty || !chats.every((chat) => chat != null && _isOurTurn(sessionId: chat))) return;
+    unawaited(
+      _decline(
+        formId: form.id,
+        sessionId: _folderForms.containsKey(form.id) ? _folderFormSessionId : form.sessionID,
+        directory: directory,
+        reason: isUnclaimed ? "Sesori can't tell which chat it is for" : "it has no field Sesori can show",
+      ),
+    );
   }
 
   /// Whether every message of [sessionId]'s running turn was sent from here.
@@ -749,12 +809,36 @@ class OpenCodeV2Service({
       ) ??
       false;
 
-  Future<void> _decline({required FormInfo form, required String? directory}) async {
+  /// Declines the forms of chats that stopped working. OpenCode keeps an MCP
+  /// server's form open after a Stop, though nothing waits for it. Returns the
+  /// events that take them off the chats.
+  List<BridgeSseEvent> _declineLeftBehind() {
+    final events = <BridgeSseEvent>[];
+    for (final MapEntry(key: id, value: (:rootSessionId, :directory)) in _folderForms.entries.toList()) {
+      if (_tracker.runningRootIds(directory: directory).contains(rootSessionId)) continue;
+      _folderForms.remove(id);
+      _tracker.removeForm(formId: id);
+      unawaited(
+        _decline(formId: id, sessionId: _folderFormSessionId, directory: directory, reason: "its chat stopped"),
+      );
+      events.add(
+        BridgeSseQuestionRejected(requestID: id, sessionID: rootSessionId, displaySessionId: rootSessionId),
+      );
+    }
+    return events;
+  }
+
+  Future<void> _decline({
+    required String formId,
+    required String sessionId,
+    required String? directory,
+    required String reason,
+  }) async {
     try {
-      await _repository.cancelForm(sessionId: form.sessionID, formId: form.id, directory: directory);
-      Log.w("OpenCode v2 form ${form.id} declined: it has no field Sesori can show");
+      await _repository.cancelForm(sessionId: sessionId, formId: formId, directory: directory);
+      Log.w("OpenCode v2 form $formId declined: $reason");
     } catch (error, stack) {
-      Log.w("OpenCode v2 form ${form.id} could not be declined", error, stack);
+      Log.w("OpenCode v2 form $formId could not be declined", error, stack);
     }
   }
 
@@ -800,8 +884,11 @@ class OpenCodeV2Service({
       (await _repository.getSession(sessionId: sessionId)).directory;
 
   Future<List<BridgeSseEvent>> handleEvent({required V2EventEnvelope envelope}) async {
-    final event = envelope.data;
+    final event = _withFormChat(event: envelope.data, directory: envelope.location?.directory);
     final sessionId = switch (event) {
+      V2FormCreated(form: FormInfo(sessionID: _folderFormSessionId)) ||
+      V2FormReplied(sessionID: _folderFormSessionId) ||
+      V2FormCancelled(sessionID: _folderFormSessionId) => null,
       final V2SessionEventData scoped => _sessionId(event: scoped),
       V2ServerConnected() ||
       V2ProjectUpdated() ||
@@ -822,9 +909,13 @@ class OpenCodeV2Service({
       (_turnMessageIds[sessionID] ??= {}).add(inboxID);
     }
     if (event case V2FormCreated(:final form)) {
-      _declineUnshowable(form: form, directory: envelope.location?.directory);
+      _declineUnanswerable(form: form, directory: envelope.location?.directory);
+    } else if (event case V2FormReplied(:final id) || V2FormCancelled(:final id)) {
+      _folderForms.remove(id);
     }
-    final result = _mapper.map(envelope: envelope);
+    final leftBehind = _declineLeftBehind();
+    changed = changed || leftBehind.isNotEmpty;
+    final result = _mapper.map(envelope: envelope)..addAll(leftBehind);
     _turnUsage.observe(event: event);
     if (V2EventMapper.status(event: event) case (:final sessionId, status: PluginSessionStatusIdle())) {
       _turnMessageIds.remove(sessionId);

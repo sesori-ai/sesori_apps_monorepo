@@ -546,8 +546,12 @@ class OpenCodeV2Repository({
     ),
   );
 
-  Future<void> replyToForm({required String sessionId, required String formId, required FormReply body}) =>
-      _api.replyForm(sessionId: sessionId, formId: formId, body: body);
+  Future<void> replyToForm({
+    required String sessionId,
+    required String formId,
+    required FormReply body,
+    required String? directory,
+  }) => _api.replyForm(sessionId: sessionId, formId: formId, body: body, directory: directory);
 
   Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) =>
       _api.cancelForm(sessionId: sessionId, formId: formId, directory: directory);

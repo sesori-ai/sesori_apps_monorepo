@@ -135,9 +135,10 @@ class OpenCodeRawHttpClient({
   /// by its route and status, without the response body.
   Future<http.Response> postAnswer({
     required String path,
+    Map<String, String> queryParameters = const {},
     required Map<String, String> headers,
     required String body,
-  }) => post(path: path, headers: headers, body: body).onError<OpenCodeApiException>(
+  }) => post(path: path, queryParameters: queryParameters, headers: headers, body: body).onError<OpenCodeApiException>(
     (error, stackTrace) =>
         Error.throwWithStackTrace(OpenCodeApiException(error.endpoint, error.statusCode), stackTrace),
   );

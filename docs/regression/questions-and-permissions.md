@@ -708,10 +708,15 @@ the prompt write is held, proving cancellation does not remove the later request
   validation remains authoritative; a form needing those native interactions
   may need to be completed in OpenCode's own interface. A form with no supported
   visible fields, such as one that only opens a link, is declined so its agent
-  goes on. OpenCode names only the folder of an MCP server's form, and a shared
-  server's other clients can answer it. So it stays open when a turn that may have
-  asked didn't get all its messages from Sesori, or ran while the bridge
-  reconnected.
+  goes on.
+- OpenCode v2 names only the folder of an MCP server's form, not the session.
+  It shows in the one chat at work in that folder, whose sub-agents count as the
+  chat, and its reply or decline names the folder. With several chats at work it
+  is declined, never guessed. It stays open, and unlisted, unless Sesori sent
+  every message of the turns at work there, and when it opened while the bridge
+  reconnected or in a turn that ran through that: a shared server's other clients
+  can answer it. OpenCode keeps such a form open after a Stop, so the bridge
+  declines one it shows once its chat stops working.
 - A live OMP 18.19.0 single-choice `askDialog` roundtrip (default, listed
   option, "Other" text, decline) has run on the iOS simulator. OMP multi-select
   has automated mapper/plugin/bridge/widget coverage but no live roundtrip yet;

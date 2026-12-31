@@ -321,7 +321,7 @@ void main() {
     }
     expect(api.decisions, [PermissionReply.once, PermissionReply.always, PermissionReply.reject]);
     final form = FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"count": 2}));
-    await repository.replyToForm(sessionId: "session-fixture", formId: "form", body: form);
+    await repository.replyToForm(sessionId: "session-fixture", formId: "form", body: form, directory: null);
     expect(api.formBody, same(form));
     await repository.cancelForm(sessionId: "session-fixture", formId: "form", directory: null);
     expect(
@@ -642,7 +642,12 @@ class FakeV2Api({
   }
 
   @override
-  Future<void> replyForm({required String sessionId, required String formId, required FormReply body}) async {
+  Future<void> replyForm({
+    required String sessionId,
+    required String formId,
+    required FormReply body,
+    required String? directory,
+  }) async {
     calls.add("form:$sessionId/$formId");
     formBody = body;
   }

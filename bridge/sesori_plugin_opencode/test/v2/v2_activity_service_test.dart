@@ -395,6 +395,55 @@ void main() {
     expect(service.workState, PluginWorkState.unknown);
   });
 
+  test("a reconnect keeps a form in its chat, and leaves one that opened meanwhile open", () async {
+    FormInfo cityForm({required String id}) => FormInfo.fromJson(<String, dynamic>{
+      "id": id,
+      "sessionID": "global",
+      "fields": const <Object>[
+        <String, dynamic>{"type": "string", "key": "city"},
+      ],
+    });
+    await service.coldStart();
+    await service.sendPrompt(
+      sessionId: root.id,
+      promptId: null,
+      parts: const [PluginPromptPart.text(text: "Go")],
+      agent: null,
+      model: null,
+      variant: null,
+    );
+    for (final envelope in [
+      frame(type: "session.inbox.enqueued", data: {"sessionID": root.id, "inboxID": "msg_sent"}),
+      frame(type: "session.execution.started", data: {"sessionID": root.id}),
+      V2EventEnvelope.fromJson(<String, dynamic>{
+        "id": "evt_form",
+        "created": 42,
+        "type": "form.created",
+        "location": <String, String>{"directory": root.directory},
+        "data": {"form": cityForm(id: "frm_known").toJson()},
+      }),
+    ]) {
+      await service.handleEvent(envelope: envelope);
+    }
+    repository.active = {root.id};
+    repository.folderForms = {
+      root.directory: [cityForm(id: "frm_known"), cityForm(id: "frm_new")],
+    };
+    await service.coldStart();
+    await pumpEventQueue();
+    expect((await service.getPendingQuestions(sessionId: root.id)).single.id, "frm_known");
+    expect(repository.calls.where((call) => call.startsWith("cancel:")), isEmpty);
+
+    repository.active = {};
+    final events = await service.coldStart();
+    await pumpEventQueue();
+    expect(events.whereType<BridgeSseQuestionRejected>().single.requestID, "frm_known");
+    expect(
+      repository.calls.where((call) => call.startsWith("cancel:")),
+      ["cancel:global/frm_known in ${root.directory}"],
+    );
+  });
+
   test("a turn that ran through a reconnect may be another client's, so its form stays", () async {
     await service.coldStart();
     Future<void> admit() async {
@@ -945,6 +994,9 @@ class FakeRepository() implements OpenCodeV2Repository {
   List<PermissionRequest> permissions = [];
   List<FormInfo> forms = [];
 
+  /// The forms of MCP servers, which name no session, by folder.
+  Map<String, List<FormInfo>> folderForms = {};
+
   final calls = <String>[];
   final latest = <V2MessageFilter, PluginMessageWithParts>{};
   PluginMessageWithParts? message;
@@ -1004,6 +1056,7 @@ class FakeRepository() implements OpenCodeV2Repository {
     if (pendingFailure case final failure?) throw failure;
     return [
       ...forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)),
+      ...?folderForms[directory],
     ];
   }
 
