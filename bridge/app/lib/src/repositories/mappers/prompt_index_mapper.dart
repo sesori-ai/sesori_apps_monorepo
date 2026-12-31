@@ -11,13 +11,15 @@ class const PromptIndexMapper() {
   /// The prompt index of a whole transcript, oldest first: one entry per
   /// rendered user message, kinded by the shared [splitPromptTurns] rule.
   ///
-  /// [messages] must be the session's complete history in `seq` order, so the
-  /// numbers count every user message from the start and the fold sees every
-  /// turn. A prompt in the leading segment is an opener, as the app lists it.
+  /// [messages] must be the session's history in `seq` order, complete or from
+  /// a prompt that opened a turn on, so the fold sees every turn. The numbers go
+  /// on from [userMessagesBefore], how many user messages are older. A prompt in
+  /// the leading segment is an opener, as the app lists it.
   /// [turnEndMessageIds] end turns as the transcript does, so a prompt after
   /// a bridge stop opens a new turn here too.
   List<SessionPromptIndexEntry> indexOf({
     required List<SequencedMessage> messages,
+    required int userMessagesBefore,
     required Set<String> turnEndMessageIds,
   }) {
     final openerIdByMessageId = <String, String>{
@@ -29,7 +31,7 @@ class const PromptIndexMapper() {
           for (final message in segment.messages) message.info.id: opener.info.id,
     };
     final entries = <SessionPromptIndexEntry>[];
-    var number = 0;
+    var number = userMessagesBefore;
     for (final (:seq, :message) in messages) {
       if (message.info is! MessageUser) continue;
       // A hidden user message still takes a number, as the page count does.

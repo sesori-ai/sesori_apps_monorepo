@@ -21,6 +21,10 @@ part "chat_history_database.g.dart";
 /// purge is a cheap `incremental_vacuum` here instead of a full vacuum there.
 /// `sessionId` references `sesori.db` only logically; there are no cross-file
 /// foreign keys, and cross-store consistency is reconciled at startup.
+///
+/// What only speeds up reads of the stored rows is created beside the schema
+/// when the file opens, without a schema version of its own: a bridge that
+/// predates it refuses a file of a newer version, and with it every chat.
 @DriftDatabase(
   tables: [HistoryMessagesTable, HistoryPartsTable, HistorySyncStateTable],
   daos: [ChatHistoryDao],
@@ -37,6 +41,7 @@ class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
     onCreate: (m) async => await m.createAll(),
     beforeOpen: (details) async {
       await customStatement("PRAGMA foreign_keys = ON");
+      await chatHistoryDao.ensurePromptIndex();
     },
   );
 

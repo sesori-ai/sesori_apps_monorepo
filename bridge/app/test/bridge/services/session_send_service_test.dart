@@ -1422,7 +1422,7 @@ final class _History() implements ChatHistoryService {
     messages: switch (window) {
       HistoryWindowAll() => messages,
       HistoryWindowNewest(:final limit) => messages.reversed.take(limit).toList().reversed.toList(),
-      HistoryWindowThrough() => throw UnimplementedError(),
+      HistoryWindowThrough() || HistoryWindowFrom() => throw UnimplementedError(),
     },
     nextCursor: null,
     replayedPromptDefaults: null,

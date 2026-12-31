@@ -389,7 +389,7 @@ final class _History() implements ChatHistoryService {
     final page = switch (window) {
       HistoryWindowAll() => all,
       HistoryWindowNewest(:final limit) => all.sublist(all.length - limit < 0 ? 0 : all.length - limit),
-      HistoryWindowThrough() => throw UnimplementedError(),
+      HistoryWindowThrough() || HistoryWindowFrom() => throw UnimplementedError(),
     };
     return (
       messages: page,

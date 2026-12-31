@@ -13,3 +13,8 @@ final class const HistoryWindowNewest({required final int limit, required final 
 /// [before].
 final class const HistoryWindowThrough({required final int throughSeq, required final int before})
     extends HistoryWindow;
+
+/// The [older] closest messages below sequence number [from] and the [newer]
+/// closest ones from it on, whether or not they reach the newest message.
+final class const HistoryWindowFrom({required final int from, required final int older, required final int newer})
+    extends HistoryWindow;

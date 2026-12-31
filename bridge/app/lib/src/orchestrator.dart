@@ -237,11 +237,13 @@ import "routing/get_session_attachment_handler.dart";
 import "routing/get_session_external_actions_handler.dart";
 import "routing/get_session_forms_handler.dart";
 import "routing/get_session_handler.dart";
+import "routing/get_session_message_window_handler.dart";
 import "routing/get_session_messages_handler.dart";
 import "routing/get_session_messages_through_handler.dart";
 import "routing/get_session_page_handler.dart";
 import "routing/get_session_permissions_handler.dart";
 import "routing/get_session_prompt_index_handler.dart";
+import "routing/get_session_prompt_page_handler.dart";
 import "routing/get_session_questions_handler.dart";
 import "routing/get_session_statuses_handler.dart";
 import "routing/get_session_tool_output_handler.dart";
@@ -1766,8 +1768,13 @@ class Orchestrator({
           streamingTextTracker: streamingTextTracker,
         ),
         GetSessionMessagesThroughHandler(chatHistoryService: chatHistoryService),
+        GetSessionMessageWindowHandler(
+          chatHistoryService: chatHistoryService,
+          streamingTextTracker: streamingTextTracker,
+        ),
         VoiceSummaryHandler(voiceSummaryService: voiceSummaryService),
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
+        GetSessionPromptPageHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
         GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
