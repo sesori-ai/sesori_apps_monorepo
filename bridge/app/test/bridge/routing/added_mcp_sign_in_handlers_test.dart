@@ -38,6 +38,7 @@ void main() {
 
   /// What the names of the sign-in servers lead to.
   late List<InternetAddress> found;
+  SocketException? lookupFailure;
 
   Future<void> startServices({
     bool hasSecretStore = true,
@@ -59,7 +60,11 @@ void main() {
       signIns: AddedMcpSignInRepository(
         api: AddedMcpSignInApi(
           limit: AddedMcpSignInApi.defaultLimit,
-          lookup: (host) async => InternetAddress.tryParse(host) == null ? found : [InternetAddress(host)],
+          lookup: (host) async => switch ((InternetAddress.tryParse(host), lookupFailure)) {
+            (final literal?, _) => [literal],
+            (null, final failure?) => throw failure,
+            (null, null) => found,
+          },
         ),
         clock: clock,
       ),
@@ -71,6 +76,7 @@ void main() {
 
   setUp(() async {
     found = [];
+    lookupFailure = null;
     database = createTestDatabase();
     addTearDown(database.close);
     await SesoriProfileDao(database: database).insertProfile(
@@ -239,6 +245,8 @@ void main() {
           address: "${mcp.address}",
           signIn: AddedMcpServerService.bearerSignIn(typed: signInServer.accessToken),
           access: const AddedMcpAllAgents(),
+          purpose: null,
+          allowed: null,
         );
         target = AddedMcpSignInTarget.addedServer(serverId: added.id);
       }
@@ -278,11 +286,13 @@ void main() {
         storage.onWrite = null;
         if (isCancelled) return signIns.cancel(attemptId: "try");
         changing = servers.change(
+          attemptId: null,
           id: added.id,
           name: null,
           address: "${other.address}",
           signIn: const AddedMcpNewNoSignIn(),
           access: null,
+          allowed: null,
         );
       };
       final result = await finish(returned: "${signInServer.agree(page: page)}");
@@ -370,6 +380,8 @@ void main() {
       address: "${mcp.address}",
       signIn: AddedMcpServerService.bearerSignIn(typed: signInServer.accessToken),
       access: const AddedMcpAllAgents(),
+      purpose: null,
+      allowed: null,
     );
     final target = AddedMcpSignInTarget.addedServer(serverId: added.id);
     final server = await signIn(target: target);
@@ -380,11 +392,13 @@ void main() {
 
     final page = await startedPage(target: target);
     await servers.change(
+      attemptId: null,
       id: added.id,
       name: null,
       address: "${other.address}",
       signIn: const AddedMcpNewNoSignIn(),
       access: null,
+      allowed: null,
     );
     expect(storage.values, isEmpty);
     expect(
@@ -456,6 +470,19 @@ void main() {
     );
     expect(log.text, contains("HttpException: Connection closed"));
     expect(log.text, isNot(contains("made-up-key")));
+  });
+
+  test("logs why a name was not found, without the name", () async {
+    lookupFailure = const SocketException(
+      "Failed host lookup: 'made-up.example'",
+      osError: OSError("nodename nor servname provided, or not known", 8),
+    );
+    signInServer.metadata = {"registration_endpoint": "https://made-up.example/register"};
+    final log = captureLogOutput();
+    expect(await start(), notStarted(AddedMcpServerProblem.unreachable));
+    expect(log.text, contains("Failed host lookup"));
+    expect(log.text, contains("nodename nor servname provided"));
+    expect(log.text, isNot(contains("made-up")));
   });
 
   test("finds the sign-in server's other description behind a web page answered with 200", () async {

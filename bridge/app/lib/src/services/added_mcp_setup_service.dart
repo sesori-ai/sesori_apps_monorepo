@@ -113,7 +113,10 @@ class AddedMcpSetupService({
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: valid.name,
-        connection: webConnection(address: valid.address, needsKey: needsKey),
+        connection: webConnection(
+          address: valid.address,
+          signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
+        ),
         replaces: null,
         access: access.toSetupAccess(members: members),
         purpose: _purpose(text: purpose),
@@ -141,7 +144,10 @@ class AddedMcpSetupService({
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: server.name,
-        connection: webConnection(address: newAddress, needsKey: needsKey),
+        connection: webConnection(
+          address: newAddress,
+          signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
+        ),
         replaces: McpServerSetupReplaced(
           serverId: server.id,
           connection: server.toSetupConnection(),
@@ -272,8 +278,9 @@ class AddedMcpSetupService({
         return const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded);
       case AddedMcpServerSignIn.key || AddedMcpServerSignIn.none:
         break;
-      case AddedMcpServerSignIn.unknown:
-        throw StateError("The setup request ${todo.id} has an unknown sign-in");
+      // No request asks for a sign-in in the browser yet.
+      case AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown:
+        throw StateError("The setup request ${todo.id} has a sign-in no request has");
     }
     final newSignIn = key.isEmpty ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key);
     final allowed = AddedMcpSetupAllowed(todoId: todo.id, note: note.isEmpty ? null : note);
@@ -319,6 +326,7 @@ class AddedMcpSetupService({
         AddedMcpRefusal.invalidAddress ||
         AddedMcpRefusal.invalidKey ||
         AddedMcpRefusal.keyTooLong ||
+        AddedMcpRefusal.signInTooLong ||
         AddedMcpRefusal.noSecretStore ||
         AddedMcpRefusal.keyNeeded ||
         AddedMcpRefusal.keyMissing => await _failed(todo: todo, problem: error.refusal.toAddProblem()),

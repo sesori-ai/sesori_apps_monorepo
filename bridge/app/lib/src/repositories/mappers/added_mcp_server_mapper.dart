@@ -13,11 +13,7 @@ extension AddedMcpServerMapper on AddedMcpServer {
   AddedMcpServerSummary toSummary() => AddedMcpServerSummary(
     id: id,
     name: name,
-    signIn: switch (signIn) {
-      AddedMcpNoSignIn() => AddedMcpServerSignIn.none,
-      AddedMcpKeySignIn() => AddedMcpServerSignIn.key,
-      AddedMcpBrowserSignIn() => AddedMcpServerSignIn.browser,
-    },
+    signIn: _wireSignIn,
     status: switch (state) {
       AddedMcpServerState.ready => AddedMcpServerStatus.ready,
       AddedMcpServerState.signInNeeded => AddedMcpServerStatus.signInNeeded,
@@ -30,20 +26,18 @@ extension AddedMcpServerMapper on AddedMcpServer {
   );
 
   /// How the server is reached now, as a request to change it shows it.
-  McpServerSetupConnection toSetupConnection() => webConnection(
-    address: address,
-    needsKey: switch (signIn) {
-      AddedMcpNoSignIn() => false,
-      AddedMcpKeySignIn() => true,
-    },
-  );
+  McpServerSetupConnection toSetupConnection() => webConnection(address: address, signIn: _wireSignIn);
+
+  AddedMcpServerSignIn get _wireSignIn => switch (signIn) {
+    AddedMcpNoSignIn() => AddedMcpServerSignIn.none,
+    AddedMcpKeySignIn() => AddedMcpServerSignIn.key,
+    AddedMcpBrowserSignIn() => AddedMcpServerSignIn.browser,
+  };
 }
 
 /// A connection by web address, as a setup request shows it.
-McpServerSetupConnection webConnection({required Uri address, required bool needsKey}) => McpServerSetupConnection.web(
-  address: "$address",
-  signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
-);
+McpServerSetupConnection webConnection({required Uri address, required AddedMcpServerSignIn signIn}) =>
+    McpServerSetupConnection.web(address: "$address", signIn: signIn);
 
 extension AddedMcpAccessMapper on AddedMcpAccess {
   /// Who may use a server, as a setup request shows it. [members] are the

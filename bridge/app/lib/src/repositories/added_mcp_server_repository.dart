@@ -58,9 +58,6 @@ class AddedMcpServerRepository._({
     return row == null ? null : await _fromRow(row: row);
   }
 
-  /// Whether this computer can keep a server's key.
-  bool get canKeepKeys => _keysAvailable;
-
   /// The servers of [profileId], oldest first.
   Future<List<AddedMcpServer>> serversOf({required String profileId}) async => [
     for (final row in await _dao.listByProfile(profileId: profileId)) await _fromRow(row: row),

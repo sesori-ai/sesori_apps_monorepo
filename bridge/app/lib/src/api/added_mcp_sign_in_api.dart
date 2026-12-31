@@ -25,7 +25,8 @@ final class const AddedMcpSignInAddressException() implements Exception {
 /// computer or it is the server's own origin.
 ///
 /// A failure is an [AddedMcpException] or [AddedMcpSignInAddressException].
-/// Neither holds an address, a code or a token.
+/// Neither says an address, a code or a token; only [AddedMcpException.cause]
+/// can.
 class AddedMcpSignInApi({
   required final Duration _limit,
   required final Future<List<InternetAddress>> Function(String host) _lookup,
@@ -188,7 +189,11 @@ class AddedMcpSignInApi({
     } on TimeoutException {
       throw _problem(kind: AddedMcpProblemKind.timeout);
     } on IOException catch (error, stackTrace) {
-      Log.w("A sign-in request for an added MCP server failed: ${_textOf(error: error)}", null, stackTrace);
+      Log.w(
+        "A sign-in request for an added MCP server failed: ${_textOf(error: error, host: url.host)}",
+        null,
+        stackTrace,
+      );
       Error.throwWithStackTrace(
         AddedMcpException(
           problem: const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
@@ -283,11 +288,12 @@ class AddedMcpSignInApi({
     return (status: status, challenge: challenge, body: utf8.decode(bytes.takeBytes(), allowMalformed: true));
   }
 
-  /// Without the address, which [HttpException] quotes with its query.
-  static String _textOf({required IOException error}) => switch (error) {
+  /// Without the address: [HttpException] quotes it with its query, and a failed
+  /// lookup puts the [host] into its message.
+  static String _textOf({required IOException error, required String host}) => switch (error) {
     SocketException(:final message, :final osError) || TlsException(:final message, :final osError) =>
-      "${error.runtimeType}: $message${osError == null ? "" : " ($osError)"}",
-    HttpException(:final message) => "HttpException: $message",
+      "${error.runtimeType}: ${message.replaceAll(host, "…")}${osError == null ? "" : " ($osError)"}",
+    HttpException(:final message) => "HttpException: ${message.replaceAll(host, "…")}",
     _ => "${error.runtimeType}",
   };
 

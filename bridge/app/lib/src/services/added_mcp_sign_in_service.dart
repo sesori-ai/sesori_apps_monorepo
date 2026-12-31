@@ -131,6 +131,8 @@ class AddedMcpSignInService({
           address: address,
           signIn: signIn,
           access: const AddedMcpAllAgents(),
+          purpose: null,
+          allowed: null,
         );
       case AddedMcpSignInToAdded(:final serverId):
         return await _servers.replaceSignIn(attemptId: attemptId, id: serverId, address: server, signIn: signIn);

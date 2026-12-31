@@ -1590,7 +1590,7 @@ class Orchestrator({
       inbox: inboxService,
       notices: sessionNoticeService,
       texts: const AddedMcpSetupTextBuilder(text: PageAnswerTextBuilder()),
-      );
+    );
     final addedMcpSignInService = AddedMcpSignInService(
       signIns: AddedMcpSignInRepository(
         api: AddedMcpSignInApi(
