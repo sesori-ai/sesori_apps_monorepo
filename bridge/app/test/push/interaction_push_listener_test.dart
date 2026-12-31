@@ -13,7 +13,7 @@ void main() {
 
       harness.listener.handleSseEvent(
         event: SesoriSseEvent.sessionCreated(info: _session(id: "session-a")),
-        pluginId: null,
+        permissionAsker: null,
       );
       harness.listener.handleSseEvent(
         event: const SesoriSseEvent.questionAsked(
@@ -22,7 +22,7 @@ void main() {
           displaySessionId: null,
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.tracker.getSessionProjectId(sessionId: "session-a"), equals("project-a"));
@@ -40,7 +40,7 @@ void main() {
             displaySessionId: sessionId,
             questions: const [QuestionInfo(header: "Prompt", question: "Continue?")],
           ),
-          pluginId: null,
+          permissionAsker: null,
         );
       }
 
@@ -73,7 +73,7 @@ class _FakePushDispatcher() implements PushDispatcher {
   final List<SesoriSseEvent> immediateEvents = [];
 
   @override
-  void dispatchImmediateIfApplicable({required SesoriSseEvent event, required String? pluginId}) {
+  void dispatchImmediateIfApplicable({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
     immediateEvents.add(event);
   }
 

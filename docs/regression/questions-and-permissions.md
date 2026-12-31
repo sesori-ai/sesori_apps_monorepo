@@ -60,9 +60,7 @@ reaches the backend so the turn continues.
   readable input it says "Claude didn't say what it wants to run". A command
   Claude runs without its sandbox has "Runs outside Claude's sandbox." above it,
   and the needs-you card still starts with the command. A sub-agent's
-  approval does the same. Its push says only what kind of step waits ("Claude
-  Code wants to run a command. Open Sesori to see it."), because pushes are not
-  end-to-end encrypted. Failure signal: a Claude approval showing only a
+  approval does the same. Failure signal: a Claude approval showing only a
   description, or a command ending in "…".
 - Permission dialogs use the shared Prego action sheet in both themes. Like
   the question form, it floats on phone and is a centred dialog on desktop. It
@@ -80,9 +78,9 @@ reaches the backend so the turn continues.
   signal: `*`, `_` or a backtick missing from a command. The needs-you card shows
   the first line and ends in "…" when more follows. A Codex command approval shows the
   exact command verbatim in such a block, then its working directory when
-  sent, then Codex's reason; the needs-you card and push lead with the command's
-  first line. The push body is plain text, without code-block indentation,
-  fences or code-span backticks. Failure signal: a Codex approval showing only
+  sent, then Codex's reason; the needs-you card leads with the command's
+  first line. The push of any approval names only who asks and the kind of step
+  (see `notifications.md`). Failure signal: a Codex approval showing only
   `exec` and a reason. Long details normally scroll above visible actions,
   with a scrollbar and, while more follows, a fade at the lower edge. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision

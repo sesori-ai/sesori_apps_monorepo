@@ -1950,6 +1950,8 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router, drainTimeout: _requestDrainTimeout);
 
     final session = OrchestratorSession._(
+      pluginLifecycleService: _pluginLifecycleService,
+      sesoriAgents: _sesoriAgents,
       harnessAccountService: harnessAccountService,
       harnessAccountsListener: HarnessAccountsListener(
         harnessAccountService: harnessAccountService,
@@ -2216,6 +2218,8 @@ enum OrchestratorSessionStartResult() {
 /// Created by [Orchestrator.create]. Call [start] once, capture
 /// [waitUntilStopped] immediately, and use [cancel] to shut down gracefully.
 class OrchestratorSession._({
+  required final PluginLifecycleService _pluginLifecycleService,
+  required final SesoriAgentRepository _sesoriAgents,
   required Stream<BridgeConnectionNotificationPolicy> connectionNotificationPolicies,
   required final BridgeConfig config,
   required final RelayClient _client,
@@ -2721,7 +2725,7 @@ class OrchestratorSession._({
 
     await _permissionAutoApprovalService.approvePending();
     final startupSummary = await _buildProjectsSummary();
-    if (startupSummary != null) _feedLocalObservers(event: startupSummary, pluginId: null);
+    if (startupSummary != null) _feedLocalObservers(event: startupSummary, permissionAsker: null);
     _chatHistoryService.historyRefreshes
         .listen((refresh) {
           // An outside turn may have switched agent or model. Sent first, so
@@ -2766,7 +2770,11 @@ class OrchestratorSession._({
                 reply: reply.name,
               ),
           };
-          unawaited(_deliverAgentRequestEvent(event: permissionEvent));
+          final sessionId = switch (event) {
+            AgentApprovalAsked(:final permission) => permission.sessionID,
+            AgentApprovalSettled(:final sessionId) => sessionId,
+          };
+          unawaited(_deliverAgentRequestEvent(event: permissionEvent, sessionId: sessionId));
         })
         .addTo(_subscriptions);
     // A page travels as a marker question, and its session waits on the
@@ -2786,7 +2794,10 @@ class OrchestratorSession._({
               displaySessionId: page.displaySessionId,
             ),
           };
-          unawaited(_deliverAgentRequestEvent(event: questionEvent));
+          final sessionId = switch (event) {
+            AgentPageAsked(:final page) || AgentPageSettled(:final page) => page.sessionId,
+          };
+          unawaited(_deliverAgentRequestEvent(event: questionEvent, sessionId: sessionId));
         })
         .addTo(_subscriptions);
     // A send starting or ending changes its source's row on every client.
@@ -3639,17 +3650,17 @@ class OrchestratorSession._({
   }) {
     return _deliverToConsumers(
       delivery: delivery,
-      pluginId: pluginId,
+      permissionAsker: (name: _pluginLifecycleService.displayName(pluginId: pluginId), viaSesori: false),
       isCurrent: () => _isCurrentSource(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop),
     );
   }
 
   /// Delivers an event the bridge raised itself, which no plugin generation
   /// can make stale.
-  Future<void> _deliverBridgeEvent({required SesoriSseEvent event}) {
+  Future<void> _deliverBridgeEvent({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
     return _deliverToConsumers(
       delivery: SseEventDelivery.uniform(event: event),
-      pluginId: null,
+      permissionAsker: permissionAsker,
       isCurrent: () => !_cancelled,
     );
   }
@@ -3658,7 +3669,7 @@ class OrchestratorSession._({
   /// while [isCurrent] holds.
   Future<void> _deliverToConsumers({
     required SseEventDelivery delivery,
-    required String? pluginId,
+    required PushPermissionAsker? permissionAsker,
     required bool Function() isCurrent,
   }) async {
     if (!isCurrent()) return;
@@ -3725,7 +3736,7 @@ class OrchestratorSession._({
     Log.v(
       "[sse] mapped to: ${event.runtimeType} — enqueuing (subscribers: ${_sseManager.subscriberCount})",
     );
-    _feedLocalObservers(event: event, pluginId: pluginId);
+    _feedLocalObservers(event: event, permissionAsker: permissionAsker);
     // A newly announced root must be queryable as soon as a phone receives
     // the event; unlike other activity, its binding is mandatory first.
     if (event is SesoriSessionCreated) {
@@ -3754,13 +3765,22 @@ class OrchestratorSession._({
 
   /// Delivers an event of an agent's approval or page, then the projects
   /// summary, whose needs-you state it changed.
-  Future<void> _deliverAgentRequestEvent({required SesoriSseEvent event}) async {
+  Future<void> _deliverAgentRequestEvent({required SesoriSseEvent event, required String sessionId}) async {
     try {
-      await _deliverBridgeEvent(event: event);
+      final permissionAsker = (name: await _askerName(sessionId: sessionId), viaSesori: true);
+      await _deliverBridgeEvent(event: event, permissionAsker: permissionAsker);
     } on Object catch (error, stackTrace) {
       Log.w("failed to deliver an agent request event", error, stackTrace);
     }
     await _buildAndEnqueueProjectsSummaryInOrder();
+  }
+
+  /// The agent whose session is [sessionId], else the harness it runs on.
+  Future<String?> _askerName({required String sessionId}) async {
+    final agent = await _sesoriAgents.agentForSession(sessionId: sessionId);
+    if (agent != null) return agent.name;
+    final scope = await _sessionRepository.findSessionOptionsScope(sessionId: sessionId);
+    return scope == null ? null : _pluginLifecycleService.displayName(pluginId: scope.pluginId);
   }
 
   SesoriSseEvent _questionAsked({required PendingQuestion question}) {
@@ -3802,7 +3822,7 @@ class OrchestratorSession._({
         if (_cancelled) return;
         final summary = await _buildProjectsSummary();
         if (_cancelled || summary == null) return;
-        _feedLocalObservers(event: summary, pluginId: null);
+        _feedLocalObservers(event: summary, permissionAsker: null);
         _enqueueWireEvent(summary);
       },
     );
@@ -3884,10 +3904,9 @@ class OrchestratorSession._({
 
   /// Feeds an outgoing event to the in-process observers: question and permission pushes,
   /// the first-session milestone and, for a projects summary, the desktop
-  /// status notifier. [pluginId] is the harness it came from, or null when
-  /// the bridge raised it itself.
-  void _feedLocalObservers({required SesoriSseEvent event, required String? pluginId}) {
-    _interactionPushListener.handleSseEvent(event: event, pluginId: pluginId);
+  /// status notifier. [permissionAsker] is who a permission's push names.
+  void _feedLocalObservers({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
+    _interactionPushListener.handleSseEvent(event: event, permissionAsker: permissionAsker);
     _firstSessionTurnListener.handleSseEvent(event: event);
     _scheduledTaskActivity.recordEvent(event: event);
     if (event is SesoriProjectsSummary) {
@@ -4739,7 +4758,7 @@ class OrchestratorSession._({
           if (_cancelled) return;
           if (projectsSummary != null) {
             _enqueueWireEvent(projectsSummary);
-            _feedLocalObservers(event: projectsSummary, pluginId: null);
+            _feedLocalObservers(event: projectsSummary, permissionAsker: null);
           }
           Log.v("initial projectsSummary enqueued");
         } on Object catch (error, stackTrace) {

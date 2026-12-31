@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "push_dispatcher.dart";
+import "push_notification_content_builder.dart" show PushPermissionAsker;
 import "push_session_state_tracker.dart";
 
 /// Pushes the questions and permissions that block on the user. A finished
@@ -12,10 +13,10 @@ class InteractionPushListener({
   // and agents run in YOLO.
   required final bool Function({required String sessionId}) _isSesoriAgentSession,
 }) {
-  void handleSseEvent({required SesoriSseEvent event, required String? pluginId}) {
+  void handleSseEvent({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
     _tracker.handleEvent(event: event);
     if (!_isAgentRequest(event: event)) {
-      _dispatcher.dispatchImmediateIfApplicable(event: event, pluginId: pluginId);
+      _dispatcher.dispatchImmediateIfApplicable(event: event, permissionAsker: permissionAsker);
     }
   }
 

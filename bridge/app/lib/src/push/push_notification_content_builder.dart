@@ -1,5 +1,8 @@
-import "package:claude_plugin/claude_plugin.dart" show ClaudePlugin;
 import "package:sesori_shared/sesori_shared.dart";
+
+/// Who asks for a permission: an agent or a harness by its display name, null
+/// when unknown. [viaSesori] when it asks through one of Sesori's own tools.
+typedef PushPermissionAsker = ({String? name, bool viaSesori});
 
 /// The question page or To-do an inbox push is about, and its profile.
 typedef InboxPushTarget = ({SesoriInboxItemKind kind, String itemId, String profileId});
@@ -32,7 +35,7 @@ class const PushNotificationContentBuilder() {
     String body,
     ({String displaySessionId, String ownerSessionId})? session,
   })?
-  extractNotificationData({required SesoriSseEvent event, required String? pluginId}) {
+  extractNotificationData({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
     return switch (event) {
       SesoriQuestionAsked(:final questions, :final sessionID, :final displaySessionId) => (
         category: NotificationCategory.aiInteraction,
@@ -41,15 +44,11 @@ class const PushNotificationContentBuilder() {
         body: questions.isNotEmpty ? questions.first.question : "The assistant is waiting for your response.",
         session: (displaySessionId: displaySessionId ?? sessionID, ownerSessionId: sessionID),
       ),
-      SesoriPermissionAsked(:final tool, :final description, :final sessionID, :final displaySessionId) => (
+      SesoriPermissionAsked(:final tool, :final sessionID, :final displaySessionId) => (
         category: NotificationCategory.aiInteraction,
         eventType: NotificationEventType.permissionAsked,
         title: "Permission requested",
-        body: _hidesPermissionDetails(pluginId: pluginId)
-            ? _permissionKind(pluginId: pluginId, tool: tool)
-            : description.isNotEmpty
-            ? _markdownToPlainText(markdown: description)
-            : "The assistant requested permission to run $tool.",
+        body: _permissionBody(asker: permissionAsker, tool: tool),
         session: (displaySessionId: displaySessionId ?? sessionID, ownerSessionId: sessionID),
       ),
       SesoriInstallationUpdateAvailable(:final version) => (
@@ -140,7 +139,7 @@ class const PushNotificationContentBuilder() {
     );
 
     // The auth server rejects a title over 200 or a body over 500 characters,
-    // and a question or permission description can be far longer.
+    // and a question can be far longer.
     return SendNotificationPayload(
       category: category,
       title: _fitToLimit(text: title, maxChars: 200),
@@ -212,36 +211,26 @@ class const PushNotificationContentBuilder() {
     required String body,
   }) => (title: "$senderName: ${title.trim()}", body: body.trim());
 
-  /// Whether a permission push says only what kind of step waits, because a
-  /// push is not end-to-end encrypted. Return true to let every harness follow.
-  static bool _hidesPermissionDetails({required String? pluginId}) => pluginId == ClaudePlugin.pluginId;
-
-  static String _permissionKind({required String? pluginId, required String tool}) {
-    final who = pluginId == ClaudePlugin.pluginId ? "Claude Code" : "The assistant";
-    // Claude's own tool names; other harnesses have their own words.
+  /// What kind of step waits, and nothing of the request itself: a push is not
+  /// end-to-end encrypted. [tool] only picks the kind, from the words the
+  /// harnesses and Sesori use; it can be a server's or model's text, so it is
+  /// never shown.
+  static String _permissionBody({required PushPermissionAsker? asker, required String tool}) {
     final what = switch (tool) {
-      "Bash" => "run a command",
-      "Edit" || "Write" || "NotebookEdit" => "change a file",
-      _ => "use a tool",
+      "Bash" || // Claude Code
+      "bash" || // OpenCode, Muse
+      "shell" || // OpenCode 2
+      "exec" || // Codex
+      "execute" || // ACP
+      "Sesori: wake-up command" ||
+      "Sesori: run wake-up command" => "wants to run a command",
+      "Edit" ||
+      "Write" ||
+      "NotebookEdit" || // Claude Code
+      "edit" || // OpenCode, ACP
+      "patch" => "wants to change a file", // Codex
+      _ => asker?.viaSesori ?? false ? "needs your approval" : "wants to use a tool",
     };
-    return "$who wants to $what. Open Sesori to see it.";
-  }
-
-  /// A permission description is Markdown rendered by the app; the OS shows
-  /// the push body verbatim. Drop the code-block indentation and fences and
-  /// inline code-span backticks the descriptions use, plus blank lines.
-  // ponytail: covers the code constructs plugins emit, not general Markdown.
-  String _markdownToPlainText({required String markdown}) {
-    // CommonMark drops one padding space each side of a code span's text.
-    final codeSpan = RegExp(r"(`+) ?(.+?) ?\1");
-    return markdown
-        .split("\n")
-        .where((line) => line.trim().isNotEmpty && !line.startsWith("```"))
-        .map(
-          (line) => line.startsWith("    ") || line.startsWith("\t")
-              ? line.trim()
-              : line.replaceAllMapped(codeSpan, (match) => match[2] ?? "").trim(),
-        )
-        .join("\n");
+    return "${asker?.name ?? "The assistant"} $what. Open Sesori to see it.";
   }
 }

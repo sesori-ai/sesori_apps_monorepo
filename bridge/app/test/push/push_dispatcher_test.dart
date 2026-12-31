@@ -36,7 +36,7 @@ void main() {
             notice: null,
           ),
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.client.sentPayloads, isEmpty);
@@ -52,7 +52,7 @@ void main() {
           displaySessionId: null,
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -105,7 +105,7 @@ void main() {
       ];
 
       for (final event in events) {
-        harness.listener.handleSseEvent(event: event, pluginId: null);
+        harness.listener.handleSseEvent(event: event, permissionAsker: null);
       }
 
       expect(
@@ -136,7 +136,7 @@ void main() {
         event: SesoriSseEvent.sessionCreated(
           info: _session(id: "child", projectID: "project-a", parentID: "root"),
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       harness.dispatcher.dispatchImmediateIfApplicable(
@@ -147,7 +147,7 @@ void main() {
           tool: "bash",
           description: "Run ls",
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -168,7 +168,7 @@ void main() {
           displaySessionId: null,
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
       harness.dispatcher.dispatchImmediateIfApplicable(
         event: const SesoriSseEvent.permissionAsked(
@@ -178,7 +178,7 @@ void main() {
           tool: "bash",
           description: "Run tests",
         ),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(2));
@@ -194,7 +194,7 @@ void main() {
 
       harness.dispatcher.dispatchImmediateIfApplicable(
         event: const SesoriSseEvent.installationUpdateAvailable(version: "1.2.3"),
-        pluginId: null,
+        permissionAsker: null,
       );
 
       expect(harness.client.sentPayloads, hasLength(1));
@@ -514,13 +514,13 @@ void main() {
 
         harness.listener.handleSseEvent(
           event: SesoriSseEvent.sessionCreated(info: _session(id: "root")),
-          pluginId: null,
+          permissionAsker: null,
         );
         harness.listener.handleSseEvent(
           event: SesoriSseEvent.sessionCreated(
             info: _session(id: "child", parentID: "root"),
           ),
-          pluginId: null,
+          permissionAsker: null,
         );
         async.elapse(const Duration(minutes: 40));
         async.flushMicrotasks();

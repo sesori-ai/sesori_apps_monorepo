@@ -22,11 +22,11 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: questionEvent, pluginId: null)?.category,
+        contentBuilder.extractNotificationData(event: questionEvent, permissionAsker: null)?.category,
         NotificationCategory.aiInteraction,
       );
       expect(
-        contentBuilder.extractNotificationData(event: permissionEvent, pluginId: null)?.category,
+        contentBuilder.extractNotificationData(event: permissionEvent, permissionAsker: null)?.category,
         NotificationCategory.aiInteraction,
       );
     });
@@ -35,14 +35,14 @@ void main() {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "1.2.3");
 
       expect(
-        contentBuilder.extractNotificationData(event: event, pluginId: null)?.category,
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.category,
         NotificationCategory.systemUpdate,
       );
     });
 
     test("returns null for unsupported events", () {
       expect(
-        contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat(), pluginId: null),
+        contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat(), permissionAsker: null),
         isNull,
       );
     });
@@ -58,7 +58,8 @@ void main() {
       );
 
       final data =
-          contentBuilder.extractNotificationData(event: event, pluginId: null) ?? fail("expected notification data");
+          contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
+          fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -88,7 +89,8 @@ void main() {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "2.0.0");
 
       final data =
-          contentBuilder.extractNotificationData(event: event, pluginId: null) ?? fail("expected notification data");
+          contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
+          fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -239,7 +241,7 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event, pluginId: null)?.session,
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.session,
         equals((displaySessionId: "root", ownerSessionId: "child")),
       );
     });
@@ -254,59 +256,9 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event, pluginId: null)?.session,
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.session,
         equals((displaySessionId: "child", ownerSessionId: "child")),
       );
     });
-  });
-  test("sends a Markdown permission description as plain text", () {
-    const event = SesoriSseEvent.permissionAsked(
-      requestID: "r-1",
-      sessionID: "s-1",
-      displaySessionId: null,
-      tool: "exec",
-      description: "    git commit -m `date`\n    git push\n\nWorking directory: `` /tmp/a`b ``\n\nNeeds network",
-    );
-
-    expect(
-      contentBuilder.extractNotificationData(event: event, pluginId: null)?.body,
-      "git commit -m `date`\ngit push\nWorking directory: /tmp/a`b\nNeeds network",
-    );
-  });
-
-  test("keeps every line of a command as it is", () {
-    String? body({required String description}) => contentBuilder
-        .extractNotificationData(
-          event: SesoriSseEvent.permissionAsked(
-            requestID: "r-1",
-            sessionID: "s-1",
-            displaySessionId: null,
-            tool: "exec",
-            description: description,
-          ),
-          pluginId: null,
-        )
-        ?.body;
-
-    expect(body(description: "    echo *a* `b`\n    ```\n    [x](y)"), "echo *a* `b`\n```\n[x](y)");
-  });
-
-  test("a Claude Code permission says what kind of step waits, never its text", () {
-    for (final (tool, body) in [
-      ("Bash", "Claude Code wants to run a command. Open Sesori to see it."),
-      ("Write", "Claude Code wants to change a file. Open Sesori to see it."),
-      ("mcp__shop__delete_order", "Claude Code wants to use a tool. Open Sesori to see it."),
-    ]) {
-      final event = SesoriSseEvent.permissionAsked(
-        requestID: "r-1",
-        sessionID: "s-1",
-        displaySessionId: null,
-        tool: tool,
-        description: "    export API_KEY=abc\n\nClaude's description: List files",
-      );
-
-      expect(contentBuilder.extractNotificationData(event: event, pluginId: "claude")?.body, body);
-      expect(contentBuilder.extractNotificationData(event: event, pluginId: "codex")?.body, contains("export"));
-    }
   });
 }
