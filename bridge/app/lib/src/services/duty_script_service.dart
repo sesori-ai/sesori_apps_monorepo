@@ -257,23 +257,25 @@ class DutyScriptService({
         secret = cleared;
       }
       _runningNames[duty.id] = duty.name;
-      final result = await _commands.runForResult(
-        outputKey: outputKey,
-        folder: outputFolder,
-        command: due.script,
-        workingDirectory: folder,
-        timeout: timeout,
-        environment: {
-          "SESORI_DUTY_STATE_DIR": stateDirectory,
-          "SESORI_DUTY_ID": duty.id,
-          ...?secret?.value.environment,
-        },
-        // Output never reaches the disk or memory with the secret in it.
-        redactor: switch (secret) {
-          null => null,
-          final secret => SecretOutputRedactor(value: secret.value),
-        },
-      ).whenComplete(() => _runningNames.remove(duty.id));
+      final result = await _commands
+          .runForResult(
+            outputKey: outputKey,
+            folder: outputFolder,
+            command: due.script,
+            workingDirectory: folder,
+            timeout: timeout,
+            environment: {
+              "SESORI_DUTY_STATE_DIR": stateDirectory,
+              "SESORI_DUTY_ID": duty.id,
+              ...?secret?.value.environment,
+            },
+            // Output never reaches the disk or memory with the secret in it.
+            redactor: switch (secret) {
+              null => null,
+              final secret => SecretOutputRedactor(value: secret.value),
+            },
+          )
+          .whenComplete(() => _runningNames.remove(duty.id));
       return (result: result, secret: secret?.value);
     } on Object catch (error, stackTrace) {
       // Nothing that throws here holds the secret: the command runner never
