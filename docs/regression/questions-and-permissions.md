@@ -313,7 +313,13 @@ reaches the backend so the turn continues.
   When nobody answers a Hermes command approval within its 300 s timeout, the
   card goes at once and the step reads "Not run: nobody answered in time", live
   and after a restart; it stays when another open approval of the session is for
-  the same command. Failure signal: such an approval left open past its timeout
+  the same command. A Hermes file edit does the same with "Not run: refused or
+  not answered in time". An answer that comes after such an end says so: "Too
+  late: nobody answered in time, so this step wasn't run", "Too late: refused or
+  not answered in time, so this step wasn't run", or "This approval is already
+  answered." when another Hermes window answered. An older bridge sends no
+  reason, and then nothing is said; an older app ignores the reason. Failure
+  signal: such an approval left open past its timeout
   stays on screen while the turn goes on, or a command that only prints Hermes's
   sentence closes a card. Every harness is listed in
   [Requests the harness withdrew](../HARNESS_CAPABILITIES.md#requests-the-harness-withdrew).

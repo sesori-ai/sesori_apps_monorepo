@@ -1272,7 +1272,7 @@ void main() {
         expect(await cubit.replyToQuestion(requestId: "question", sessionId: sessionId, answers: const []), isFalse);
         expect(
           await cubit.replyToPermission(requestId: "permission", sessionId: sessionId, reply: PermissionReply.once),
-          isFalse,
+          isNull,
         );
         verifyNever(
           () => mockPermissionRepository.replyToPermission(

@@ -984,7 +984,7 @@ void main() {
       );
       expect(
         await cubit.replyToPermission(requestId: "perm-1", sessionId: sessionId, reply: PermissionReply.once),
-        isFalse,
+        isNull,
       );
       expect(
         await cubit.replyToQuestion(requestId: "q-1", sessionId: sessionId, answers: const []),
