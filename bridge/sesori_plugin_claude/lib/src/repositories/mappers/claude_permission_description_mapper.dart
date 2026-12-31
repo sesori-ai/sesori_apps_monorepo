@@ -1,4 +1,4 @@
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines, approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "claude_shell_command_mapper.dart";
@@ -52,10 +52,8 @@ abstract final class ClaudePermissionDescriptionMapper() {
     return markdownCodeBlock(
       text: [
         path,
-        if (fields case {"old_string": final String before, "new_string": final String after}) ...[
-          for (final line in before.split("\n")) "- $line",
-          for (final line in after.split("\n")) "+ $line",
-        ],
+        if (fields case {"old_string": final String before, "new_string": final String after})
+          ...approvalChangeLines(before: before, after: after, onlyChanged: false),
         if (fields["replace_all"] == true) "replace_all: true",
       ].join("\n"),
     );
