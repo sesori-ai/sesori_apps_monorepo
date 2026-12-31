@@ -220,12 +220,12 @@ void main() {
         ],
         child: SecretsSettingsView(chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null)),
       );
-      await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+      await tester.tap(find.byKey(const ValueKey("secret-s1")));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey("secret-remove-s1")));
       await tester.pumpAndSettle();
 
-      await confirm(tester, confirmation: button("Remove"));
+      await confirm(tester, confirmation: find.byKey(const Key("settings-remove-confirm")));
 
       expect(computers.changes["a"], expected ?? ["POST /secrets/remove"]);
       expect(

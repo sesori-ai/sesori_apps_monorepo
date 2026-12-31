@@ -148,8 +148,48 @@ class SecretsCubit({
     send: () => _repository.setAlwaysAllowed(secretId: secretId, alwaysAllowed: alwaysAllowed, computer: computer),
     apply: ({required ready}) => [
       for (final secret in ready.secrets)
-        secret.id == secretId ? secret.copyWith(alwaysAllowed: alwaysAllowed) : secret,
+        if (secret.id == secretId)
+          secret.copyWith(
+            alwaysAllowed: alwaysAllowed,
+            permission: switch (secret.permission) {
+              null => null,
+              _ when alwaysAllowed => const SesoriSecretPermission.always(),
+              _ => const SesoriSecretPermission.ask(endedAt: null),
+            },
+          )
+        else
+          secret,
     ],
+  );
+
+  /// Lets every agent that may use the secret do so without asking for [time]
+  /// from now, as [setAlwaysAllowed] does without an end.
+  Future<bool> allowForTime({
+    required OnlyComputer computer,
+    required String secretId,
+    required Duration time,
+  }) => _change(
+    secretId: secretId,
+    change: SecretChange.permission,
+    send: () => _repository.allowForTime(secretId: secretId, time: time, computer: computer),
+    apply: ({required ready}) {
+      final until = DateTime.now().add(time).millisecondsSinceEpoch;
+      return [
+        for (final secret in ready.secrets)
+          if (secret.id == secretId)
+            secret.copyWith(
+              alwaysAllowed: false,
+              permission: SesoriSecretPermission.forTime(
+                times: [
+                  for (final agent in secret.usableBy ?? const <String>[])
+                    SesoriSecretTime(agentName: agent, until: until),
+                ],
+              ),
+            )
+          else
+            secret,
+      ];
+    },
   );
 
   Future<bool> _change({

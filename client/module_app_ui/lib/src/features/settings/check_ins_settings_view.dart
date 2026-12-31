@@ -252,6 +252,7 @@ class const _TimeRow({
       value: time,
       mode: PregoDateTimeFieldMode.time,
       minimum: null,
+      maximum: null,
       onChanged: (moment) => onChanged(moment.hour * 60 + moment.minute),
     );
   }

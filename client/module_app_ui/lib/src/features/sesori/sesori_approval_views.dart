@@ -203,7 +203,7 @@ class const _ApprovalActions({
               // No agent stands for Sesori itself.
               todo.forAgent?.name ?? loc.sesoriApprovalFromSesori,
             ),
-            if (!_hasLargeText(context)) loc.sesoriApprovalStopInSettings,
+            if (!context.hasLargeText) loc.sesoriApprovalStopInSettings,
           ].join(" "),
           button(
             key: "allow-for-time",
@@ -281,7 +281,12 @@ class const _ApprovalActions({
   Future<void> _chooseTime({required BuildContext context, required int? deletedAt}) async {
     final choices = secretTimeChoices(deletedAt: deletedAt, now: clock.now());
     if (choices.isEmpty) return;
-    final time = await showSecretTimeSheet(context: context, choices: choices);
+    final time = await showSecretTimeSheet(
+      context: context,
+      choices: choices,
+      covers: null,
+      latestEnd: null,
+    );
     if (time == null || !context.mounted) return;
     await _answer(context: context, decision: SesoriApprovalDecision.allowForTime, allowFor: time);
   }
@@ -331,10 +336,6 @@ _TimeOffer _timeOffer({required SesoriSecretTimeOffer? offer}) {
   if (asked == null) return const _NoTimeOffered();
   return offer.askedMinutes == null ? _TimeChoices(deletedAt: offer.secretExpiresAt) : _TimeAsked(time: asked);
 }
-
-/// Text so large that an approval shows its command first and its answers in one
-/// column.
-bool _hasLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 13;
 
 /// [children] side by side in equal width where each fits its label on one
 /// line, else in one column.
@@ -445,7 +446,7 @@ class const _ApprovalDetail({
           ],
           [
             // At large text it stands here, so the sentence over the answers stays short.
-            if (_hasLargeText(context) && timeOffer?.askedMinutes != null) loc.sesoriApprovalStopInSettings,
+            if (context.hasLargeText && timeOffer?.askedMinutes != null) loc.sesoriApprovalStopInSettings,
             loc.sesoriApprovalRunsAsYou,
           ],
         ),
@@ -474,7 +475,7 @@ class const _ApprovalDetail({
         const SizedBox(height: PregoSpacing.md),
       ],
     };
-    final commandFirst = _hasLargeText(context);
+    final commandFirst = context.hasLargeText;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xs),
       child: Column(
@@ -494,7 +495,10 @@ class const _ApprovalDetail({
                   style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
                 ),
                 const SizedBox(height: PregoSpacing.md),
-                if (facts.isNotEmpty) ...[_ApprovalFacts(facts: facts), const SizedBox(height: PregoSpacing.md)],
+                if (facts.isNotEmpty) ...[
+                  FactsBox(facts: facts, labelWidth: 76),
+                  const SizedBox(height: PregoSpacing.md),
+                ],
                 if (!commandFirst) ...command,
                 for (final (index, text) in runsAsYou.indexed) ...[
                   if (index > 0) const SizedBox(height: PregoSpacing.sm),
@@ -527,49 +531,6 @@ class const _ApprovalDetail({
 
   static Widget _column({required List<Widget> children}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-}
-
-/// Labelled facts in a box, one per row.
-class const _ApprovalFacts({required final List<(String, String)> facts}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: prego.colors.bgSurface3,
-        borderRadius: BorderRadius.circular(PregoRadius.lg),
-        border: Border.all(color: prego.colors.borderSecondary),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(PregoSpacing.md),
-        child: Column(
-          spacing: PregoSpacing.sm,
-          children: [
-            for (final (label, value) in facts)
-              _Fact(
-                label: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textTertiary)),
-                value: Text(value, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A fact's label beside its value, or above it at large text, where a column
-/// of its own would break the label's word.
-class const _Fact({required final Widget label, required final Widget value}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => _hasLargeText(context)
-      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [label, value])
-      : Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 76, child: label),
-            Expanded(child: value),
-          ],
-        );
 }
 
 class const _InfoLine({required final String text}) extends StatelessWidget {

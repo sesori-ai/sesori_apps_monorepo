@@ -141,6 +141,10 @@ extension BuildContextLocalization on BuildContext {
     return (date.year == now.year ? _dateFormat("MMMd") : _dateFormat("yMMMd")).format(date);
   }
 
+  /// Whether the text is so large that a screen lists under each other what
+  /// else stands side by side.
+  bool get hasLargeText => MediaQuery.textScalerOf(this).scale(10) > 13;
+
   /// The centre of this context's box in global coordinates; the top-left
   /// corner of the screen before it is laid out.
   Offset get globalCentre => switch (findRenderObject()) {

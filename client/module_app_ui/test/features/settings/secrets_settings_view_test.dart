@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:clock/clock.dart";
 import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -10,6 +11,8 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/widgets/choice_row.dart";
+import "package:sesori_app_ui/src/widgets/facts_box.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -55,7 +58,10 @@ final _login = SesoriSecretSummary(
 );
 
 void main() {
-  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+  setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
+    registerFallbackValue(Duration.zero);
+  });
 
   late _MockSecretsCubit cubit;
 
@@ -86,27 +92,232 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Opens [secretId]'s ⋯ menu and picks Always allow or Ask each time.
-  Future<void> choosePermission(WidgetTester tester, {required String secretId, required bool alwaysAllowed}) async {
-    await tester.tap(find.byKey(ValueKey("secret-actions-$secretId")));
+  /// Opens [secretId] and picks [choice]: ask, time or always.
+  Future<void> choosePermission(WidgetTester tester, {required String secretId, required String choice}) async {
+    await tester.tap(find.byKey(ValueKey("secret-$secretId")));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey("secret-permission-$alwaysAllowed-$secretId")));
+    await tester.tap(find.byKey(ValueKey("secret-permission-$choice-$secretId")));
     await tester.pump();
   }
 
-  testWidgets("lists each secret with its form, who asked, time left and last use", (tester) async {
+  /// What the row of [secretId] is marked with.
+  String? mark(WidgetTester tester, {required String secretId}) => tester
+      .widgetList<PregoTag>(
+        find.descendant(of: find.byKey(ValueKey("secret-$secretId")), matching: find.byType(PregoTag)),
+      )
+      .map((tag) => tag.label)
+      .singleOrNull;
+
+  testWidgets("lists each secret on one line for its name and one for its note, marked with whether it asks", (
+    tester,
+  ) async {
+    const long = "Card reader key for the shop, the market stand and the van that drives to the villages";
     await pump(
       tester,
-      state: SecretsReady(secrets: [_token, _login], pending: const {}),
+      state: SecretsReady(
+        secrets: [
+          _token,
+          _login.copyWith(title: long, note: "$long\n$long"),
+        ],
+        pending: const {},
+      ),
     );
 
     expect(find.text("Deleted after a day"), findsOneWidget);
     expect(find.text("Kept until you remove them"), findsNothing);
-    expect(find.text("Key"), findsOneWidget);
-    expect(find.text("Login"), findsOneWidget);
-    expect(find.text("Asked by Builder · 14h left"), findsOneWidget);
-    expect(find.text("Never used"), findsOneWidget);
-    expect(find.text("Last used 3h ago"), findsOneWidget);
+    expect(mark(tester, secretId: "s1"), "Always allowed");
+    expect(mark(tester, secretId: "s2"), "Asks each time");
+    final name = tester.renderObject<RenderParagraph>(find.text(long));
+    final note = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey("secret-note-s2")));
+    for (final line in [name, note]) {
+      expect(line.didExceedMaxLines, isTrue);
+      expect(line.size.height, lessThan(40));
+    }
+  });
+
+  testWidgets("a secret opens in full, and says exactly who may use it and when it is deleted", (tester) async {
+    final secret = _login.copyWith(
+      note: "Reads the bookings.\nChanges nothing.",
+      usableBy: ["Orders", "Website", "Sesori"],
+      permission: const SesoriSecretPermission.ask(endedAt: null),
+    );
+    await pump(
+      tester,
+      state: SecretsReady(secrets: [secret, _token], pending: const {}),
+    );
+    await tester.tap(find.byKey(const ValueKey("secret-s2")));
+    await tester.pumpAndSettle();
+
+    final facts = find.byType(FactsBox);
+    for (final text in ["Can be used by", "Orders, Website and Sesori", "Login", "3h ago"]) {
+      expect(
+        find.descendant(of: facts, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    expect(find.descendant(of: facts, matching: find.textContaining("In 3 hours")), findsOneWidget);
+    expect(find.text("Reads the bookings.\nChanges nothing."), findsNWidgets(2), reason: "the row and in full");
+    expect(tester.widget<ChoiceRow>(find.byKey(const ValueKey("secret-permission-ask-s2"))).selected, isTrue);
+  });
+
+  group("a permission for a time", () {
+    SesoriSecretSummary allowed({required Map<String, Duration> left}) => _login.copyWith(
+      retention: PageSecretRetention.persistent,
+      expiresAt: null,
+      usableBy: ["Orders", "Sesori"],
+      permission: SesoriSecretPermission.forTime(
+        times: [
+          for (final MapEntry(:key, :value) in left.entries)
+            SesoriSecretTime(agentName: key, until: clock.now().add(value).millisecondsSinceEpoch),
+        ],
+      ),
+    );
+    bool selected(WidgetTester tester, {required String choice}) =>
+        tester.widget<ChoiceRow>(find.byKey(ValueKey("secret-permission-$choice-s2"))).selected;
+
+    testWidgets("shows its end and what is left, and that it is over once the clock says so", (tester) async {
+      var now = DateTime(2026, 5, 4, 16, 30);
+      await withClock(Clock(() => now), () async {
+        const left = Duration(hours: 2, minutes: 10);
+        await pump(
+          tester,
+          state: SecretsReady(
+            secrets: [
+              allowed(left: {"Orders": left, "Sesori": left}),
+            ],
+            pending: const {},
+          ),
+        );
+        expect(mark(tester, secretId: "s2"), startsWith("Until "));
+        await tester.tap(find.byKey(const ValueKey("secret-s2")));
+        await tester.pumpAndSettle();
+        expect(find.textContaining("2h 10m left"), findsOneWidget);
+        expect(selected(tester, choice: "time"), isTrue);
+
+        now = now.add(const Duration(minutes: 1));
+        await tester.pump(const Duration(minutes: 1));
+        expect(find.textContaining("2h 9m left"), findsOneWidget);
+
+        now = DateTime(2026, 5, 4, 18, 40);
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pumpAndSettle();
+        expect(find.textContaining("The allowed time ended at "), findsOneWidget);
+        expect(selected(tester, choice: "ask"), isTrue);
+        expect(selected(tester, choice: "time"), isFalse);
+        expect(mark(tester, secretId: "s2"), "Asks each time");
+      });
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets("names the agents it counts for when it isn't all of them", (tester) async {
+      await withClock(Clock.fixed(DateTime(2026, 5, 4, 16, 30)), () async {
+        await pump(
+          tester,
+          state: SecretsReady(
+            secrets: [
+              allowed(left: const {"Orders": Duration(minutes: 40)}),
+            ],
+            pending: const {},
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey("secret-s2")));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(RegExp("^Orders · Until .*, 40m left")), findsOneWidget);
+      });
+    });
+
+    testWidgets("is set for everyone the sheet names, for a time or up to a picked end", (tester) async {
+      final sent = <Duration>[];
+      when(
+        () => cubit.allowForTime(
+          computer: any(named: "computer"),
+          secretId: "s2",
+          time: any(named: "time"),
+        ),
+      ).thenAnswer((call) async {
+        sent.add(call.namedArguments[#time] as Duration);
+        return true;
+      });
+      final now = DateTime(2026, 5, 4, 16, 30);
+      await withClock(Clock.fixed(now), () async {
+        await pump(
+          tester,
+          state: SecretsReady(
+            secrets: [
+              allowed(left: const {}).copyWith(permission: const SesoriSecretPermission.ask(endedAt: null)),
+            ],
+            pending: const {},
+          ),
+        );
+        await choosePermission(tester, secretId: "s2", choice: "time");
+        await tester.pumpAndSettle();
+        expect(
+          find.text("Orders and Sesori can use it without asking until then, also for commands waiting now."),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key("sesori-secret-time-240")));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key("sesori-secret-time-allow")));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey("secret-permission-time-s2")));
+        await tester.pumpAndSettle();
+        final another = tester.widget<PregoDateTimeField>(find.byKey(const Key("sesori-secret-time-another-end")));
+        expect(another.maximum, now.add(const Duration(days: 30)));
+        another.onChanged(DateTime(2026, 5, 6, 9));
+        await tester.pump();
+        await tester.tap(find.text("Allow until then"));
+        await tester.pumpAndSettle();
+      });
+      expect(sent, const [Duration(hours: 4), Duration(hours: 40, minutes: 30)]);
+    });
+
+    testWidgets("isn't offered by an older bridge, and a kind from a newer one is never shown as allowed", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        state: SecretsReady(
+          secrets: [
+            _login,
+            _token.copyWith(permission: const SesoriSecretPermission.unknown()),
+          ],
+          pending: const {},
+        ),
+      );
+      expect(mark(tester, secretId: "s1"), null);
+      await tester.tap(find.byKey(const ValueKey("secret-s2")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey("secret-permission-always-s2")), findsOneWidget);
+      expect(find.byKey(const ValueKey("secret-permission-time-s2")), findsNothing);
+      Navigator.of(tester.element(find.byType(ChoiceRow).first)).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey("secret-s1")));
+      await tester.pumpAndSettle();
+      expect(tester.widgetList<ChoiceRow>(find.byType(ChoiceRow)).where((row) => row.selected), isEmpty);
+    });
+  });
+
+  testWidgets("the open details close once the secret is gone, also under another sheet", (tester) async {
+    final states = StreamController<SecretsState>.broadcast();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: const SecretsLoading());
+    await pump(
+      tester,
+      state: SecretsReady(secrets: [_token, _login], pending: const {}),
+    );
+    await tester.tap(find.byKey(const ValueKey("secret-s1")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
+    await tester.pumpAndSettle();
+    final left = SecretsReady(secrets: [_login], pending: const {});
+    when(() => cubit.state).thenReturn(left);
+    states.add(left);
+    await tester.pumpAndSettle();
+    expect(find.byType(FactsBox), findsNothing);
+    expect(find.byKey(const Key("secret-edit-name")), findsOneWidget, reason: "what is typed stays");
   });
 
   group("the edit sheet", () {
@@ -144,7 +355,7 @@ void main() {
           pending: const {},
         ),
       );
-      await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+      await tester.tap(find.byKey(const ValueKey("secret-s1")));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
       await tester.pumpAndSettle();
@@ -217,7 +428,7 @@ void main() {
       tester,
       state: SecretsReady(secrets: [_token], pending: const {}),
     );
-    await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+    await tester.tap(find.byKey(const ValueKey("secret-s1")));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey("secret-edit-s1")));
     await tester.pumpAndSettle();
@@ -258,7 +469,7 @@ void main() {
         tester,
         state: SecretsReady(secrets: [_login, _token], pending: const {}),
       );
-      await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
+      await tester.tap(find.byKey(const ValueKey("secret-s1")));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey("secret-$menuItem-s1")));
       await tester.pumpAndSettle();
@@ -289,18 +500,7 @@ void main() {
     });
   }
 
-  testWidgets("only a secret that is always allowed is tagged so", (tester) async {
-    await pump(
-      tester,
-      state: SecretsReady(secrets: [_token, _login], pending: const {}),
-    );
-
-    expect(find.text("Always allowed"), findsOneWidget);
-    expect(find.byKey(const ValueKey("secret-always-allowed-s1")), findsOneWidget);
-    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsNothing);
-  });
-
-  testWidgets("a secret from a newer bridge still lists with the day-long ones, without a form tag", (tester) async {
+  testWidgets("a secret from a newer bridge still lists with the day-long ones, without its type", (tester) async {
     await pump(
       tester,
       state: SecretsReady(
@@ -319,36 +519,12 @@ void main() {
     expect(find.text("Deleted after a day"), findsOneWidget);
     expect(find.text("Future secret"), findsOneWidget);
     expect(find.text("Key"), findsNothing);
-    expect(find.byKey(const ValueKey("secret-actions-s9")), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey("secret-s9")));
+    await tester.pumpAndSettle();
+    expect(find.text("Type"), findsNothing);
   });
 
-  testWidgets("the ⋯ menu checks the current permission", (tester) async {
-    await pump(
-      tester,
-      state: SecretsReady(secrets: [_token, _login], pending: const {}),
-    );
-
-    Finder checkOn({required bool alwaysAllowed, required String secretId}) => find.descendant(
-      of: find.byKey(ValueKey("secret-permission-$alwaysAllowed-$secretId")),
-      matching: find.byIcon(TablerRegular.check),
-    );
-
-    await tester.tap(find.byKey(const ValueKey("secret-actions-s1")));
-    await tester.pumpAndSettle();
-    expect(find.text("Always allow"), findsOneWidget);
-    expect(find.text("Ask each time"), findsOneWidget);
-    expect(checkOn(alwaysAllowed: true, secretId: "s1"), findsOneWidget);
-    expect(checkOn(alwaysAllowed: false, secretId: "s1"), findsNothing);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey("secret-actions-s2")));
-    await tester.pumpAndSettle();
-    expect(checkOn(alwaysAllowed: true, secretId: "s2"), findsNothing);
-    expect(checkOn(alwaysAllowed: false, secretId: "s2"), findsOneWidget);
-  });
-
-  testWidgets("the ⋯ menu sets each secret's permission, and the current one sends nothing", (tester) async {
+  testWidgets("the details set each secret's permission, and the current one sends nothing", (tester) async {
     when(
       () => cubit.setAlwaysAllowed(
         secretId: any(named: "secretId"),
@@ -361,7 +537,9 @@ void main() {
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
     );
 
-    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
+    await choosePermission(tester, secretId: "s2", choice: "always");
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(ChoiceRow).first)).pop();
     await tester.pumpAndSettle();
     verify(
       () => cubit.setAlwaysAllowed(
@@ -371,7 +549,9 @@ void main() {
       ),
     ).called(1);
 
-    await choosePermission(tester, secretId: "s1", alwaysAllowed: false);
+    await choosePermission(tester, secretId: "s1", choice: "ask");
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(ChoiceRow).first)).pop();
     await tester.pumpAndSettle();
     verify(
       () => cubit.setAlwaysAllowed(
@@ -381,7 +561,7 @@ void main() {
       ),
     ).called(1);
 
-    await choosePermission(tester, secretId: "s1", alwaysAllowed: true);
+    await choosePermission(tester, secretId: "s1", choice: "always");
     await tester.pumpAndSettle();
     verifyNever(
       () => cubit.setAlwaysAllowed(
@@ -405,11 +585,11 @@ void main() {
       state: SecretsReady(secrets: [_token, _login], pending: const {}),
     );
 
-    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
+    await choosePermission(tester, secretId: "s2", choice: "always");
     await tester.pump();
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsNothing);
+    expect(mark(tester, secretId: "s2"), "Asks each time");
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
@@ -444,23 +624,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await choosePermission(tester, secretId: "s2", alwaysAllowed: true);
+    await choosePermission(tester, secretId: "s2", choice: "always");
     await tester.pump();
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-    expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsOneWidget);
+    expect(mark(tester, secretId: "s2"), "Always allowed");
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
-  testWidgets("a permission on its way shows progress on the menu and holds the row", (tester) async {
-    when(() => cubit.state).thenReturn(
-      SecretsReady(secrets: [_token], pending: const {"s1": SecretChange.permission}),
-    );
-    await _pumpBusy(tester: tester, cubit: cubit);
-
-    final actions = tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-actions-s1")));
-    expect(actions.isLoading, isTrue);
-    expect(actions.onPressed, isNull);
+  testWidgets("a change on its way shows in the row and holds the choices", (tester) async {
+    for (final change in SecretChange.values) {
+      when(() => cubit.state).thenReturn(SecretsReady(secrets: [_token], pending: {"s1": change}));
+      await tester.pumpWidget(const SizedBox());
+      await _pumpBusy(tester: tester, cubit: cubit);
+      final row = find.byKey(const ValueKey("secret-s1"));
+      expect(find.descendant(of: row, matching: find.byType(PregoActivityIndicator)), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final always = tester.widget<ChoiceRow>(find.byKey(const ValueKey("secret-permission-always-s1")));
+      expect(always.busy, change == SecretChange.permission);
+      expect(always.onTap, isNull);
+      expect(
+        tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-remove-s1"))).isLoading,
+        change == SecretChange.removal,
+      );
+    }
   });
 
   testWidgets("Remove asks first, and a cancel sends nothing", (tester) async {
@@ -476,7 +665,7 @@ void main() {
     );
 
     Future<void> openRemove() async {
-      await tester.tap(find.byKey(const ValueKey("secret-actions-s2")));
+      await tester.tap(find.byKey(const ValueKey("secret-s2")));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey("secret-remove-s2")));
       await tester.pumpAndSettle();
@@ -512,17 +701,6 @@ void main() {
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
-  testWidgets("a removal on its way shows progress on the menu and holds the row", (tester) async {
-    when(() => cubit.state).thenReturn(
-      SecretsReady(secrets: [_token], pending: const {"s1": SecretChange.removal}),
-    );
-    await _pumpBusy(tester: tester, cubit: cubit);
-
-    final actions = tester.widget<PregoButtonsSolid>(find.byKey(const ValueKey("secret-actions-s1")));
-    expect(actions.isLoading, isTrue);
-    expect(actions.onPressed, isNull);
-  });
-
   group("with the real font on a narrow phone and large text", () {
     setUpAll(() async {
       final font = FontLoader(PregoTextTheme.fontFamily);
@@ -532,43 +710,51 @@ void main() {
       await font.load();
     });
 
-    for (final (width, scale) in [(360.0, 1.3), (390.0, 2.0)]) {
-      testWidgets("at ${width.toInt()} pt and ${(scale * 100).toInt()}% the tags wrap below a whole name", (
+    for (final (width, scale) in [(360.0, 1.3), (320.0, 2.0)]) {
+      testWidgets("at ${width.toInt()} pt and ${(scale * 100).toInt()}% the list, the details and the times fit", (
         tester,
       ) async {
-        tester.view.physicalSize = Size(width * 3, 2400);
+        tester.view.physicalSize = Size(width * 3, 2100);
         tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.view.reset);
-        when(() => cubit.state).thenReturn(
-          SecretsReady(secrets: [_login.copyWith(alwaysAllowed: true)], pending: const {}),
-        );
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: buildPregoThemeData(brightness: Brightness.light),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-              child: child ?? const SizedBox.shrink(),
-            ),
-            home: BlocProvider<SecretsCubit>.value(
-              value: cubit,
-              child: SecretsSettingsView(
-                chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final until = DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch;
+        await pump(
+          tester,
+          state: SecretsReady(
+            secrets: [
+              _login.copyWith(
+                title: "Read-only sales database password",
+                note: "Reads yesterday's sales for the accountant",
+                expiresAt: null,
+                usableBy: ["Newsletter and customer announcements", "Sesori"],
+                permission: SesoriSecretPermission.forTime(
+                  times: [SesoriSecretTime(agentName: "Newsletter and customer announcements", until: until)],
+                ),
               ),
-            ),
+            ],
+            pending: const {},
           ),
         );
-        await tester.pumpAndSettle();
-
         expect(tester.takeException(), isNull);
-        final title = find.text("Staging login");
-        final paragraph = tester.renderObject<RenderParagraph>(title);
-        expect(paragraph.didExceedMaxLines, isFalse);
-        expect(paragraph.size.width, greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)));
-        final tags = tester.getRect(find.byKey(const ValueKey("secret-tags-s2")));
-        expect(tags.top, greaterThanOrEqualTo(tester.getRect(title).bottom));
-        expect(find.byKey(const ValueKey("secret-always-allowed-s2")), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey("secret-s2")));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final remove = find.byKey(const ValueKey("secret-remove-s2"));
+        await tester.ensureVisible(remove);
+        await tester.pumpAndSettle();
+        expect(remove.hitTestable(), findsOneWidget);
+        final change = find.byKey(const ValueKey("secret-permission-time-s2"));
+        await tester.ensureVisible(change);
+        await tester.pumpAndSettle();
+        await tester.tap(change);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final allow = find.byKey(const Key("sesori-secret-time-allow"));
+        await tester.ensureVisible(allow);
+        await tester.pumpAndSettle();
+        expect(allow.hitTestable(), findsOneWidget);
       });
     }
   });
@@ -622,6 +808,13 @@ final class _LostReplySecrets({required List<SesoriSecretSummary> secrets}) impl
     required String? title,
     required String? note,
   }) async => SecretUpdateResult.failed;
+
+  @override
+  Future<bool> allowForTime({
+    required OnlyComputer computer,
+    required String secretId,
+    required Duration time,
+  }) async => false;
 
   @override
   Future<bool> setAlwaysAllowed({

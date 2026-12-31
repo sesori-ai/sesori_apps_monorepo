@@ -28,27 +28,37 @@ class const PregoDateTimeField({
   /// [value] as the caller words it, such as "9:00 AM" or "Tue, 17 Nov, 9:00 AM".
   required final String valueLabel,
 
-  /// A wall-clock time, never a UTC one, as are [minimum] and what
-  /// [onChanged] reports.
+  /// A wall-clock time, never a UTC one, as are [minimum], [maximum] and
+  /// what [onChanged] reports.
   required final DateTime value,
   required final PregoDateTimeFieldMode mode,
 
   /// The earliest moment the wheel offers, such as now for a one-off time;
   /// null for no limit. A [value] already before it opens on it.
   required final DateTime? minimum,
+
+  /// The latest moment the wheel offers; null for no limit. A [value] already
+  /// after it opens on it.
+  required final DateTime? maximum,
   required final ValueChanged<DateTime> onChanged,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => PregoGroupedRow(
-    iconDot: null,
-    icon: icon,
-    title: Text(label),
-    trailing: Text(
+  Widget build(BuildContext context) {
+    final value = Text(
       valueLabel,
       style: context.prego.textTheme.textMd.medium.copyWith(color: context.prego.colors.textPrimary),
-    ),
-    onTap: () => _open(context: context),
-  );
+    );
+    // Beside the label, text this large would run out of the row.
+    final below = MediaQuery.textScalerOf(context).scale(10) > 13;
+    return PregoGroupedRow(
+      iconDot: null,
+      icon: icon,
+      title: Text(label),
+      subtitle: below ? value : null,
+      trailing: below ? null : value,
+      onTap: () => _open(context: context),
+    );
+  }
 
   Future<void> _open({required BuildContext context}) async {
     final minimum = switch (this.minimum) {
@@ -59,6 +69,11 @@ class const PregoDateTimeField({
     if (minimum != null && initial.isBefore(minimum)) {
       initial = minimum;
       onChanged(minimum);
+    }
+    final maximum = this.maximum;
+    if (maximum != null && initial.isAfter(maximum)) {
+      initial = _toMinute(maximum);
+      onChanged(initial);
     }
     await showPregoModal<void>(
       context: context,
@@ -83,6 +98,7 @@ class const PregoDateTimeField({
               },
               initialDateTime: initial,
               minimumDate: minimum,
+              maximumDate: maximum,
               use24hFormat: MediaQuery.alwaysUse24HourFormatOf(modalContext),
               onDateTimeChanged: onChanged,
             ),
