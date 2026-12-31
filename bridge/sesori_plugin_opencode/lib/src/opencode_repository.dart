@@ -180,7 +180,6 @@ class OpenCodeRepository(final OpenCodeApi _api) {
     try {
       response = await _api.startMcpAuthentication(directory: target.directory, name: target.name);
     } on OpenCodeMcpStartRejectedException catch (error, stackTrace) {
-      Log.w("[opencode-v1] Native MCP start rejected for ${target.name}", error.innerError, stackTrace);
       Error.throwWithStackTrace(OpenCodeMcpAuthenticationStartRejected(innerError: error.innerError), stackTrace);
     }
     if (response.authorizationUrl.isEmpty) return const OpenCodeMcpAlreadyAuthorized();

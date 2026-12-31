@@ -1,10 +1,18 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../../models/open_code_mcp_login_challenge.dart";
+import "../../open_code_raw_http_client.dart";
 
 final class const V2McpAuthenticationException({required final Object innerError}) implements Exception {
   @override
-  String toString() => "OpenCode MCP authentication failed (${innerError.runtimeType})";
+  String toString() => "OpenCode MCP authentication failed (${_describe(error: innerError)})";
+
+  static String _describe({required Object error}) => switch (error) {
+    OpenCodeApiException(:final routeFailure) => routeFailure,
+    V2McpAuthenticationStartRejected(:final innerError) ||
+    V2McpAuthenticationException(:final innerError) => _describe(error: innerError),
+    _ => "${error.runtimeType}",
+  };
 }
 
 final class const V2McpAuthenticationStartRejected({required final Object innerError}) implements Exception;

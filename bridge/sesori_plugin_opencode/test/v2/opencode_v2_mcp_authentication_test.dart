@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:opencode_plugin/src/models/open_code_mcp_login_challenge.dart";
@@ -24,10 +25,14 @@ const _authorization =
 final _callback = Uri.parse("http://127.0.0.1:3456/callback?state=fixture-state&code=fixture-code");
 
 http.Response _data({required Object data}) => http.Response(jsonEncode({"data": data}), 200);
-http.Response _attempt({required String mode}) => _data(
+http.Response _attempt({
+  required String mode,
+  String id = "attempt-fixture",
+  String state = "fixture-state",
+}) => _data(
   data: {
-    "attemptID": "attempt-fixture",
-    "url": _authorization,
+    "attemptID": id,
+    "url": _authorization.replaceFirst("fixture-state", state),
     "mode": mode,
     "instructions": "Fixture",
     "time": {"created": 1, "expires": 2},
@@ -83,16 +88,17 @@ class _Fixture({required final Future<http.Response>? Function(http.Request)? ov
         return _attempt(mode: "auto");
       }
       if (request.method == "DELETE") {
-        if (request.url.path.contains("/connect/oauth/")) removed = true;
+        if (request.url.path.endsWith("/connect/oauth/attempt-fixture")) removed = true;
         return http.Response("", 204);
       }
-      expect(request.url.path, "/api/integration/native-integration/connect/oauth/attempt-fixture");
-      if (removed) {
+      final late = request.url.path == "/api/integration/native-integration/connect/oauth/attempt-late";
+      if (!late) expect(request.url.path, "/api/integration/native-integration/connect/oauth/attempt-fixture");
+      if (removed || late) {
         return http.Response(
           jsonEncode({
             "_tag": "IntegrationAttemptNotFoundError",
             "integrationID": "native-integration",
-            "attemptID": "attempt-fixture",
+            "attemptID": request.url.pathSegments.last,
             "message": "Fixture attempt not found",
           }),
           404,
@@ -474,27 +480,193 @@ void main() {
     await observation.done.future;
   });
 
-  for (final body in ["not JSON", '''{"data":{}}''']) {
-    test("uncertain start retains ownership until runtime retirement: $body", () async {
-      final started = Completer<void>();
+  for (final (code, body) in [(200, "not JSON"), (200, '''{"data":{}}'''), (500, "Fixture native server error")]) {
+    test("a start answered without a usable attempt ends as failed at once: $code/$body", () async {
       final fixture = _Fixture(
-        override: (request) {
-          if (request.method != "POST") return null;
-          started.complete();
-          return Future.value(http.Response(body, 200));
-        },
+        override: (request) => request.method == "POST" ? Future.value(http.Response(body, code)) : null,
       );
       final operation = await fixture.begin();
       final observation = _Observation(operation: operation);
-      await started.future;
-      await expectLater(operation.cancel(), throwsA(isA<V2McpAuthenticationException>()));
-      expect(observation.done.isCompleted, isFalse);
-      await fixture.service.dispose();
-      expect(await observation.terminal.future, isA<PluginMcpAuthenticationFailed>());
       await observation.done.future;
+      expect(observation.events, [isA<PluginMcpAuthenticationFailed>()]);
+      await operation.cancel();
       expect(fixture.calls.where((request) => request.method == "POST"), hasLength(1));
+      expect(fixture.calls.any((request) => request.method == "DELETE"), isFalse);
     });
   }
+
+  test("an unanswered start fails after 90 s; its late attempt is cancelled and never reaches the next sign-in", () {
+    fakeAsync((async) {
+      final starts = <Completer<http.Response>>[];
+      final fixture = _Fixture(
+        override: (request) {
+          if (request.method != "POST") return null;
+          starts.add(Completer());
+          return starts.last.future;
+        },
+      );
+      _Observation begin() {
+        late final _Observation observation;
+        unawaited(fixture.begin().then((operation) => observation = _Observation(operation: operation)));
+        async.flushMicrotasks();
+        return observation;
+      }
+
+      final first = begin();
+      var cancelled = false;
+      unawaited(first.operation.cancel().then((_) => cancelled = true));
+      async.elapse(const Duration(seconds: 89));
+      expect(first.events, isEmpty);
+      expect(cancelled, isFalse);
+      async.elapse(const Duration(seconds: 1));
+      expect(first.events, [isA<PluginMcpAuthenticationFailed>()]);
+      expect(first.done.isCompleted, isTrue);
+      expect(cancelled, isTrue);
+
+      // The next sign-in starts while the first request is still open.
+      final second = begin();
+      expect(starts, hasLength(2));
+      starts.last.complete(_attempt(mode: "auto"));
+      async.elapse(const Duration(milliseconds: 5));
+      expect(second.events, [isA<PluginMcpAuthenticationChallenge>()]);
+
+      starts.first.complete(_attempt(mode: "auto", id: "attempt-late", state: "late-state"));
+      async.elapse(const Duration(milliseconds: 5));
+      expect(
+        fixture.calls.where((request) => request.method == "DELETE").map((request) => request.url.path),
+        ["/api/integration/native-integration/connect/oauth/attempt-late"],
+      );
+      expect(first.events, hasLength(1));
+      expect(second.events, hasLength(1));
+
+      Object? rejection;
+      unawaited(
+        second.operation
+            .submitCallback(
+              callbackUri: Uri.parse("http://127.0.0.1:3456/callback?state=late-state&code=fixture-code"),
+            )
+            .then<void>((_) {}, onError: (Object error) => rejection = error),
+      );
+      async.flushMicrotasks();
+      expect(rejection, isA<PluginMcpAuthenticationCallbackRejectedException>());
+      expect(fixture.calls.any((request) => request.url.port == 3456), isFalse);
+
+      fixture.status = "complete";
+      async.elapse(const Duration(milliseconds: 5));
+      expect(second.events.last, isA<PluginMcpAuthenticationCompleted>());
+    });
+  });
+
+  group("failures keep OpenCode's route and status, never its answer:", () {
+    const answer = "Unable to reach https://private.fixture.invalid/mcp";
+    const route = "/api/integration/{id}/connect/oauth";
+    http.Response failure({required int code}) => http.Response(answer, code);
+    List<String> captureLogs() {
+      final logs = <String>[];
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      Log.sink = logs.add;
+      return logs;
+    }
+
+    void expectLogged({required String text, required String failure}) {
+      expect(text, contains("(OpenCodeApiException: $failure)"));
+      expect(text, isNot(contains("private.fixture.invalid")));
+    }
+
+    for (final code in [400, 500]) {
+      test("start $code", () async {
+        final logs = captureLogs();
+        final fixture = _Fixture(
+          override: (request) => request.method == "POST" ? Future.value(failure(code: code)) : null,
+        );
+        final observation = _Observation(operation: await fixture.begin());
+        expect(
+          await observation.terminal.future,
+          isA<PluginMcpAuthenticationFailed>().having(
+            (event) => "${event.cause}",
+            "logged cause",
+            "OpenCode MCP authentication failed (OpenCodeApiException: POST $route failed with status $code)",
+          ),
+        );
+        expect(logs.join(), isNot(contains("private.fixture.invalid")));
+      });
+    }
+
+    test("status check", () async {
+      final logs = captureLogs();
+      var failing = true;
+      final fixture = _Fixture(
+        override: (request) => failing && request.method == "GET" && request.url.path.endsWith("/attempt-fixture")
+            ? Future.value(failure(code: 503))
+            : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      await observation.challenge.future;
+      while (!logs.any((line) => line.contains("MCP status failed"))) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expectLogged(text: logs.join(), failure: "GET $route/{id} failed with status 503");
+      failing = false;
+    });
+
+    test("cleanup when the runtime stops", () async {
+      final logs = captureLogs();
+      final fixture = _Fixture(
+        override: (request) => request.method == "DELETE" ? Future.value(failure(code: 500)) : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      await observation.challenge.future;
+      await fixture.service.dispose();
+      expect(logs.join(), contains("Runtime MCP cleanup uncertain"));
+      expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+    });
+
+    test("cleanup of an unusable challenge", () async {
+      final logs = captureLogs();
+      var failing = true;
+      final fixture = _Fixture(
+        override: (request) => switch (request.method) {
+          "POST" => Future.value(_attempt(mode: "code")),
+          "DELETE" when failing => Future.value(failure(code: 500)),
+          _ => null,
+        },
+      );
+      _Observation(operation: await fixture.begin());
+      while (!logs.any((line) => line.contains("Invalid MCP challenge cleanup failed"))) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+      failing = false;
+    });
+
+    test("cleanup of a late start", () {
+      fakeAsync((async) {
+        final logs = captureLogs();
+        final response = Completer<http.Response>();
+        final fixture = _Fixture(
+          override: (request) => switch (request.method) {
+            "POST" => response.future,
+            "DELETE" => Future.value(failure(code: 500)),
+            _ => null,
+          },
+        );
+        unawaited(fixture.begin().then((operation) => _Observation(operation: operation)));
+        async.elapse(const Duration(seconds: 90));
+        response.complete(_attempt(mode: "auto"));
+        async.flushMicrotasks();
+        expect(logs.join(), contains("Late MCP start cleanup failed"));
+        expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+      });
+    });
+
+    test("any other error shows its type only", () {
+      expect(
+        "${const V2McpAuthenticationException(innerError: FormatException(answer))}",
+        "OpenCode MCP authentication failed (FormatException)",
+      );
+    });
+  });
 
   test("invalid native challenge is cancelled using its retained handle", () async {
     final fixture = _Fixture(

@@ -56,7 +56,6 @@ sealed class const _LoginState();
 final class const _Unactivated() extends _LoginState;
 final class const _Preparing() extends _LoginState;
 final class const _Active({required final V2McpAuthenticationAttempt attempt}) extends _LoginState;
-final class const _Uncertain() extends _LoginState;
 final class const _Retired() extends _LoginState;
 
 sealed class const _Cancellation();
@@ -69,6 +68,10 @@ final class _V2McpLogin({
   required final V2McpAuthenticationTarget _target,
   required final Duration _pollInterval,
 }) {
+  /// OpenCode answers a start only once the MCP server has answered it, so a
+  /// server that never does would otherwise hold the sign-in for good.
+  static const _startTimeout = Duration(seconds: 90);
+
   _LoginState _state = const _Unactivated();
   final _started = Completer<V2McpAuthenticationAttempt?>();
   final _done = Completer<void>();
@@ -102,6 +105,7 @@ final class _V2McpLogin({
   }
 
   Future<void> _run() async {
+    final startLimit = Timer(_startTimeout, _giveUpStart);
     try {
       final attempt = await _repository.startMcpAuthentication(target: _target);
       _started.complete(attempt);
@@ -115,23 +119,25 @@ final class _V2McpLogin({
           ),
         );
       }
-    } on V2McpAuthenticationStartRejected catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
+      // Without a challenge no sign-in page was opened, so nothing can still
+      // complete here, whatever the native side made of the request.
       _finish(
         event: _failure(error: error, stackTrace: stackTrace),
       );
-    } on Object catch (error, stackTrace) {
-      if (_state is! _Retired) {
-        _state = const _Uncertain();
-      }
-      Log.w("[opencode-v2] MCP start uncertain for ${_target.integrationId}", error, stackTrace);
     } finally {
+      startLimit.cancel();
       if (!_started.isCompleted) _started.complete(null);
     }
     if (_state case _Active(attempt: V2McpAuthenticationInvalid())) {
       // An unusable challenge still owns the returned native attempt.
       unawaited(
         _cancel().catchError((Object error, StackTrace stackTrace) {
-          Log.w("[opencode-v2] Invalid MCP challenge cleanup failed for ${_target.integrationId}", error, stackTrace);
+          Log.w(
+            "[opencode-v2] Invalid MCP challenge cleanup failed for ${_target.integrationId}",
+            V2McpAuthenticationException(innerError: error),
+            stackTrace,
+          );
         }),
       );
     }
@@ -158,11 +164,34 @@ final class _V2McpLogin({
         if (_state is _Retired) return;
         Log.w(
           "[opencode-v2] MCP status failed for ${_target.integrationId}; retaining native ownership",
-          error,
+          V2McpAuthenticationException(innerError: error),
           stackTrace,
         );
       }
       await Future.any<void>([Future<void>.delayed(_pollInterval), done]);
+    }
+  }
+
+  void _giveUpStart() {
+    if (_state is! _Preparing) return;
+    _finish(
+      event: _failure(
+        error: TimeoutException("OpenCode did not answer the MCP sign-in start", _startTimeout),
+        stackTrace: StackTrace.current,
+      ),
+    );
+    unawaited(_cancelLateStart());
+  }
+
+  Future<void> _cancelLateStart() async {
+    try {
+      if (await _started.future case final attempt?) await _retireNative(attempt: attempt);
+    } on Object catch (error, stackTrace) {
+      Log.w(
+        "[opencode-v2] Late MCP start cleanup failed for ${_target.integrationId}",
+        V2McpAuthenticationException(innerError: error),
+        stackTrace,
+      );
     }
   }
 
@@ -202,7 +231,7 @@ final class _V2McpLogin({
       _finish(event: null);
       return;
     }
-    await _started.future;
+    await Future.any<void>([_started.future, done]);
     if (_state is _Retired) return;
     if (_state case _Active(:final attempt)) {
       final before = await _repository.getMcpAuthenticationStatus(target: _target, attemptId: attempt.attemptId);
@@ -251,13 +280,17 @@ final class _V2McpLogin({
       await (() async {
         final attempt = switch (previous) {
           _Active(:final attempt) => attempt,
-          _Unactivated() || _Preparing() || _Uncertain() || _Retired() => await _started.future,
+          _Unactivated() || _Preparing() || _Retired() => await _started.future,
         };
         if (attempt == null) throw StateError("Native start has no acknowledged attempt handle");
         await _retireNative(attempt: attempt);
       })().timeout(const Duration(seconds: 3));
     } on Object catch (error, stackTrace) {
-      Log.w("[opencode-v2] Runtime MCP cleanup uncertain for ${_target.integrationId}", error, stackTrace);
+      Log.w(
+        "[opencode-v2] Runtime MCP cleanup uncertain for ${_target.integrationId}",
+        V2McpAuthenticationException(innerError: error),
+        stackTrace,
+      );
     }
   }
 

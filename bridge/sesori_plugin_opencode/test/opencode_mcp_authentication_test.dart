@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:opencode_plugin/src/active_session_tracker.dart";
@@ -310,22 +311,58 @@ void main() {
     (200, "malformed"),
     (200, '{"authorizationUrl":"$_authorization","oauthState":"different"}'),
   ]) {
-    test("uncertain start retains ownership without DELETE credentials: $code/$body", () async {
-      final started = Completer<void>();
+    test("a start without a usable answer ends as failed without DELETE credentials: $code/$body", () async {
       final fixture = _Fixture(
-        override: (request) {
-          if (request.method != "POST") return null;
-          started.complete();
-          return Future.value(http.Response(body, code));
-        },
+        override: (request) => request.method == "POST" ? Future.value(http.Response(body, code)) : null,
       );
       final observation = _Observation(operation: await fixture.begin());
-      await started.future;
-      expect(observation.done.isCompleted, isFalse);
-      await fixture.authentication.dispose();
+      expect(await observation.terminal.future, isA<PluginMcpAuthenticationFailed>());
       await observation.done.future;
       expect(fixture.calls.any((request) => request.method == "DELETE"), isFalse);
       expect(fixture.calls.where((request) => request.method == "POST"), hasLength(1));
+    });
+  }
+
+  test("an unanswered start fails after 90 s and ignores a late answer", () {
+    fakeAsync((async) {
+      final response = Completer<http.Response>();
+      final fixture = _Fixture(override: (request) => request.method == "POST" ? response.future : null);
+      late final _Observation observation;
+      unawaited(fixture.begin().then((operation) => observation = _Observation(operation: operation)));
+      async.elapse(const Duration(seconds: 89));
+      expect(observation.terminal.isCompleted, isFalse);
+      async.elapse(const Duration(seconds: 1));
+      expect(observation.terminal.isCompleted, isTrue);
+      expect(observation.done.isCompleted, isTrue);
+      response.complete(
+        http.Response(jsonEncode({"authorizationUrl": _authorization, "oauthState": "fixture-state"}), 200),
+      );
+      async.flushMicrotasks();
+      expect(observation.challenge.isCompleted, isFalse);
+    });
+  });
+
+  for (final code in [400, 500]) {
+    test("a failed start keeps OpenCode's route and status, never its answer or the server's name: $code", () async {
+      final logs = <String>[];
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      Log.sink = logs.add;
+      final fixture = _Fixture(
+        override: (request) => request.method == "POST"
+            ? Future.value(http.Response("Unable to reach https://private.fixture.invalid/mcp", code))
+            : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      expect(
+        await observation.terminal.future,
+        isA<PluginMcpAuthenticationFailed>().having(
+          (event) => "${event.cause}",
+          "logged cause",
+          "OpenCode MCP authentication failed (OpenCodeApiException: POST /mcp/{id}/auth failed with status $code)",
+        ),
+      );
+      expect(logs.join(), isNot(contains("private.fixture.invalid")));
     });
   }
 
