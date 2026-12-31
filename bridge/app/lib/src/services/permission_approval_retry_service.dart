@@ -176,7 +176,7 @@ class PermissionApprovalRetryService({
     // The tool and description come from the agent's harness: they must not
     // break the notice's frame.
     final what = _unframed(
-      text: permission.description.isEmpty ? permission.tool : "${permission.tool} (${permission.description})",
+      text: permission.description.isEmpty ? permission.tool : "${permission.tool} (${permission.description.trim()})",
     );
     final why = yoloOff
         ? "YOLO was switched off before it could approve it"

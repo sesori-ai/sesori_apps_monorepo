@@ -54,7 +54,7 @@ void main() {
       final asked = emitted.single as BridgeSsePermissionAsked;
       expect(asked.sessionID, "s1");
       expect(asked.tool, "execute");
-      expect(asked.description, "Run rm");
+      expect(asked.description, "    Run rm");
       expect(asked.requestID, isNotEmpty);
       expect(asked.allowAlways, isTrue);
     });

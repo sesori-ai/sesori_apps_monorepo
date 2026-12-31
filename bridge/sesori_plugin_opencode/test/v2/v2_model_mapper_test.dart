@@ -111,7 +111,7 @@ void main() {
       }),
       displaySessionId: "root",
     );
-    expect(permission.description, "Approval needed");
+    expect(permission.description, "    Approval needed");
     expect(permission.displaySessionId, "root");
     expect(permission.tool, "bash");
     final command = mapper.mapCommand(command: CommandInfo.fromJson(const <String, dynamic>{"name": "review"}));

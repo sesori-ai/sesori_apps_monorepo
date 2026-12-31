@@ -596,13 +596,13 @@ class _TranscriptHeldWhileRequestSettlesState() extends State<_TranscriptHeldWhi
 
 /// A needs-you card's preview of a request: its first line as the words the
 /// request's modal renders, so a bridge's `**bold**` warning reads without its
-/// markers.
+/// markers and a command keeps every character. "…" says that more follows.
 @visibleForTesting
 String needsYouRequestLine({required String text}) {
-  final firstLine = text.trim().split("\n").first;
   // The card shows words beside a label, never a picture.
-  final plain = markdownPlainText(markdown: firstLine, nameImage: null);
-  return plain.isEmpty ? firstLine : plain;
+  final plain = markdownPlainText(markdown: text, nameImage: null);
+  final lines = (plain.isEmpty ? text.trim() : plain).split("\n");
+  return lines.length == 1 ? lines.first : "${lines.first} …";
 }
 
 bool hasActiveWork({

@@ -41,6 +41,8 @@ export "src/lifecycle/runtime_provision_progress.dart";
 export "src/lifecycle/start_abort_signal.dart";
 export "src/lifecycle/steady_plugin_lifecycle.dart";
 export "src/log.dart";
+export "src/markdown_code_block.dart";
+export "src/markdown_words.dart";
 export "src/mcp_authentication_plugin_api.dart";
 export "src/mcp_connector_setup_plugin_api.dart";
 export "src/mcp_management_plugin_api.dart";

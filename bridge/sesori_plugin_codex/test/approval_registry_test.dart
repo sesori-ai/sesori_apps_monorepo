@@ -106,6 +106,30 @@ void main() {
       },
     );
 
+    test("command approval writes hidden characters out in every part", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 46,
+          method: "item/commandExecution/requestApproval",
+          params: {
+            "threadId": "t-1",
+            "turnId": "turn-1",
+            "itemId": "i-1",
+            "startedAtMs": 0,
+            "command": "ls\u00a0-a",
+            "cwd": "/work\u200b\n\n    rm x",
+            "reason": "    look\u202e *around*",
+          },
+        ),
+      );
+      await pump();
+      expect(
+        (emitted.single as BridgeSsePermissionAsked).description,
+        "    ls⟨U+00A0⟩-a\n\nWorking directory: `/work⟨U+200B⟩⟨U+000A⟩⟨U+000A⟩    rm x`\n\n"
+        r"look⟨U\+202E⟩ \*around\*",
+      );
+    });
+
     test(
       "command approval keeps every line of a multi-line command verbatim",
       () async {
@@ -151,7 +175,7 @@ void main() {
         final event = emitted.single as BridgeSsePermissionAsked;
         expect(event.tool, equals("patch"));
         expect(event.sessionID, equals("t-2"));
-        expect(event.description, equals("write foo.dart"));
+        expect(event.description, equals("    write foo.dart"));
       },
     );
 
@@ -719,7 +743,7 @@ void main() {
 
         final asked = emitted.single as BridgeSsePermissionAsked;
         expect(asked.sessionID, equals("t-3"));
-        expect(asked.description, equals("Allow Calendar to create an event?"));
+        expect(asked.description, equals("    Allow Calendar to create an event?"));
         expect(asked.allowAlways, isTrue);
         expect(registry.pendingPermissionsForSession(sessionId: "t-3"), hasLength(1));
         expect(registry.pendingPermissionsForSession(sessionId: "t-3").single.allowAlways, isTrue);

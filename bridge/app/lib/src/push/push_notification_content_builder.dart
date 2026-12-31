@@ -218,7 +218,7 @@ class const PushNotificationContentBuilder() {
     final codeSpan = RegExp(r"(`+) ?(.+?) ?\1");
     return markdown
         .split("\n")
-        .where((line) => line.trim().isNotEmpty && !line.trimLeft().startsWith("```"))
+        .where((line) => line.trim().isNotEmpty && !line.startsWith("```"))
         .map(
           (line) => line.startsWith("    ") || line.startsWith("\t")
               ? line.trim()

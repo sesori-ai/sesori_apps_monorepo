@@ -120,7 +120,7 @@ class const PluginModelMapper({
       sessionID: permission.sessionID,
       displaySessionId: displaySessionId,
       tool: permission.permission,
-      description: permission.patterns.join(", "),
+      description: markdownCodeBlock(text: permission.patterns.join(", ")),
       allowAlways: true,
     );
   }

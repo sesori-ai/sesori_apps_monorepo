@@ -59,6 +59,13 @@ class CursorApprovalRegistry({
         CursorMcpProtocol.sesoriToolOfPermissionTitle(title: title, serverName: serverName) != null;
   }
 
+  /// Cursor puts a command between backticks.
+  @override
+  String permissionSubject({required String title, required String? kind}) =>
+      kind == "execute" && title.length > 2 && title.startsWith("`") && title.endsWith("`")
+      ? title.substring(1, title.length - 1)
+      : title;
+
   @override
   bool handleExtensionRequest(AcpServerRequest request) {
     switch (request.method) {

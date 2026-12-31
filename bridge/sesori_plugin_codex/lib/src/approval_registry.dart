@@ -607,15 +607,22 @@ class ApprovalRegistry({
     };
     final command = entry.params["command"];
     if (command is! String || command.trim().isEmpty) {
-      return reason ?? _descriptionFallback(method: entry.method, params: entry.params);
+      return markdownCodeBlock(
+        text: reason ?? _descriptionFallback(method: entry.method, params: entry.params),
+      );
     }
     final cwd = entry.params["cwd"];
     return [
-      command.split("\n").map((line) => "    $line").join("\n"),
-      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: cwd)}",
-      if (reason != null && reason.isNotEmpty) reason,
+      markdownCodeBlock(text: command),
+      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: _oneLine(text: cwd))}",
+      if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
     ].join("\n\n");
   }
+
+  /// [text] with its line breaks and tabs written out too: a blank line would
+  /// end the code span.
+  static String _oneLine({required String text}) =>
+      visibleText(text: text).replaceAll("\n", "⟨U+000A⟩").replaceAll("\t", "⟨U+0009⟩");
 
   /// Wraps [text] in a Markdown code span whose backtick fence is longer than
   /// any backtick run inside it, so the text renders literally.

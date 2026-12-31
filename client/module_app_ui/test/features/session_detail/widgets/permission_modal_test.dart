@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -250,6 +251,38 @@ void main() {
       findsNothing,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("shows a command block character for character", (tester) async {
+    const command =
+        "echo *a* _b_ `c` ~~d~~ [x](y) <b> &amp; \\* https://example.com\n"
+        "-⟨U+007C⟩\n"
+        "```\n"
+        "-|\n"
+        "\n"
+        "# e\n"
+        "\tif | f |⟨U+202E⟩\n"
+        "~~~";
+    final router = _createRouter(
+      permission: _permission.copyWith(description: command.split("\n").map((line) => "    $line").join("\n")),
+      capture: _ReplyCapture(),
+    );
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+
+    expect(find.byWidgetPredicate((widget) => widget is SelectableText && widget.data == command), findsOneWidget);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call case MethodCall(method: "Clipboard.setData", arguments: {"text": final String text})) copied = text;
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.tap(find.byType(PregoCopyIconButton));
+    await tester.pumpAndSettle();
+    expect(copied, command);
   });
 
   testWidgets("tints a diff block's removed and added lines, and their changed words more strongly", (tester) async {

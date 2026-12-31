@@ -265,4 +265,20 @@ void main() {
       "git commit -m `date`\ngit push\nWorking directory: /tmp/a`b\nNeeds network",
     );
   });
+
+  test("keeps every line of a command as it is", () {
+    String? body({required String description}) => contentBuilder
+        .extractNotificationData(
+          event: SesoriSseEvent.permissionAsked(
+            requestID: "r-1",
+            sessionID: "s-1",
+            displaySessionId: null,
+            tool: "exec",
+            description: description,
+          ),
+        )
+        ?.body;
+
+    expect(body(description: "    echo *a* `b`\n    ```\n    [x](y)"), "echo *a* `b`\n```\n[x](y)");
+  });
 }
