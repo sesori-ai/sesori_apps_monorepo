@@ -12,6 +12,7 @@ extension LoginFailedReasonLocalization on LoginFailedReason {
     LoginFailedReason.emailRequired => loc.emailRequired,
     LoginFailedReason.passwordRequired => loc.passwordRequired,
     LoginFailedReason.emailPasswordMismatch => loc.loginEmailPasswordMismatch,
+    LoginFailedReason.tooManyTries => loc.loginTooManyTries,
     LoginFailedReason.serverUnreachable => loc.loginServerUnreachable,
     LoginFailedReason.unknown => loc.loginError,
   };

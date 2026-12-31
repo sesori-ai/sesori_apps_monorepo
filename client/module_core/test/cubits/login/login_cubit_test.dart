@@ -8,6 +8,7 @@ import "package:sesori_auth/sesori_auth.dart"
     show
         AuthLoginResult,
         EmailLoginMismatch,
+        EmailLoginTooManyTries,
         OAuthFlowDenied,
         OAuthFlowExpired,
         OAuthFlowProvider,
@@ -679,32 +680,37 @@ void main() {
         },
       );
 
-      blocTest<LoginCubit, LoginState>(
-        "loginWithEmail says when the email and password don't match",
-        build: buildCubit,
-        act: (cubit) async {
-          when(
-            () => mockAuthSession.loginWithEmail(
-              email: any(named: "email"),
-              password: any(named: "password"),
+      for (final (error, reason) in const [
+        (EmailLoginMismatch(), LoginFailedReason.emailPasswordMismatch),
+        (EmailLoginTooManyTries(), LoginFailedReason.tooManyTries),
+      ]) {
+        blocTest<LoginCubit, LoginState>(
+          "loginWithEmail ends as ${reason.name} on $error",
+          build: buildCubit,
+          act: (cubit) async {
+            when(
+              () => mockAuthSession.loginWithEmail(
+                email: any(named: "email"),
+                password: any(named: "password"),
+              ),
+            ).thenThrow(error);
+            await cubit.loginWithEmail(
+              email: "test@example.com",
+              password: "wrongpassword",
+            );
+          },
+          expect: () => [
+            isA<LoginAuthenticating>(),
+            isA<LoginFailed>().having((state) => state.reason, "reason", reason),
+          ],
+          verify: (_) => verify(
+            () => mockInstallationAnalyticsService.loginAttemptFailed(
+              provider: AuthProvider.email,
+              cause: LoginAttemptFailureCause.authentication,
             ),
-          ).thenThrow(const EmailLoginMismatch());
-          await cubit.loginWithEmail(
-            email: "test@example.com",
-            password: "wrongpassword",
-          );
-        },
-        expect: () => [
-          isA<LoginAuthenticating>(),
-          isA<LoginFailed>().having((state) => state.reason, "reason", LoginFailedReason.emailPasswordMismatch),
-        ],
-        verify: (_) => verify(
-          () => mockInstallationAnalyticsService.loginAttemptFailed(
-            provider: AuthProvider.email,
-            cause: LoginAttemptFailureCause.authentication,
-          ),
-        ).called(1),
-      );
+          ).called(1),
+        );
+      }
 
       blocTest<LoginCubit, LoginState>(
         "loginWithEmail shows validation error for empty email",

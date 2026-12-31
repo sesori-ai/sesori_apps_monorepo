@@ -751,6 +751,9 @@ class AuthManager(
     if (response.statusCode == 401) {
       throw const EmailLoginMismatch();
     }
+    if (response.statusCode == 429) {
+      throw const EmailLoginTooManyTries();
+    }
     _ensureSuccess(response, context: "Email/password login failed");
 
     return await _completeInteractiveLogin(

@@ -218,6 +218,7 @@ class LoginCubit({
     // package:http wraps a lost connection, but not one lost during the TLS handshake.
     ClientException() || TlsException() || TimeoutException() => LoginFailedReason.serverUnreachable,
     EmailLoginMismatch() => LoginFailedReason.emailPasswordMismatch,
+    EmailLoginTooManyTries() => LoginFailedReason.tooManyTries,
     _ => LoginFailedReason.unknown,
   };
 

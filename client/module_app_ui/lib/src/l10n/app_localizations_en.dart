@@ -2903,6 +2903,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginEmailPasswordMismatch => 'That email and password don\'t match.';
 
   @override
+  String get loginTooManyTries => 'Too many tries. Wait a minute and try again.';
+
+  @override
   String get loginServerUnreachable => 'Couldn\'t reach Sesori. Check your connection and try again.';
 
   @override

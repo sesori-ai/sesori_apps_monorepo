@@ -786,7 +786,11 @@ void main() {
       verifyNever(() => mockTokenStorage.saveUser(any()));
     });
 
-    for (final (status, matcher) in [(401, isA<EmailLoginMismatch>()), (500, isA<StateError>())]) {
+    for (final (status, matcher) in [
+      (401, isA<EmailLoginMismatch>()),
+      (429, isA<EmailLoginTooManyTries>()),
+      (500, isA<StateError>()),
+    ]) {
       test("an email sign-in answered with $status fails as its own kind", () async {
         when(
           () => mockHttpClient.post(

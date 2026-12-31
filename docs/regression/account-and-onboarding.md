@@ -27,8 +27,9 @@ participates.
 - A failed sign-in is titled "Sign-in failed" on phone and desktop. One whose
   request never got an answer (no connection, or none within 35 seconds) says
   "Couldn't reach Sesori. Check your connection and try again."; an error answer
-  from the server says "Please try again.", and a wrong email or password "That
-  email and password don't match."
+  from the server says "Please try again.", a wrong email or password "That email
+  and password don't match.", and too many email tries in a minute "Too many
+  tries. Wait a minute and try again."
 - While a browser sign-in waits, a failed request to the login server is tried
   again until the sign-in's time is up. An app or desktop restarted in the
   meantime shows the same waiting sign-in again, without opening the browser,
