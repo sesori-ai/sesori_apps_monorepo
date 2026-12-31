@@ -110,8 +110,7 @@ class const SesoriInboxFilterButton({
 Duration _duration({required BuildContext context}) =>
     context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
 
-/// Whether text is large enough to fill the chips' tap targets, and to need
-/// the buttons one below the other.
+/// Whether text is large enough to fill the chips' tap targets.
 bool _isLarge({required BuildContext context}) => MediaQuery.textScalerOf(context).scale(10) > 13;
 
 String _typeLabel({required InboxItemType type, required AppLocalizations loc}) => switch (type) {
@@ -248,20 +247,7 @@ class _FilterChoicesState() extends State<_FilterChoices> {
           chosen: _chosen.priority,
           choose: (priority) => _chosen.copyWith(priority: priority),
         ),
-        if (large)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: PregoSpacing.md,
-            children: [show, clear],
-          )
-        else
-          Row(
-            spacing: PregoSpacing.md,
-            children: [
-              Expanded(child: clear),
-              Expanded(child: show),
-            ],
-          ),
+        PregoSheetActions(secondary: clear, primary: show),
       ],
     );
   }

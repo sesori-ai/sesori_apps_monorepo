@@ -236,6 +236,16 @@ void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
 
+/// Grows small text most and leaves large sizes alone, as Android does at
+/// 200 %.
+class const _UnevenTextScaler() extends TextScaler {
+  @override
+  double scale(double fontSize) => fontSize >= 100 ? fontSize : fontSize * (2 - fontSize / 100);
+
+  @override
+  double get textScaleFactor => 2;
+}
+
 void main() {
   test("an item opened from its notification says why it no longer waits", () {
     final loc = lookupAppLocalizations(const Locale("en"));
@@ -2368,7 +2378,12 @@ void main() {
     final clear = find.byKey(const Key("sesori-inbox-item-filter-clear"));
 
     /// Shows [initial] in a list whose choices take effect.
-    Future<void> pumpList(WidgetTester tester, {required InboxLoaded initial, required bool compact}) async {
+    Future<void> pumpList(
+      WidgetTester tester, {
+      required InboxLoaded initial,
+      required bool compact,
+      TextScaler textScaler = TextScaler.noScaling,
+    }) async {
       final states = StreamController<InboxState>.broadcast();
       addTearDown(states.close);
       whenListen(cubit, states.stream, initialState: initial);
@@ -2400,6 +2415,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child ?? const SizedBox(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -2532,20 +2551,23 @@ void main() {
       expect(find.text("Your filter hides 4 done items."), findsOneWidget);
     });
 
-    testWidgets("its choices fit 320 wide with large text", (tester) async {
+    testWidgets("its choices fit 320 wide with large text, its buttons one below the other", (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpList(tester, initial: loaded(), compact: false);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(show);
-      await tester.pumpAndSettle();
-      await tester.tap(show);
-      verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(1);
+      for (final textScaler in const [TextScaler.linear(2), _UnevenTextScaler()]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpList(tester, initial: loaded(), compact: false, textScaler: textScaler);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(show);
+        await tester.pumpAndSettle();
+        final reset = find.byKey(const Key("sesori-inbox-item-filter-reset"));
+        expect(tester.getTopLeft(reset).dy, greaterThan(tester.getBottomLeft(show).dy), reason: "$textScaler");
+        await tester.tap(show);
+        await tester.pumpAndSettle();
+      }
+      verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(2);
     });
   });
 
