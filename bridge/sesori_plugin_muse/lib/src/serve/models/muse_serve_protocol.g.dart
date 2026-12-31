@@ -487,8 +487,8 @@ _MuseApprovalStage _$MuseApprovalStageFromJson(Map json) => _MuseApprovalStage(
   requirementId: MuseApprovalRequirementRef.fromJson(
     Map<String, dynamic>.from(json['requirementId'] as Map),
   ),
-  position: (json['position'] as num).toInt(),
-  totalStages: (json['totalStages'] as num).toInt(),
+  position: (json['position'] as num?)?.toInt(),
+  totalStages: (json['totalStages'] as num?)?.toInt(),
 );
 
 _MuseApprovalRequestParams _$MuseApprovalRequestParamsFromJson(Map json) =>

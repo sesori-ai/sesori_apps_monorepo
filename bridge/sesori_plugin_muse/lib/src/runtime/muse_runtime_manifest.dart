@@ -13,10 +13,10 @@ import "../muse_identity.dart";
 class const MuseRuntimeManifest() extends RuntimeManifest {
   static final SemanticRuntimeVersion _minPathVersion = SemanticRuntimeVersion.parse(value: "1.4.28");
 
-  static const String targetVersion = "1.5.1";
+  static const String targetVersion = "1.5.5";
 
   /// Meta's full build id for [targetVersion]; release downloads are keyed by it.
-  static const String targetBuild = "1.5.1-R11278.1";
+  static const String targetBuild = "1.5.5-R11585.1";
 
   static final SemanticRuntimeVersion _bundledVersion = SemanticRuntimeVersion.parse(value: targetVersion);
 
@@ -24,31 +24,31 @@ class const MuseRuntimeManifest() extends RuntimeManifest {
     PlatformOs.macos: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "muse-aarch64-macos",
-        sha256: "b412695ab374939b701bec2811f934e14effdcc2a784968e45aa044fcdd159f1",
+        sha256: "5912277c370f588216b182d2df9b747cf0cfe019cb68d4b3ea5b4a4642bde272",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "muse-x86-macos",
-        sha256: "e3445c328061aa7630991f522defea91f7e05f0c88f5e923e44fff4d64c0179f",
+        sha256: "090887eea7ddd74cad650fb4974d35492e21fcb2daabfda57f93570dcdfec41e",
       ),
     },
     PlatformOs.linux: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "muse-aarch64-linux",
-        sha256: "132420aa4fc4fc53adfea24443274bc62fe5648a44987854096803fc47e9f0de",
+        sha256: "ca1f71034563d1542d8a0d3a78cf1f2ecc1aa9342fa2976de66de3f04e102a13",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "muse-x86-linux",
-        sha256: "2b1058e2aff3ed9e5d80c07a9e293ba90f27409efae0b1d9dff728c32197fbec",
+        sha256: "cd34211ca3e22a1847108c0ea2631a54f5e682b5c4ccda2312443685cde409af",
       ),
     },
     PlatformOs.windows: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "muse-aarch64-windows.exe",
-        sha256: "91c2b48aa8031c1b0b839bb3f2b6ae875460a5d7f1ca6b9985eb68b28613ab90",
+        sha256: "6bb607ab39453283252582034f504776dbd9116da3563954b7ce68f1aedf8019",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "muse-x86-windows.exe",
-        sha256: "0d247ef99e26098b7a03a020bb304558792ffbee7856e461598903513a335fd3",
+        sha256: "99312f8592c9cc94ff487e289b81b4828487a3832cbc926ccb214e3dec9445a4",
       ),
     },
   };
@@ -74,7 +74,7 @@ class const MuseRuntimeManifest() extends RuntimeManifest {
   @override
   RuntimeVersion get bundledVersion => _bundledVersion;
 
-  /// `muse --version` prints `Muse Code 1.5.1 (1.5.1-R11278.1)`; the bare
+  /// `muse --version` prints `Muse Code 1.5.5 (1.5.5-R11585.1)`; the bare
   /// semver token is the version.
   @override
   RuntimeVersion? parseVersion({required String value}) => SemanticRuntimeVersion.tryParse(value: value);

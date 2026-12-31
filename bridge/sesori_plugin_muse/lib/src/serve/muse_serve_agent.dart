@@ -575,9 +575,10 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
   static String _approvalLabel({required MuseApprovalRequestParams params}) {
     final current = params.currentRequirementId.sourceIndex;
     final part = params.subject.stages?.where((s) => s.requirementId.sourceIndex == current).firstOrNull;
-    return part == null || part.totalStages < 2
-        ? params.toolName
-        : "${params.toolName} · part ${part.position} of ${part.totalStages}";
+    if (part case MuseApprovalStage(:final position?, :final totalStages?) when totalStages > 1) {
+      return "${params.toolName} · part $position of $totalStages";
+    }
+    return params.toolName;
   }
 
   /// Stops a turn that waits on an approval nobody can answer, and fails its

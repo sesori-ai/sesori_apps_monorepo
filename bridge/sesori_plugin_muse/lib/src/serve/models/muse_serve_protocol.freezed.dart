@@ -4172,7 +4172,7 @@ as List<MuseApprovalStage>?,
 /// @nodoc
 mixin _$MuseApprovalStage {
 
- MuseApprovalRequirementRef get requirementId; int get position; int get totalStages;
+ MuseApprovalRequirementRef get requirementId; int? get position; int? get totalStages;
 /// Create a copy of MuseApprovalStage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4208,7 +4208,7 @@ abstract mixin class $MuseApprovalStageCopyWith<$Res>  {
   factory $MuseApprovalStageCopyWith(MuseApprovalStage value, $Res Function(MuseApprovalStage) _then) = _$MuseApprovalStageCopyWithImpl;
 @useResult
 $Res call({
- MuseApprovalRequirementRef requirementId, int position, int totalStages
+ MuseApprovalRequirementRef requirementId, int? position, int? totalStages
 });
 
 
@@ -4225,12 +4225,12 @@ class _$MuseApprovalStageCopyWithImpl<$Res>
 
 /// Create a copy of MuseApprovalStage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? requirementId = null,Object? position = null,Object? totalStages = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? requirementId = null,Object? position = freezed,Object? totalStages = freezed,}) {
   return _then(MuseApprovalStage(
 requirementId: null == requirementId ? _self.requirementId : requirementId // ignore: cast_nullable_to_non_nullable
-as MuseApprovalRequirementRef,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
-as int,totalStages: null == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
-as int,
+as MuseApprovalRequirementRef,position: freezed == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as int?,totalStages: freezed == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -4246,8 +4246,8 @@ class _MuseApprovalStage implements MuseApprovalStage {
   factory _MuseApprovalStage.fromJson(Map<String, dynamic> json) => _$MuseApprovalStageFromJson(json);
 
 @override final  MuseApprovalRequirementRef requirementId;
-@override final  int position;
-@override final  int totalStages;
+@override final  int? position;
+@override final  int? totalStages;
 
 /// Create a copy of MuseApprovalStage
 /// with the given fields replaced by the non-null parameter values.
@@ -4281,7 +4281,7 @@ abstract mixin class _$MuseApprovalStageCopyWith<$Res> implements $MuseApprovalS
   factory _$MuseApprovalStageCopyWith(_MuseApprovalStage value, $Res Function(_MuseApprovalStage) _then) = __$MuseApprovalStageCopyWithImpl;
 @override @useResult
 $Res call({
- MuseApprovalRequirementRef requirementId, int position, int totalStages
+ MuseApprovalRequirementRef requirementId, int? position, int? totalStages
 });
 
 
@@ -4298,12 +4298,12 @@ class __$MuseApprovalStageCopyWithImpl<$Res>
 
 /// Create a copy of MuseApprovalStage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? requirementId = null,Object? position = null,Object? totalStages = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? requirementId = null,Object? position = freezed,Object? totalStages = freezed,}) {
   return _then(_MuseApprovalStage(
 requirementId: null == requirementId ? _self.requirementId : requirementId // ignore: cast_nullable_to_non_nullable
-as MuseApprovalRequirementRef,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
-as int,totalStages: null == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
-as int,
+as MuseApprovalRequirementRef,position: freezed == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as int?,totalStages: freezed == totalStages ? _self.totalStages : totalStages // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

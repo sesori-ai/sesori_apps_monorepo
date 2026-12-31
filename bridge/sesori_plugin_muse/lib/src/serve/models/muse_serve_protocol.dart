@@ -1,6 +1,6 @@
 // Typed `muse serve` protocol (MSP) messages: only the requests, results and
 // notifications the Muse Code plugin sends or reads. Field names follow
-// `muse schema generate-ts` for Muse 1.4.28; 1.5.1 only added fields and the `steered`
+// `muse schema generate-ts` for Muse 1.4.28; 1.5.1 and 1.5.5 only added fields and the `steered`
 // compact status. MSP enums are open, so every enum read from Muse falls back to `unknown`.
 import "package:freezed_annotation/freezed_annotation.dart";
 
@@ -570,13 +570,14 @@ sealed class MuseApprovalSubject with _$MuseApprovalSubject {
 }
 
 /// One part of a chained shell command. Muse asks about each part that needs
-/// an answer on its own.
+/// an answer on its own. The numbers are only shown, so a missing one must not
+/// cost the question.
 @Freezed(fromJson: true, toJson: false)
 sealed class MuseApprovalStage with _$MuseApprovalStage {
   const factory({
     required MuseApprovalRequirementRef requirementId,
-    required int position,
-    required int totalStages,
+    required int? position,
+    required int? totalStages,
   }) = _MuseApprovalStage;
 
   factory fromJson(Map<String, dynamic> json) => _$MuseApprovalStageFromJson(json);
