@@ -41,6 +41,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFileAccessOpenSettings => 'Open System Settings';
 
   @override
+  String get desktopFileAccessSettingsOpenFailed => 'Could not open System Settings';
+
+  @override
   String get desktopFileAccessNotNow => 'Not now';
 
   @override
@@ -158,6 +161,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBridgeOpenLogs => 'Open logs';
+
+  @override
+  String get desktopLogsOpenFailed => 'Could not open the logs folder';
 
   @override
   String get desktopLocalBridgeTitle => 'Local bridge';

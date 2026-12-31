@@ -8,6 +8,7 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../open_on_computer.dart";
 import "desktop_transcript_width.dart";
 
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
@@ -65,7 +66,7 @@ class const DesktopBridgeRecoveryCard({
         icon: TablerRegular.alert_triangle,
         message: loc.desktopBridgeCrashGiveUp,
         primary: (label: loc.projectListRetry, onPressed: () => unawaited(controls.recoverConnection())),
-        secondary: (label: loc.desktopBridgeOpenLogs, onPressed: () => unawaited(controls.openLogs())),
+        secondary: (label: loc.desktopBridgeOpenLogs, onPressed: () => unawaited(openLogsFolder(context: context))),
         isError: true,
       ),
       BridgeProcessContention() ||

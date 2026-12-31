@@ -8,6 +8,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../open_on_computer.dart";
+
 /// Quick actions for the local bridge; app preferences belong in Settings.
 class const DesktopBridgePopover({
   super.key,
@@ -167,7 +169,7 @@ class const DesktopBridgePopover({
           _BridgeAction(
             label: loc.desktopBridgeOpenLogs,
             icon: TablerRegular.file_text,
-            onPressed: () => unawaited(controls.openLogs()),
+            onPressed: () => unawaited(openLogsFolder(context: context)),
           ),
           _BridgeAction(
             label: loc.desktopBridgeSettings,

@@ -1184,7 +1184,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets("integrates crash recovery and logs under the page", (tester) async {
-    when(bridgeControlCubit.openLogs).thenAnswer((_) async {});
+    when(bridgeControlCubit.openLogs).thenAnswer((_) async => true);
     when(bridgeControlCubit.recoverConnection).thenAnswer((_) async {});
     await tester.pumpWidget(
       app(

@@ -71,15 +71,16 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
   }
 
   /// Opens System Settings from the first setup's screen, which then waits for
-  /// access until it is on, the user picks Not now, or [stopWaiting].
-  Future<void> openSystemSettingsAndWait() async {
+  /// access until it is on, the user picks Not now, or [stopWaiting]. Returns
+  /// whether System Settings opened.
+  Future<bool> openSystemSettingsAndWait() async {
     _waitingChecks?.cancel();
     // An exception to "never poll" the owner asked for: macOS does not tell an
     // app that its access changed, and the setup has to move on while System
     // Settings, not Sesori, has the focus.
     _waitingChecks = Timer.periodic(waitingCheckInterval, (_) => unawaited(refresh()));
     emit(FileAccessState.waiting);
-    await openSystemSettings();
+    return await openSystemSettings();
   }
 
   /// Ends the wait once the screen that shows it is gone.
@@ -88,11 +89,14 @@ class FileAccessCubit({required final FileAccessPermission permission, required 
     if (!isClosed && state == FileAccessState.waiting) emit(FileAccessState.denied);
   }
 
-  Future<void> openSystemSettings() async {
+  /// Returns whether System Settings opened.
+  Future<bool> openSystemSettings() async {
     try {
       await permission.openSystemSettings();
+      return true;
     } on Object catch (error, stackTrace) {
       logw("Failed to open desktop file-access settings", error, stackTrace);
+      return false;
     }
   }
 

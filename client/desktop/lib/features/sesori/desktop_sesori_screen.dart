@@ -15,6 +15,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/open_on_computer.dart";
 import "../../core/widgets/desktop_bridge_recovery_card.dart";
 import "../../core/widgets/desktop_command_palette.dart";
 import "../../core/widgets/desktop_connection_pill_slot.dart";
@@ -333,7 +334,9 @@ class const DesktopSesoriView({
           granted: fileAccessGranted,
           waiting: context.select((FileAccessCubit cubit) => cubit.state == FileAccessState.waiting),
           steps: context.read<FileAccessCubit>().steps,
-          onOpenSettings: () => unawaited(context.read<FileAccessCubit>().openSystemSettingsAndWait()),
+          onOpenSettings: () => unawaited(
+            openFileAccessSettings(context: context, open: context.read<FileAccessCubit>().openSystemSettingsAndWait),
+          ),
           // Puts the screen away for this run, the docked card with it.
           onNotNow: context.read<FileAccessCubit>().dismiss,
           onGone: context.read<FileAccessCubit>().stopWaiting,

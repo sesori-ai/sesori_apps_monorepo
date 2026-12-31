@@ -10,6 +10,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
+import "../../core/open_on_computer.dart";
 
 /// How long the status's own changes take: the body crossfade and the
 /// slow-start line fading in.
@@ -348,7 +349,7 @@ class const DesktopBridgeRecoveryView({
                       label: loc.desktopBridgeOpenLogs,
                       hierarchy: PregoButtonsSolidHierarchy.secondary,
                       size: PregoButtonsSolidSize.md,
-                      onPressed: () => unawaited(controls.openLogs()),
+                      onPressed: () => unawaited(openLogsFolder(context: context)),
                     ),
                 ],
               ),

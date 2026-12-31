@@ -410,15 +410,18 @@ class BridgeControlCubit._create({
     }
   }
 
-  Future<void> openLogs() async {
+  /// Returns whether the logs folder opened.
+  Future<bool> openLogs() async {
     try {
       final Uri uri = await _logRepository.logDirectoryUri;
       final bool opened = await _urlLauncher.launch(uri);
       if (!opened) {
         logw("The desktop could not open the logs directory");
       }
+      return opened;
     } on Object catch (error, stackTrace) {
       logw("Failed to open the logs directory", error, stackTrace);
+      return false;
     }
   }
 
