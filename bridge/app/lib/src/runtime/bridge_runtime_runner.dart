@@ -101,6 +101,7 @@ import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/home_folder_access_repository.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
+import "../repositories/restricted_value_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_mcp_grant_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
@@ -334,8 +335,15 @@ class const BridgeRuntimeRunner._() {
     // live here under a frozen cross-version contract (see pluginStateDirectoryPath).
     final runtimeDirectory = path.join(managedRuntimePaths.installRoot, "runtime");
     final runtimeFileApi = RuntimeFileApi(runtimeDirectory: runtimeDirectory);
+    final platform = PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem);
+    final restrictedValues = switch (platform) {
+      PlatformOs.macos => RestrictedValueRepository(
+        openStorage: () => Orchestrator.accountTokenStorage(platform: platform, dataDirectory: options.dataDirectory),
+      ),
+      PlatformOs.windows || PlatformOs.linux => null,
+    };
     final pluginStoresByStateDirectory = <String, HostJsonStore>{
-      runtimeDirectory: BridgeHostJsonStore(fileApi: runtimeFileApi),
+      runtimeDirectory: BridgeHostJsonStore(fileApi: runtimeFileApi, restrictedValues: restrictedValues),
     };
     final systemProcessApi = SystemProcessApi(
       processRunner: processRunner,
@@ -773,6 +781,7 @@ class const BridgeRuntimeRunner._() {
           stateDirectory,
           () => BridgeHostJsonStore(
             fileApi: RuntimeFileApi(runtimeDirectory: stateDirectory),
+            restrictedValues: restrictedValues,
           ),
         );
         pluginRuntimeRegistrations.add(

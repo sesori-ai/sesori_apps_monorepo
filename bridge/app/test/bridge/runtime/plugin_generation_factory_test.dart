@@ -75,6 +75,7 @@ void main() {
         stateStorage: descriptor.stateStorage,
       );
       registrationStore = BridgeHostJsonStore(
+        restrictedValues: null,
         fileApi: RuntimeFileApi(runtimeDirectory: pluginStateDirectory),
       );
       final factory = PluginGenerationFactory(
@@ -161,6 +162,7 @@ void main() {
         config: const PluginConfig(values: <String, Object?>{}),
         stateDirectory: stateDirectory,
         store: BridgeHostJsonStore(
+          restrictedValues: null,
           fileApi: RuntimeFileApi(runtimeDirectory: stateDirectory),
         ),
       );

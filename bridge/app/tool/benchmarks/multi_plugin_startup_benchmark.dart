@@ -132,6 +132,7 @@ Future<_StartupSample> _runFixture({required int selectedCount}) async {
                 stateStorage: descriptor.stateStorage,
               ),
               store: BridgeHostJsonStore(
+                restrictedValues: null,
                 fileApi: RuntimeFileApi(
                   runtimeDirectory: pluginStateDirectoryPath(
                     paths: managedRuntimePaths,

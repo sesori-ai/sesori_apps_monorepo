@@ -582,6 +582,14 @@ class Orchestrator({
     clock: clock,
   );
 
+  /// Where the tokens of added harness accounts are kept, in a scope of their
+  /// own like the keys above.
+  static OsSecretStorageApi accountTokenStorage({required PlatformOs platform, required String dataDirectory}) =>
+      OsSecretStorageApi.forPlatform(
+        platform: platform,
+        scope: "${secretScope(dataDirectory: dataDirectory)}-accounts",
+      );
+
   @visibleForTesting
   static String addedMcpKeyScope({required String dataDirectory}) => "${secretScope(dataDirectory: dataDirectory)}-mcp";
 

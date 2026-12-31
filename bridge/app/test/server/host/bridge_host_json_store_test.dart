@@ -14,6 +14,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('bridge-host-json-store-test-');
       store = BridgeHostJsonStore(
+        restrictedValues: null,
         fileApi: RuntimeFileApi(runtimeDirectory: tempDir.path),
       );
     });

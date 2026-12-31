@@ -3720,6 +3720,9 @@ class const _UnusedHostJsonStore() implements HostJsonStore {
   Future<void> quarantine({required String name, required String quarantinedName}) => throw UnsupportedError("unused");
 
   @override
+  Future<String?> readRestricted({required String name}) => read(name: name);
+
+  @override
   Future<String?> read({required String name}) => throw UnsupportedError("unused");
 
   @override

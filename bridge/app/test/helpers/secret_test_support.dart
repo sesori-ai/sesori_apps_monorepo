@@ -81,6 +81,7 @@ final class _UseHookDao({required super.database, required final Future<void> Fu
 /// [failingDeletes] ids only on delete.
 class FakeOsSecretStorageApi({required bool available}) implements OsSecretStorageApi {
   bool available = available;
+  bool isLocked = false;
   final Map<String, Uint8List> values = {};
   final Set<String> failing = {};
   final Set<String> failingDeletes = {};
@@ -92,8 +93,9 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   int? maxValueBytes;
 
   @override
-  Future<OsSecretStorageCheck> check() async =>
-      available ? const OsSecretStorageAvailable() : const OsSecretStorageUnavailable(reason: "fake");
+  Future<OsSecretStorageCheck> check() async => available && !isLocked
+      ? const OsSecretStorageAvailable()
+      : OsSecretStorageUnavailable(reason: "fake", isLocked: isLocked);
 
   @override
   Future<void> write({required String id, required Uint8List value}) async {
@@ -104,6 +106,7 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
 
   @override
   Future<Uint8List?> read({required String id}) async {
+    if (isLocked) throw const OsSecretStorageException(status: -25308);
     _fail(id: id);
     return values[id];
   }

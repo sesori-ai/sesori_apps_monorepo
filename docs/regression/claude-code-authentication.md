@@ -81,6 +81,12 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   - A session on an account launches with the token in its environment. If the token is missing, the launch fails
     with a hint to sign the account in again. An idle process whose account was signed in again, or switched, is
     replaced on its next prompt, side question or start. A process with a turn in progress is kept.
+  - On macOS an account's token is read from its file, and from the Mac's keychain when there is no file. This version
+    only writes the file. While the keychain is locked and there is no file, queued work waits: the chat shows "This
+    Mac's keychain is locked, so Claude Code can't use this account right now. Unlock the Mac. Waiting work then
+    continues by itself." The bridge looks again every 30 seconds, and each waiting message goes out once. A Stop or
+    cancelling the message ends the wait at once. A new session's first prompt, an edit, a side question and a start
+    are refused with the reason instead. A process already on the account goes on.
   - The weekly allowance is the computer login's: an added account's rate-limit events and turns never update it,
     and its processes are never asked for usage.
   - A turn rejected with 401 on an added account fails only that turn. Its failed row asks to sign the account in

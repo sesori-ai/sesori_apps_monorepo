@@ -3,8 +3,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 /// The `claude setup-token` token of each added account, one owner-only file
 /// per account in the plugin's store. Never in the bridge's settings file.
 final class ClaudeAccountTokenStorage({required final HostJsonStore _store}) {
+  /// Throws [HostSecretStoreLockedException] while nobody knows the token.
   Future<String?> read({required String accountId}) async {
-    final token = (await _store.read(name: _name(accountId: accountId)))?.trim();
+    final token = (await _store.readRestricted(name: _name(accountId: accountId)))?.trim();
     return token == null || token.isEmpty ? null : token;
   }
 

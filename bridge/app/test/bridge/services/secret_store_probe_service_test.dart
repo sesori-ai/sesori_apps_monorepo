@@ -15,7 +15,7 @@ class FakeReleaseProbeKeychainApi() implements ReleaseProbeKeychainApi {
 
   @override
   Future<OsSecretStorageCheck> check() async =>
-      available ? const OsSecretStorageAvailable() : const OsSecretStorageUnavailable(reason: "fake");
+      available ? const OsSecretStorageAvailable() : const OsSecretStorageUnavailable(reason: "fake", isLocked: false);
 
   @override
   Future<void> write({required Uint8List value}) async {

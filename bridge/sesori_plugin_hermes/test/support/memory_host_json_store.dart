@@ -10,6 +10,9 @@ class MemoryHostJsonStore() implements HostJsonStore {
   HostJsonStore scope({required String directoryName}) => scopes.putIfAbsent(directoryName, MemoryHostJsonStore.new);
 
   @override
+  Future<String?> readRestricted({required String name}) => read(name: name);
+
+  @override
   Future<String?> read({required String name}) async => files[name];
 
   @override
