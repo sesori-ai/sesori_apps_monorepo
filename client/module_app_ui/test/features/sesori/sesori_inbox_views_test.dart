@@ -2651,6 +2651,25 @@ void main() {
       verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(2);
     });
 
+    testWidgets("its button wraps where the largest text leaves no room for one line", (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpList(
+        tester,
+        initial: loaded(open: [for (var i = 0; i < 120; i++) _dns.copyWith(id: "$i")]),
+        compact: true,
+        textScaler: const TextScaler.linear(3.12),
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text("Show 120 items"), matching: find.byType(RichText)),
+      );
+      expect(label.didExceedMaxLines, isFalse);
+      expect(label.size.height, greaterThan(label.getMaxIntrinsicHeight(double.infinity)), reason: "two lines");
+    });
+
     testWidgets("its button is never cut, whatever its count and the text size", (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

@@ -217,6 +217,7 @@ class _FilterChoicesState() extends State<_FilterChoices> {
       hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
       size: size,
       fullWidth: true,
+      labelWraps: true,
       onPressed: () {
         context.read<InboxCubit>().filterItems(itemFilter: _chosen);
         widget.onDone();
