@@ -46,6 +46,10 @@ final class const SessionDetailBackgroundCommandStopFailed({required final int c
 /// The bridge did not acknowledge a change to the session's approval mode.
 final class const SessionDetailApprovalUpdateFailed() extends SessionDetailNotice;
 
+/// Retry on a message the bridge keeps was refused or never confirmed, so it
+/// waits as before.
+final class const SessionDetailQueueRetryFailed() extends SessionDetailNotice;
+
 /// The bridge did not acknowledge turning off auto-accepted edits, so they
 /// still run without asking.
 final class const SessionDetailStopAcceptingEditsFailed() extends SessionDetailNotice;

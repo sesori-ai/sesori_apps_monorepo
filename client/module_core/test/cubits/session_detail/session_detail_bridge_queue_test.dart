@@ -3122,6 +3122,7 @@ void main() {
           ),
         ).thenAnswer((_) => response.future);
         final cubit = await createLoadedCubit(snapshotQueue: [prompt]);
+        final notice = cubit.noticeStream.first;
         QueuedPromptDispatchState shown() =>
             (cubit.state as SessionDetailLoaded).bridgeQueuedPrompts.single.dispatchState;
 
@@ -3139,6 +3140,7 @@ void main() {
         response.complete(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null)));
         await retry;
         expect(shown(), waiting);
+        expect(await notice, isA<SessionDetailQueueRetryFailed>());
       });
     }
 

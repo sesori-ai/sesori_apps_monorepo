@@ -2871,6 +2871,7 @@ class SessionDetailCubit(
         from: QueuedPromptDispatchState.dispatched,
         to: before,
       );
+      _noticeStream.add(const SessionDetailQueueRetryFailed());
     }
   }
 

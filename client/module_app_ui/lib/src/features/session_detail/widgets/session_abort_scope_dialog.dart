@@ -85,16 +85,29 @@ Future<void> _stopSessionWithScope({required BuildContext context, required Sess
       if (policy != null && context.mounted) {
         final followUpOutcome = await cubit.abort(subAgents: policy);
         if (!context.mounted) return;
-        if (followUpOutcome case SessionAbortNotAccepted(:final refusal)) {
-          await _showNotAccepted(context: context, cubit: cubit, refusal: refusal);
+        switch (followUpOutcome) {
+          case SessionAbortNotAccepted(:final refusal):
+            await _showNotAccepted(context: context, cubit: cubit, refusal: refusal);
+          case SessionAbortFailed() || SessionAbortRejected():
+            _showFailed(context: context);
+          case SessionAbortAccepted():
+            break;
         }
       }
     case SessionAbortNotAccepted(:final refusal):
       await _showNotAccepted(context: context, cubit: cubit, refusal: refusal);
-    case SessionAbortAccepted() || SessionAbortFailed():
+    case SessionAbortFailed():
+      _showFailed(context: context);
+    case SessionAbortAccepted():
       break;
   }
 }
+
+/// The session, or one of its sub-agents, may still be running.
+void _showFailed({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+  title: context.loc.sessionBackgroundCommandStopFailedBody(1),
+  variant: PregoPopupAlertsNotificationsVariant.error,
+);
 
 Future<void> _showNotAccepted({
   required BuildContext context,
