@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
 import "../repositories/control_command_repository.dart";
+import "../services/desktop_restart_impact_service.dart";
 import "../services/desktop_update_service.dart";
 import "../services/hosted_bridge_identity_key_service.dart";
 import "../trackers/bridge_prompt_tracker.dart";
@@ -30,6 +31,7 @@ class ControlMessageDispatcher({
   required final DesktopUpdateService _updateService,
   required final ControlCommandRepository _controlCommands,
   required final HostedBridgeIdentityKeyService _identityKeyService,
+  required final DesktopRestartImpactService _restartImpactService,
 }) {
   StreamSubscription<ControlChannelEvent>? _eventSubscription;
 
@@ -98,7 +100,10 @@ class ControlMessageDispatcher({
         _updateService.requestRemoteRestart();
       case ControlCheckForUpdates():
         unawaited(_answerUpdateCheck());
-      case ControlTokenRetryLater() ||
+      case ControlRestartImpactResponse(:final id, :final impact):
+        _restartImpactService.handleAnswer(id: id, impact: impact);
+      case ControlRestartImpactRequest() ||
+          ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||
           ControlShutdown() ||

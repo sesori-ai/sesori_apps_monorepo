@@ -435,6 +435,7 @@ _RestartActivity _restartActivity({required BridgeControlState state}) => (
   restarting: switch (state.activity) {
     BridgeControlActivity.restartingToUpdate => true,
     BridgeControlActivity.idle ||
+    BridgeControlActivity.checkingRestart ||
     BridgeControlActivity.toggling ||
     BridgeControlActivity.signingOut ||
     BridgeControlActivity.configuringLaunchAtLogin ||
@@ -512,7 +513,7 @@ class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
       restarting: restart.restarting,
     );
     void onTap() => lockedReason == null
-        ? unawaited(context.read<BridgeControlCubit>().restartToUpdate())
+        ? unawaited(context.read<BridgeControlCubit>().askToRestartToUpdate())
         : _tooltip.currentState?.ensureTooltipVisible();
     return SelectionContainer.disabled(
       child: Tooltip(

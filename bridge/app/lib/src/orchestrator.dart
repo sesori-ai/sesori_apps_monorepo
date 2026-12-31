@@ -1559,6 +1559,7 @@ class Orchestrator({
       secretRuns: secretRunService,
       dutyScripts: dutyScriptService,
     );
+    _desktopUpdateRestartService?.restartImpact = restartImpactService.impact;
     final scheduledTaskTimer = ScheduledTaskTimerListener(
       service: scheduledTaskRunService,
       duties: dutyService,

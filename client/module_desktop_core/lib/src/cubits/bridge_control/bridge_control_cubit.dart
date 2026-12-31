@@ -17,6 +17,7 @@ import "../../services/bridge_process_service.dart";
 import "../../services/bridge_process_state.dart";
 import "../../services/desktop_instance_service.dart";
 import "../../services/desktop_relay_connection_service.dart";
+import "../../services/desktop_restart_impact_service.dart";
 import "../../services/desktop_update_service.dart";
 import "../../services/window_bounds_service.dart";
 import "../../trackers/bridge_control_status.dart";
@@ -50,6 +51,7 @@ class BridgeControlCubit._create({
   required final LaunchAtLogin _launchAtLogin,
   required final DesktopUpdateService _updateService,
   required final DesktopExitOrchestrator _exitOrchestrator,
+  required final DesktopRestartImpactService _restartImpactService,
   required final bool _hiddenLaunch,
 }) extends Cubit<BridgeControlState> {
   new({
@@ -68,6 +70,7 @@ class BridgeControlCubit._create({
     required LaunchAtLogin launchAtLogin,
     required DesktopUpdateService updateService,
     required DesktopExitOrchestrator exitOrchestrator,
+    required DesktopRestartImpactService restartImpactService,
     required bool hiddenLaunch,
   }) : this._create(
          processService: processService,
@@ -85,6 +88,7 @@ class BridgeControlCubit._create({
          launchAtLogin: launchAtLogin,
          updateService: updateService,
          exitOrchestrator: exitOrchestrator,
+         restartImpactService: restartImpactService,
          hiddenLaunch: hiddenLaunch,
        );
 
@@ -118,6 +122,8 @@ class BridgeControlCubit._create({
   StreamSubscription<void>? _focusRequestSubscription;
   StreamSubscription<DesktopUpdateState>? _updateSubscription;
   StreamSubscription<void>? _restartRequestSubscription;
+  StreamSubscription<void>? _remoteRestartRequestSubscription;
+  final StreamController<RestartImpact?> _restartQuestions = StreamController.broadcast();
   SystemTrayAvailability _trayAvailability = SystemTrayAvailability.initializing;
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
@@ -150,8 +156,16 @@ class BridgeControlCubit._create({
     _updateSubscription = _updateService.states.listen((_) => _rebuildMenu());
     _restartRequestSubscription = _updateService.restartRequests.listen((_) {
       if (_controlsLocked) {
-        // Neither the runner's menu nor a remote client can see the lock, so a
-        // restart requested meanwhile is dropped.
+        // The runner's menu can't see the lock, so a restart requested
+        // meanwhile is dropped.
+        logi("Ignoring a restart request while desktop controls are locked");
+        return;
+      }
+      unawaited(askToRestartToUpdate());
+    });
+    _remoteRestartRequestSubscription = _updateService.remoteRestartRequests.listen((_) {
+      if (_controlsLocked) {
+        // A remote client can't see the lock either.
         logi("Ignoring a restart request while desktop controls are locked");
         return;
       }
@@ -210,7 +224,7 @@ class BridgeControlCubit._create({
         }
       case SystemTrayCommand.restartToUpdate:
         if (!_controlsLocked) {
-          unawaited(restartToUpdate());
+          unawaited(askToRestartToUpdate());
         }
       case SystemTrayCommand.quit:
         if (!_controlsLocked) {
@@ -242,7 +256,7 @@ class BridgeControlCubit._create({
       return;
     }
     switch (_activity) {
-      case BridgeControlActivity.idle:
+      case BridgeControlActivity.idle || BridgeControlActivity.checkingRestart:
         unawaited(quit());
       case BridgeControlActivity.toggling ||
           BridgeControlActivity.signingOut ||
@@ -479,6 +493,32 @@ class BridgeControlCubit._create({
 
   Future<void> quit() => _exit(intent: DesktopExitIntent.quit);
 
+  /// What a restart would stop, each time the user has to confirm one; null
+  /// when the bridge couldn't say. [restartToUpdate] is the yes.
+  Stream<RestartImpact?> get restartQuestions => _restartQuestions.stream;
+
+  /// Restarts at once when that loses nothing; otherwise brings the window up
+  /// and asks through [restartQuestions].
+  Future<void> askToRestartToUpdate() async {
+    if (_controlsLocked || _activity == BridgeControlActivity.checkingRestart) return;
+    if (_processService.state is BridgeProcessRunning) {
+      _activity = BridgeControlActivity.checkingRestart;
+      _rebuildMenu();
+      final impact = await _restartImpactService.read();
+      // Another action, such as Quit, went first.
+      if (isClosed || _activity != BridgeControlActivity.checkingRestart) return;
+      _activity = BridgeControlActivity.idle;
+      _rebuildMenu();
+      if (_controlsLocked) return;
+      if (!(impact?.stopsNothing ?? false)) {
+        await showWindow();
+        if (!isClosed) _restartQuestions.add(impact);
+        return;
+      }
+    }
+    await restartToUpdate();
+  }
+
   /// Quits so the installed update starts in its place.
   Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);
 
@@ -664,6 +704,8 @@ class BridgeControlCubit._create({
     _otherBridgeLookTimer?.cancel();
     await _updateSubscription?.cancel();
     await _restartRequestSubscription?.cancel();
+    await _remoteRestartRequestSubscription?.cancel();
+    await _restartQuestions.close();
     await _focusRequestSubscription?.cancel();
     await _logoutSubscription?.cancel();
     await _windowSubscription?.cancel();

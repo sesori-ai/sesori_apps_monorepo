@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../models/sesori/desktop_update.dart";
+import "../models/sesori/restart_impact.dart";
 
 part "control_message.freezed.dart";
 part "control_message.g.dart";
@@ -106,6 +107,19 @@ sealed class ControlMessage with _$ControlMessage {
   /// that an update is ready and keeps its own locked-controls gate.
   @FreezedUnionValue("restart_to_update")
   const factory restartToUpdate() = ControlRestartToUpdate;
+
+  /// GUI → helper: ask what a restart would stop right now. [id] correlates
+  /// the [ControlRestartImpactResponse].
+  @FreezedUnionValue("restart_impact_request")
+  const factory restartImpactRequest({required String id}) = ControlRestartImpactRequest;
+
+  /// helper → GUI: reply to a [ControlRestartImpactRequest]. A null [impact]
+  /// means the helper can't tell, such as while it still starts.
+  @FreezedUnionValue("restart_impact_response")
+  const factory restartImpactResponse({
+    required String id,
+    required RestartImpact? impact,
+  }) = ControlRestartImpactResponse;
 
   factory fromJson(Map<String, dynamic> json) => _$ControlMessageFromJson(json);
 }

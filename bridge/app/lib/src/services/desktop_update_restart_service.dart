@@ -34,6 +34,9 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   Timer? _idleTimer;
   int _runningSessionCount = 0;
 
+  /// Works out what a restart stops; null until the bridge is composed.
+  Future<RestartImpact> Function()? restartImpact;
+
   DesktopUpdateOffer get currentOffer => _offer.value;
 
   /// Every offer change after subscribing. The current offer is not replayed:
@@ -136,6 +139,21 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
       Log.w("[desktop-update] failed to ask Desktop to restart after the idle window", error, stackTrace);
     }
     _emit(DesktopUpdateOffer.ready(update: offer.update));
+  }
+
+  /// Answers Desktop, which asks before it restarts into its update.
+  Future<void> handleRestartImpactRequest({required String id}) async {
+    RestartImpact? impact;
+    try {
+      impact = await restartImpact?.call();
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not work out what a restart stops", error, stackTrace);
+    }
+    try {
+      _client.send(frame: jsonEncode(ControlMessage.restartImpactResponse(id: id, impact: impact).toJson()));
+    } on ControlChannelNotConnectedException catch (error, stackTrace) {
+      Log.w("Sesori Desktop is gone before it heard what a restart stops", error, stackTrace);
+    }
   }
 
   void _sendRestart() {

@@ -84,6 +84,7 @@ export "src/services/desktop_attention_service.dart";
 export "src/services/desktop_instance_service.dart";
 export "src/services/desktop_product_analytics_delivery_service.dart";
 export "src/services/desktop_relay_connection_service.dart";
+export "src/services/desktop_restart_impact_service.dart";
 export "src/services/desktop_update_service.dart";
 export "src/services/hosted_bridge_identity_key_service.dart";
 export "src/services/window_bounds_service.dart";

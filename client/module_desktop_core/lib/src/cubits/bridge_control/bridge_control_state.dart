@@ -14,6 +14,10 @@ enum BridgeControlActivity({required final bool locksCommands}) {
   configuringLaunchAtLogin(locksCommands: true),
   quitting(locksCommands: true),
 
+  /// Asking the bridge what a restart would stop. Another action may start and
+  /// ends it.
+  checkingRestart(locksCommands: false),
+
   /// Quitting so the installed update starts in its place.
   restartingToUpdate(locksCommands: true),
 }

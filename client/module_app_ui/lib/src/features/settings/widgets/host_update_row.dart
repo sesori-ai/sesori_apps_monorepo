@@ -10,7 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../../widgets/bridge_update_sheet.dart";
-import "restart_impact_lines.dart";
+import "restart_question_body.dart";
 
 const Duration _resizeDuration = Duration(milliseconds: 200);
 
@@ -233,7 +233,14 @@ class _HostUpdateRowState() extends State<HostUpdateRow> {
         context: context,
         title: loc.settingsHostRestartSheetTitle,
         width: PregoModalWidth.request,
-        builder: (_) => _RestartableSheetBody(version: version, computerName: computerName, impact: impact),
+        builder: (_) => RestartQuestionBody(
+          lead: loc.settingsHostRestartSheetRestartableIntro(
+            version,
+            computerName ?? loc.settingsHostRestartSheetThatComputer,
+          ),
+          impact: impact,
+          after: loc.settingsHostRestartSheetRestartableAfter,
+        ),
       );
       if (confirmed != true) return;
     }
@@ -256,55 +263,5 @@ class _HostUpdateRowState() extends State<HostUpdateRow> {
       case HostUpdateCheckOutcome.failed:
         presenter.show(title: failedMessage, variant: PregoPopupAlertsNotificationsVariant.error);
     }
-  }
-}
-
-/// The restart confirm sheet for a bridge that systemd brings back.
-class const _RestartableSheetBody({
-  required final String version,
-  required final String? computerName,
-  required final RestartImpact? impact,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    final prego = context.prego;
-    final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: PregoSpacing.md,
-        children: [
-          Text(
-            loc.settingsHostRestartSheetRestartableIntro(
-              version,
-              computerName ?? loc.settingsHostRestartSheetThatComputer,
-            ),
-            style: bodyStyle,
-          ),
-          RestartImpactLines(impact: impact),
-          Text(loc.settingsHostRestartSheetRestartableAfter, style: bodyStyle),
-          const SizedBox(height: PregoSpacing.md),
-          PregoButtonsSolid(
-            key: const Key("host_restart_now"),
-            label: loc.settingsHostRestartNow,
-            hierarchy: PregoButtonsSolidHierarchy.primary,
-            size: PregoButtonsSolidSize.xl,
-            fullWidth: true,
-            onPressed: () => context.popModal(true),
-          ),
-          PregoButtonsSolid(
-            key: const Key("host_restart_cancel"),
-            label: loc.settingsHostRestartCancel,
-            hierarchy: PregoButtonsSolidHierarchy.tertiary,
-            size: PregoButtonsSolidSize.xl,
-            fullWidth: true,
-            onPressed: () => context.popModal(false),
-          ),
-        ],
-      ),
-    );
   }
 }

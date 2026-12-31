@@ -301,6 +301,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
         loc.desktopUpdatesRestartStoppingDescription(agents, version),
       ),
       BridgeControlActivity.idle ||
+      BridgeControlActivity.checkingRestart ||
       BridgeControlActivity.toggling ||
       BridgeControlActivity.signingOut ||
       BridgeControlActivity.configuringLaunchAtLogin ||
@@ -313,12 +314,13 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
       child: PregoGroupedRow(
         iconDot: null,
         icon: TablerRegular.rotate_clockwise,
-        busy: activity == BridgeControlActivity.restartingToUpdate,
+        busy:
+            activity == BridgeControlActivity.restartingToUpdate || activity == BridgeControlActivity.checkingRestart,
         title: Text(title),
         minHeight: _updateRowMinHeight(context: context),
         subtitle: Text(subtitle),
         onTap: lockedReason == null
-            ? () => unawaited(context.read<BridgeControlCubit>().restartToUpdate())
+            ? () => unawaited(context.read<BridgeControlCubit>().askToRestartToUpdate())
             : () => _tooltip.currentState?.ensureTooltipVisible(),
       ),
     );

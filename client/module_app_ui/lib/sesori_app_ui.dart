@@ -100,6 +100,7 @@ export "src/features/settings/widgets/appearance_picker.dart";
 export "src/features/settings/widgets/bridge_settings_section.dart";
 export "src/features/settings/widgets/chat_input_mode_picker.dart";
 export "src/features/settings/widgets/omnio_voice_settings_section.dart";
+export "src/features/settings/widgets/restart_question_body.dart";
 export "src/features/settings/widgets/sesori_settings_section.dart" show SesoriSettingsSection;
 export "src/features/settings/widgets/settings_section.dart";
 export "src/features/settings/widgets/settings_window_page.dart";

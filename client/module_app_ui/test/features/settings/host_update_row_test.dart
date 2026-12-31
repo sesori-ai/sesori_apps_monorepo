@@ -307,7 +307,7 @@ void main() {
       expect(find.textContaining("systemd starts the bridge again on the new version"), findsOneWidget);
       expect(find.text("In the bridge's terminal, press Ctrl+C, then run:"), findsNothing);
 
-      await tester.tap(find.byKey(const Key("host_restart_now")));
+      await tester.tap(find.byKey(const Key("restart_question_now")));
       await tester.pumpAndSettle();
       verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
     });
@@ -339,7 +339,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key("host_restart_cancel")), findsNothing);
+      expect(find.byKey(const Key("restart_question_cancel")), findsNothing);
       verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
       expect(row().busy, isFalse);
     });
@@ -357,7 +357,7 @@ void main() {
 
       expect(shownSubtitle(tester), "The bridge didn't restart. Try again, or restart it on Studio Mac.");
       await tapRow(tester);
-      await tester.tap(find.byKey(const Key("host_restart_now")));
+      await tester.tap(find.byKey(const Key("restart_question_now")));
       await tester.pumpAndSettle();
       verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
     });
@@ -366,7 +366,7 @@ void main() {
       await pumpRow(tester, state: restartable);
       await tapRow(tester);
 
-      await tester.tap(find.byKey(const Key("host_restart_cancel")));
+      await tester.tap(find.byKey(const Key("restart_question_cancel")));
       await tester.pumpAndSettle();
       verifyNever(() => cubit.restart(computer: any(named: "computer")));
     });
@@ -375,7 +375,7 @@ void main() {
       await pumpRow(tester, state: _shown(const HostUpdateStatus.installed(version: "2.4.0")));
       await tapRow(tester);
 
-      expect(find.byKey(const Key("host_restart_now")), findsNothing);
+      expect(find.byKey(const Key("restart_question_now")), findsNothing);
       expect(find.text("In the bridge's terminal, press Ctrl+C, then run:"), findsOneWidget);
     });
 
@@ -388,7 +388,7 @@ void main() {
         await pumpRow(tester, state: restartable);
         await tapRow(tester);
 
-        await tester.tap(find.byKey(const Key("host_restart_now")));
+        await tester.tap(find.byKey(const Key("restart_question_now")));
         await tester.pump();
         await tester.pump();
 
