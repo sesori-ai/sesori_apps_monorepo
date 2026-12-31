@@ -5,7 +5,11 @@ import "package:firebase_messaging/firebase_messaging.dart";
 import "package:firebase_remote_config/firebase_remote_config.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
-    show GoRouterRouteDispatcher, NoOpFeedbackPromptConfigSource, PathProviderTemporaryDirectoryProvider;
+    show
+        FlutterDeviceLanguages,
+        GoRouterRouteDispatcher,
+        NoOpFeedbackPromptConfigSource,
+        PathProviderTemporaryDirectoryProvider;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/di/analytics_runtime_bootstrap.dart";
 import "package:sesori_mobile/core/di/injection.dart";
@@ -127,6 +131,7 @@ void main() {
     // Resolved from the settings and profile screens on every platform, which
     // is why PushMessagingSource needs a disabled-environment binding at all.
     expect(getIt<NotificationRegistrationService>(), isA<NotificationRegistrationService>());
+    expect(getIt<DeviceLanguages>(), isA<FlutterDeviceLanguages>());
     expect(getIt<TemporaryDirectoryProvider>(), isA<PathProviderTemporaryDirectoryProvider>());
     expect(getIt<RouteDispatcher>(), isA<GoRouterRouteDispatcher>());
     expect(getIt<ImageClipboard>(), isA<ImageClipboard>());

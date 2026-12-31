@@ -1,7 +1,7 @@
 import "dart:async";
 
 import "package:mocktail/mocktail.dart";
-import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
 class FakeRealtimeVoiceTokenProvider({required final String? token}) implements AuthTokenProvider {
@@ -10,6 +10,11 @@ class FakeRealtimeVoiceTokenProvider({required final String? token}) implements 
     Duration minTtl = const Duration(seconds: 30),
     bool forceRefresh = false,
   }) async => token;
+}
+
+class FakeDeviceLanguages({required final List<String> _languageCodes}) implements DeviceLanguages {
+  @override
+  List<String> get languageCodes => _languageCodes;
 }
 
 class FakeRealtimeVoiceChannel() extends Mock implements WebSocketChannel {

@@ -28,6 +28,7 @@ void main() {
       channel = FakeRealtimeVoiceChannel();
       client = RealtimeVoiceClient.withChannelConnector(
         tokenProvider: FakeRealtimeVoiceTokenProvider(token: "secret-token"),
+        deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "en"]),
         channelConnector: ({required uri, required headers}) {
           connectedUri = uri;
           connectedHeaders = headers;
@@ -77,7 +78,7 @@ void main() {
       await opening;
 
       expect(connectedUri.toString(), "wss://api.sesori.com/voice/realtime");
-      expect(connectedHeaders, {"Authorization": "Bearer secret-token"});
+      expect(connectedHeaders, {"Accept-Language": "ro,en", "Authorization": "Bearer secret-token"});
       expect(jsonDecode(channel.outbound.single as String? ?? fail("no outbound start frame")), {
         "type": "start",
         "protocolVersion": 1,
@@ -245,6 +246,7 @@ void main() {
       final port = server.port;
       client = RealtimeVoiceClient.withChannelConnector(
         tokenProvider: FakeRealtimeVoiceTokenProvider(token: "secret-token"),
+        deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "en"]),
         channelConnector: ({required uri, required headers}) => connectRealtimeVoiceChannel(
           uri: uri.replace(scheme: "ws", host: "127.0.0.1", port: port),
           headers: headers,

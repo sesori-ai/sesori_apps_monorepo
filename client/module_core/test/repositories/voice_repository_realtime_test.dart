@@ -31,6 +31,7 @@ void main() {
     onDeviceSpeechApi: _MockOnDeviceSpeechApi(),
     realtimeClient: RealtimeVoiceClient.withChannelConnector(
       tokenProvider: FakeRealtimeVoiceTokenProvider(token: token),
+      deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "en"]),
       channelConnector: ({required uri, required headers}) => channel,
     ),
   ).openRealtime(sampleRate: VoiceRealtimeSampleRate.hz16000);
@@ -90,7 +91,10 @@ void main() {
       final repository = VoiceRepository(
         api: _MockVoiceApi(),
         onDeviceSpeechApi: _MockOnDeviceSpeechApi(),
-        realtimeClient: RealtimeVoiceClient(tokenProvider: _ThrowingTokenProvider(failure: failure)),
+        realtimeClient: RealtimeVoiceClient(
+          tokenProvider: _ThrowingTokenProvider(failure: failure),
+          deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "en"]),
+        ),
       );
 
       await expectLater(

@@ -8,6 +8,7 @@ import "package:image_picker/image_picker.dart";
 import "package:injectable/injectable.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
+        FlutterDeviceLanguages,
         GoRouterRouteDispatcher,
         NoOpFeedbackPromptConfigSource,
         PathProviderApplicationCacheDirectoryProvider,
@@ -60,6 +61,9 @@ abstract class RegisterModule() {
   @lazySingleton
   ApplicationCacheDirectoryProvider get applicationCacheDirectoryProvider =>
       PathProviderApplicationCacheDirectoryProvider();
+
+  @lazySingleton
+  DeviceLanguages get deviceLanguages => FlutterDeviceLanguages();
 
   @lazySingleton
   TemporaryDirectoryProvider get temporaryDirectoryProvider => PathProviderTemporaryDirectoryProvider();

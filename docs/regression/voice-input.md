@@ -93,6 +93,9 @@ the server. Desktop always uses the server.
   that can't start. After a release there is nothing left to record, so it shows a failure.
   One that fails mid-dictation lands the words so far in the box with the cut-off notice, or shows a failure with no
   Retry, since it keeps no recording. One that stops answering after release gives up after 15 seconds the same way.
+- A recording sent to the server, uploaded or live, carries the languages the device is set to: at most five, each once,
+  in the device's order, without regions. The server always expects English and adds up to two of them, so a sentence in
+  one of those is recognised without any setting. The app neither stores nor logs them.
 - A hold takes the voice mode once, when it starts, and keeps it whatever the switch does next. It never waits for an
   answer: until the mode has loaded and the host has said it can stream, a hold records first. The feedback
   sheet follows the same mode, and shows its words once they are final.
