@@ -67,6 +67,16 @@ class CursorEventMapper({
     }
   }
 
+  /// Only Cursor's shell tool has a `command` in its `rawInput` (read in the
+  /// pinned `2026.12.15` bundle). A call that is still being written sends it in
+  /// growing parts. Without it the bridge drops the output, which Cursor sends
+  /// as `rawOutput`.
+  @override
+  String? shellCommandForToolUpdate({required Map<String, dynamic> update}) => switch (_map(update["rawInput"])) {
+    {"command": final String command} when command.trim().isNotEmpty => command,
+    _ => null,
+  };
+
   @override
   bool isSubagentSpawnToolCall({required Map<String, dynamic> update}) =>
       _parseTaskInput(raw: update["rawInput"])?.toolName == CursorTaskTool.task;
