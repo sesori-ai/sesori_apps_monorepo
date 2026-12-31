@@ -3538,6 +3538,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailContinueAlreadyContinued => 'This answer was already continued.';
 
   @override
+  String get sessionDetailCompactionStopped => 'Compaction stopped';
+
+  @override
   String get sessionDetailCompactionTurnEnded => 'the turn ended first';
 
   @override

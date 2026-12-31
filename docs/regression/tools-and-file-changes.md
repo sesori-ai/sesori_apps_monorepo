@@ -147,7 +147,9 @@ sub-agent parts.
   the harness reports, and a manual trigger is never named. A failure stays in
   the transcript as a quiet "Compaction failed" note in secondary text, with a
   short human reason when one is known ("Compaction failed · already
-  compacted") and no detail otherwise; it is inert and has no retry. On OpenCode v2 the words stream from the native
+  compacted") and no detail otherwise; it is inert and has no retry. A
+  compaction whose end was never reported is not called failed: the same quiet
+  note reads "Compaction stopped · the turn ended first". On OpenCode v2 the words stream from the native
   compaction deltas once the bridge has loaded the running snapshot, at the
   start or, after a bridge reconnect mid-compaction, at the next delta. After
   a reload or reconnect mid-compaction they resume with the next words,
@@ -185,7 +187,7 @@ sub-agent parts.
   lost process on Claude or Pi, any Codex, DeepSeek or Oh My Pi compaction
   without a completion)
   stays running until the turn goes idle, when the bridge's sweep ends it
-  with the "the turn ended first" failure note. DeepSeek's history has no compaction
+  with the "Compaction stopped · the turn ended first" note. DeepSeek's history has no compaction
   record, so its row survives one history re-import and then disappears; Oh
   My Pi's row is live only too.
 - A running tool or sub-agent is a live row: the turning outline sparkle leads

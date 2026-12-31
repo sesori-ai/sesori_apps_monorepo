@@ -5932,7 +5932,13 @@ abstract class AppLocalizations {
   /// **'This answer was already continued.'**
   String get sessionDetailContinueAlreadyContinued;
 
-  /// Reason after 'Compaction failed' when the agent's turn ended, or the agent exited, before the compaction finished, e.g. 'Compaction failed · the turn ended first'. Lowercase because it follows a separator.
+  /// Quiet transcript note when a compaction never reported its end, so it is not known to have failed. Always followed by the reason: 'Compaction stopped · the turn ended first'.
+  ///
+  /// In en, this message translates to:
+  /// **'Compaction stopped'**
+  String get sessionDetailCompactionStopped;
+
+  /// Reason after 'Compaction stopped' when the agent's turn ended, or the agent exited, before the compaction finished: 'Compaction stopped · the turn ended first'. Lowercase because it follows a separator.
   ///
   /// In en, this message translates to:
   /// **'the turn ended first'**

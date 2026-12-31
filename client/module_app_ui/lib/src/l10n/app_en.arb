@@ -2806,8 +2806,10 @@
   "@sessionDetailContinuePromptPending": {"description": "Alert shown when the user taps Continue under an interrupted turn while a message is already being sent, such as after a second tap on Continue."},
   "sessionDetailContinueAlreadyContinued": "This answer was already continued.",
   "@sessionDetailContinueAlreadyContinued": {"description": "Alert shown when the user taps Continue under an interrupted turn that a later turn has already followed."},
+  "sessionDetailCompactionStopped": "Compaction stopped",
+  "@sessionDetailCompactionStopped": {"description": "Quiet transcript note when a compaction never reported its end, so it is not known to have failed. Always followed by the reason: 'Compaction stopped · the turn ended first'."},
   "sessionDetailCompactionTurnEnded": "the turn ended first",
-  "@sessionDetailCompactionTurnEnded": {"description": "Reason after 'Compaction failed' when the agent's turn ended, or the agent exited, before the compaction finished, e.g. 'Compaction failed · the turn ended first'. Lowercase because it follows a separator."},
+  "@sessionDetailCompactionTurnEnded": {"description": "Reason after 'Compaction stopped' when the agent's turn ended, or the agent exited, before the compaction finished: 'Compaction stopped · the turn ended first'. Lowercase because it follows a separator."},
   "sessionDetailCompactionFreedTokens": "freed {tokens} tokens",
   "@sessionDetailCompactionFreedTokens": {
     "description": "Detail after 'Context compacted' saying how much context space the compaction freed, e.g. 'Context compacted · freed 142k tokens'. Starts lowercase because it follows a separator.",

@@ -16,8 +16,8 @@ import "transcript_token_count_formatter.dart";
 /// "Compacting context" row ticking the time since [sinceMs], with the newest
 /// streamed summary words fading in after it on the same line. It then
 /// settles in place, keyed by its part, into the quiet "Context compacted" row
-/// with any reported details, or a quiet "Compaction failed" note with any
-/// known reason. Only the icon cross-fades and the words fade out, so the row
+/// with any reported details, a quiet "Compaction failed" note with any known
+/// reason, or "Compaction stopped" when its end was never reported. Only the icon cross-fades and the words fade out, so the row
 /// keeps its one-line height and nothing around it moves.
 ///
 /// Tapping a compacted row opens its carried-forward summary; without one,
@@ -77,7 +77,13 @@ class const CompactionPartWidget({
         icon: TablerRegular.fold,
       ),
       CompactionStateFailed(:final reason) => _settled(
-        label: loc.sessionDetailCompactionFailed,
+        label: switch (reason) {
+          CompactionFailureReason.turnEnded => loc.sessionDetailCompactionStopped,
+          CompactionFailureReason.nothingToCompact ||
+          CompactionFailureReason.alreadyCompacted ||
+          CompactionFailureReason.cancelled ||
+          null => loc.sessionDetailCompactionFailed,
+        },
         details: [
           ?switch (reason) {
             CompactionFailureReason.nothingToCompact => loc.sessionDetailCompactionNothingToCompact,
