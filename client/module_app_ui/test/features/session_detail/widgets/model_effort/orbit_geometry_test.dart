@@ -41,6 +41,52 @@ void main() {
     });
   });
 
+  group("the innermost dots beside the All N models pill", () {
+    final levels = EffortLevel.values.sublist(EffortLevel.low.index);
+    final everyRing = [
+      for (final name in ["a", "b", "c", "d"]) orbitRing(modelID: name, name: name, levels: levels, fast: false),
+    ];
+    for (final (name, size, origin) in [
+      ("a 393 pt phone", const Size(393, 700), const Offset(33.5, 610)),
+      ("a phone in landscape", const Size(852, 393), const Offset(33.5, 303.5)),
+      ("a small phone in landscape", const Size(667, 375), const Offset(33.5, 285.5)),
+      ("a low phone in landscape", const Size(780, 360), const Offset(33.5, 270.5)),
+    ]) {
+      test("take every tap around them on $name", () {
+        final geometry = OrbitGeometry(
+          orbits: ModelOrbits(
+            rings: everyRing,
+            levels: levels,
+            totalModels: 9,
+            current: everyRing.first,
+            currentLevel: levels.first,
+          ),
+          origin: origin,
+          size: size,
+          fastToggleRect: null,
+          accountRect: null,
+          // Short names, whose letters end before these dots.
+          nameLengths: [for (final _ in everyRing) 40],
+          // The word lengths the app draws, from LOW to PERSISTENT, rounded up.
+          wordLengths: const [25, 45, 29, 38, 23, 36, 67],
+        );
+        for (final (levelIndex, level) in levels.indexed) {
+          final dot = geometry.dotCenter(ringIndex: 3, levelIndex: levelIndex);
+          for (var direction = 0; direction < 360; direction += 45) {
+            expect(
+              geometry.hitTest(dot + Offset.fromDirection(direction * math.pi / 180, 8)),
+              OrbitLevelTarget(ringIndex: 3, levelIndex: levelIndex),
+              reason: "${level.wireId}, $direction°",
+            );
+          }
+        }
+        expect(geometry.hitTest(geometry.allModelsCenter), const OrbitAllModelsTarget());
+        // Below the drawn pill, away from the rings.
+        expect(geometry.hitTest(geometry.allModelsCenter + const Offset(0, 18)), const OrbitAllModelsTarget());
+      });
+    }
+  });
+
   group("level words", () {
     const levels = EffortLevel.values;
     final everyLevel = orbits.copyWith(levels: levels);

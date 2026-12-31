@@ -316,13 +316,19 @@ final class OrbitGeometry({
     height: _allModelsTouchSize.height,
   );
 
+  /// The "All N models" pill as drawn.
+  RRect get allModelsPill => RRect.fromRectAndRadius(
+    Rect.fromCenter(center: allModelsCenter, width: allModelsPillSize.width, height: allModelsPillSize.height),
+    Radius.circular(allModelsPillSize.height / 2),
+  );
+
   /// What [point] lands on, or null for empty space.
   OrbitTarget? hitTest(Offset point) {
     final fastToggle = fastToggleRect;
     if (fastToggle != null && fastToggle.contains(point)) return const OrbitFastToggleTarget();
     final account = accountRect;
     if (account != null && account.contains(point)) return const OrbitAccountTarget();
-    if (showsAllModels && allModelsTouchRect.contains(point)) return const OrbitAllModelsTarget();
+    if (showsAllModels && allModelsPill.contains(point)) return const OrbitAllModelsTarget();
     final dx = point.dx - origin.dx;
     final dy = origin.dy - point.dy;
     final radius = math.sqrt(dx * dx + dy * dy);
@@ -340,8 +346,11 @@ final class OrbitGeometry({
           return OrbitLevelTarget(ringIndex: ringIndex, levelIndex: levelIndex);
         }
       }
-      return null;
+      break;
     }
+    // Shrunk rings reach into the pill's touch area, so around the drawn pill
+    // the dots and names come first.
+    if (showsAllModels && allModelsTouchRect.contains(point)) return const OrbitAllModelsTarget();
     return null;
   }
 }
