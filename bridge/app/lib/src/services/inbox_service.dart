@@ -777,7 +777,14 @@ class InboxService({
       kind: const TodoOrdinary(),
     );
     Log.i("The bridge filed To-do ${todo.id}");
-    await _announce(profileId: profileId, priority: todo.priority, itemId: todo.id, title: title);
+    await _announce(
+      profileId: profileId,
+      priority: todo.priority,
+      kind: SesoriInboxItemKind.todo,
+      itemId: todo.id,
+      announcedAt: todo.announcedAt,
+      title: title,
+    );
     return todo;
   }
 
@@ -793,6 +800,7 @@ class InboxService({
     );
     if (withdrawn == null) return;
     Log.i("The bridge withdrew To-do $todoId");
+    _handled(itemId: todoId, announcedAt: withdrawn.announcedAt);
     _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
   }
