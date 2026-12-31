@@ -68,6 +68,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     sessionId: "seo-session",
     pause: null,
     retiredAt: null,
+    outage: null,
   ),
   projectId: "project-1",
   ai: null,

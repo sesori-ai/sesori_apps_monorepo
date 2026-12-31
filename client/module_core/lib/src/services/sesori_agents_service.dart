@@ -90,8 +90,8 @@ class SesoriAgentsService({
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
   Future<ApiResponse<SesoriAgentRoster>> loadRoster({required String profileId}) async {
-    final (agents, calendar) = await (
-      _listAgents(profileId: profileId),
+    final (list, calendar) = await (
+      _loadAgentList(profileId: profileId),
       _calendarRepository.loadCalendar(profileId: profileId),
     ).wait;
     var nextDueAt = const <String, int>{};
@@ -101,8 +101,10 @@ class SesoriAgentsService({
       case ErrorResponse(:final error):
         logw("Could not load the calendar of Sesori profile $profileId for its agents", error);
     }
-    return switch (agents) {
-      SuccessResponse(:final data) => ApiResponse.success(SesoriAgentRoster(agents: data, nextDueAt: nextDueAt)),
+    return switch (list) {
+      SuccessResponse(data: SesoriAgentList(:final agents, :final orchestratorOutage)) => ApiResponse.success(
+        SesoriAgentRoster(agents: agents, nextDueAt: nextDueAt, orchestratorOutage: orchestratorOutage),
+      ),
       ErrorResponse(:final error) => ApiResponse.error(error),
     };
   }

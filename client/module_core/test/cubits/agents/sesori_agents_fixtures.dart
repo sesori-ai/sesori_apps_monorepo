@@ -52,6 +52,7 @@ SesoriAgentSummary agentSummary({required String id, required SesoriAgentPauseSu
   sessionId: "$id-session",
   pause: pause,
   retiredAt: null,
+  outage: null,
 );
 
 SesoriCalendarDuty calendarDuty({

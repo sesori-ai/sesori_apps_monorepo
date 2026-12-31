@@ -120,7 +120,7 @@ class const _AgentRows({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final sesoriState = SesoriAgentState.ofActivity(activity: loaded.sesori);
+    final sesoriState = SesoriAgentState.ofActivity(activity: loaded.sesori, outage: loaded.sesoriOutage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -135,7 +135,11 @@ class const _AgentRows({
               subtitle: SesoriAgentStateLine(
                 state: sesoriState,
                 stateParts: switch (loaded.sesori) {
-                  final activity? => sesoriActivityParts(loc: loc, activity: activity),
+                  final activity? => sesoriActivityParts(
+                    context: context,
+                    activity: activity,
+                    outage: loaded.sesoriOutage,
+                  ),
                   null => [loc.sesoriAgentRestarting],
                 },
                 details: [loc.sesoriOrchestrator],
@@ -171,7 +175,7 @@ class const _AgentRows({
                 ),
                 subtitle: SesoriAgentStateLine(
                   state: SesoriAgentState.ofAgent(agent: agent, activity: activity),
-                  stateParts: sesoriAgentStateParts(loc: loc, agent: agent, activity: activity),
+                  stateParts: sesoriAgentStateParts(context: context, agent: agent, activity: activity),
                   details: [
                     PregoBrandLogo.displayNameFor(agent.pluginId),
                     if (nextDueAt != null) loc.sesoriAgentNextFire(sesoriWhenText(context: context, ms: nextDueAt)),

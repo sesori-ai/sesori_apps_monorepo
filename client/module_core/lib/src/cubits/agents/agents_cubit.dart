@@ -142,6 +142,7 @@ class AgentsCubit({
           final orchestrator? => activity.activityOf(sessionId: orchestrator.sessionId),
           null => null,
         },
+        sesoriOutage: roster.orchestratorOutage,
         agents: [
           for (final agent in roster.agents)
             if (agent.retiredAt == null)

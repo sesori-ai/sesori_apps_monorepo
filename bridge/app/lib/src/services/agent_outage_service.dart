@@ -50,6 +50,22 @@ class AgentOutageService({
   /// One write after the other, so a [settle] never brings back what [forget] deletes.
   Future<void> _lastWrite = Future.value();
 
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires once what is known of an outage changed, but not when its reset
+  /// passes: `AgentOutageListener` waits for the [nextReset].
+  Stream<void> get changes => _changes.stream;
+
+  Future<void> dispose() => _changes.close();
+
+  void _noteChange() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  /// Notes that the user or Sesori picked a model for a session: one model's
+  /// limit may no longer cover its agent, or cover it again.
+  void noteModelPicked() => _noteChange();
+
   _Watch? _watchOf({required String sessionId}) =>
       _agents.isPivotSession(sessionId: sessionId) ? _watches.putIfAbsent(sessionId, _Watch.new) : null;
 
@@ -147,7 +163,10 @@ class AgentOutageService({
     _watches.remove(sessionId);
     return _write(
       sessionId: sessionId,
-      body: () => _outages.remove(sessionId: sessionId),
+      body: () async {
+        await _outages.remove(sessionId: sessionId);
+        _noteChange();
+      },
     );
   }
 
@@ -170,7 +189,10 @@ class AgentOutageService({
     };
     if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) {
       // A reset the harness names only now still counts after a restart.
-      if (outage case AgentOutageUsedUp(resetAt: _?)) await _outages.write(sessionId: agent.sessionId, outage: outage);
+      if (outage case AgentOutageUsedUp(resetAt: _?)) {
+        await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
+      }
       return;
     }
     // The allowance may have come back while this waited.
@@ -180,9 +202,11 @@ class AgentOutageService({
         // After a push that failed, the next failed turn tries it again.
         if (outage is! AgentOutageUsedUp || !await _notifyPhone(sesori: agent, outage: outage)) return;
         await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
       case SesoriAgentRole.agent:
         final notice = await _outageNotice(agent: agent, outage: outage);
         await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
         await _tell(agent: agent, notice: notice);
     }
   }
@@ -191,6 +215,7 @@ class AgentOutageService({
     final known = await _outages.read(sessionId: agent.sessionId);
     if (known == null) return;
     await _outages.remove(sessionId: agent.sessionId);
+    _noteChange();
     // On another model it never stopped working.
     if (known is AgentOutageUsedUp && !await _isCovered(agent: agent, limitedModel: known.limitedModel)) return;
     switch (agent.role) {
@@ -293,14 +318,28 @@ class AgentOutageService({
         : AgentOutageEnd.continuingIsOff;
   }
 
+  /// The first reset still to come of the known outages. Never throws.
+  Future<DateTime?> nextReset() async {
+    try {
+      return await _outages.nextReset();
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read when the next outage ends", error, stackTrace);
+      return null;
+    }
+  }
+
+  /// What keeps [agent] from working right now, if anything is known to.
+  Future<AgentOutage?> outageOf({required SesoriAgent agent}) async {
+    final known = await _outages.read(sessionId: agent.sessionId);
+    return known != null && await _isCurrent(agent: agent, outage: known) ? known : null;
+  }
+
   /// What list_agents says of [agent]'s login, and of its outage if any.
   Future<({String account, String? outage})> statusOf({required SesoriAgent agent}) async {
-    final outage = await _outages.read(sessionId: agent.sessionId);
+    final outage = await outageOf(agent: agent);
     return (
       account: await _accountName(agent: agent),
-      outage: outage != null && await _isCurrent(agent: agent, outage: outage)
-          ? _texts.status(outage: outage, now: clock.now())
-          : null,
+      outage: outage == null ? null : _texts.status(outage: outage, now: clock.now()),
     );
   }
 

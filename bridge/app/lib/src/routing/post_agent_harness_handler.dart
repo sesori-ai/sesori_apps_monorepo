@@ -33,7 +33,8 @@ class PostAgentHarnessHandler({required final SesoriAgentService _agents})
             variant: variant == null ? null : SessionVariant(id: variant),
           ) ??
           (throw buildErrorResponse(request: request, status: 404, message: "agent not found"));
-      return agent.toSummary();
+      // It left any outage with its old login.
+      return agent.toSummary(outage: null);
     } on SesoriAgentRefusedException catch (error) {
       final conflict = switch (error.reason) {
         SesoriAgentRefusal.turnNotStopped => "the agent's running turn did not stop; try again",

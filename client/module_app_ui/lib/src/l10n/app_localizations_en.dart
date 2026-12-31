@@ -5082,6 +5082,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentIdle => 'idle';
 
   @override
+  String get sesoriAgentUsedUp => 'no allowance left';
+
+  @override
+  String sesoriAgentUsedUpForModel(String model) {
+    return 'no allowance left for $model';
+  }
+
+  @override
+  String sesoriAgentResets(String when) {
+    return 'resets $when';
+  }
+
+  @override
+  String get sesoriAgentFailed => 'in an error';
+
+  @override
   String get sesoriAgentWorking => 'working';
 
   @override

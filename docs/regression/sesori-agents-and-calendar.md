@@ -33,10 +33,11 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   again on its own id, and an agent page reloads only its work on the agent's id; other ids are ignored. Older bridges
   never send it, so the lists then follow only turn ends, reconnects and pull to refresh.
 - The bridge sends `sesori.profiles.changed` whenever a profile's roster is stored differently: an agent created,
-  renamed, paused, resumed, moved or retired, by any path. Agents loads again on it, so an agent created in the middle
+  renamed, paused, resumed, moved or retired, by any path, and whenever an agent or Sesori ran out of allowance or into
+  an error, came out of it, passed the reset or got another model. Agents and an agent's page load again on it, so an agent created in the middle
   of a long turn shows at once, on every connected device. It also loads again when a turn of Sesori or of one of its
   agents ends, which is all it follows on an older bridge.
-- An agent page loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
+- An agent page also loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
   agent too). A pull request watch change reloads only its pull requests; a failure there keeps the shown ones.
 - The Calendar does not reload on turn ends; a new or changed duty shows after a reconnect, a profile change or a pull
   to refresh.
@@ -44,6 +45,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   "working · N sub-tasks". The roster carries only the pause, which wins and names who paused: "paused by you",
   "paused by Sesori · <reason>" or "paused by itself · <reason>" (an older bridge's pause reads as the agent's own). A
   retired agent reads "retired", ahead of any pause or activity.
+- In the place of "idle" only, the bridge can say why an agent can't work: "no allowance left · resets 18:30" (with the
+  day when that is not today, without the reset when the harness gave none), "no allowance left for Opus · …" while only
+  the agent's own model is used up, or "in an error" after a failed turn. It shows about a minute after the turn failed
+  and goes when a turn ends well, the reset passes, or the agent moves to another login or a model with allowance.
+  Sesori's own row shows only the used-up allowance. The state shows on the list and the agent's page, not in a chat's
+  header. An older bridge sends nothing, so the row reads "idle".
 - An agent's page has Stop while the agent runs a turn (stops it and its sub-agents, as Stop in a chat; the agent is
   not paused), Pause on an agent that is not paused, and Resume on a paused one, whoever paused it. Pause stops the
   running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
@@ -60,8 +67,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Under it, "Sesori's work list" ("What Sesori is doing and what's next") opens Sesori's own list on its own page
   (`/sesori/work` on the phone; inside the side panel's Agents tab on desktop).
 - A small dot stands before the name of Sesori and each agent: green while working, amber while waiting for you, grey
-  while idle or restarting, a grey ring while paused. It never moves, and screen readers read only the word. The words
-  "working" and "waiting for you" are darker than the rest of their line. A long name cuts off after its dot.
+  while idle or restarting, a grey ring while paused, an amber ring with no allowance left, red in an error. It never moves, and screen readers read only the word. The words
+  "working", "waiting for you" and the two that say why an agent can't work are darker than the rest of their line. A long name cuts off after its dot.
 - Each agent row, oldest first: initials, dot, name, then state, harness display name and, when it has an enabled
   scheduled duty, "next: <when>" for the earliest one ("working · 2 sub-tasks · Claude Code · next: Mon 08:15"). Script checks never count as a next fire. A label shows as a tag. When the
   calendar cannot be read, agents still list, without next fires.
@@ -74,7 +81,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 ### Agent page
 
 - The title is the agent's name (the opener's name while loading), after the same dot as in the list, with
-  "<state> · <harness>" under it. Tabs are
+  "<state> · <harness>" under it, the state alone while the agent can't work. Tabs are
   Work and Skills; it opens on Work. There is no Messages tab and no Ask Sesori button: the user asks Sesori about an
   agent in Sesori's chat.
 - Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), then "Blocked · N": each blocked
@@ -202,6 +209,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 - A screen shows another profile's agents or duties, or a stale load overwrites a newer one.
 - An agent stays "idle" while its session runs, or a paused agent shows its activity instead of the pause.
+- An agent that ran out of allowance reads "idle", still reads "no allowance left" after its reset, or shows that in
+  the place of "working", "waiting for you" or a pause.
 - Agents or an agent page needs a manual refresh after a turn ends.
 - A wait that ends, or a list edit made mid-turn, leaves a shown work list stale until the turn ends, or a change to
   one member's list reloads another's.

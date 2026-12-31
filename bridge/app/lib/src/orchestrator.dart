@@ -1990,6 +1990,7 @@ class Orchestrator({
         stoppedSessions: sessionAbortService.abortStartedSessions,
         service: agentOutageService,
       ),
+      agentOutageService: agentOutageService,
       sesoriDeliveryListener: SesoriDeliveryListener(
         readyPluginIds: _pluginLifecycleService.readyPluginIds,
         agents: sesoriAgentService,
@@ -2197,6 +2198,7 @@ class OrchestratorSession._({
   required final UnreachableAgentListener _unreachableAgentListener,
   required final HarnessAccountRemovalListener _harnessAccountRemovalListener,
   required final AgentOutageListener _agentOutageListener,
+  required final AgentOutageService _agentOutageService,
   required final RefusedTurnListener _refusedTurnListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
@@ -2339,6 +2341,7 @@ class OrchestratorSession._({
       _sesoriSetupService.profileChanges,
       _sesoriAgentService.orchestratorMoves,
       _sesoriAgentService.rosterChanges,
+      _agentOutageListener.changes,
       _secretRunService.secretChanges,
       _addedMcpServerService.changes,
     ]).listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged())).addTo(_subscriptions);
@@ -2828,7 +2831,10 @@ class OrchestratorSession._({
       attempt(_interruptedTurnListener.dispose),
       attempt(_unreachableAgentListener.dispose),
       attempt(_harnessAccountRemovalListener.dispose),
-      attempt(_agentOutageListener.dispose),
+      attempt(() async {
+        await _agentOutageListener.dispose();
+        await _agentOutageService.dispose();
+      }),
       attempt(_refusedTurnListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),

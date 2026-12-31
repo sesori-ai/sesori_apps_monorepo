@@ -41,8 +41,9 @@ void main() {
     );
   });
 
-  ApiResponse<SesoriAgentList> canSwitch() =>
-      ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true, supportsSetAccount: true));
+  ApiResponse<SesoriAgentList> canSwitch() => ApiResponse.success(
+    const SesoriAgentList(agents: [], supportsSetModel: true, supportsSetAccount: true, orchestratorOutage: null),
+  );
 
   test("finds the orchestrator's chat once Sesori's profiles load, on a bridge that can switch it", () async {
     when(() => agentsRepository.loadAgentList(profileId: mainProfile.id)).thenAnswer((_) async => canSwitch());

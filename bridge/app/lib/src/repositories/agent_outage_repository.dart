@@ -36,6 +36,21 @@ class AgentOutageRepository({required final SesoriToolRecordDao _dao, required f
     return row == null ? null : AgentOutage.fromJson(jsonDecodeMap(row.valueJson));
   }
 
+  /// The first reset still to come of all stored outages.
+  Future<DateTime?> nextReset() async {
+    final now = _clock.now();
+    DateTime? next;
+    for (final row in await _dao.listSessionRecords(groupId: _groupId)) {
+      final resetAt = switch (AgentOutage.fromJson(jsonDecodeMap(row.valueJson))) {
+        AgentOutageUsedUp(:final resetAt) => resetAt,
+        AgentOutageFailed() => null,
+      };
+      if (resetAt == null || !resetAt.isAfter(now)) continue;
+      if (next == null || resetAt.isBefore(next)) next = resetAt;
+    }
+    return next;
+  }
+
   Future<void> write({required String sessionId, required AgentOutage outage}) async {
     await _dao.upsertSessionRecord(
       row: SesoriToolSessionRecordDto(

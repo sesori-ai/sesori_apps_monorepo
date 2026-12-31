@@ -23,7 +23,9 @@ mixin _$SesoriAgentList {
 /// the ones `GET /sesori` lists.
  List<SesoriEligibleHarness> get harnesses;/// Whether the bridge has `POST /agents/:id/account`, which puts an agent
 /// or the orchestrator on another account of its harness.
- bool get supportsSetAccount;
+ bool get supportsSetAccount;/// Why the profile's orchestrator can't work right now; null when nothing
+/// is known to keep it from working.
+ SesoriAgentOutage? get orchestratorOutage;
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -37,20 +39,20 @@ $SesoriAgentListCopyWith<SesoriAgentList> get copyWith => _$SesoriAgentListCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentList;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _this.harnesses)&&(identical(other.supportsSetAccount, _this.supportsSetAccount) || other.supportsSetAccount == _this.supportsSetAccount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _this.harnesses)&&(identical(other.supportsSetAccount, _this.supportsSetAccount) || other.supportsSetAccount == _this.supportsSetAccount)&&(identical(other.orchestratorOutage, _this.orchestratorOutage) || other.orchestratorOutage == _this.orchestratorOutage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentList;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel,const DeepCollectionEquality().hash(_this.harnesses),_this.supportsSetAccount);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel,const DeepCollectionEquality().hash(_this.harnesses),_this.supportsSetAccount,_this.orchestratorOutage);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentList;
-  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel}, harnesses: ${_this.harnesses}, supportsSetAccount: ${_this.supportsSetAccount})';
+  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel}, harnesses: ${_this.harnesses}, supportsSetAccount: ${_this.supportsSetAccount}, orchestratorOutage: ${_this.orchestratorOutage})';
 }
 
 
@@ -61,11 +63,11 @@ abstract mixin class $SesoriAgentListCopyWith<$Res>  {
   factory $SesoriAgentListCopyWith(SesoriAgentList value, $Res Function(SesoriAgentList) _then) = _$SesoriAgentListCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount, SesoriAgentOutage? orchestratorOutage
 });
 
 
-
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage;
 
 }
 /// @nodoc
@@ -78,16 +80,29 @@ class _$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,Object? orchestratorOutage = freezed,}) {
   return _then(SesoriAgentList(
 agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
 as bool,harnesses: null == harnesses ? _self.harnesses : harnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,supportsSetAccount: null == supportsSetAccount ? _self.supportsSetAccount : supportsSetAccount // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,orchestratorOutage: freezed == orchestratorOutage ? _self.orchestratorOutage : orchestratorOutage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage {
+    if (_self.orchestratorOutage == null) {
+    return null;
+  }
 
+  return $SesoriAgentOutageCopyWith<$Res>(_self.orchestratorOutage!, (value) {
+    return _then(_self.copyWith(orchestratorOutage: value));
+  });
+}
 }
 
 
@@ -96,7 +111,7 @@ as bool,
 @JsonSerializable()
 
 class _SesoriAgentList implements SesoriAgentList {
-  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false,  List<SesoriEligibleHarness> harnesses = const <SesoriEligibleHarness>[], this.supportsSetAccount = false}): _agents = agents,_harnesses = harnesses;
+  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false,  List<SesoriEligibleHarness> harnesses = const <SesoriEligibleHarness>[], this.supportsSetAccount = false, required this.orchestratorOutage}): _agents = agents,_harnesses = harnesses;
   factory _SesoriAgentList.fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
 
 /// Oldest first.
@@ -125,6 +140,9 @@ class _SesoriAgentList implements SesoriAgentList {
 /// Whether the bridge has `POST /agents/:id/account`, which puts an agent
 /// or the orchestrator on another account of its harness.
 @override@JsonKey() final  bool supportsSetAccount;
+/// Why the profile's orchestrator can't work right now; null when nothing
+/// is known to keep it from working.
+@override final  SesoriAgentOutage? orchestratorOutage;
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
@@ -139,18 +157,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.supportsSetAccount, supportsSetAccount) || other.supportsSetAccount == supportsSetAccount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.supportsSetAccount, supportsSetAccount) || other.supportsSetAccount == supportsSetAccount)&&(identical(other.orchestratorOutage, orchestratorOutage) || other.orchestratorOutage == orchestratorOutage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel,const DeepCollectionEquality().hash(_harnesses),supportsSetAccount);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel,const DeepCollectionEquality().hash(_harnesses),supportsSetAccount,orchestratorOutage);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel, harnesses: $harnesses, supportsSetAccount: $supportsSetAccount)';
+    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel, harnesses: $harnesses, supportsSetAccount: $supportsSetAccount, orchestratorOutage: $orchestratorOutage)';
 }
 
 
@@ -161,11 +179,11 @@ abstract mixin class _$SesoriAgentListCopyWith<$Res> implements $SesoriAgentList
   factory _$SesoriAgentListCopyWith(_SesoriAgentList value, $Res Function(_SesoriAgentList) _then) = __$SesoriAgentListCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount, SesoriAgentOutage? orchestratorOutage
 });
 
 
-
+@override $SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage;
 
 }
 /// @nodoc
@@ -178,17 +196,30 @@ class __$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,Object? orchestratorOutage = freezed,}) {
   return _then(_SesoriAgentList(
 agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
 as bool,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,supportsSetAccount: null == supportsSetAccount ? _self.supportsSetAccount : supportsSetAccount // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,orchestratorOutage: freezed == orchestratorOutage ? _self.orchestratorOutage : orchestratorOutage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
 
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage {
+    if (_self.orchestratorOutage == null) {
+    return null;
+  }
 
+  return $SesoriAgentOutageCopyWith<$Res>(_self.orchestratorOutage!, (value) {
+    return _then(_self.copyWith(orchestratorOutage: value));
+  });
+}
 }
 
 
@@ -202,7 +233,9 @@ mixin _$SesoriAgentSummary {
  int get sessionNumber;/// Null while it runs.
  SesoriAgentPauseSummary? get pause;/// When Sesori retired it, in UTC milliseconds; null while it is on the
 /// roster. A retired agent takes no more work; its history stays readable.
- int? get retiredAt;
+ int? get retiredAt;/// Why it can't work right now; null when nothing is known to keep it
+/// from working.
+ SesoriAgentOutage? get outage;
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -216,20 +249,20 @@ $SesoriAgentSummaryCopyWith<SesoriAgentSummary> get copyWith => _$SesoriAgentSum
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.sessionNumber, _this.sessionNumber) || other.sessionNumber == _this.sessionNumber)&&(identical(other.pause, _this.pause) || other.pause == _this.pause)&&(identical(other.retiredAt, _this.retiredAt) || other.retiredAt == _this.retiredAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.sessionNumber, _this.sessionNumber) || other.sessionNumber == _this.sessionNumber)&&(identical(other.pause, _this.pause) || other.pause == _this.pause)&&(identical(other.retiredAt, _this.retiredAt) || other.retiredAt == _this.retiredAt)&&(identical(other.outage, _this.outage) || other.outage == _this.outage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentSummary;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.pluginId,_this.sessionId,_this.sessionNumber,_this.pause,_this.retiredAt);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.pluginId,_this.sessionId,_this.sessionNumber,_this.pause,_this.retiredAt,_this.outage);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentSummary;
-  return 'SesoriAgentSummary(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, pluginId: ${_this.pluginId}, sessionId: ${_this.sessionId}, sessionNumber: ${_this.sessionNumber}, pause: ${_this.pause}, retiredAt: ${_this.retiredAt})';
+  return 'SesoriAgentSummary(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, pluginId: ${_this.pluginId}, sessionId: ${_this.sessionId}, sessionNumber: ${_this.sessionNumber}, pause: ${_this.pause}, retiredAt: ${_this.retiredAt}, outage: ${_this.outage})';
 }
 
 
@@ -240,11 +273,11 @@ abstract mixin class $SesoriAgentSummaryCopyWith<$Res>  {
   factory $SesoriAgentSummaryCopyWith(SesoriAgentSummary value, $Res Function(SesoriAgentSummary) _then) = _$SesoriAgentSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String? label, String pluginId, String sessionId, int sessionNumber, SesoriAgentPauseSummary? pause, int? retiredAt
+ String id, String name, String? label, String pluginId, String sessionId, int sessionNumber, SesoriAgentPauseSummary? pause, int? retiredAt, SesoriAgentOutage? outage
 });
 
 
-$SesoriAgentPauseSummaryCopyWith<$Res>? get pause;
+$SesoriAgentPauseSummaryCopyWith<$Res>? get pause;$SesoriAgentOutageCopyWith<$Res>? get outage;
 
 }
 /// @nodoc
@@ -257,7 +290,7 @@ class _$SesoriAgentSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? sessionNumber = null,Object? pause = freezed,Object? retiredAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? sessionNumber = null,Object? pause = freezed,Object? retiredAt = freezed,Object? outage = freezed,}) {
   return _then(SesoriAgentSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -267,7 +300,8 @@ as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: 
 as String,sessionNumber: null == sessionNumber ? _self.sessionNumber : sessionNumber // ignore: cast_nullable_to_non_nullable
 as int,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
 as SesoriAgentPauseSummary?,retiredAt: freezed == retiredAt ? _self.retiredAt : retiredAt // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,outage: freezed == outage ? _self.outage : outage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
 /// Create a copy of SesoriAgentSummary
@@ -282,6 +316,18 @@ $SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
   return $SesoriAgentPauseSummaryCopyWith<$Res>(_self.pause!, (value) {
     return _then(_self.copyWith(pause: value));
   });
+}/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get outage {
+    if (_self.outage == null) {
+    return null;
+  }
+
+  return $SesoriAgentOutageCopyWith<$Res>(_self.outage!, (value) {
+    return _then(_self.copyWith(outage: value));
+  });
 }
 }
 
@@ -291,7 +337,7 @@ $SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
 @JsonSerializable()
 
 class _SesoriAgentSummary implements SesoriAgentSummary {
-  const _SesoriAgentSummary({required this.id, required this.name, required this.label, required this.pluginId, required this.sessionId, required this.sessionNumber, required this.pause, required this.retiredAt});
+  const _SesoriAgentSummary({required this.id, required this.name, required this.label, required this.pluginId, required this.sessionId, required this.sessionNumber, required this.pause, required this.retiredAt, required this.outage});
   factory _SesoriAgentSummary.fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);
 
 @override final  String id;
@@ -309,6 +355,9 @@ class _SesoriAgentSummary implements SesoriAgentSummary {
 /// When Sesori retired it, in UTC milliseconds; null while it is on the
 /// roster. A retired agent takes no more work; its history stays readable.
 @override final  int? retiredAt;
+/// Why it can't work right now; null when nothing is known to keep it
+/// from working.
+@override final  SesoriAgentOutage? outage;
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -323,18 +372,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionNumber, sessionNumber) || other.sessionNumber == sessionNumber)&&(identical(other.pause, pause) || other.pause == pause)&&(identical(other.retiredAt, retiredAt) || other.retiredAt == retiredAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionNumber, sessionNumber) || other.sessionNumber == sessionNumber)&&(identical(other.pause, pause) || other.pause == pause)&&(identical(other.retiredAt, retiredAt) || other.retiredAt == retiredAt)&&(identical(other.outage, outage) || other.outage == outage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,label,pluginId,sessionId,sessionNumber,pause,retiredAt);
+    return Object.hash(runtimeType,id,name,label,pluginId,sessionId,sessionNumber,pause,retiredAt,outage);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentSummary(id: $id, name: $name, label: $label, pluginId: $pluginId, sessionId: $sessionId, sessionNumber: $sessionNumber, pause: $pause, retiredAt: $retiredAt)';
+    return 'SesoriAgentSummary(id: $id, name: $name, label: $label, pluginId: $pluginId, sessionId: $sessionId, sessionNumber: $sessionNumber, pause: $pause, retiredAt: $retiredAt, outage: $outage)';
 }
 
 
@@ -345,11 +394,11 @@ abstract mixin class _$SesoriAgentSummaryCopyWith<$Res> implements $SesoriAgentS
   factory _$SesoriAgentSummaryCopyWith(_SesoriAgentSummary value, $Res Function(_SesoriAgentSummary) _then) = __$SesoriAgentSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String? label, String pluginId, String sessionId, int sessionNumber, SesoriAgentPauseSummary? pause, int? retiredAt
+ String id, String name, String? label, String pluginId, String sessionId, int sessionNumber, SesoriAgentPauseSummary? pause, int? retiredAt, SesoriAgentOutage? outage
 });
 
 
-@override $SesoriAgentPauseSummaryCopyWith<$Res>? get pause;
+@override $SesoriAgentPauseSummaryCopyWith<$Res>? get pause;@override $SesoriAgentOutageCopyWith<$Res>? get outage;
 
 }
 /// @nodoc
@@ -362,7 +411,7 @@ class __$SesoriAgentSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? sessionNumber = null,Object? pause = freezed,Object? retiredAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? sessionNumber = null,Object? pause = freezed,Object? retiredAt = freezed,Object? outage = freezed,}) {
   return _then(_SesoriAgentSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -372,7 +421,8 @@ as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: 
 as String,sessionNumber: null == sessionNumber ? _self.sessionNumber : sessionNumber // ignore: cast_nullable_to_non_nullable
 as int,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
 as SesoriAgentPauseSummary?,retiredAt: freezed == retiredAt ? _self.retiredAt : retiredAt // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,outage: freezed == outage ? _self.outage : outage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
 
@@ -388,8 +438,233 @@ $SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
   return $SesoriAgentPauseSummaryCopyWith<$Res>(_self.pause!, (value) {
     return _then(_self.copyWith(pause: value));
   });
+}/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get outage {
+    if (_self.outage == null) {
+    return null;
+  }
+
+  return $SesoriAgentOutageCopyWith<$Res>(_self.outage!, (value) {
+    return _then(_self.copyWith(outage: value));
+  });
 }
 }
+
+SesoriAgentOutage _$SesoriAgentOutageFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'usedUp':
+          return SesoriAgentOutageUsedUp.fromJson(
+            json
+          );
+                case 'failed':
+          return SesoriAgentOutageFailed.fromJson(
+            json
+          );
+        
+          default:
+            return SesoriAgentOutageUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$SesoriAgentOutage {
+
+
+
+  /// Serializes this SesoriAgentOutage to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentOutage);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriAgentOutage()';
+}
+
+
+}
+
+/// @nodoc
+class $SesoriAgentOutageCopyWith<$Res>  {
+$SesoriAgentOutageCopyWith(SesoriAgentOutage _, $Res Function(SesoriAgentOutage) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriAgentOutageUsedUp implements SesoriAgentOutage {
+  const SesoriAgentOutageUsedUp({required this.resetAt, required this.limitedModel,  String? $type}): $type = $type ?? 'usedUp';
+  factory SesoriAgentOutageUsedUp.fromJson(Map<String, dynamic> json) => _$SesoriAgentOutageUsedUpFromJson(json);
+
+/// When it comes back, in UTC milliseconds; null when the harness did not
+/// say.
+ final  int? resetAt;
+/// The one model it is used up for, as the harness names it; null when it
+/// is used up for all of them.
+ final  String? limitedModel;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriAgentOutage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageUsedUpCopyWith<SesoriAgentOutageUsedUp> get copyWith => _$SesoriAgentOutageUsedUpCopyWithImpl<SesoriAgentOutageUsedUp>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentOutageUsedUpToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentOutageUsedUp&&(identical(other.resetAt, resetAt) || other.resetAt == resetAt)&&(identical(other.limitedModel, limitedModel) || other.limitedModel == limitedModel));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,resetAt,limitedModel);
+}
+
+@override
+String toString() {
+    return 'SesoriAgentOutage.usedUp(resetAt: $resetAt, limitedModel: $limitedModel)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriAgentOutageUsedUpCopyWith<$Res> implements $SesoriAgentOutageCopyWith<$Res> {
+  factory $SesoriAgentOutageUsedUpCopyWith(SesoriAgentOutageUsedUp value, $Res Function(SesoriAgentOutageUsedUp) _then) = _$SesoriAgentOutageUsedUpCopyWithImpl;
+@useResult
+$Res call({
+ int? resetAt, String? limitedModel
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriAgentOutageUsedUpCopyWithImpl<$Res>
+    implements $SesoriAgentOutageUsedUpCopyWith<$Res> {
+  _$SesoriAgentOutageUsedUpCopyWithImpl(this._self, this._then);
+
+  final SesoriAgentOutageUsedUp _self;
+  final $Res Function(SesoriAgentOutageUsedUp) _then;
+
+/// Create a copy of SesoriAgentOutage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? resetAt = freezed,Object? limitedModel = freezed,}) {
+  return _then(SesoriAgentOutageUsedUp(
+resetAt: freezed == resetAt ? _self.resetAt : resetAt // ignore: cast_nullable_to_non_nullable
+as int?,limitedModel: freezed == limitedModel ? _self.limitedModel : limitedModel // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriAgentOutageFailed implements SesoriAgentOutage {
+  const SesoriAgentOutageFailed({ String? $type}): $type = $type ?? 'failed';
+  factory SesoriAgentOutageFailed.fromJson(Map<String, dynamic> json) => _$SesoriAgentOutageFailedFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentOutageFailedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentOutageFailed);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriAgentOutage.failed()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriAgentOutageUnknown implements SesoriAgentOutage {
+  const SesoriAgentOutageUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory SesoriAgentOutageUnknown.fromJson(Map<String, dynamic> json) => _$SesoriAgentOutageUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentOutageUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentOutageUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriAgentOutage.unknown()';
+}
+
+
+}
+
+
+
 
 
 /// @nodoc

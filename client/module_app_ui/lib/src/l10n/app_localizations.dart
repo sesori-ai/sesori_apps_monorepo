@@ -8620,6 +8620,30 @@ abstract class AppLocalizations {
   /// **'idle'**
   String get sesoriAgentIdle;
 
+  /// State of an agent, or of Sesori, that can't work because its login's AI usage allowance is used up. Stands in the place of 'idle'.
+  ///
+  /// In en, this message translates to:
+  /// **'no allowance left'**
+  String get sesoriAgentUsedUp;
+
+  /// As sesoriAgentUsedUp, when only one AI model's allowance is used up.
+  ///
+  /// In en, this message translates to:
+  /// **'no allowance left for {model}'**
+  String sesoriAgentUsedUpForModel(String model);
+
+  /// When a used-up allowance comes back, after sesoriAgentUsedUp: a time such as 18:30, with the day when that is not today.
+  ///
+  /// In en, this message translates to:
+  /// **'resets {when}'**
+  String sesoriAgentResets(String when);
+
+  /// State of an agent whose last turn ended in an error. Stands in the place of 'idle'.
+  ///
+  /// In en, this message translates to:
+  /// **'in an error'**
+  String get sesoriAgentFailed;
+
   /// State of an agent, or of Sesori, in the middle of a turn.
   ///
   /// In en, this message translates to:

@@ -108,6 +108,7 @@ Future<_Calls> _open(
             sessionId: "moved",
             pause: null,
             retiredAt: null,
+            outage: null,
           ),
         ),
         final outcome => AgentHarnessSwitchNotDone(outcome: outcome),
