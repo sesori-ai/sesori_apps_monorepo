@@ -92,13 +92,24 @@ class const DesktopRestartRow({
       DesktopRestartOfferUpdated(:final update) => _restartLines(loc: loc, update: update, runningSessionCount: 0),
       DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <String>[],
     };
+    // "Restart to update" is an instruction, so it goes once the restart runs.
+    final title = switch (offer) {
+      DesktopRestartOfferReady() || DesktopRestartOfferScheduled() => loc.settingsDesktopRestartTitle,
+      DesktopRestartOfferRestarting() ||
+      DesktopRestartOfferUpdated() ||
+      DesktopRestartOfferHidden() => loc.settingsDesktopRestartRunningTitle,
+    };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
     final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("desktop_restart_setting"),
       icon: offer is DesktopRestartOfferUpdated ? TablerRegular.circle_check : TablerRegular.rotate_clockwise,
       busy: busy,
-      title: Text(loc.settingsDesktopRestartTitle),
+      title: AnimatedSwitcher(
+        duration: duration,
+        layoutBuilder: _startAlignedLayout,
+        child: Text(title, key: ValueKey(title)),
+      ),
       subtitle: switch (subtitle) {
         final subtitle? => Stack(
           alignment: AlignmentDirectional.centerStart,

@@ -149,7 +149,9 @@ client's update steps shown wherever a feature needs a newer bridge.
     reconnecting or offline, and clears when the client changes computer or disconnects.
   - Tapping the row opens a sheet that shows how many sessions are running now, with
     **Restart now**, **Restart when idle** and **Cancel**.
-    - **Restart now** asks Desktop to restart at once. The row's subtitle then names each
+    - **Restart now** asks Desktop to restart at once. The row's title then eases from
+      **Restart to update** to "Sesori Desktop" until the row goes, and its height stays. If the
+      restart fails, **Restart to update** comes back. The subtitle names each
       stage: "Stopping 2 agents…" while the bridge is still connected (live count;
       "Restarting Sesori Desktop…" with none running), "Installing <version> and
       restarting…" while it is offline, "Reconnecting…" once it is back until the offer

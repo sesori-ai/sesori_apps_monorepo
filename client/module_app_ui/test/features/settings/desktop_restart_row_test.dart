@@ -150,6 +150,42 @@ void main() {
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
 
+  testWidgets("the title names the app while the restart runs, and offers it again if it fails", (tester) async {
+    final semantics = tester.ensureSemantics();
+    void expectTitle(String title, {required String not}) {
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(not), findsNothing);
+      expect(find.bySemanticsLabel(RegExp("^$title")), findsOneWidget);
+    }
+
+    double height() => tester.getSize(find.byKey(const Key("desktop_restart_setting"))).height;
+
+    stubState(_ready(running: 0, busy: false));
+    await pumpRow(tester, offline: false);
+    expectTitle("Restart to update", not: "Sesori Desktop");
+    final start = height();
+    await emit(tester, _scheduled(busy: false));
+    expectTitle("Restart to update", not: "Sesori Desktop");
+
+    for (final state in [
+      _restarting(stage: _stopping),
+      _restarting(stage: const DesktopRestartStage.installing()),
+      _restarting(stage: const DesktopRestartStage.reconnecting()),
+      const DesktopRestartOfferState.updated(update: _update),
+    ]) {
+      await emit(tester, state);
+      expectTitle("Sesori Desktop", not: "Restart to update");
+      expect(height(), start, reason: "$state");
+    }
+
+    await emit(
+      tester,
+      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+    );
+    expectTitle("Restart to update", not: "Sesori Desktop");
+    semantics.dispose();
+  });
+
   testWidgets("a failed restart answers with an error toast", (tester) async {
     stubState(_ready(running: 2, busy: false));
     when(
