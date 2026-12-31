@@ -2245,7 +2245,7 @@
   },
   "signIn": "Sign in",
   "loginAuthenticationFailedTitle": "Sign-in failed",
-  "loginError": "Sign in failed. Please try again.",
+  "loginError": "Please try again.",
   "loginServerUnreachable": "Couldn't reach Sesori. Check your connection and try again.",
   "loginAuthenticating": "Signing in...",
   "loginPolling": "Confirm the sign-in in your browser to continue.",

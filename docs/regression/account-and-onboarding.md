@@ -26,8 +26,8 @@ participates.
   gives a typed recoverable reason, and leaving the app mid sign-in is not terminal.
 - A failed sign-in is titled "Sign-in failed" on phone and desktop. One whose
   request never got an answer (no connection) says "Couldn't reach Sesori. Check
-  your connection and try again."; an error answer from the server keeps "Sign in
-  failed. Please try again."
+  your connection and try again."; an error answer from the server says
+  "Please try again."
 - While a browser sign-in waits, a failed request to the login server is tried
   again until the sign-in's time is up. An app or desktop restarted in the
   meantime shows the same waiting sign-in again, without opening the browser,

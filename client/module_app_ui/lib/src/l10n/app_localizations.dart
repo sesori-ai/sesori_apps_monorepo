@@ -4861,7 +4861,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginError.
   ///
   /// In en, this message translates to:
-  /// **'Sign in failed. Please try again.'**
+  /// **'Please try again.'**
   String get loginError;
 
   /// No description provided for @loginServerUnreachable.

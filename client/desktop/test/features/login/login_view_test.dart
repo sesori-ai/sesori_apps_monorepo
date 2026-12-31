@@ -247,7 +247,7 @@ void main() {
       (
         const LoginState.failed(reason: LoginFailedReason.unknown),
         "Sign-in failed",
-        "Sign in failed. Please try again.",
+        "Please try again.",
       ),
       (
         const LoginState.failed(reason: LoginFailedReason.serverUnreachable),
@@ -503,7 +503,7 @@ void main() {
 
       expect(find.byType(EmailLoginForm), findsNothing);
       expect(find.text("Continue with GitHub"), findsOneWidget);
-      expect(find.text("Sign in failed. Please try again."), findsNothing);
+      expect(find.text("Please try again."), findsNothing);
       verify(() => cubit.onDismissedLoginFailureError()).called(2);
     });
   });
