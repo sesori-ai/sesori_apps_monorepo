@@ -36,6 +36,10 @@ SesoriToolDetail _$SesoriToolDetailFromJson(
           return SesoriToolDetailCreatedDuty.fromJson(
             json
           );
+                case 'startedOneOffTask':
+          return SesoriToolDetailStartedOneOffTask.fromJson(
+            json
+          );
         
           default:
             return SesoriToolDetailUnknown.fromJson(
@@ -473,6 +477,87 @@ class _$SesoriToolDetailCreatedDutyCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? name = null,}) {
   return _then(SesoriToolDetailCreatedDuty(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriToolDetailStartedOneOffTask implements SesoriToolDetail {
+  const SesoriToolDetailStartedOneOffTask({required this.sessionId, required this.projectId, required this.name, required this.harnessName,  String? $type}): $type = $type ?? 'startedOneOffTask';
+  factory SesoriToolDetailStartedOneOffTask.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailStartedOneOffTaskFromJson(json);
+
+ final  String sessionId;
+ final  String projectId;
+ final  String name;
+ final  String harnessName;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriToolDetailStartedOneOffTaskCopyWith<SesoriToolDetailStartedOneOffTask> get copyWith => _$SesoriToolDetailStartedOneOffTaskCopyWithImpl<SesoriToolDetailStartedOneOffTask>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriToolDetailStartedOneOffTaskToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailStartedOneOffTask&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.name, name) || other.name == name)&&(identical(other.harnessName, harnessName) || other.harnessName == harnessName));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sessionId,projectId,name,harnessName);
+}
+
+@override
+String toString() {
+    return 'SesoriToolDetail.startedOneOffTask(sessionId: $sessionId, projectId: $projectId, name: $name, harnessName: $harnessName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriToolDetailStartedOneOffTaskCopyWith<$Res> implements $SesoriToolDetailCopyWith<$Res> {
+  factory $SesoriToolDetailStartedOneOffTaskCopyWith(SesoriToolDetailStartedOneOffTask value, $Res Function(SesoriToolDetailStartedOneOffTask) _then) = _$SesoriToolDetailStartedOneOffTaskCopyWithImpl;
+@useResult
+$Res call({
+ String sessionId, String projectId, String name, String harnessName
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriToolDetailStartedOneOffTaskCopyWithImpl<$Res>
+    implements $SesoriToolDetailStartedOneOffTaskCopyWith<$Res> {
+  _$SesoriToolDetailStartedOneOffTaskCopyWithImpl(this._self, this._then);
+
+  final SesoriToolDetailStartedOneOffTask _self;
+  final $Res Function(SesoriToolDetailStartedOneOffTask) _then;
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? projectId = null,Object? name = null,Object? harnessName = null,}) {
+  return _then(SesoriToolDetailStartedOneOffTask(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

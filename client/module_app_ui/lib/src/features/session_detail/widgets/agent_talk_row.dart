@@ -9,6 +9,7 @@ import "../../../l10n/app_localizations.dart";
 import "../../sesori/sesori_agent_links.dart";
 import "agent_message_sheet.dart";
 import "transcript_disclosure.dart";
+import "transcript_link_row.dart";
 import "transcript_live_row.dart";
 
 /// The transcript's folded line for a run of messages between Sesori and its
@@ -55,7 +56,7 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
       if (agentMessageOf(line: first) case final message?) {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
-          child: _LinkRow(
+          child: TranscriptLinkRow(
             key: AgentTalkRow.openKey,
             selectableText: false,
             onTap: () => _openMessage(links: links, line: first, message: message),
@@ -99,7 +100,7 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
                 children: [
                   for (final line in talk.lines)
                     switch ((links, agentMessageOf(line: line))) {
-                      (final links?, final message?) => _LinkRow(
+                      (final links?, final message?) => TranscriptLinkRow(
                         key: ValueKey("agentTalk.line.${line.id}"),
                         selectableText: true,
                         onTap: () => _openMessage(links: links, line: line, message: message),
@@ -165,44 +166,6 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
       joined = loc.sesoriTalkNamesList(name, joined);
     }
     return joined;
-  }
-}
-
-/// [child] with a chevron after it, opening a message's sheet on a tap. A
-/// message line's text is worth copying, so it stays selectable under a
-/// pointer when [selectableText].
-class const _LinkRow({
-  super.key,
-  required final bool selectableText,
-  required final VoidCallback onTap,
-  required final Widget child,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final target = InkWell(
-      mouseCursor: WidgetStateMouseCursor.clickable,
-      borderRadius: BorderRadius.circular(PregoRadius.xs),
-      onTap: onTap,
-      // A button's minimum tap target, which the step row already has.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Row(
-          children: [
-            Expanded(child: child),
-            Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
-          ],
-        ),
-      ),
-    );
-    return Semantics(
-      button: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: selectableText
-            ? PregoSelectableTapTarget(tappable: true, child: target)
-            : SelectionContainer.disabled(child: target),
-      ),
-    );
   }
 }
 

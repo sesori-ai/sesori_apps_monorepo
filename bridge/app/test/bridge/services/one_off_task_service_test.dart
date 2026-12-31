@@ -6,12 +6,14 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/one_off_task_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
@@ -26,6 +28,7 @@ import "../../helpers/kept_notice_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
@@ -57,16 +60,19 @@ void main() {
     agentModel: null,
   );
 
-  Future<String> start({String name = "Check it", String caller = "seo"}) => service.start(
-    caller: SesoriToolCaller(sessionId: caller),
-    name: name,
-    prompt: "Look at the change.",
-    pluginId: "codex",
-    accountId: null,
-    model: null,
-    variant: null,
-    folder: null,
-  );
+  Future<String> start({String name = "Check it", String caller = "seo"}) async {
+    final session = await service.start(
+      caller: SesoriToolCaller(sessionId: caller),
+      name: name,
+      prompt: "Look at the change.",
+      pluginId: "codex",
+      accountId: null,
+      model: null,
+      variant: null,
+      folder: null,
+    );
+    return session.id;
+  }
 
   Future<void> prompted({required String sessionId}) => history.service.captureMessage(
     sessionId: sessionId,
@@ -139,7 +145,7 @@ void main() {
     agents = await loadTestSesoriAgents(database: db);
     tasks = OneOffTaskRepository(dao: OneOffTaskDao(database: db));
     interruptions = SessionInterruptionRepository(dao: SessionInterruptionDao(database: db));
-    sessions = _Sessions();
+    sessions = _Sessions(db: db);
     continuations = _Continuations();
     creation = _Creation(insertSession: insertSession, db: db);
     history = createTestChatHistory();
@@ -200,7 +206,42 @@ void main() {
     expect(told.summary, "“Check it” is done");
     expect(told.guidance, allOf(contains("session_id: $task"), contains("Its answer"), endsWith("Two bugs found.")));
     expect(notices.delivered.single.timing, SessionNoticeTiming.derived);
+    expect(
+      notices.delivered.single.notice.detail,
+      SesoriNotice.oneOffTaskEnded(
+        sessionId: task,
+        projectId: "/scratch",
+        name: "Check it",
+        harnessName: "Codex",
+        done: true,
+        preview: "Two bugs found.",
+      ),
+    );
     expect(await report(), isEmpty);
+  });
+
+  test("the card shows why a task has no answer, and only the start of a long one", () async {
+    await start(name: "Silent");
+    await report();
+    expect(
+      notices.delivered.single.notice.detail,
+      isA<SesoriNoticeOneOffTaskEnded>()
+          .having((detail) => detail.done, "done", isFalse)
+          .having((detail) => detail.preview, "preview", "It ended without an answer."),
+    );
+
+    final long = await start(name: "Long");
+    await prompted(sessionId: long);
+    await replied(sessionId: long, text: "word " * 400);
+    await report();
+    expect(
+      notices.delivered.single.notice.detail,
+      isA<SesoriNoticeOneOffTaskEnded>().having(
+        (detail) => detail.preview,
+        "preview",
+        allOf(endsWith("word word…"), hasLength(lessThanOrEqualTo(OneOffTaskService.previewLength + 1))),
+      ),
+    );
   });
 
   test("only Sesori and its agents start one", () async {
@@ -417,6 +458,9 @@ class _Creation({
 
 class _AgentService() implements SesoriAgentService {
   @override
+  String harnessName({required String pluginId}) => "Codex";
+
+  @override
   Future<({String? projectId, AgentModel? selection})> checkedStart({
     required String pluginId,
     required String? folder,
@@ -432,7 +476,7 @@ class _AgentService() implements SesoriAgentService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Sessions() implements SessionRepository {
+class _Sessions({required final AppDatabase db}) implements SessionRepository {
   final Map<String, SessionApprovalMode?> approvals = {};
   final Map<String, String?> titles = {};
   final Set<String> unreadable = {};
@@ -452,6 +496,14 @@ class _Sessions() implements SessionRepository {
     titles[sessionId] = title;
     return true;
   }
+
+  @override
+  Future<StoredSession?> getStoredSession({required String sessionId}) => singlePluginSessionRepository(
+    plugin: FakeBridgePlugin(),
+    sessionDao: db.sessionDao,
+    projectsDao: db.projectsDao,
+    unseenCalculator: const SessionUnseenCalculator(),
+  ).getStoredSession(sessionId: sessionId);
 
   @override
   Future<SessionQuietness> getSessionQuietness({required String sessionId}) async =>

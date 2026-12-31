@@ -137,6 +137,7 @@ List<String> _shape(Transcript transcript, String messageId) => [
       TranscriptGroupBlock(:final id, :final steps) => "group($id: ${steps.map((step) => step.id).join(",")})",
       TranscriptAgentTalkBlock(:final id, :final lines) => "talk($id: ${lines.map((line) => line.id).join(",")})",
       TranscriptSkillShareBlock(:final id) => "share($id)",
+      TranscriptOneOffTaskBlock(:final id) => "task($id)",
     },
 ];
 
@@ -579,6 +580,35 @@ void main() {
       ]);
 
       expect(_shape(transcript, "m1"), ["talk(a1: a1)", "share(s1)", "group(t1: t1)"]);
+    });
+
+    test("a started one-off task stands on its own, and stays a step without its detail", () {
+      MessagePart start(String id, {required SesoriToolDetail? detail}) => MessagePart.tool(
+        id: id,
+        sessionID: "s",
+        messageID: "m",
+        tool: "mcp__sesori_bridge__start_one_off_task",
+        state: _taskState(ToolStatus.completed),
+        sesoriTool: "start_one_off_task",
+        sesoriDetail: detail,
+      );
+      final transcript = _build([
+        _assistant("m1", [
+          _tool("t1"),
+          start(
+            "s1",
+            detail: const SesoriToolDetail.startedOneOffTask(
+              sessionId: "task",
+              projectId: "/proj",
+              name: "Second look",
+              harnessName: "Codex",
+            ),
+          ),
+          start("s2", detail: null),
+        ]),
+      ]);
+
+      expect(_shape(transcript, "m1"), ["group(t1: t1)", "task(s1)", "group(s2: s2)"]);
     });
   });
 

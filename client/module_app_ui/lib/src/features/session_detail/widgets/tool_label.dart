@@ -69,6 +69,7 @@ String _sesoriToolLabel({
     SesoriToolDetailWatchPr() ||
     SesoriToolDetailFiledQuestionPage() ||
     SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailStartedOneOffTask() ||
     SesoriToolDetailUnknown() => loc.sesoriToolMessagedAnAgent,
   },
   "message_sesori" => loc.sesoriToolMessagedSesori,
@@ -80,6 +81,7 @@ String _sesoriToolLabel({
     SesoriToolDetailShareSkill() ||
     SesoriToolDetailWatchPr() ||
     SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailStartedOneOffTask() ||
     SesoriToolDetailUnknown() => loc.sesoriToolFiledQuestionPage,
   },
   "file_todo" => loc.sesoriToolFiledTodo,
@@ -90,6 +92,7 @@ String _sesoriToolLabel({
     SesoriToolDetailShareSkill() ||
     SesoriToolDetailWatchPr() ||
     SesoriToolDetailFiledQuestionPage() ||
+    SesoriToolDetailStartedOneOffTask() ||
     SesoriToolDetailUnknown() => loc.sesoriToolCreatedDuty,
   },
   "create_agent" || "create_agent_from_session" => loc.sesoriToolCreatedAgent,
@@ -101,6 +104,7 @@ String _sesoriToolLabel({
     SesoriToolDetailShareSkill() ||
     SesoriToolDetailFiledQuestionPage() ||
     SesoriToolDetailCreatedDuty() ||
+    SesoriToolDetailStartedOneOffTask() ||
     SesoriToolDetailUnknown() => loc.sesoriToolWatchingPr,
   },
   "reply_on_pr" => loc.sesoriToolRepliedOnPr,

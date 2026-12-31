@@ -6,12 +6,11 @@ part of 'sesori_notice.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SesoriNoticeHarnessSet _$SesoriNoticeHarnessSetFromJson(Map json) =>
-    SesoriNoticeHarnessSet(
-      pluginId: json['pluginId'] as String,
-      harnessName: json['harnessName'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeHarnessSet _$SesoriNoticeHarnessSetFromJson(Map json) => SesoriNoticeHarnessSet(
+  pluginId: json['pluginId'] as String,
+  harnessName: json['harnessName'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeHarnessSetToJson(
   SesoriNoticeHarnessSet instance,
@@ -21,19 +20,16 @@ Map<String, dynamic> _$SesoriNoticeHarnessSetToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeAgentMessage _$SesoriNoticeAgentMessageFromJson(Map json) =>
-    SesoriNoticeAgentMessage(
-      messageIds: (json['messageIds'] as List<dynamic>)
-          .map((e) => e as String)
-          .toList(),
-      agentId: json['agentId'] as String,
-      agentName: json['agentName'] as String,
-      direction: $enumDecode(
-        _$SesoriMessageDirectionEnumMap,
-        json['direction'],
-      ),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeAgentMessage _$SesoriNoticeAgentMessageFromJson(Map json) => SesoriNoticeAgentMessage(
+  messageIds: (json['messageIds'] as List<dynamic>).map((e) => e as String).toList(),
+  agentId: json['agentId'] as String,
+  agentName: json['agentName'] as String,
+  direction: $enumDecode(
+    _$SesoriMessageDirectionEnumMap,
+    json['direction'],
+  ),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeAgentMessageToJson(
   SesoriNoticeAgentMessage instance,
@@ -50,18 +46,16 @@ const _$SesoriMessageDirectionEnumMap = {
   SesoriMessageDirection.toSesori: 'toSesori',
 };
 
-SesoriNoticeWorkChanged _$SesoriNoticeWorkChangedFromJson(Map json) =>
-    SesoriNoticeWorkChanged(
-      agentId: json['agentId'] as String,
-      agentName: json['agentName'] as String,
-      items: (json['items'] as List<dynamic>)
-          .map(
-            (e) =>
-                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeWorkChanged _$SesoriNoticeWorkChangedFromJson(Map json) => SesoriNoticeWorkChanged(
+  agentId: json['agentId'] as String,
+  agentName: json['agentName'] as String,
+  items: (json['items'] as List<dynamic>)
+      .map(
+        (e) => SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeWorkChangedToJson(
   SesoriNoticeWorkChanged instance,
@@ -72,13 +66,12 @@ Map<String, dynamic> _$SesoriNoticeWorkChangedToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeDutyFired _$SesoriNoticeDutyFiredFromJson(Map json) =>
-    SesoriNoticeDutyFired(
-      dutyName: json['dutyName'] as String,
-      itemName: json['itemName'] as String,
-      subtaskCount: (json['subtaskCount'] as num).toInt(),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeDutyFired _$SesoriNoticeDutyFiredFromJson(Map json) => SesoriNoticeDutyFired(
+  dutyName: json['dutyName'] as String,
+  itemName: json['itemName'] as String,
+  subtaskCount: (json['subtaskCount'] as num).toInt(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeDutyFiredToJson(
   SesoriNoticeDutyFired instance,
@@ -89,12 +82,11 @@ Map<String, dynamic> _$SesoriNoticeDutyFiredToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeDutyOutputAdded _$SesoriNoticeDutyOutputAddedFromJson(Map json) =>
-    SesoriNoticeDutyOutputAdded(
-      dutyName: json['dutyName'] as String,
-      itemName: json['itemName'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeDutyOutputAdded _$SesoriNoticeDutyOutputAddedFromJson(Map json) => SesoriNoticeDutyOutputAdded(
+  dutyName: json['dutyName'] as String,
+  itemName: json['itemName'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeDutyOutputAddedToJson(
   SesoriNoticeDutyOutputAdded instance,
@@ -104,14 +96,13 @@ Map<String, dynamic> _$SesoriNoticeDutyOutputAddedToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeSkillLearned _$SesoriNoticeSkillLearnedFromJson(Map json) =>
-    SesoriNoticeSkillLearned(
-      skillId: json['skillId'] as String,
-      name: json['name'] as String,
-      agentId: json['agentId'] as String,
-      agentName: json['agentName'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeSkillLearned _$SesoriNoticeSkillLearnedFromJson(Map json) => SesoriNoticeSkillLearned(
+  skillId: json['skillId'] as String,
+  name: json['name'] as String,
+  agentId: json['agentId'] as String,
+  agentName: json['agentName'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeSkillLearnedToJson(
   SesoriNoticeSkillLearned instance,
@@ -123,13 +114,10 @@ Map<String, dynamic> _$SesoriNoticeSkillLearnedToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeReassignDuties _$SesoriNoticeReassignDutiesFromJson(Map json) =>
-    SesoriNoticeReassignDuties(
-      dutyIds: (json['dutyIds'] as List<dynamic>)
-          .map((e) => e as String)
-          .toList(),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeReassignDuties _$SesoriNoticeReassignDutiesFromJson(Map json) => SesoriNoticeReassignDuties(
+  dutyIds: (json['dutyIds'] as List<dynamic>).map((e) => e as String).toList(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeReassignDutiesToJson(
   SesoriNoticeReassignDuties instance,
@@ -139,9 +127,7 @@ SesoriNoticeDutyScriptFailing _$SesoriNoticeDutyScriptFailingFromJson(
   Map json,
 ) => SesoriNoticeDutyScriptFailing(
   dutyId: json['dutyId'] as String,
-  lastLines: (json['lastLines'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
+  lastLines: (json['lastLines'] as List<dynamic>).map((e) => e as String).toList(),
   $type: json['kind'] as String?,
 );
 
@@ -153,12 +139,11 @@ Map<String, dynamic> _$SesoriNoticeDutyScriptFailingToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>
-    SesoriNoticeSesoriRestarted(
-      pluginId: json['pluginId'] as String,
-      harnessName: json['harnessName'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) => SesoriNoticeSesoriRestarted(
+  pluginId: json['pluginId'] as String,
+  harnessName: json['harnessName'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeSesoriRestartedToJson(
   SesoriNoticeSesoriRestarted instance,
@@ -168,13 +153,12 @@ Map<String, dynamic> _$SesoriNoticeSesoriRestartedToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeHarnessChanged _$SesoriNoticeHarnessChangedFromJson(Map json) =>
-    SesoriNoticeHarnessChanged(
-      pluginId: json['pluginId'] as String,
-      harnessName: json['harnessName'] as String,
-      previousSessionId: json['previousSessionId'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeHarnessChanged _$SesoriNoticeHarnessChangedFromJson(Map json) => SesoriNoticeHarnessChanged(
+  pluginId: json['pluginId'] as String,
+  harnessName: json['harnessName'] as String,
+  previousSessionId: json['previousSessionId'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeHarnessChangedToJson(
   SesoriNoticeHarnessChanged instance,
@@ -192,8 +176,7 @@ Map<String, dynamic> _$SesoriNoticeQuestionGuidanceToJson(
   SesoriNoticeQuestionGuidance instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-SesoriNoticeCheckIn _$SesoriNoticeCheckInFromJson(Map json) =>
-    SesoriNoticeCheckIn($type: json['kind'] as String?);
+SesoriNoticeCheckIn _$SesoriNoticeCheckInFromJson(Map json) => SesoriNoticeCheckIn($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SesoriNoticeCheckInToJson(
   SesoriNoticeCheckIn instance,
@@ -215,13 +198,12 @@ Map<String, dynamic> _$SesoriNoticePagesAnsweredToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeTodoQuestion _$SesoriNoticeTodoQuestionFromJson(Map json) =>
-    SesoriNoticeTodoQuestion(
-      todoId: json['todoId'] as String,
-      todoTitle: json['todoTitle'] as String,
-      question: json['question'] as String,
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeTodoQuestion _$SesoriNoticeTodoQuestionFromJson(Map json) => SesoriNoticeTodoQuestion(
+  todoId: json['todoId'] as String,
+  todoTitle: json['todoTitle'] as String,
+  question: json['question'] as String,
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeTodoQuestionToJson(
   SesoriNoticeTodoQuestion instance,
@@ -239,18 +221,16 @@ Map<String, dynamic> _$SesoriNoticeBridgeRestartedToJson(
   SesoriNoticeBridgeRestarted instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-SesoriNoticeContinueWork _$SesoriNoticeContinueWorkFromJson(Map json) =>
-    SesoriNoticeContinueWork(
-      agentId: json['agentId'] as String,
-      agentName: json['agentName'] as String,
-      items: (json['items'] as List<dynamic>)
-          .map(
-            (e) =>
-                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeContinueWork _$SesoriNoticeContinueWorkFromJson(Map json) => SesoriNoticeContinueWork(
+  agentId: json['agentId'] as String,
+  agentName: json['agentName'] as String,
+  items: (json['items'] as List<dynamic>)
+      .map(
+        (e) => SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeContinueWorkToJson(
   SesoriNoticeContinueWork instance,
@@ -261,18 +241,16 @@ Map<String, dynamic> _$SesoriNoticeContinueWorkToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeAgentStalled _$SesoriNoticeAgentStalledFromJson(Map json) =>
-    SesoriNoticeAgentStalled(
-      agentId: json['agentId'] as String,
-      agentName: json['agentName'] as String,
-      items: (json['items'] as List<dynamic>)
-          .map(
-            (e) =>
-                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      $type: json['kind'] as String?,
-    );
+SesoriNoticeAgentStalled _$SesoriNoticeAgentStalledFromJson(Map json) => SesoriNoticeAgentStalled(
+  agentId: json['agentId'] as String,
+  agentName: json['agentName'] as String,
+  items: (json['items'] as List<dynamic>)
+      .map(
+        (e) => SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SesoriNoticeAgentStalledToJson(
   SesoriNoticeAgentStalled instance,
@@ -283,15 +261,35 @@ Map<String, dynamic> _$SesoriNoticeAgentStalledToJson(
   'kind': instance.$type,
 };
 
-SesoriNoticeFailure _$SesoriNoticeFailureFromJson(Map json) =>
-    SesoriNoticeFailure($type: json['kind'] as String?);
+SesoriNoticeFailure _$SesoriNoticeFailureFromJson(Map json) => SesoriNoticeFailure($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SesoriNoticeFailureToJson(
   SesoriNoticeFailure instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
-    SesoriNoticeUnknown($type: json['kind'] as String?);
+SesoriNoticeOneOffTaskEnded _$SesoriNoticeOneOffTaskEndedFromJson(Map json) => SesoriNoticeOneOffTaskEnded(
+  sessionId: json['sessionId'] as String,
+  projectId: json['projectId'] as String,
+  name: json['name'] as String,
+  harnessName: json['harnessName'] as String,
+  done: json['done'] as bool,
+  preview: json['preview'] as String,
+  $type: json['kind'] as String?,
+);
+
+Map<String, dynamic> _$SesoriNoticeOneOffTaskEndedToJson(
+  SesoriNoticeOneOffTaskEnded instance,
+) => <String, dynamic>{
+  'sessionId': instance.sessionId,
+  'projectId': instance.projectId,
+  'name': instance.name,
+  'harnessName': instance.harnessName,
+  'done': instance.done,
+  'preview': instance.preview,
+  'kind': instance.$type,
+};
+
+SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) => SesoriNoticeUnknown($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SesoriNoticeUnknownToJson(
   SesoriNoticeUnknown instance,

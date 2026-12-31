@@ -88,6 +88,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeFailure.fromJson(
             json
           );
+                case 'oneOffTaskEnded':
+          return SesoriNoticeOneOffTaskEnded.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -1429,6 +1433,91 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeOneOffTaskEnded implements SesoriNotice {
+  const SesoriNoticeOneOffTaskEnded({required this.sessionId, required this.projectId, required this.name, required this.harnessName, required this.done, required this.preview,  String? $type}): $type = $type ?? 'oneOffTaskEnded';
+  factory SesoriNoticeOneOffTaskEnded.fromJson(Map<String, dynamic> json) => _$SesoriNoticeOneOffTaskEndedFromJson(json);
+
+ final  String sessionId;
+ final  String projectId;
+ final  String name;
+ final  String harnessName;
+ final  bool done;
+ final  String preview;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeOneOffTaskEndedCopyWith<SesoriNoticeOneOffTaskEnded> get copyWith => _$SesoriNoticeOneOffTaskEndedCopyWithImpl<SesoriNoticeOneOffTaskEnded>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeOneOffTaskEndedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeOneOffTaskEnded&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.name, name) || other.name == name)&&(identical(other.harnessName, harnessName) || other.harnessName == harnessName)&&(identical(other.done, done) || other.done == done)&&(identical(other.preview, preview) || other.preview == preview));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sessionId,projectId,name,harnessName,done,preview);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.oneOffTaskEnded(sessionId: $sessionId, projectId: $projectId, name: $name, harnessName: $harnessName, done: $done, preview: $preview)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeOneOffTaskEndedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeOneOffTaskEndedCopyWith(SesoriNoticeOneOffTaskEnded value, $Res Function(SesoriNoticeOneOffTaskEnded) _then) = _$SesoriNoticeOneOffTaskEndedCopyWithImpl;
+@useResult
+$Res call({
+ String sessionId, String projectId, String name, String harnessName, bool done, String preview
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeOneOffTaskEndedCopyWithImpl<$Res>
+    implements $SesoriNoticeOneOffTaskEndedCopyWith<$Res> {
+  _$SesoriNoticeOneOffTaskEndedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeOneOffTaskEnded _self;
+  final $Res Function(SesoriNoticeOneOffTaskEnded) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? projectId = null,Object? name = null,Object? harnessName = null,Object? done = null,Object? preview = null,}) {
+  return _then(SesoriNoticeOneOffTaskEnded(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
+as String,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as bool,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
 
 /// @nodoc
 @JsonSerializable()

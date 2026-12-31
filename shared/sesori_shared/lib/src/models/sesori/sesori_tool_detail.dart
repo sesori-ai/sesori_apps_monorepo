@@ -51,6 +51,15 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
   /// Sesori created the duty [name].
   const factory createdDuty({required String name}) = SesoriToolDetailCreatedDuty;
 
+  /// Sesori or an agent started the one-off task [name] on the harness
+  /// [harnessName], in the session [sessionId] of the project [projectId].
+  const factory startedOneOffTask({
+    required String sessionId,
+    required String projectId,
+    required String name,
+    required String harnessName,
+  }) = SesoriToolDetailStartedOneOffTask;
+
   /// A kind this build does not know, shown as the tool call it was.
   const factory unknown() = SesoriToolDetailUnknown;
 

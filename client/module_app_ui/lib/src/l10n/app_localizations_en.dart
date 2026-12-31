@@ -2007,6 +2007,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriNoticeHarnessChangedBody => 'Earlier conversation';
 
   @override
+  String sesoriOneOffTaskStarted(String name) {
+    return 'Started “$name”';
+  }
+
+  @override
+  String sesoriOneOffTaskDone(String name, String harnessName) {
+    return '“$name” is done · $harnessName';
+  }
+
+  @override
+  String sesoriOneOffTaskNotFinished(String name, String harnessName) {
+    return '“$name” didn\'t finish · $harnessName';
+  }
+
+  @override
   String get sesoriNoticeDutyScriptFailing => 'A duty\'s script keeps failing';
 
   @override

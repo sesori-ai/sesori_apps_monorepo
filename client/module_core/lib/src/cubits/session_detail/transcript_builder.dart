@@ -135,6 +135,12 @@ final class const TranscriptSkillShareBlock({
   required final String name,
 }) extends TranscriptBlock;
 
+/// Sesori or an agent started the one-off [task], which has its own session.
+final class const TranscriptOneOffTaskBlock({
+  required final String id,
+  required final SesoriToolDetailStartedOneOffTask task,
+}) extends TranscriptBlock;
+
 /// The loaded messages arranged for rendering.
 final class const Transcript({
   /// Blocks for each assistant or error message row. A group that spans messages sits
@@ -206,6 +212,15 @@ class const TranscriptBuilder() {
 
       for (final part in message.parts) {
         if (part case MessagePartTool(:final state, :final sesoriTool, :final sesoriDetail)) {
+          if (sesoriDetail case final SesoriToolDetailStartedOneOffTask task) {
+            group = talk = null;
+            blocks.add(
+              _Ready(
+                block: TranscriptOneOffTaskBlock(id: part.id, task: task),
+              ),
+            );
+            continue;
+          }
           if (sesoriDetail case SesoriToolDetailShareSkill(:final skillId, :final name)) {
             group = talk = null;
             blocks.add(
@@ -249,6 +264,7 @@ class const TranscriptBuilder() {
                   SesoriToolDetailWatchPr() ||
                   SesoriToolDetailFiledQuestionPage() ||
                   SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailStartedOneOffTask() ||
                   SesoriToolDetailUnknown() => null,
                 },
                 workItem: switch (sesoriDetail) {
@@ -258,6 +274,7 @@ class const TranscriptBuilder() {
                   SesoriToolDetailWatchPr() ||
                   SesoriToolDetailFiledQuestionPage() ||
                   SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailStartedOneOffTask() ||
                   SesoriToolDetailUnknown() => null,
                 },
                 isPreview: switch (sesoriDetail) {
@@ -268,6 +285,7 @@ class const TranscriptBuilder() {
                   SesoriToolDetailWatchPr() ||
                   SesoriToolDetailFiledQuestionPage() ||
                   SesoriToolDetailCreatedDuty() ||
+                  SesoriToolDetailStartedOneOffTask() ||
                   SesoriToolDetailUnknown() => false,
                 },
                 status: status,
