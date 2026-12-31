@@ -154,6 +154,53 @@ void main() {
   // The selection keeps a row alive when it scrolls away. The row still
   // rebuilds there, and a streamed paragraph with an inline link sorts its
   // pieces by where they are laid out, so the list lays that row out too.
+  testWidgets("rows joining below an old part leave its rows still above tall bottom controls", (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Future<void> pumpList({required int joined}) => tester.pumpWidget(
+      MaterialApp(
+        home: TranscriptBottomInset(
+          inset: 400,
+          child: TranscriptLaidOutListView(
+            reverse: true,
+            controller: controller,
+            itemCount: 60 + joined,
+            findChildIndexCallback: (key) => key is ValueKey<int> ? key.value + joined : null,
+            onLaidOut: () {},
+            detached: () => true,
+            rowsLeaving: () => false,
+            onCarriedToNewestEnd: () {},
+            continuesBelow: true,
+            itemBuilder: (context, index) => SizedBox(key: ValueKey(index - joined), height: 30),
+          ),
+        ),
+      ),
+    );
+
+    await pumpList(joined: 0);
+    final top = tester.getTopLeft(find.byKey(const ValueKey(0))).dy;
+    await pumpList(joined: 50);
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.byKey(const ValueKey(0))).dy, moreOrLessEquals(top));
+    expect(find.byKey(const ValueKey(-1)), findsOneWidget);
+
+    // Another page joins while a finger moves the list down to its end.
+    final finger = await tester.startGesture(const Offset(200, 550));
+    await finger.moveBy(const Offset(0, -20));
+    await finger.moveBy(const Offset(0, -370));
+    await tester.pump();
+    final row = find.byKey(const ValueKey(-8));
+    final held = tester.getTopLeft(row).dy;
+    await finger.moveBy(const Offset(0, -15));
+    await pumpList(joined: 100);
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(row).dy, moreOrLessEquals(held - 15));
+    await finger.moveBy(const Offset(0, -15));
+    await tester.pump();
+    expect(tester.getTopLeft(row).dy, moreOrLessEquals(held - 30));
+    await finger.up();
+  });
+
   testWidgets("a row the selection keeps alive off screen lays out a streamed paragraph with a link", (tester) async {
     final streamed = ValueNotifier(false);
     addTearDown(streamed.dispose);

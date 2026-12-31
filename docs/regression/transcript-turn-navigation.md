@@ -630,6 +630,8 @@ answer, and on a trackpad while text streams.
   other than the iOS edge swipe removes the screen without shrinking it back.
 - The Prompts screen stays open after a tap on a row while the keyboard closes,
   or the rows of a chat scrolled up by more than a screen flicker away as it does.
+- With a long draft in the composer, a jump to an old message leaves the Prompts
+  screen open over a blank chat, or the rows go blank as newer ones join below.
 - A Prompts row tap closes the screen with the transcript elsewhere, or does
   nothing; back or ⌘[ leaves the page instead of closing the screen; closing moves
   the transcript; the covered transcript takes focus or is read out.

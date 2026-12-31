@@ -287,6 +287,7 @@ class _RenderRowsHeldInPlace({
     }
     if (continuesBelow) _startFromHeldRow();
     super.performLayout();
+    if (continuesBelow) _addRowsBelowAtOnce();
     if (geometry?.scrollOffsetCorrection == null && _putHeldRowBack()) super.performLayout();
     final listCorrection = geometry?.scrollOffsetCorrection;
     if (listCorrection == null) {
@@ -370,6 +371,22 @@ class _RenderRowsHeldInPlace({
       _place(row: child, offset: null);
     }
     _place(row: held, offset: _heldOffset);
+  }
+
+  /// Until the scroll offset is past the padding below the rows, the framework
+  /// adds one row below per layout and corrects by its height. Flutter allows
+  /// ten layouts, too few under a tall composer, so this adds the rest at once.
+  void _addRowsBelowAtOnce() {
+    if (constraints.scrollOffset > 0) return;
+    var correction = geometry?.scrollOffsetCorrection ?? 0;
+    if (correction == 0) return;
+    while (_scrolled() + correction <= constraints.precedingScrollExtent) {
+      final row = insertAndLayoutLeadingChild(constraints.asBoxConstraints(), parentUsesSize: true);
+      if (row == null) break;
+      _place(row: row, offset: 0);
+      correction += paintExtentOf(row);
+    }
+    geometry = SliverGeometry(scrollOffsetCorrection: correction);
   }
 
   bool _putHeldRowBack() {
