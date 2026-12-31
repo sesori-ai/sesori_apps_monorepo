@@ -1767,7 +1767,7 @@ Verified live on 2026-12-31 with OMP 19.8.6 and 19.9.1.
 
 ## Harness-made session titles
 
-From 19.9.0 OMP names an ACP session itself, with one or two extra requests to
+From 19.9.0 OMP names an ACP session itself, with up to three extra requests to
 the user's model per chat. Sesori names its chats itself, so it starts OMP with
 `PI_NO_TITLE=1`, unless the user set that variable (verified live on 2026-12-31
 with OMP 19.9.1).
