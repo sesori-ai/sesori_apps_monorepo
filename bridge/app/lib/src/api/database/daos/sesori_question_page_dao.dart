@@ -156,6 +156,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         snoozedUntil: const Value(null),
         readAt: const Value(null),
         returnedAt: Value(now),
+        announcedAt: Value(now),
       ),
     );
   });
@@ -211,8 +212,8 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Makes the page [id], which is handed over, wait for the user again, with
-  /// its answers so far in [sentParts].
-  Future<void> reopenHandedOver({required String id, required String? sentParts}) async {
+  /// its answers so far in [sentParts], announced at [announcedAt].
+  Future<void> reopenHandedOver({required String id, required String? sentParts, required int announcedAt}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
     await statement.write(
@@ -225,6 +226,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         snoozedUntil: const Value(null),
         sentParts: Value(sentParts),
         refineNote: const Value(null),
+        announcedAt: Value(announcedAt),
       ),
     );
   }

@@ -224,6 +224,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         snoozedUntil: const Value(null),
         readAt: const Value(null),
         returnedAt: Value(now),
+        announcedAt: Value(now),
       ),
     );
   });
@@ -302,17 +303,19 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return written == 1;
   }
 
-  /// Makes the To-do [id], which is handed over, wait for the user again.
-  Future<void> reopenHandedOver({required String id}) async {
+  /// Makes the To-do [id], which is handed over, wait for the user again,
+  /// announced at [announcedAt].
+  Future<void> reopenHandedOver({required String id, required int announcedAt}) async {
     final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
     await statement.write(
-      const SesoriTodosTableCompanion(
-        status: Value(SesoriTodoStatus.open),
-        note: Value(null),
-        settledAt: Value(null),
-        notifiedAt: Value(null),
-        handedOverAt: Value(null),
-        snoozedUntil: Value(null),
+      SesoriTodosTableCompanion(
+        status: const Value(SesoriTodoStatus.open),
+        note: const Value(null),
+        settledAt: const Value(null),
+        notifiedAt: const Value(null),
+        handedOverAt: const Value(null),
+        snoozedUntil: const Value(null),
+        announcedAt: Value(announcedAt),
       ),
     );
   }

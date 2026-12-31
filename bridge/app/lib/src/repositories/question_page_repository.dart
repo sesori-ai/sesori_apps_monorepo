@@ -265,12 +265,14 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return _dao.transaction(() async {
       final row = await _dao.getPage(id: id);
       if (row == null) return null;
+      final now = _clock.now().millisecondsSinceEpoch;
       final givenBack = row.handedOverAt != null;
       if (!givenBack && (onlyHandedOver || row.status != SesoriQuestionPageStatus.pending)) return null;
       if (givenBack) {
         await _dao.reopenHandedOver(
           id: id,
           sentParts: _encodeSentParts(parts: _fromRow(row: row).allSentParts),
+          announcedAt: now,
         );
       }
       final current = row.pageJson;
@@ -286,7 +288,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
           sections: sections,
         ),
         result: whatChanged,
-        updatedAt: _clock.now().millisecondsSinceEpoch,
+        updatedAt: now,
       );
       if (!replaced) return null;
       return switch (await _dao.getPage(id: id)) {

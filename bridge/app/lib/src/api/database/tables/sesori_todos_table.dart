@@ -125,6 +125,11 @@ class SesoriTodosTable() extends Table {
   /// it never did, and for one that did before v68.
   IntColumn get returnedAt => integer().nullable()();
 
+  /// When the To-do was last announced to the user again, in UTC milliseconds:
+  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// is the only announcement. Tells one announcement of the To-do from the next.
+  IntColumn get announcedAt => integer().nullable()();
+
   /// When the user's answer went to Sesori or the agent the To-do is for, in
   /// UTC milliseconds, while its work item is not completed yet. Null before
   /// that and once it settled, and always for one the bridge carries out.

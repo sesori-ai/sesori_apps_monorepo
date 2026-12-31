@@ -675,7 +675,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from67To68: (m, schema) async {
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.returnedAt);
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.announcedAt);
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.returnedAt);
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.announcedAt);
       },
     ),
     beforeOpen: (details) async {

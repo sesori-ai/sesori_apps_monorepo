@@ -5,7 +5,7 @@ import "package:test/test.dart";
 import "generated/schema.dart";
 
 void main() {
-  test("v67 to v68 keeps pages and To-dos, without a return from snooze", () async {
+  test("v67 to v68 keeps pages and To-dos, never returned or announced again", () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final schema = await verifier.schemaAt(67);
     schema.rawDatabase
@@ -27,8 +27,10 @@ void main() {
     await verifier.migrateAndValidate(database, 68, options: const ValidationOptions(validateDropped: true));
 
     for (final (table, id) in [("sesori_question_pages", "page-1"), ("sesori_todos", "todo-1")]) {
-      final row = await database.customSelect("SELECT id, snoozed_until, returned_at FROM $table").getSingle();
-      expect(row.data, {"id": id, "snoozed_until": 900, "returned_at": null});
+      final row = await database
+          .customSelect("SELECT id, snoozed_until, returned_at, announced_at FROM $table")
+          .getSingle();
+      expect(row.data, {"id": id, "snoozed_until": 900, "returned_at": null, "announced_at": null});
     }
   });
 }

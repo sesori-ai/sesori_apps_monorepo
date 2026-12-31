@@ -31209,6 +31209,7 @@ final class Schema68 extends i0.VersionedSchema {
         _column_175,
         _column_167,
         _column_190,
+        _column_191,
         _column_176,
         _column_177,
         _column_178,
@@ -31262,6 +31263,7 @@ final class Schema68 extends i0.VersionedSchema {
         _column_175,
         _column_167,
         _column_190,
+        _column_191,
         _column_176,
         _column_177,
       ],
@@ -31529,6 +31531,8 @@ class Shape83 extends i0.VersionedTable {
       columnsByName['snoozed_until']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get returnedAt =>
       columnsByName['returned_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get announcedAt =>
+      columnsByName['announced_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get handedOverAt =>
       columnsByName['handed_over_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get result =>
@@ -31544,6 +31548,14 @@ class Shape83 extends i0.VersionedTable {
 i1.GeneratedColumn<int> _column_190(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'returned_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_191(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'announced_at',
       aliasedName,
       true,
       type: i1.DriftSqlType.int,
@@ -31610,6 +31622,8 @@ class Shape84 extends i0.VersionedTable {
       columnsByName['snoozed_until']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get returnedAt =>
       columnsByName['returned_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get announcedAt =>
+      columnsByName['announced_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get handedOverAt =>
       columnsByName['handed_over_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get result =>

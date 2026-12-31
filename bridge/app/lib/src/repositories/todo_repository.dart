@@ -315,7 +315,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       }
       final now = _clock.now().millisecondsSinceEpoch;
       final givenBack = row.handedOverAt != null;
-      if (givenBack) await _dao.reopenHandedOver(id: id);
+      if (givenBack) await _dao.reopenHandedOver(id: id, announcedAt: now);
       final written = await _dao.updateContent(
         id: id,
         title: title,
