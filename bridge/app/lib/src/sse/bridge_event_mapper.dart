@@ -34,6 +34,7 @@ class BridgeEventMapper({
         BridgeSseSessionOptionsChanged() => null,
         BridgeSseSessionQuotaBlocked() => null,
         BridgeSseSessionSignInFailed() => null,
+        BridgeSseFormDeclined() => null,
         // Published by SessionPromptService with the session's stored fast mode.
         BridgeSseSessionPromptDefaultsChanged() => null,
         BridgeSseSessionEditsAutoAcceptedChanged(:final sessionID, :final editsAutoAccepted) =>

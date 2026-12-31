@@ -341,11 +341,10 @@ final class ClaudeApprovalRegistry({
     if (request["mode"] != "url" || url == null) {
       final responded = _respond(sessionId: sessionId, requestId: requestId, payload: {"action": "decline"});
       _emit(
-        BridgeSseTuiToastShow(
+        BridgeSseFormDeclined(
           sessionID: sessionId,
-          title: "MCP request unavailable",
-          message: "This MCP form or external-action request is not supported by this bridge.",
-          variant: "warning",
+          serverName: _nonEmptyString(request["mcp_server_name"]),
+          reason: PluginFormDeclineReason.ofSchema(schema: request["requested_schema"]),
         ),
       );
       if (!responded) Log.w("[claude] could not decline unsupported elicitation $requestId in $sessionId");

@@ -233,22 +233,33 @@ void main() {
     ]) {
       request(schema: schema);
       expect(replies.last.result, {"action": "decline"});
-      expect(events.last, isA<BridgeSseTuiToastShow>());
-      expect((events.last as BridgeSseTuiToastShow).sessionID, "parent");
+      final declined = events.last as BridgeSseFormDeclined;
+      expect(declined.sessionID, "parent");
+      expect(declined.serverName, isNotEmpty);
+      expect(declined.reason, PluginFormDeclineReason.unsupported);
       expect(registry.hasAnyPendingInput, isFalse);
     }
     request(mode: "future");
     expect(replies.last.result, {"action": "decline"});
+    request(
+      schema: {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string", "writeOnly": true},
+        },
+      },
+    );
+    expect((events.last as BridgeSseFormDeclined).reason, PluginFormDeclineReason.secret);
   });
 
-  test("malformed requests without a session retain a global warning", () {
+  test("a malformed request without a session is declined, with no chat to tell", () {
     registry.handleRequest(
       const CodexPendingRequest(
         request: CodexServerRequest(id: 8, method: "mcpServer/elicitation/request", params: {}),
       ),
     );
     expect(replies.single.result, {"action": "decline"});
-    expect((events.single as BridgeSseTuiToastShow).sessionID, isNull);
+    expect(events, isEmpty);
   });
 
   test("ambiguous field and option labels decline without creating a pending owner", () {
@@ -278,7 +289,7 @@ void main() {
     ]) {
       request(schema: {"type": "object", "properties": properties});
       expect(replies.last.result, {"action": "decline"});
-      expect((events.last as BridgeSseTuiToastShow).sessionID, "parent");
+      expect((events.last as BridgeSseFormDeclined).sessionID, "parent");
       expect(registry.hasAnyPendingInput, isFalse);
     }
   });

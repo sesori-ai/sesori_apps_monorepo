@@ -153,6 +153,18 @@ reaches the backend so the turn continues.
 - An ACP form with a field declared `writeOnly`, or with a text `format` other
   than `email`, `uri`, `date` and `date-time`, is declined as a whole, so a
   secret field never shows as a readable one.
+- When Claude, Codex or an ACP harness asks with a form Sesori declines without
+  showing it, or Codex asks a secret question, the chat gets one Sesori notice.
+  It says which server asked, where the harness names it, and whether the form
+  asked for something secret or for something Sesori can't show. It never holds
+  the form's texts, field names or values, and neither does the log. The agent
+  reads that Sesori declined, not the user, and not to send the form again.
+  - A turn gets one line per server and reason. What is declined before the
+    notice goes out shares it, one line each.
+  - A harness that takes no message into a running turn starts one more turn for
+    the notice. The same form sent again in that turn adds no other notice.
+  - The line stays after a reload. An app that doesn't know this notice shows
+    its text on the "Sesori Automation" card.
 - An ACP `number` or `integer` property becomes a custom-text question whose
   text shows its `minimum`/`maximum` bounds and whose numeric `default` is the
   suggested text. The trimmed answer encodes as a finite JSON number; text that

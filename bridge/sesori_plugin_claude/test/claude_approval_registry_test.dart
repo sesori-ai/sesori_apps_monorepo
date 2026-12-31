@@ -233,14 +233,40 @@ void main() {
       });
     }
 
-    test("unsupported native schemas are declined with a visible capability explanation", () {
-      registry.handle(
-        sessionId: "session-1",
-        chatFolder: "/work/chat",
-        message: _request(requestId: "native-form", request: {"subtype": "elicitation", "mode": "form"}),
-      );
-      expect(responses.single.payload, {"action": "decline"});
-      expect(events.whereType<BridgeSseTuiToastShow>().single.message, contains("not supported"));
+    test("an unsupported form is declined and reported with its server and why, never with its texts", () {
+      for (final (server, schema, reason) in [
+        ("team_notes", null, PluginFormDeclineReason.unsupported),
+        (
+          null,
+          {
+            "type": "object",
+            "properties": {
+              "private-key": {"type": "string", "format": "password"},
+            },
+          },
+          PluginFormDeclineReason.secret,
+        ),
+      ]) {
+        responses.clear();
+        events.clear();
+        registry.handle(
+          sessionId: "session-1",
+          chatFolder: "/work/chat",
+          message: _request(
+            requestId: "native-form",
+            request: {
+              "subtype": "elicitation",
+              "mode": "form",
+              "message": "private-message",
+              "mcp_server_name": ?server,
+              "requested_schema": ?schema,
+            },
+          ),
+        );
+        expect(responses.single.payload, {"action": "decline"});
+        final declined = events.single as BridgeSseFormDeclined;
+        expect((declined.sessionID, declined.serverName, declined.reason), ("session-1", server, reason));
+      }
       expect(registry.hasPendingInput(sessionId: "session-1"), isFalse);
     });
 

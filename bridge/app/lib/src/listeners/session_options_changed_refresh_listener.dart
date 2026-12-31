@@ -48,6 +48,7 @@ class SessionOptionsChangedRefreshListener({
           BridgeSseSessionDeleted() ||
           BridgeSseSessionError() ||
           BridgeSseSessionSignInFailed() ||
+          BridgeSseFormDeclined() ||
           BridgeSseSessionCompacted() ||
           BridgeSseSessionHistoryIncomplete() ||
           BridgeSsePromptSettled() ||

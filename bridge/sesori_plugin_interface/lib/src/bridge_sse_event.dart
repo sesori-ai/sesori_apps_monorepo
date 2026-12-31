@@ -1,4 +1,5 @@
 import "models/plugin_agent.dart";
+import "models/plugin_form_decline_reason.dart";
 import "models/plugin_message.dart";
 import "models/plugin_pending_question.dart";
 import "models/plugin_queued_prompt.dart";
@@ -83,6 +84,18 @@ class const BridgeSseSessionSignInFailed({
   /// Whether the harness's own login was refused, so the plugin also reports a
   /// `PluginAuthenticationRequiredException` right after this event.
   required final bool failsHarness,
+}) extends BridgeSseEvent;
+
+/// A form an MCP server or a tool asked the user to fill in was declined
+/// without showing it. Never carries the form's texts, fields or values. Not a
+/// client-facing SSE payload.
+class const BridgeSseFormDeclined({
+  /// The session whose chat the form would have shown in.
+  required final String sessionID,
+
+  /// The MCP server that asked, or null when the harness doesn't name it.
+  required final String? serverName,
+  required final PluginFormDeclineReason reason,
 }) extends BridgeSseEvent;
 
 class const BridgeSseSessionCompacted({required final String sessionID}) extends BridgeSseEvent;

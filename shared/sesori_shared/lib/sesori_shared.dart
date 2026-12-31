@@ -116,6 +116,7 @@ export "src/models/sesori/send_to_session_request.dart";
 export "src/models/sesori/sesori_agent_list.dart";
 export "src/models/sesori/sesori_agent_worktrees.dart";
 export "src/models/sesori/sesori_calendar.dart";
+export "src/models/sesori/sesori_declined_form.dart";
 export "src/models/sesori/sesori_inbox.dart";
 export "src/models/sesori/sesori_message_direction.dart";
 export "src/models/sesori/sesori_notice.dart";

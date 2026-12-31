@@ -296,6 +296,13 @@ class AcpApprovalRegistry({
       case AcpUnsupportedElicitationForm(:final reason):
         Log.w("[acp] declining elicitation: $reason");
         _respond(request.id, const {"action": "decline"});
+        emitEvent(
+          event: BridgeSseFormDeclined(
+            sessionID: sessionId,
+            serverName: null,
+            reason: PluginFormDeclineReason.ofSchema(schema: request.params["requestedSchema"]),
+          ),
+        );
       case AcpSupportedElicitationForm(:final questions):
         addPendingQuestion(
           acpId: request.id,

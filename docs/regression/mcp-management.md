@@ -786,7 +786,7 @@ the native request. Typed and legacy plugin replies require its exact owning
 session. Session-tree reads retain source attribution. Native tool approvals and
 declared persistent grants remain permissions rather than forms.
 
-Unsupported schemas/modes explicitly decline with a capability warning. The
+Unsupported schemas/modes explicitly decline, with a line in the chat. The
 bounded schema subset supports text, integer, number, boolean, string choice and
 string-choice arrays; unsupported formats/constraints are not silently dropped.
 Legacy titled enums use matching native `enumNames` as labels. Ambiguous field
@@ -822,7 +822,7 @@ choices and choice arrays into typed plugin fields. The plugin keeps native keys
 and choice values beside the original pending request; opaque IDs and labels are
 separate. Supported defaults and inclusive bounds are validated before insertion.
 Native format constraints, nested/secret fields and unsupported keywords decline
-with a visible warning. Optional omission remains distinct from false, zero and
+with a line in the chat. Optional omission remains distinct from false, zero and
 empty text; choice labels never become native answer values.
 
 Known limit: a form field that asks for a key or password is typed as readable
