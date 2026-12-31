@@ -116,7 +116,7 @@ void main() {
         );
         expect(state.shellCommand, "echo new");
         expect(state.title, state.shellCommand);
-        expect(state.output, "result");
+        expect(state.output, status == "failed" ? null : "result");
         expect(state.error, status == "failed" ? "result" : null);
         expect(state.status, status == "failed" ? ToolStatus.error : ToolStatus.completed);
         expect(state.attachments, hasLength(1));

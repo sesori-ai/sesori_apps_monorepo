@@ -1076,7 +1076,7 @@ void main() {
       expect(part.state.output, "hello from cursor e2e");
     });
 
-    test("failed tool_call_update mirrors output into error", () {
+    test("failed tool_call_update carries its output once, as the error", () {
       final events = mapper.map(
         update({
           "sessionUpdate": "tool_call_update",
@@ -1088,7 +1088,7 @@ void main() {
       );
       final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
       expect(part.state.status, PluginToolStatus.error);
-      expect(part.state.output, "boom");
+      expect(part.state.output, isNull);
       expect(part.state.error, "boom");
     });
 

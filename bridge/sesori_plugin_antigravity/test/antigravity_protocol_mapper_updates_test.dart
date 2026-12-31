@@ -167,9 +167,10 @@ void main() {
         );
         final expected = fixture.exit == 0 ? fixture.text : "${fixture.text}\n[Process exit code: ${fixture.exit}]";
         final state = _parity(params: params);
-        expect(state.output, expected);
+        final failed = fixture.expected == PluginToolStatus.error;
+        expect(state.output, failed ? isNull : expected);
         expect(state.status, fixture.expected);
-        expect(state.error, fixture.expected == PluginToolStatus.error ? expected : isNull);
+        expect(state.error, failed ? expected : isNull);
         final normalized = protocol.normalizeSessionUpdate(params: params)["update"] as Map;
         expect((normalized["rawOutput"] as Map<String, Object?>)["exitCode"], fixture.exit);
       });
