@@ -54,7 +54,7 @@ reaches the backend so the turn continues.
 - Allow once, allow always, and reject each reach the backend with the meaning
   the user chose. Once is never escalated to a broader grant.
 - A DeepSeek approval names the command it is about, or the file of an edit, on
-  the needs-you card, in the dialog and in the push. DeepSeek sends only a step
+  the needs-you card and in the dialog. DeepSeek sends only a step
   id, so the bridge takes the text from the step with that id. When it can't be
   sure, it says "DeepSeek didn't say what it wants to run". Failure signal: an
   approval naming an internal id such as `call_15`, or another step's command.
