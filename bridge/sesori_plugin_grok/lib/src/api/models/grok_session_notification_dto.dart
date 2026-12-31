@@ -170,9 +170,16 @@ sealed class GrokEventMetaDto with _$GrokEventMetaDto {
 
 /// Grok's `_meta` on a replayed `user_message_chunk`: which of the session's
 /// prompts the chunk belongs to. Grok sends no `messageId`.
+///
+/// [hideFromScrollback] is true on a message Grok wrote itself, such as its
+/// notice that a sub-agent finished. A prompt the user sent never carries it,
+/// even with the same text (verified 2.0.25).
 @Freezed(fromJson: true, toJson: false)
 sealed class GrokUserChunkMetaDto with _$GrokUserChunkMetaDto {
-  const factory({required int? promptIndex}) = _GrokUserChunkMetaDto;
+  const factory({
+    required int? promptIndex,
+    required bool? hideFromScrollback,
+  }) = _GrokUserChunkMetaDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GrokUserChunkMetaDtoFromJson(json);
 }

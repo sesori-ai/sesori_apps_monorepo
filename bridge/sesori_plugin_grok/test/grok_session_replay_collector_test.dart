@@ -110,6 +110,41 @@ void main() {
     );
   });
 
+  // Recorded from Grok 2.0.25: a sub-agent finished after its turn, Grok told
+  // the model with a user chunk of its own, and the user then sent the same text.
+  test("Grok's own notice is left out between two replies, and the same text from the user stays", () {
+    const notice = "<system_notification>\nThe following task has finished.\n</system_notification>";
+    AcpNotification chunk({required String kind, required String text, required Map<String, dynamic>? meta}) =>
+        standard(
+          update: {
+            "sessionUpdate": kind,
+            "content": {"type": "text", "text": text},
+            "_meta": ?meta,
+          },
+        );
+    replayCollector
+      ..consumeNotification(
+        notification: chunk(kind: "user_message_chunk", text: "Count the files", meta: {"promptIndex": 0}),
+      )
+      ..consumeNotification(
+        notification: chunk(kind: "agent_message_chunk", text: "Started", meta: null),
+      )
+      ..consumeNotification(
+        notification: chunk(kind: "user_message_chunk", text: notice, meta: {"hideFromScrollback": true}),
+      )
+      ..consumeNotification(
+        notification: chunk(kind: "agent_message_chunk", text: "42 files", meta: null),
+      )
+      ..consumeNotification(
+        notification: chunk(kind: "user_message_chunk", text: notice, meta: {"promptIndex": 1}),
+      );
+
+    expect(
+      build().map((message) => message.parts.whereType<PluginMessagePartText>().map((part) => part.text).join()),
+      ["Count the files", "Started", "42 files", notice],
+    );
+  });
+
   test("suppresses typed spawn card and inserts one terminal tile in wire order", () {
     replayCollector
       ..consumeNotification(
