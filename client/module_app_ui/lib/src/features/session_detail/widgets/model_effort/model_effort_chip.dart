@@ -27,7 +27,7 @@ class const ModelEffortChip({
   required final PregoComposerSurfaceStyle surfaceStyle,
 }) extends StatelessWidget {
   /// The height of the composer's touch pills, so the row never jumps.
-  static const double height = 36;
+  static const double _baseHeight = 36;
 
   static const _change = Duration(milliseconds: 220);
   static const double _boltGap = 4;
@@ -41,7 +41,8 @@ class const ModelEffortChip({
     final level = this.level;
     final borderRadius = BorderRadius.circular(PregoRadius.full);
     return SizedBox(
-      height: height,
+      // Large text can make the label's line, inside the border, the taller one.
+      height: math.max(_baseHeight, MediaQuery.textScalerOf(context).lineHeightOf(style: style) + 2),
       child: DecoratedBox(
         decoration: pregoComposerSurfaceDecoration(prego: prego, style: surfaceStyle, borderRadius: borderRadius),
         child: Padding(

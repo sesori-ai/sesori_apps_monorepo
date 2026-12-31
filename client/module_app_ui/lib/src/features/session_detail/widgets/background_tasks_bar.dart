@@ -79,7 +79,11 @@ class _BackgroundTasksBarState() extends State<BackgroundTasksBar> {
                   key: const ValueKey("sub_agents_pill"),
                   onTap: _overlayController.toggle,
                   child: SizedBox(
-                    height: 36,
+                    // Large text can make the counts' line the taller one.
+                    height: math.max(
+                      36,
+                      MediaQuery.textScalerOf(context).lineHeightOf(style: prego.textTheme.textXs.medium),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Row(
