@@ -921,6 +921,7 @@ class InboxService({
 
   Future<void> _setupSettled({required Todo todo}) async {
     Log.i("Setup request ${todo.id} was answered");
+    _handled(itemId: todo.id, announcedAt: todo.announcedAt);
     await _emitCounts(profileId: todo.profileId);
     await _resolveTodoLinks(todo: todo);
     unawaited(deliverAnswers(profileId: todo.profileId));
@@ -939,6 +940,7 @@ class InboxService({
 
   Future<void> _approvalWithdrawn({required Todo todo}) async {
     Log.i("Withdrew approval To-do ${todo.id}");
+    _handled(itemId: todo.id, announcedAt: todo.announcedAt);
     await _emitCounts(profileId: todo.profileId);
   }
 

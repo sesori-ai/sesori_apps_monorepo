@@ -537,6 +537,25 @@ void main() {
       expect(await answer(todo: second), const TodoSettleAccepted());
     });
 
+    test("a request that was allowed, declined or replaced is handled everywhere, once it is stored", () async {
+      final handled = <(String, bool)>[];
+      final listening = inbox.handledItems.listen((item) async {
+        final todo = await inbox.approval(todoId: item.itemId);
+        handled.add((item.itemId, todo?.state is TodoOpen));
+      });
+      addTearDown(listening.cancel);
+
+      final replaced = await request(asked());
+      final allowed = await request(asked());
+      await pumpEventQueue();
+      expect(handled, [(replaced.id, false)]);
+      expect(await answer(todo: allowed), const TodoSettleAccepted());
+      final declined = await request(asked(name: "Mail"));
+      expect(await answer(todo: declined, decision: "deny"), const TodoSettleAccepted());
+      await pumpEventQueue();
+      expect(handled, [(replaced.id, false), (allowed.id, false), (declined.id, false)]);
+    });
+
     test("of two requests at the same moment only one stays open", () async {
       final texts = await Future.wait([
         for (final address in [stub.address, stub.address.replace(path: "/other")])
