@@ -118,7 +118,8 @@ void main() {
     final bytes = Uint8List.fromList([0, 0, 0, 24]);
     when(() => files.create(extension: ".mov")).thenAnswer((_) async => "/tmp/v/file.mov");
     when(() => files.append(filePath: "/tmp/v/file.mov", bytes: bytes)).thenAnswer((_) async {});
-    when(() => files.writeVideoPage(filePath: "/tmp/v/file.mov")).thenAnswer((_) async => "/tmp/v/index.html");
+    when(() => files.writeVideoPage(filePath: "/tmp/v/file.mov", autoplay: false))
+        .thenAnswer((_) async => "/tmp/v/index.html");
     when(() => files.delete(filePath: "/tmp/v/index.html")).thenAnswer((_) async {});
 
     expect(await repository.stageVideo(path: "/a/Clip.MOV", bytes: bytes), "/tmp/v/index.html");

@@ -3886,6 +3886,12 @@ abstract class AppLocalizations {
   /// **'Load anyway · {size}'**
   String filePreviewLoadAnyway(String size);
 
+  /// Button that plays a video over the preview limit while it loads. size is such as 68 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'Play · {size}'**
+  String filePreviewPlay(String size);
+
   /// How much of a file is loaded, such as 24 of 68 MB. loaded has no unit.
   ///
   /// In en, this message translates to:

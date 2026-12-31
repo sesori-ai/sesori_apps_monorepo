@@ -97,6 +97,8 @@ class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository
 
 class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
 
+class _MockVideoStreamService() extends Mock implements VideoStreamService;
+
 PageQuestion _question({required String id, required PageQuestionKind kind}) =>
     PageQuestion(id: id, title: id, body: null, images: const [], kind: kind, isRequired: true);
 
@@ -1876,6 +1878,7 @@ void main() {
         return FilePreviewCubit(
           repository: previews,
           largeFiles: _MockLargeFileLoadService(),
+          videos: _MockVideoStreamService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         );
@@ -1915,6 +1918,7 @@ void main() {
       createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
         repository: previews,
         largeFiles: _MockLargeFileLoadService(),
+        videos: _MockVideoStreamService(),
         reference: reference,
         computer: const OnlyComputer(bridgeId: "bridge"),
       ),

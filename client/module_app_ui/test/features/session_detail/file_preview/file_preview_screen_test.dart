@@ -27,6 +27,8 @@ class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository
 
 class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
 
+class _MockVideoStreamService() extends Mock implements VideoStreamService;
+
 class _MockImageSaver() extends Mock implements ImageSaver;
 
 class _MockImageClipboard() extends Mock implements ImageClipboard;
@@ -251,6 +253,7 @@ void main() {
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
           largeFiles: _MockLargeFileLoadService(),
+          videos: _MockVideoStreamService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -296,6 +299,7 @@ void main() {
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
           largeFiles: _MockLargeFileLoadService(),
+          videos: _MockVideoStreamService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -349,6 +353,7 @@ void main() {
             createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
               repository: repository,
               largeFiles: _MockLargeFileLoadService(),
+              videos: _MockVideoStreamService(),
               reference: reference,
               computer: const OnlyComputer(bridgeId: "bridge"),
             ),
@@ -409,6 +414,7 @@ void main() {
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
           largeFiles: _MockLargeFileLoadService(),
+          videos: _MockVideoStreamService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -476,6 +482,7 @@ void main() {
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
           largeFiles: _MockLargeFileLoadService(),
+          videos: _MockVideoStreamService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -551,6 +558,7 @@ void main() {
           createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
             repository: repository,
             largeFiles: _MockLargeFileLoadService(),
+            videos: _MockVideoStreamService(),
             reference: reference,
             computer: const OnlyComputer(bridgeId: "bridge"),
           ),

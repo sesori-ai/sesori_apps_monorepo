@@ -31,9 +31,11 @@ void main() {
     expect(path.extension(filePath), ".mov");
     expect(await storage.read(filePath: filePath), [0, 0, 0, 24]);
 
-    final pagePath = await storage.writeVideoPage(filePath: filePath);
+    final pagePath = await storage.writeVideoPage(filePath: filePath, autoplay: false);
     expect(path.dirname(pagePath), path.dirname(filePath));
     expect(File(pagePath).readAsStringSync(), contains('<video src="file.mov" controls playsinline>'));
+    await storage.writeVideoPage(filePath: filePath, autoplay: true);
+    expect(File(pagePath).readAsStringSync(), contains('<video src="file.mov" controls playsinline autoplay>'));
 
     await storage.delete(filePath: pagePath);
     expect(Directory(path.dirname(path.dirname(pagePath))).listSync(), isEmpty);

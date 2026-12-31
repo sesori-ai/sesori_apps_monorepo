@@ -30,6 +30,8 @@ class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository
 
 class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
 
+class _MockVideoStreamService() extends Mock implements VideoStreamService;
+
 /// Stubs an agent's page cubit: answers [PendingPageCubit.unanswered] with
 /// the draft's real rule, and requires answers and allows dismissing as an
 /// agent's page does.
@@ -2104,6 +2106,7 @@ void main() {
                       return FilePreviewCubit(
                         repository: previews,
                         largeFiles: _MockLargeFileLoadService(),
+                        videos: _MockVideoStreamService(),
                         reference: reference,
                         computer: const OnlyComputer(bridgeId: "bridge"),
                       );

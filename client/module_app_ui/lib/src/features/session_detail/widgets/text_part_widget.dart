@@ -213,6 +213,7 @@ class const _FileImageContent({
     FilePreviewShowsPdf() ||
     FilePreviewShowsPdfFile() ||
     FilePreviewShowsVideo() ||
+    FilePreviewStreamsVideo() ||
     FilePreviewShowsLongText() ||
     FilePreviewOverLimit() ||
     FilePreviewLoadingAnyway() ||

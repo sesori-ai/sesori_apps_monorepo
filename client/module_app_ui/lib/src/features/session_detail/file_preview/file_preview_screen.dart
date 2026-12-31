@@ -25,6 +25,7 @@ import "../session_detail_presentation_scope.dart";
 import "../widgets/image_attachment_viewer.dart";
 import "../widgets/push_transient_route.dart";
 import "large_file_views.dart";
+import "streamed_video.dart";
 
 const _openDuration = Duration(milliseconds: 320);
 const _closeDuration = Duration(milliseconds: 240);
@@ -224,6 +225,7 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewShowsPdf() ||
       FilePreviewShowsPdfFile() ||
       FilePreviewShowsVideo() ||
+      FilePreviewStreamsVideo() ||
       // Part of a page or document would not render as it should.
       FilePreviewShowsLongText() ||
       FilePreviewOverLimit() ||
@@ -243,6 +245,7 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewShowsPdf() ||
       FilePreviewShowsPdfFile() ||
       FilePreviewShowsVideo() ||
+      FilePreviewStreamsVideo() ||
       FilePreviewShowsLongText() ||
       FilePreviewOverLimit() ||
       FilePreviewLoadingAnyway() ||
@@ -370,9 +373,16 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       onLoadMore: context.read<FilePreviewCubit>().loadMore,
       source: _source(content: text.content),
     ),
-    FilePreviewOverLimit(:final byteLength) => LargeFileOffer(
+    FilePreviewStreamsVideo(:final address, :final waitsForConnection) => StreamedVideo(
+      address: address,
+      waitsForConnection: waitsForConnection,
+      onStarted: context.read<FilePreviewCubit>().videoStarted,
+      onFailed: context.read<FilePreviewCubit>().videoFailed,
+    ),
+    FilePreviewOverLimit(:final byteLength, :final isVideo) => LargeFileOffer(
       fileName: widget.reference.fileName,
       byteLength: byteLength,
+      isVideo: isVideo,
       onLoad: context.read<FilePreviewCubit>().loadAnyway,
     ),
     final FilePreviewLoadingAnyway progress => LargeFileProgressView(
@@ -1049,7 +1059,7 @@ class _VideoPreviewState() extends State<_VideoPreview> {
     TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.fuchsia => false,
   };
 
-  late final _controller = WebViewController();
+  late final _controller = createVideoController();
 
   @override
   void initState() {

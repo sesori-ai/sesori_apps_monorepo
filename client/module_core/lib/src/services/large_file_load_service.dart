@@ -25,7 +25,7 @@ class LargeFileLoadService({
   /// Reads the file at [path] from part [firstPart] on: up to [maxParts], or to
   /// its end when null. [changeMark] is the mark of the parts before, or null
   /// at the file's start.
-  Stream<FilePartEvent> _readParts({
+  Stream<FilePartEvent> readParts({
     required OnlyComputer computer,
     required String path,
     required int firstPart,
@@ -70,7 +70,7 @@ class LargeFileLoadService({
     required String path,
     required LongText? loaded,
   }) =>
-      _readParts(
+      readParts(
         computer: computer,
         path: path,
         firstPart: loaded?.parts ?? 0,
@@ -120,7 +120,7 @@ class LargeFileLoadService({
     var progress = LargeFileProgress(loadedBytes: 0, byteLength: byteLength, waitsForConnection: false);
     var finished = false;
     try {
-      yield* _readParts(computer: computer, path: path, firstPart: 0, maxParts: null, changeMark: null)
+      yield* readParts(computer: computer, path: path, firstPart: 0, maxParts: null, changeMark: null)
           .asyncMap<LargeFileEvent>((event) async {
             switch (event) {
               case FileLoadPart():

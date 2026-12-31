@@ -38,7 +38,7 @@ final class const LargeImageFile({required final String mime}) extends LargeMedi
 
 final class const LargePdfFile() extends LargeMediaFile;
 
-final class const LargeVideoFile() extends LargeMediaFile;
+final class const LargeVideoFile({required final String mime}) extends LargeMediaFile;
 
 /// The bridge answered but has nothing to show, for [reason].
 final class const FilePreviewContentUnavailable({required final FilePreviewUnavailableReason reason})

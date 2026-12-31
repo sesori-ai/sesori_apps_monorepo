@@ -105,6 +105,8 @@ import 'package:sesori_dart_core/src/foundation/io/plugin_authentication_loopbac
     as _i456;
 import 'package:sesori_dart_core/src/foundation/io/preview_file_storage.dart'
     as _i559;
+import 'package:sesori_dart_core/src/foundation/io/preview_video_server.dart'
+    as _i392;
 import 'package:sesori_dart_core/src/foundation/io/temporary_directory_client.dart'
     as _i682;
 import 'package:sesori_dart_core/src/foundation/models/product_analytics/analytics_runtime_capability.dart'
@@ -385,6 +387,8 @@ import 'package:sesori_dart_core/src/services/session_launch_service.dart'
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
     as _i18;
 import 'package:sesori_dart_core/src/services/sse_event_tracker.dart' as _i508;
+import 'package:sesori_dart_core/src/services/video_stream_service.dart'
+    as _i283;
 import 'package:sesori_dart_core/src/services/voice_dictation.dart' as _i320;
 import 'package:sesori_dart_core/src/services/voice_transcription_service.dart'
     as _i679;
@@ -407,6 +411,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i685.HostFileClient>(() => const _i685.HostFileClient());
     gh.lazySingleton<_i456.PluginAuthenticationLoopbackServer>(
       () => _i456.PluginAuthenticationLoopbackServer(),
+    );
+    gh.lazySingleton<_i392.PreviewVideoServer>(
+      () => _i392.PreviewVideoServer(),
     );
     gh.lazySingleton<_i293.ComposerImageDownscaleBuilder>(
       () => const _i293.ComposerImageDownscaleBuilder(),
@@ -1084,6 +1091,13 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
         repository: gh<_i108.SesoriRepository>(),
         openProfileStore: gh<_i720.OpenSesoriProfileStore>(),
+      ),
+    );
+    gh.lazySingleton<_i283.VideoStreamService>(
+      () => _i283.VideoStreamService(
+        files: gh<_i881.LargeFileLoadService>(),
+        server: gh<_i392.PreviewVideoServer>(),
+        lifecycle: gh<_i904.LifecycleSource>(),
       ),
     );
     gh.lazySingleton<_i66.SesoriChatService>(

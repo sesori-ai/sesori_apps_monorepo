@@ -103,6 +103,7 @@ class const DesktopSessionDetailScreen({
                 computer: getIt<ConnectionService>().currentComputer,
                 repository: getIt<FilePreviewRepository>(),
                 largeFiles: getIt<LargeFileLoadService>(),
+                videos: getIt<VideoStreamService>(),
                 reference: reference,
               ),
               createSideChatCubit:
