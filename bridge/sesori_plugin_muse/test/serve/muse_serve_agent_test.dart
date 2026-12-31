@@ -504,8 +504,8 @@ void main() {
       expect(decide["requirementId"], {"approvalId": "01a26c10-0000-7000-8000-000000000001", "sourceIndex": 0});
     });
 
-    for (final (stages, label) in [(1, "bash"), (3, "bash · part 3 of 3")]) {
-      test("an approval for a command of $stages part(s) is labelled '$label'", () async {
+    for (final (stages, numbered, label) in [(1, true, "bash"), (3, true, "bash · part 3 of 3"), (3, false, "bash")]) {
+      test("an approval for a command of $stages part(s), numbered: $numbered, is labelled '$label'", () async {
         final params = approvalRequest();
         final approvalId = params["approvalId"];
         params["currentRequirementId"] = {"approvalId": approvalId, "sourceIndex": stages - 1};
@@ -516,8 +516,7 @@ void main() {
             for (var i = 0; i < stages; i++)
               {
                 "requirementId": {"approvalId": approvalId, "sourceIndex": i},
-                "position": i + 1,
-                "totalStages": stages,
+                if (numbered) ...{"position": i + 1, "totalStages": stages},
               },
           ],
         };
