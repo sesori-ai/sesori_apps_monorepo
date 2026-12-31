@@ -314,7 +314,7 @@ class _SetupFormState() extends State<_SetupForm> {
 
   void _show({required String problem, required bool asksForNote}) {
     setState(() => _problem = problem);
-    unawaited(revealGrown(context: context, target: asksForNote ? _notePart : _problemPart));
+    unawaited(revealGrown(context: context, target: asksForNote ? _notePart : _problemPart, showsEnd: true));
   }
 
   /// The only way on is to decline, with a note right below the problem.
@@ -365,7 +365,7 @@ class _SetupFormState() extends State<_SetupForm> {
         _withoutKey = wanted;
       }
     });
-    unawaited(revealGrown(context: context, target: _problemPart));
+    unawaited(revealGrown(context: context, target: _problemPart, showsEnd: false));
   }
 
   /// Ends a try or sign-in still running, which was for the other way in.
@@ -388,7 +388,7 @@ class _SetupFormState() extends State<_SetupForm> {
           asksForNote: _cantSignIn(state: state),
         );
       case McpServerSetupSigningIn(phase: AddedMcpSignInElsewhere()):
-        unawaited(revealGrown(context: context, target: _hostsPart));
+        unawaited(revealGrown(context: context, target: _hostsPart, showsEnd: false));
       case McpServerSetupEditing() ||
           McpServerSetupTrying() ||
           McpServerSetupSigningIn() ||

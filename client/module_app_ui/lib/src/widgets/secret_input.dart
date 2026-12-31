@@ -204,7 +204,8 @@ class _SecretInputState() extends State<SecretInput> {
                 }),
               )
             else
-              const SizedBox(height: 40),
+              // The eye's height, so that nothing moves when it goes.
+              const SizedBox(height: 44),
           ],
         ),
       ),

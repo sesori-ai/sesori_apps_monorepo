@@ -33,7 +33,8 @@ class McpServerSetupCubit({
 
   /// Whether the computer takes another sign-in than the one the request names.
   bool get canChooseSignIn => switch (_profiles.computer.value) {
-    SesoriComputerReady(:final sesori) => sesori.supportsAddedMcpSetupSignInChoice,
+    SesoriComputerReady(:final bridgeId, :final sesori) =>
+      bridgeId == _computer.bridgeId && sesori.supportsAddedMcpSetupSignInChoice,
     SesoriComputerPending() ||
     SesoriComputerBridgeOutdated() ||
     SesoriComputerLoadFailed() ||

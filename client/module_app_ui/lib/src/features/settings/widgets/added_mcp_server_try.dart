@@ -142,6 +142,7 @@ class const AddedMcpServerKeyToggle({
               hierarchy: PregoButtonsSolidHierarchy.link,
               size: PregoButtonsSolidSize.sm,
               contentAtStart: true,
+              labelWraps: true,
               onPressed: onTap,
             ),
           ),
@@ -338,15 +339,15 @@ class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton>
   }
 }
 
-/// Scrolls [target] into sight once what appears in it has its full height.
-Future<void> revealGrown({required BuildContext context, required GlobalKey? target}) async {
+/// Scrolls [target] into sight once what appears in it has its full height. When
+/// it is taller than the screen, shows its end with [showsEnd], else its start.
+Future<void> revealGrown({required BuildContext context, required GlobalKey? target, required bool showsEnd}) async {
   final duration = context.isReducedMotion ? Duration.zero : transcriptMotionDuration;
   // The growth starts with the next frame, so it ends a little later.
   await Future<void>.delayed(duration + const Duration(milliseconds: 50));
-  for (final policy in [
-    ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-    ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-  ]) {
+  const start = ScrollPositionAlignmentPolicy.keepVisibleAtStart;
+  const end = ScrollPositionAlignmentPolicy.keepVisibleAtEnd;
+  for (final policy in showsEnd ? [start, end] : [end, start]) {
     final shown = target?.currentContext;
     if (shown == null || !shown.mounted) return;
     await Scrollable.ensureVisible(

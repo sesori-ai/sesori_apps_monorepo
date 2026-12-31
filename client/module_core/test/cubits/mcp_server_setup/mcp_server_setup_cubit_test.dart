@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -12,6 +13,8 @@ class _MockServersApi() extends Mock implements AddedMcpServersApi;
 
 class _MockSignIns() extends Mock implements AddedMcpSignInService;
 
+class _MockProfiles() extends Mock implements SesoriProfileService;
+
 const _computer = OnlyComputer(bridgeId: "studio");
 
 void main() {
@@ -19,6 +22,7 @@ void main() {
   late _MockServersApi serversApi;
   late MockConnectionService connectionService;
   late _MockSignIns signIns;
+  late _MockProfiles profiles;
   late McpServerSetupCubit cubit;
 
   setUpAll(() {
@@ -45,6 +49,7 @@ void main() {
     when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
     serversApi = _MockServersApi();
     signIns = _MockSignIns();
+    profiles = _MockProfiles();
     when(
       () => serversApi.cancelAdd(
         computer: any(named: "computer"),
@@ -55,6 +60,7 @@ void main() {
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
       signIns: signIns,
+      profiles: profiles,
       computer: _computer,
       todoId: "setup",
     );
@@ -181,6 +187,7 @@ void main() {
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
       signIns: signIns,
+      profiles: profiles,
       computer: _computer,
       todoId: "setup",
     ).close();
@@ -236,5 +243,35 @@ void main() {
         request: any(named: "request"),
       ),
     );
+  });
+
+  test("offers another sign-in only for a computer that takes one, never for the one before", () {
+    void open({required String bridgeId, required bool takesChoice}) => when(() => profiles.computer).thenAnswer(
+      (_) => BehaviorSubject.seeded(
+        SesoriComputerState.ready(
+          bridgeId: bridgeId,
+          sesori: SesoriState(
+            profiles: const [],
+            eligibleHarnesses: const [],
+            supportsAddedMcpSetupSignInChoice: takesChoice,
+          ),
+          openProfile: const SesoriProfileSummary(
+            id: "work",
+            name: "Work",
+            pluginId: "claude",
+            openCount: 0,
+            agentCount: 0,
+            skillCount: 0,
+            orchestrator: null,
+          ),
+        ),
+      ).stream,
+    );
+    open(bridgeId: "studio", takesChoice: true);
+    expect(cubit.canChooseSignIn, isTrue);
+    open(bridgeId: "studio", takesChoice: false);
+    expect(cubit.canChooseSignIn, isFalse);
+    open(bridgeId: "laptop", takesChoice: true);
+    expect(cubit.canChooseSignIn, isFalse);
   });
 }

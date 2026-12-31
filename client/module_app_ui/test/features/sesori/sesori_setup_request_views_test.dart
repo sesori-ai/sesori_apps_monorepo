@@ -6,7 +6,9 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/widgets/secret_input.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -17,6 +19,8 @@ class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 class _MockInbox() extends Mock implements InboxRepository;
 
 class _MockServers() extends Mock implements AddedMcpServersRepository;
+
+class _MockProfiles() extends Mock implements SesoriProfileService;
 
 class _MockSignIns() extends Mock implements AddedMcpSignInService;
 
@@ -92,6 +96,7 @@ void main() {
   late _MockInbox inbox;
   late _MockServers servers;
   late _MockSignIns signIns;
+  late _MockProfiles profiles;
   late StreamController<InboxState> states;
 
   final sheet = find.byType(SesoriTodoDetail);
@@ -102,12 +107,37 @@ void main() {
   final cancelButton = find.byKey(const Key("sesori-setup-cancel"));
   final problem = find.byKey(const Key("sesori-setup-problem"));
 
+  /// Whether the computer takes another sign-in than the request names.
+  void computerTakes({required bool choice}) => when(() => profiles.computer).thenAnswer(
+    (_) => BehaviorSubject.seeded(
+      SesoriComputerState.ready(
+        bridgeId: "studio",
+        sesori: SesoriState(
+          profiles: const [],
+          eligibleHarnesses: const [],
+          supportsAddedMcpSetupSignInChoice: choice,
+        ),
+        openProfile: const SesoriProfileSummary(
+          id: "work",
+          name: "Work",
+          pluginId: "claude",
+          openCount: 0,
+          agentCount: 0,
+          skillCount: 0,
+          orchestrator: null,
+        ),
+      ),
+    ).stream,
+  );
+
   setUp(() {
     inboxCubit = _MockInboxCubit();
     when(() => inboxCubit.computer).thenReturn(_computer);
     inbox = _MockInbox();
     servers = _MockServers();
     signIns = _MockSignIns();
+    profiles = _MockProfiles();
+    computerTakes(choice: false);
     states = StreamController<InboxState>.broadcast();
     addTearDown(states.close);
     when(() => inboxCubit.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
@@ -165,6 +195,7 @@ void main() {
                       inbox: inbox,
                       servers: servers,
                       signIns: signIns,
+                      profiles: profiles,
                       computer: computer,
                       todoId: todoId,
                     ),
@@ -182,8 +213,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester tester, {required SesoriInboxTodo todo}) async {
-    await pumpInbox(tester, todo: todo);
+  Future<void> open(WidgetTester tester, {required SesoriInboxTodo todo, Size size = const Size(390, 844)}) async {
+    await pumpInbox(tester, todo: todo, size: size);
     await tester.tap(find.byKey(const Key("sesori-todo-setup")));
     await tester.pumpAndSettle();
   }
@@ -296,7 +327,14 @@ void main() {
     await tester.enterText(keyField, _key);
     final field = tester.widget<EditableText>(find.descendant(of: keyField, matching: find.byType(EditableText)));
     expect((field.obscureText, field.autocorrect, field.enableSuggestions), (true, false, false));
-    expect(tester.widget<PregoInputField>(keyField).autofillHints, isNull);
+    expect(field.autofillHints, isNull);
+    expect(find.text("Kept until you remove it"), findsOneWidget);
+    await tap(tester, find.byKey(const Key("secret-input-eye")));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.descendant(of: keyField, matching: find.byType(EditableText))).obscureText,
+      isFalse,
+    );
 
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
@@ -415,7 +453,7 @@ void main() {
       ).called(1);
       expect(cancelButton, findsNothing);
       expect(tester.getRect(declineButton), places.last);
-      if (needsKey) expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
+      if (needsKey) expect(tester.widget<SecretInput>(keyField).controller.text, _key);
       running.complete(const McpServerSetupAnswered());
       await tester.pumpAndSettle();
     });
@@ -485,7 +523,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(problem).data, contains(text));
         expect(problem.hitTestable(), findsOneWidget, reason: "in sight");
-        expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
+        expect(tester.widget<SecretInput>(keyField).controller.text, _key);
         expect(tester.widget<PregoInputField>(noteField).controller.text, "Go");
         expect(
           allowed(note: "Go", key: _key),
@@ -516,7 +554,7 @@ void main() {
   ) async {
     await open(tester, todo: _setup());
     await tester.enterText(keyField, _key);
-    final typed = tester.widget<PregoInputField>(keyField).controller;
+    final typed = tester.widget<SecretInput>(keyField).controller;
     states.add(
       _loaded(
         settled: [_setup(state: const SesoriInboxTodoState.withdrawn(reason: "Sesori asked again.", settledAt: 5))],
@@ -653,5 +691,173 @@ void main() {
       tester.widget<Text>(problem).data,
       contains("Decline, and tell Sesori in the note if Typefully gives out keys"),
     );
+  });
+
+  group("when the server wants another sign-in than the request names,", () {
+    const web = "https://mcp.typefully.com/mcp";
+    final reason = find.byKey(const Key("sesori-setup-reason"));
+    final useKey = find.byKey(const Key("mcp-server-use-key"));
+    final noKey = find.byKey(const Key("mcp-server-no-key"));
+    late AddedMcpSignInOutcome signedIn;
+
+    setUp(() {
+      registerFallbackValue(_computer);
+      registerFallbackValue(const AddedMcpSignInTarget.unknown());
+      registerFallbackValue(({required AddedMcpSignInPhase phase}) {});
+      computerTakes(choice: true);
+      onAllow(() async => const McpServerSetupTryFailed(problem: AddedMcpServerProblem.keyNeeded));
+      signedIn = const AddedMcpSignInRefused(problem: AddedMcpServerProblem.browserSignInUnavailable);
+      when(
+        () => signIns.signIn(
+          computer: any(named: "computer"),
+          attemptId: any(named: "attemptId"),
+          target: any(named: "target"),
+          onPhase: any(named: "onPhase"),
+        ),
+      ).thenAnswer((_) async => signedIn);
+    });
+
+    void neverSignedIn() => verifyNever(
+      () => signIns.signIn(
+        computer: any(named: "computer"),
+        attemptId: any(named: "attemptId"),
+        target: any(named: "target"),
+        onPhase: any(named: "onPhase"),
+      ),
+    );
+
+    Future<void> allow(WidgetTester tester) async {
+      await tap(tester, allowButton);
+      await tester.pumpAndSettle();
+    }
+
+    for (final change in [false, true]) {
+      testWidgets("the card asks for it, and only the next tap signs in${change ? ", for a new address" : ""}", (
+        tester,
+      ) async {
+        final connection = _web(address: web, needsKey: false);
+        await open(
+          tester,
+          todo: change
+              ? _setup(
+                  connection: connection,
+                  replaces: McpServerSetupReplaced(
+                    serverId: "typefully",
+                    connection: _web(address: "https://old.typefully.com/mcp", needsKey: false),
+                  ),
+                )
+              : _setup(connection: connection),
+        );
+        expect(useKey, findsNothing);
+        await allow(tester);
+        expect(allowed(), 1);
+        neverSignedIn();
+        expect(
+          tester.widget<Text>(reason).data,
+          "Typefully wants you to sign in first. Nothing was ${change ? "changed" : "added"} yet.",
+        );
+        expect(problem, findsNothing);
+        expect(find.text("Allow and sign in"), findsOneWidget);
+
+        signedIn = const AddedMcpSignInDone();
+        await allow(tester);
+        verify(
+          () => signIns.signIn(
+            computer: _computer,
+            attemptId: any(named: "attemptId"),
+            target: const AddedMcpSignInTarget.setupRequest(todoId: "setup", note: null),
+            onPhase: any(named: "onPhase"),
+          ),
+        ).called(1);
+        expect(sheet, findsNothing);
+      });
+    }
+
+    testWidgets("the key field opens when the browser can't, and what is below it stays in place", (tester) async {
+      List<double> places() => [
+        for (final part in [noteField, allowButton, declineButton]) tester.getTopLeft(part).dy,
+      ];
+      // The test font is wide, so the card needs a tall screen to fit.
+      await open(
+        tester,
+        todo: _setup(
+          connection: _web(address: web, needsKey: false),
+        ),
+        size: const Size(390, 1800),
+      );
+      final before = places();
+      await allow(tester);
+      expect(places(), before);
+      final link = tester.getTopLeft(useKey);
+      await allow(tester);
+      expect(keyField, findsOneWidget);
+      expect(places(), before);
+      expect(tester.getTopLeft(noKey), link);
+      expect(tester.widget<Text>(reason).data, contains("Typefully needs a key."));
+      expect(tester.getBottomLeft(reason).dy, lessThan(tester.getTopLeft(keyField).dy));
+
+      await tester.enterText(keyField, _key);
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget, reason: "typing moves nothing");
+      onAllow(() async => const McpServerSetupAnswered());
+      await allow(tester);
+      expect(allowed(key: _key), 1);
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets("a request that names a key can be tried without one, which never sends what was typed", (
+      tester,
+    ) async {
+      await open(tester, todo: _setup());
+      await tester.enterText(keyField, _key);
+      await tap(tester, noKey);
+      await tester.pumpAndSettle();
+      expect(keyField, findsNothing);
+      expect(find.text("Allow and add"), findsOneWidget);
+      await allow(tester);
+      expect(allowed(), 1);
+      expect(find.text("Allow and sign in"), findsOneWidget);
+      await tap(tester, useKey);
+      await tester.pumpAndSettle();
+      expect(keyField, findsOneWidget);
+      expect(reason, findsNothing);
+      neverSignedIn();
+    });
+
+    testWidgets("a request that names the browser takes a key once the browser can't", (tester) async {
+      await open(
+        tester,
+        todo: _setup(
+          connection: const McpServerSetupConnection.web(address: web, signIn: AddedMcpServerSignIn.browser),
+        ),
+      );
+      expect(useKey, findsNothing);
+      await allow(tester);
+      expect(keyField, findsOneWidget);
+      await tap(tester, noKey);
+      await tester.pumpAndSettle();
+      expect(find.text("Allow and sign in"), findsOneWidget);
+    });
+
+    testWidgets("every step fits a small phone with the largest text", (tester) async {
+      await pumpInbox(
+        tester,
+        todo: _setup(connection: _web(address: web, needsKey: false)),
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await tap(tester, find.byKey(const Key("sesori-todo-setup")));
+      await tester.pumpAndSettle();
+      for (final part in [useKey, noKey]) {
+        await allow(tester);
+        expect(tester.takeException(), isNull);
+        expect(reason.hitTestable(), findsOneWidget, reason: "in sight");
+        for (final button in [part, allowButton]) {
+          final label = find.descendant(of: button, matching: find.byType(RichText)).first;
+          expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse, reason: "not cut");
+        }
+      }
+      expect(tester.getSize(find.text("Kept until you remove it")).width, lessThan(320 - 64));
+    });
   });
 }

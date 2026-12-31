@@ -122,7 +122,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       _problem = problem;
       if (problem.part == _Part.key && _keyUse == _KeyUse.none) _keyUse = _KeyUse.asked;
     });
-    unawaited(revealGrown(context: context, target: _parts[problem.part]));
+    unawaited(revealGrown(context: context, target: _parts[problem.part], showsEnd: problem.isError));
   }
 
   /// An edit answers the mistake shown. What the server wants still holds.
@@ -198,9 +198,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         // Something may have opened over the sheet, which stays then.
         route.isCurrent ? context.popModal() : route.navigator?.removeRoute(route);
       case AddMcpServerSigningIn(phase: AddedMcpSignInElsewhere()):
-        unawaited(revealGrown(context: context, target: _hosts));
+        unawaited(revealGrown(context: context, target: _hosts, showsEnd: false));
       case AddMcpServerTrying() || AddMcpServerSigningIn():
-        unawaited(revealGrown(context: context, target: _cancel));
+        unawaited(revealGrown(context: context, target: _cancel, showsEnd: false));
       case AddMcpServerEditing():
         break;
     }

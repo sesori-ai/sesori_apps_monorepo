@@ -10,6 +10,8 @@ import "package:test/test.dart";
 
 import "../cubits/agents/sesori_agents_fixtures.dart" show connectedStatus;
 
+class _MockProfiles() extends Mock implements SesoriProfileService;
+
 class _MockApi() extends Mock implements AddedMcpServersApi;
 
 class _MockBrowser() extends Mock implements PluginAuthenticationBrowserService;
@@ -251,6 +253,7 @@ void main() {
         ),
         servers: servers,
         signIns: AddedMcpSignInService(repository: servers, browser: browser, connection: computers.connection),
+        profiles: _MockProfiles(),
         computer: const OnlyComputer(bridgeId: "a"),
         todoId: "setup",
       );
