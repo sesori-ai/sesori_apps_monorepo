@@ -33,10 +33,10 @@ mobile and desktop shells without turning solid content or product menus into gl
   sample and would remain sharp against blurred rows. Android uses the same
   scrim-only treatment to avoid full-screen blur cost. Both retain the sharp
   cut-out and outline around the selected row.
-- Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
-  their existing composition. Premium and glass navigation-shell morphing are not enabled.
 - A page's bar never cuts its title at the bottom: the title grows with the text size only as far as the bar has room
   (2.5 times, and 1.8 times for one that fades in on scrolling; less with a second line).
+- Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
+  their existing composition. Premium and glass navigation-shell morphing are not enabled.
 - On iOS a status-bar tap animates the foreground Prego glass page (Settings
   and every other page on its own scroll) to the top. A
   touch on the status bar never reaches the row scrolled under it. A page whose
