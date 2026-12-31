@@ -629,7 +629,7 @@ class ApprovalRegistry({
     };
     if (entry.method == _fileChangeMethod) {
       return [
-        _changedFiles(params: entry.params) ?? "Codex didn't say which files it wants to change",
+        _changedFiles(params: entry.params),
         if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
       ].join("\n\n");
     }
@@ -652,19 +652,22 @@ class ApprovalRegistry({
   static String _oneLine({required String text}) =>
       visibleText(text: text).replaceAll("\n", "⟨U+000A⟩").replaceAll("\t", "⟨U+0009⟩");
 
-  /// Every file the change of [params] touches, one per line, or null when
+  /// Every file the change of [params] touches, one per line. Says so when
   /// Codex didn't name them all.
-  String? _changedFiles({required Map<String, dynamic> params}) {
-    if (params case {"threadId": final String threadId, "itemId": final String itemId}) {
-      final changes = _fileChanges[(threadId, itemId)] ?? const [];
-      final files = [
-        for (final CodexFileChangeEntryDto(:path, :movePath) in changes)
-          if (path != null)
-            movePath == null ? _oneLine(text: path) : "${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
-      ];
-      if (files.isNotEmpty && files.length == changes.length) return markdownCodeBlock(text: files.join("\n"));
-    }
-    return null;
+  String _changedFiles({required Map<String, dynamic> params}) {
+    final changes = switch (params) {
+      {"threadId": final String threadId, "itemId": final String itemId} => _fileChanges[(threadId, itemId)],
+      _ => null,
+    };
+    final files = [
+      for (final CodexFileChangeEntryDto(:path, :movePath) in changes ?? const <CodexFileChangeEntryDto>[])
+        if (path != null && path.isNotEmpty)
+          movePath == null ? _oneLine(text: path) : "${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
+    ];
+    final named = markdownCodeBlock(text: files.join("\n"));
+    if (files.isNotEmpty && files.length == changes?.length) return named;
+    const unknown = "Codex didn't say which files it wants to change";
+    return files.isEmpty ? unknown : "$unknown\n\nFiles it named:\n\n$named";
   }
 
   /// Wraps [text] in a Markdown code span whose backtick fence is longer than

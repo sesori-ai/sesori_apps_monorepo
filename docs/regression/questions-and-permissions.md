@@ -74,7 +74,8 @@ reaches the backend so the turn continues.
   fences or code-span backticks. Failure signal: a Codex approval showing only
   `exec` and a reason. A Codex file change approval lists every file it touches, one
   per line and a move as `old → new`, then Codex's reason; when Codex named no
-  files it says "Codex didn't say which files it wants to change". Failure signal:
+  files it says "Codex didn't say which files it wants to change", and lists
+  the ones it did name under "Files it named:". Failure signal:
   an internal method name on the card. Long details normally scroll above visible actions. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.

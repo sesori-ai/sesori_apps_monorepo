@@ -207,14 +207,15 @@ void main() {
         },
       ];
 
+      const files = "    /work/a_b_.md\n    /work/old.md → /work/new.md\n    /work/c.md\n    /work/d⟨U+000A⟩.md";
+
       test("names every file, then the reason", () async {
         follow(method: "item/started", changes: changes);
-        const files = "    /work/a_b_.md\n    /work/old.md → /work/new.md\n    /work/c.md\n    /work/d⟨U+000A⟩.md";
         expect(await ask(reason: null), files);
         expect(await ask(reason: "write docs"), "$files\n\nwrite docs");
       });
 
-      test("says so when Codex named no file, or not all, or the change ended", () async {
+      test("says so when Codex named no file, or only some, or the change ended", () async {
         const unknown = "Codex didn't say which files it wants to change";
         expect(await ask(reason: null), unknown);
         follow(
@@ -224,7 +225,10 @@ void main() {
             {"diff": "x"},
           ],
         );
-        expect(await ask(reason: null), unknown);
+        expect(
+          await ask(reason: "write docs"),
+          "$unknown\n\nFiles it named:\n\n$files\n\nwrite docs",
+        );
         follow(method: "item/started", changes: changes);
         follow(method: "item/completed", changes: changes);
         expect(await ask(reason: null), unknown);
