@@ -239,6 +239,45 @@ void main() {
     expect(cubit.state, const PluginManagementState.loading());
   });
 
+  test("a browser sign-in replaced by a code shows the code", () async {
+    final browserChallenge = PluginAuthenticationBrowserChallenge(
+      authorizationUri: Uri.parse("https://accounts.example/authorize"),
+      expectedCallbackUri: Uri.parse("http://127.0.0.1/callback"),
+    );
+    final codeChallenge = PluginAuthenticationDeviceCodeChallenge(
+      verificationUri: Uri.parse("https://accounts.example/device"),
+      userCode: "ABCD-EFGH",
+    );
+    when(
+      () => service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    authenticationChallenges.add({"codex": browserChallenge});
+    await cubit.startAuthentication(
+      pluginId: "codex",
+      target: const PluginAuthenticationTarget.computer(),
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
+
+    authenticationBrowserStates.add({"codex": const PluginAuthenticationBrowserSwitchingToCode()});
+    expect(
+      (cubit.state as PluginManagementReady).authentication,
+      PluginAuthenticationPresentationState.browserOpening(pluginId: "codex", challenge: browserChallenge),
+    );
+    authenticationBrowserStates.add({"codex": PluginAuthenticationBrowserReplacedByCode(challenge: codeChallenge)});
+    expect(
+      (cubit.state as PluginManagementReady).authentication,
+      isA<PluginAuthenticationPresentationChallenge>()
+          .having((state) => state.pluginId, "pluginId", "codex")
+          .having((state) => state.challenge.challenge, "challenge", same(codeChallenge)),
+    );
+  });
+
   test("browser authentication maps service-owned retained phases", () async {
     final browserChallenge = PluginAuthenticationBrowserChallenge(
       authorizationUri: Uri.parse("https://accounts.example/authorize"),

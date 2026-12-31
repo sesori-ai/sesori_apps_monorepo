@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:collection";
+import "dart:io";
 
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
@@ -453,6 +454,110 @@ void main() {
         ),
       ).called(1);
       expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserWaiting>());
+    });
+
+    group("a browser sign-in that can't go on", () {
+      final browserChallenge = PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://provider.example/authorize"),
+        expectedCallbackUri: Uri.parse("http://127.0.0.1:1455/auth/callback"),
+      );
+      final codeChallenge = PluginAuthenticationDeviceCodeChallenge(
+        verificationUri: Uri.parse("https://provider.example/device"),
+        userCode: "ABCD-EFGH",
+      );
+      late _FakePluginRepository repository;
+      late _FakeConnectionService connection;
+      late PluginManagementService service;
+      late List<PluginAuthenticationTerminalUpdate> terminals;
+
+      setUp(() async {
+        repository = _FakePluginRepository()
+          ..queueLoad(_supported(_response(token: "initial")))
+          ..queueAuthenticationStart(PluginAuthenticationStartResult.challenge(challenge: browserChallenge))
+          ..queueAuthenticationCancel(const PluginAuthenticationCancelResult.success());
+        connection = _FakeConnectionService(initialStatus: _connected);
+        final browserService = _MockPluginAuthenticationBrowserService();
+        when(() => browserService.cancel(owner: any(named: "owner"))).thenAnswer((_) async => null);
+        when(
+          () => browserService.authenticate(
+            owner: any(named: "owner"),
+            challenge: any(named: "challenge"),
+            isLocalBridge: any(named: "isLocalBridge"),
+            reuseActiveListener: any(named: "reuseActiveListener"),
+            onPhase: any(named: "onPhase"),
+            onDetachedFailure: any(named: "onDetachedFailure"),
+          ),
+        ).thenAnswer((invocation) async {
+          (invocation.namedArguments[#onPhase] as void Function(PluginAuthenticationBrowserPhase))(
+            PluginAuthenticationBrowserPhase.opening,
+          );
+          return PluginAuthenticationBrowserFlowFailed(
+            innerError: const SocketException("port in use"),
+            stackTrace: StackTrace.current,
+            retryableWithActiveListener: false,
+          );
+        });
+        service = PluginManagementService(
+          pluginRepository: repository,
+          connectionService: connection,
+          productAnalyticsService: analytics,
+          authenticationBrowserService: browserService,
+          activeBridgeLocality: const _RemoteBridgeLocality(),
+        );
+        addTearDown(service.onDispose);
+        terminals = [];
+        service.authenticationTerminal.listen(terminals.add);
+        await _waitFor(() => service.snapshots.hasValue);
+      });
+
+      Future<void> start() => service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
+
+      test("goes on with a code by itself", () async {
+        repository.useCodeResult = Future.value(PluginAuthenticationStartResult.challenge(challenge: codeChallenge));
+
+        await start();
+        await _waitFor(
+          () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserReplacedByCode,
+        );
+
+        expect(service.authenticationChallenges.value["one"], codeChallenge);
+        expect(service.signsInComputer(pluginId: "one"), isTrue);
+        expect(repository.useCodeCalls, 1);
+        expect(repository.authenticationCancelCalls, isZero);
+        expect(terminals, isEmpty);
+      });
+
+      test("a cancellation meanwhile ends it instead", () async {
+        final code = Completer<PluginAuthenticationStartResult>();
+        repository.useCodeResult = code.future;
+
+        await start();
+        await _waitFor(
+          () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserSwitchingToCode,
+        );
+        await _waitFor(() => repository.useCodeCalls == 1);
+        await service.cancelAuthentication(pluginId: "one");
+        code.complete(PluginAuthenticationStartResult.challenge(challenge: codeChallenge));
+        await _pump();
+
+        expect(repository.authenticationCancelCalls, 1);
+        expect(service.authenticationChallenges.value["one"], browserChallenge);
+        expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserCancelling>());
+      });
+
+      test("a second browser answer isn't tried again", () async {
+        repository.useCodeResult = Future.value(PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
+
+        await start();
+        await _waitFor(() => repository.authenticationCancelCalls == 1);
+
+        expect(repository.useCodeCalls, 1);
+        expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserFatalFailure>());
+      });
     });
 
     test("fatal browser failure is retained diagnostically and cancels before a fresh challenge", () async {
@@ -3400,6 +3505,12 @@ class _FakePluginRepository() implements PluginRepository {
   final List<Uri> authenticationRedirects = [];
   final List<String> authenticationCodes = [];
   int authenticationStartCalls = 0;
+  int useCodeCalls = 0;
+
+  /// What the bridge answers a switch to a code; one from before it has no such route.
+  Future<PluginAuthenticationStartResult> useCodeResult = Future.value(
+    const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.notFound()),
+  );
   int loadCalls = 0;
   int mutationCalls = 0;
   int authenticationCancelCalls = 0;
@@ -3452,6 +3563,15 @@ class _FakePluginRepository() implements PluginRepository {
   }) {
     authenticationStartCalls++;
     return _authenticationStarts.removeFirst();
+  }
+
+  @override
+  Future<PluginAuthenticationStartResult> useAuthenticationCode({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) {
+    useCodeCalls++;
+    return useCodeResult;
   }
 
   @override
