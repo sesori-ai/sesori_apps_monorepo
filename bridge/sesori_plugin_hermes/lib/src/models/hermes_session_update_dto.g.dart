@@ -42,6 +42,7 @@ Map<String, dynamic> _$HermesUpdateMetaDtoToJson(
 
 _HermesMetaDto _$HermesMetaDtoFromJson(Map json) => _HermesMetaDto(
   compactionSummary: json['compactionSummary'] as bool?,
+  containsCompactionSummary: json['containsCompactionSummary'] as bool?,
   sessionProvenance: json['sessionProvenance'] == null
       ? null
       : HermesSessionProvenanceDto.fromJson(
@@ -51,6 +52,7 @@ _HermesMetaDto _$HermesMetaDtoFromJson(Map json) => _HermesMetaDto(
 
 Map<String, dynamic> _$HermesMetaDtoToJson(_HermesMetaDto instance) => <String, dynamic>{
   'compactionSummary': ?instance.compactionSummary,
+  'containsCompactionSummary': ?instance.containsCompactionSummary,
   'sessionProvenance': ?instance.sessionProvenance?.toJson(),
 };
 

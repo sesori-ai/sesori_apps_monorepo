@@ -26,6 +26,7 @@ sealed class HermesUpdateMetaDto with _$HermesUpdateMetaDto {
 sealed class HermesMetaDto with _$HermesMetaDto {
   const factory({
     required bool? compactionSummary,
+    required bool? containsCompactionSummary,
     required HermesSessionProvenanceDto? sessionProvenance,
   }) = _HermesMetaDto;
 

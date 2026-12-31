@@ -137,6 +137,78 @@ void main() {
       expect(messages.map(_textOf).where((text) => text.contains("CONTEXT COMPACTION")), isEmpty);
     });
 
+    // Recorded shape from Hermes v1.1.2 after the second compaction of a session.
+    const summary =
+        "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below.\n"
+        "## Historical Task Snapshot\nNumbered messages.\n\n"
+        "--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---";
+
+    test("a user message folded into the summary stays the user's own message after it", () {
+      final messages = _replay(
+        frames: [
+          _marked(
+            marker: "compactionSummary",
+            chunk: _userChunk(text: "$summary\n\nMessage number 8"),
+          ),
+          _assistantChunk(text: "Answer number 8"),
+        ],
+      );
+
+      expect(messages.map((message) => message.info), [
+        isA<PluginMessageAssistant>(),
+        isA<PluginMessageUser>(),
+        isA<PluginMessageAssistant>(),
+      ]);
+      expect(_summaryOf(messages.first), "## Historical Task Snapshot\nNumbered messages.");
+      expect(messages.map(_textOf), ["", "Message number 8", "Answer number 8"]);
+    });
+
+    test("a summary replayed as a user chunk of its own shows no user message", () {
+      final messages = _replay(
+        frames: [
+          _marked(
+            marker: "compactionSummary",
+            chunk: _userChunk(text: summary),
+          ),
+        ],
+      );
+
+      expect(_summaryOf(messages.single), "## Historical Task Snapshot\nNumbered messages.");
+    });
+
+    test("a message kept before the summary folded into it stays a message", () {
+      const folded =
+          "[PRIOR CONTEXT — for reference only; not a new message]\nMessage number 8\n\n"
+          "[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]\n\n$summary";
+      for (final (chunk, matcher) in [
+        (_userChunk(text: folded), isA<PluginMessageUser>()),
+        (_assistantChunk(text: folded), isA<PluginMessageAssistant>()),
+      ]) {
+        final messages = _replay(
+          frames: [_marked(marker: "containsCompactionSummary", chunk: chunk)],
+        );
+
+        expect(messages.map((message) => message.info), [isA<PluginMessageAssistant>(), matcher]);
+        expect(_summaryOf(messages.first), "## Historical Task Snapshot\nNumbered messages.");
+        expect(_textOf(messages.last), "Message number 8");
+      }
+    });
+
+    test("a user message that only starts like a summary stays whole", () {
+      const typed = "[CONTEXT COMPACTION — REFERENCE ONLY] is what I keep seeing. Why?";
+      final messages = _replay(
+        frames: [
+          _marked(
+            marker: "compactionSummary",
+            chunk: _userChunk(text: typed),
+          ),
+        ],
+      );
+
+      expect(messages.single.info, isA<PluginMessageUser>());
+      expect(_textOf(messages.single), typed);
+    });
+
     // The bridge pairs a live reply with its replayed copy by content, so a
     // reply that reads differently on replay shows twice after a reload.
     test("a reply after a tool round reads the same live as on replay", () {
@@ -244,6 +316,18 @@ List<PluginMessageWithParts> _replay({required List<Map<String, dynamic>> frames
   }
   return collector.buildWithAssistantSelection(modelId: null, providerId: null, variant: null);
 }
+
+String? _summaryOf(PluginMessageWithParts message) => switch (message.parts.single) {
+  PluginMessagePartCompaction(compactionState: PluginCompactionStateCompleted(:final summary)) => summary,
+  final part => fail("no finished compaction: $part"),
+};
+
+Map<String, dynamic> _marked({required String marker, required Map<String, dynamic> chunk}) => {
+  ...chunk,
+  "_meta": {
+    "hermes": {marker: true},
+  },
+};
 
 String _textOf(PluginMessageWithParts message) =>
     message.parts.whereType<PluginMessagePartText>().map((part) => part.text).join();
