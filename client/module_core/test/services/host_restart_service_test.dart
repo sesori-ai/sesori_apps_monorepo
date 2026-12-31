@@ -145,21 +145,39 @@ void main() {
     expect(service.restart.value, isNull);
   });
 
-  test("a restart the bridge never starts is abandoned, banner included", () {
-    fakeAsync((async) {
-      final (service, tracker) = create();
-      service.request(
-        version: "2.0.1",
-        computer: const OnlyComputer(bridgeId: "bridge"),
-      );
-      async.flushMicrotasks();
+  test(
+    "a restart the bridge never starts says so until the next try or the bridge goes offline, without the banner",
+    () {
+      fakeAsync((async) {
+        final (service, tracker) = create();
+        service.request(
+          version: "2.0.1",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
+        async.flushMicrotasks();
 
-      async.elapse(HostRestartService.stoppingTimeout);
+        async.elapse(HostRestartService.stoppingTimeout);
 
-      expect(service.restart.value, isNull);
-      expect(tracker.restart.value, isNull);
-    });
-  });
+        const notRestarted = HostRestart.notRestarted(bridgeId: "bridge", version: "2.0.1");
+        expect(service.restart.value, notRestarted);
+        expect(tracker.restart.value, isNull);
+
+        service.request(
+          version: "2.0.1",
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
+        expect(service.restart.value, isNull);
+        async.flushMicrotasks();
+        expect(service.restart.value, isA<HostRestartRunning>());
+
+        async.elapse(HostRestartService.stoppingTimeout);
+        expect(service.restart.value, notRestarted);
+        statuses.add(_offline("bridge"));
+        async.flushMicrotasks();
+        expect(service.restart.value, isNull);
+      });
+    },
+  );
 
   test("a restart accepted after a switch to another computer starts nothing", () async {
     final (service, _) = create();

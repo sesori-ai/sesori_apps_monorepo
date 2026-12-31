@@ -96,7 +96,18 @@ void main() {
     ),
   );
 
-  const readyState = DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false);
+  const readyState = DesktopRestartOfferState.ready(
+    update: _update,
+    runningSessionCount: 0,
+    busy: false,
+    notRestarted: false,
+  );
+  const notRestartedState = DesktopRestartOfferState.ready(
+    update: _update,
+    runningSessionCount: 0,
+    busy: false,
+    notRestarted: true,
+  );
   const scheduledState = DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: false);
 
   group("who gets the offer", () {
@@ -286,7 +297,10 @@ void main() {
         timing: DesktopRestartTiming.now,
         computer: const OnlyComputer(bridgeId: "bridge"),
       );
-      expect(cubit.state, const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: true));
+      expect(
+        cubit.state,
+        const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: true, notRestarted: false),
+      );
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);
       expect(cubit.state, stopping);
@@ -354,7 +368,10 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      expect(cubit.state, const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false));
+      expect(
+        cubit.state,
+        const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false, notRestarted: false),
+      );
     });
 
     test("a read sent before the restart can't undo its stage", () async {
@@ -521,8 +538,56 @@ void main() {
           async.elapse(DesktopRestartOfferCubit.stoppingTimeout - const Duration(seconds: 1));
           expect(cubit.state, stopping);
           async.elapse(const Duration(seconds: 1));
-          expect(cubit.state, readyState);
+          expect(cubit.state, notRestartedState);
           expect(restartService.restart.value, isNull);
+
+          unawaited(
+            cubit.restart(
+              timing: DesktopRestartTiming.now,
+              computer: const OnlyComputer(bridgeId: "bridge"),
+            ),
+          );
+          async.flushMicrotasks();
+          expect(cubit.state, stopping);
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
+          expect(cubit.state, notRestartedState);
+          statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
+          async.flushMicrotasks();
+          expect(cubit.state, readyState);
+        });
+      });
+
+      test("a Desktop replaced without going offline after a restart it never started leaves no trace", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
+          expect(cubit.state, notRestartedState);
+
+          when(
+            () => repository.load(),
+          ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+          statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, const DesktopRestartOfferState.hidden());
+
+          const newer = DesktopUpdateVersion(version: "1.12.0", internalBuildNumber: null);
+          events.add(
+            SseEvent(
+              data: const SesoriSseEvent.desktopUpdateChanged(offer: DesktopUpdateOffer.ready(update: newer)),
+            ),
+          );
+          async.flushMicrotasks();
+          expect(
+            cubit.state,
+            const DesktopRestartOfferState.ready(
+              update: newer,
+              runningSessionCount: 0,
+              busy: false,
+              notRestarted: false,
+            ),
+          );
         });
       });
 
@@ -542,7 +607,15 @@ void main() {
             ),
           );
           async.flushMicrotasks();
-          expect(cubit.state, const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false));
+          expect(
+            cubit.state,
+            const DesktopRestartOfferState.ready(
+              update: newer,
+              runningSessionCount: 0,
+              busy: false,
+              notRestarted: false,
+            ),
+          );
           expect(restartService.restart.value, isNull);
         });
       });
@@ -737,7 +810,7 @@ void main() {
         expect(cubit.state, stopping);
 
         async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
-        expect(cubit.state, readyState);
+        expect(cubit.state, notRestartedState);
       });
     });
 

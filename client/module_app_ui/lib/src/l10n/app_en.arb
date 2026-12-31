@@ -895,6 +895,11 @@
   "@settingsDesktopRestartFailed": {
     "description": "Error toast when a restart request didn't reach the connected computer's Sesori Desktop."
   },
+  "settingsDesktopRestartNotRestarted": "Sesori Desktop didn't restart. Try again, or restart it on {computerName}.",
+  "@settingsDesktopRestartNotRestarted": {
+    "description": "Restart to update row after the computer accepted a restart that never happened. Falls back to 'that computer' for the name.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
   "settingsDesktopRestartCancelFailed": "Couldn't cancel the scheduled restart. Try again.",
   "@settingsDesktopRestartCancelFailed": {
     "description": "Error toast when withdrawing a scheduled restart failed."
@@ -953,6 +958,11 @@
   "@settingsHostRestartCancel": {"description": "Button that closes the restart sheet without restarting."},
   "settingsHostRestartFailed": "Couldn't restart the bridge. Try again.",
   "@settingsHostRestartFailed": {"description": "Toast when asking a command-line bridge to restart failed."},
+  "settingsHostRestartNotRestarted": "The bridge didn't restart. Try again, or restart it on {computerName}.",
+  "@settingsHostRestartNotRestarted": {
+    "description": "Updates row after a command-line bridge accepted a restart that never happened. Falls back to 'that computer' for the name.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
   "settingsHostRestartUnavailable": "This bridge can't restart from here any more. Restart it on that computer.",
   "@settingsHostRestartUnavailable": {"description": "Toast when the bridge refused a restart, for example because its service no longer restarts it."},
   "settingsHostRestartStopping": "Restarting Sesori Bridge…",

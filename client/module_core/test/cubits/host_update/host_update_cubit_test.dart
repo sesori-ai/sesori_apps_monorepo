@@ -46,8 +46,8 @@ ConnectionStatus _reconnecting({String bridgeId = "bridge"}) => ConnectionStatus
   config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId),
 );
 
-HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false}) =>
-    HostUpdateState.shown(status: status, requesting: requesting);
+HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false, bool notRestarted = false}) =>
+    HostUpdateState.shown(status: status, requesting: requesting, notRestarted: notRestarted);
 
 void main() {
   setUpAll(registerAllFallbackValues);
@@ -481,8 +481,40 @@ void main() {
           expect(cubit.state, restarting(HostRestartStage.stopping));
           async.elapse(const Duration(seconds: 1));
 
-          expect(cubit.state, _shown(installed));
+          expect(cubit.state, _shown(installed, notRestarted: true));
           expect(restartService.restart.value, isNull);
+        });
+      });
+
+      test("a bridge replaced without going offline after a restart it never started leaves no trace", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
+          async.flushMicrotasks();
+          async.elapse(HostRestartService.stoppingTimeout);
+          expect(cubit.state, _shown(installed, notRestarted: true));
+
+          // A plain reconnect that still offers the update changes nothing.
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(installed, notRestarted: true));
+
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.upToDate()));
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+
+          const next = HostUpdateStatus.installed(version: "2.0.2", restartable: true);
+          when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: next));
+          unawaited(cubit.reload());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(next));
         });
       });
 

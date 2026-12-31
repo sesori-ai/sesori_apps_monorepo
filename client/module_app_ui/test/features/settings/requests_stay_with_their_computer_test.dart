@@ -176,7 +176,10 @@ void main() {
           BlocProvider<HostUpdateCubit>.value(value: cubit),
           BlocProvider<ComputerSwitcherCubit>.value(value: switcher),
         ],
-        child: const HostUpdateRow(state: HostUpdateState.shown(status: installed, requesting: false), offline: false),
+        child: const HostUpdateRow(
+          state: HostUpdateState.shown(status: installed, requesting: false, notRestarted: false),
+          offline: false,
+        ),
       );
       await tester.tap(find.byKey(const Key("host_update_setting")));
       await tester.pumpAndSettle();

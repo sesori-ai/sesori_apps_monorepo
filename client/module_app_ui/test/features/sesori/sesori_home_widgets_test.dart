@@ -400,6 +400,7 @@ void main() {
           update: DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42),
           runningSessionCount: 0,
           busy: false,
+          notRestarted: false,
         ),
       );
       await tester.pumpAndSettle();

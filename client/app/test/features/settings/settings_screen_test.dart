@@ -366,7 +366,11 @@ void main() {
     await tester.pumpWidget(
       _app(
         appearance: appearance,
-        hostUpdate: const HostUpdateState.shown(status: HostUpdateStatus.upToDate(), requesting: false),
+        hostUpdate: const HostUpdateState.shown(
+          status: HostUpdateStatus.upToDate(),
+          requesting: false,
+          notRestarted: false,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -383,11 +387,16 @@ void main() {
     await tester.pumpWidget(
       _app(
         appearance: appearance,
-        hostUpdate: const HostUpdateState.shown(status: HostUpdateStatus.upToDate(), requesting: false),
+        hostUpdate: const HostUpdateState.shown(
+          status: HostUpdateStatus.upToDate(),
+          requesting: false,
+          notRestarted: false,
+        ),
         desktopRestart: const DesktopRestartOfferState.ready(
           update: DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: null),
           runningSessionCount: 0,
           busy: false,
+          notRestarted: false,
         ),
       ),
     );

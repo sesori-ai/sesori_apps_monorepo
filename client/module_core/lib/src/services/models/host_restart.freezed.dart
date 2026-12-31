@@ -222,4 +222,74 @@ as String,
 
 }
 
+/// @nodoc
+
+
+class HostRestartNotRestarted implements HostRestart {
+  const HostRestartNotRestarted({required this.bridgeId, required this.version});
+  
+
+@override final  String bridgeId;
+@override final  String version;
+
+/// Create a copy of HostRestart
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HostRestartNotRestartedCopyWith<HostRestartNotRestarted> get copyWith => _$HostRestartNotRestartedCopyWithImpl<HostRestartNotRestarted>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostRestartNotRestarted&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.version, version) || other.version == version));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,bridgeId,version);
+}
+
+@override
+String toString() {
+    return 'HostRestart.notRestarted(bridgeId: $bridgeId, version: $version)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HostRestartNotRestartedCopyWith<$Res> implements $HostRestartCopyWith<$Res> {
+  factory $HostRestartNotRestartedCopyWith(HostRestartNotRestarted value, $Res Function(HostRestartNotRestarted) _then) = _$HostRestartNotRestartedCopyWithImpl;
+@override @useResult
+$Res call({
+ String bridgeId, String version
+});
+
+
+
+
+}
+/// @nodoc
+class _$HostRestartNotRestartedCopyWithImpl<$Res>
+    implements $HostRestartNotRestartedCopyWith<$Res> {
+  _$HostRestartNotRestartedCopyWithImpl(this._self, this._then);
+
+  final HostRestartNotRestarted _self;
+  final $Res Function(HostRestartNotRestarted) _then;
+
+/// Create a copy of HostRestart
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? version = null,}) {
+  return _then(HostRestartNotRestarted(
+bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
 // dart format on
