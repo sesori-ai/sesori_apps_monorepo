@@ -46,10 +46,21 @@ sealed class AntigravityPermissionToolDto with _$AntigravityPermissionToolDto {
   @JsonSerializable(checked: true, createToJson: false)
   const factory({
     required String toolCallId,
-    required String title,
+    // The pinned release leaves out an empty title.
+    required String? title,
     @JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) required AntigravityPermissionToolKind? kind,
+    required List<AntigravityPermissionPathDto>? locations,
+    required List<AntigravityPermissionPathDto>? content,
   }) = _AntigravityPermissionToolDto;
   factory fromJson(Map<String, dynamic> json) => _$AntigravityPermissionToolDtoFromJson(json);
+}
+
+/// One entry of a tool call's locations or content. Only a diff has a path in its content.
+@_input
+sealed class AntigravityPermissionPathDto with _$AntigravityPermissionPathDto {
+  @JsonSerializable(checked: true, createToJson: false)
+  const factory({required String? path}) = _AntigravityPermissionPathDto;
+  factory fromJson(Map<String, dynamic> json) => _$AntigravityPermissionPathDtoFromJson(json);
 }
 
 @_input

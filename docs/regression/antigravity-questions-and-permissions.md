@@ -10,8 +10,10 @@ not execute OAuth or access credentials/history.
 
 - The plugin Layer-2 mapper decodes `session/request_permission` into generated typed DTOs before policy. Unknown
   methods receive a JSON-RPC method-not-found error rather than an invented permission response.
-- Requests require nonblank session/tool-call IDs and title. Session/tool-call/option IDs are bounded to 256
-  characters, option labels to 512, and titles to 4096. The external option list is bounded to 32 before DTO expansion.
+- Requests require nonblank session/tool-call IDs, and a question a nonblank title. Session/tool-call/option IDs are
+  bounded to 256 characters, option labels to 512, and question titles to 4096. A permission shows its whole title,
+  which is the command for a shell command, and below it the full path of a file the title doesn't name in full. Without
+  a title it says "Antigravity didn't say what it wants to do." The external option list is bounded to 32 before DTO expansion.
   Invalid shapes, oversized fields and duplicate option IDs cancel without leaving an invisible pending entry.
 - The interaction service selects only advertised `allow_once` or `reject_once` choices without a non-null
   `agy.security.warning` value. Persistent or unknown kinds are excluded. A normal permission requires exactly one usable allow-once
@@ -42,8 +44,8 @@ not execute OAuth or access credentials/history.
   through another connection is a security regression. So is accepting ambiguous labels or malformed answers.
 - Invisible pending requests, duplicate wire responses, premature reply events, or requests handled after disposal
   indicate pending-lifecycle regressions.
-- `antigravity_interaction_service_test.dart` uses real ACP response encoding with a fake process and twelve focused tests:
-  ordinary once/reject/always behavior; interaction questions with reject-kind and filtered choices; wrong-kind and
+- `antigravity_interaction_service_test.dart` uses real ACP response encoding with a fake process and focused tests:
+  whole commands, file paths and missing titles; ordinary once/reject/always behavior; interaction questions with reject-kind and filtered choices; wrong-kind and
   duplicate replies; malformed answers; duplicate labels/IDs and unsafe choices; bounded/invalid DTO fields;
   unknown methods; cancellation/disposal and stream detachment; independent connection dispatch; tool-kind fallback;
   and useful decoder field/type/cause evidence without malformed-value disclosure.

@@ -63,7 +63,7 @@ class _AntigravityPermissionRequestDto implements AntigravityPermissionRequestDt
 /// @nodoc
 mixin _$AntigravityPermissionToolDto {
 
- String get toolCallId; String get title;@JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) AntigravityPermissionToolKind? get kind;
+ String get toolCallId; String? get title;@JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) AntigravityPermissionToolKind? get kind; List<AntigravityPermissionPathDto>? get locations; List<AntigravityPermissionPathDto>? get content;
 
 
 
@@ -81,12 +81,69 @@ mixin _$AntigravityPermissionToolDto {
 
 @JsonSerializable(checked: true, createToJson: false)
 class _AntigravityPermissionToolDto implements AntigravityPermissionToolDto {
-  const _AntigravityPermissionToolDto({required this.toolCallId, required this.title, @JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) required this.kind});
+  const _AntigravityPermissionToolDto({required this.toolCallId, required this.title, @JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) required this.kind, required  List<AntigravityPermissionPathDto>? locations, required  List<AntigravityPermissionPathDto>? content}): _locations = locations,_content = content;
   factory _AntigravityPermissionToolDto.fromJson(Map<String, dynamic> json) => _$AntigravityPermissionToolDtoFromJson(json);
 
 @override final  String toolCallId;
-@override final  String title;
+@override final  String? title;
 @override@JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) final  AntigravityPermissionToolKind? kind;
+ final  List<AntigravityPermissionPathDto>? _locations;
+@override List<AntigravityPermissionPathDto>? get locations {
+  final value = _locations;
+  if (value == null) return null;
+  if (_locations is EqualUnmodifiableListView) return _locations;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+ final  List<AntigravityPermissionPathDto>? _content;
+@override List<AntigravityPermissionPathDto>? get content {
+  final value = _content;
+  if (value == null) return null;
+  if (_content is EqualUnmodifiableListView) return _content;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$AntigravityPermissionPathDto {
+
+ String? get path;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, createToJson: false)
+class _AntigravityPermissionPathDto implements AntigravityPermissionPathDto {
+  const _AntigravityPermissionPathDto({required this.path});
+  factory _AntigravityPermissionPathDto.fromJson(Map<String, dynamic> json) => _$AntigravityPermissionPathDtoFromJson(json);
+
+@override final  String? path;
 
 
 

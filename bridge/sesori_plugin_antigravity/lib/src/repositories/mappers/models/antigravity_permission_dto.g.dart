@@ -27,7 +27,7 @@ _AntigravityPermissionToolDto _$AntigravityPermissionToolDtoFromJson(
 ) => $checkedCreate('_AntigravityPermissionToolDto', json, ($checkedConvert) {
   final val = _AntigravityPermissionToolDto(
     toolCallId: $checkedConvert('toolCallId', (v) => v as String),
-    title: $checkedConvert('title', (v) => v as String),
+    title: $checkedConvert('title', (v) => v as String?),
     kind: $checkedConvert(
       'kind',
       (v) => $enumDecodeNullable(
@@ -35,6 +35,26 @@ _AntigravityPermissionToolDto _$AntigravityPermissionToolDtoFromJson(
         v,
         unknownValue: AntigravityPermissionToolKind.unknown,
       ),
+    ),
+    locations: $checkedConvert(
+      'locations',
+      (v) => (v as List<dynamic>?)
+          ?.map(
+            (e) => AntigravityPermissionPathDto.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    ),
+    content: $checkedConvert(
+      'content',
+      (v) => (v as List<dynamic>?)
+          ?.map(
+            (e) => AntigravityPermissionPathDto.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
     ),
   );
   return val;
@@ -52,6 +72,15 @@ const _$AntigravityPermissionToolKindEnumMap = {
   AntigravityPermissionToolKind.other: 'other',
   AntigravityPermissionToolKind.unknown: 'unknown',
 };
+
+_AntigravityPermissionPathDto _$AntigravityPermissionPathDtoFromJson(
+  Map json,
+) => $checkedCreate('_AntigravityPermissionPathDto', json, ($checkedConvert) {
+  final val = _AntigravityPermissionPathDto(
+    path: $checkedConvert('path', (v) => v as String?),
+  );
+  return val;
+});
 
 _AntigravityPermissionOptionDto _$AntigravityPermissionOptionDtoFromJson(
   Map json,

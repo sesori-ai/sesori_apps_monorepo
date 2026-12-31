@@ -39,7 +39,7 @@ class AntigravityInteractionService({
   AntigravityInteraction _classify({required Object requestId, required AntigravityPermissionRequestDto input}) {
     _validateText(value: input.sessionId, limit: 256);
     _validateText(value: input.toolCall.toolCallId, limit: 256);
-    _validateText(value: input.toolCall.title, limit: 4096);
+    final title = input.toolCall.title ?? "";
     final ids = <String>{};
     for (final option in input.options) {
       _validateText(value: option.optionId, limit: 256);
@@ -55,6 +55,7 @@ class AntigravityInteractionService({
         )
         .toList(growable: false);
     if (input.toolCall.toolCallId.startsWith("interaction_")) {
+      _validateText(value: title, limit: 4096);
       final labels = <String, String>{};
       for (final option in safe) {
         if (labels.containsKey(option.name)) throw const FormatException("Ambiguous question labels");
@@ -65,7 +66,7 @@ class AntigravityInteractionService({
         requestId: requestId,
         sessionId: input.sessionId,
         question: PluginQuestionInfo(
-          question: input.toolCall.title,
+          question: title,
           header: AntigravityIdentity.displayName,
           options: [
             for (final label in labels.keys) PluginQuestionOption(label: label, description: "", isDefault: false),
@@ -96,7 +97,16 @@ class AntigravityInteractionService({
         AntigravityPermissionToolKind.fetch ||
         AntigravityPermissionToolKind.other => kind.name,
       },
-      description: markdownCodeBlock(text: input.toolCall.title),
+      description: acpPermissionText(
+        title: title.trim().isEmpty ? "${AntigravityIdentity.displayName} didn't say what it wants to do." : title,
+        kind: kind?.name,
+        paths: [
+          for (final AntigravityPermissionPathDto(:path) in [...?input.toolCall.locations, ...?input.toolCall.content])
+            if (path != null && path.isNotEmpty) path,
+        ],
+        arguments: const {},
+        changes: const [],
+      ),
       allowOptionId: allows.single.optionId,
       rejectOptionId: rejects.singleOrNull?.optionId,
     );
