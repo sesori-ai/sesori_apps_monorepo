@@ -125,6 +125,8 @@ import 'package:sesori_dart_core/src/foundation/platform/attribution_client.dart
     as _i14;
 import 'package:sesori_dart_core/src/foundation/platform/composer_file_picker.dart'
     as _i907;
+import 'package:sesori_dart_core/src/foundation/platform/device_languages.dart'
+    as _i228;
 import 'package:sesori_dart_core/src/foundation/platform/feedback_prompt_config_source.dart'
     as _i294;
 import 'package:sesori_dart_core/src/foundation/platform/founder_call_config_source.dart'
@@ -415,9 +417,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),
     );
-    gh.lazySingleton<_i176.VoiceApi>(
-      () => _i176.VoiceApi(gh<_i442.AuthenticatedHttpApiClient>()),
-    );
     gh.lazySingleton<_i559.PreviewFileStorage>(
       () => _i559.PreviewFileStorage(
         cacheDirectoryProvider: gh<_i821.ApplicationCacheDirectoryProvider>(),
@@ -460,11 +459,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i99.OmnioApi>(
       () => _i99.OmnioApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
-    gh.lazySingleton<_i231.RealtimeVoiceClient>(
-      () => _i231.RealtimeVoiceClient(
-        tokenProvider: gh<_i442.AuthTokenProvider>(),
-      ),
-    );
     gh.lazySingleton<_i373.FeedbackPromptConfigApi>(
       () => _i373.FeedbackPromptConfigApi(
         source: gh<_i294.FeedbackPromptConfigSource>(),
@@ -498,11 +492,23 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i176.VoiceApi>(
+      () => _i176.VoiceApi(
+        client: gh<_i442.AuthenticatedHttpApiClient>(),
+        deviceLanguages: gh<_i228.DeviceLanguages>(),
+      ),
+    );
     gh.lazySingleton<_i736.OnDeviceSpeechApi>(
       () => _i736.OnDeviceSpeechApi(source: gh<_i598.OnDeviceSpeechSource>()),
     );
     gh.lazySingleton<_i513.HostFileRepository>(
       () => _i513.HostFileRepository(client: gh<_i685.HostFileClient>()),
+    );
+    gh.lazySingleton<_i231.RealtimeVoiceClient>(
+      () => _i231.RealtimeVoiceClient(
+        tokenProvider: gh<_i442.AuthTokenProvider>(),
+        deviceLanguages: gh<_i228.DeviceLanguages>(),
+      ),
     );
     gh.lazySingleton<_i674.PluginAuthenticationBrowserService>(
       () => _i674.PluginAuthenticationBrowserService(

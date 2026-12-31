@@ -2,7 +2,11 @@ import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
-    show GoRouterRouteDispatcher, NoOpFeedbackPromptConfigSource, PathProviderTemporaryDirectoryProvider;
+    show
+        FlutterDeviceLanguages,
+        GoRouterRouteDispatcher,
+        NoOpFeedbackPromptConfigSource,
+        PathProviderTemporaryDirectoryProvider;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/di/injection.dart";
 import "package:sesori_desktop/core/platform/channel_voice_mode_config_source.dart";
@@ -155,6 +159,7 @@ void main() {
 
     expect(getIt<ComposerFilePicker>(), isA<DesktopComposerFilePicker>());
     expect(getIt<ComposerAttachmentDispatcher>(), isA<ComposerAttachmentDispatcher>());
+    expect(getIt<DeviceLanguages>(), isA<FlutterDeviceLanguages>());
     expect(getIt<TemporaryDirectoryProvider>(), isA<PathProviderTemporaryDirectoryProvider>());
     expect(getIt<AttachmentThumbnailStorage>(), isA<FileAttachmentThumbnailStorage>());
     expect(getIt<MessageThumbnailCacheService>(), isA<MessageThumbnailCacheService>());

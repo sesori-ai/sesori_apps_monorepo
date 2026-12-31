@@ -7,6 +7,7 @@ import "package:http/http.dart" as http;
 import "package:injectable/injectable.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
+        FlutterDeviceLanguages,
         NoOpFeedbackPromptConfigSource,
         PathProviderApplicationCacheDirectoryProvider,
         PathProviderTemporaryDirectoryProvider,
@@ -67,6 +68,9 @@ abstract class RegisterModule() {
   @lazySingleton
   ApplicationCacheDirectoryProvider get applicationCacheDirectoryProvider =>
       PathProviderApplicationCacheDirectoryProvider();
+
+  @lazySingleton
+  DeviceLanguages get deviceLanguages => FlutterDeviceLanguages();
 
   @lazySingleton
   TemporaryDirectoryProvider get temporaryDirectoryProvider => PathProviderTemporaryDirectoryProvider();

@@ -134,6 +134,7 @@ void main() {
       onDeviceSpeechApi: _MockOnDeviceSpeechApi(),
       realtimeClient: RealtimeVoiceClient.withChannelConnector(
         tokenProvider: FakeRealtimeVoiceTokenProvider(token: "token"),
+        deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "en"]),
         channelConnector: ({required uri, required headers}) => channel,
       ),
     );

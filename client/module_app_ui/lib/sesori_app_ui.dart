@@ -108,6 +108,7 @@ export "src/l10n/app_localizations.dart";
 export "src/l10n/app_localizations_en.dart";
 export "src/platform/external_link_opener.dart";
 export "src/platform/file_reveal_scope.dart";
+export "src/platform/flutter_device_languages.dart";
 export "src/platform/flutter_image_clipboard.dart" show createFlutterImageClipboard;
 export "src/platform/flutter_image_sharer.dart" show createFlutterImageSharer;
 export "src/platform/go_router_route_dispatcher.dart";

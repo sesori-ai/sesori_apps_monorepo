@@ -9,8 +9,10 @@ import "package:web_socket_channel/io.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
 import "../../foundation/models/voice/voice_realtime.dart";
+import "../../foundation/platform/device_languages.dart";
 import "../../logging/logging.dart";
 import "realtime_voice_protocol.dart";
+import "recording_languages_header.dart";
 
 typedef RealtimeVoiceChannelConnector = WebSocketChannel Function({
   required Uri uri,
@@ -36,16 +38,22 @@ WebSocketChannel connectRealtimeVoiceChannel({required Uri uri, required Map<Str
 @lazySingleton
 class RealtimeVoiceClient._({
   required final AuthTokenProvider _tokenProvider,
+  required final DeviceLanguages _deviceLanguages,
   required final RealtimeVoiceChannelConnector _channelConnector,
 }) {
-  new({required AuthTokenProvider tokenProvider})
-    : this._(tokenProvider: tokenProvider, channelConnector: connectRealtimeVoiceChannel);
+  new({required AuthTokenProvider tokenProvider, required DeviceLanguages deviceLanguages})
+    : this._(
+        tokenProvider: tokenProvider,
+        deviceLanguages: deviceLanguages,
+        channelConnector: connectRealtimeVoiceChannel,
+      );
 
   @visibleForTesting
   new withChannelConnector({
     required AuthTokenProvider tokenProvider,
+    required DeviceLanguages deviceLanguages,
     required RealtimeVoiceChannelConnector channelConnector,
-  }) : this._(tokenProvider: tokenProvider, channelConnector: channelConnector);
+  }) : this._(tokenProvider: tokenProvider, deviceLanguages: deviceLanguages, channelConnector: channelConnector);
 
   /// Returns once the upgrade succeeded and `start` is on its way, without
   /// waiting for `ready`, which arrives through [RealtimeVoiceSession.events].
@@ -72,7 +80,10 @@ class RealtimeVoiceClient._({
     final channel = _channelConnector(
       // A local test build's plain-http auth server takes plain ws.
       uri: authBase.replace(scheme: authBase.scheme == "http" ? "ws" : "wss", path: "/voice/realtime"),
-      headers: {"Authorization": "Bearer $token"},
+      headers: {
+        ...recordingLanguagesHeader(deviceLanguages: _deviceLanguages),
+        "Authorization": "Bearer $token",
+      },
     );
     // Upgrade failures reach both the stream and `ready`, so the session
     // subscribes first to drain the stream, and `ready` owns the error.

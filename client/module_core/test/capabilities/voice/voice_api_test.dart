@@ -8,6 +8,8 @@ import "package:sesori_dart_core/src/capabilities/voice/voice_api.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:test/test.dart";
 
+import "fake_realtime_voice_channel.dart";
+
 void main() {
   setUpAll(registerCoreFallbackValues);
 
@@ -17,7 +19,11 @@ void main() {
 
     setUp(() {
       mockAuthenticatedHttpApiClient = MockAuthenticatedHttpApiClient();
-      voiceApi = VoiceApi(mockAuthenticatedHttpApiClient);
+      voiceApi = VoiceApi(
+        client: mockAuthenticatedHttpApiClient,
+        // More than the header takes, and Spanish twice, as from two regions.
+        deviceLanguages: FakeDeviceLanguages(languageCodes: const ["ro", "es", "es", "de", "fr", "it", "pt"]),
+      );
     });
 
     Future<String> createAudioPath() async {
@@ -36,6 +42,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.success("transcribed text"));
@@ -59,6 +66,7 @@ void main() {
           captureAny(),
           fromJson: captureAny(named: "fromJson"),
           createFiles: captureAny(named: "createFiles"),
+          headers: {"Accept-Language": "ro,es,de,fr,it"},
           timeout: captureAny(named: "timeout"),
         ),
       ).captured;
@@ -90,6 +98,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(apiError));
@@ -122,6 +131,7 @@ void main() {
             any(),
             fromJson: any(named: "fromJson"),
             createFiles: any(named: "createFiles"),
+            headers: any(named: "headers"),
             timeout: any(named: "timeout"),
           ),
         ).thenAnswer(
@@ -157,6 +167,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -185,6 +196,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(
@@ -213,6 +225,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.jsonParsing(jsonString: "not json", innerError: null)));
@@ -237,6 +250,7 @@ void main() {
           any(),
           fromJson: any(named: "fromJson"),
           createFiles: any(named: "createFiles"),
+          headers: any(named: "headers"),
           timeout: any(named: "timeout"),
         ),
       ).thenAnswer(

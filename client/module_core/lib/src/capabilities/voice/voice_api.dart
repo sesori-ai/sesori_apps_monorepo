@@ -6,7 +6,9 @@ import "package:http/http.dart" as http;
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
+import "../../foundation/platform/device_languages.dart";
 import "../../logging/logging.dart";
+import "recording_languages_header.dart";
 import "voice_transcription_failure_metadata.dart";
 
 /// Timeout for the transcription upload request.
@@ -17,7 +19,10 @@ const _uploadTimeout = Duration(seconds: 30);
 /// Uses [AuthenticatedHttpApiClient] which handles token injection, proactive refresh,
 /// and 401 retry automatically — this class never touches tokens directly.
 @lazySingleton
-class VoiceApi(final AuthenticatedHttpApiClient _client) {
+class VoiceApi({
+  required final AuthenticatedHttpApiClient _client,
+  required final DeviceLanguages _deviceLanguages,
+}) {
   /// Uploads an audio file for transcription.
   ///
   /// [mimeType] is sent as the file's content-type so the server can forward
@@ -43,6 +48,7 @@ class VoiceApi(final AuthenticatedHttpApiClient _client) {
             contentType: http.MediaType.parse(mimeType),
           ),
         ],
+        headers: recordingLanguagesHeader(deviceLanguages: _deviceLanguages),
         timeout: _uploadTimeout,
       );
       return switch (response) {
