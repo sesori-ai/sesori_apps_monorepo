@@ -39,6 +39,7 @@ void main() {
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: _Locality(localBridgeId: localBridgeId),
       selectedComputerService: selectedComputer,
+      bridgeSettingsService: stubbedBridgeSettingsService(),
     );
     final alerts = <LinkedComputerAlert?>[];
     final subscription = cubit.stream.listen((alert) {
@@ -153,6 +154,7 @@ void main() {
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: const _Locality(localBridgeId: null),
       selectedComputerService: selectedComputer,
+      bridgeSettingsService: stubbedBridgeSettingsService(),
     );
     addTearDown(cubit.close);
     selectedComputer.names.add("Studio Mac");

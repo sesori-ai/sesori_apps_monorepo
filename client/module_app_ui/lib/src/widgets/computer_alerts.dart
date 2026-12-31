@@ -8,7 +8,8 @@ import "computer_menu.dart";
 
 /// Announces news about the account's computers above whatever screen is
 /// showing: one newly linked, such as "workstation is now linked", with a
-/// Switch action, and the one the app left because it was removed.
+/// Switch action, the one the app left because it was removed, and a check-in
+/// change that was not saved.
 class const ComputerAlerts({
   super.key,
 
@@ -58,6 +59,11 @@ class const ComputerAlerts({
     );
   }
 
+  void _showDroppedCheckIns({required BuildContext context}) => _presenter(context: context)?.show(
+    title: context.loc.settingsCheckInsSaveFailed,
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  );
+
   @override
   Widget build(BuildContext context) => BlocListener<ComputerAlertCubit, ComputerAlert?>(
     listener: (context, alert) {
@@ -66,6 +72,8 @@ class const ComputerAlerts({
           _showLinked(context: context, alert: alert);
         case final RemovedComputerAlert alert:
           _showRemoved(context: context, alert: alert);
+        case DroppedCheckInsAlert():
+          _showDroppedCheckIns(context: context);
         // Signed out: the previous account's Switch must not linger.
         case null:
           _presenter(context: context)?.dismiss();

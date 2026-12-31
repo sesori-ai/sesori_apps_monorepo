@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -20,6 +21,7 @@ void main() {
   late _LeavingSelectedComputerService selectedComputer;
   late MockRegisteredBridgesService registeredBridges;
   late List<(String, ComputerSwitchSource)> switches;
+  late StreamController<void> droppedCheckIns;
 
   final laptop = testBridgeSummary(id: "br_laptop", name: "dev-laptop");
   final workstation = testBridgeSummary(id: "br_workstation", name: "workstation");
@@ -29,6 +31,10 @@ void main() {
     switches = [];
     selectedComputer = _LeavingSelectedComputerService();
     addTearDown(selectedComputer.names.close);
+    droppedCheckIns = StreamController.broadcast();
+    addTearDown(droppedCheckIns.close);
+    final bridgeSettings = MockBridgeSettingsService();
+    when(() => bridgeSettings.droppedCheckIns).thenAnswer((_) => droppedCheckIns.stream);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -39,6 +45,7 @@ void main() {
             registeredBridgesService: registeredBridges,
             activeBridgeLocality: const FakeActiveBridgeLocality(),
             selectedComputerService: selectedComputer,
+            bridgeSettingsService: bridgeSettings,
           ),
           child: ComputerAlerts(
             navigatorKey: null,
@@ -88,6 +95,22 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(find.text("workstation is now linked"), findsNothing);
+  });
+
+  testWidgets("says each time that a check-in change was not saved, over any screen", (tester) async {
+    await pumpAlerts(tester);
+    const text = "Couldn't save. Your last saved settings are back.";
+    expect(find.text(text), findsNothing);
+
+    for (var i = 0; i < 2; i++) {
+      droppedCheckIns.add(null);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(text), findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    }
   });
 
   for (final (name, text) in [
