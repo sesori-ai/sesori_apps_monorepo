@@ -147,10 +147,13 @@ class const CodexPluginDescriptor({
   /// enumerates them with [codexDesktopAppCliCandidates] for the current
   /// platform.
   required final List<String>? _desktopAppCliCandidates,
+
+  /// The same seam for [codexNewerMacAppCliCandidates].
+  required final List<String>? _newerMacAppCliCandidates,
 }) extends BridgePluginDescriptor
     implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor, PluginSignInAgainDescriptor {
   static CodexPluginDescriptor production() {
-    return const CodexPluginDescriptor(desktopAppCliCandidates: null);
+    return const CodexPluginDescriptor(desktopAppCliCandidates: null, newerMacAppCliCandidates: null);
   }
 
   @override
@@ -267,12 +270,16 @@ class const CodexPluginDescriptor({
     return value;
   }
 
-  List<String> _desktopCandidates({required Map<String, String> environment}) {
-    return _desktopAppCliCandidates ??
-        codexDesktopAppCliCandidates(
-          environment: environment,
-          os: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
-        );
+  /// The newer app's CLI counts only without a Sesori-managed copy, so nobody
+  /// is moved from that copy to the app's.
+  List<String> _desktopCandidates({required Map<String, String> environment, required String stateDirectory}) {
+    const inventory = ManagedRuntimeInventory(manifest: CodexRuntimeManifest());
+    final os = PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem);
+    return [
+      ..._desktopAppCliCandidates ?? codexDesktopAppCliCandidates(environment: environment, os: os),
+      if (inventory.installedVersions(stateDirectory: stateDirectory).isEmpty)
+        ..._newerMacAppCliCandidates ?? codexNewerMacAppCliCandidates(environment: environment, os: os),
+    ];
   }
 
   Future<ManagedRuntimeSelection> _selectRuntime({
@@ -300,7 +307,7 @@ class const CodexPluginDescriptor({
       inventory: const ManagedRuntimeInventory(manifest: manifest),
     ).select(
       explicitExecutablePath: _explicitBin(config: config),
-      fallbackExecutableCandidates: _desktopCandidates(environment: environment),
+      fallbackExecutableCandidates: _desktopCandidates(environment: environment, stateDirectory: stateDirectory),
       environment: environment,
       stateDirectory: stateDirectory,
       abortSignal: abortSignal,
@@ -595,7 +602,10 @@ class const CodexPluginDescriptor({
             probeTimeout: codexVersionProbeTimeout,
             executableLocator: const IoHostExecutableLocator(platformIsWindows: null),
           ),
-          fallbackExecutableCandidates: _desktopCandidates(environment: host.environment),
+          fallbackExecutableCandidates: _desktopCandidates(
+            environment: host.environment,
+            stateDirectory: host.stateDirectory,
+          ),
         )
         .provision(host: host, explicitExecutablePath: null);
   }

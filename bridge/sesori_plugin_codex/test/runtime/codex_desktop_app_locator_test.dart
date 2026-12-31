@@ -7,25 +7,29 @@ import "package:test/test.dart";
 
 void main() {
   group("codexDesktopAppCliCandidates", () {
-    test("macOS probes both bundle names and CLI places under system and user Applications", () {
+    test("macOS probes both bundle names under system and user Applications", () {
       final candidates = codexDesktopAppCliCandidates(
         environment: const {"HOME": "/Users/dev"},
         os: PlatformOs.macos,
       );
 
-      const inApp = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
-      const inOlderApp = "Contents/Resources/codex";
+      expect(candidates, [
+        p.join("/Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
+        p.join("/Applications", "Codex.app", "Contents", "Resources", "codex"),
+        p.join("/Users/dev", "Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
+        p.join("/Users/dev", "Applications", "Codex.app", "Contents", "Resources", "codex"),
+      ]);
+    });
+
+    test("newer macOS apps keep the CLI in a bundle of its own", () {
+      const cli = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
       expect(
-        candidates,
+        codexNewerMacAppCliCandidates(environment: const {"HOME": "/Users/dev"}, os: PlatformOs.macos),
         [
-          "/Applications/ChatGPT.app/$inApp",
-          "/Applications/ChatGPT.app/$inOlderApp",
-          "/Applications/Codex.app/$inApp",
-          "/Applications/Codex.app/$inOlderApp",
-          "/Users/dev/Applications/ChatGPT.app/$inApp",
-          "/Users/dev/Applications/ChatGPT.app/$inOlderApp",
-          "/Users/dev/Applications/Codex.app/$inApp",
-          "/Users/dev/Applications/Codex.app/$inOlderApp",
+          "/Applications/ChatGPT.app/$cli",
+          "/Applications/Codex.app/$cli",
+          "/Users/dev/Applications/ChatGPT.app/$cli",
+          "/Users/dev/Applications/Codex.app/$cli",
         ].map(p.normalize),
       );
     });
@@ -36,7 +40,7 @@ void main() {
         os: PlatformOs.macos,
       );
 
-      expect(candidates, hasLength(4));
+      expect(candidates, hasLength(2));
       expect(candidates, everyElement(startsWith("/Applications")));
     });
 

@@ -7,13 +7,11 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 /// Candidate paths of the `codex` CLI bundled by the Codex desktop app, for
 /// users who installed the app without a standalone CLI on `PATH`.
 ///
-/// - macOS: the app ships the CLI inside its bundle, on newer builds at
-///   `<bundle>/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`
-///   and on older ones at `<bundle>/Contents/Resources/codex`. The bundle is
-///   `ChatGPT.app` on newer builds and `Codex.app` on older ones (both bundle
-///   id `com.openai.codex`), under `/Applications` or `~/Applications` — the
-///   same locations the codex CLI itself searches
-///   (`codex-rs/cli/src/desktop_app/mac.rs`).
+/// - macOS: older builds of the app ship the CLI inside their bundle at
+///   `<bundle>/Contents/Resources/codex`. The bundle is `ChatGPT.app` on newer
+///   builds and `Codex.app` on older ones (both bundle id `com.openai.codex`),
+///   under `/Applications` or `~/Applications` — the same locations the codex
+///   CLI itself searches (`codex-rs/cli/src/desktop_app/mac.rs`).
 /// - Windows: the MSIX app relocates its bundled CLI out of the launch-protected
 ///   `WindowsApps` directory to `%LOCALAPPDATA%\OpenAI\Codex\bin\codex.exe`,
 ///   with content-hash-named sibling subdirectories under that `bin` directory.
@@ -27,26 +25,8 @@ List<String> codexDesktopAppCliCandidates({
 }) {
   switch (os) {
     case PlatformOs.macos:
-      final home = resolveUserHomeDirectory(environment: environment);
       return [
-        for (final root in [
-          "/Applications",
-          if (home != null) p.join(home, "Applications"),
-        ])
-          for (final bundle in const ["ChatGPT.app", "Codex.app"]) ...[
-            p.join(
-              root,
-              bundle,
-              "Contents",
-              "Resources",
-              "codex-cli",
-              "CodexCLI.app",
-              "Contents",
-              "MacOS",
-              "codex",
-            ),
-            p.join(root, bundle, "Contents", "Resources", "codex"),
-          ],
+        for (final bundle in _macAppBundles(environment: environment)) p.join(bundle, "Contents", "Resources", "codex"),
       ];
     case PlatformOs.windows:
       final localAppData = environment["LOCALAPPDATA"];
@@ -59,6 +39,28 @@ List<String> codexDesktopAppCliCandidates({
     case PlatformOs.linux:
       return const [];
   }
+}
+
+/// Where newer builds of the macOS app keep their CLI:
+/// `<bundle>/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`,
+/// under the same bundles as [codexDesktopAppCliCandidates]. Empty elsewhere.
+List<String> codexNewerMacAppCliCandidates({
+  required Map<String, String> environment,
+  required PlatformOs os,
+}) => switch (os) {
+  PlatformOs.macos => [
+    for (final bundle in _macAppBundles(environment: environment))
+      p.joinAll([bundle, "Contents", "Resources", "codex-cli", "CodexCLI.app", "Contents", "MacOS", "codex"]),
+  ],
+  PlatformOs.windows || PlatformOs.linux => const [],
+};
+
+List<String> _macAppBundles({required Map<String, String> environment}) {
+  final home = resolveUserHomeDirectory(environment: environment);
+  return [
+    for (final root in ["/Applications", if (home != null) p.join(home, "Applications")])
+      for (final bundle in const ["ChatGPT.app", "Codex.app"]) p.join(root, bundle),
+  ];
 }
 
 /// Subdirectory paths of [directoryPath], newest-modified first so the app's

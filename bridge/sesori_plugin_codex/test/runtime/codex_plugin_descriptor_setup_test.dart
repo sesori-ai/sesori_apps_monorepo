@@ -10,7 +10,7 @@ import "package:test/test.dart";
 
 void main() {
   group("CodexPluginDescriptor.needsManagedRuntimeUpgrade", () {
-    const descriptor = CodexPluginDescriptor(desktopAppCliCandidates: []);
+    const descriptor = CodexPluginDescriptor(desktopAppCliCandidates: [], newerMacAppCliCandidates: []);
     const config = PluginConfig(values: {"port": null, "bin": "codex"});
     late Directory stateDir;
 
@@ -64,7 +64,7 @@ void main() {
     const config = PluginConfig(values: {"port": null, "bin": "codex"});
     // Probes must stay deterministic regardless of what the host machine has
     // installed, so the desktop-app candidate list is injected everywhere.
-    const descriptor = CodexPluginDescriptor(desktopAppCliCandidates: []);
+    const descriptor = CodexPluginDescriptor(desktopAppCliCandidates: [], newerMacAppCliCandidates: []);
 
     test("declares project-scoped session options", () {
       expect(CodexPluginDescriptor.production().sessionOptionsScope, PluginSessionOptionsScope.project);
@@ -321,6 +321,7 @@ void main() {
       final result =
           await const CodexPluginDescriptor(
             desktopAppCliCandidates: [appCli],
+            newerMacAppCliCandidates: [],
           ).inspectSetup(
             config: config,
             processes: processes,
@@ -330,6 +331,61 @@ void main() {
 
       expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.148.0"));
       expect(processes.spawnedExecutables, ["codex", appCli, appCli]);
+    });
+
+    group("with a newer desktop app", () {
+      const newerAppCli = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+      const olderAppCli = "/Applications/Codex.app/Contents/Resources/codex";
+      const missingOnPath = ProcessException("codex", ["--version"], "missing", 2);
+      _ProbeProcess answers(String output) =>
+          _ProbeProcess(pid: 3, stdoutBytes: utf8.encode(output), exitCode: Future<int>.value(0));
+      Future<PluginSetupStatus> inspect(_ProbeProcessService processes, {required String stateDirectory}) =>
+          const CodexPluginDescriptor(
+            desktopAppCliCandidates: [olderAppCli],
+            newerMacAppCliCandidates: [newerAppCli],
+          ).inspectSetup(
+            config: config,
+            processes: processes,
+            environment: const {"PATH": "/definitely/missing"},
+            stateDirectory: stateDirectory,
+          );
+
+      test("its CLI is used when there is no other", () async {
+        final processes = _ProbeProcessService(
+          spawnOutcomes: [
+            missingOnPath,
+            const ProcessException(olderAppCli, ["--version"], "missing", 2),
+            answers("codex-cli 0.177.4\n"),
+            answers("Logged in using ChatGPT\n"),
+          ],
+        );
+
+        expect(
+          await inspect(processes, stateDirectory: stateDirectory),
+          const PluginSetupReady.versioned(runtimeVersion: "0.177.4"),
+        );
+        expect(processes.spawnedExecutables, ["codex", olderAppCli, newerAppCli, newerAppCli]);
+      });
+
+      test("a copy Sesori installed stays in use", () async {
+        const manifest = CodexRuntimeManifest();
+        final state = Directory.systemTemp.createTempSync("codex-managed-copy");
+        addTearDown(() => state.deleteSync(recursive: true));
+        final managed = manifest.managedBinaryPath(stateDirectory: state.path, version: manifest.bundledVersion);
+        File(managed).createSync(recursive: true);
+        final processes = _ProbeProcessService(
+          spawnOutcomes: [
+            missingOnPath,
+            const ProcessException(olderAppCli, ["--version"], "missing", 2),
+            answers("codex-cli ${manifest.bundledVersion}\n"),
+            answers("Logged in using ChatGPT\n"),
+          ],
+        );
+
+        await inspect(processes, stateDirectory: state.path);
+
+        expect(processes.spawnedExecutables, ["codex", olderAppCli, managed, managed]);
+      });
     });
 
     test("reports an indeterminate desktop-app fallback probe", () async {
@@ -354,6 +410,7 @@ void main() {
       final result =
           await const CodexPluginDescriptor(
             desktopAppCliCandidates: [appCli],
+            newerMacAppCliCandidates: [],
           ).inspectSetup(
             config: config,
             processes: processes,
@@ -387,6 +444,7 @@ void main() {
       final result =
           await const CodexPluginDescriptor(
             desktopAppCliCandidates: [appCli],
+            newerMacAppCliCandidates: [],
           ).inspectSetup(
             config: config,
             processes: processes,
@@ -428,6 +486,7 @@ void main() {
       final result =
           await const CodexPluginDescriptor(
             desktopAppCliCandidates: [appCli],
+            newerMacAppCliCandidates: [],
           ).inspectSetup(
             config: config,
             processes: processes,
