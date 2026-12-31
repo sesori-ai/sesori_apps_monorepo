@@ -258,7 +258,7 @@ class SecretRunService({
         sessionId: caller.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
         reason: reason,
-        timeOffer: _timeOffer(secret: secret, askedMinutes: allowForMinutes),
+        timeOffer: secret.toTimeOffer(askedMinutes: allowForMinutes),
       ),
     );
     await _waitFor(todo: todo, run: run, asker: asker);
@@ -404,7 +404,7 @@ class SecretRunService({
         sessionId: owner.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: owner.sessionId),
         reason: null,
-        timeOffer: _timeOffer(secret: secret, askedMinutes: null),
+        timeOffer: secret.toTimeOffer(askedMinutes: null),
       ),
     );
     final run = _DutyRun(agentId: owner.id, secretId: secret.id, decision: Completer<DutySecretDecision>());
@@ -805,12 +805,6 @@ class SecretRunService({
       throw const SecretRunRefusedException(reason: SecretRunRefusal.invalidReason);
     }
   }
-
-  static SesoriSecretTimeOffer _timeOffer({required StoredSecret secret, required int? askedMinutes}) =>
-      SesoriSecretTimeOffer(
-        askedMinutes: askedMinutes,
-        secretExpiresAt: secret.expiresAt?.millisecondsSinceEpoch,
-      );
 
   StoredSecret _receivedSecret({required SesoriToolCaller caller, required String secretId}) {
     if (_secrets.find(id: secretId) case final secret? when secret.receiverSessionIds.contains(caller.sessionId)) {

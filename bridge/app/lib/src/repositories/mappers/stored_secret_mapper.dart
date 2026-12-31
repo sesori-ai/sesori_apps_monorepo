@@ -12,6 +12,13 @@ extension StoredSecretMapper on StoredSecret {
     PageSecretRetention.ephemeral || PageSecretRetention.unknown => receivedAt.add(EphemeralSecretRepository.lifetime),
   };
 
+  /// The time its approval can allow it for: [askedMinutes], null when the
+  /// agent named none, and when the bridge deletes the secret.
+  SesoriSecretTimeOffer toTimeOffer({required int? askedMinutes}) => SesoriSecretTimeOffer(
+    askedMinutes: askedMinutes,
+    secretExpiresAt: expiresAt?.millisecondsSinceEpoch,
+  );
+
   /// The secret as Settings › Secrets lists it: no value, only what the user
   /// needs to recognise it; times in UTC milliseconds. [users] are the agents
   /// that may use it, the one that asked for it first.

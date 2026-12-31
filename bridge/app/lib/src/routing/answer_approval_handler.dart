@@ -1,6 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/models/approval_answer.dart";
+import "../repositories/mappers/approval_answer_mapper.dart";
 import "../services/added_mcp_setup_service.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
@@ -24,22 +24,13 @@ class AnswerApprovalHandler({
     required AnswerApprovalRequest body,
   }) async {
     requireNonEmpty(request: request, value: body.todoId, label: "To-do id");
-    final answer = switch (body.decision) {
-      SesoriApprovalDecision.approve => const ApprovalApproved(),
-      SesoriApprovalDecision.deny => const ApprovalDenied(),
-      SesoriApprovalDecision.alwaysAllow => const ApprovalAlwaysAllowed(),
-      SesoriApprovalDecision.allowForTime => switch (body.allowForSeconds) {
-        final seconds? when seconds >= 1 && seconds <= AllowSecretForTimeRequest.maxSeconds => ApprovalAllowedForTime(
-          duration: Duration(seconds: seconds),
-        ),
-        _ => throw buildErrorResponse(request: request, status: 400, message: "invalid time"),
-      },
-      SesoriApprovalDecision.unknown => throw buildErrorResponse(
-        request: request,
-        status: 400,
-        message: "unknown decision",
-      ),
-    };
+    final seconds = body.allowForSeconds;
+    if (body.decision == SesoriApprovalDecision.allowForTime &&
+        (seconds == null || seconds < 1 || seconds > AllowSecretForTimeRequest.maxSeconds)) {
+      throw buildErrorResponse(request: request, status: 400, message: "invalid time");
+    }
+    final answer = body.toAnswer();
+    if (answer == null) throw buildErrorResponse(request: request, status: 400, message: "unknown decision");
     try {
       return await _setup.answerRequest(
             todoId: body.todoId,
