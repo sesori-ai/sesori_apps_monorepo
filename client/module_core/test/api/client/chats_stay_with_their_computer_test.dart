@@ -112,7 +112,7 @@ void main() {
         inputMode: ComposerInputMode.typed,
         attachments: [],
         agent: null,
-        model: null,
+        agentModel: null,
         fastMode: false,
       ),
       queuedAt: DateTime.utc(2026),
