@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:flutter/foundation.dart" show precisionErrorTolerance;
 import "package:flutter/rendering.dart";
 import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
@@ -161,7 +162,10 @@ class _RenderRowsStillPadding({
       final RenderViewportBase viewport => viewport.offset.pixels,
       _ => 0.0,
     };
-    if (change == 0 || !detached()) return super.performLayout();
+    // The controls can take back what a closing keyboard gives, down to a
+    // rounding error. Correcting by that much moves nothing, so Flutter would
+    // see no change, keep asking and leave the list unpainted.
+    if (change.abs() < precisionErrorTolerance || !detached()) return super.performLayout();
     // A shrink can take the offset back to the newest end, not past it. There
     // the reader sees the latest rows, so the list may follow them again.
     if (scrolled > 0 && change <= -scrolled) {
@@ -326,7 +330,7 @@ class _RenderRowsHeldInPlace({
     final offset = _listOffsetOf(row: reader.row);
     if (offset == null) return 0;
     final change = offset - reader.offset;
-    if (change == 0) return 0;
+    if (change.abs() < precisionErrorTolerance) return 0;
     _readerRow = (row: reader.row, offset: offset);
     final scrolled = _scrolled();
     if (scrolled > 0 && change <= -scrolled) {
