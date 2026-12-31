@@ -1,4 +1,3 @@
-import "package:flutter/rendering.dart" show RenderBox;
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
