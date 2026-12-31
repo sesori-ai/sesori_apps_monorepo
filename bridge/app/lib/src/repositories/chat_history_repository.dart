@@ -842,7 +842,10 @@ class ChatHistoryRepository({
   /// an edited message rolls its session back, and a bridge that was not
   /// watching that backend sees the removal only as this gap. Keeping it would
   /// restore messages the user deleted elsewhere. A session with no completed
-  /// import has no such line to draw, so stored rows are otherwise kept.
+  /// import has no such line to draw, so stored rows are otherwise kept. So are
+  /// the turns before the first row the transcript still holds: a harness can
+  /// replay a compacted session from its compaction on, and a removal elsewhere
+  /// ends a transcript instead of cutting its start.
   ///
   /// Backend replay identities can differ from the live identities Sesori
   /// assigned to the same visible messages. Normalized semantic matching in the
@@ -1368,6 +1371,19 @@ class ChatHistoryRepository({
         for (final row in turn.sublist(1, stoppedIndex + 1))
           if (!replayHolds(row)) row.messageId,
       ]);
+    }
+
+    // A compacted session can replay from the compaction on. The turns stored
+    // before the first row it still holds stay, unless the replay has another
+    // user message in their place.
+    final firstHeld = storedRows.indexWhere((row) => importedIndexByStoredId.containsKey(row.messageId));
+    if (firstHeld > 0) {
+      final before = storedRows.sublist(0, firstHeld);
+      final replayedBefore = messages.take(importedIndexByStoredId[storedRows[firstHeld].messageId] ?? 0);
+      if (before.any((row) => infoOf(row: row) is MessageUser) &&
+          !replayedBefore.any((message) => message.info is MessageUser)) {
+        keptStaleIds.addAll([for (final row in before) row.messageId]);
+      }
     }
 
     final retained = [

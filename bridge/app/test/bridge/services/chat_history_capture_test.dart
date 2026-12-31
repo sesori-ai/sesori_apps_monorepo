@@ -1983,6 +1983,7 @@ void main() {
           await history.service.backfillSession(sessionId: "ses_a");
           transcript
             ..clear()
+            ..add(_messageWithText(id: "edited", text: "Say Q", createdAt: null, promptId: null))
             ..addAll(replay(generation: "r2").sublist(2, 4));
           await Future<void>.delayed(const Duration(milliseconds: 2));
 
@@ -1990,7 +1991,7 @@ void main() {
 
           expect(
             (await _storedMessages(history: history, sessionId: "ses_a")).map((message) => message.info.id),
-            const ["r2-plain", "r2-p", "live-hello"],
+            const ["edited", "r2-plain", "r2-p", "live-hello"],
           );
         });
 
