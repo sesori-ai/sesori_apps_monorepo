@@ -132,47 +132,27 @@ class const AddedMcpSignInHostsBanner({
 }
 
 /// Opens below the button while the computer tries a server or the user signs in
-/// to it: what goes on, and Cancel.
+/// to it: Cancel.
 class const AddedMcpServerTryingBanner({
   super.key,
   required final bool isRunning,
-
-  /// What goes on, when that is not said elsewhere.
-  required final String? text,
   required final Key cancelKey,
   required final VoidCallback onCancel,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final text = this.text;
     return AnimatedBanner(
       banner: isRunning
           ? Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: PregoSpacing.lg,
-                children: [
-                  if (text != null)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: context.prego.textTheme.textSm.regular.copyWith(
-                          color: context.prego.colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  PregoButtonsSolid(
-                    key: cancelKey,
-                    label: context.loc.settingsMcpServersCancel,
-                    hierarchy: PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.lg,
-                    fullWidth: true,
-                    onPressed: onCancel,
-                  ),
-                ],
+              child: PregoButtonsSolid(
+                key: cancelKey,
+                label: context.loc.settingsMcpServersCancel,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.lg,
+                fullWidth: true,
+                labelColor: context.prego.colors.textPrimary,
+                onPressed: onCancel,
               ),
             )
           : null,

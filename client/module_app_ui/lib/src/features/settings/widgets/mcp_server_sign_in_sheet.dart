@@ -80,6 +80,7 @@ class const McpServerSignInSheet({super.key, required final String serverName}) 
             hierarchy: PregoButtonsSolidHierarchy.secondary,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
+            labelColor: context.prego.colors.textPrimary,
             onPressed: () => context.popModal(),
           ),
           const SizedBox(height: PregoSpacing.xl),

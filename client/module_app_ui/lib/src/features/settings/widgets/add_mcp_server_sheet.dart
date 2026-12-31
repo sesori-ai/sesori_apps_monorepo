@@ -281,13 +281,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             ),
           ),
           const SizedBox(height: PregoSpacing.xl),
-          Text(
-            switch (_signIn) {
+          AddedMcpServerTryLine(
+            idle: switch (_signIn) {
               AddedMcpServerSignIn.browser => loc.settingsMcpServersPrivacyBrowser,
               AddedMcpServerSignIn.key => loc.settingsMcpServersPrivacyKey,
               AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersPrivacyNone,
             },
-            style: note,
+            running: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
           ),
           _part(part: _Part.wholeSheet, child: null),
           const SizedBox(height: PregoSpacing.xl),
@@ -305,7 +305,6 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
             child: AddedMcpServerTryingBanner(
               isRunning: isTrying,
-              text: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
               cancelKey: const Key("add-mcp-server-cancel"),
               onCancel: cubit.cancel,
             ),
