@@ -235,6 +235,9 @@ final class FakeRelayDeviceSigner() implements RelayDeviceSigner {
   Object? enrollmentFailure;
 
   @override
+  Future<void> forgetDeviceKey() async {}
+
+  @override
   Future<({SimplePublicKey deviceKey, String signature})> signKeyExchange({
     required SimplePublicKey phoneEphemeralKey,
     required bool forceEnrollment,
