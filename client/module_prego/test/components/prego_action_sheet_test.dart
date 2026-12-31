@@ -41,6 +41,35 @@ void main() {
     });
   }
 
+  testWidgets("a tall sheet stays clear of the clock beside a foldable's page", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: PregoActionSheet(
+              title: "Allow this action?",
+              topInset: 0,
+              actions: SizedBox(height: 164),
+              child: SizedBox(height: 2000),
+            ),
+          ),
+        ),
+      ),
+    );
+    final sheet = tester.getRect(
+      find.descendant(of: find.byType(PregoActionSheet), matching: find.byType(DecoratedBox)).first,
+    );
+    expect(sheet.left, PregoSpacing.xl);
+    expect(sheet.right, 466 - 84);
+    expect(sheet.bottom, 678 - 34);
+  });
+
   for (final viewport in [
     (size: const Size(320, 568), textScale: 2.0, keyboard: 0.0, mode: PregoInteractionMode.touch),
     (size: const Size(874, 402), textScale: 3.0, keyboard: 0.0, mode: PregoInteractionMode.touch),

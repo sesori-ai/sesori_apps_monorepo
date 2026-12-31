@@ -54,12 +54,12 @@ class const PregoActionSheet({
     final bottomInset = media.viewInsets.bottom > 0 ? media.viewInsets.bottom : media.padding.bottom;
     final outerBottom = math.max(bottomInset, prego.spacing.xl);
 
-    return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: prego.spacing.xl,
-        end: prego.spacing.xl,
-        bottom: outerBottom,
-      ),
+    return SafeArea(
+      top: false,
+      bottom: false,
+      // At least the usual margin, and clear of a cutout or, on a foldable, the
+      // clock beside the page.
+      minimum: EdgeInsets.fromLTRB(prego.spacing.xl, 0, prego.spacing.xl, outerBottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: math.max(0, media.size.height - topInset - prego.spacing.xl - outerBottom),
