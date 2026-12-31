@@ -124,8 +124,9 @@ are separate: see [MCP management](mcp-management.md).
 - The key is hidden and only in that field: not a draft, not logged, not in the cubit's state. It is gone once the page
   closes or the request is closed, and it is sent only to the computer the request came from. Allow with an empty
   field says what is missing.
-- While the computer tries, Decline turns into Cancel in its place, and a line says so where the one about the key or the browser was,
-  or below the buttons without a sign-in. Nothing on the page moves, also when the last try failed. A tap on Cancel just as
+- While the computer tries, Decline turns into Cancel in its place, and a line says so where the one about the key was,
+  below the first button for a sign-in in the browser, or below both without a sign-in. Without a sign-in in the browser
+  nothing on the page moves, also when the last try failed. A tap on Cancel just as
   the try ends never declines the request. Closing the page stops the try. A failed try keeps the fields and says why; a lost connection says that the server may have been added.
   Nothing is sent again by itself.
 - A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. Done
