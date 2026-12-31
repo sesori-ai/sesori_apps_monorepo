@@ -69,6 +69,21 @@ void main() {
       expect(parser.isBlank(line: "\x1B[2G-value-AA"), isFalse);
       expect(parser.redactLine(line: "token: $_token"), "token: <token>");
     });
+
+    test("reads both known token forms and refuses any other without its value", () {
+      const newer = "sk-ant-oat02-Made_Up-value";
+      const unknown = "sk-ant-oat103-Made_Up-value";
+      expect(parser.parseOAuthToken(line: "token: $newer"), newer);
+      expect(
+        () => parser.parseOAuthToken(line: "token: $unknown"),
+        throwsA(
+          isA<ClaudeAuthenticationException>().having((error) => "$error", "text", isNot(contains("Made_Up"))),
+        ),
+      );
+      for (final token in [newer, unknown]) {
+        expect(parser.redactLine(line: "token: $token."), "token: <token>.");
+      }
+    });
   });
 
   group("ClaudeAuthenticationService for an added account", testOn: "mac-os || linux", () {
@@ -159,6 +174,26 @@ void main() {
 
       expect(events.last, isA<PluginAuthenticationAccountOverridden>());
       expect(logs, isNot(contains("sk-ant-")));
+    });
+
+    test("saves a token of the newer form", () async {
+      const newer = "sk-ant-oat02-Made_Up-value";
+      final store = MemoryHostJsonStore();
+      expect(await _signInPrinting(token: newer, store: store), isA<PluginAuthenticationCompleted>());
+      expect(await ClaudeAccountTokenStorage(store: store).read(accountId: "account-a"), newer);
+    });
+
+    test("fails at once on a token of an unknown form, saves nothing and logs no value", () async {
+      final store = MemoryHostJsonStore();
+      final logs = await _logsOf(
+        body: () async => expect(
+          await _signInPrinting(token: "sk-ant-oat03-Made_Up-value", store: store),
+          isA<PluginAuthenticationFailed>(),
+        ),
+      );
+      expect(store.files, isEmpty);
+      expect(logs, contains("a sign-in token of a form this Sesori version does not know"));
+      expect(logs, isNot(contains("Made_Up")));
     });
 
     test("fails when the CLI exits before printing a token", () async {
@@ -446,6 +481,27 @@ PluginAuthenticationPastedCodeOperation _operation({
   ).authenticate();
   if (operation is! PluginAuthenticationPastedCodeOperation) fail("Claude login must be a pasted-code operation");
   return operation;
+}
+
+/// The last event of an added account's sign-in whose CLI prints [token] and
+/// keeps running.
+Future<PluginAuthenticationPastedCodeEvent> _signInPrinting({
+  required String token,
+  required MemoryHostJsonStore store,
+}) async {
+  final processes = _LoginProcesses();
+  final operation = _operation(
+    processes: processes,
+    command: ClaudeLoginCommand.setupToken,
+    accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
+  );
+  final done = operation.events.toList();
+  final process = await processes.spawnedProcess();
+  process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
+  await _pump();
+  await operation.submitCode(code: _code);
+  process.emitStdout(bytes: utf8.encode("Your token:\n$token\n\nStore this token securely.\n"));
+  return (await done).last;
 }
 
 Future<String> _logsOf({required Future<void> Function() body}) async {

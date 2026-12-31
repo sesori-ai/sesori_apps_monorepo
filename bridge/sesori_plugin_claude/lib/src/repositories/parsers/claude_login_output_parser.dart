@@ -1,5 +1,7 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 
+import "../../models/claude_authentication_exception.dart";
+
 /// What one stdout line of `claude auth login` says about the sign-in URL.
 sealed class const ClaudeLoginOutput();
 
@@ -21,7 +23,7 @@ final class const ClaudeLoginOutputParser() {
   static const int maxUrlLength = 16384;
 
   static final RegExp _httpsToken = RegExp(r"https://\S+");
-  static final RegExp _oauthToken = RegExp("sk-ant-oat01-[A-Za-z0-9_-]+");
+  static final RegExp _oauthToken = RegExp("sk-ant-oat([0-9]+)-[A-Za-z0-9_-]+");
   static final RegExp _tokenCharacters = RegExp(r"^[A-Za-z0-9_-]+$");
 
   ClaudeLoginOutput parseLine({required String line}) {
@@ -34,9 +36,19 @@ final class const ClaudeLoginOutputParser() {
     return ClaudeLoginOutputUrl(authorizationUri: uri);
   }
 
-  /// The `claude setup-token` OAuth token on [line], or null. Only its known
-  /// prefix is matched, so the surrounding wording may change freely.
-  String? parseOAuthToken({required String line}) => _oauthToken.firstMatch(stripAnsi(value: line))?.group(0);
+  /// The `claude setup-token` OAuth token on [line], or null. Only its prefix
+  /// is matched, so the surrounding wording may change freely. Throws
+  /// [ClaudeAuthenticationException] for a token form this build does not know.
+  String? parseOAuthToken({required String line}) {
+    final match = _oauthToken.firstMatch(stripAnsi(value: line));
+    if (match == null) return null;
+    return switch (match.group(1)) {
+      "01" || "02" => match.group(0),
+      _ => throw ClaudeAuthenticationException(
+        message: "Claude Code printed a sign-in token of a form this Sesori version does not know",
+      ),
+    };
+  }
 
   /// [line] as the rest of a wrapped token, or null when it holds anything
   /// else, a blank line included.
