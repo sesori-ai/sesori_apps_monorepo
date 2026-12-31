@@ -35,7 +35,7 @@ class AddAddedMcpServerHandler({required final AddedMcpServerService _servers})
         signIn: key == null ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key),
         access: const AddedMcpAllAgents(),
         purpose: null,
-        claimRequest: null,
+        allowed: null,
       );
       return AddAddedMcpServerResult.added(server: server.toSummary());
     } on AddedMcpRefusedException catch (error) {

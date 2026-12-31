@@ -117,7 +117,7 @@ void main() {
     signIn: const AddedMcpNewKeySignIn(header: "x-key", key: _key),
     access: access,
     purpose: null,
-    claimRequest: null,
+    allowed: null,
   );
 
   Future<SesoriToolResult> use({
@@ -225,7 +225,7 @@ void main() {
       address: "${server.address}",
       signIn: null,
       access: AddedMcpChosenAgents(agentIds: {ben.id}),
-      claimRequest: null,
+      allowed: null,
     );
     expect(await refusedCall(), startsWith("Nothing was called."));
     expect(stub.rpcMethods, isEmpty);
@@ -427,7 +427,7 @@ void main() {
       signIn: const AddedMcpNewNoSignIn(),
       access: const AddedMcpAllAgents(),
       purpose: null,
-      claimRequest: null,
+      allowed: null,
     );
     stub.key = _key;
     expect(
@@ -457,7 +457,7 @@ void main() {
       signIn: const AddedMcpNewNoSignIn(),
       access: const AddedMcpAllAgents(),
       purpose: null,
-      claimRequest: null,
+      allowed: null,
     );
     broken.status = 503;
     expect(

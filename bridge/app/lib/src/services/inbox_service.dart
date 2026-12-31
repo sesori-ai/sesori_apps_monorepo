@@ -232,6 +232,8 @@ class InboxService({
   /// for the notice that tells it.
   final Map<String, AddedMcpServerProblem> _failedSetups = {};
 
+  static const _approvalPriority = SesoriInboxPriority.high;
+
   /// What an app that predates approval To-dos is told when it tries to
   /// settle or refine one.
   static const String approvalNeedsAppMessage = "Update the Sesori app to approve or deny this.";
@@ -797,13 +799,12 @@ class InboxService({
     required String details,
     required SesoriInboxApproval approval,
   }) async {
-    const priority = SesoriInboxPriority.high;
     final todo = await _todos.add(
       profileId: asker.profileId,
       title: title,
       details: details,
       summary: null,
-      priority: priority,
+      priority: _approvalPriority,
       forAgentId: switch (asker.role) {
         SesoriAgentRole.agent => asker.id,
         SesoriAgentRole.orchestrator => null,
@@ -867,17 +868,58 @@ class InboxService({
     return todo?.kind is TodoApproval ? todo : null;
   }
 
-  /// Settles the open MCP server setup To-do [todoId] with [outcome], which
-  /// its profile's orchestrator then hears with the other inbox answers. Null
-  /// when it settled before. It writes only the database, so it may run in a
-  /// transaction that rolls back: once that commits, call [setupSettled].
-  Future<Todo?> settleSetup({required String todoId, required TodoOutcome outcome}) =>
-      _todos.settle(id: todoId, outcome: outcome);
+  /// Files Sesori's request [setup] to set up an MCP server, as [fileApproval]
+  /// does, in place of those for the same server name still open in
+  /// [orchestrator]'s profile, which it withdraws for [replacedReason] and
+  /// returns the ids of.
+  Future<({Todo todo, List<String> replacedIds})> fileSetup({
+    required SesoriAgent orchestrator,
+    required String title,
+    required String details,
+    required SesoriApprovalMcpServerSetup setup,
+    required String replacedReason,
+  }) async {
+    final (:filed, :replaced) = await _todos.addSetup(
+      profileId: orchestrator.profileId,
+      title: title,
+      details: details,
+      priority: _approvalPriority,
+      setup: setup,
+      reason: replacedReason,
+    );
+    Log.i("${orchestrator.name} filed setup request ${filed.id}");
+    for (final todo in replaced) {
+      await _approvalWithdrawn(todo: todo);
+    }
+    return (todo: filed, replacedIds: [for (final todo in replaced) todo.id]);
+  }
 
-  /// Tells everyone concerned that [settleSetup] settled [todo]. [failedTry] is
-  /// why its last try failed before the user declined it, if it did.
-  Future<void> setupSettled({required Todo todo, required AddedMcpServerProblem? failedTry}) async {
-    if (failedTry != null) _failedSetups[todo.id] = failedTry;
+  /// Settles the open MCP server setup To-do [todoId] as declined with [note],
+  /// which its profile's orchestrator then hears with the other inbox answers.
+  /// [failedTry] is why its last try failed before, if it did. False when it
+  /// settled before.
+  Future<bool> declineSetup({
+    required String todoId,
+    required String note,
+    required AddedMcpServerProblem? failedTry,
+  }) async {
+    final declined = await _todos.settle(
+      id: todoId,
+      outcome: TodoOutcomeCantDo(note: note),
+    );
+    if (declined == null) return false;
+    if (failedTry != null) _failedSetups[todoId] = failedTry;
+    await _setupSettled(todo: declined);
+    return true;
+  }
+
+  /// Tells everyone concerned that the MCP server setup To-do [todoId] was
+  /// settled as allowed when its server was stored.
+  Future<void> setupAllowed({required String todoId}) async {
+    if (await _todos.find(id: todoId) case final todo?) await _setupSettled(todo: todo);
+  }
+
+  Future<void> _setupSettled({required Todo todo}) async {
     Log.i("Setup request ${todo.id} was answered");
     await _emitCounts(profileId: todo.profileId);
     await _resolveTodoLinks(todo: todo);
@@ -891,10 +933,13 @@ class InboxService({
   Future<bool> withdrawApproval({required String todoId, required String reason}) async {
     final withdrawn = await _todos.withdraw(id: todoId, reason: reason);
     if (withdrawn == null) return false;
-    Log.i("Withdrew approval To-do $todoId");
-    _handled(itemId: todoId, announcedAt: withdrawn.announcedAt);
-    await _emitCounts(profileId: withdrawn.profileId);
+    await _approvalWithdrawn(todo: withdrawn);
     return true;
+  }
+
+  Future<void> _approvalWithdrawn({required Todo todo}) async {
+    Log.i("Withdrew approval To-do ${todo.id}");
+    await _emitCounts(profileId: todo.profileId);
   }
 
   /// Every open approval To-do, in every profile.

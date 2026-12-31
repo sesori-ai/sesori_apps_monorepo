@@ -165,7 +165,7 @@ void main() {
         signIn: const AddedMcpNewNoSignIn(),
         access: access,
         purpose: null,
-        claimRequest: null,
+        allowed: null,
       );
       await pumpEventQueue();
       notices.sent.clear();
@@ -368,7 +368,7 @@ void main() {
         signIn: signIn ?? const AddedMcpNewNoSignIn(),
         access: AddedMcpChosenAgents(agentIds: {ana.id}),
         purpose: "old line",
-        claimRequest: null,
+        allowed: null,
       );
       await pumpEventQueue();
       notices.sent.clear();
@@ -527,6 +527,27 @@ void main() {
       expect(await answer(todo: first), const TodoSettleAlreadySettled());
       await expectNothingStored();
       expect(await answer(todo: second), const TodoSettleAccepted());
+    });
+
+    test("of two requests at the same moment only one stays open", () async {
+      final texts = await Future.wait([
+        for (final address in [stub.address, stub.address.replace(path: "/other")])
+          succeeds(tool: tool, arguments: {...asked(), "address": "$address"}),
+      ]);
+      final open = (await waiting()).single;
+      final ids = [for (final text in texts) RegExp("todo-[0-9a-f]+").firstMatch(text)?.group(0) ?? ""];
+      expect(ids.toSet(), hasLength(2));
+      expect(ids, contains(open.id));
+      final replaced = await inbox.approval(todoId: ids.singleWhere((id) => id != open.id));
+      expect(replaced?.state, isA<TodoWithdrawn>());
+    });
+
+    test("a stop comes too late once the server is being stored", () async {
+      final todo = await request(asked(signIn: "key"));
+      storage.onWrite = () => servers.cancelAdd(attemptId: todo.id);
+      expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
+      expect(await servers.serversOf(profileId: "work"), hasLength(1));
+      expect(storage.values, hasLength(1));
     });
 
     test("allowed again while the last try still runs: Cancel stops both", () async {
@@ -741,7 +762,7 @@ void main() {
           address: "${stub.address}/other",
           signIn: null,
           access: null,
-          claimRequest: null,
+          allowed: null,
         );
         await expectClosed(todo: todo, because: "the service's address was changed meanwhile");
         final next = await request(move(address: moved.address));

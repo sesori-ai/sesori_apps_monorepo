@@ -121,3 +121,10 @@ final class const AddedMcpRefusedException({required final AddedMcpRefusal refus
   @override
   String toString() => "AddedMcpRefusedException(${refusal.name})";
 }
+
+/// The open setup request [todoId], which the user allowed with an optional
+/// [note].
+final class const AddedMcpSetupAllowed({required final String todoId, required final String? note});
+
+/// The setup request was answered, replaced or withdrawn meanwhile.
+final class const AddedMcpSetupClosedException() implements Exception;

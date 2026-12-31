@@ -3428,7 +3428,7 @@ void main() {
           access: access,
           toolCount: 1,
           purpose: null,
-          onStore: null,
+          allowed: null,
         );
     await add(
       name: "Posts",

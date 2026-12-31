@@ -75,9 +75,9 @@ class AddedMcpServerService({
   /// the same [attemptId] stops it, which throws [AddedMcpProblemKind.closed].
   /// Then tells the profile's orchestrator and each agent chosen by name.
   ///
-  /// [claimRequest] settles the setup request it answers, in the transaction
-  /// that stores the server: when it throws, nothing is stored. The
-  /// orchestrator then hears the request's outcome instead.
+  /// [allowed] is the setup request the user allowed, settled in one step with
+  /// storing the server. Throws [AddedMcpSetupClosedException] when it is no
+  /// longer open. The orchestrator then hears the request's outcome instead.
   Future<AddedMcpServer> add({
     required String attemptId,
     required String profileId,
@@ -86,7 +86,7 @@ class AddedMcpServerService({
     required AddedMcpNewSignIn signIn,
     required AddedMcpAccess access,
     required String? purpose,
-    required Future<void> Function()? claimRequest,
+    required AddedMcpSetupAllowed? allowed,
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
     _tries[cancelled] = attemptId;
@@ -111,10 +111,10 @@ class AddedMcpServerService({
         access: access,
         toolCount: tools.length,
         purpose: purpose,
-        onStore: claimRequest,
+        allowed: allowed,
       );
-      // A claimed request is answered, so a stop comes too late for it.
-      if (cancelled.isCompleted && claimRequest == null) {
+      // An allowed request is answered, so a stop comes too late for it.
+      if (cancelled.isCompleted && allowed == null) {
         await _servers.remove(id: added.id);
         await cancelled.future;
       }
@@ -122,7 +122,7 @@ class AddedMcpServerService({
       _tries.remove(cancelled);
     }
     _notifyChanged();
-    unawaited(_tellAdded(server: added, tellOrchestrator: claimRequest == null));
+    unawaited(_tellAdded(server: added, tellOrchestrator: allowed == null));
     return added;
   }
 
@@ -145,7 +145,7 @@ class AddedMcpServerService({
   }
 
   /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
-  /// present one, and [claimRequest] is as for [add]. A key is
+  /// present one, and [allowed] is as for [add]. A key is
   /// never sent to a changed address, so a new one is needed then. A new
   /// address or sign-in is tried first and stored only when that worked;
   /// [cancelAdd] with a non-null [attemptId] stops that try as for [add].
@@ -156,7 +156,7 @@ class AddedMcpServerService({
     required String address,
     required AddedMcpNewSignIn? signIn,
     required AddedMcpAccess? access,
-    required Future<void> Function()? claimRequest,
+    required AddedMcpSetupAllowed? allowed,
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
     if (attemptId != null) _tries[cancelled] = attemptId;
@@ -198,7 +198,7 @@ class AddedMcpServerService({
       signIn: signIn,
       access: access,
       toolCount: toolCount,
-      onStore: claimRequest,
+      allowed: allowed,
     );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
     _notifyChanged();

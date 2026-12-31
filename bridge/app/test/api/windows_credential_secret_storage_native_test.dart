@@ -134,7 +134,7 @@ void main() {
       access: const AddedMcpAllAgents(),
       toolCount: 1,
       purpose: null,
-      onStore: null,
+      allowed: null,
     );
     final firstKeyId = storedKeyId(added);
     expect(
@@ -151,7 +151,7 @@ void main() {
       signIn: const AddedMcpNewKeySignIn(header: "Authorization", key: "Bearer made-up-second"),
       access: const AddedMcpAllAgents(),
       toolCount: 1,
-      onStore: null,
+      allowed: null,
     );
     final secondKeyId = storedKeyId(changed);
     expect(

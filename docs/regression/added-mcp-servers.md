@@ -37,6 +37,7 @@ are separate: see [MCP management](mcp-management.md).
   and new address, sign-in, agents, purpose, and the why line that is Sesori's own. Nothing is contacted before the
   answer. "Approve everything" never answers it.
 - Asking again with the same name, capitals aside, replaces the waiting request, which closes as "Sesori asked again.".
+  Of two requests filed at the same moment, only the later stays open.
 - `POST /todo/approval` answers it with `approve` or `deny`, an optional `note` and, for `approve`, the `key`. Allow
   tries the server and stores it in one step with closing the request. A failed try answers `tryFailed` with one of the
   problems of adding, stores nothing, and the request stays open.

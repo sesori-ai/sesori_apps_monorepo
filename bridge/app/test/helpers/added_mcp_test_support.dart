@@ -1,5 +1,6 @@
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/added_mcp_server_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_server_repository.dart";
@@ -21,6 +22,7 @@ Future<AddedMcpServerRepository> loadTestAddedMcpServers({
 }) => AddedMcpServerRepository.load(
   storage: storage ?? FakeOsSecretStorageApi(available: false),
   dao: AddedMcpServerDao(database: database),
+  todos: SesoriTodoDao(database: database),
   clock: clock,
 );
 

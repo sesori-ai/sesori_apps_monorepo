@@ -114,7 +114,7 @@ void main() {
     signIn: signIn,
     access: access,
     purpose: null,
-    claimRequest: null,
+    allowed: null,
   );
 
   Future<AddedMcpServer> change({required AddedMcpServer server, Uri? address, AddedMcpNewSignIn? signIn}) =>
@@ -125,7 +125,7 @@ void main() {
         address: "${address ?? server.address}",
         signIn: signIn,
         access: server.access,
-        claimRequest: null,
+        allowed: null,
       );
 
   Future<AddedMcpServer> stored({required String id}) async =>
@@ -319,25 +319,11 @@ void main() {
       address: "${server.address}",
       signIn: null,
       access: AddedMcpChosenAgents(agentIds: {ben.id}),
-      claimRequest: null,
+      allowed: null,
     );
     turn.complete();
     await pumpEventQueue();
     expect(notices.sent.map((sent) => sent.sessionId), ["Ben"]);
-  });
-
-  test("a stop comes too late for a server whose setup request is answered", () async {
-    final added = await service.add(
-      attemptId: "todo",
-      profileId: "work",
-      name: "Posts",
-      address: "${stub.address}",
-      signIn: const AddedMcpNewNoSignIn(),
-      access: const AddedMcpAllAgents(),
-      purpose: null,
-      claimRequest: () async => service.cancelAdd(attemptId: "todo"),
-    );
-    expect((await service.serversOf(profileId: "work")).single.id, added.id);
   });
 
   test("a cancelled try stores nothing, whatever the server answers later", () async {
@@ -411,7 +397,7 @@ void main() {
         address: "${server.address}",
         signIn: null,
         access: const AddedMcpChosenAgents(agentIds: {}),
-        claimRequest: null,
+        allowed: null,
       );
       expect(changed.name, "posts");
       expect((changed.access as AddedMcpChosenAgents).agentIds, isEmpty);
@@ -462,7 +448,7 @@ void main() {
       signIn: null,
       access: server.access,
       toolCount: 2,
-      onStore: null,
+      allowed: null,
     );
     hold.complete();
     expect(await listing, hasLength(3));

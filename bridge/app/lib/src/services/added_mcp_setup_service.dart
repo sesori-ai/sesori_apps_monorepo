@@ -46,10 +46,6 @@ final class const AddedMcpSetupRefusedException({required final AddedMcpSetupRef
   String toString() => "AddedMcpSetupRefusedException(${refusal.runtimeType})";
 }
 
-/// The setup request was answered, replaced or withdrawn while its server was
-/// tried.
-final class const _RequestClosedException() implements Exception;
-
 /// Who may use an added MCP server now, by name.
 final class const AddedMcpServerUse({
   required final AddedMcpServer server,
@@ -231,34 +227,28 @@ class AddedMcpSetupService({
   }
 
   Future<Todo> _file({required SesoriAgent orchestrator, required SesoriApprovalMcpServerSetup setup}) async {
-    for (final open in await _inbox.openApprovals()) {
-      if (open.profileId != orchestrator.profileId) continue;
-      if (open.kind case TodoApproval(approval: SesoriApprovalMcpServerSetup(:final serverName))
-          when isSameAddedMcpServerName(name: serverName, other: setup.serverName)) {
-        await _inbox.withdrawApproval(todoId: open.id, reason: AddedMcpSetupTextBuilder.replacedReason);
-        _servers.cancelAdd(attemptId: open.id);
-        _failedTries.remove(open.id);
-      }
-    }
-    final todo = await _inbox.fileApproval(
-      asker: orchestrator,
+    final (:todo, :replacedIds) = await _inbox.fileSetup(
+      orchestrator: orchestrator,
       title: _texts.title(serverName: setup.serverName, isChange: setup.replaces != null),
       details: _texts.details(setup: setup),
-      approval: setup,
+      setup: setup,
+      replacedReason: AddedMcpSetupTextBuilder.replacedReason,
     );
+    for (final id in replacedIds) {
+      _servers.cancelAdd(attemptId: id);
+      _failedTries.remove(id);
+    }
     unawaited(_inbox.announceApproval(todo: todo, pushTitle: todo.title));
     return todo;
   }
 
   Future<TodoSettleResult> _decline({required Todo todo, required String note}) async {
-    final declined = await _inbox.settleSetup(
-      todoId: todo.id,
-      outcome: TodoOutcomeCantDo(note: note),
-    );
-    if (declined == null) return const TodoSettleAlreadySettled();
+    if (!await _inbox.declineSetup(todoId: todo.id, note: note, failedTry: _failedTries[todo.id])) {
+      return const TodoSettleAlreadySettled();
+    }
+    _failedTries.remove(todo.id);
     // The user may have allowed it on another device, which still tries.
     _servers.cancelAdd(attemptId: todo.id);
-    await _inbox.setupSettled(todo: declined, failedTry: _failedTries.remove(todo.id));
     return const TodoSettleAccepted();
   }
 
@@ -282,16 +272,7 @@ class AddedMcpSetupService({
         throw StateError("The setup request ${todo.id} has an unknown sign-in");
     }
     final newSignIn = key.isEmpty ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key);
-    Todo? allowed;
-    Future<void> claim() async {
-      allowed =
-          await _inbox.settleSetup(
-            todoId: todo.id,
-            outcome: TodoOutcomeDone(note: note.isEmpty ? null : note),
-          ) ??
-          (throw const _RequestClosedException());
-    }
-
+    final allowed = AddedMcpSetupAllowed(todoId: todo.id, note: note.isEmpty ? null : note);
     try {
       switch (setup.replaces) {
         case null:
@@ -303,7 +284,7 @@ class AddedMcpSetupService({
             signIn: newSignIn,
             access: setup.access.toStored(),
             purpose: setup.purpose,
-            claimRequest: claim,
+            allowed: allowed,
           );
         case McpServerSetupReplaced(:final serverId, :final connection):
           final server = (await _servers.serversOf(
@@ -320,10 +301,10 @@ class AddedMcpSetupService({
             address: address,
             signIn: newSignIn,
             access: null,
-            claimRequest: claim,
+            allowed: allowed,
           );
       }
-    } on _RequestClosedException {
+    } on AddedMcpSetupClosedException {
       return const TodoSettleAlreadySettled();
     } on AddedMcpRefusedException catch (error) {
       return switch (error.refusal) {
@@ -345,7 +326,7 @@ class AddedMcpSetupService({
         problem: error.problem.toAddProblem(hasKey: key.isNotEmpty),
       );
     }
-    if (allowed case final allowed?) await _inbox.setupSettled(todo: allowed, failedTry: null);
+    await _inbox.setupAllowed(todoId: todo.id);
     return const TodoSettleAccepted();
   }
 

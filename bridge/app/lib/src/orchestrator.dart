@@ -561,6 +561,7 @@ class Orchestrator({
       scope: addedMcpKeyScope(dataDirectory: dataDirectory),
     ),
     dao: AddedMcpServerDao(database: database),
+    todos: SesoriTodoDao(database: database),
     clock: clock,
   );
 
