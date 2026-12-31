@@ -689,7 +689,7 @@ void main() {
         async: async,
         future: service.outageOf(agent: agent),
       );
-      final usedUp = AgentOutage.usedUp(resetAt: _today, limitedModel: null);
+      final usedUp = AgentOutage.usedUp(resetAt: _today.toUtc(), limitedModel: null);
 
       bridge
         ..turn(usedUpUntil: () => _today)

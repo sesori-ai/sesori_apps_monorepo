@@ -1,4 +1,5 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriAgentPauseSummary, SesoriAgentPausedBy, SesoriAgentSummary;
+import "package:sesori_shared/sesori_shared.dart"
+    show SesoriAgentOutage, SesoriAgentPauseSummary, SesoriAgentPausedBy, SesoriAgentSummary;
 
 import "../models/agent_outage.dart";
 import "../models/sesori_agent.dart";

@@ -355,6 +355,8 @@ void main() {
   testWidgets("an outage shows in the place of idle only, in words beside its dot, in the list and on the page", (
     tester,
   ) async {
+    PregoSystemDatePatterns.debugSetPatterns({"jm": "HH:mm"});
+    addTearDown(() => PregoSystemDatePatterns.debugSetPatterns(const {}));
     final resetAt = DateTime.now().copyWith(hour: 18, minute: 30).millisecondsSinceEpoch;
     final usedUp = SesoriAgentOutage.usedUp(resetAt: resetAt, limitedModel: null);
     AgentsRow row({
@@ -401,7 +403,7 @@ void main() {
     final colors = PregoDesignSystem.light.colors;
     for (final (key, color, filled, line) in [
       ("sesori-agents-sesori", colors.waitingDot, false, "no allowance left · Orchestrator"),
-      ("sesori-agent-all", colors.waitingDot, false, "no allowance left · resets 6:30 PM · Codex"),
+      ("sesori-agent-all", colors.waitingDot, false, "no allowance left · resets 18:30 · Codex"),
       ("sesori-agent-model", colors.waitingDot, false, "no allowance left for Opus · Codex"),
       ("sesori-agent-failed", colors.fgErrorPrimary, true, "in an error · Codex"),
       ("sesori-agent-newer", colors.fgQuaternary, true, "idle · Codex"),
@@ -432,12 +434,13 @@ void main() {
           loadModels: _noModels,
           createCubit: () => pageCubit,
           name: "SEO",
+          openExternalLink: _noLink,
           openSession: _noSession,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("no allowance left · resets 6:30 PM"), findsOneWidget);
+    expect(find.text("no allowance left · resets 18:30"), findsOneWidget);
   });
 
   testWidgets("Agents lists retired agents under Retired, and each still opens its page", (tester) async {
