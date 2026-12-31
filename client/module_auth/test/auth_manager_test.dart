@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 import "dart:io";
 
+import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/src/auth_config.dart";
@@ -783,6 +784,40 @@ void main() {
       expect(authManager.currentState, const AuthState.unauthenticated());
       verifyNever(() => mockTokenStorage.saveUser(any()));
     });
+
+    for (final (name, signIn) in <(String, Future<void> Function())>[
+      ("browser", () => authManager.startOAuthFlow(provider: AuthProvider.google)),
+      ("email", () => authManager.loginWithEmail(email: "test@example.com", password: "password")),
+      ("native Apple", () => authManager.loginWithApple(idToken: "token", nonce: "nonce")),
+    ]) {
+      test("a first $name sign-in request nobody answers ends after 35 seconds", () {
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer((_) => Completer<http.Response>().future);
+
+        fakeAsync((async) {
+          authManager = AuthManager(
+            mockHttpClient,
+            mockTokenStorage,
+            mockOAuthStorage,
+            FakeOAuthDeviceDescriptorProvider(),
+            lastSignInStorage: lastSignInStorage,
+            keyDirectory: mockKeyDirectory,
+          );
+          final failures = <Object>[];
+          unawaited(signIn().then<void>((_) {}, onError: failures.add));
+
+          async.elapse(const Duration(seconds: 34));
+          expect(failures, isEmpty);
+          async.elapse(const Duration(seconds: 1));
+          expect(failures, [isA<TimeoutException>()]);
+        });
+      });
+    }
 
     test("startOAuthFlow creates header-only session token and sends the device descriptor", () async {
       const authUrl = "https://github.com/login/oauth/authorize?client_id=abc";
