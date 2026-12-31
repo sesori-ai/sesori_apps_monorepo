@@ -11,6 +11,9 @@ const _changeDuration = Duration(milliseconds: 200);
 const _progressDuration = Duration(milliseconds: 300);
 const _messageWidth = 300.0;
 
+/// Up to this text scale the long text's bar has its words beside its button.
+const _sideBySideTextScale = 1.3;
+
 /// A file over the preview limit: its size, and a button that loads it.
 class const LargeFileOffer({
   super.key,
@@ -149,6 +152,28 @@ class const _LongTextBar({
         text: loc.filePreviewFirstPart,
       ),
     };
+    final message = AnimatedSwitcher(
+      duration: context.isReducedMotion ? Duration.zero : _changeDuration,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      child: Text(
+        key: ValueKey(status),
+        status,
+        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+      ),
+    );
+    final button = PregoButtonsSolid(
+      label: switch (more) {
+        LongTextInterrupted() => loc.filePreviewTryAgain,
+        LongTextIdle() || LongTextLoading() => loc.filePreviewLoadMore,
+      },
+      hierarchy: PregoButtonsSolidHierarchy.secondary,
+      size: PregoButtonsSolidSize.md,
+      isLoading: more is LongTextLoading,
+      onPressed: onLoadMore,
+    );
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
         PregoSpacing.xl,
@@ -156,35 +181,22 @@ class const _LongTextBar({
         PregoSpacing.xl,
         PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
-      child: Row(
-        spacing: PregoSpacing.lg,
-        children: [
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: context.isReducedMotion ? Duration.zero : _changeDuration,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: AlignmentDirectional.centerStart,
-                children: [...previous, ?current],
-              ),
-              child: Text(
-                key: ValueKey(status),
-                status,
-                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-              ),
+      child: MediaQuery.textScalerOf(context).scale(1) > _sideBySideTextScale
+          // Beside the button, large text would wrap at every word.
+          ? OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.center,
+              spacing: PregoSpacing.lg,
+              overflowSpacing: PregoSpacing.md,
+              children: [message, button],
+            )
+          : Row(
+              spacing: PregoSpacing.lg,
+              children: [
+                Expanded(child: message),
+                button,
+              ],
             ),
-          ),
-          PregoButtonsSolid(
-            label: switch (more) {
-              LongTextInterrupted() => loc.filePreviewTryAgain,
-              LongTextIdle() || LongTextLoading() => loc.filePreviewLoadMore,
-            },
-            hierarchy: PregoButtonsSolidHierarchy.secondary,
-            size: PregoButtonsSolidSize.md,
-            isLoading: more is LongTextLoading,
-            onPressed: onLoadMore,
-          ),
-        ],
-      ),
     );
   }
 }
@@ -259,11 +271,15 @@ class const _Message({
                 ),
               ),
               const SizedBox(height: PregoSpacing.xl),
-              PregoButtonsSolid(
-                label: action,
-                hierarchy: hierarchy,
-                size: PregoButtonsSolidSize.md,
-                onPressed: onAction,
+              // Shrinks rather than cutting the size off its end in large text.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: PregoButtonsSolid(
+                  label: action,
+                  hierarchy: hierarchy,
+                  size: PregoButtonsSolidSize.md,
+                  onPressed: onAction,
+                ),
               ),
             ],
           ),

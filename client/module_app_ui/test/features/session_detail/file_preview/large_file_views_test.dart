@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/foundation.dart" show debugDefaultTargetPlatformOverride;
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -21,6 +23,11 @@ Future<_MockFilePreviewCubit> _pump(
 }) async {
   final cubit = _MockFilePreviewCubit();
   whenListen(cubit, const Stream<FilePreviewState>.empty(), initialState: state);
+  await _pumpCubit(tester, path: path, cubit: cubit);
+  return cubit;
+}
+
+Future<void> _pumpCubit(WidgetTester tester, {required String path, required FilePreviewCubit cubit}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -38,7 +45,6 @@ Future<_MockFilePreviewCubit> _pump(
   );
   // A loading button never settles.
   await tester.pump(const Duration(seconds: 1));
-  return cubit;
 }
 
 void main() {
@@ -185,6 +191,35 @@ void main() {
       expect(find.text("It changed on your computer while it was loading."), findsOneWidget);
       await tester.tap(find.byType(PregoButtonsSolid));
       verify(cubit.loadMore).called(1);
+    });
+
+    testWidgets("stays where it was scrolled when more of it loads", (tester) async {
+      final states = StreamController<FilePreviewState>();
+      addTearDown(states.close);
+      final cubit = _MockFilePreviewCubit();
+      FilePreviewState lines({required int count}) => FilePreviewShowsLongText(
+        content: [for (var line = 1; line <= count; line++) "line-$line"].join("\n"),
+        loadedBytes: count,
+        byteLength: 34 * _megabyte,
+        more: const LongTextIdle(),
+      );
+      whenListen(cubit, states.stream, initialState: lines(count: 300));
+      await _pumpCubit(tester, path: "/a/orders.csv", cubit: cubit);
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      double offset() => tester
+          .state<ScrollableState>(
+            find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)),
+          )
+          .position
+          .pixels;
+      final before = offset();
+      expect(before, greaterThan(1000));
+
+      states.add(lines(count: 900));
+      await tester.pumpAndSettle();
+
+      expect(offset(), before);
     });
 
     testWidgets("has no bar once it is complete", (tester) async {
