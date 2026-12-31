@@ -32,8 +32,8 @@ import "package:sesori_bridge/src/repositories/home_folder_access_repository.dar
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
-import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
+import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
