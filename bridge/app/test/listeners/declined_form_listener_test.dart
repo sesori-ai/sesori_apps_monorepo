@@ -118,6 +118,30 @@ Sesori declined a form: It can't show what a tool asked for.""";
     expect(notices.sent, hasLength(2));
   });
 
+  for (final reach in [PluginSesoriPromptReach.dropped, PluginSesoriPromptReach.failed]) {
+    test("a notice that goes out again after it ended ${reach.name} still says which forms", () async {
+      final first = Completer<PluginSesoriPromptReach>();
+      notices.reaches.add(first.future);
+      turnRuns();
+      declines();
+      await pumpEventQueue();
+      declines(server: null, reason: PluginFormDeclineReason.unsupported);
+      first.complete(reach);
+      await pumpEventQueue();
+      const secret = "Sesori declined a form: Team Notes asked for something secret.";
+      expect(summaries(), [secret, "$secret\nSesori declined a form: It can't show what a tool asked for."]);
+      expect(
+        notices.sent.last.notice.detail,
+        const SesoriNotice.formsDeclined(
+          forms: [
+            SesoriDeclinedForm(serverName: "Team Notes", reason: SesoriFormDeclineReason.secret),
+            SesoriDeclinedForm(serverName: null, reason: SesoriFormDeclineReason.unsupported),
+          ],
+        ),
+      );
+    });
+  }
+
   test("the line stays after a reload", () async {
     declines();
     await pumpEventQueue();

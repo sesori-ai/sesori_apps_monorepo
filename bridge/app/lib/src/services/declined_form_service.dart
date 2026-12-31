@@ -51,20 +51,20 @@ class DeclinedFormService({required final SessionNoticeService _notices}) {
   Future<void> _deliver({required String sessionId, required _TurnForms turn}) async {
     turn.isDelivering = true;
     while (turn.waiting.isNotEmpty) {
-      var isBuilt = false;
+      var delivered = const <SesoriDeclinedForm>[];
       await _notices.deliver(
         sessionId: sessionId,
         timing: SessionNoticeTiming.derived,
-        build: () {
-          isBuilt = true;
-          final forms = turn.waiting.toList();
-          turn.waiting.clear();
-          return _notice(forms: forms);
-        },
+        // Runs again for each try, so the forms stay until the delivery is over.
+        build: () => _notice(forms: delivered = turn.waiting.toList()),
         onSent: null,
       );
-      // The chat takes no notice, as an archived one.
-      if (!isBuilt) turn.waiting.clear();
+      if (delivered.isEmpty) {
+        // The chat takes no notice, as an archived one.
+        turn.waiting.clear();
+      } else {
+        turn.waiting.removeWhere(delivered.contains);
+      }
     }
     turn.isDelivering = false;
   }
@@ -95,7 +95,7 @@ class _TurnForms() {
   /// Every form declined this turn, so each server and reason is told once.
   final Set<SesoriDeclinedForm> told = {};
 
-  /// Those of [told] no notice was built with yet.
+  /// Those of [told] whose notice isn't delivered yet.
   final List<SesoriDeclinedForm> waiting = [];
   bool isDelivering = false;
 }
