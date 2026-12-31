@@ -124,7 +124,7 @@ void main() {
       parentSessionId: parent,
     );
     await (db.update(db.sessionTable)..where((row) => row.sessionId.equals(id))).write(
-      SessionTableCompanion(title: Value(title)),
+      SessionTableCompanion(catalogTitle: Value(title)),
     );
   }
 
@@ -176,6 +176,7 @@ void main() {
     );
     for (final guidance in [RestartNoticeService.guidance, RestartNoticeService.cutOffGuidance]) {
       expect(guidance, contains("Never write to another session you find in this folder"));
+      expect(guidance, contains("don't start another one for the same work"));
     }
   });
 

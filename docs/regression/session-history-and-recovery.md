@@ -777,7 +777,8 @@ reconnect or restart.
   sub-agents by name with the harness's own id and the way to resume it:
   SendMessage in Claude Code, `resume_agent` before `send_input` in Codex. On any
   other harness it says Sesori doesn't know the id and to start that one again. It
-  tells the agent never to write to another session it finds in the folder. A
+  tells the agent never to write to another session it finds in the folder, and not to
+  start a second sub-agent for work a resumed one goes on with. A
   sub-agent started by another sub-agent isn't listed. Claude Code's sub-agents can be
   resumed after a restart of the bridge, an update included: they keep their history,
   and are told which command was cut off; neither it nor the rest of its shell line runs

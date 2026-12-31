@@ -1115,8 +1115,8 @@ class SessionRepository({
   Future<List<StoppedSubAgent>> stoppedSubAgents({required String pluginId, required Set<String> sessionIds}) async {
     final children = [
       for (final row in [for (final id in sessionIds) await _sessionDao.getSession(sessionId: id)])
-        if (row case SessionDto(:final parentSessionId?, :final backendSessionId, :final title))
-          (parentSessionId: parentSessionId, backendSessionId: backendSessionId, title: title),
+        if (row case SessionDto(:final parentSessionId?, :final backendSessionId, :final title, :final catalogTitle))
+          (parentSessionId: parentSessionId, backendSessionId: backendSessionId, title: title ?? catalogTitle),
     ];
     if (children.isEmpty) return const [];
     List<StoppedSubAgent> describe({required SubAgentResumePluginApi? api}) => [

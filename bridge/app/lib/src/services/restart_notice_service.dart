@@ -45,7 +45,8 @@ class RestartNoticeService({
   static const String _resumeGuidance =
       "Resume a sub-agent the restart stopped, if you can, by its own id, listed below or known from your own chat: "
       "it still knows what it did. Tell it that the restart may have cut off its last command, so it checks what that "
-      "did before running it again. If its id is in neither place, Sesori doesn't know it: start that sub-agent "
+      "did before running it again. A resumed sub-agent goes on by itself, so don't start another one for the same "
+      "work. If its id is in neither place, Sesori doesn't know it: start that sub-agent "
       "again. Never write to another session you find in this folder instead; it is not your sub-agent. Relaunch, "
       "from their worktrees, only the sub-agents you can't resume and the background tasks that stopped.";
 
