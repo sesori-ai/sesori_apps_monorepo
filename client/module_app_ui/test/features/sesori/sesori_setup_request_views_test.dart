@@ -72,6 +72,7 @@ InboxLoaded _loaded({List<SesoriInboxTodo> open = const [], List<SesoriInboxTodo
   olderPages: const InboxOlder.none(),
   olderTodos: const InboxOlder.none(),
   filter: settled.isEmpty ? InboxFilter.open : InboxFilter.done,
+  itemFilter: InboxItemFilter.none,
   waitingPages: const [],
   answeredPages: const [],
   openTodos: open,
