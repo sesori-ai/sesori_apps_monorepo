@@ -185,7 +185,7 @@ class _FakeHostProcessService({
     required ProcessLifetime lifetime,
   }) async {
     expect(includeParentEnvironment, isTrue);
-    expect(lifetime, isA<ProcessMayOutliveBridge>());
+    expect(lifetime, isA<ProcessEndsWithBridge>());
     final gate = spawnGate;
     if (gate != null) await gate;
     return process;

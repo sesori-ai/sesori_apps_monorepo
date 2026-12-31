@@ -432,6 +432,8 @@ class const OpenCodePluginDescriptor({
             processes: host.processes,
             runInShell: io.Platform.isWindows,
             maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+            // `service start` detaches the shared service, which must keep running.
+            lifetime: const ProcessLifetime.mayOutliveBridge(),
           ),
         ),
         probeClientFactory: _probeClientFactory,

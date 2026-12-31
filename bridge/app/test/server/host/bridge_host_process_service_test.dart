@@ -173,8 +173,8 @@ void main() {
       expect(processRepository.boundPids, isEmpty);
     });
 
-    test('command executor spawns stay out of the Windows job object', () async {
-      // `opencode service start` runs through the command executor and
+    test('a command that may outlive the bridge stays out of the Windows job object', () async {
+      // `opencode service start` runs like this and
       // detaches a shared service that must outlive the bridge.
       final process = _FakeProcess(pidValue: 7002);
       starter.process = process;
@@ -186,6 +186,7 @@ void main() {
         runInShell: true,
         includeParentEnvironment: true,
         maxCapturedOutputCharactersPerStream: null,
+        lifetime: const ProcessLifetime.mayOutliveBridge(),
       );
 
       await executor.run(
@@ -757,6 +758,55 @@ void main() {
         await stopped;
 
         expect(await _waitUntilGone(pid: installerPid), isTrue, reason: 'the installer survived');
+      });
+
+      test('a check that takes too long ends what its wrapper script started', () async {
+        if (Platform.isWindows) {
+          return;
+        }
+
+        final home = Directory.systemTemp.createTempSync('slow-check-');
+        addTearDown(() => home.deleteSync(recursive: true));
+        // The harness itself: says which process it is and never answers.
+        final harness = File('${home.path}/harness.sh')
+          ..writeAsStringSync(
+            'echo \$\$ > "${home.path}/pid.tmp"\nmv "${home.path}/pid.tmp" "${home.path}/pid"\nsleep 20\n',
+          );
+        final wrapper = File('${home.path}/wrapper.sh')..writeAsStringSync('/bin/sh "${harness.path}"\nexit 0\n');
+        final realService = BridgeHostProcessService(
+          pluginId: null,
+          processStarter: Process.start,
+          processRepository: ProcessRepository(
+            api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),
+            windowsJobObjectApi: WindowsJobObjectApi(),
+            currentUser: null,
+          ),
+          harnessProcessRepository: harnessProcesses,
+          currentBridge: _testBridge,
+          clock: const ServerClock(),
+          currentUser: null,
+          isWindows: false,
+          bridgeEnvironment: const {},
+        );
+
+        await expectLater(
+          HostProcessCommandExecutor(
+            processes: realService,
+            runInShell: false,
+            includeParentEnvironment: true,
+            maxCapturedOutputCharactersPerStream: null,
+          ).run(
+            executable: '/bin/sh',
+            arguments: [wrapper.path],
+            workingDirectory: null,
+            environment: null,
+            timeout: const Duration(seconds: 3),
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
+
+        final harnessPid = int.parse(File('${home.path}/pid').readAsStringSync().trim());
+        expect(await _waitUntilGone(pid: harnessPid), isTrue, reason: 'the wrapped harness survived');
       });
 
       // A stop, restart or idle suspension of the Hermes plugin ends its process

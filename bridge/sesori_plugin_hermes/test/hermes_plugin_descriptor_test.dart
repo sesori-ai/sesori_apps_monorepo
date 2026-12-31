@@ -627,11 +627,11 @@ void main() {
 
       await plugin.shutdown(budget: null);
       expect(processes.gracefulSignals, [101, 100]);
-      // Stopping a Hermes process leaves its shared gateway running: the user's
-      // own turns run there too.
-      for (final index in [2, 4]) {
+      // Stopping a Hermes process or a command that takes too long leaves the
+      // shared gateway running: the user's own turns run there too.
+      for (final lifetime in processes.lifetimes) {
         expect(
-          processes.lifetimes[index],
+          lifetime,
           isA<ProcessEndsWithBridge>().having((it) => it.sharedHelperArguments, "sharedHelperArguments", {
             "--idle-exit",
           }),

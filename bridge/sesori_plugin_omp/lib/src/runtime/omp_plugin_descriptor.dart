@@ -334,6 +334,7 @@ final class const OmpPluginDescriptor({
     processes: processes,
     runInShell: io.Platform.isWindows,
     maxCapturedOutputCharactersPerStream: 64 * 1024,
+    lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: OmpBinary.sharedHelperArguments),
   );
 
   RuntimeVersionValidator _versionValidator({required HostProcessService processes}) => RuntimeVersionValidator(
