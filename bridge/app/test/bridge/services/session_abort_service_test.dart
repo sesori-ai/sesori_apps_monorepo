@@ -67,6 +67,20 @@ void main() {
       expect(stopped, isTrue);
     });
 
+    test("keeps sub-agents resumable only for an account change", () async {
+      for (final source in SessionStopSource.values) {
+        await service.abortSession(
+          sessionId: "session-1",
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          useAtomicStop: true,
+          source: source,
+        );
+      }
+      expect(sessionRepository.resumable, [
+        for (final source in SessionStopSource.values) source == SessionStopSource.agentAccountSwitch,
+      ]);
+    });
+
     test("announces the stop before the repository abort finishes", () async {
       final startedSessionIds = <String>[];
       final abortStarted = Completer<void>();
@@ -159,12 +173,17 @@ class _FakeSessionRepository() implements SessionRepository {
   Object? resolutionError;
   SessionAbortResult abortResult = const SessionAborted(workKept: false, subAgentsHandled: false);
 
+  /// Whether each stop asked to keep the sub-agents resumable.
+  final List<bool> resumable = [];
+
   @override
   Future<SessionAbortResult> abortSession({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
+    required bool subAgentsResumable,
     required bool useAtomicStop,
   }) async {
+    resumable.add(subAgentsResumable);
     await onAbort?.call(sessionId: sessionId);
     return abortResult;
   }

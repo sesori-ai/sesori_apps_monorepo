@@ -3057,7 +3057,9 @@ abstract class AcpPlugin({
 
     final runningChildCount = childSessionTracker.runningChildren(sessionId: sessionId).length;
     final state = _turnStates[sessionId];
-    if (runningChildCount > 0 && subAgents != PluginAbortSubAgentPolicy.stop) {
+    if (runningChildCount > 0 &&
+        subAgents != PluginAbortSubAgentPolicy.stop &&
+        subAgents != PluginAbortSubAgentPolicy.stopResumable) {
       return PluginAbortRejectedSubAgentsRunning(
         runningSubAgentCount: runningChildCount,
         mainAgentRunning: (state?.pending ?? 0) > 0,

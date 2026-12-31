@@ -1001,6 +1001,7 @@ class FakeSessionRepository({
   Future<SessionAbortResult> abortSession({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
+    required bool subAgentsResumable,
     required bool useAtomicStop,
   }) async {
     final result = await _plugin.abortSession(

@@ -1002,9 +1002,9 @@ final class ClaudeSessionService({
   /// nothing resident, interrupts and tears the process down, cancelling every
   /// task with it.
   Future<PluginAbortResult> abort({required String sessionId, required PluginAbortSubAgentPolicy subAgents}) =>
-      _abort(sessionId: sessionId, subAgents: subAgents, subAgentsResumable: false);
+      _abort(sessionId: sessionId, subAgents: subAgents);
 
-  /// With [subAgentsResumable], a process with running sub-agents ends without
+  /// With `stopResumable`, a process with running sub-agents ends without
   /// the CLI's `interrupt`: that counts as the user stopping them, so the CLI
   /// refuses to resume them later ("was stopped and won't be resumed").
   /// Without it they can go on in the next process, and the CLI tells them
@@ -1012,7 +1012,6 @@ final class ClaudeSessionService({
   Future<PluginAbortResult> _abort({
     required String sessionId,
     required PluginAbortSubAgentPolicy subAgents,
-    required bool subAgentsResumable,
   }) async {
     final state = _turns[sessionId];
     if (state == null) return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
@@ -1021,7 +1020,7 @@ final class ClaudeSessionService({
       // The in-flight abort may have kept work this caller wants stopped; run
       // the requested scope once its fence releases.
       await activeAbort.future;
-      return await _abort(sessionId: sessionId, subAgents: subAgents, subAgentsResumable: subAgentsResumable);
+      return await _abort(sessionId: sessionId, subAgents: subAgents);
     }
     final runningSubAgents = state.runningTaskIds.values.where((type) => type == ClaudeTaskType.subAgent).length;
     if (subAgents == PluginAbortSubAgentPolicy.confirm && runningSubAgents > 0) {
@@ -1076,7 +1075,7 @@ final class ClaudeSessionService({
       // not rearm it, so a pending wakeup cannot survive an abort.
       state.wakeupAt = null;
       try {
-        if (!subAgentsResumable || runningSubAgents == 0) {
+        if (subAgents != PluginAbortSubAgentPolicy.stopResumable || runningSubAgents == 0) {
           await _processes.interrupt(
             sessionId: sessionId,
             selfStartedTurnEnd: state.selfStartedTurn?.future,
@@ -1116,7 +1115,7 @@ final class ClaudeSessionService({
       if (activeSessionIds.isEmpty) return const <String>{};
       await Future.wait([
         for (final sessionId in activeSessionIds)
-          _abort(sessionId: sessionId, subAgents: PluginAbortSubAgentPolicy.stop, subAgentsResumable: true),
+          _abort(sessionId: sessionId, subAgents: PluginAbortSubAgentPolicy.stopResumable),
       ]);
       if (currentWorkState != PluginWorkState.idle) {
         await workState.firstWhere((state) => state == PluginWorkState.idle);

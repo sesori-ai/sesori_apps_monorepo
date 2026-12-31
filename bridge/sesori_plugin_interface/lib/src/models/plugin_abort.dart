@@ -9,6 +9,10 @@ enum PluginAbortSubAgentPolicy() {
 
   /// Interrupt the main agent and every running sub-agent.
   stop,
+
+  /// Like [stop], but not the user's wish: a harness that can resume the
+  /// sub-agents later keeps that possible.
+  stopResumable,
 }
 
 /// Why a plugin could not safely perform a requested stop.
