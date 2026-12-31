@@ -5,7 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/sesori_agent.dart";
 import "push_dispatcher.dart";
-import "push_notification_content_builder.dart" show PushOwnChat, PushPermissionAsker;
+import "push_notification_content_builder.dart" show PushPermissionAsker;
 import "push_session_state_tracker.dart";
 
 /// Pushes the questions and permissions that block on the user. A finished

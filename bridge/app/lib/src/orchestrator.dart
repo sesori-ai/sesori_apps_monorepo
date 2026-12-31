@@ -148,7 +148,6 @@ import "repositories/mcp_repository.dart";
 import "repositories/models/agent_approval.dart";
 import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
-import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
 import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
