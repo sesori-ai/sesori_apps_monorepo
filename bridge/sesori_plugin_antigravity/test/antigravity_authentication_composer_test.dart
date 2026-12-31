@@ -237,17 +237,21 @@ void main() {
   });
 
   test("fails when the CLI rejects the code", () async {
+    final log = StringBuffer();
+    Log.sink = log.writeln;
+    addTearDown(() => Log.sink = null);
     final operation = compose();
     final events = StreamIterator(operation.events);
     final login = printUrl();
     expect(await events.moveNext(), isTrue);
-    await operation.submitCode(code: "wrong");
-    (await login).printLines(['couldn\'t log in: token exchange failed: oauth2: "invalid_grant"']);
+    await operation.submitCode(code: "made-up-code");
+    (await login).printLines(['couldn\'t log in: token exchange failed: oauth2: "invalid_grant"', "read made-up-code"]);
     await (await login).exit(1);
 
     expect(await events.moveNext(), isTrue);
     expect(events.current, isA<PluginAuthenticationFailed>());
     expect(await events.moveNext(), isFalse);
+    expect("$log", allOf(contains("invalid_grant"), contains("read <code>"), isNot(contains("made-up-code"))));
   });
 
   test("fails when the CLI exits before printing a URL", () async {

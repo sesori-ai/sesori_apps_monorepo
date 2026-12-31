@@ -746,6 +746,42 @@ void main() {
       expect(output, isNot(contains("failed to parse encrypted relay message")));
       expect(output, isNot(contains("unhandled msg type")));
     });
+
+    test("a message that can't be read is logged by the kind of its error", () async {
+      final output = await _captureLogOutput(() async {
+        final harness = await _RegistrationHarness.start(
+          repository: FakeBridgeRegistrationRepository()..nextBridgeId = "br_view0001",
+        );
+        try {
+          final phone = await _activatePhone(harness: harness, connId: 9);
+          for (final connId in [9, 10]) {
+            final payload = await frame(utf8.encode('{"text": "made-up value'), encryptor: phone.encryptor);
+            phone.socket.add(<int>[0, connId, ...payload]);
+          }
+          await _sendEncrypted(
+            socket: phone.socket,
+            connId: 9,
+            encryptor: phone.encryptor,
+            message: const RelayMessage.request(
+              id: "after-unreadable",
+              method: "GET",
+              path: "/global/health",
+              headers: {},
+              body: null,
+            ),
+          );
+          await _nextResponse(messages: phone.messages, encryptor: phone.encryptor, requestId: "after-unreadable");
+        } finally {
+          await harness.close();
+        }
+      });
+
+      expect(output, contains("failed to parse encrypted relay message from connID=9"));
+      expect(output, contains("failed to parse decrypted relay message from inactive connID=10"));
+      expect("FormatException".allMatches(output), hasLength(2));
+      expect(output, contains("orchestrator.dart"));
+      expect(output, isNot(contains("made-up value")));
+    });
   });
 
   group("OrchestratorSession relay takeover (ADR A22)", () {

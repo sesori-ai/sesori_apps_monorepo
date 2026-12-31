@@ -28,7 +28,9 @@ final class AntigravityAuthenticationRepository({
   Future<AntigravityLoginProcess>? _spawn;
   Future<void>? _disposal;
 
-  /// The last output lines with URLs removed, for local failure logs.
+  String? _submittedCode;
+
+  /// The last output lines with URLs and the submitted code removed, for local failure logs.
   String get outputTail => _outputTail.join("\n");
 
   /// Spawns the login and completes with the sign-in URL it prints. Fails
@@ -71,6 +73,7 @@ final class AntigravityAuthenticationRepository({
   /// submission per operation and has already normalized the code.
   Future<void> submitCode({required String code}) async {
     final process = await _started();
+    _submittedCode = code;
     await process.writeLine(line: code);
   }
 
@@ -98,7 +101,9 @@ final class AntigravityAuthenticationRepository({
   }
 
   void _keepTail(String line) {
-    _outputTail.add(line.replaceAll(_url, "<url>"));
+    final code = _submittedCode;
+    final withoutUrl = line.replaceAll(_url, "<url>");
+    _outputTail.add(code == null ? withoutUrl : withoutUrl.replaceAll(code, "<code>"));
     if (_outputTail.length > _outputTailLines) _outputTail.removeAt(0);
   }
 

@@ -534,6 +534,25 @@ void main() {
       throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "status", 503)),
     );
   });
+
+  test("a refused form answer is logged by its route and status", () async {
+    final log = StringBuffer();
+    Log.sink = log.writeln;
+    addTearDown(() => Log.sink = null);
+    final api = makeApi(handler: (request) async => http.Response("refused: ${request.body}", 400));
+    await expectLater(
+      api.replyForm(
+        sessionId: "s",
+        formId: "f",
+        body: FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"name": "made-up value"})),
+      ),
+      throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "status", 400)),
+    );
+    expect(
+      "$log",
+      allOf(contains("/api/session/s/form/f/reply"), contains("400"), isNot(contains("made-up value"))),
+    );
+  });
 }
 
 class _Cancellation() implements PluginCatalogCancellationSignal {

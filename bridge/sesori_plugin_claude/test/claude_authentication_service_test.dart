@@ -302,7 +302,7 @@ void main() {
           // The exit is reported before its last stderr line arrives.
           process.reportExit(code: 1);
           await _pump();
-          process.emitStderr(text: "OAuth error: invalid_grant, retry at $_url\n");
+          process.emitStderr(text: "OAuth error: invalid_grant, retry at $_url\nread $_code\n");
           process.exit(code: 1);
           await done;
 
@@ -312,6 +312,7 @@ void main() {
 
       expect(logs, contains("exited with code 1"));
       expect(logs, contains("OAuth error: invalid_grant, retry at <url>"));
+      expect(logs, contains("read <code>#<code>"));
       expect(logs, isNot(contains("private-state")));
       expect(logs, isNot(contains("private-code")));
     });
