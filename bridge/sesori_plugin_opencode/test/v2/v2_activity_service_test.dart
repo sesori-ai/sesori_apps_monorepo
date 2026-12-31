@@ -509,6 +509,66 @@ void main() {
     expect(service.workState, PluginWorkState.busy);
   });
 
+  group("a shell approval", () {
+    // Recorded from OpenCode 2.7.0, with neutral paths.
+    const command = "cd /work/out && echo \\*one\\* > a.txt\ncat a.txt | tr a-z A-Z";
+    const summary = r"    echo \*one\* > a.txt, cat a.txt, tr a-z A-Z";
+    PermissionRequest request({required String callId}) => PermissionRequest.fromJson({
+      "id": "permission",
+      "sessionID": "child",
+      "action": "shell",
+      "resources": const [r"echo \*one\* > a.txt", "cat a.txt", "tr a-z A-Z"],
+      "save": const ["echo *", "cat *", "tr *"],
+      "source": {"type": "tool", "messageID": "asking", "id": callId},
+    });
+
+    setUp(() async {
+      await service.coldStart();
+      repository.message = PluginMessageWithParts(
+        info: assistant.info,
+        parts: [
+          for (final (id, tool, input) in [("other-call", "shell", "ls"), ("call", "shell", command)])
+            PluginMessagePart.tool(
+              id: id,
+              sessionID: "child",
+              messageID: "asking",
+              tool: tool,
+              state: PluginToolState(
+                status: PluginToolStatus.running,
+                title: null,
+                shellCommand: input,
+                output: null,
+                error: null,
+                attachments: const [],
+              ),
+              sesoriTool: null,
+            ),
+        ],
+      );
+    });
+
+    Future<(String?, String?)> descriptions({required PermissionRequest request}) async {
+      final events = await service.handleEvent(
+        envelope: frame(type: "permission.asked", data: request.toJson()),
+      );
+      final pending = await service.getPendingPermissions(sessionId: "child");
+      return (events.whereType<BridgeSsePermissionAsked>().single.description, pending.single.description);
+    }
+
+    test("shows the whole command of the call it names, live and after a reload", () async {
+      const whole = "    cd /work/out && echo \\*one\\* > a.txt\n    cat a.txt | tr a-z A-Z";
+      expect(await descriptions(request: request(callId: "call")), (whole, whole));
+      expect(repository.calls, contains(startsWith("message:child/asking:")));
+    });
+
+    test("says that it shows OpenCode's summary when the command is not found", () async {
+      const labelled = "OpenCode's summary of the command:\n\n$summary";
+      expect(await descriptions(request: request(callId: "gone")), (labelled, labelled));
+      repository.messageFailure = StateError("Fixture message failure");
+      expect(await descriptions(request: request(callId: "call")), (labelled, labelled));
+    });
+  });
+
   test("an interrupted execution retires the session's pending permissions", () async {
     tracker.seed(
       sessions: [root, child],

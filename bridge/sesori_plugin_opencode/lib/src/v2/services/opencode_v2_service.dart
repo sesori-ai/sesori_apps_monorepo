@@ -8,6 +8,7 @@ import "../mappers/v2_form_answer_validator.dart";
 import "../models/openapi/form_info.g.dart";
 import "../models/openapi/form_reply.g.dart";
 import "../models/openapi/permission_request.g.dart";
+import "../models/openapi/permission_source.g.dart";
 import "../models/v2_agent_names.dart";
 import "../models/v2_event.g.dart";
 import "../models/v2_execution_interrupt_reason.dart";
@@ -17,6 +18,7 @@ import "../repositories/opencode_v2_command_echo_tracker.dart";
 import "../repositories/opencode_v2_compaction_tracker.dart";
 import "../repositories/opencode_v2_repository.dart";
 import "../repositories/opencode_v2_turn_usage_tracker.dart";
+import "../repositories/v2_message_mapper.dart";
 import "../repositories/v2_model_mapper.dart";
 import "../sse/v2_event_mapper.dart";
 import "v2_mcp_authentication_service.dart";
@@ -615,8 +617,36 @@ class OpenCodeV2Service({
         _modelMapper.mapPermission(
           permission: permission,
           displaySessionId: _tracker.rootSessionId(sessionId: permission.sessionID),
+          shellCommand: await _shellCommandFor(
+            sessionId: permission.sessionID,
+            action: permission.action,
+            source: permission.source,
+          ),
         ),
   ];
+
+  /// The command of the shell call a permission request names as its [source],
+  /// read from the chat; null for any other request, or when it is not there.
+  Future<String?> _shellCommandFor({
+    required String sessionId,
+    required String action,
+    required PermissionSource? source,
+  }) async {
+    if (!V2MessageMapper.isShellTool(name: action) || source is! PermissionSource00Inline) return null;
+    try {
+      final message = await _repository.getMessage(
+        sessionId: sessionId,
+        messageId: source.messageID,
+        directory: await _directory(sessionId: sessionId),
+      );
+      for (final part in message?.parts ?? const <PluginMessagePart>[]) {
+        if (part case PluginMessagePartTool(:final id, :final state) when id == source.id) return state.shellCommand;
+      }
+    } catch (error) {
+      Log.w("OpenCode v2 could not read the command of a permission request: ${error.runtimeType}");
+    }
+    return null;
+  }
 
   Future<void> replyToQuestion({
     required String questionId,
@@ -758,6 +788,9 @@ class OpenCodeV2Service({
       _mapper.mapInput(
         event: event,
         displaySessionId: sessionId == null ? null : _tracker.rootSessionId(sessionId: sessionId),
+        shellCommand: event is V2PermissionAsked
+            ? await _shellCommandFor(sessionId: event.sessionID, action: event.action, source: event.source)
+            : null,
       ),
     );
     try {
