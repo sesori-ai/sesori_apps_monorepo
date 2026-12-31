@@ -939,6 +939,34 @@ void main() {
       expect(find.bySemanticsLabel(RegExp("Call baker")), findsOneWidget);
     });
 
+    for (final (showsHeading, barStart) in [(true, PregoSpacing.xs), (false, 0.0)]) {
+      testWidgets("loses its lighter background, from edge to edge, heading: $showsHeading", (tester) async {
+        final states = StreamController<InboxState>();
+        addTearDown(states.close);
+        whenListen(cubit, states.stream, initialState: loaded(open: [item, next], tracksRead: true));
+        await pump(
+          tester,
+          child: SesoriInboxView(
+            onOpenPage: ({required page}) {},
+            onOpenTodo: ({required todo}) {},
+            showsHeading: showsHeading,
+          ),
+        );
+        final background = find.ancestor(of: row, matching: find.byType(Material)).first;
+        expect(tester.widget<Material>(background).color, light.bgSurface2);
+        final list = tester.getRect(find.byType(SesoriInboxView));
+        expect(
+          (tester.getRect(background).left, tester.getRect(background).right),
+          (list.left, list.right),
+        );
+        expect(tester.getRect(find.byKey(const Key("sesori-priority-bar-turning"))).left, list.left + barStart);
+
+        states.add(loaded(open: [item.copyWith(readAt: 50, lastReadAt: 50), next], tracksRead: true));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Material>(background).color?.a, 0);
+      });
+    }
+
     testWidgets("switches at once with reduced motion", (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
         disableAnimations: true,

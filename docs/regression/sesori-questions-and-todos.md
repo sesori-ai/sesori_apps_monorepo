@@ -37,7 +37,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
 - The app shows an unread waiting page or To-do with a red dot on its glyph and its title and second line bold in the
-  full text colour, an approval until it is answered. Every other row, in all four lists, has both in regular weight and
+  full text colour, over a slightly lighter background from edge to edge (an approval keeps its card), an approval until
+  it is answered. Every other row, in all four lists, has both in regular weight and
   grey, its priority bar faded and its Urgent tag outlined instead of filled. The time and the plain tags are a step
   quieter than the title in both. A row that turns read fades (at once with reduced motion) and keeps its height and
   place: the Updated or Back from snooze tag goes but its place stays while the list is open, and at large text sizes

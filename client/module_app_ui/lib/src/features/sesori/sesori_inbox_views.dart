@@ -672,17 +672,14 @@ SesoriInboxPriority? _shownPriority({required InboxOpenItem item}) {
 /// How long a row takes to turn read or unread.
 const _readFade = Duration(milliseconds: 200);
 
-// TEMPORARY, for the pictures: version B, a lighter background for unread rows.
-const _unreadBackground = bool.fromEnvironment("INBOX_B");
-
 /// How far [read] is on the way to [unread]: 0 for a read row, 1 for an unread one.
 Color _readColor({required Color read, required Color unread, required double emphasis}) =>
     Color.lerp(read, unread, emphasis) ?? unread;
 
 /// An item in the list: a glyph for its kind, its title, a one-line summary
 /// and its tags. An unread item has a red dot on its glyph, and its title and
-/// summary are bold in the full text colour; a read one's are regular and
-/// grey. Its time and tags follow, a step quieter, and a read one's priority
+/// summary are bold in the full text colour, over a lighter background from
+/// edge to edge; a read one's are regular and grey. Its time and tags follow, a step quieter, and a read one's priority
 /// is toned down. An item that changed since the user read it has an orange dot and an orange
 /// Updated tag instead, and one back from a snooze a tag that says so. A waiting urgent or high item has a bar in its
 /// priority's colour at its leading edge. Its time stands beside the title, or
@@ -854,7 +851,8 @@ class _InboxRowState() extends State<_InboxRow> {
       padding: EdgeInsets.symmetric(horizontal: widget.inset),
       child: marked,
     );
-    if (!_unreadBackground || approval != null) return inset;
+    // A pinned approval stands on a card of its own.
+    if (approval != null) return inset;
     return Material(
       color: prego.colors.bgSurface2.withValues(alpha: emphasis),
       child: inset,
