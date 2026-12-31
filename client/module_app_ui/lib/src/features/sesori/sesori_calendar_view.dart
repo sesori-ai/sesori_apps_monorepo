@@ -10,7 +10,6 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
-import "sesori_filter_chip.dart";
 import "sesori_status_view.dart";
 
 /// The open profile's calendar, read-only: when its duties fire over the next
@@ -101,11 +100,11 @@ class const _OwnerChips({required final CalendarLoaded loaded, required final Ca
   @override
   Widget build(BuildContext context) {
     final CalendarLoaded(:agentNames, :owner) = loaded;
-    SesoriFilterChip chip({required Key key, required String text, required CalendarOwner? value}) => SesoriFilterChip(
+    PregoFilterChip chip({required Key key, required String text, required CalendarOwner? value}) => PregoFilterChip(
       key: key,
       text: text,
       count: null,
-      size: SesoriFilterChipSize.wide,
+      size: PregoFilterChipSize.wide,
       isSelected: owner == value,
       onTap: () => cubit.selectOwner(owner: owner == value ? null : value),
     );

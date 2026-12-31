@@ -1531,6 +1531,54 @@ void main() {
       expect(loaded.olderTodos, const InboxOlder.available(cursor: "todos-2"));
     });
 
+    test(
+      "an item that is open again shows once, in Open, though a slice asked for before holds it as settled",
+      () async {
+        final slice = Completer<ApiResponse<SesoriInboxSettledTodos>>();
+        when(
+          () => inboxRepository.loadOlderTodos(profileId: "main", before: "todos-1"),
+        ).thenAnswer((_) => slice.future);
+        final cubit = createCubit();
+        await pumpEventQueue();
+        unawaited(cubit.showOlder(list: InboxDoneList.todos));
+
+        void reload({required SesoriInboxTodo changed}) {
+          inboxes["main"] = SesoriInbox(
+            pages: [_answered],
+            todos: [changed, _settled],
+            settledPageCount: 1,
+            settledTodoCount: 3,
+            olderPages: null,
+            olderTodos: "todos-1",
+            unread: null,
+            handedOverPages: null,
+            handedOverTodos: null,
+          );
+          countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1, unread: null));
+        }
+
+        // It comes back while the slice that still has it settled is on its way.
+        reload(changed: oldest.copyWith(state: const SesoriInboxTodoState.open()));
+        await pumpEventQueue();
+        slice.complete(ApiResponse.success(SesoriInboxSettledTodos(todos: [oldest], older: null)));
+        await pumpEventQueue();
+        var loaded = cubit.state as InboxLoaded;
+        expect(loaded.olderTodos, const InboxOlder.none(), reason: "the slice landed");
+        expect(loaded.openItems.map((item) => item.id), [oldest.id]);
+        expect(loaded.doneItems.map((item) => item.id), isNot(contains(oldest.id)));
+
+        // Settled again, it is under Done once, as it ended now.
+        reload(
+          changed: oldest.copyWith(state: const SesoriInboxTodoState.done(note: "Now", settledAt: 90)),
+        );
+        await pumpEventQueue();
+        loaded = cubit.state as InboxLoaded;
+        expect(loaded.openItems, isEmpty);
+        final shown = loaded.doneItems.where((item) => item.id == oldest.id);
+        expect(shown.map((item) => item.settledAt), [90]);
+      },
+    );
+
     test("a reload keeps the older items already shown, with newly settled ones on top", () async {
       when(() => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1")).thenAnswer(
         (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: "pages-2")),

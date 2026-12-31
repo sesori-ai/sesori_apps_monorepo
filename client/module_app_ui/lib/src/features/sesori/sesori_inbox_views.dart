@@ -18,7 +18,6 @@ import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "sesori_agent_parts.dart";
-import "sesori_filter_chip.dart";
 import "sesori_inbox_item_menu.dart";
 import "sesori_status_view.dart";
 
@@ -340,7 +339,7 @@ class const _Filters({required final InboxLoaded loaded, required final bool com
         spacing: compact ? PregoSpacing.xs : PregoSpacing.sm,
         children: [
           for (final filter in InboxFilter.values)
-            SesoriFilterChip(
+            PregoFilterChip(
               key: Key("sesori-inbox-filter-${filter.name}"),
               text: switch (filter) {
                 InboxFilter.open => loc.sesoriInboxFilterOpen,
@@ -355,7 +354,7 @@ class const _Filters({required final InboxLoaded loaded, required final bool com
                 InboxFilter.done => null,
               },
               isSelected: loaded.filter == filter,
-              size: compact ? SesoriFilterChipSize.small : SesoriFilterChipSize.regular,
+              size: compact ? PregoFilterChipSize.small : PregoFilterChipSize.regular,
               onTap: () => context.read<InboxCubit>().showFilter(filter: filter),
             ),
         ],
