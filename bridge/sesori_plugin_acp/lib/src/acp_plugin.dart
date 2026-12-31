@@ -211,11 +211,11 @@ abstract class AcpPlugin({
 
   final Map<String, PluginSessionStatus> _sessionStatuses = {};
 
-  /// Times of the initial user messages this bridge process synthesized, by
-  /// session. History replay reuses that message identity to avoid a load/SSE
-  /// race rendering the same prompt twice, and its time because ACP replay
-  /// carries none.
-  final Map<String, PluginMessageTime> _syntheticInitialPromptTimes = {};
+  /// The initial user messages this bridge process synthesized, by session.
+  /// History replay reuses that message identity to avoid a load/SSE race
+  /// rendering the same prompt twice, and its time because ACP replay carries
+  /// none.
+  final Map<String, AcpReplayInitialUserMessage> _syntheticInitialPrompts = {};
 
   /// Per-session turn-queue state. ACP agents run one turn per session at a
   /// time, so turns are serialized behind each session's chain here; all
@@ -1360,7 +1360,14 @@ abstract class AcpPlugin({
       createdAtMs: createdAt,
     );
     if (initialPromptEvents.isNotEmpty) {
-      _syntheticInitialPromptTimes[session.sessionId] = eventMapper.localUserMessageTime(createdAtMs: createdAt);
+      _syntheticInitialPrompts[session.sessionId] = (
+        id: AcpEventMapper.initialUserMessageId(session.sessionId),
+        time: eventMapper.localUserMessageTime(createdAtMs: createdAt),
+        texts: {
+          for (final sent in [parts, visibleParts])
+            sent.whereType<PluginPromptPartText>().map((part) => part.text).join(),
+        },
+      );
       initialPromptEvents.forEach(emitEvent);
     }
     if (parts.isEmpty) {
@@ -3401,7 +3408,7 @@ abstract class AcpPlugin({
     _pendingSelections.remove(sessionId);
     if (_lastTurnSessionId == sessionId) _lastTurnSessionId = null;
     _sessionStatuses.remove(sessionId);
-    _syntheticInitialPromptTimes.remove(sessionId);
+    _syntheticInitialPrompts.remove(sessionId);
     _residentSessions.remove(sessionId);
     _createdSessions.remove(sessionId);
     _sesoriReloads.remove(sessionId);
@@ -3500,10 +3507,7 @@ abstract class AcpPlugin({
           // Replayed messages must carry the same `agent` the live mapper stamps,
           // or a reloaded session reports a different agent than the live one did.
           agentId: eventMapper.pluginId,
-          initialUserMessage: switch (_syntheticInitialPromptTimes[sessionId]) {
-            final time? => (id: AcpEventMapper.initialUserMessageId(sessionId), time: time),
-            null => null,
-          },
+          initialUserMessage: _syntheticInitialPrompts[sessionId],
           messageIdOverride: null,
           messageTimeResolver: null,
           // Reclassify a halt notice (e.g. Cursor's account/plan gate) the same way

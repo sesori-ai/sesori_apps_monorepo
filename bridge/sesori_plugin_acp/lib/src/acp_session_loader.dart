@@ -17,8 +17,9 @@ import "repositories/trackers/acp_tool_content_tracker.dart";
 typedef AcpReplayUserMessageIdOverride = String? Function({required String acpMessageId});
 
 /// The identity and time this bridge process gave a session's live first
-/// prompt, which the first replayed user message reuses.
-typedef AcpReplayInitialUserMessage = ({String id, PluginMessageTime time});
+/// prompt, which the first replayed user message reuses when its text is one
+/// of [texts]: the prompt as sent, and the part of it the user sees.
+typedef AcpReplayInitialUserMessage = ({String id, PluginMessageTime time, Set<String> texts});
 typedef AcpReplayMessageTimeResolver = PluginMessageTime? Function({required Map<String, dynamic> params});
 typedef AcpReplayToolPartReplacement = PluginMessagePart? Function({
   required String toolCallId,
@@ -84,7 +85,9 @@ class AcpReplayCollector({
 
   /// Identity and time for the first replayed user message. ACP replay carries
   /// no message time, so without the live stamp the prompt would reload
-  /// undated. Null leaves that message with its replayed identity and time.
+  /// undated. A replay that starts later, as after a compaction, holds another
+  /// message first, which must not replace the stored prompt under its id. Null
+  /// leaves that message with its replayed identity and time.
   required final AcpReplayInitialUserMessage? initialUserMessage,
 
   /// The live mapper's pure hook. Null retains standard ACP envelopes unchanged.
@@ -126,7 +129,7 @@ class AcpReplayCollector({
   final Map<String, _InsertedAssistantMessage> _insertedById = {};
   final Map<String, int> _draftIdOccurrences = {};
   int _seq = 0;
-  bool _hasUserDraft = false;
+  _Draft? _firstUserDraft;
   bool _startsUserMessage = false;
   _PendingAssistantContent? _pendingAssistantContent;
 
@@ -403,6 +406,7 @@ class AcpReplayCollector({
     required _AcpReplayAssistantSelection selection,
     required AcpReplayToolPartReplacement? materializationToolPartReplacement,
   }) {
+    _identifyInitialUserMessage();
     final messages = <PluginMessageWithParts>[];
     for (final entry in _entries) {
       switch (entry) {
@@ -436,6 +440,22 @@ class AcpReplayCollector({
     return messages;
   }
 
+  /// Names the first user message by [initialUserMessage] when it is that
+  /// prompt. Only the whole replay tells, as a text can arrive in chunks.
+  void _identifyInitialUserMessage() {
+    final initial = initialUserMessage;
+    final draft = _firstUserDraft;
+    if (initial == null || draft == null) return;
+    final text = _withoutWhitespace(text: _contentText(draft: draft));
+    if (!initial.texts.any((sent) => _withoutWhitespace(text: sent) == text)) return;
+    draft
+      ..id = initial.id
+      ..time = initial.time;
+  }
+
+  /// Harnesses trim a prompt and join its text blocks each in their own way.
+  static String _withoutWhitespace({required String text}) => text.replaceAll(RegExp(r"\s+"), "");
+
   PluginMessageWithParts? _buildMessage({
     required _Draft draft,
     required _AcpReplayAssistantSelection selection,
@@ -445,7 +465,7 @@ class AcpReplayCollector({
     // lone assistant message) is surfaced as an error message so a reloaded
     // session matches the live rendering. Only a pure-text terminal notice
     // qualifies — no reasoning, no tools — matching the shape the backend emits.
-    final assistantText = _assistantText(draft: draft);
+    final assistantText = _contentText(draft: draft);
     if (draft.role == "assistant" &&
         draft.acpMessageId == null &&
         draft.reasoning.isEmpty &&
@@ -500,7 +520,7 @@ class AcpReplayCollector({
     );
   }
 
-  String _assistantText({required _Draft draft}) {
+  String _contentText({required _Draft draft}) {
     final buffer = StringBuffer();
     for (final entry in draft.entries) {
       if (entry case _AssistantContentEntry(mutation: AcpTextDeltaMutation(:final delta))) {
@@ -720,13 +740,9 @@ class AcpReplayCollector({
     required String? overrideId,
     required AcpContentTracker? contentTracker,
   }) {
-    final isFirstUser = role == "user" && !_hasUserDraft;
-    if (role == "user") _hasUserDraft = true;
-    final defaultId =
+    final identity =
         overrideId ??
         (messageId != null && messageId.isNotEmpty ? "$sessionId-m$messageId-$role" : "$sessionId-h${_seq++}-$role");
-    final initial = isFirstUser ? initialUserMessage : null;
-    final identity = initial?.id ?? defaultId;
     final occurrence = (_draftIdOccurrences[identity] ?? 0) + 1;
     _draftIdOccurrences[identity] = occurrence;
     final draft = _Draft(
@@ -735,7 +751,7 @@ class AcpReplayCollector({
       acpMessageId: messageId,
       contentTracker: contentTracker ?? AcpContentTracker(),
     );
-    if (initial != null) draft.time = initial.time;
+    if (role == "user") _firstUserDraft ??= draft;
     _drafts.add(draft);
     _entries.add(draft);
     return draft;
@@ -795,7 +811,7 @@ final class _InsertedAssistantMessage({
 
 class _Draft({
   required final String role,
-  required final String id,
+  required var String id,
 
   /// The ACP `messageId` this draft groups, when the agent stamped one.
   required var String? acpMessageId,
