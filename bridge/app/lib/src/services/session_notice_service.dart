@@ -300,7 +300,7 @@ class SessionNoticeService({
             return SessionNoticeOutcome.nothingToSend;
           // Off the lane, first in the session's line, so no later notice
           // overtakes it while its harness may still drop it.
-          case _Unconfirmed(:final reachesAgent):
+          case _Unconfirmed(:final notice, :final reachesAgent):
             idle = Completer<void>();
             cleanIdle = Completer<void>();
             // Before the answer: a notice that joins the line or a harness
@@ -338,6 +338,9 @@ class SessionNoticeService({
               // and later notices too, so they wait without a limit.
               case PluginSesoriPromptReach.failed || PluginSesoriPromptReach.uncertain:
                 if (reach == PluginSesoriPromptReach.failed) {
+                  _reaches.add(
+                    SessionNoticeBlocked(sessionId: sessionId, notice: notice, cause: SessionNoticeBlockCause.failed),
+                  );
                   await onNotTaken?.call();
                 } else {
                   // Its agent may have it, so only a later signal counts.
@@ -573,9 +576,11 @@ class SessionNoticeService({
           null,
           stackTrace,
         );
-        _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
+        _reaches.add(
+          SessionNoticeBlocked(sessionId: sessionId, notice: notice, cause: SessionNoticeBlockCause.unconfirmed),
+        );
         _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
-        return _Unconfirmed(reachesAgent: Future.value(PluginSesoriPromptReach.uncertain));
+        return _Unconfirmed(notice: notice, reachesAgent: Future.value(PluginSesoriPromptReach.uncertain));
       }
       if (error is PluginOperationException &&
           error.statusCode == 503 &&
@@ -585,7 +590,16 @@ class SessionNoticeService({
         return const _Waiting(atMost: null);
       }
       _reaches.add(
-        SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: cause is LeftBehindHarnessException),
+        SessionNoticeBlocked(
+          sessionId: sessionId,
+          notice: notice,
+          cause: switch (cause) {
+            LeftBehindHarnessException() => SessionNoticeBlockCause.oldProcess,
+            _ when _sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId) =>
+              SessionNoticeBlockCause.unconfirmed,
+            _ => SessionNoticeBlockCause.failed,
+          },
+        ),
       );
       if (cause is! LeftBehindHarnessException) rethrow;
       // Nobody taps Retry on a notice. Every later one would be refused too,
@@ -614,10 +628,12 @@ class SessionNoticeService({
     // it unread when a Stop cancels what that turn holds, or fail before its
     // agent read it; it is recorded only once read, and sent again otherwise.
     if (reachesAgent != null) {
-      _reaches.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: false));
+      _reaches.add(
+        SessionNoticeBlocked(sessionId: sessionId, notice: notice, cause: SessionNoticeBlockCause.unconfirmed),
+      );
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       if (isOpeningNotice) _startHoldLimit(sessionId: sessionId, place: place);
-      return _Unconfirmed(reachesAgent: reachesAgent);
+      return _Unconfirmed(notice: notice, reachesAgent: reachesAgent);
     }
     await _recordSent(sessionId: sessionId, onSent: onSent);
     return const _Sent();
@@ -828,9 +844,20 @@ final class const SessionNoticeBlocked({
   required super.sessionId,
   required final SessionNotice notice,
 
-  /// Whether a harness process an earlier bridge left is what refused it.
-  required final bool byOldProcess,
+  required final SessionNoticeBlockCause cause,
 }) extends SessionNoticeReach;
+
+/// Why a notice did not reach its agent.
+enum SessionNoticeBlockCause() {
+  /// A harness process an earlier bridge left still runs.
+  oldProcess,
+
+  /// The harness failed, as at its start, and surely has nothing of it.
+  failed,
+
+  /// The harness may have it, but nobody knows whether the agent read it.
+  unconfirmed,
+}
 
 /// What a delivery's build decided right before the send.
 sealed class const SessionNoticeDraft();
@@ -855,7 +882,10 @@ final class const _NothingToSend() extends _Attempt;
 
 /// Sent, but the harness says whether the agent read it only once
 /// [reachesAgent] completes.
-final class const _Unconfirmed({required final Future<PluginSesoriPromptReach> reachesAgent}) extends _Attempt;
+final class const _Unconfirmed({
+  required final SessionNotice notice,
+  required final Future<PluginSesoriPromptReach> reachesAgent,
+}) extends _Attempt;
 
 final class const _Waiting({required final Duration? atMost}) extends _Attempt;
 

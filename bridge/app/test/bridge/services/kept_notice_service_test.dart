@@ -461,13 +461,17 @@ void main() {
       await pumpEventQueue();
       SessionNotice sentNotice() => notices.sent.last.notice;
       unreachable.noteBlocked(
-        blocked: SessionNoticeBlocked(sessionId: "ses-a", notice: sentNotice(), byOldProcess: false),
+        blocked: SessionNoticeBlocked(
+          sessionId: "ses-a",
+          notice: sentNotice(),
+          cause: SessionNoticeBlockCause.unconfirmed,
+        ),
       );
       await tell(text: "second");
       await pumpEventQueue();
       final second = sentNotice() as NamedSessionNotice;
       unreachable.noteBlocked(
-        blocked: SessionNoticeBlocked(sessionId: "ses-a", notice: second, byOldProcess: false),
+        blocked: SessionNoticeBlocked(sessionId: "ses-a", notice: second, cause: SessionNoticeBlockCause.unconfirmed),
       );
       reach.complete(PluginSesoriPromptReach.uncertain);
       await pumpEventQueue();

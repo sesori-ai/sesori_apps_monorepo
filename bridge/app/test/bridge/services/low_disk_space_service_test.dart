@@ -338,7 +338,7 @@ class _Push() implements PushDispatcher {
     required String todoId,
     required SesoriNotificationKind kind,
     required String? agentId,
-    required String senderName,
+    required String? senderName,
     required String title,
     required String body,
   }) async {

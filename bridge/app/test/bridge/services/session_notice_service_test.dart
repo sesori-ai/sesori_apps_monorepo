@@ -1223,8 +1223,8 @@ void main() {
       final subscription = service.noticeReaches.listen(
         (reach) => reaches.add(switch (reach) {
           SessionNoticeReached(:final sessionId) => "$sessionId reached",
-          SessionNoticeBlocked(:final sessionId, :final notice, :final byOldProcess) =>
-            "$sessionId blocked: ${notice.summary}${byOldProcess ? " by an old process" : ""}",
+          SessionNoticeBlocked(:final sessionId, :final notice, :final cause) =>
+            "$sessionId blocked, ${cause.name}: ${notice.summary}",
         }),
       );
       addTearDown(subscription.cancel);
@@ -1240,7 +1240,7 @@ void main() {
       prompts.failures.add(StateError("signed out"));
       expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.dropped);
       await pumpEventQueue();
-      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+      expect(reaches, ["s1 blocked, failed: ${_notice.summary}"]);
     });
 
     test("one an old process refused is blocked by it, until it goes out", () async {
@@ -1252,7 +1252,7 @@ void main() {
       );
       await _derived(service: service, sessionId: "s1");
       await pumpEventQueue();
-      expect(reaches, ["s1 blocked: ${_notice.summary} by an old process", "s1 reached"]);
+      expect(reaches, ["s1 blocked, oldProcess: ${_notice.summary}", "s1 reached"]);
     });
 
     test("one the harness took is blocked until its agent read it", () async {
@@ -1260,7 +1260,7 @@ void main() {
       prompts.reaches.add(reach.future);
       final delivery = _derived(service: service, sessionId: "s1");
       await pumpEventQueue();
-      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+      expect(reaches, ["s1 blocked, unconfirmed: ${_notice.summary}"]);
 
       reach.complete(PluginSesoriPromptReach.read);
       await delivery;
@@ -1284,7 +1284,11 @@ void main() {
         ..idle(sessionId: "s1");
       expect(await delivery, SessionNoticeOutcome.nothingToSend);
       await pumpEventQueue();
-      expect(reaches, ["s1 blocked: ${_notice.summary}", "s1 reached"]);
+      expect(reaches, [
+        "s1 blocked, unconfirmed: ${_notice.summary}",
+        "s1 blocked, failed: ${_notice.summary}",
+        "s1 reached",
+      ]);
     });
 
     test("one whose send a Stop overtook is blocked", () async {
@@ -1295,7 +1299,7 @@ void main() {
 
       aborts.started(sessionId: "s1");
       await pumpEventQueue();
-      expect(reaches, ["s1 blocked: ${_notice.summary}"]);
+      expect(reaches, ["s1 blocked, unconfirmed: ${_notice.summary}"]);
     });
 
     test("one that waits for a turn, or ends with the bridge while it does, is neither", () async {

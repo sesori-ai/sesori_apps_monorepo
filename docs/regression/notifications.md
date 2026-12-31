@@ -176,6 +176,12 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   under. iOS doesn't tell the app that number, so there it uses the filing's: with the app open, a late silent push for
   the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load.
   The banner of a `notify_user` notification stays.
+- When something waits for Sesori itself for 10 minutes and its harness is ready, the phone gets one `agent_urgent` push,
+  "Sesori isn't answering on <computer>", without a sender's name. The body says whether the harness doesn't start, an
+  old process of it still runs, or it isn't responding, and never what waits. One per blocked stretch, also across a
+  bridge restart; the next notice that reaches Sesori ends the stretch. Only a push that failed is tried again, 10
+  minutes later. None while Sesori's turn runs or waits for the user, its allowance is used up, or its harness is signed
+  out, turned off, outdated or not installed.
 - A `notify_user` notification pushes `<sender>: <title>` (the agent's name, or `Sesori`) and its body under the
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
   Sesori) and no session, collapsed per To-do. Unlike other pushes, the bridge waits for the send and reads the

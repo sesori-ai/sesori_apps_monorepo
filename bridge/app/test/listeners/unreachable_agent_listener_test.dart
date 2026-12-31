@@ -5,6 +5,10 @@ import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/unreachable_agent_listener.dart";
+import "package:sesori_bridge/src/push/push_dispatcher.dart";
+import "package:sesori_bridge/src/push/push_send_outcome.dart";
+import "package:sesori_bridge/src/repositories/agent_outage_repository.dart";
+import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -19,6 +23,7 @@ import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/unreachable_agent_service.dart";
+import "package:sesori_bridge/src/services/unreachable_sesori_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgeSseSessionSignInFailed;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -71,6 +76,8 @@ void main() {
   late _Sessions sessions;
   late _Plugins plugins;
   late ScriptedSessionNotices notices;
+  late _Outages outages;
+  late _Push push;
 
   Future<WorkItem> addDutyItem({required String name}) => work.add(
     sessionId: "seo",
@@ -134,6 +141,8 @@ void main() {
     )).id;
     sessions = _Sessions();
     plugins = _Plugins();
+    outages = _Outages();
+    push = _Push();
   });
 
   void run(void Function(FakeAsync async, _Bridge bridge) body) => fakeAsync((async) {
@@ -141,7 +150,16 @@ void main() {
     notices = ScriptedSessionNotices();
     body(
       async,
-      _Bridge(agents: agents, messages: messages, work: work, sessions: sessions, plugins: plugins, notices: notices),
+      _Bridge(
+        agents: agents,
+        messages: messages,
+        work: work,
+        sessions: sessions,
+        plugins: plugins,
+        notices: notices,
+        outages: outages,
+        push: push,
+      ),
     );
   });
 
@@ -193,7 +211,7 @@ void main() {
         plugins.blocker = blocker;
         bridge.blocked(
           notice: _message,
-          byOldProcess: blocker == null,
+          cause: blocker == null ? SessionNoticeBlockCause.oldProcess : SessionNoticeBlockCause.failed,
         );
         async.elapse(UnreachableAgentService.tellAfter);
         expect(
@@ -360,6 +378,8 @@ void main() {
         sessions: sessions,
         plugins: plugins,
         notices: notices,
+        outages: outages,
+        push: push,
       )..blocked(notice: _message);
       async.elapse(const Duration(hours: 1));
       expect(notices.sent, tellsOnce());
@@ -572,15 +592,97 @@ void main() {
     });
   });
 
-  test("tells nothing when Sesori itself is blocked", () {
-    run((async, bridge) {
-      bridge.blocked(
-        notice: _dutyNotice(item: audit),
-        sessionId: "orchestrator",
-      );
-      async.elapse(const Duration(hours: 1));
-      expect(notices.sent, isEmpty);
-      expect(notices.outcomes, isEmpty);
+  group("Sesori itself blocked", () {
+    const title = "Sesori isn't answering on Studio";
+    const startFails = "Fake Code doesn't start. Sesori keeps trying. Open Sesori for details.";
+    const oldProcess = "An old Fake Code process is still running. If this stays, restart the computer.";
+    const silent = "Fake Code isn't responding. Open Sesori and send a message to try again.";
+
+    setUp(() => plugins.blocker = null);
+
+    void block({required _Bridge bridge, required SessionNoticeBlockCause cause}) =>
+        bridge.blocked(notice: _message, sessionId: "orchestrator", cause: cause);
+
+    for (final (cause, blocker, body) in [
+      (SessionNoticeBlockCause.failed, null, startFails),
+      (SessionNoticeBlockCause.failed, HarnessStartBlocker.failed, startFails),
+      (SessionNoticeBlockCause.oldProcess, null, oldProcess),
+      (SessionNoticeBlockCause.unconfirmed, null, silent),
+    ]) {
+      test("tells the phone once after ten minutes (${cause.name}, ${blocker?.name}), and Sesori nothing", () {
+        run((async, bridge) {
+          plugins.blocker = blocker;
+          block(bridge: bridge, cause: cause);
+          async.elapse(const Duration(minutes: 9, seconds: 59));
+          expect(push.sent, isEmpty);
+          async.elapse(const Duration(seconds: 1));
+          expect(push.sent, [(title, body)]);
+
+          block(bridge: bridge, cause: cause);
+          async.elapse(const Duration(hours: 2));
+          expect(push.sent, hasLength(1));
+          expect(notices.outcomes, isEmpty);
+        });
+      });
+    }
+
+    test("a restart tells nothing again, and a new stretch after a notice got through does", () {
+      run((async, bridge) {
+        block(bridge: bridge, cause: SessionNoticeBlockCause.failed);
+        async.elapse(UnreachableAgentService.tellAfter);
+        unawaited(bridge.listener.dispose());
+      });
+      run((async, bridge) {
+        block(bridge: bridge, cause: SessionNoticeBlockCause.failed);
+        async.elapse(const Duration(hours: 1));
+        expect(push.sent, hasLength(1));
+
+        bridge.reached(sessionId: "orchestrator");
+        async.elapse(Duration.zero);
+        block(bridge: bridge, cause: SessionNoticeBlockCause.failed);
+        async.elapse(UnreachableAgentService.tellAfter);
+        expect(push.sent, hasLength(2));
+      });
+    });
+
+    test("tells nothing when a notice got through in time", () {
+      run((async, bridge) {
+        block(bridge: bridge, cause: SessionNoticeBlockCause.failed);
+        async.elapse(const Duration(minutes: 9));
+        bridge.reached(sessionId: "orchestrator");
+        async.elapse(const Duration(hours: 1));
+        expect(push.sent, isEmpty);
+      });
+    });
+
+    test("waits while its turn runs, its allowance is used up or its harness isn't ready", () {
+      run((async, bridge) {
+        block(bridge: bridge, cause: SessionNoticeBlockCause.unconfirmed);
+        sessions.quietness = SessionQuietness.working;
+        async.elapse(UnreachableAgentService.tellAfter);
+        sessions.quietness = SessionQuietness.quiet;
+        outages.isUsedUp = true;
+        async.elapse(UnreachableAgentService.tellAfter);
+        outages.isUsedUp = false;
+        plugins.blocker = HarnessStartBlocker.signInRequired;
+        async.elapse(UnreachableAgentService.tellAfter);
+        expect(push.sent, isEmpty);
+
+        plugins.blocker = null;
+        async.elapse(UnreachableAgentService.tellAfter);
+        expect(push.sent, [(title, silent)]);
+      });
+    });
+
+    test("tries a push that failed again, but not one without a phone", () {
+      run((async, bridge) {
+        push.outcome = const PushNotDelivered(reason: PushUndeliveredReason.pushError);
+        block(bridge: bridge, cause: SessionNoticeBlockCause.oldProcess);
+        async.elapse(UnreachableAgentService.tellAfter);
+        push.outcome = const PushNotDelivered(reason: PushUndeliveredReason.noDevice);
+        async.elapse(const Duration(hours: 1));
+        expect(push.sent, hasLength(2));
+      });
     });
   });
 
@@ -623,6 +725,8 @@ class _Bridge({
   required final SessionRepository _sessions,
   required final PluginLifecycleService _plugins,
   required final SessionNoticeService _notices,
+  required final AgentOutageRepository _outages,
+  required final PushDispatcher _push,
 }) {
   final StreamController<SessionNoticeReach> _source = StreamController.broadcast(sync: true);
   final StreamController<NormalizedSourcedBridgeEvent> _events = StreamController.broadcast(sync: true);
@@ -638,6 +742,14 @@ class _Bridge({
     source: _source.stream,
     events: _events.stream,
     service: service,
+    sesori: UnreachableSesoriService(
+      agents: _agents,
+      outages: _outages,
+      sessions: _sessions,
+      plugins: _plugins,
+      push: _push,
+      computerName: () => "Studio",
+    ),
   );
 
   this {
@@ -647,10 +759,10 @@ class _Bridge({
   void blocked({
     required SessionNotice notice,
     String sessionId = "seo",
-    bool byOldProcess = false,
-  }) => _source.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, byOldProcess: byOldProcess));
+    SessionNoticeBlockCause cause = SessionNoticeBlockCause.unconfirmed,
+  }) => _source.add(SessionNoticeBlocked(sessionId: sessionId, notice: notice, cause: cause));
 
-  void reached() => _source.add(const SessionNoticeReached(sessionId: "seo"));
+  void reached({String sessionId = "seo"}) => _source.add(SessionNoticeReached(sessionId: sessionId));
 
   void event({required NormalizedBridgePayload event}) => _events.add((
     pluginId: "fake",
@@ -702,6 +814,38 @@ final class _Plugins() implements PluginLifecycleService {
 
   @override
   String displayName({required String pluginId}) => "Fake Code";
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Outages() implements AgentOutageRepository {
+  bool isUsedUp = false;
+
+  @override
+  Future<AgentOutageUsedUp?> usedUp({required String sessionId}) async =>
+      isUsedUp ? const AgentOutageUsedUp(resetAt: null, limitedModel: null) : null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Push() implements PushDispatcher {
+  PushSendOutcome outcome = const PushSent(devices: 1);
+  final List<(String, String)> sent = [];
+
+  @override
+  Future<PushSendOutcome> sendAgentNotification({
+    required String todoId,
+    required SesoriNotificationKind kind,
+    required String? agentId,
+    required String? senderName,
+    required String title,
+    required String body,
+  }) async {
+    sent.add((title, body));
+    return outcome;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
