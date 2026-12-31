@@ -245,6 +245,12 @@ void main() {
     await pumpEventQueue();
   }
 
+  Future<void> switchToA() async {
+    await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
+    await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
+    await pumpEventQueue();
+  }
+
   PendingPageCubit newPage() {
     final cubit = PendingPageCubit(
       source: InboxQuestionPageSource(
@@ -279,8 +285,6 @@ void main() {
     ("rejection", (page) => page.reject(note: "fixture note")),
   ]) {
     test("a page's $name stay with its computer", () async {
-      // B's inbox can't be read, so the page stays open.
-      b.answers["/inbox"] = () => const {"pages": "unreadable"};
       final page = await openPage();
       await switchToB();
 
@@ -289,7 +293,7 @@ void main() {
 
       expect(a.writes, isEmpty);
       expect(b.writes, isEmpty);
-      expect(page.state, isA<PageEditing>().having((state) => state.feedback, "feedback", isA<PageFeedbackFailed>()));
+      expect(page.state, isA<PageMissing>());
       expect(
         drafts.get(requestId: "question-page-a")?.answers["why"]?.value,
         const PageTextAnswer(text: "fixture note"),
@@ -297,14 +301,88 @@ void main() {
     });
   }
 
+  for (final (name, answer) in <(String, FutureOr<Object> Function())>[
+    ("fails", () => const {"pages": "unreadable"}),
+    ("never answers", () => Completer<Object>().future),
+  ]) {
+    test("a page is unavailable at once on another computer whose inbox $name, and comes back as it was", () async {
+      b.answers["/inbox"] = answer;
+      final page = await openPage();
+      final moved = selected.select(bridgeId: "b", source: ComputerSwitchSource.menu);
+      await pumpEventQueue(times: 1);
+      expect(page.state, isA<PageMissing>());
+      await moved;
+      await connectedToB();
+      await pumpEventQueue();
+      expect(page.state, isA<PageMissing>());
+      expect(b.received, isEmpty);
+      page.setRefineNote(note: "written in a sheet still open");
+
+      await switchToA();
+      expect(
+        page.state,
+        isA<PageEditing>()
+            .having((state) => state.feedback, "feedback", isA<PageFeedbackNone>())
+            .having((state) => state.draft.answers["why"]?.value, "text", const PageTextAnswer(text: "fixture note"))
+            .having((state) => state.draft.answers["key"]?.value, "secret", isA<PageSecretKeyAnswer>()),
+      );
+      expect(page.refineNote, "written in a sheet still open");
+    });
+  }
+
+  test("a page whose computer can't show it again says so and can be tried again", () async {
+    final page = await openPage();
+    await switchToB();
+    final inboxOfA = a.answers["/inbox"];
+    a.answers["/inbox"] = () => const {"pages": "unreadable"};
+    await switchToA();
+    expect(page.state, isA<PageLoadFailed>());
+
+    if (inboxOfA != null) a.answers["/inbox"] = inboxOfA;
+    await page.retry();
+    expect(
+      page.state,
+      isA<PageEditing>().having(
+        (state) => state.draft.answers["why"]?.value,
+        "answer",
+        const PageTextAnswer(text: "fixture note"),
+      ),
+    );
+  });
+
+  test("a page being sent when the app moves is unavailable, and comes back with its answers", () async {
+    final page = await openPage();
+    final answer = Completer<Object>();
+    a.answers["/inbox/page/submit"] = () => answer.future;
+    final sent = page.submit();
+    await pumpEventQueue();
+    expect(page.state, isA<PageSubmitting>());
+    await switchToB();
+    // As the relay client ends its waiting requests when it disconnects.
+    answer.completeError(StateError("disconnected"));
+    await sent;
+    expect(page.state, isA<PageMissing>());
+    expect(b.received, isEmpty);
+
+    await switchToA();
+    expect(
+      page.state,
+      isA<PageEditing>()
+          .having((state) => state.feedback, "feedback", isA<PageFeedbackFailed>())
+          .having(
+            (state) => state.draft.answers["why"]?.value,
+            "answer",
+            const PageTextAnswer(text: "fixture note"),
+          ),
+    );
+  });
+
   test("a page left open comes back with its answers and can be sent", () async {
     final page = await openPage();
     await switchToB();
     expect(page.state, isA<PageMissing>());
 
-    await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
-    await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
-    await pumpEventQueue();
+    await switchToA();
     expect(
       page.state,
       isA<PageEditing>().having(
@@ -337,12 +415,6 @@ void main() {
       ),
     );
     a.answers["/inbox"] = () => _emptyInbox.copyWith(pages: [answered], settledPageCount: 1).toJson();
-    Future<void> switchToA() async {
-      await selected.select(bridgeId: "a", source: ComputerSwitchSource.menu);
-      await connection.status.firstWhere((status) => status is ConnectionConnected && status.targetBridgeId == "a");
-      await pumpEventQueue();
-    }
-
     final showsSent = isA<PageReadOnly>().having(
       (state) => state.draft.answers["why"]?.value,
       "answer",

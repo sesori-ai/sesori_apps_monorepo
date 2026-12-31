@@ -66,7 +66,10 @@ void main() {
                 child: const Scaffold(body: Text("home")),
               ),
             ),
-            GoRoute(path: "/deeper", builder: (_, _) => const Scaffold(body: Text("deeper"))),
+            GoRoute(
+              path: "/deeper",
+              builder: (_, _) => const Scaffold(body: Text("deeper")),
+            ),
           ],
         ),
       ],
@@ -94,7 +97,7 @@ void main() {
     when(() => selectedComputer.goneTargetId).thenReturn("gone");
     when(selectedComputer.leaveGone).thenAnswer((_) async {});
     final bridges = MockRegisteredBridgesService();
-    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded());
+    final load = BehaviorSubject<RegisteredBridgesLoad>.seeded(const RegisteredBridgesLoaded(targetBridgeId: "gone"));
     addTearDown(load.close);
     when(() => bridges.load).thenAnswer((_) => load.stream);
     final dispatcher = GoneComputerDispatcher(
@@ -146,6 +149,8 @@ void main() {
     testWidgets("$way closes an open question page", (tester) async {
       final home = await pumpHome(tester);
       final page = _MockPendingPageCubit();
+      when(() => page.canReject).thenReturn(false);
+      when(() => page.takesRejectNote).thenReturn(false);
       whenListen(page, const Stream<PendingPageState>.empty(), initialState: PageLoadFailed(cause: ApiError.generic()));
       unawaited(
         showInboxQuestionPage(
@@ -169,10 +174,8 @@ void main() {
 
     testWidgets("$way closes a page left under a routed one", (tester) async {
       final home = await pumpHome(tester);
-      unawaited(
-        // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, the pages under test have no address
-        Navigator.of(home).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text("under")))),
-      );
+      // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, the pages under test have no address
+      Navigator.of(home).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text("under"))));
       await tester.pumpAndSettle();
       // ignore: no_slop_linter/avoid_raw_go_router, a page only this test has
       unawaited(GoRouter.of(home).push<void>("/deeper"));
@@ -190,24 +193,20 @@ void main() {
     testWidgets("$way closes a page that asks before it closes, with what it opened", (tester) async {
       final home = await pumpHome(tester);
       final asked = <bool>[];
-      unawaited(
-        // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, the pages under test have no address
-        Navigator.of(home).push(
-          MaterialPageRoute<void>(
-            builder: (_) => PopScope<void>(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, _) => asked.add(didPop),
-              child: const Scaffold(body: Text("editor")),
-            ),
+      // ignore: no_slop_linter/avoid_navigator_of, no_slop_linter/avoid_raw_go_router, the pages under test have no address
+      Navigator.of(home).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PopScope<void>(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) => asked.add(didPop),
+            child: const Scaffold(body: Text("editor")),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      unawaited(
-        showDialog<void>(
-          context: tester.element(find.text("editor")),
-          builder: (_) => const Dialog(child: Text("over the editor")),
-        ),
+      showDialog<void>(
+        context: tester.element(find.text("editor")),
+        builder: (_) => const Dialog(child: Text("over the editor")),
       );
       await tester.pumpAndSettle();
 

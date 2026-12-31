@@ -122,6 +122,9 @@ area documents linked below own the detail.
   the request only while it works on it. Otherwise nothing is sent and the action's usual failure shows. This holds
   for settings and harness actions, secrets, MCP servers, connectors, profiles, a new chat and its first message, and
   answers to a question page. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
+- **An open question page shows only on its computer.** Once the app is on another computer, a question page still
+  open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
+  with its picks and texts, or offers to try again when it can't be read.
 - **Unsent words wait for their computer.** A chat's queued messages are sent once its own computer is connected
   again, and a question page keeps its picks and texts. An added account's new name, a new account's name and an idle
   timeout that could not be saved show again when the same editor opens on the same computer, until they are saved,

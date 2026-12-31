@@ -22,8 +22,11 @@ import "pending_page_state.dart";
 /// One open question page, from its [QuestionPageSource]. The lookup decides
 /// whether it opens for editing or read-only; unsent picks live in
 /// [PageDraftRepository] until the page settles, so closing and reopening
-/// keeps them. Secrets the user typed stay only in this cubit's state while
-/// the page is open, and leave it once the page settles.
+/// keeps them. Secrets the user typed stay only in this cubit while the page
+/// is open, and leave it once the page settles.
+///
+/// While the app is on another computer than the page's, the page shows as
+/// missing. It comes back as it was on its own computer.
 class PendingPageCubit({
   required final QuestionPageSource _source,
   required final PageDraftRepository _drafts,
@@ -33,6 +36,8 @@ class PendingPageCubit({
 }) extends Cubit<PendingPageState> {
   this : super(const PageLoading()) {
     _settlements = _source.settledElsewhere.listen(_onSettledElsewhere);
+    // Before [_changes], which looks the page up on the same status.
+    _computers = _connectionService.status.listen((_) => _hideElsewhere());
     _changes = MergeStream<void>([
       _connectionService.status
           .map((status) => status is ConnectionConnected)
@@ -46,12 +51,37 @@ class PendingPageCubit({
     unawaited(_lookup());
   }
   late final StreamSubscription<PageSettledElsewhere> _settlements;
+  late final StreamSubscription<ConnectionStatus> _computers;
   late final StreamSubscription<void> _changes;
 
   /// The lookup started last. One started before it, or before the page
   /// settled elsewhere, says nothing newer, so it is dropped when it lands.
   int _latestLookup = 0;
   final Map<String, Future<FilePreviewImageContent?>> _images = {};
+
+  /// What the page showed when the app left its computer, until a lookup finds
+  /// it there again.
+  PendingPageState? _left;
+
+  bool get _isElsewhere {
+    final selected = _connectionService.currentStatus.targetBridgeId;
+    return selected != null && selected != _source.computer.bridgeId;
+  }
+
+  void _hideElsewhere() {
+    if (!_isElsewhere) return;
+    switch (state) {
+      case PageEditing() || PageReadOnly():
+        _left = state;
+      case PageLoading() || PageLoadFailed():
+        break;
+      // A send in flight hides the page once it has its outcome.
+      case PageSubmitting() || PageSettledHere() || PageMissing() || PageUnsupported():
+        return;
+    }
+    _latestLookup++;
+    emit(const PageMissing());
+  }
 
   /// Looks the page up again after a failed open.
   Future<void> retry() async {
@@ -96,18 +126,21 @@ class PendingPageCubit({
   /// The page's closing "Anything else?" note.
   void setNote({required String? note}) => _edit(questionId: null, change: (draft) => draft.withNote(note: note));
 
+  /// A note's sheet can still be open over a page hidden on another computer.
+  bool get _takesNotes => state is PageEditing || _left is PageEditing;
+
   /// The Refine sheet's message, as last written and not yet sent.
   String? get refineNote => _drafts.refineNote(requestId: _source.pageId);
 
   void setRefineNote({required String note}) {
-    if (state is PageEditing) _drafts.saveRefineNote(requestId: _source.pageId, note: note);
+    if (_takesNotes) _drafts.saveRefineNote(requestId: _source.pageId, note: note);
   }
 
   /// The Reject sheet's note, as last written and not yet sent.
   String? get rejectNote => _drafts.rejectNote(requestId: _source.pageId);
 
   void setRejectNote({required String note}) {
-    if (state is PageEditing) _drafts.saveRejectNote(requestId: _source.pageId, note: note);
+    if (_takesNotes) _drafts.saveRejectNote(requestId: _source.pageId, note: note);
   }
 
   /// Whether a submit must answer every required question.
@@ -274,6 +307,8 @@ class PendingPageCubit({
         from: current,
         feedback: PageFeedbackFailed(action: action, cause: error, pageChanged: false),
       );
+    } finally {
+      if (!isClosed) _hideElsewhere();
     }
   }
 
@@ -316,7 +351,9 @@ class PendingPageCubit({
     try {
       final response = await _source.lookup();
       if (isClosed || lookup != _latestLookup) return;
-      final next = _afterLookup(response: response, current: state);
+      final left = _left;
+      _left = null;
+      final next = _afterLookup(response: response, current: left ?? state) ?? left;
       if (next != null) emit(next);
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
@@ -341,6 +378,7 @@ class PendingPageCubit({
   /// elsewhere turns read-only without flashing the feedback first.
   Future<void> _recover({required PageEditing from, required PageFeedback feedback}) async {
     final failed = _editing(from: from, feedback: feedback);
+    if (_isElsewhere) return emit(failed);
     _latestLookup++;
     try {
       final response = await _source.lookup();
@@ -395,9 +433,10 @@ class PendingPageCubit({
   }
 
   /// The page may have changed or settled, also during a reconnect, and the app
-  /// may be on another computer now, which doesn't have it, or back on the one
-  /// that does.
+  /// may be back on the page's computer.
   Future<void> _lookAgain() async {
+    if (_isElsewhere) return;
+    if (_left != null && state is PageMissing) emit(const PageLoading());
     switch (state) {
       case PageLoading() || PageEditing() || PageLoadFailed() || PageMissing() || PageReadOnly():
         await _lookup();
@@ -600,6 +639,7 @@ class PendingPageCubit({
   @override
   Future<void> close() async {
     await _settlements.cancel();
+    await _computers.cancel();
     await _changes.cancel();
     await super.close();
   }
