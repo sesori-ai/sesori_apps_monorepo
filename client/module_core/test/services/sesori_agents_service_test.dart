@@ -2,7 +2,6 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
-import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../cubits/agents/sesori_agents_fixtures.dart";
