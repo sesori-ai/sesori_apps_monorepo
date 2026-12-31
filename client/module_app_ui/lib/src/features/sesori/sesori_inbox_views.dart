@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
@@ -18,7 +17,8 @@ import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
-import "../session_list/session_list_headings.dart";
+import "sesori_agent_parts.dart";
+import "sesori_filter_chip.dart";
 import "sesori_inbox_item_menu.dart";
 import "sesori_status_view.dart";
 
@@ -37,20 +37,19 @@ MarkdownTapLinkCallback _inboxLinkTapHandler({
   createFilePreviewCubit: createFilePreviewCubit,
 );
 
-/// The Inbox tab: the approvals pinned on top, then every question page and
-/// To-do that waits on the user, most urgent first, then what the user
-/// answered and closed lately. A page's row opens it through [onOpenPage]; a
-/// To-do's row or approval card opens it through [onOpenTodo]. Its heading,
-/// with the open count, scrolls away with the list, behind whatever its host
-/// lays over its top. Loading, failing and the list cross-fade into each
-/// other.
+/// The Inbox tab: a row of filters over the one list they choose, of what
+/// waits on the user, what Sesori has, what is snoozed, or what is done. A
+/// page's row opens it through [onOpenPage]; a To-do's row or approval card
+/// opens it through [onOpenTodo]. Its heading and filters scroll away with the
+/// list, behind whatever its host lays over its top. Loading, failing and the
+/// list cross-fade into each other.
 class const SesoriInboxView({
   super.key,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
   required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
 
-  /// Whether the tab names itself over its list; a host whose tab strip
-  /// already names it and counts what waits leaves it out.
+  /// Whether the tab names itself over its list. A narrow panel whose tab
+  /// strip already names it leaves it out, and gets the small filters.
   required final bool showsHeading,
 }) extends StatelessWidget {
   @override
@@ -58,34 +57,19 @@ class const SesoriInboxView({
     final prego = context.prego;
     final loc = context.loc;
     final state = context.watch<InboxCubit>().state;
-    final openCount = switch (state) {
-      final InboxLoaded loaded => loaded.waitingCount,
-      InboxLoading() || InboxLoadFailed() => null,
-    };
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
     final heading = !showsHeading
         ? null
         : Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
               PregoSpacing.xl,
-              PregoSpacing.lg,
+              PregoSpacing.x2l,
               PregoSpacing.xl,
               PregoSpacing.md,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    loc.sesoriTabInbox,
-                    style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
-                  ),
-                ),
-                AnimatedOpacity(
-                  opacity: openCount == null ? 0 : 1,
-                  duration: duration,
-                  child: _Pill(label: loc.sesoriInboxOpenCount(openCount ?? 0)),
-                ),
-              ],
+            child: Text(
+              loc.sesoriTabInbox,
+              style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
             ),
           );
     // Loading and failing have nothing to scroll: the heading stays above them.
@@ -134,68 +118,6 @@ class const SesoriInboxView({
   }
 }
 
-class const _Pill({required final String label}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: prego.colors.borderPrimary),
-        borderRadius: BorderRadius.circular(PregoRadius.full),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.xs),
-        child: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary)),
-      ),
-    );
-  }
-}
-
-/// A scrolling list of keyed rows under its [heading], when it has one, that
-/// open and close as they come and go, with [empty] fading in once the last
-/// row has closed. It starts below the host's top safe area and scrolls
-/// behind it.
-class const _InboxList({
-  required final Widget? heading,
-  required final List<_InboxEntry> entries,
-  required final Key Function(_InboxEntry entry) entryKey,
-  required final Widget Function(BuildContext context, int index, _InboxEntry entry) entryBuilder,
-  required final String empty,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final heading = this.heading;
-    return CustomScrollView(
-      // Every tab stays built; none may take the route's primary controller.
-      primary: false,
-      slivers: [
-        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
-        if (heading != null) SliverToBoxAdapter(child: heading),
-        SliverPadding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            PregoSpacing.xl,
-            PregoSpacing.xl,
-            PregoSpacing.xl,
-            PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
-          ),
-          sliver: SliverMainAxisGroup(
-            slivers: [
-              PregoAnimatedSliverList<_InboxEntry>(
-                items: entries,
-                itemKey: entryKey,
-                itemBuilder: entryBuilder,
-                slidesWhenMoved: (_) => false,
-                slidesBehind: (_) => false,
-              ),
-              if (entries.isEmpty) SliverFillRemaining(hasScrollBody: false, child: _EmptyText(text: empty)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Fades in once departing rows have had time to close.
 class const _EmptyText({required final String text}) extends StatelessWidget {
   @override
@@ -224,265 +146,221 @@ final class const _ApprovalsHeadingEntry({required final int count}) extends _In
 final class const _ApprovalEntry({required final SesoriInboxTodo todo, required final SesoriInboxApproval approval})
     extends _InboxEntry;
 
-final class const _OpenEntry({required final InboxOpenItem item}) extends _InboxEntry;
-
-/// The Snoozed heading, which folds the snoozed items under it.
-final class const _SnoozedHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
-
-final class const _SnoozedEntry({required final InboxOpenItem item}) extends _InboxEntry;
-
-/// The With Sesori heading, which folds what Sesori or an agent still acts on
-/// under it.
-final class const _WithSesoriHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
-
-final class const _WithSesoriEntry({required final InboxOpenItem item, required final _Outcome outcome})
+final class const _ItemEntry({required final InboxOpenItem item, required final _RowContent content})
     extends _InboxEntry;
 
-/// Stands where the open items were while snoozed or settled ones show below.
-final class const _NoneOpenEntry() extends _InboxEntry;
+/// Below Done while it continues past what is loaded.
+final class const _OlderEntry({required final InboxDoneList list, required final InboxOlder older}) extends _InboxEntry;
 
-/// The Answered heading, which folds the settled pages under it.
-final class const _AnsweredHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
-
-/// A settled page and how it settled.
-final class const _AnsweredEntry({required final SesoriInboxPage page, required final _Outcome outcome})
-    extends _InboxEntry;
-
-final class const _OlderPagesEntry({required final InboxOlder older}) extends _InboxEntry;
-
-/// The Closed heading, which folds the settled To-dos under it.
-final class const _ClosedHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
-
-final class const _ClosedTodoEntry({required final SesoriInboxTodo todo, required final _Outcome outcome})
-    extends _InboxEntry;
-
-final class const _OlderTodosEntry({required final InboxOlder older}) extends _InboxEntry;
-
+/// The filters and the list the chosen one shows, under the tab's [heading]
+/// when it has one. Rows open and close as they come and go. A change of
+/// filter fades the other list in, from its top.
 class const _InboxItems({
   required final InboxLoaded loaded,
   required final Widget? heading,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
   required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<_InboxItems> createState() => _InboxItemsState();
+}
+
+class _InboxItemsState() extends State<_InboxItems> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  List<_InboxEntry> _entries({required AppLocalizations loc}) {
+    final loaded = widget.loaded;
+    return switch (loaded.filter) {
+      InboxFilter.open => [
+        // Approvals wait on top: an agent is blocked until the user answers.
+        if (loaded.openApprovals case final approvals when approvals.isNotEmpty) ...[
+          _ApprovalsHeadingEntry(count: approvals.length),
+          for (final todo in approvals)
+            if (todo.kind case final SesoriInboxApproval approval) _ApprovalEntry(todo: todo, approval: approval),
+        ],
+        for (final item in loaded.openItems)
+          _ItemEntry(
+            item: item,
+            content: _openContent(item: item, loc: loc),
+          ),
+      ],
+      InboxFilter.withSesori => [
+        for (final item in loaded.withSesoriItems)
+          if (_withSesoriOutcome(item: item, loc: loc) case final outcome?)
+            _ItemEntry(
+              item: item,
+              content: _withSesoriContent(item: item, outcome: outcome, loc: loc),
+            ),
+      ],
+      InboxFilter.snoozed => [
+        for (final item in loaded.snoozedItems)
+          _ItemEntry(
+            item: item,
+            content: _snoozedContent(item: item, loc: loc),
+          ),
+      ],
+      InboxFilter.done => [
+        for (final item in loaded.doneItems)
+          if (_doneContent(item: item, loc: loc) case final content?) _ItemEntry(item: item, content: content),
+        if (loaded.olderDone case (:final list, :final older)) _OlderEntry(list: list, older: older),
+      ],
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final InboxLoaded(
-      :openTodos,
-      :closedPages,
-      :settledPageCount,
-      :olderPages,
-      :closedTodos,
-      :settledTodoCount,
-      :olderTodos,
-      :expandedSections,
-    ) = loaded;
-    final open = loaded.openItems;
-    final withSesori = loaded.withSesoriItems;
-    final withSesoriExpanded = expandedSections.contains(InboxSettledSection.withSesori);
-    // One the user sent back without ending it is still open, so it is not
-    // among the settled.
-    final settledPagesWithSesori = loaded.handedOverPages.where((page) => page.state is! SesoriInboxPagePending).length;
-    final answeredCount = math.max(settledPageCount - settledPagesWithSesori, closedPages.length);
-    final settledWithSesori = loaded.handedOverTodos.where((todo) => todo.state is! SesoriInboxTodoOpen).length;
-    final closedCount = math.max(settledTodoCount - settledWithSesori, closedTodos.length);
-    final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
-    final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
-    final snoozed = loaded.snoozedItems;
-    final snoozedExpanded = expandedSections.contains(InboxSettledSection.snoozed);
-    // Approvals wait on top: an agent is blocked until the user answers.
-    final approvals = [
-      for (final todo in openTodos)
-        if (todo.kind case final SesoriInboxApproval approval) _ApprovalEntry(todo: todo, approval: approval),
-    ];
-    final entries = <_InboxEntry>[
-      if (approvals.isNotEmpty) ...[
-        _ApprovalsHeadingEntry(count: approvals.length),
-        ...approvals,
-      ],
-      // Bug reports are not the user's work: with only those, nothing waits.
-      if (approvals.isEmpty &&
-          open.every((item) => item.isIssueReport) &&
-          open.length + snoozed.length + withSesori.length + answeredCount + closedCount > 0)
-        const _NoneOpenEntry(),
-      for (final item in open) _OpenEntry(item: item),
-      if (snoozed.isNotEmpty) _SnoozedHeadingEntry(count: snoozed.length, expanded: snoozedExpanded),
-      if (snoozedExpanded)
-        for (final item in snoozed) _SnoozedEntry(item: item),
-      if (withSesori.isNotEmpty) _WithSesoriHeadingEntry(count: withSesori.length, expanded: withSesoriExpanded),
-      if (withSesoriExpanded)
-        for (final item in withSesori)
-          if (_withSesoriOutcome(item: item, loc: loc) case final outcome?)
-            _WithSesoriEntry(item: item, outcome: outcome),
-      if (answeredCount > 0) _AnsweredHeadingEntry(count: answeredCount, expanded: answeredExpanded),
-      if (answeredExpanded) ...[
-        for (final page in closedPages)
-          if (_pageOutcome(page: page, loc: loc) case (:final tag, :final detail))
-            _AnsweredEntry(
-              page: page,
-              outcome: (tag: tag, detail: _resultLine(result: page.result) ?? detail),
-            ),
-        if (olderPages is! InboxOlderNone) _OlderPagesEntry(older: olderPages),
-      ],
-      if (closedCount > 0) _ClosedHeadingEntry(count: closedCount, expanded: closedExpanded),
-      if (closedExpanded) ...[
-        for (final todo in closedTodos)
-          if (_todoOutcome(todo: todo, loc: loc) case (:final tag, :final detail))
-            _ClosedTodoEntry(
-              todo: todo,
-              outcome: (tag: tag, detail: _resultLine(result: todo.result) ?? detail),
-            ),
-        if (olderTodos is! InboxOlderNone) _OlderTodosEntry(older: olderTodos),
-      ],
-    ];
-    bool isLast({required int index, required bool Function(_InboxEntry entry) sameGroup}) =>
-        index == entries.length - 1 || !sameGroup(entries[index + 1]);
-    return _InboxList(
-      heading: heading,
-      entries: entries,
-      empty: loc.sesoriInboxEmpty,
-      // An item handed over or settling is a new row under With Sesori,
-      // Answered or Closed.
-      entryKey: (entry) => switch (entry) {
-        _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
-        _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
-        _OpenEntry(item: InboxOpenPage(:final page)) => ValueKey("waiting-${page.page.id}"),
-        _OpenEntry(item: InboxOpenTodo(:final todo)) => ValueKey("open-${todo.id}"),
-        _NoneOpenEntry() => const ValueKey("none-open"),
-        _SnoozedHeadingEntry() => const ValueKey("snoozed-heading"),
-        _SnoozedEntry(:final item) => ValueKey("snoozed-${item.id}"),
-        _WithSesoriHeadingEntry() => const ValueKey("with-sesori-heading"),
-        _WithSesoriEntry(:final item) => ValueKey("with-sesori-${item.id}"),
-        _AnsweredHeadingEntry() => const ValueKey("answered-heading"),
-        _AnsweredEntry(:final page) => ValueKey("answered-${page.page.id}"),
-        _OlderPagesEntry() => const ValueKey("older-pages"),
-        _ClosedHeadingEntry() => const ValueKey("closed-heading"),
-        _ClosedTodoEntry(:final todo) => ValueKey("closed-${todo.id}"),
-        _OlderTodosEntry() => const ValueKey("older-todos"),
+    final loaded = widget.loaded;
+    final heading = widget.heading;
+    final compact = heading == null;
+    final entries = _entries(loc: loc);
+    // Rows reach closer to the edges than the rest, for the priority bars.
+    final rowInset = compact ? 0.0 : PregoSpacing.xs;
+    final otherInset = PregoSpacing.xl - rowInset;
+    return BlocListener<InboxCubit, InboxState>(
+      listenWhen: (previous, current) => switch ((previous, current)) {
+        (InboxLoaded(filter: final was), InboxLoaded(filter: final now)) => was != now,
+        _ => false,
       },
-      entryBuilder: (context, index, entry) => switch (entry) {
-        _ApprovalsHeadingEntry(:final count) => _ApprovalsHeading(count: count),
-        _ApprovalEntry(:final todo, :final approval) => Padding(
-          padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
-          child: _ApprovalCard(
-            todo: todo,
-            approval: approval,
-            send: loaded.todoOutcomes[todo.id],
-            onOpen: () => onOpenTodo(todo: todo),
+      listener: (_, _) {
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+      },
+      child: CustomScrollView(
+        controller: _scroll,
+        // Every tab stays built; none may take the route's primary controller.
+        primary: false,
+        slivers: [
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.paddingOf(context).top + (compact ? PregoSpacing.xl : 0)),
           ),
-        ),
-        _OpenEntry(:final item) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _OpenEntry),
-          child: SesoriInboxItemMenu(
-            item: item,
-            tracksRead: loaded.tracksRead,
-            child: _InboxRow(
-              item: item,
-              mark: loaded.markOf(item: item),
-              onTap: () => switch (item) {
-                InboxOpenPage(:final page) => onOpenPage(page: page),
-                InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
-              },
-            ),
+          if (heading != null) SliverToBoxAdapter(child: heading),
+          SliverToBoxAdapter(
+            child: _Filters(loaded: loaded, compact: compact),
           ),
-        ),
-        _NoneOpenEntry() => Padding(
-          padding: const EdgeInsets.symmetric(vertical: PregoSpacing.lg),
-          child: Text(
-            loc.sesoriInboxEmpty,
-            textAlign: TextAlign.center,
-            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
-          ),
-        ),
-        _SnoozedHeadingEntry(:final count, :final expanded) => _SettledHeading(
-          heading: loc.sesoriInboxSnoozedHeading(count),
-          section: InboxSettledSection.snoozed,
-          expanded: expanded,
-          isFirst: index == 0,
-        ),
-        _SnoozedEntry(:final item) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _SnoozedEntry),
-          child: SesoriInboxItemMenu(
-            item: item,
-            tracksRead: loaded.tracksRead,
-            child: _SettledRow(
-              key: Key("sesori-snoozed-${item.id}"),
-              title: switch (item) {
-                InboxOpenPage(:final page) => page.page.title,
-                InboxOpenTodo(:final todo) => markdownLinePlainText(line: todo.title),
-              },
-              outcome: (
-                tag: sesoriInboxBackLabel(snoozedUntil: item.snoozedUntil ?? 0, now: DateTime.now(), loc: loc),
-                detail: switch (item) {
-                  InboxOpenPage(:final page) => _pageSummary(page: page.page, loc: loc),
-                  InboxOpenTodo(:final todo) => _todoSummary(todo: todo),
-                },
+          SesoriSliverFadeIn(
+            key: ValueKey(loaded.filter),
+            sliver: SliverPadding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                rowInset,
+                compact ? PregoSpacing.x2l : PregoSpacing.md,
+                rowInset,
+                PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
               ),
-              tags: _snoozedTags(item: item, loc: loc),
-              onTap: () => switch (item) {
-                InboxOpenPage(:final page) => onOpenPage(page: page),
-                InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
-              },
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  PregoAnimatedSliverList<_InboxEntry>(
+                    items: entries,
+                    itemKey: (entry) => switch (entry) {
+                      _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
+                      _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
+                      _ItemEntry(:final item) => ValueKey("${item.kind.name}-${item.id}"),
+                      _OlderEntry() => const ValueKey("older"),
+                    },
+                    itemBuilder: (context, index, entry) => switch (entry) {
+                      _ApprovalsHeadingEntry(:final count) => Padding(
+                        padding: EdgeInsets.symmetric(horizontal: otherInset),
+                        child: _ApprovalsHeading(count: count),
+                      ),
+                      _ApprovalEntry(:final todo, :final approval) => Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(otherInset, 0, otherInset, PregoSpacing.lg),
+                        child: _ApprovalCard(
+                          todo: todo,
+                          approval: approval,
+                          send: loaded.todoOutcomes[todo.id],
+                          onOpen: () => widget.onOpenTodo(todo: todo),
+                        ),
+                      ),
+                      _ItemEntry(:final item, :final content) => PregoGroupedRowPosition(
+                        isLast: index == entries.length - 1 || entries[index + 1] is! _ItemEntry,
+                        child: _row(item: item, content: content),
+                      ),
+                      _OlderEntry(:final list, :final older) => _DoneOlder(list: list, older: older),
+                    },
+                    slidesWhenMoved: (_) => false,
+                    slidesBehind: (_) => false,
+                  ),
+                  if (entries.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _EmptyText(
+                        text: switch (loaded.filter) {
+                          InboxFilter.open => loc.sesoriInboxEmpty,
+                          InboxFilter.withSesori => loc.sesoriInboxWithSesoriEmpty,
+                          InboxFilter.snoozed => loc.sesoriInboxSnoozedEmpty,
+                          InboxFilter.done => loc.sesoriInboxDoneEmpty,
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-        _WithSesoriHeadingEntry(:final count, :final expanded) => _SettledHeading(
-          heading: loc.sesoriInboxWithSesoriHeading(count),
-          section: InboxSettledSection.withSesori,
-          expanded: expanded,
-          isFirst: index == 0,
-        ),
-        _WithSesoriEntry(:final item, :final outcome) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _WithSesoriEntry),
-          child: _SettledRow(
-            key: Key("sesori-with-sesori-${item.id}"),
-            title: switch (item) {
-              InboxOpenPage(:final page) => page.page.title,
-              InboxOpenTodo(:final todo) => markdownLinePlainText(line: todo.title),
-            },
-            outcome: outcome,
-            tags: null,
-            onTap: () => switch (item) {
-              InboxOpenPage(:final page) => onOpenPage(page: page),
-              InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
-            },
-          ),
-        ),
-        _AnsweredHeadingEntry(:final count, :final expanded) => _SettledHeading(
-          heading: loc.sesoriQuestionsAnsweredHeading(count),
-          section: InboxSettledSection.answeredPages,
-          expanded: expanded,
-          isFirst: index == 0,
-        ),
-        _AnsweredEntry(:final page, :final outcome) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _AnsweredEntry),
-          child: _SettledRow(
-            key: Key("sesori-answered-${page.page.id}"),
-            title: page.page.title,
-            outcome: outcome,
-            tags: null,
-            onTap: () => onOpenPage(page: page),
-          ),
-        ),
-        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.answeredPages),
-        _ClosedHeadingEntry(:final count, :final expanded) => _SettledHeading(
-          heading: loc.sesoriTodosHistory(count),
-          section: InboxSettledSection.closedTodos,
-          expanded: expanded,
-          isFirst: index == 0,
-        ),
-        _ClosedTodoEntry(:final todo, :final outcome) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _ClosedTodoEntry),
-          child: _SettledRow(
-            key: Key("sesori-todo-${todo.id}"),
-            title: markdownLinePlainText(line: todo.title),
-            outcome: outcome,
-            tags: null,
-            onTap: () => onOpenTodo(todo: todo),
-          ),
-        ),
-        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxPagedSection.closedTodos),
+        ],
+      ),
+    );
+  }
+
+  Widget _row({required InboxOpenItem item, required _RowContent content}) {
+    final loaded = widget.loaded;
+    final row = _InboxRow(
+      item: item,
+      content: content,
+      mark: loaded.filter == InboxFilter.open ? loaded.markOf(item: item) : InboxItemMark.none,
+      onTap: () => switch (item) {
+        InboxOpenPage(:final page) => widget.onOpenPage(page: page),
+        InboxOpenTodo(:final todo) => widget.onOpenTodo(todo: todo),
       },
+    );
+    return switch (loaded.filter) {
+      InboxFilter.open || InboxFilter.snoozed => SesoriInboxItemMenu(
+        item: item,
+        tracksRead: loaded.tracksRead,
+        child: row,
+      ),
+      InboxFilter.withSesori || InboxFilter.done => row,
+    };
+  }
+}
+
+/// The Inbox's four filters, the chosen one filled, each but Done with how
+/// many items it lists. They scroll sideways where they don't fit.
+class const _Filters({required final InboxLoaded loaded, required final bool compact}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: compact ? PregoSpacing.lg : PregoSpacing.xl),
+      child: Row(
+        spacing: compact ? PregoSpacing.xs : PregoSpacing.sm,
+        children: [
+          for (final filter in InboxFilter.values)
+            SesoriFilterChip(
+              key: Key("sesori-inbox-filter-${filter.name}"),
+              text: switch (filter) {
+                InboxFilter.open => loc.sesoriInboxFilterOpen,
+                InboxFilter.withSesori => loc.sesoriInboxWithSesori,
+                InboxFilter.snoozed => loc.sesoriInboxFilterSnoozed,
+                InboxFilter.done => loc.sesoriInboxFilterDone,
+              },
+              count: switch (filter) {
+                InboxFilter.open => loaded.openCount,
+                InboxFilter.withSesori => loaded.withSesoriItems.length,
+                InboxFilter.snoozed => loaded.snoozedItems.length,
+                InboxFilter.done => null,
+              },
+              isSelected: loaded.filter == filter,
+              size: compact ? SesoriFilterChipSize.small : SesoriFilterChipSize.regular,
+              onTap: () => context.read<InboxCubit>().showFilter(filter: filter),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -545,120 +423,63 @@ String? _nonBlank({required String? text}) => switch (text?.trim()) {
   _ => null,
 };
 
-/// The heading over a settled list, with its count, and Show or Hide to
-/// unfold or fold the list, as the user last left it in this profile.
-class const _SettledHeading({
-  required final String heading,
-  required final InboxSettledSection section,
-  required final bool expanded,
-  required final bool isFirst,
-}) extends StatelessWidget {
+/// Ends Done while it continues: as it scrolls near, it loads the next slice
+/// of [list], and shows a spinner, or Try again after it failed.
+class const _DoneOlder({required final InboxDoneList list, required final InboxOlder older}) extends StatefulWidget {
   @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    return SessionListHeading(
-      key: Key("sesori-settled-heading-${section.name}"),
-      heading: heading,
-      isFirst: isFirst,
-      action: (
-        label: expanded ? loc.sesoriInboxHideSettled : loc.sesoriInboxShowSettled,
-        onTap: () => context.read<InboxCubit>().setExpanded(section: section, expanded: !expanded),
-      ),
-      accent: null,
-    );
-  }
+  State<_DoneOlder> createState() => _DoneOlderState();
 }
 
-/// A settled page or To-do, quieter than a waiting one: its title muted, then
-/// who closed it and how. The row opens the item read-only.
-class const _SettledRow({
-  super.key,
-  required final String title,
-  required final _Outcome outcome,
-
-  /// Shown below the outcome, as for a snoozed bug report; null for none.
-  required final Widget? tags,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
+class _DoneOlderState() extends State<_DoneOlder> {
   @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final detail = outcome.detail;
-    final tags = this.tags;
-    return PregoGroupedRow(
-      iconDot: null,
-      selectableText: true,
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: prego.colors.textSecondary),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xxs),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: PregoSpacing.xs,
-          children: [
-            Row(
-              children: [
-                PregoTag(label: outcome.tag, accent: null),
-                if (detail != null) ...[
-                  const SizedBox(width: PregoSpacing.xs),
-                  Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ],
-              ],
-            ),
-            ?tags,
-          ],
-        ),
-      ),
-      trailing: const Icon(TablerRegular.chevron_right),
-      onTap: onTap,
-    );
+  void initState() {
+    super.initState();
+    _loadWhenReady();
   }
-}
 
-/// A snoozed bug report's chip and filer, so it still reads as one; null for
-/// any other snoozed item, whose row says only when it comes back.
-Widget? _snoozedTags({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
-  InboxOpenPage() => null,
-  InboxOpenTodo(:final todo) => switch (InboxTodoPlacement.of(kind: todo.kind)) {
-    InboxTodoPlacement.bugReport => _Tags(
-      time: null,
-      priority: null,
-      issueReport: true,
-      labels: _todoTags(todo: todo, loc: loc),
-      changedSinceRead: false,
-    ),
-    InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => null,
-  },
-};
-
-/// Below a settled list that continues: Show older loads the next slice, with
-/// a spinner while it comes and Try again after it failed.
-class const _ShowOlder({required final InboxOlder older, required final InboxPagedSection section})
-    extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
+  void didUpdateWidget(_DoneOlder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadWhenReady();
+  }
+
+  /// Loads after the frame: the list it changes is being built. One that
+  /// failed waits for the user.
+  void _loadWhenReady() {
+    if (widget.older is! InboxOlderAvailable) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  void _load() => unawaited(context.read<InboxCubit>().showOlder(list: widget.list));
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
       child: Center(
-        child: PregoButtonsSolid(
-          key: Key("sesori-show-older-${section.name}"),
-          label: switch (older) {
-            InboxOlderFailed() => loc.sesoriShowOlderFailed,
-            InboxOlderNone() || InboxOlderAvailable() || InboxOlderLoading() => loc.sesoriShowOlder,
+        child: AnimatedSwitcher(
+          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+          child: switch (widget.older) {
+            InboxOlderFailed() => PregoButtonsSolid(
+              key: const Key("sesori-older-retry"),
+              label: context.loc.sesoriShowOlderFailed,
+              hierarchy: PregoButtonsSolidHierarchy.tertiary,
+              size: PregoButtonsSolidSize.sm,
+              onPressed: _load,
+            ),
+            InboxOlderNone() || InboxOlderAvailable() || InboxOlderLoading() => const SizedBox.square(
+              key: Key("sesori-older-loading"),
+              dimension: PregoIconSize.md,
+              child: PregoActivityIndicator(color: null),
+            ),
           },
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          isLoading: older is InboxOlderLoading,
-          onPressed: () => unawaited(context.read<InboxCubit>().showOlder(section: section)),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// The page's questions the app can show.
@@ -694,64 +515,154 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
   return loc.sesoriAnswerCount(answers.length);
 }
 
-/// An open page or To-do in the list: a glyph for its kind, its title, a
-/// one-line summary and its tags. An unread item has a red dot on its glyph
-/// and a bold title; one that changed since the user read it has an
-/// orange dot and an orange Updated tag instead. An urgent or high item has a
-/// bar in its priority's colour at its leading edge, and every priority but
-/// Normal a tag. It says when the item was filed: beside the title, or before
-/// the tags at large text sizes. The row opens the item.
+/// What a row says besides its title.
+typedef _RowContent = ({
+  /// When what the list goes by happened; null when [state] says it.
+  int? time,
+
+  /// How the item ended, or when it comes back; null for one that waits. With
+  /// it the row is muted and has no priority bar.
+  ({IconData? icon, String label})? state,
+  String? summary,
+  SesoriInboxPriority? priority,
+  bool issueReport,
+  List<String> labels,
+});
+
+/// A waiting item says when it was filed.
+_RowContent _openContent({required InboxOpenItem item, required AppLocalizations loc}) => (
+  time: item.createdAt,
+  state: null,
+  summary: _itemSummary(item: item, loc: loc),
+  priority: _shownPriority(item: item),
+  issueReport: item.isIssueReport,
+  labels: _itemTags(item: item, loc: loc),
+);
+
+/// A snoozed item says when it comes back instead of when it was filed.
+_RowContent _snoozedContent({required InboxOpenItem item, required AppLocalizations loc}) => (
+  time: null,
+  state: (
+    icon: TablerRegular.clock,
+    label: sesoriInboxBackLabel(snoozedUntil: item.snoozedUntil ?? 0, now: DateTime.now(), loc: loc),
+  ),
+  summary: _itemSummary(item: item, loc: loc),
+  priority: _shownPriority(item: item),
+  issueReport: item.isIssueReport,
+  labels: _itemTags(item: item, loc: loc),
+);
+
+/// An item with Sesori says when it went there, and who it was for.
+_RowContent _withSesoriContent({
+  required InboxOpenItem item,
+  required _Outcome outcome,
+  required AppLocalizations loc,
+}) => (
+  time: item.handedOverAt,
+  state: (icon: null, label: outcome.tag),
+  summary: outcome.detail,
+  priority: null,
+  issueReport: false,
+  labels: switch (item) {
+    InboxOpenPage(:final page) => _pageTags(page: page, loc: loc),
+    InboxOpenTodo(:final todo) => [?_todoAgentTag(todo: todo, loc: loc)],
+  },
+);
+
+/// A settled item says when and how it ended, and what Sesori did about it, or
+/// else the answer, note or reason; null for a state this app doesn't know.
+_RowContent? _doneContent({required InboxOpenItem item, required AppLocalizations loc}) {
+  final (outcome, result) = switch (item) {
+    InboxOpenPage(:final page) => (_pageOutcome(page: page, loc: loc), page.result),
+    InboxOpenTodo(:final todo) => (_todoOutcome(todo: todo, loc: loc), todo.result),
+  };
+  if (outcome == null) return null;
+  return (
+    time: item.settledAt,
+    state: (icon: null, label: outcome.tag),
+    summary: _resultLine(result: result) ?? outcome.detail,
+    priority: null,
+    issueReport: false,
+    labels: const [],
+  );
+}
+
+String? _itemSummary({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
+  InboxOpenPage(:final page) => _pageSummary(page: page.page, loc: loc),
+  InboxOpenTodo(:final todo) => _todoSummary(todo: todo),
+};
+
+List<String> _itemTags({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
+  InboxOpenPage(:final page) => _pageTags(page: page, loc: loc),
+  InboxOpenTodo(:final todo) => _todoTags(todo: todo, loc: loc),
+};
+
+/// The priority [item]'s row names; null for a normal one. An agent's bug
+/// report is not the user's work, so its priority says nothing to them.
+SesoriInboxPriority? _shownPriority({required InboxOpenItem item}) {
+  final priority = switch (item) {
+    InboxOpenPage(:final page) => page.priority,
+    InboxOpenTodo(:final todo) => todo.priority,
+  };
+  return switch (priority) {
+    _ when item.isIssueReport => null,
+    SesoriInboxPriority.urgent || SesoriInboxPriority.high || SesoriInboxPriority.whenever => priority,
+    SesoriInboxPriority.normal || SesoriInboxPriority.unknown => null,
+  };
+}
+
+/// An item in the list: a glyph for its kind, its title, a one-line summary
+/// and its tags. An unread item has a red dot on its glyph and a bold title;
+/// one that changed since the user read it has an orange dot and an orange
+/// Updated tag instead. A waiting urgent or high item has a bar in its
+/// priority's colour at its leading edge. Its time stands beside the title, or
+/// before the tags at large text sizes. The row opens the item.
 class const _InboxRow({
   required final InboxOpenItem item,
+  required final _RowContent content,
   required final InboxItemMark mark,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final (:key, :icon, :title, :summary, :priority, :tags) = switch (item) {
+    final prego = context.prego;
+    final (:time, :state, :summary, :priority, :issueReport, :labels) = content;
+    final (:key, :icon, :title) = switch (item) {
       InboxOpenPage(:final page) => (
         key: Key("sesori-question-${page.page.id}"),
         icon: TablerRegular.help,
         title: page.page.title,
-        summary: _pageSummary(page: page.page, loc: loc),
-        priority: page.priority,
-        tags: _pageTags(page: page, loc: loc),
       ),
       InboxOpenTodo(:final todo) => (
         key: Key("sesori-todo-${todo.id}"),
         icon: switch (InboxTodoPlacement.of(kind: todo.kind)) {
           InboxTodoPlacement.bugReport => TablerRegular.bug,
-          InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => TablerRegular.checklist,
+          InboxTodoPlacement.approval => TablerRegular.shield_check,
+          InboxTodoPlacement.usersWork => TablerRegular.checklist,
         },
         title: markdownLinePlainText(line: todo.title),
-        summary: _todoSummary(todo: todo),
-        priority: todo.priority,
-        tags: _todoTags(todo: todo, loc: loc),
       ),
-    };
-    // An agent's bug report is not the user's work, so its priority says
-    // nothing to them.
-    final shownPriority = switch (priority) {
-      _ when item.isIssueReport => null,
-      SesoriInboxPriority.urgent || SesoriInboxPriority.high || SesoriInboxPriority.whenever => priority,
-      SesoriInboxPriority.normal || SesoriInboxPriority.unknown => null,
     };
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
-    final time = Text(
-      context.formatTimeOrDate(item.createdAt),
-      key: Key("sesori-inbox-time-${item.id}"),
-      style: context.prego.textTheme.textXs.regular.copyWith(
-        color: mark == InboxItemMark.none ? context.prego.colors.textTertiary : context.prego.colors.textPrimary,
-      ),
-    );
+    final timeText = time == null
+        ? null
+        : Text(
+            context.formatTimeOrDate(time),
+            key: Key("sesori-inbox-time-${item.id}"),
+            style: prego.textTheme.textXs.regular.copyWith(
+              color: mark == InboxItemMark.none ? prego.colors.textTertiary : prego.colors.textPrimary,
+            ),
+          );
+    final hasTags =
+        state != null || priority != null || issueReport || labels.isNotEmpty || mark == InboxItemMark.changed;
     final row = PregoGroupedRow(
       key: key,
       selectableText: true,
       icon: icon,
       iconDot: switch (mark) {
         InboxItemMark.none => null,
-        InboxItemMark.unread => context.prego.colors.fgErrorPrimary,
+        InboxItemMark.unread => prego.colors.fgErrorPrimary,
         InboxItemMark.changed => _warningColors(context: context).shape,
       },
       title: Row(
@@ -764,7 +675,10 @@ class const _InboxRow({
               title,
               maxLines: large ? 2 : 1,
               overflow: TextOverflow.ellipsis,
-              style: mark == InboxItemMark.none ? null : const TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontWeight: mark == InboxItemMark.none ? null : FontWeight.w700,
+                color: state == null ? null : prego.colors.textSecondary,
+              ),
               semanticsLabel: switch (mark) {
                 InboxItemMark.none => null,
                 InboxItemMark.unread => loc.sesoriInboxUnreadTitle(title),
@@ -772,21 +686,22 @@ class const _InboxRow({
               },
             ),
           ),
-          if (!large) time,
+          if (!large) ?timeText,
         ],
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (summary != null && summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (large || shownPriority != null || tags.isNotEmpty || mark == InboxItemMark.changed)
+          if (hasTags || (large && timeText != null))
             Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
               child: _Tags(
-                time: large ? time : null,
-                priority: shownPriority,
-                issueReport: item.isIssueReport,
-                labels: tags,
+                time: large ? timeText : null,
+                state: state,
+                priority: priority,
+                issueReport: issueReport,
+                labels: labels,
                 changedSinceRead: mark == InboxItemMark.changed,
               ),
             ),
@@ -794,7 +709,7 @@ class const _InboxRow({
       ),
       onTap: onTap,
     );
-    final barColor = shownPriority == null ? null : _priorityBarColor(context: context, priority: shownPriority);
+    final barColor = priority == null || state != null ? null : _priorityBarColor(context: context, priority: priority);
     if (barColor == null) return row;
     return Stack(
       children: [
@@ -816,11 +731,12 @@ class const _InboxRow({
   }
 }
 
-/// The [time] when it has no room beside the title, [priority]'s tag, when there is one, the bug report chip for an
-/// [issueReport], the other [labels], then Updated in orange for one that
+/// The [time] when it has no room beside the title, the item's [state] and
+/// [priority], when there is one, the bug report chip for an [issueReport], the other [labels], then Updated in orange for one that
 /// changed since the user read it.
 class const _Tags({
   required final Widget? time,
+  required final ({IconData? icon, String label})? state,
   required final SesoriInboxPriority? priority,
   required final bool issueReport,
   required final List<String> labels,
@@ -833,6 +749,7 @@ class const _Tags({
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       ?time,
+      if (state case (:final icon, :final label)) PregoTag(icon: icon, label: label, accent: null),
       if (priority case final priority?) _PriorityTag(priority: priority),
       if (issueReport)
         PregoTag(
@@ -1260,6 +1177,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                 alignment: AlignmentDirectional.centerStart,
                 child: _Tags(
                   time: null,
+                  state: null,
                   // A bug report waits apart from the priorities of the user's work.
                   priority: issueReport == null ? todo.priority : null,
                   issueReport: issueReport != null,

@@ -243,13 +243,11 @@ void main() {
     List<SesoriInboxPage> answered = const [],
     List<SesoriInboxPage> handedOverPages = const [],
     List<SesoriInboxTodo> handedOverTodos = const [],
-    Set<InboxSettledSection> expanded = const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+    InboxFilter filter = InboxFilter.open,
   }) => InboxLoaded(
-    settledPageCount: 0,
     olderPages: const InboxOlder.none(),
-    settledTodoCount: 0,
     olderTodos: olderTodos,
-    expandedSections: expanded,
+    filter: filter,
     waitingPages: const [],
     answeredPages: answered,
     openTodos: open,
@@ -263,6 +261,8 @@ void main() {
 
   final home = find.text("home");
   final detail = find.byType(SesoriTodoDetail);
+
+  setUpAll(() => registerFallbackValue(InboxFilter.open));
 
   setUp(() {
     cubit = _MockInboxCubit();
@@ -283,11 +283,9 @@ void main() {
       () => cubit.state,
     ).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: [_refund, _compare],
         answeredPages: [_logo],
         openTodos: const [_dns],
@@ -314,7 +312,7 @@ void main() {
     );
 
     expect(find.text("Inbox"), findsOneWidget);
-    expect(find.text("3 open"), findsOneWidget);
+    expect(find.text("Open 3"), findsOneWidget);
     expect(find.text("from Billing"), findsNWidgets(2));
     expect(find.text("2 questions"), findsOneWidget);
     expect(find.text("approve"), findsOneWidget, reason: "the one question's title, which says more than the page's");
@@ -336,8 +334,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key("sesori-question-refund")));
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
-    await tester.tap(find.byKey(const Key("sesori-answered-logo")));
-    expect(openedPages, ["refund", "logo"]);
+    expect(find.byKey(const Key("sesori-question-logo")), findsNothing, reason: "it is under Done");
+    expect(openedPages, ["refund"]);
     expect(openedTodos, ["dns"]);
   });
 
@@ -496,33 +494,192 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets("snoozed items fold under Snoozed and say when they come back", (tester) async {
+    testWidgets("a snoozed item is counted and listed under Snoozed only, and says when it comes back", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: [read, snoozed], tracksRead: true));
       await pump(tester, child: view);
+      expect(find.text("Open 1"), findsOneWidget);
+      expect(find.text("Snoozed 1"), findsOneWidget);
+      expect(find.text("Snoozed one"), findsNothing);
 
-      expect(find.text("Snoozed · 1"), findsOneWidget);
-      expect(find.text("Snoozed one"), findsNothing, reason: "folded");
-      expect(find.byKey(const Key("sesori-todo-read")), findsOneWidget);
-    });
-
-    testWidgets("an unfolded snoozed item says when it comes back and shows no unread cue", (tester) async {
       when(() => cubit.state).thenReturn(
-        loaded(open: [read, snoozed], tracksRead: true).copyWith(expandedSections: {InboxSettledSection.snoozed}),
+        loaded(open: [read, snoozed], tracksRead: true, filter: InboxFilter.snoozed),
       );
+      await tester.pumpWidget(const SizedBox());
       await pump(tester, child: view);
-      expect(
-        find.descendant(of: find.byKey(const Key("sesori-snoozed-later")), matching: find.text("Snoozed one")),
-        findsOneWidget,
-      );
-      expect(find.textContaining("Back tomorrow"), findsOneWidget);
+      final row = find.byKey(const Key("sesori-todo-later"));
+      expect(find.descendant(of: row, matching: find.text("Snoozed one")), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.textContaining("Back tomorrow")), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text("High")), findsOneWidget);
+      expect(find.byKey(const Key("sesori-inbox-time-later")), findsNothing, reason: "its tag says the time");
+      expect(find.byKey(const Key("sesori-priority-bar-later")), findsNothing);
       expect(find.byKey(const Key("prego-grouped-row-icon-dot")), findsNothing, reason: "a snoozed item is not unread");
+      expect(find.byKey(const Key("sesori-todo-read")), findsNothing);
+    });
+  });
+
+  group("filters", () {
+    Widget view({bool showsHeading = true}) => SesoriInboxView(
+      onOpenPage: ({required page}) {},
+      onOpenTodo: ({required todo}) {},
+      showsHeading: showsHeading,
+    );
+    final done = [
+      for (var i = 0; i < 30; i++)
+        _dns.copyWith(
+          id: "done-$i",
+          title: "Done $i",
+          state: SesoriInboxTodoState.done(note: null, settledAt: 100 - i),
+        ),
+    ];
+
+    testWidgets("each has its count but Done, and a tap chooses it", (tester) async {
+      await pump(tester, child: view());
+
+      for (final label in ["Open 3", "With Sesori 0", "Snoozed 0", "Done"]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final open = find.byKey(const Key("sesori-inbox-filter-open"));
+      expect(tester.getSemantics(open), isSemantics(isSelected: true, isButton: true, label: "Open 3"));
+      expect(tester.getSize(open).height, greaterThanOrEqualTo(44));
+      await tester.tap(find.byKey(const Key("sesori-inbox-filter-done")));
+      verify(() => cubit.showFilter(filter: InboxFilter.done)).called(1);
     });
 
-    testWidgets("with only snoozed items the Inbox says nothing waits above them", (tester) async {
-      when(() => cubit.state).thenReturn(loaded(open: [snoozed], tracksRead: true));
-      await pump(tester, child: view);
-      expect(find.text("Nothing waits for you."), findsOneWidget);
-      expect(find.text("Snoozed · 1"), findsOneWidget);
+    testWidgets("each says when it has nothing", (tester) async {
+      for (final (filter, text) in [
+        (InboxFilter.open, "Nothing waits for you."),
+        (InboxFilter.withSesori, "Nothing is with Sesori."),
+        (InboxFilter.snoozed, "Nothing is snoozed."),
+        (InboxFilter.done, "Nothing is done yet."),
+      ]) {
+        when(() => cubit.state).thenReturn(loaded(open: const [], filter: filter));
+        await tester.pumpWidget(const SizedBox());
+        await pump(tester, child: view());
+        expect(find.text(text), findsOneWidget);
+      }
+    });
+
+    testWidgets("another one fades in from its top, at once with reduced motion", (tester) async {
+      for (final reduced in [false, true]) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+          disableAnimations: reduced,
+        );
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        final emitted = StreamController<InboxState>();
+        addTearDown(emitted.close);
+        whenListen(
+          cubit,
+          emitted.stream,
+          initialState: loaded(settled: done, filter: InboxFilter.done),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await pump(tester, child: view());
+        final list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical);
+        await tester.drag(list, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        expect(find.text("Inbox"), findsNothing, reason: "the heading scrolled away");
+
+        emitted.add(loaded(settled: done));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text("Inbox"), findsOneWidget);
+        double opacity() => tester.widget<SliverOpacity>(find.byType(SliverOpacity)).opacity;
+        expect(opacity(), reduced ? 1 : lessThan(0.5));
+        await tester.pumpAndSettle();
+        expect(opacity(), 1);
+        expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
+      }
+    });
+
+    testWidgets("they scroll sideways at 320 wide with large text, and nothing overflows", (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, child: view());
+
+      final last = find.byKey(const Key("sesori-inbox-filter-done"));
+      expect(tester.getTopLeft(last).dx, greaterThan(320));
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      verify(() => cubit.showFilter(filter: InboxFilter.done)).called(1);
+    });
+
+    testWidgets("Done loads more only as its end scrolls near", (tester) async {
+      when(() => cubit.showOlder(list: InboxDoneList.todos)).thenAnswer((_) async {});
+      when(() => cubit.state).thenReturn(
+        loaded(
+          settled: done,
+          olderTodos: const InboxOlder.available(cursor: "older"),
+          filter: InboxFilter.done,
+        ),
+      );
+      await pump(tester, child: view());
+      verifyNever(() => cubit.showOlder(list: InboxDoneList.todos));
+
+      final list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical);
+      await tester.drag(list, const Offset(0, -10000));
+      await tester.pump();
+      await tester.pump();
+      verify(() => cubit.showOlder(list: InboxDoneList.todos)).called(1);
+      expect(find.byKey(const Key("sesori-older-loading")), findsOneWidget);
+    });
+
+    testWidgets("Done's end tries again only on a tap after a failure, and goes once all is loaded", (tester) async {
+      when(() => cubit.showOlder(list: InboxDoneList.pages)).thenAnswer((_) async {});
+      final failed = loaded(answered: [_logo], filter: InboxFilter.done).copyWith(
+        olderPages: const InboxOlder.failed(cursor: "older"),
+      );
+      final emitted = StreamController<InboxState>();
+      addTearDown(emitted.close);
+      whenListen(cubit, emitted.stream, initialState: failed);
+      await pump(tester, child: view());
+
+      verifyNever(() => cubit.showOlder(list: InboxDoneList.pages));
+      await tester.tap(find.text("Couldn't load older ones. Try again"));
+      verify(() => cubit.showOlder(list: InboxDoneList.pages)).called(1);
+
+      emitted.add(failed.copyWith(olderPages: const InboxOlder.none()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-older-retry")), findsNothing);
+      expect(find.byKey(const Key("sesori-question-logo")), findsOneWidget);
+    });
+
+    testWidgets("Done mixes questions, To-dos and approvals by when they ended, each with its own icon", (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+      final approved = _approval.copyWith(state: SesoriInboxTodoState.done(note: null, settledAt: today));
+      final page = _page(
+        id: "page",
+        questions: const [],
+        state: SesoriInboxPageState.rejected(note: "Not now", settledAt: today - 1000),
+      );
+      final todo = _dns.copyWith(
+        state: SesoriInboxTodoState.done(note: "Paid", settledAt: today - 2000),
+      );
+      when(() => cubit.state).thenReturn(
+        loaded(open: const [], answered: [page], settled: [approved, todo], filter: InboxFilter.done),
+      );
+      await pump(tester, child: view());
+
+      final rows = [
+        (find.byKey(const Key("sesori-todo-run")), TablerRegular.shield_check, "Approved"),
+        (find.byKey(const Key("sesori-question-page")), TablerRegular.help, "Rejected"),
+        (find.byKey(const Key("sesori-todo-dns")), TablerRegular.checklist, "Done"),
+      ];
+      for (final (row, icon, tag) in rows) {
+        expect(find.descendant(of: row, matching: find.byIcon(icon)), findsOneWidget);
+        expect(find.descendant(of: row, matching: find.text(tag)), findsOneWidget);
+      }
+      final tops = [for (final (row, _, _) in rows) tester.getTopLeft(row).dy];
+      expect(tops, [...tops]..sort());
+      expect(find.text("12:00\u202fAM"), findsOneWidget, reason: "the time it ended, today");
+      expect(find.text("Not now"), findsOneWidget);
+      expect(find.text("High"), findsNothing, reason: "a priority says nothing once it is done");
     });
   });
 
@@ -695,11 +852,9 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {},
+        filter: InboxFilter.open,
         waitingPages: [choice, _compare],
         answeredPages: const [],
         openTodos: const [],
@@ -757,8 +912,7 @@ void main() {
     expect(opened, [Uri.parse("https://example.com/notes")]);
   });
 
-  testWidgets("a page Sesori updated says so, and settled pages say who closed them and why", (tester) async {
-    final updated = _refund.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch, revision: 1);
+  testWidgets("settled pages say who closed them and why", (tester) async {
     final rejected = _page(
       id: "rejected",
       questions: const [],
@@ -781,12 +935,10 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: [updated, _compare],
+        filter: InboxFilter.done,
+        waitingPages: const [],
         answeredPages: [rejected, quiet, withdrawn, noted],
         openTodos: const [],
         settledTodos: const [],
@@ -802,8 +954,6 @@ void main() {
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.text("Updated"), findsNothing, reason: "an older bridge can't tell what changed since it was read");
-    expect(find.text("Answered · 4"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
     expect(find.text("Rejected"), findsNWidgets(2));
     expect(find.text("Not now"), findsOneWidget);
     expect(find.text("Withdrawn by Sesori"), findsOneWidget);
@@ -812,87 +962,18 @@ void main() {
     expect(find.textContaining(" · Ship it"), findsOneWidget, reason: "an answered page's note follows its answers");
   });
 
-  testWidgets("Answered folds its rows under its count, and Show unfolds it", (tester) async {
-    when(() => cubit.state).thenReturn(
-      InboxState.loaded(
-        waitingPages: [_refund],
-        answeredPages: [_logo],
-        settledPageCount: 12,
-        olderPages: const InboxOlder.available(cursor: "older"),
-        openTodos: const [],
-        settledTodos: const [],
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {},
-        todoOutcomes: const {},
-        tracksRead: false,
-        handsOver: false,
-        handedOverPages: const [],
-        handedOverTodos: const [],
-      ),
-    );
-    await pump(
-      tester,
-      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
-    );
-
-    expect(find.text("Answered · 12"), findsOneWidget);
-    expect(find.byKey(const Key("sesori-answered-logo")), findsNothing);
-    expect(find.byKey(const Key("sesori-show-older-answeredPages")), findsNothing);
-
-    await tester.tap(find.text("Show"));
-    verify(() => cubit.setExpanded(section: InboxSettledSection.answeredPages, expanded: true)).called(1);
-  });
-
-  testWidgets("an unfolded list that continues offers Show older, and Try again after a failure", (tester) async {
-    InboxState withOlder({required InboxOlder older}) => InboxState.loaded(
-      waitingPages: const [],
-      answeredPages: [_logo],
-      settledPageCount: 12,
-      olderPages: older,
-      openTodos: const [],
-      settledTodos: const [],
-      settledTodoCount: 0,
-      olderTodos: const InboxOlder.none(),
-      expandedSections: const {InboxSettledSection.answeredPages},
-      todoOutcomes: const {},
-      tracksRead: false,
-      handsOver: false,
-      handedOverPages: const [],
-      handedOverTodos: const [],
-    );
-    Widget view() =>
-        SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
-    when(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).thenAnswer((_) async {});
-    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
-    await pump(tester, child: view());
-
-    expect(find.byKey(const Key("sesori-answered-logo")), findsOneWidget);
-    expect(find.text("Hide"), findsOneWidget);
-    await tester.tap(find.text("Show older"));
-    verify(() => cubit.showOlder(section: InboxPagedSection.answeredPages)).called(1);
-
-    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.failed(cursor: "older")));
-    await pump(tester, child: view());
-    expect(find.text("Couldn't load older ones. Try again"), findsOneWidget);
-
-    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.none()));
-    await pump(tester, child: view());
-    expect(find.byKey(const Key("sesori-show-older-answeredPages")), findsNothing);
-  });
-
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
     await pump(
       tester,
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
     );
 
-    expect(find.text("3 open"), findsNothing);
     expect(find.text("Inbox"), findsNothing);
+    expect(find.text("Open 3"), findsOneWidget);
     expect(find.byKey(const Key("sesori-question-refund")), findsOneWidget);
   });
 
-  testWidgets("To-dos list as compact rows that open the To-do, then closed ones with who closed them", (tester) async {
+  testWidgets("To-dos list as compact rows that open the To-do", (tester) async {
     final asked = _dns.copyWith(
       id: "asked",
       summary: "Turn on billing",
@@ -906,24 +987,13 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: const [],
         answeredPages: const [],
         openTodos: [_dns, asked, unsummarised],
-        settledTodos: [
-          _dns.copyWith(
-            id: "gone",
-            state: const SesoriInboxTodoState.withdrawn(reason: "Not needed", settledAt: 5),
-          ),
-          _dns.copyWith(
-            id: "cant",
-            state: const SesoriInboxTodoState.cantDo(note: "No card", settledAt: 4),
-          ),
-        ],
+        settledTodos: const [],
         todoOutcomes: const {},
         tracksRead: false,
         handsOver: false,
@@ -941,12 +1011,12 @@ void main() {
       ),
     );
 
-    expect(find.text("3 open"), findsOneWidget);
-    expect(find.text("Add a DNS record: blog CNAME"), findsNWidgets(5));
+    expect(find.text("Open 3"), findsOneWidget);
+    expect(find.text("Add a DNS record: blog CNAME"), findsNWidgets(3));
     expect(
       find.text("Open Cloudflare"),
       findsOneWidget,
-      reason: "the details' first line stands in for a summary, and closed rows leave it out",
+      reason: "the details' first line stands in for a summary",
     );
     expect(find.text("Turn on billing"), findsOneWidget);
     expect(find.text("Open the registrar for blog CNAME"), findsOneWidget, reason: "as plain text");
@@ -955,15 +1025,9 @@ void main() {
     expect(find.text("Updated"), findsNothing);
     expect(find.text("for SEO"), findsNWidgets(3));
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing, reason: "the list has no actions");
-    expect(find.text("Closed · 2"), findsOneWidget);
-    expect(find.text("Withdrawn by Sesori"), findsOneWidget);
-    expect(find.text("Not needed"), findsOneWidget);
-    expect(find.text("Rejected"), findsOneWidget);
-    expect(find.text("No card"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("sesori-todo-asked")));
-    await tester.tap(find.byKey(const Key("sesori-todo-gone")));
-    expect(opened, ["asked", "gone"]);
+    expect(opened, ["asked"]);
   });
 
   testWidgets("the Inbox sheet opens pages and hands an opened To-do a way to close the list", (tester) async {
@@ -1010,11 +1074,9 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: const [],
         answeredPages: const [],
         openTodos: [answered],
@@ -1047,11 +1109,9 @@ void main() {
     final renamed = _dns.copyWith(title: "Merge app #790", updatedAt: 3);
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {},
+        filter: InboxFilter.open,
         waitingPages: const [],
         answeredPages: const [],
         openTodos: [renamed],
@@ -1082,11 +1142,9 @@ void main() {
     final withdrawn = _dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Replaced", settledAt: 5));
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        settledPageCount: 0,
         olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: const [],
         answeredPages: const [],
         openTodos: const [],
@@ -1256,7 +1314,7 @@ void main() {
     expect(find.text("Filed by Sesori"), findsOneWidget);
   });
 
-  testWidgets("a bug report waits in the list by date with its chip, outside the user's count", (tester) async {
+  testWidgets("a bug report waits in the list by date with its chip, and Open counts it", (tester) async {
     final report = _dns.copyWith(id: "bug", title: "Script duties can't use a secret", kind: _draft, createdAt: 2);
     when(() => cubit.state).thenReturn(
       loaded(
@@ -1272,8 +1330,7 @@ void main() {
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.text("2 open"), findsOneWidget);
-    expect(find.text("Nothing waits for you."), findsNothing);
+    expect(find.text("Open 3"), findsOneWidget);
     expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
     expect(find.text("Filed by SEO"), findsOneWidget);
     final row = find.byKey(const Key("sesori-todo-bug"));
@@ -1290,29 +1347,17 @@ void main() {
       snoozedUntil: DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch,
     );
     when(() => cubit.state).thenReturn(
-      loaded(open: [report]).copyWith(expandedSections: const {InboxSettledSection.snoozed}),
+      loaded(open: [report], filter: InboxFilter.snoozed),
     );
     await pump(
       tester,
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.byKey(const Key("sesori-snoozed-dns")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
     expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
     expect(find.text("Filed by SEO"), findsOneWidget);
-    expect(find.text("0 open"), findsOneWidget);
-  });
-
-  testWidgets("with only bug reports waiting, nothing waits for the user", (tester) async {
-    when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(kind: _draft)]));
-    await pump(
-      tester,
-      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
-    );
-
-    expect(find.text("0 open"), findsOneWidget);
-    expect(find.text("Nothing waits for you."), findsOneWidget);
-    expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
+    expect(find.text("Open 0"), findsOneWidget);
   });
 
   testWidgets("a closed bug report says whether it was sent to Sesori", (tester) async {
@@ -1326,7 +1371,7 @@ void main() {
       kind: _draft,
       state: const SesoriInboxTodoState.cantDo(note: "Fixed already", settledAt: 1),
     );
-    when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sent, kept]));
+    when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sent, kept], filter: InboxFilter.done));
     await pump(
       tester,
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
@@ -1939,29 +1984,33 @@ void main() {
 
   test("a card's To-do opens when the lists hold it, says it is gone when loaded without it, else shows the list", () {
     final opened = <String>[];
-    void open({required InboxState inbox, required String todoId}) => openInboxTodo(
-      inbox: inbox,
-      todoId: todoId,
-      openTodo: ({required todo}) => opened.add(todo.id),
-      showInbox: () => opened.add("list"),
-      showClosedTodos: () => opened.add("closed"),
-      showGone: () => opened.add("gone"),
-    );
+    void open({required InboxState inbox, required String todoId}) {
+      when(() => cubit.state).thenReturn(inbox);
+      openInboxTodo(
+        inbox: cubit,
+        todoId: todoId,
+        openTodo: ({required todo}) => opened.add(todo.id),
+        showInbox: () => opened.add("list"),
+        showGone: () => opened.add("gone"),
+      );
+    }
 
     open(inbox: loaded(), todoId: "dns");
     open(inbox: loaded(), todoId: "missing");
-    // Older closed To-dos still to load may hold it: Closed unfolds with Show older.
+    // Lists not loaded yet cannot say the To-do is gone: the list shows its spinner or Retry.
+    open(inbox: const InboxState.loading(), todoId: "dns");
+    open(inbox: const InboxState.loadFailed(), todoId: "dns");
+    verifyNever(() => cubit.showFilter(filter: any(named: "filter")));
+    // Older closed To-dos still to load may hold it: Done reaches it.
     open(
       inbox: loaded(olderTodos: const InboxOlder.available(cursor: "c")),
       todoId: "missing",
     );
-    // Lists not loaded yet cannot say the To-do is gone: the list shows its spinner or Retry.
-    open(inbox: const InboxState.loading(), todoId: "dns");
-    open(inbox: const InboxState.loadFailed(), todoId: "dns");
-    expect(opened, ["dns", "gone", "closed", "list", "list"]);
+    verify(() => cubit.showFilter(filter: InboxFilter.done)).called(1);
+    expect(opened, ["dns", "gone", "list", "list", "list"]);
   });
 
-  test("an answers card's one To-do opens, a gone one says so, and several show the Inbox", () {
+  test("an answers card's one To-do opens, a gone one says so, and several show Done", () {
     final opened = <String>[];
     void open({required InboxState inbox, required List<String> todoIds}) {
       when(() => cubit.state).thenReturn(inbox);
@@ -1969,29 +2018,28 @@ void main() {
         inbox: cubit,
         todoIds: todoIds,
         openTodo: ({required todo}) => opened.add(todo.id),
-        showClosedTodos: () => opened.add("closed"),
+        showInbox: () => opened.add("list"),
         showGone: () => opened.add("gone"),
       );
     }
 
     open(inbox: loaded(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["missing"]);
-    // A settled card's To-do is closed: lists not loaded yet show Closed with its spinner or Retry.
+    verifyNever(() => cubit.showFilter(filter: any(named: "filter")));
+    // A settled card's To-do is closed: lists not loaded yet show Done with its spinner or Retry.
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
-    expect(opened, ["dns", "gone", "closed", "closed"]);
+    verify(() => cubit.showFilter(filter: InboxFilter.done)).called(2);
+    expect(opened, ["dns", "gone", "list", "list"]);
   });
 
   group("With Sesori", () {
-    const all = {...InboxSettledSection.values};
     final sentPage = _logo.copyWith(handedOverAt: 5);
     final sentTodo = _dns.copyWith(
       state: const SesoriInboxTodoState.done(note: "Zone moved", settledAt: 6),
       handedOverAt: 6,
     );
-    final heading = find.byKey(const Key("sesori-settled-heading-withSesori"));
-    final sentRow = find.byKey(const Key("sesori-with-sesori-dns"));
-    final closedRow = find.byKey(const Key("sesori-todo-dns"));
+    final sentRow = find.byKey(const Key("sesori-todo-dns"));
 
     Widget list({List<String>? opened}) => SesoriInboxView(
       onOpenPage: ({required page}) => opened?.add(page.page.id),
@@ -1999,7 +2047,7 @@ void main() {
       showsHeading: false,
     );
 
-    testWidgets("lists pages and To-dos between the waiting and the closed ones, and each opens", (tester) async {
+    testWidgets("lists pages and To-dos apart from Open and Done, and each opens", (tester) async {
       final opened = <String>[];
       final other = _dns.copyWith(id: "other", title: "Other");
       final closed = _dns.copyWith(
@@ -2014,31 +2062,49 @@ void main() {
           answered: [sentPage],
           handedOverPages: [sentPage],
           handedOverTodos: [sentTodo],
-          expanded: all,
+          filter: InboxFilter.withSesori,
         ),
       );
       await pump(tester, child: list(opened: opened));
 
-      expect(find.text("With Sesori · 2"), findsOneWidget);
-      expect(find.text("Closed · 1"), findsOneWidget);
-      expect(find.textContaining("Answered · "), findsNothing, reason: "its one page is with Sesori");
-      final rows = [
-        find.byKey(const Key("sesori-todo-other")),
-        heading,
-        sentRow,
-        find.byKey(const Key("sesori-with-sesori-logo")),
-        find.byKey(const Key("sesori-todo-closed")),
-      ];
-      final tops = [for (final row in rows) tester.getTopLeft(row).dy];
-      expect(tops, [...tops]..sort());
+      expect(find.text("With Sesori 2"), findsOneWidget);
+      final logoRow = find.byKey(const Key("sesori-question-logo"));
+      expect(
+        tester.getTopLeft(sentRow).dy,
+        lessThan(tester.getTopLeft(logoRow).dy),
+        reason: "newest handed over first",
+      );
+      expect(find.byKey(const Key("sesori-todo-other")), findsNothing);
+      expect(find.byKey(const Key("sesori-todo-closed")), findsNothing);
       expect(find.descendant(of: sentRow, matching: find.text("Zone moved")), findsOneWidget);
+      expect(find.descendant(of: sentRow, matching: find.text("for SEO")), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key("sesori-inbox-time-dns"))).data,
+        contains("1970"),
+        reason: "when it went to Sesori",
+      );
       expect(find.text("Sesori is working on it"), findsOneWidget, reason: "the page left no note");
-      expect(find.text("Checked: the office has it"), findsOneWidget);
-      expect(find.text("Paid by card"), findsNothing);
 
       await tester.tap(sentRow);
-      await tester.tap(find.byKey(const Key("sesori-with-sesori-logo")));
+      await tester.tap(logoRow);
       expect(opened, ["dns", "logo"]);
+
+      when(() => cubit.state).thenReturn(
+        loaded(
+          settled: [sentTodo, closed],
+          answered: [sentPage],
+          handedOverPages: [sentPage],
+          handedOverTodos: [sentTodo],
+          filter: InboxFilter.done,
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, child: list());
+      expect(find.byKey(const Key("sesori-todo-closed")), findsOneWidget);
+      expect(sentRow, findsNothing);
+      expect(logoRow, findsNothing);
+      expect(find.text("Checked: the office has it"), findsOneWidget);
+      expect(find.text("Paid by card"), findsNothing);
     });
 
     testWidgets("a page sent back shows as refining with the message, or as part answered", (tester) async {
@@ -2056,72 +2122,52 @@ void main() {
           ),
         ],
       );
-      final closed = _logo.copyWith(
-        page: PendingPage(
-          id: "closed",
-          sessionId: "orchestrator",
-          displaySessionId: null,
-          title: "Closed",
-          intro: null,
-          sections: _logo.page.sections,
-        ),
-      );
       when(() => cubit.state).thenReturn(
         loaded(
           open: const [],
-          answered: [sentPage, closed],
+          answered: [sentPage],
           handedOverPages: [refined, part, sentPage],
-          expanded: all,
-        ).copyWith(settledPageCount: 2),
+          filter: InboxFilter.withSesori,
+        ),
       );
       await pump(tester, child: list());
 
-      expect(find.text("With Sesori · 3"), findsOneWidget);
-      // Only a page the user ended leaves the settled count.
-      expect(find.text("Answered · 1"), findsOneWidget);
+      expect(find.text("With Sesori 3"), findsOneWidget);
       Finder inRow(String id, String text) =>
-          find.descendant(of: find.byKey(Key("sesori-with-sesori-$id")), matching: find.text(text));
+          find.descendant(of: find.byKey(Key("sesori-question-$id")), matching: find.text(text));
       expect(inRow("refund", "Refining"), findsOneWidget);
       expect(inRow("refund", "Add the date"), findsOneWidget);
       expect(inRow("compare", "Part answered"), findsOneWidget);
       expect(inRow("compare", "Sesori is working on it"), findsOneWidget);
     });
 
-    testWidgets("folds behind its count, and is absent with nothing in it", (tester) async {
-      when(() => cubit.state).thenReturn(loaded(open: const [], settled: [sentTodo], handedOverTodos: [sentTodo]));
-      await pump(tester, child: list());
-      expect(heading, findsOneWidget);
-      expect(sentRow, findsNothing);
-      await tester.tap(find.descendant(of: heading, matching: find.text("Show")));
-      verify(() => cubit.setExpanded(section: InboxSettledSection.withSesori, expanded: true)).called(1);
-
-      when(() => cubit.state).thenReturn(loaded(expanded: all));
-      await pump(tester, child: list());
-      await tester.pumpWidget(const SizedBox());
-      await pump(tester, child: list());
-      expect(heading, findsNothing);
-    });
-
-    testWidgets("an item moving from waiting to With Sesori to Closed never jumps", (tester) async {
+    testWidgets("an item closes in Open as it goes to Sesori, and opens in Done once finished, without a jump", (
+      tester,
+    ) async {
       final done = sentTodo.copyWith(handedOverAt: null, result: "Checked");
       final last = _dns.copyWith(id: "last", state: const SesoriInboxTodoState.done(note: null, settledAt: 1));
-      final states = [
-        loaded(settled: [last], expanded: all),
-        loaded(open: const [], settled: [sentTodo, last], handedOverTodos: [sentTodo], expanded: all),
-        loaded(open: const [], settled: [done, last], expanded: all),
-      ];
+      final waiting = _dns.copyWith(id: "last", createdAt: 0);
       final emitted = StreamController<InboxState>();
       addTearDown(emitted.close);
-      whenListen(cubit, emitted.stream, initialState: states.first);
+      final sent = loaded(open: [waiting], settled: [sentTodo, last], handedOverTodos: [sentTodo]);
+      final finished = loaded(open: [waiting], settled: [done, last]);
+      whenListen(
+        cubit,
+        emitted.stream,
+        initialState: loaded(open: [_dns, waiting], settled: [last]),
+      );
       await pump(tester, child: list());
 
       final below = find.byKey(const Key("sesori-todo-last"));
-      for (final (state, row) in [(states[1], sentRow), (states[2], closedRow)]) {
+      for (final (before, state) in [(null, sent), (sent, finished.copyWith(filter: InboxFilter.done))]) {
+        if (before != null) {
+          emitted.add(before.copyWith(filter: InboxFilter.done));
+          await tester.pumpAndSettle();
+        }
         var top = tester.getTopLeft(below).dy;
         emitted.add(state);
         await tester.pump();
         await tester.pump();
-        expect(row, findsOneWidget);
         expect(tester.getTopLeft(below).dy, closeTo(top, 1), reason: "nothing below it has moved yet");
         var moved = false;
         while (tester.binding.hasScheduledFrame) {
@@ -2170,11 +2216,11 @@ void main() {
       );
       final closed = _dns.copyWith(id: "closed", state: const SesoriInboxTodoState.done(note: null, settledAt: 1));
       when(() => cubit.state).thenReturn(
-        loaded(open: const [], settled: [closed], handedOverTodos: [refined], expanded: all),
+        loaded(open: const [], settled: [closed], handedOverTodos: [refined], filter: InboxFilter.withSesori),
       );
       await pump(tester, child: list());
-      expect(find.text("With Sesori · 1"), findsOneWidget);
-      expect(find.text("Closed · 1"), findsOneWidget);
+      expect(find.text("With Sesori 1"), findsOneWidget);
+      expect(find.text("Refining"), findsOneWidget);
       expect(find.descendant(of: sentRow, matching: find.text("Sesori is working on it")), findsOneWidget);
 
       final emitted = StreamController<InboxState>();
@@ -2220,7 +2266,7 @@ void main() {
       expect(find.text("Done · Zone moved"), findsOneWidget);
     });
 
-    test("the chat's cards open what is with Sesori, and several unfold its list", () {
+    test("the chat's cards open what is with Sesori, and several show With Sesori when it holds them all", () {
       when(() => cubit.state).thenReturn(
         loaded(open: const [], handedOverPages: [sentPage], handedOverTodos: [sentTodo]),
       );
@@ -2233,22 +2279,19 @@ void main() {
       );
 
       openPages(["logo"]);
-      verifyNever(
-        () => cubit.setExpanded(
-          section: InboxSettledSection.withSesori,
-          expanded: any(named: "expanded"),
-        ),
-      );
+      verifyNever(() => cubit.showFilter(filter: any(named: "filter")));
+      openPages(["logo", "dns"]);
+      verify(() => cubit.showFilter(filter: InboxFilter.withSesori)).called(1);
       openPages(["logo", "gone"]);
       openSettledInboxTodos(
         inbox: cubit,
         todoIds: ["dns", "gone"],
         openTodo: ({required todo}) => opened.add(todo.id),
-        showClosedTodos: () => opened.add("closed"),
+        showInbox: () => opened.add("list"),
         showGone: () => opened.add("gone"),
       );
-      expect(opened, ["logo", "list", "closed"]);
-      verify(() => cubit.setExpanded(section: InboxSettledSection.withSesori, expanded: true)).called(2);
+      verify(() => cubit.showFilter(filter: InboxFilter.done)).called(2);
+      expect(opened, ["logo", "list", "list", "list"]);
     });
   });
 

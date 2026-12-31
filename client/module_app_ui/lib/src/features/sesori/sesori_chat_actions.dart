@@ -43,9 +43,9 @@ class const SesoriChatActions({
   bool updateShouldNotify(SesoriChatActions oldWidget) => false;
 }
 
-/// Opens the page an answered-pages card names, from [inbox]'s With Sesori or
-/// Answered list. Several pages, or one the lists no longer hold, show the
-/// Inbox through [showInbox], with the lists that hold them unfolded.
+/// Opens the page an answered-pages card names, from [inbox]'s settled pages.
+/// Several pages, or one the lists no longer hold, show the Inbox through
+/// [showInbox], on the filter that lists them.
 void openAnsweredInboxPages({
   required InboxCubit inbox,
   required List<String> pageIds,
@@ -56,67 +56,65 @@ void openAnsweredInboxPages({
     final page = loaded.settledPageById(id: pageId);
     if (page != null) return openPage(page: page);
   }
-  _unfoldWithSesori(inbox: inbox, ids: pageIds);
-  inbox.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
+  _filterFor(inbox: inbox, ids: pageIds);
   showInbox();
 }
 
-/// Unfolds With Sesori when it holds any of the items [ids].
-void _unfoldWithSesori({required InboxCubit inbox, required List<String> ids}) {
-  if (inbox.state case final InboxLoaded loaded when ids.any((id) => loaded.isWithSesori(id: id))) {
-    inbox.setExpanded(section: InboxSettledSection.withSesori, expanded: true);
-  }
-}
+/// Shows With Sesori when it holds all of the settled items [ids], and Done
+/// otherwise.
+void _filterFor({required InboxCubit inbox, required List<String> ids}) => inbox.showFilter(
+  filter: switch (inbox.state) {
+    final InboxLoaded loaded when ids.every((id) => loaded.isWithSesori(id: id)) => InboxFilter.withSesori,
+    InboxLoaded() || InboxLoading() || InboxLoadFailed() => InboxFilter.done,
+  },
+);
 
 /// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
 /// read-only. One the loaded lists don't hold while older closed To-dos are
-/// still to load shows them through [showClosedTodos], the Inbox with Closed
-/// unfolded, where "Show older" reaches it. One missing with nothing older
-/// left says so through [showGone], so the tap still answers. Lists still
-/// loading, or failed, show the Inbox through [showInbox], with its spinner
-/// or Retry.
+/// still to load shows the Inbox through [showInbox] on Done, where scrolling
+/// reaches it. One missing with nothing older left says so through [showGone],
+/// so the tap still answers. Lists still loading, or failed, show the Inbox
+/// with its spinner or Retry.
 void openInboxTodo({
-  required InboxState inbox,
+  required InboxCubit inbox,
   required String todoId,
   required void Function({required SesoriInboxTodo todo}) openTodo,
   required VoidCallback showInbox,
-  required VoidCallback showClosedTodos,
   required VoidCallback showGone,
 }) {
-  switch (inbox) {
+  switch (inbox.state) {
     case final InboxLoaded loaded:
       final todo = loaded.todoById(id: todoId);
       if (todo != null) return openTodo(todo: todo);
       if (loaded.olderTodos is InboxOlderNone) return showGone();
-      showClosedTodos();
+      inbox.showFilter(filter: InboxFilter.done);
+      showInbox();
     case InboxLoading() || InboxLoadFailed():
       showInbox();
   }
 }
 
 /// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
-/// show the Inbox with Closed unfolded through [showClosedTodos], and With
-/// Sesori too when it holds any, as several answered pages do with Answered.
+/// show the Inbox through [showInbox], on the filter that lists them.
 void openSettledInboxTodos({
   required InboxCubit inbox,
   required List<String> todoIds,
   required void Function({required SesoriInboxTodo todo}) openTodo,
-  required VoidCallback showClosedTodos,
+  required VoidCallback showInbox,
   required VoidCallback showGone,
 }) {
-  if (todoIds case [final todoId]) {
-    // The card names a closed To-do, so lists still loading show Closed.
+  if ((todoIds, inbox.state) case ([final todoId], InboxLoaded())) {
     return openInboxTodo(
-      inbox: inbox.state,
+      inbox: inbox,
       todoId: todoId,
       openTodo: openTodo,
-      showInbox: showClosedTodos,
-      showClosedTodos: showClosedTodos,
+      showInbox: showInbox,
       showGone: showGone,
     );
   }
-  _unfoldWithSesori(inbox: inbox, ids: todoIds);
-  showClosedTodos();
+  // The card names closed To-dos, so lists still loading show Done.
+  _filterFor(inbox: inbox, ids: todoIds);
+  showInbox();
 }
 
 /// Tells the user the To-do a card names is no longer in the lists.

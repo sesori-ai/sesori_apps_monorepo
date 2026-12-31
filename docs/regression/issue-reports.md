@@ -20,15 +20,15 @@ covers the user's journey and the send.
   user's work, on mobile and desktop:
   - While open and not snoozed it waits in the Inbox's list by date, among the user's items. Its row has a bug
     glyph, no priority bar or tag, an accent **Agent bug report for Sesori**
-    chip and **Filed by <agent>** (**Filed by Sesori** for Sesori's own). With only reports waiting, the Inbox still
-    says "Nothing waits for you." above them.
-  - It counts as no To-do: the Inbox heading's open count, the tab badge, the profile counts
-    (`sesori.inbox.counts`, `GET /inbox` `unread`, the profile summary's open count) leave it out.
+    chip and **Filed by <agent>** (**Filed by Sesori** for Sesori's own).
+  - The Open filter's count includes it, as it counts what its list shows. It counts as no To-do anywhere else: the tab
+    badge and the profile counts (`sesori.inbox.counts`, `GET /inbox` `unread`, the profile summary's open count)
+    leave it out.
   - Snoozed, it waits under Snoozed like any item, and its row keeps the chip and Filed by tag beside its return
     time. Its snooze-expiry reminder push says only "Reminder: An agent bug report for Sesori is ready to review",
     never the report's title.
   - Its detail is titled **Agent bug report for Sesori** and shows the chip and Filed by tag above its title.
-  - Once closed, its row says **Sent to Sesori** or **Not sent** (with the user's note).
+  - Once closed, its row under Done says **Sent to Sesori** or **Not sent** (with the user's note).
 - An open report shows **Send report to Sesori** and **Don't send** under its optional note, with "Nothing reaches
   Sesori until you review and confirm the report. Don't send closes it and passes your note to the agent." It never
   offers Done, Reject or Refine.

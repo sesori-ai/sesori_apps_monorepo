@@ -84,26 +84,35 @@ void main() {
       final inAnHour = find.byKey(const Key("sesori-inbox-snooze-inAnHour"));
       await _pumpUntil(tester, () => _shows(inAnHour), "the page's menu");
       await tester.tap(inAnHour);
-      final heading = find.byKey(const Key("sesori-settled-heading-snoozed"));
-      await _pumpUntil(tester, () => !_shows(page) && _shows(heading), "the Snoozed list");
-      final show = find.descendant(of: heading, matching: find.text(loc.sesoriInboxShowSettled));
-      if (_shows(show)) await tester.tap(show);
-      final snoozed = find.byKey(const Key("sesori-snoozed-$_page"));
-      await _pumpUntil(tester, () => _shows(snoozed), "the snoozed page");
-      await Scrollable.ensureVisible(tester.element(snoozed), alignment: 0.5);
+      await _pumpUntil(tester, () => !_shows(page), "the page to leave Open");
+      await _showFilter(tester, name: "snoozed");
+      await _pumpUntil(tester, () => _shows(page), "the snoozed page");
+      await Scrollable.ensureVisible(tester.element(page), alignment: 0.5);
       await tester.pump(const Duration(milliseconds: 500));
       await _step("snoozed");
 
+      await _showFilter(tester, name: "open");
       bool pageUnread() => _shows(
         find.descendant(of: page, matching: find.byKey(const Key("prego-grouped-row-icon-dot"))),
       );
-      await _pumpUntil(tester, () => _shows(page) && pageUnread() && !_shows(snoozed), "the page back from its snooze");
+      await _pumpUntil(tester, () => _shows(page) && pageUnread(), "the page back from its snooze");
       await Scrollable.ensureVisible(tester.element(page), alignment: 0.5);
       await tester.pump(const Duration(milliseconds: 500));
       await _step("woken");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );
+}
+
+/// The Inbox's list, not its row of filters, which scrolls sideways.
+final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+
+/// Chooses the Inbox's filter [name], back in view at the list's top.
+Future<void> _showFilter(WidgetTester tester, {required String name}) async {
+  tester.state<ScrollableState>(_list).position.jumpTo(0);
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(find.byKey(Key("sesori-inbox-filter-$name")));
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 /// Prints a line a wrapping script can react to, such as by taking a

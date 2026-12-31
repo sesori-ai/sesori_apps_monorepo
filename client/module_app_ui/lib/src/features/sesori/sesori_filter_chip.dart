@@ -1,0 +1,104 @@
+import "package:material_ui/material_ui.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+
+/// How much room a [SesoriFilterChip] takes.
+enum SesoriFilterChipSize() {
+  /// For a row of names that scrolls, as the calendar's.
+  wide,
+
+  /// For a few fixed filters side by side on a phone.
+  regular,
+
+  /// For a narrow panel under a pointer.
+  small,
+}
+
+/// One choice of a filter row, with how many items it has when [count] is
+/// given.
+class const SesoriFilterChip({
+  super.key,
+  required final String text,
+  required final int? count,
+  required final bool isSelected,
+  required final SesoriFilterChipSize size,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  /// The least height a chip answers taps in on touch, the platforms' minimum
+  /// touch target.
+  static const double tapHeight = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+    final foreground = isSelected ? prego.colors.textWhite : prego.colors.textPrimary;
+    final (horizontalPadding, textStyle, minHeight) = switch (size) {
+      SesoriFilterChipSize.wide => (PregoSpacing.xl, prego.textTheme.textSm.medium, tapHeight),
+      SesoriFilterChipSize.regular => (PregoSpacing.lg, prego.textTheme.textSm.medium, tapHeight),
+      SesoriFilterChipSize.small => (PregoSpacing.md, prego.textTheme.textXs.medium, 0.0),
+    };
+    // A chip is a control: a drag over the page selects around its label.
+    return SelectionContainer.disabled(
+      // One button to a screen reader, its label included.
+      child: MergeSemantics(
+        child: Semantics(
+          selected: isSelected,
+          button: true,
+          // The tap target is taller than the chip, so a tap just above or
+          // below it still lands.
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      onTap: onTap,
+                      borderRadius: BorderRadius.circular(PregoRadius.full),
+                      child: AnimatedContainer(
+                        duration: duration,
+                        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: PregoSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
+                          borderRadius: BorderRadius.circular(PregoRadius.full),
+                          border: Border.all(
+                            color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
+                          ),
+                        ),
+                        child: AnimatedDefaultTextStyle(
+                          duration: duration,
+                          style: textStyle.copyWith(color: foreground),
+                          child: Text.rich(
+                            TextSpan(
+                              text: text,
+                              children: [
+                                if (count case final count?)
+                                  TextSpan(
+                                    text: " $count",
+                                    style: isSelected ? null : TextStyle(color: prego.colors.textTertiary),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

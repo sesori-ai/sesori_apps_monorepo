@@ -5466,12 +5466,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sesoriInboxOpenCount(int count) {
-    return '$count open';
-  }
+  String get sesoriInboxFilterOpen => 'Open';
+
+  @override
+  String get sesoriInboxFilterSnoozed => 'Snoozed';
+
+  @override
+  String get sesoriInboxFilterDone => 'Done';
 
   @override
   String get sesoriInboxEmpty => 'Nothing waits for you.';
+
+  @override
+  String get sesoriInboxWithSesoriEmpty => 'Nothing is with Sesori.';
+
+  @override
+  String get sesoriInboxSnoozedEmpty => 'Nothing is snoozed.';
+
+  @override
+  String get sesoriInboxDoneEmpty => 'Nothing is done yet.';
 
   @override
   String sesoriQuestionChoices(String choices) {
@@ -5514,14 +5527,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriQuestionsAnswered => 'Answered';
-
-  @override
-  String sesoriQuestionsAnsweredHeading(int count) {
-    return 'Answered · $count';
-  }
-
-  @override
-  String get sesoriShowOlder => 'Show older';
 
   @override
   String get sesoriShowOlderFailed => 'Couldn\'t load older ones. Try again';
@@ -5772,17 +5777,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoTitle => 'To-do';
 
   @override
-  String sesoriTodosHistory(int count) {
-    return 'Closed · $count';
-  }
-
-  @override
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
-
-  @override
-  String sesoriInboxWithSesoriHeading(int count) {
-    return 'With Sesori · $count';
-  }
 
   @override
   String get sesoriInboxWithSesori => 'With Sesori';
@@ -5792,11 +5787,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriInboxResultHeading => 'What Sesori did';
-
-  @override
-  String sesoriInboxSnoozedHeading(int count) {
-    return 'Snoozed · $count';
-  }
 
   @override
   String get sesoriInboxMarkUnread => 'Mark as unread';

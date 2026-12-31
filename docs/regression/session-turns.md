@@ -829,8 +829,8 @@ defaults and queued client sends coherent.
   - "Sesori now runs on X · date" and "Sesori restarted on X · date" are divider lines.
   - Check-ins, duties that fired (by schedule or script), duties taken over, skills an agent learned and sent
     answers are cards. A duty whose script keeps failing shows a card with the last lines of its output.
-    In Sesori's home, an answers card for one page opens that page; for several pages, or one no longer in
-    Answered, it shows the Inbox. Elsewhere it is plain.
+    In Sesori's home, an answers card for one page opens that page; for several pages, or one no longer
+    listed, it shows the Inbox. Elsewhere it is plain.
   - A harness move's notice (`harnessChanged`), in Sesori's chat and an agent's alike, is a "Moved to Codex" card
     with "Earlier conversation" and a chevron. A tap anywhere on it opens the conversation from before the move,
     read-only, in the chat's own project, on phone and desktop. A move notice without the detail (an agent's notice

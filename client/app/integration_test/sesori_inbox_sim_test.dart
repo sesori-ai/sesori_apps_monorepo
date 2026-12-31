@@ -22,7 +22,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "answers page 2 of 3 in part and reopens it from Answered",
+    "answers page 2 of 3 in part and reopens it from With Sesori",
     (tester) async {
       final testErrorHandler = FlutterError.onError;
       _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;
@@ -64,21 +64,15 @@ void main() {
       await _step("partial-submit");
       await tester.tap(submitAnyway);
 
-      final answered = find.byKey(const Key("sesori-answered-$_page"));
-      final unfold = find.descendant(
-        of: find.byKey(const Key("sesori-settled-heading-answeredPages")),
-        matching: find.text(loc.sesoriWorkShowDone),
-      );
-      await _pumpUntil(tester, () => !_shows(card) && (_shows(answered) || _shows(unfold)), "Answered");
-      // Answered starts folded, and stays as the user last left it.
-      if (_shows(unfold)) await tester.tap(unfold);
-      await _pumpUntil(tester, () => _shows(answered), "the page under Answered");
+      await _pumpUntil(tester, () => !_shows(card), "the answered page to leave Open");
+      await _showFilter(tester, name: "withSesori");
+      await _pumpUntil(tester, () => _shows(card), "the page under With Sesori");
       await _step("answered");
 
       // Centre the row, clear of the floating tab bar, before tapping it.
-      await Scrollable.ensureVisible(tester.element(answered), alignment: 0.5);
+      await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(answered);
+      await tester.tap(card);
       final close = find.byKey(const Key("question-page-close"));
       await _pumpUntil(
         tester,
@@ -89,9 +83,10 @@ void main() {
       await tester.tap(close);
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
 
-      // Open To-dos share the list with the waiting pages, above Answered.
+      // Open To-dos share the list with the waiting pages.
+      await _showFilter(tester, name: "open");
       final row = find.byKey(const Key("sesori-todo-$_todo"));
-      await tester.scrollUntilVisible(row, -200, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(row, 200, scrollable: _list);
       // Centre the row, clear of the pinned header and the tab bar, before tapping it.
       await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
       await tester.pump(const Duration(milliseconds: 500));
@@ -107,6 +102,17 @@ void main() {
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );
+}
+
+/// The Inbox's list, not its row of filters, which scrolls sideways.
+final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+
+/// Chooses the Inbox's filter [name], back in view at the list's top.
+Future<void> _showFilter(WidgetTester tester, {required String name}) async {
+  tester.state<ScrollableState>(_list).position.jumpTo(0);
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(find.byKey(Key("sesori-inbox-filter-$name")));
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 /// Prints a line a wrapping script can react to, such as by taking a

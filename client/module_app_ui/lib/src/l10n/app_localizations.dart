@@ -9220,17 +9220,47 @@ abstract class AppLocalizations {
   /// **'{hours, plural, =1{hourly} other{every {hours} h}}'**
   String sesoriCadenceEveryHours(int hours);
 
-  /// Pill beside the Questions or To-dos heading: how many items still wait for the user.
+  /// Inbox filter: the Questions, To-dos, approvals and bug reports that wait for the user. How many follows it.
   ///
   /// In en, this message translates to:
-  /// **'{count} open'**
-  String sesoriInboxOpenCount(int count);
+  /// **'Open'**
+  String get sesoriInboxFilterOpen;
+
+  /// Inbox filter: what the user put away until later. How many follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Snoozed'**
+  String get sesoriInboxFilterSnoozed;
+
+  /// Inbox filter: the settled Questions and To-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sesoriInboxFilterDone;
 
   /// No description provided for @sesoriInboxEmpty.
   ///
   /// In en, this message translates to:
   /// **'Nothing waits for you.'**
   String get sesoriInboxEmpty;
+
+  /// No description provided for @sesoriInboxWithSesoriEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is with Sesori.'**
+  String get sesoriInboxWithSesoriEmpty;
+
+  /// No description provided for @sesoriInboxSnoozedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is snoozed.'**
+  String get sesoriInboxSnoozedEmpty;
+
+  /// No description provided for @sesoriInboxDoneEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is done yet.'**
+  String get sesoriInboxDoneEmpty;
 
   /// Summary of a waiting question page in the Inbox: the choices of its one question, joined with slashes.
   ///
@@ -9291,18 +9321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Answered'**
   String get sesoriQuestionsAnswered;
-
-  /// Heading over the settled question pages, which folds them: how many there are in all.
-  ///
-  /// In en, this message translates to:
-  /// **'Answered · {count}'**
-  String sesoriQuestionsAnsweredHeading(int count);
-
-  /// Button below a settled list of question pages or To-dos that loads the next older ones.
-  ///
-  /// In en, this message translates to:
-  /// **'Show older'**
-  String get sesoriShowOlder;
 
   /// The Show older button after loading older settled items failed; tapping it tries again.
   ///
@@ -9682,23 +9700,11 @@ abstract class AppLocalizations {
   /// **'To-do'**
   String get sesoriTodoTitle;
 
-  /// Heading over the To-dos the user or Sesori closed, which folds them: how many there are in all.
-  ///
-  /// In en, this message translates to:
-  /// **'Closed · {count}'**
-  String sesoriTodosHistory(int count);
-
   /// No description provided for @sesoriTodoAlreadyClosed.
   ///
   /// In en, this message translates to:
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
-
-  /// Heading over the Questions and To-dos the user answered or closed and Sesori still acts on, which folds them: how many there are.
-  ///
-  /// In en, this message translates to:
-  /// **'With Sesori · {count}'**
-  String sesoriInboxWithSesoriHeading(int count);
 
   /// On an opened Question or To-do the user answered or closed: Sesori still acts on it.
   ///
@@ -9717,12 +9723,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What Sesori did'**
   String get sesoriInboxResultHeading;
-
-  /// Heading over the waiting Questions and To-dos the user snoozed, which folds them: how many there are.
-  ///
-  /// In en, this message translates to:
-  /// **'Snoozed · {count}'**
-  String sesoriInboxSnoozedHeading(int count);
 
   /// Menu action on a read Inbox item: shows it unread again, on every device.
   ///

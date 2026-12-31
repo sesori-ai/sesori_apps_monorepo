@@ -111,11 +111,9 @@ const _profile = SesoriProfileSummary(
 );
 
 const _withSettledMx = InboxState.loaded(
-  settledPageCount: 0,
   olderPages: InboxOlder.none(),
-  settledTodoCount: 0,
   olderTodos: InboxOlder.none(),
-  expandedSections: {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+  filter: InboxFilter.open,
   waitingPages: [],
   answeredPages: [],
   openTodos: [],
@@ -1268,11 +1266,9 @@ void main() {
       inbox,
       const Stream<InboxState>.empty(),
       initialState: const InboxState.loaded(
-        settledPageCount: 0,
         olderPages: InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: InboxOlder.none(),
-        expandedSections: {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: [],
         answeredPages: [],
         openTodos: [
@@ -1461,11 +1457,9 @@ void main() {
       inbox,
       const Stream<InboxState>.empty(),
       initialState: const InboxState.loaded(
-        settledPageCount: 0,
         olderPages: InboxOlder.none(),
-        settledTodoCount: 0,
         olderTodos: InboxOlder.none(),
-        expandedSections: {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        filter: InboxFilter.open,
         waitingPages: [],
         answeredPages: [],
         openTodos: [
