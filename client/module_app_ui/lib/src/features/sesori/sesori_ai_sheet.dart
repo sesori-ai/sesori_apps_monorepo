@@ -120,9 +120,10 @@ class const _SesoriAiSheet({
   /// grows with the text.
   static const double minPinnedHeight = 250;
 
-  /// The least height the footer itself needs at normal text, which only a
-  /// phone on its side with its keyboard open does not have.
-  static const double minFooterHeight = 150;
+  /// The same at sizes up to normal large text, where the search field only has
+  /// to show: the footer with a note of three lines, then the field and the
+  /// gaps around it. Only a phone's open keyboard leaves less.
+  static const double minPinnedFieldHeight = (3 * 20 + 96) + (48 + 16);
 
   @override
   State<_SesoriAiSheet> createState() => _SesoriAiSheetState();
@@ -287,7 +288,7 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
     };
     final growth = MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular);
     final least = _SesoriAiSheet.minModelsHeight * growth;
-    final minPinned = context.hasLargeText ? _SesoriAiSheet.minPinnedHeight : _SesoriAiSheet.minFooterHeight;
+    final minPinned = context.hasLargeText ? _SesoriAiSheet.minPinnedHeight : _SesoriAiSheet.minPinnedFieldHeight;
     final footer = AnimatedSize(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeInOut,
