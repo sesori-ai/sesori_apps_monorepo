@@ -51,6 +51,50 @@ void main() {
       }
     });
 
+    testWidgets("a title takes a second line at large text sizes only, clear of the sheet's content", (tester) async {
+      const title = "Add a server for all agents";
+      const body = Key("body");
+      Future<int> lines({required double textScale, String? subtitle}) async {
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: _harness(
+              SizedBox(
+                width: 320,
+                child: _sheet(
+                  title: title,
+                  subtitle: subtitle,
+                  onClose: () {},
+                  child: const SizedBox(key: body, height: 120),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: "$textScale");
+        final text = tester.getRect(find.text(title));
+        expect(tester.getRect(find.byKey(body)).top, greaterThanOrEqualTo(text.bottom), reason: "$textScale");
+        return (text.height / (18 * 1.2 * textScale)).round();
+      }
+
+      expect(await lines(textScale: 1), 1);
+      expect(
+        tester.getRect(find.byKey(body)).top - tester.getRect(find.byType(PregoBottomSheet)).top,
+        84,
+        reason: "as before",
+      );
+      expect(await lines(textScale: 1.35), 1);
+      for (final large in [1.6, 2.0, 3.1]) {
+        expect(await lines(textScale: large), 2, reason: "$large");
+        expect(
+          await lines(textScale: large, subtitle: "Step 1 of 2"),
+          1,
+          reason: "$large",
+        );
+      }
+    });
+
     testWidgets("close button is labelled and invokes onClose", (tester) async {
       var closed = 0;
       await tester.pumpWidget(_harness(_sheet(onClose: () => closed++)));
@@ -256,7 +300,7 @@ void main() {
       await pumpSheet(PregoBottomSheetBodySize.full);
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset, 0.5),
+        closeTo(600 - PregoBottomSheet.contentTopInsetOf(tester.element(find.byType(PregoBottomSheet))), 0.5),
       );
     });
 
@@ -323,7 +367,7 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset - 500, 0.5),
+        closeTo(600 - PregoBottomSheet.contentTopInsetOf(tester.element(find.byType(PregoBottomSheet))) - 500, 0.5),
       );
     });
 
@@ -354,7 +398,7 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key("body"))).height,
-        closeTo(600 - PregoBottomSheet.contentTopInset - 34, 0.5),
+        closeTo(600 - PregoBottomSheet.contentTopInsetOf(tester.element(find.byType(PregoBottomSheet))) - 34, 0.5),
       );
     });
 

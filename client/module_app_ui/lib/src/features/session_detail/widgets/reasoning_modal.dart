@@ -119,7 +119,7 @@ class _ReasoningModalState() extends State<ReasoningModal> {
     // so a capped list scrolls behind the home indicator instead of being
     // cut at the safe-area line; the list consumes the inset as scroll
     // padding below.
-    final maxBody = screenHeight - widget.topInset - PregoBottomSheet.contentTopInset - keyboard;
+    final maxBody = screenHeight - widget.topInset - PregoBottomSheet.contentTopInsetOf(context) - keyboard;
 
     // Coalesced post-frame tail-jump. Safe to call every rebuild;
     // repeated calls within a frame collapse into one jump. Gated on

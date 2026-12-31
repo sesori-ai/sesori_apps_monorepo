@@ -86,6 +86,9 @@ class const PregoBottomSheet({
   /// content out.
   static const double _fadeExtent = PregoSpacing.x3l;
 
+  /// How far above the end of the fade the gradient starts to thin out.
+  static const double _fadeOutExtent = 21;
+
   /// Height of the sheet chrome above the body: the glass header plus the
   /// scroll-edge fade below it.
   ///
@@ -93,7 +96,8 @@ class const PregoBottomSheet({
   /// this (and the top inset the sheet keeps clear) from the screen height so
   /// the sheet tops out exactly at its cap instead of spilling into the outer
   /// scroll.
-  static const double contentTopInset = PregoTopNavigationSheets.headerHeight + _fadeExtent;
+  static double contentTopInsetOf(BuildContext context) =>
+      PregoTopNavigationSheets.headerHeightOf(context) + _fadeExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +109,7 @@ class const PregoBottomSheet({
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final surface = surfaceColor ?? colors.bgSecondary;
+    final contentTopInset = contentTopInsetOf(context);
 
     // Cap the sheet just below the status bar. Size is unaffected by the modal's
     // padding removal, so subtracting the real [topInset] stops a full-height
@@ -142,7 +147,7 @@ class const PregoBottomSheet({
                   // Clear the header plus the fade below it, so resting content
                   // starts fully legible and only dissolves once it scrolls up
                   // under the bar.
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: SizedBox(height: contentTopInset),
                   ),
                   SliverToBoxAdapter(
@@ -168,7 +173,7 @@ class const PregoBottomSheet({
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0, 0.75, 1.0],
+                        stops: [0, 1 - _fadeOutExtent / contentTopInset, 1],
                         colors: [
                           surface.withMultipliedOpacity(1),
                           surface.withMultipliedOpacity(0.9),
@@ -274,7 +279,7 @@ Future<T?> showPregoBottomSheet<T>({
             : (handleBottomSafeArea ? MediaQuery.paddingOf(sheetContext).bottom : 0.0);
         final maxBody = math.max(
           0.0,
-          screenHeight - topInset - PregoBottomSheet.contentTopInset - bottomInset,
+          screenHeight - topInset - PregoBottomSheet.contentTopInsetOf(sheetContext) - bottomInset,
         );
         // A keyboard rising under a seventy-percent sheet takes its room from
         // the body, so the header and a just-tapped search field stay still.

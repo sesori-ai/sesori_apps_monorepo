@@ -320,7 +320,7 @@ class _QuestionModalState() extends State<QuestionModal> {
     // Size to content: a short question set wraps; a tall one caps just under
     // the sheet's own cap and scrolls inside the Flexible list while the
     // actions stay pinned.
-    final maxBody = screenHeight - widget.topInset - PregoBottomSheet.contentTopInset - bottomInset;
+    final maxBody = screenHeight - widget.topInset - PregoBottomSheet.contentTopInsetOf(context) - bottomInset;
     if (widget.question.interactionKind != QuestionInteractionKind.question) {
       return PregoModalSurface(
         anchorsTop: false,
