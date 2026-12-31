@@ -1,7 +1,7 @@
 import "dart:convert";
 
 import "package:codex_plugin/src/api/models/codex_rollout_dto.dart";
-import "package:codex_plugin/src/repositories/codex_sesori_script_tracker.dart";
+import "package:codex_plugin/src/repositories/codex_mcp_script_tracker.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_image_attachment_mapper.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_rollout_tool_mapper.dart";
 import "package:test/test.dart";
@@ -45,14 +45,14 @@ CodexRolloutLineDto _call({String id = "exec-1", String server = "sesori_bridge"
 });
 
 List<String> _replaced(List<CodexRolloutLineDto> lines) {
-  final tracker = CodexSesoriScriptTracker(
+  final tracker = CodexMcpScriptTracker(
     rolloutToolMapper: const CodexRolloutToolMapper(imageAttachmentMapper: CodexImageAttachmentMapper()),
   );
   return [for (final line in lines) ?tracker.observe(threadId: "t", line: line)];
 }
 
 void main() {
-  test("the tool's row replaces a script that only called one Sesori tool", () {
+  test("the tool's row replaces a script that only called one MCP tool", () {
     for (final printed in [
       <String>[],
       [_printedResult],
@@ -60,6 +60,17 @@ void main() {
     ]) {
       expect(_replaced([_script(), _call(), _output(printed: printed)]), ["call-1"], reason: "$printed");
     }
+  });
+
+  test("another server's tool replaces its script too", () {
+    expect(
+      _replaced([
+        _script(input: "text(JSON.stringify(await tools.mcp__other__list_tasks({})));"),
+        _call(server: "other"),
+        _output(printed: [_printedResult]),
+      ]),
+      ["call-1"],
+    );
   });
 
   final kept = {
@@ -74,7 +85,7 @@ void main() {
       _item({"type": "CommandExecution", "id": "exec-2"}),
       _output(),
     ],
-    "called two Sesori tools": [_script(), _call(), _call(id: "exec-2"), _output()],
+    "called two MCP tools": [_script(), _call(), _call(id: "exec-2"), _output()],
     "names a second tool that left no item": [
       _script(input: "await tools.mcp__sesori_bridge__list_tasks({}); await tools.other({});"),
       _call(),
@@ -90,7 +101,6 @@ void main() {
       _call(),
       _output(header: "Script running with cell ID 7\nWall time 10.0 seconds\nOutput:\n"),
     ],
-    "called another server's tool": [_script(), _call(server: "other"), _output()],
     "called no tool": [_script(), _output()],
     "ran beside another script": [
       _script(),

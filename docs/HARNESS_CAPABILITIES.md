@@ -1818,7 +1818,7 @@ message ids was never affected.
 | DeepSeek | ✅ Stamps its chunks. Verified live on adapter 0.2.2 (2026-11-15): before the change a forced re-import showed every tool call twice; after it, a tool turn shows once after a forced re-import and after a bridge kill mid-tool. |
 | Hermes | ✅ Not affected: Hermes's history replays its chunks without message ids. |
 | Grok | ✅ Not affected as recorded: the `session/load` replay fixtures from 1.0.30 carry no message ids on their chunks. Not verified live with a tool turn. |
-| Codex | ✅ From 0.179.0 Codex runs MCP tools from a script (`exec`). The rollout writes the Sesori call as a completed `McpToolCall` item (id `exec-…`) between the script's call and its output, without naming the script. A Sesori call from a script has its row in replayed history too, and a script that did nothing else drops its own row. When that is not certain, both rows stay. Another server's tool called from a script has only its live row. |
+| Codex | ✅ From 0.179.0 Codex runs MCP tools from a script (`exec`). The rollout writes the call as a completed `McpToolCall` item (id `exec-…`) between the script's call and its output, without naming the script. A call from a script, to Sesori or another server, has its row in replayed history too, and a script that did nothing else drops its own row. When that is not certain, both rows stay. |
 | Cursor, Copilot, Antigravity | ⚠️ Not verified live, and no recorded replay shows whether they stamp chunks. Either way, a replayed tool call now gets its own message. |
 
 ## History imports during a turn

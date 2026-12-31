@@ -4,14 +4,14 @@ import "../api/models/codex_image_bearing_item_dto.dart";
 import "../api/models/codex_rollout_dto.dart";
 import "mappers/codex_rollout_tool_mapper.dart";
 
-/// Finds the scripts that did nothing but call one Sesori tool.
+/// Finds the scripts that did nothing but call one MCP tool.
 ///
 /// From 0.179.0 Codex runs MCP tools from a script (its `exec` tool), so one
-/// Sesori call gives two rows: the script's and the tool's. The rollout names
+/// call gives two rows: the script's and the tool's. The rollout names
 /// no parent, but it writes the tool call, whose id starts with `exec-`,
 /// between the script's call and its output (verified live on 0.180.0). When
 /// it is not certain that the script did only that, both rows stay.
-class CodexSesoriScriptTracker({required final CodexRolloutToolMapper _rolloutToolMapper}) {
+class CodexMcpScriptTracker({required final CodexRolloutToolMapper _rolloutToolMapper}) {
   final Map<String, Map<String, _OpenScript>> _openByThread = {};
 
   /// The call id of the script that ended with [line] and whose row the Sesori
@@ -40,14 +40,14 @@ class CodexSesoriScriptTracker({required final CodexRolloutToolMapper _rolloutTo
     required CodexRolloutCompletedItemDto item,
   }) {
     if (open == null || item is CodexRolloutCompletedUserMessageDto) return;
-    final call = item is CodexRolloutCompletedMcpToolCallDto && _rolloutToolMapper.isSesoriScriptCall(item: item)
+    final call = item is CodexRolloutCompletedMcpToolCallDto && _rolloutToolMapper.isScriptMcpCall(item: item)
         ? item
         : null;
     // Which of several open scripts made a call cannot be told.
     final isOnly = call != null && open.length == 1;
     for (final script in open.values) {
-      if (isOnly && script.sesoriCall == null) {
-        script.sesoriCall = call;
+      if (isOnly && script.call == null) {
+        script.call = call;
       } else {
         script.didMore = true;
       }
@@ -61,7 +61,7 @@ class CodexSesoriScriptTracker({required final CodexRolloutToolMapper _rolloutTo
     switch (_rolloutToolMapper.mapResult(payload: payload)) {
       case CodexRolloutToolCompletedResult():
         open.remove(payload.callId);
-        final call = script.sesoriCall;
+        final call = script.call;
         return call != null && !script.didMore && script.namesOneTool && _printsOnly(call: call, output: payload.output)
             ? payload.callId
             : null;
@@ -114,6 +114,6 @@ class _OpenScript({required String input}) {
 
   /// Some tools leave nothing in the rollout, so the script must name only one.
   final bool namesOneTool = _toolsReference.allMatches(input).length == 1;
-  CodexRolloutCompletedMcpToolCallDto? sesoriCall;
+  CodexRolloutCompletedMcpToolCallDto? call;
   bool didMore = false;
 }

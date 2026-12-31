@@ -351,7 +351,7 @@ sub-agent parts.
   `exec_command` input, literal single-invocation code-mode command evidence or
   correlated `commandExecution` data retains shell results. Quoted/commented fake
   invocations and generic shell-like tool names do not classify as commands.
-- A Codex script (its `exec` tool) that did nothing but call one Sesori tool ends
+- A Codex script (its `exec` tool) that did nothing but call one MCP tool, Sesori's or another server's, ends
   as that tool's row alone, live and after a reload; while it runs, the script's
   row shows too. A script that ran a command, called a second tool, printed words
   of its own, failed, went on in the background or ran beside another script
