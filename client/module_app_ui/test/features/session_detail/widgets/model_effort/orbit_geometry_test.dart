@@ -208,7 +208,7 @@ void main() {
       expect(geometry.hitTest(const Offset(330, 610)), const OrbitFastToggleTarget());
     });
 
-    test("fits the whole ladder, OFF to ULTRA, with every patch its own", () {
+    test("fits the whole ladder, OFF to PERSISTENT, with every patch its own", () {
       final rings = [
         for (final name in ["A", "B", "C", "D"])
           orbitRing(modelID: name, name: name, levels: EffortLevel.values, fast: false),
@@ -225,12 +225,12 @@ void main() {
 
       expect(full.scale, 1);
       expect(full.rayAngles.first, 10);
-      expect(full.rayAngles.last, closeTo(85, 1e-9));
+      expect(full.rayAngles.last, closeTo(86, 1e-9));
       for (var ringIndex = 0; ringIndex < rings.length; ringIndex++) {
         final name = full.namePatch(ringIndex: ringIndex);
         expect(name.fromAngle, greaterThan(name.toAngle));
         var reached = name.toAngle;
-        // From ULTRA beside the name down to OFF.
+        // From PERSISTENT beside the name down to OFF.
         for (var levelIndex = EffortLevel.values.length - 1; levelIndex >= 0; levelIndex--) {
           final patch = full.levelPatch(ringIndex: ringIndex, levelIndex: levelIndex);
           expect(patch.fromAngle, reached);

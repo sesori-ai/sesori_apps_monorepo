@@ -11,7 +11,10 @@ enum EffortLevel({
   high(wireId: "high"),
   xhigh(wireId: "xhigh"),
   max(wireId: "max"),
-  ultra(wireId: "ultra");
+  ultra(wireId: "ultra"),
+
+  /// Codex's level above `ultra`: it keeps working on long-running tasks.
+  persistent(wireId: "persistent");
 
   /// The level a variant id names, or `null` when it is not on the ladder.
   static EffortLevel? tryParse({required String value}) {
