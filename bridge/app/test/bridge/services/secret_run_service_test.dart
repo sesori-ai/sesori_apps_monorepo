@@ -113,8 +113,8 @@ void main() {
     await save(id: "sec-2");
   });
 
-  tearDown(() {
-    service.dispose();
+  tearDown(() async {
+    await service.dispose();
     secrets.service.dispose();
   });
 
@@ -836,7 +836,7 @@ void main() {
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
     storage.available = false;
     secrets = await loadSecrets();
-    service.dispose();
+    await service.dispose();
     service = buildService();
 
     for (final call in [
@@ -861,7 +861,7 @@ void main() {
     Future<List<String>> listed() async => [for (final secret in (await service.list()).secrets) secret.id];
     Future<void> restart() async {
       secrets = await loadSecrets();
-      service.dispose();
+      await service.dispose();
       service = buildService();
     }
 
@@ -941,7 +941,7 @@ void main() {
     await storage.delete(id: "sec-p");
 
     secrets = await loadSecrets();
-    service.dispose();
+    await service.dispose();
     service = buildService();
 
     expect([for (final secret in (await service.list()).secrets) secret.id], isNot(contains("sec-p")));
