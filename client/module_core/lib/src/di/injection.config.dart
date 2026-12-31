@@ -280,6 +280,8 @@ import 'package:sesori_dart_core/src/routing/gone_computer_dispatcher.dart'
     as _i434;
 import 'package:sesori_dart_core/src/routing/notification_open_dispatcher.dart'
     as _i516;
+import 'package:sesori_dart_core/src/routing/signed_out_dispatcher.dart'
+    as _i590;
 import 'package:sesori_dart_core/src/services/added_mcp_sign_in_service.dart'
     as _i772;
 import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
@@ -498,6 +500,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i217.RegisteredBridgesStore(
         persister: gh<_i903.PersisterRepository>(),
         authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i590.SignedOutDispatcher>(
+      () => _i590.SignedOutDispatcher(
+        authSession: gh<_i442.AuthSession>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
       dispose: (i) => i.dispose(),
     );

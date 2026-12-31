@@ -4,7 +4,6 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "../../core/di/injection.dart";
-import "../../core/routing/app_router.dart";
 
 /// Mobile-shell composition for the shared profile view.
 class const ProfileScreen({super.key}) extends StatelessWidget {
@@ -40,9 +39,8 @@ class const _MobileProfileView() extends StatelessWidget {
       ),
       logout: () async {
         await settingsCubit.logout();
-        final succeeded = settingsCubit.state.logoutStatus == SettingsLogoutStatus.success;
-        if (succeeded && context.mounted) context.goRoute(const AppRoute.splash());
-        return succeeded;
+        // The signed-out dispatcher then shows the sign-in screen.
+        return settingsCubit.state.logoutStatus == SettingsLogoutStatus.success;
       },
     );
   }

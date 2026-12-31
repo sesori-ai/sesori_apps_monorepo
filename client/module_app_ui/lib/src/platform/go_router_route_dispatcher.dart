@@ -17,6 +17,7 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
   final Future<void> _routerReady;
   @override
   final String homePath;
+  final String _signInPath;
   Future<void> _pendingNavigation = Future<void>.value();
 
   new({
@@ -24,6 +25,7 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
     required Future<void> routerReady,
     required List<GlobalKey<NavigatorState>> popupNavigatorKeys,
     required AppRoute home,
+    required AppRoute signIn,
   })
     // ignore: no_slop_linter/avoid_raw_go_router, typed RouteStack boundary
     : _goRoute = router.go,
@@ -43,7 +45,8 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
          }
        }),
        _routerReady = routerReady,
-       homePath = home.buildPath();
+       homePath = home.buildPath(),
+       _signInPath = signIn.buildPath();
 
   @visibleForTesting
   new test({
@@ -53,12 +56,14 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
     required VoidCallback closeAllOverFirst,
     required Future<void> routerReady,
     required AppRoute home,
+    required AppRoute signIn,
   }) : _goRoute = goRoute,
        _pushRoute = pushRoute,
        _dismissPopups = dismissPopups,
        _closeAllOverFirst = closeAllOverFirst,
        _routerReady = routerReady,
-       homePath = home.buildPath();
+       homePath = home.buildPath(),
+       _signInPath = signIn.buildPath();
 
   @override
   void dismissPopups() => _enqueue(
@@ -67,9 +72,14 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
   );
 
   @override
-  void returnHome() {
-    _enqueue(action: _closeAllOverFirst, failureMessage: "Failed to close what was open over the home");
-    replaceStack(stack: RouteStack(paths: [homePath]));
+  void returnHome() => _leaveEverythingFor(path: homePath);
+
+  @override
+  void returnToSignIn() => _leaveEverythingFor(path: _signInPath);
+
+  void _leaveEverythingFor({required String path}) {
+    _enqueue(action: _closeAllOverFirst, failureMessage: "Failed to close what was open over the pages");
+    replaceStack(stack: RouteStack(paths: [path]));
   }
 
   @override

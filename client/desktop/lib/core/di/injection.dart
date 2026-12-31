@@ -33,6 +33,8 @@ void configureDesktopDependencies({required GoRouter router, required Future<voi
       routerReady: routerReady,
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
       home: const AppRoute.sesori(),
+      // The auth gate shows the sign-in screen in place of every page.
+      signIn: const AppRoute.sesori(),
     ),
   );
   getIt.registerSingleton<AnalyticsRuntimeCapability>(

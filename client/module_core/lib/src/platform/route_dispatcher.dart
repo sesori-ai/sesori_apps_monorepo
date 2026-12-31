@@ -16,5 +16,9 @@ abstract interface class RouteDispatcher() {
   /// to another computer, where nothing that was open still applies.
   void returnHome();
 
+  /// Closes everything open over the routed pages like [returnHome], then lands
+  /// where the shell asks to sign in.
+  void returnToSignIn();
+
   void replaceStack({required RouteStack stack});
 }

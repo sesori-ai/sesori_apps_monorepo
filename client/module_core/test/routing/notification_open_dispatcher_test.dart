@@ -786,6 +786,9 @@ class RecordingRouteDispatcher() implements RouteDispatcher {
   void dismissPopups() => popupDismissals++;
 
   @override
+  void returnToSignIn() => throw UnimplementedError();
+
+  @override
   void returnHome() => replaceStack(stack: RouteStack(paths: [homePath]));
 
   int popupDismissals = 0;

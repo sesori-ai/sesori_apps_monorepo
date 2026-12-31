@@ -394,6 +394,96 @@ void main() {
 
         await service.status.firstWhere((status) => status is ConnectionConnected).timeout(const Duration(seconds: 5));
       });
+
+      group("a relay that refuses a token which still looks valid", () {
+        /// As the auth manager signs out when the server refuses the refresh.
+        void refuseRefresh() {
+          when(
+            () => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"), forceRefresh: true),
+          ).thenAnswer((_) async {
+            when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+            authStateController.add(const AuthState.unauthenticated());
+            return null;
+          });
+        }
+
+        Future<void> expectSignedOut({required ConnectionService service}) async {
+          await service.status
+              .firstWhere((status) => status is ConnectionDisconnected)
+              .timeout(const Duration(seconds: 5));
+          verify(
+            () => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"), forceRefresh: true),
+          ).called(1);
+        }
+
+        test("signs out when it closes the live connection", () async {
+          refuseRefresh();
+          final client = workingClient();
+          final sse = StreamController<RelaySseEvent>();
+          when(() => client.subscribeSse(any())).thenAnswer((_) => sse.stream);
+          final service = serviceWith(clients: [client]);
+          expect(await service.connectWithFreshAuthToken(), isTrue);
+
+          when(() => client.lastCloseCode).thenReturn(RelayCloseCodes.authFailure);
+          await sse.close();
+
+          await expectSignedOut(service: service);
+        });
+
+        test("signs out after returning when it closed the connection in the background", () async {
+          refuseRefresh();
+          final client = workingClient();
+          final sse = StreamController<RelaySseEvent>();
+          when(() => client.subscribeSse(any())).thenAnswer((_) => sse.stream);
+          final service = serviceWith(clients: [client]);
+          expect(await service.connectWithFreshAuthToken(), isTrue);
+          lifecycleController.add(LifecycleState.paused);
+          await pumpEventQueue();
+          when(() => client.lastCloseCode).thenReturn(RelayCloseCodes.authFailure);
+          await sse.close();
+          await pumpEventQueue();
+          expect(service.currentStatus, isA<ConnectionLost>());
+
+          lifecycleController.add(LifecycleState.resumed);
+          await pumpEventQueue();
+
+          await expectSignedOut(service: service);
+        });
+
+        test("connects with the new token when only the token was old", () async {
+          when(
+            () => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"), forceRefresh: true),
+          ).thenAnswer((_) async => "new token");
+          final service = serviceWith(
+            clients: [
+              failingClient(closeCode: RelayCloseCodes.authFailure),
+              workingClient(),
+            ],
+          );
+          expect(await service.connectWithFreshAuthToken(), isFalse);
+
+          final connected = await service.status
+              .firstWhere((status) => status is ConnectionConnected)
+              .timeout(const Duration(seconds: 5));
+
+          expect(connected, isA<ConnectionConnected>().having((it) => it.config.authToken, "token", "new token"));
+        });
+
+        test("is asked only once more", () async {
+          when(
+            () => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"), forceRefresh: true),
+          ).thenAnswer((_) async => "new token");
+          final service = serviceWith(
+            clients: [
+              failingClient(closeCode: RelayCloseCodes.authFailure),
+              failingClient(closeCode: RelayCloseCodes.authFailure),
+            ],
+          );
+          expect(await service.connectWithFreshAuthToken(), isFalse);
+
+          await service.status.firstWhere((status) => status is ConnectionLost).timeout(const Duration(seconds: 5));
+        });
+      });
     });
   });
 }

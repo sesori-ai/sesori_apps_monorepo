@@ -56,6 +56,7 @@ abstract class RegisterModule() {
     // Signed-in routes open their sheets on the signed-in navigator.
     popupNavigatorKeys: [appSignedInNavigatorKey, appRootNavigatorKey],
     home: const AppRoute.sesori(),
+    signIn: const AppRoute.login(),
   );
 
   @lazySingleton

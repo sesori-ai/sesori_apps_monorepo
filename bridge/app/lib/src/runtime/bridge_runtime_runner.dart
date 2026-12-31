@@ -1225,7 +1225,7 @@ class const BridgeRuntimeRunner._() {
         // The saved sign-in expired or was revoked while running. Stop instead
         // of retrying a refresh that can never succeed; the next start signs in.
         Log.w("Saved sign-in rejected", error, stackTrace);
-        Console.error("Your Sesori sign-in has expired. Run `sesori-bridge` again to sign in.");
+        Console.error("You're signed out of Sesori. Run `sesori-bridge` again to sign in.");
         return 1;
       }
       if (error is EmailLoginException) {

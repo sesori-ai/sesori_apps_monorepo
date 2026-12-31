@@ -95,6 +95,10 @@ class ConnectionService(
   Future<void>? _activeDisconnect;
   final RelayRequestIdGenerator _requestIdGenerator = RelayRequestIdGenerator();
   int _authRetryCount = 0;
+  // Whether the relay refused the current access token, which can still look
+  // valid here. The next attempt then gets a new one, and a session that ended
+  // signs out at that refresh.
+  bool _accessTokenRefused = false;
   Duration _relayReconnectBackoff = const Duration(seconds: 1);
   Timer? _bridgeOfflineRetryTimer;
   // When a bridge that came online last made this reconnect, and how long the
@@ -214,7 +218,9 @@ class ConnectionService(
         case _RelayConnected():
           break;
         case _RelayConnectFailed(:final closeCode):
-          if (RelayCloseCodes.shouldReconnect(closeCode)) _retryFirstConnect(config: config);
+          if (RelayCloseCodes.shouldReconnect(closeCode) || _claimsAuthRetry(closeCode: closeCode)) {
+            _retryFirstConnect(config: config);
+          }
         case _RelayConnectRefused(:final reason):
           switch (_authSession.currentState) {
             case AuthInitial() || AuthAuthenticated():
@@ -548,6 +554,8 @@ class ConnectionService(
     unawaited(_disconnectRelayClient());
     _lastHealth.add(null);
     _droppedAt = null;
+    _authRetryCount = 0;
+    _accessTokenRefused = false;
     _status.add(const ConnectionStatus.disconnected());
   }
 
@@ -960,6 +968,8 @@ class ConnectionService(
     logi("Relay dropped closeCode=$closeCode");
     _droppedAt ??= _clock();
 
+    if (_isAuthClose(closeCode: closeCode)) _accessTokenRefused = true;
+
     if (_isInBackground) {
       logd("App is backgrounded — deferring reconnect to foreground resume");
       unawaited(_disconnectRelayClient());
@@ -968,10 +978,7 @@ class ConnectionService(
     }
 
     if (!RelayCloseCodes.shouldReconnect(closeCode)) {
-      final isAuthCode = closeCode == RelayCloseCodes.authFailure || closeCode == RelayCloseCodes.authRequired;
-      if (isAuthCode && _authRetryCount < 1) {
-        _authRetryCount++;
-        logd("Auth close code $closeCode - attempting token refresh (attempt $_authRetryCount)");
+      if (_claimsAuthRetry(closeCode: closeCode)) {
         unawaited(_disconnectRelayClient());
         _status.add(ConnectionStatus.reconnecting(config: config));
         unawaited(_reconnectRelayWithRefresh(config));
@@ -992,6 +999,20 @@ class ConnectionService(
     _status.add(ConnectionStatus.reconnecting(config: config));
 
     unawaited(_reconnectRelayWithRefresh(config));
+  }
+
+  static bool _isAuthClose({required int? closeCode}) =>
+      closeCode == RelayCloseCodes.authFailure || closeCode == RelayCloseCodes.authRequired;
+
+  /// Whether [closeCode] refused the access token and the one retry with a new
+  /// token is still unused, which this then takes.
+  bool _claimsAuthRetry({required int? closeCode}) {
+    if (!_isAuthClose(closeCode: closeCode)) return false;
+    _accessTokenRefused = true;
+    if (_authRetryCount >= 1) return false;
+    _authRetryCount++;
+    logd("Auth close code $closeCode - attempting token refresh");
+    return true;
   }
 
   /// Reconnects to relay after refreshing the auth token.
@@ -1028,7 +1049,7 @@ class ConnectionService(
         return;
       }
       if (_status.value is ConnectionDisconnected) return;
-      if (!RelayCloseCodes.shouldReconnect(closeCode)) {
+      if (!RelayCloseCodes.shouldReconnect(closeCode) && !_claimsAuthRetry(closeCode: closeCode)) {
         logw("Relay reconnect stopped by terminal closeCode=$closeCode");
         _status.add(ConnectionStatus.connectionLost(config: config));
         return;
@@ -1078,6 +1099,7 @@ class ConnectionService(
     try {
       final authToken = await _authTokenProvider.getFreshAccessToken(
         minTtl: const Duration(minutes: 2),
+        forceRefresh: _accessTokenRefused,
       );
 
       if (attemptId != _reconnectAttemptId) return;
@@ -1095,6 +1117,7 @@ class ConnectionService(
         return;
       }
 
+      _accessTokenRefused = false;
       final freshConfig = config.copyWith(authToken: authToken);
 
       final connectResult = await _connectViaRelay(

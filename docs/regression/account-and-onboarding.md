@@ -109,7 +109,13 @@ participates.
   credentials or emit authenticated after local sign-out. The auth server's
   definitive `/auth/refresh` 401 invalid/revoked response clears persisted
   tokens and user data before emitting unauthenticated; non-definitive 4xx,
-  transport, and other server failures leave credentials intact. Standalone
+  transport, and other server failures leave credentials intact. When the relay
+  refuses the access token (4001/4002), the app asks for a new one once even if
+  the old one still looks valid, so an account that ended elsewhere signs out
+  within seconds, or on return when the app was in the background. Any sign-out
+  closes every open page, sheet and dialog and shows the sign-in screen, on the
+  phone and on the desktop. A terminal bridge then stops with "You're signed out
+  of Sesori. Run `sesori-bridge` again to sign in." Standalone
   bridge logout remains clean and idempotent when tokens are
   already absent or the saved authentication session has expired. A bridge token
   file that does not hold both tokens and a known last provider, including one

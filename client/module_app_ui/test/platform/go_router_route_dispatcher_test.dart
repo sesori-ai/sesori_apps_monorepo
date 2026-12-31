@@ -19,6 +19,7 @@ void main() {
       closeAllOverFirst: () => operations.add("close"),
       routerReady: ready.future,
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
     );
 
     dispatcher.dismissPopups();
@@ -50,6 +51,7 @@ void main() {
       closeAllOverFirst: () => operations.add("close"),
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
     );
 
     dispatcher.replaceStack(stack: RouteStack(paths: const <String>[]));
@@ -67,6 +69,7 @@ void main() {
       closeAllOverFirst: () => operations.add("close"),
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
     );
     dispatcher.dismissPopups();
     dispatcher.replaceStack(stack: RouteStack(paths: const ["/projects"]));
@@ -108,6 +111,7 @@ void main() {
       router: router,
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
       popupNavigatorKeys: [shellNavigatorKey, rootNavigatorKey],
     );
     dispatcher.dismissPopups();
@@ -117,5 +121,44 @@ void main() {
     expect(find.text("shell popup"), findsNothing);
     expect(find.text("root popup"), findsNothing);
     expect(tester.element(find.text("page")), same(page));
+  });
+
+  testWidgets("a sign-out closes everything open and shows the sign-in page", (tester) async {
+    final rootNavigatorKey = GlobalKey<NavigatorState>();
+    final shellNavigatorKey = GlobalKey<NavigatorState>();
+    final router = GoRouter(
+      navigatorKey: rootNavigatorKey,
+      initialLocation: "/page",
+      routes: [
+        GoRoute(path: AppRouteDef.login.path, builder: (_, _) => const Text("sign in")),
+        ShellRoute(
+          navigatorKey: shellNavigatorKey,
+          builder: (_, _, child) => child,
+          routes: [GoRoute(path: "/page", builder: (_, _) => const Text("page"))],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    showDialog<void>(
+      context: tester.element(find.text("page")),
+      builder: (_) => const Dialog(child: Text("root popup")),
+    );
+    await tester.pumpAndSettle();
+
+    final dispatcher = GoRouterRouteDispatcher(
+      router: router,
+      routerReady: Future<void>.value(),
+      home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
+      popupNavigatorKeys: [shellNavigatorKey, rootNavigatorKey],
+    );
+    dispatcher.returnToSignIn();
+    await dispatcher.flushPendingForTesting();
+    await tester.pumpAndSettle();
+
+    expect(find.text("root popup"), findsNothing);
+    expect(find.text("page", skipOffstage: false), findsNothing);
+    expect(find.text("sign in"), findsOneWidget);
   });
 }

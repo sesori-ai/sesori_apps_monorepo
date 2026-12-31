@@ -49,7 +49,7 @@ class TerminalFailureReporter({required final BridgeLogFile _logFile}) {
     InvalidCredentialsException() => "Wrong email or password. Run `sesori-bridge` again to sign in.",
     RateLimitException() => "Too many sign-in attempts. Wait a few minutes, then run `sesori-bridge` again.",
     EmailLoginExceptionImpl() => "The sign-in didn't work. Run `sesori-bridge` again to sign in.",
-    TokenRefreshException(statusCode: 401) => "Your Sesori sign-in has expired. Run `sesori-bridge` again to sign in.",
+    TokenRefreshException(statusCode: 401) => "You're signed out of Sesori. Run `sesori-bridge` again to sign in.",
     BridgeRuntimeServerException(:final message) => message,
     _ => _unexpectedMessage,
   };
