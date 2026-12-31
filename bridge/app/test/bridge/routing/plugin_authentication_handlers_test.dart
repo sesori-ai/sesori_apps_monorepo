@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/services/plugin_authentication_conflict_except
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/plugin_management_plugin_not_found_exception.dart";
 import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -128,6 +129,23 @@ void main() {
       )).status,
       400,
     );
+  });
+
+  test("a failed redirect keeps the return address out of the log and the answer", () async {
+    final log = StringBuffer();
+    final sink = Log.sink;
+    Log.sink = log.writeln;
+    addTearDown(() => Log.sink = sink);
+    const address = "http://127.0.0.1:1455/auth/callback?code=made-up-code&state=made-up-state";
+    final service = _FakePluginLifecycleService()..redirectError = Exception("Connection refused, uri=$address");
+
+    final response = await PostPluginAuthenticationRedirectHandler(lifecycleService: service).routeForTest(
+      makeRequest("POST", "/plugin/codex/authentication/redirect", body: jsonEncode({"redirectUrl": address})),
+    );
+
+    expect(response.status, 500);
+    expect(log.toString(), contains("plugin authentication redirect failed"));
+    expect("$log${response.body}", isNot(anyOf(contains("made-up"), contains("/auth/callback"))));
   });
 
   test("code POST normalizes pasted codes and maps typed failures", () async {

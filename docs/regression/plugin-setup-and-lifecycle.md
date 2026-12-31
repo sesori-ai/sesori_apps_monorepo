@@ -632,8 +632,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   getting a code. A harness that can't start its browser sign-in may answer with a device code instead.
 - When the app can't go on with a browser sign-in, such as when the callback port is taken, it asks for the way with a
   code by itself (`POST /plugin/:id/authentication/use-code`). The bridge replaces the running attempt for the same
-  login; the replaced one reports no outcome, a cancellation meanwhile wins, and a repeated request returns the same
-  code. When the bridge has no such way (an older one answers 404), the sign-in is cancelled.
+  login; the replaced one reports no outcome and a cancellation meanwhile wins. A later request returns the same code; a
+  second one during the switch gets a conflict. When the bridge has no such way (an older one answers 404), the sign-in
+  is cancelled. No log or error text holds the return address.
 - Pasted-code challenges carry only an absolute HTTPS sign-in URL. The client and
   `POST /plugin/:id/authentication/code` apply one neutral code rule (trimmed, non-empty, at most 512 characters, no
   whitespace or control characters), so the client keeps an invalid code editable instead of sending it. Redirects

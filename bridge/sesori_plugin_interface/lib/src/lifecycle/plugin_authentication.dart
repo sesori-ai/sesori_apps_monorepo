@@ -115,6 +115,9 @@ final class const PluginAuthenticationDeviceCodeOperation({
 
 /// Browser login accepts one redirect URI through the active operation. When
 /// the harness can't start it, the plugin may answer with a device code instead.
+///
+/// The URI holds a one-time code. Neither an error of [submitRedirect] nor a
+/// [PluginAuthenticationFailed.message] may contain it, as the bridge logs both.
 final class const PluginAuthenticationBrowserOperation({
   @override required final Stream<PluginAuthenticationBrowserEvent> events,
   required final Future<void> Function({required Uri redirectUri}) submitRedirect,

@@ -128,7 +128,8 @@ class PostPluginAuthenticationRedirectHandler({required final PluginLifecycleSer
     } on PluginAuthenticationContinuationConflictException catch (error) {
       return buildJsonErrorResponse(request: request, status: 409, body: error.conflict.toJson());
     } on Object catch (error, stackTrace) {
-      Log.w("POST ${request.path}: plugin authentication redirect failed", error, stackTrace);
+      // An HTTP error's text can hold the return address, so only its type is logged.
+      Log.w("POST ${request.path}: plugin authentication redirect failed (${error.runtimeType})", null, stackTrace);
       return buildErrorResponse(request: request, status: 500, message: "plugin authentication redirect failed");
     }
   }
