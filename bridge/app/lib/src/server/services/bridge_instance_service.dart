@@ -57,11 +57,25 @@ class BridgeInstanceService({
           existingBridges: existingBridges,
         );
         return BridgeInstanceResolution(
-          status: BridgeInstanceResolutionStatus.allowed,
+          status:
+              await _anyStillRuns(
+                bridges: existingBridges.where((bridge) => !terminatedBridges.contains(bridge)),
+                currentPid: currentPid,
+              )
+              ? BridgeInstanceResolutionStatus.declined
+              : BridgeInstanceResolutionStatus.allowed,
           existingBridges: existingBridges,
           terminatedBridges: terminatedBridges,
         );
     }
+  }
+
+  /// Whether one of [bridges], which were asked to quit, is still the same
+  /// process. Another process that got its pid meanwhile is not.
+  Future<bool> _anyStillRuns({required Iterable<ProcessIdentity> bridges, required int currentPid}) async {
+    if (bridges.isEmpty) return false;
+    final live = await _bridgeInstanceRepository.listLiveBridgeCandidates(currentPid: currentPid);
+    return bridges.any((bridge) => _containsSameIdentity(candidates: live, bridge: bridge));
   }
 
   Future<BridgeInstanceResolutionStatus> resolveStartupLockContention({
@@ -163,6 +177,11 @@ class BridgeInstanceService({
           Log.w("Failed to force kill existing bridge", err, st);
         }
       }
+    }
+
+    if (forceSignalsSent) {
+      // A process that is just ending is no survivor.
+      await _clock.delay(duration: const Duration(seconds: 1));
     }
 
     final bridgesThatSurvivedForcedShutdown = forceSignalsSent

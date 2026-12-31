@@ -155,7 +155,7 @@ class PluginGenerationFactory({
             _replacedBridges = resolution.terminatedBridges;
           case BridgeInstanceResolutionStatus.declined:
             throw const BridgeRuntimeServerException(
-              message: "Startup aborted because another Sesori bridge is already running and replacement was declined.",
+              message: "Startup aborted because another Sesori bridge is already running and was not replaced.",
             );
           case BridgeInstanceResolutionStatus.nonInteractive:
             throw const BridgeRuntimeServerException(

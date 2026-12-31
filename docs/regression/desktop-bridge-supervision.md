@@ -181,7 +181,9 @@ and keep native close/quit behavior safe.
   diagnostics. Take Over is an explicit action for contention/displacement; it
   persists On, performs one stop-and-respawn, accepts only replacement
   prompts from the fresh helper, and then reconnects the app by itself, also when
-  the replaced bridge had refused it. An ordinary start declines the replacement prompt at once, so
+  the replaced bridge had refused it. When the other bridge can't be ended, this one does not start beside it: the
+  Take over card shows again, and a bridge started in a terminal says that it was not replaced and quits.
+  An ordinary start declines the replacement prompt at once, so
   the Take over card appears right away when another bridge is running. The app then checks again by itself, after
   seconds at first and later every one to two minutes, for as long as the bridge should be on: it never ends the other
   bridge, the card stays unchanged during a check, and once the other bridge is gone this one starts without a click and
