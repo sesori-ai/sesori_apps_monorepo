@@ -84,6 +84,7 @@ export "src/models/sesori/pending_page.dart";
 export "src/models/sesori/pending_permission.dart";
 export "src/models/sesori/pending_question.dart";
 export "src/models/sesori/permission_reply.dart";
+export "src/models/sesori/permission_reply_error_response.dart";
 export "src/models/sesori/plugin_identity.dart";
 export "src/models/sesori/plugin_list_response.dart";
 export "src/models/sesori/plugin_management.dart";
