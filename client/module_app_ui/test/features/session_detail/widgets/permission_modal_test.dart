@@ -97,6 +97,29 @@ Future<void> _openPermissionModal(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets("a long command fades at the lower edge until its end is reached", (tester) async {
+    const more = Key("action-sheet-more-below");
+    final router = _createRouter(
+      permission: _permission.copyWith(description: [for (var i = 0; i < 200; i++) "    echo $i"].join("\n")),
+      capture: _ReplyCapture(),
+    );
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+    expect(find.byKey(more), findsOneWidget);
+    expect(find.byType(Scrollbar), findsOneWidget);
+
+    await tester.drag(find.byType(Scrollbar), const Offset(0, -20000));
+    await tester.pumpAndSettle();
+    expect(find.byKey(more), findsNothing);
+  });
+
+  testWidgets("a short command has no fade", (tester) async {
+    final router = _createRouter(permission: _permission, capture: _ReplyCapture());
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+    expect(find.byKey(const Key("action-sheet-more-below")), findsNothing);
+  });
+
   testWidgets("sets the command in the code typeface and the words around it in the normal one", (tester) async {
     final router = _createRouter(
       permission: _permission.copyWith(description: "    $_command\n\nClaude's description: Build it"),

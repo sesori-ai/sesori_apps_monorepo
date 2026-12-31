@@ -20,7 +20,7 @@ abstract final class ClaudePermissionDescriptionMapper() {
       "Read" || "Write" || "Edit" => _file(fields: fields),
       _ => markdownCodeBlock(
         text: [
-          mcpServer == null ? tool : "MCP server $mcpServer: $tool",
+          _name(tool: tool, mcpServer: mcpServer),
           for (final MapEntry(:key, :value) in fields.entries)
             _field(
               name: key,
@@ -31,26 +31,25 @@ abstract final class ClaudePermissionDescriptionMapper() {
     };
   }
 
+  /// `shop: delete_order` for `mcp__shop__delete_order`.
+  static String _name({required String tool, required String? mcpServer}) {
+    if (mcpServer == null) return tool;
+    final prefix = "mcp__${mcpServer.replaceAll(RegExp("[^A-Za-z0-9_-]"), "_")}__";
+    return "$mcpServer: ${tool.startsWith(prefix) ? tool.substring(prefix.length) : tool}";
+  }
+
   static String _command({required Map<String, Object?> fields}) {
     final command = markdownCodeBlock(text: ClaudeShellCommandMapper.command(input: fields) ?? "");
     final description = switch (fields["description"]) {
-      final String text => _words(text: text),
+      final String text => markdownWords(text: text),
       _ => "",
     };
     return [
+      if (fields["dangerouslyDisableSandbox"] == true) "Runs outside Claude's sandbox.",
       command.isEmpty ? _unsaid : command,
-      if (fields["dangerouslyDisableSandbox"] == true) "dangerouslyDisableSandbox: true",
       if (description.isNotEmpty) "Claude's description: $description",
     ].join("\n\n");
   }
-
-  /// [text] on one line as ordinary words: hidden characters written out and
-  /// every Markdown mark escaped, so none of it turns into formatting.
-  static String _words({required String text}) =>
-      markdownCodeBlock(text: text)
-          .replaceAll(RegExp(r"\s+"), " ")
-          .trim()
-          .replaceAllMapped(RegExp(r"[!-/:-@\[-`{-~]"), (mark) => "\\${mark[0]}");
 
   static String _file({required Map<String, Object?> fields}) {
     final path = fields["file_path"];

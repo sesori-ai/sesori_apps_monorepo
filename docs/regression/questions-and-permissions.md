@@ -57,7 +57,9 @@ reaches the backend so the turn continues.
   a command whole and first, then "Claude's description: …" in ordinary text; a
   file's path, for an edit with the old and new lines; for an MCP or any other
   tool its name and every input value, with secrets only named. Without a
-  readable input it says "Claude didn't say what it wants to run". A sub-agent's
+  readable input it says "Claude didn't say what it wants to run". A command
+  Claude runs without its sandbox has "Runs outside Claude's sandbox." above it,
+  and the needs-you card still starts with the command. A sub-agent's
   approval does the same. Its push says only what kind of step waits ("Claude
   Code wants to run a command. Open Sesori to see it."), because pushes are not
   end-to-end encrypted. Failure signal: a Claude approval showing only a
@@ -81,7 +83,8 @@ reaches the backend so the turn continues.
   sent, then Codex's reason; the needs-you card and push lead with the command's
   first line. The push body is plain text, without code-block indentation,
   fences or code-span backticks. Failure signal: a Codex approval showing only
-  `exec` and a reason. Long details normally scroll above visible actions. When the viewport is
+  `exec` and a reason. Long details normally scroll above visible actions,
+  with a scrollbar and, while more follows, a fade at the lower edge. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.
   Keyboard and safe-area insets keep the floating surface clear of system UI.

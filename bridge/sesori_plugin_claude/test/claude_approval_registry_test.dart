@@ -254,7 +254,7 @@ void main() {
       );
       final permission = registry.pendingPermissionsForSession(sessionId: "session-1").single;
       expect(permission.tool, "mcp__fixture__echo");
-      expect(permission.description, "    MCP server Fixture server: mcp__fixture__echo");
+      expect(permission.description, "    Fixture server: mcp__fixture__echo");
       expect(registry.replyPermission(id: permission.id, reply: PluginPermissionReply.once), isTrue);
       expect(responses.single.payload, {"behavior": "allow", "updatedInput": <String, Object?>{}});
     });
@@ -321,7 +321,7 @@ void main() {
           },
         );
         expect(permission.sessionID, "agent-task-1");
-        expect(permission.description, "    $command\n\ndangerouslyDisableSandbox: true");
+        expect(permission.description, "Runs outside Claude's sandbox.\n\n    $command");
       });
 
       test("an edit names its file and what changes", () {
@@ -351,7 +351,7 @@ void main() {
           },
         );
         expect(permission.description.split("\n").map((line) => line.replaceFirst("    ", "")), [
-          "MCP server shop: mcp__shop__delete_order",
+          "shop: delete_order",
           "id: 42",
           "  force: false",
           "password: [REDACTED]",
