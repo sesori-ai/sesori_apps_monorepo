@@ -59,7 +59,7 @@ HermesPlugin buildHermesPlugin({
     ),
     launchDirectory: "/repo",
     childSessionTracker: childSessionTracker,
-    eventMapper: HermesEventMapper(
+    hermesEventMapper: HermesEventMapper(
       launchDirectory: "/repo",
       pluginId: "hermes",
       configurationTracker: configurationTracker,

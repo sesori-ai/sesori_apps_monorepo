@@ -100,6 +100,114 @@ void main() {
       expect(await connecting, isTrue);
     }
 
+    group("an approval Hermes stopped waiting for", () {
+      const unanswered =
+          "terminal failed: BLOCKED: Command timed out without user response."
+          " The user has NOT consented to this action. Do NOT retry this command.";
+      List<Map<String, dynamic>> content({required String text}) => [
+        {
+          "type": "content",
+          "content": {"type": "text", "text": text},
+        },
+      ];
+      Future<void> update({required Map<String, dynamic> update}) async {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {"sessionId": "s1", "update": update},
+        });
+        await pump();
+      }
+
+      Future<void> start({required String id, required String command}) => update(
+        update: {
+          "sessionUpdate": "tool_call",
+          "toolCallId": id,
+          "title": "terminal: $command",
+          "content": content(text: "\$ $command"),
+        },
+      );
+      Future<void> end({required String id, required String status, required String text}) => update(
+        update: {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": id,
+          "status": status,
+          "content": content(text: text),
+        },
+      );
+      Future<void> close({required String id, required String status}) => update(
+        update: {"sessionUpdate": "tool_call_update", "toolCallId": id, "status": status},
+      );
+      Future<void> ask({required int number, required String command}) async {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": number,
+          "method": "session/request_permission",
+          "params": {
+            "sessionId": "s1",
+            "options": [
+              {"kind": "allow_once", "name": "Allow once", "optionId": "allow_once"},
+              {"kind": "reject_once", "name": "Deny", "optionId": "deny"},
+            ],
+            "toolCall": {
+              "toolCallId": "perm-check-$number",
+              "title": command,
+              "rawInput": {"command": command, "description": ""},
+            },
+          },
+        });
+        await pump();
+      }
+
+      Future<int> open() async => (await plugin.getPendingPermissions(sessionId: "s1")).length;
+
+      setUp(connect);
+
+      test("goes away when nobody answered in time", () async {
+        await start(id: "a", command: "rm -rf a");
+        await ask(number: 1, command: "rm -rf a");
+        await start(id: "b", command: "rm -rf b");
+        await ask(number: 2, command: "rm -rf b");
+
+        await end(id: "a", status: "failed", text: unanswered);
+
+        final left = await plugin.getPendingPermissions(sessionId: "s1");
+        expect(left.single.description, contains("rm -rf b"));
+        expect(fake.written.where((frame) => frame["id"] == 1 && frame["method"] == null), isEmpty);
+      });
+
+      test("stays when a command only prints that sentence or fails otherwise", () async {
+        await ask(number: 1, command: "rm -rf a");
+        for (final (status, text) in [
+          ("completed", unanswered),
+          ("failed", "terminal result\n- **output:** $unanswered\n- **exit_code:** 1"),
+          ("failed", "terminal failed: BLOCKED: Command denied by user."),
+        ]) {
+          await start(id: "a", command: "rm -rf a");
+          await end(id: "a", status: status, text: text);
+        }
+        expect(await open(), 1);
+      });
+
+      test("stays when two open approvals are for the same command", () async {
+        await start(id: "a", command: "rm -rf a");
+        await ask(number: 1, command: "rm -rf a");
+        await ask(number: 2, command: "rm -rf a");
+        await end(id: "a", status: "failed", text: unanswered);
+        expect(await open(), 2);
+      });
+
+      test("goes away when it was answered elsewhere, and only that one", () async {
+        await ask(number: 1, command: "rm -rf a");
+        await ask(number: 2, command: "rm -rf b");
+        await close(id: "perm-check-1", status: "pending");
+        expect(await open(), 2);
+        await close(id: "perm-check-1", status: "failed");
+        final left = await plugin.getPendingPermissions(sessionId: "s1");
+        expect(left.single.description, contains("rm -rf b"));
+      });
+    });
+
     test("keeps waiting for the handshake while Hermes finishes a pending update", () {
       fakeAsync((async) {
         final updating = FakeAcpProcess();

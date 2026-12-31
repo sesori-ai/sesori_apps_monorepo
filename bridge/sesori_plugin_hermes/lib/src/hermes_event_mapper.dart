@@ -69,6 +69,25 @@ class HermesEventMapper({
     r"^terminal result(?:\n- \*\*output:\*\* ([\s\S]*))?\n- \*\*exit_code:\*\* -?\d+(?:\n- \*\*[a-z_]+:\*\* .*)*$",
   );
 
+  /// How Hermes fails a command whose approval nobody answered in time
+  /// (`approval/gate.py`, `1.0.8` and `1.1.2`). What a command prints never
+  /// comes framed as `terminal failed`.
+  static final RegExp _unansweredApproval = RegExp(
+    r"^terminal failed: BLOCKED: Command timed out without user response\."
+    r" The user has NOT consented to this action\. ",
+  );
+
+  /// Whether [update] fails a command because nobody answered its approval.
+  static bool isUnansweredApproval({required Map<Object?, Object?> update}) => switch (update) {
+    {
+      "sessionUpdate": "tool_call_update",
+      "status": "failed",
+      "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
+    } =>
+      _unansweredApproval.hasMatch(text),
+    _ => false,
+  };
+
   /// Shows what a shell command printed, without Hermes's frame. A failed
   /// command that printed nothing keeps the frame, for its exit code, and a
   /// frame this doesn't know stays as it came.
@@ -78,9 +97,14 @@ class HermesEventMapper({
               "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
             } &&
             final Map<Object?, Object?> update) {
-      final match = _shellResult.firstMatch(text);
-      if (match == null) return params;
-      final output = match.group(1);
+      final String? output;
+      if (isUnansweredApproval(update: update)) {
+        output = "Not run: nobody answered in time";
+      } else {
+        final match = _shellResult.firstMatch(text);
+        if (match == null) return params;
+        output = match.group(1);
+      }
       if (output == null && update["status"] != "completed") return params;
       return {
         ...params,
@@ -152,7 +176,7 @@ class HermesEventMapper({
         case {
           "update": {"sessionUpdate": "tool_call_update", "toolCallId": final String id},
         }
-        when id.startsWith("perm-check-")) {
+        when id.startsWith("perm-check-") || id.startsWith("edit-approval-")) {
       return const [];
     }
     if (_splitCompactionSessionId(notification: notification) case final String sessionId) {

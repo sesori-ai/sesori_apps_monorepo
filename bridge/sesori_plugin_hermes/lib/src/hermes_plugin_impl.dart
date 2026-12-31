@@ -3,6 +3,7 @@ import "dart:async";
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "hermes_approval_registry.dart";
 import "hermes_event_mapper.dart";
 import "hermes_identity.dart";
 import "repositories/hermes_session_replay_collector.dart";
@@ -24,7 +25,7 @@ import "services/hermes_session_options_service.dart";
 class HermesPlugin({
   required super.launchSpec,
   required super.launchDirectory,
-  required HermesEventMapper super.eventMapper,
+  required final HermesEventMapper _hermesEventMapper,
   required super.childSessionTracker,
   required super.commandTracker,
   required super.processFactory,
@@ -37,7 +38,26 @@ class HermesPlugin({
     : super(
         id: HermesPluginIdentity.id,
         agentDisplayName: HermesPluginIdentity.displayName,
+        eventMapper: _hermesEventMapper,
       );
+
+  HermesApprovalRegistry? _hermesApprovalRegistry;
+
+  @override
+  AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) =>
+      _hermesApprovalRegistry = HermesApprovalRegistry(
+        client: client,
+        emit: emitActivityEvent,
+        idGenerator: null,
+        activeSessionResolver: () => activeTurnSessionId,
+        eventMapper: _hermesEventMapper,
+      );
+
+  @override
+  void handleAgentNotification(AcpNotification notification) {
+    super.handleAgentNotification(notification);
+    _hermesApprovalRegistry?.followSessionUpdate(params: notification.params);
+  }
 
   /// Hermes's `session/list` reads one 1000-row window of ACP sessions and
   /// filters it by `cwd` afterwards, so a per-directory call finds nothing more.
