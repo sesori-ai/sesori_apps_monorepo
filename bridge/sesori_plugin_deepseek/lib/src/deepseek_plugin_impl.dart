@@ -36,14 +36,23 @@ class DeepSeekPlugin({
   @override
   AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
 
+  DeepSeekApprovalRegistry? _deepSeekApprovalRegistry;
+
   @override
-  AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) => DeepSeekApprovalRegistry(
-    client: client,
-    emit: emitActivityEvent,
-    idGenerator: null,
-    activeSessionResolver: () => activeTurnSessionId,
-    api: api,
-  );
+  AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) =>
+      _deepSeekApprovalRegistry = DeepSeekApprovalRegistry(
+        client: client,
+        emit: emitActivityEvent,
+        idGenerator: null,
+        activeSessionResolver: () => activeTurnSessionId,
+        api: api,
+      );
+
+  @override
+  void handleAgentNotification(AcpNotification notification) {
+    super.handleAgentNotification(notification);
+    _deepSeekApprovalRegistry?.followSessionUpdate(params: notification.params);
+  }
 
   @override
   AcpScopedStopCapability get scopedStopCapability => AcpScopedStopCapability.completeNativeAtomic;

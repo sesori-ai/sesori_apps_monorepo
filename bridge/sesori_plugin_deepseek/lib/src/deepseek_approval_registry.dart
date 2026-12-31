@@ -18,6 +18,80 @@ class DeepSeekApprovalRegistry({
             client.respondToServerRequestWithError(id: id, code: code, message: message),
       );
 
+  /// What each step that has not ended does, by session and step id. Null when
+  /// the step doesn't say, or when two of them share an id.
+  final Map<(String sessionId, String toolCallId), ({String kind, String subject})?> _steps = {};
+
+  /// Notes the steps that approvals are about: DeepSeek's approval request
+  /// carries only a step id, and always comes after the step itself.
+  void followSessionUpdate({required Map<String, dynamic> params}) {
+    if (params case {
+      "sessionId": final String sessionId,
+      "update": final Map<dynamic, dynamic> update,
+    }) {
+      if (update["toolCallId"] case final String toolCallId) {
+        final key = (sessionId, toolCallId);
+        if (update["sessionUpdate"] == "tool_call") {
+          final step = _stepOf(update: update);
+          _steps[key] = _steps.containsKey(key) && _steps[key] != step ? null : step;
+        } else if (update["status"] case "completed" || "failed") {
+          _steps.remove(key);
+        }
+      }
+    }
+  }
+
+  /// Only these calls ask for approval. A shell call is titled with its whole
+  /// command; a code program is an `execute` call too, but titled with a
+  /// description. A file call is titled with its file, except a patch, which
+  /// has its files in `locations`.
+  static ({String kind, String subject})? _stepOf({required Map<dynamic, dynamic> update}) => switch (update) {
+    {"title": final String title} when title.trim().isEmpty => null,
+    {"kind": "execute", "title": final String title} when (update["rawInput"] ?? title) == title => (
+      kind: "execute",
+      subject: title,
+    ),
+    {"kind": final String kind && ("read" || "edit"), "title": final String title} => (
+      kind: kind,
+      subject: [
+        title,
+        if (update["locations"] case final List<dynamic> locations)
+          for (final location in locations)
+            if (location case {"path": final String path} when !title.contains(path)) path,
+      ].join("\n"),
+    ),
+    _ => null,
+  };
+
+  /// Adds what the step does to the request.
+  @override
+  void handleRequest(AcpServerRequest request) {
+    if (request.method == AcpMethods.sessionRequestPermission) {
+      if (request.params
+          case {
+            "toolCall": {"toolCallId": final String toolCallId} && final Map<dynamic, dynamic> toolCall,
+          }
+          when toolCall["title"] == null) {
+        final step = _steps[(resolveSessionId(request.params), toolCallId)];
+        return super.handleRequest(
+          AcpServerRequest(
+            id: request.id,
+            method: request.method,
+            params: {
+              ...request.params,
+              "toolCall": {
+                ...toolCall,
+                "kind": ?step?.kind,
+                "title": step?.subject ?? "DeepSeek didn't say what it wants to run",
+              },
+            },
+          ),
+        );
+      }
+    }
+    super.handleRequest(request);
+  }
+
   @override
   bool handleExtensionRequest(AcpServerRequest request) {
     if (request.method == DeepSeekAcpApi.inputCancelMethod) {

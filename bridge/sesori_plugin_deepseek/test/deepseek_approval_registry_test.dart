@@ -153,6 +153,91 @@ void main() {
       "outcome": {"outcome": "selected", "optionId": "allow-once"},
     });
   });
+  group("an approval names what its own step does", () {
+    // Shapes of adapter 0.3.1: the approval carries only the step's id.
+    void step({required String id, required Map<String, dynamic> fields, String session = "s1"}) =>
+        registry.followSessionUpdate(
+          params: {
+            "sessionId": session,
+            "update": {"sessionUpdate": "tool_call", "toolCallId": id, ...fields},
+          },
+        );
+
+    void shell({required String id, required String command, String session = "s1"}) =>
+        step(id: id, session: session, fields: {"kind": "execute", "title": command});
+
+    (String, String) ask({required String id, String session = "s1"}) {
+      registry.handleRequest(
+        AcpServerRequest(
+          id: 50 + events.length,
+          method: AcpMethods.sessionRequestPermission,
+          params: {
+            "sessionId": session,
+            "toolCall": {"toolCallId": id},
+            "options": const [
+              {"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
+              {"optionId": "reject-once", "name": "Reject", "kind": "reject_once"},
+            ],
+          },
+        ),
+      );
+      final asked = events.whereType<BridgeSsePermissionAsked>().last;
+      expect(asked.allowAlways, isFalse);
+      return (asked.tool, asked.description);
+    }
+
+    const unsure = ("tool", "    DeepSeek didn't say what it wants to run");
+
+    test("the whole command, as a code block", () {
+      shell(id: "call-1", command: "echo *a* &&\n  rm __b__");
+      expect(ask(id: "call-1"), ("execute", "    echo *a* &&\n      rm __b__"));
+    });
+
+    test("two approvals open at once, also with one id in two sessions", () {
+      shell(id: "call-1", command: "echo one");
+      shell(id: "call-2", command: "echo two");
+      shell(id: "call-1", command: "echo other session", session: "s2");
+      expect(ask(id: "call-2").$2, "    echo two");
+      expect(ask(id: "call-1").$2, "    echo one");
+      expect(ask(id: "call-1", session: "s2").$2, "    echo other session");
+    });
+
+    test("the file of an edit, and every file of a patch", () {
+      step(id: "call-1", fields: {"kind": "edit", "title": "Edit /a/b.txt"});
+      step(
+        id: "call-2",
+        fields: {
+          "kind": "edit",
+          "title": "Apply patch (2 files)",
+          "locations": [
+            {"path": "/a/c.txt"},
+            {"path": "/a/d.txt"},
+          ],
+        },
+      );
+      expect(ask(id: "call-1"), ("edit", "    Edit /a/b.txt"));
+      expect(ask(id: "call-2"), ("edit", "    Apply patch (2 files)\n    /a/c.txt\n    /a/d.txt"));
+    });
+
+    test("says so when the step is unknown, over, unclear or not alone", () {
+      shell(id: "other", command: "echo other");
+      shell(id: "over", command: "echo over");
+      registry.followSessionUpdate(
+        params: {
+          "sessionId": "s1",
+          "update": {"sessionUpdate": "tool_call_update", "toolCallId": "over", "status": "completed"},
+        },
+      );
+      step(id: "program", fields: {"kind": "execute", "title": "Count files", "rawInput": "await tools.bash()"});
+      step(id: "nameless", fields: {"title": "bash"});
+      shell(id: "twice", command: "echo a");
+      shell(id: "twice", command: "echo b");
+      for (final id in ["missing", "over", "program", "nameless", "twice"]) {
+        expect(ask(id: id), unsure, reason: id);
+      }
+    });
+  });
+
   test("two sessions retain exact question and request correlation", () async {
     for (final entry in [(11, "session-1", "q1"), (12, "session-2", "q2")]) {
       registry.handleExtensionRequest(
