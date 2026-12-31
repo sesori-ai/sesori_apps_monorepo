@@ -17,8 +17,10 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/agent_outage_repository.dart";
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
+import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/models/prompt_acceptance.dart";
+import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_quietness.dart";
@@ -66,7 +68,8 @@ class SessionNoticeService({
   /// holds back others for at most [_holdLimit] from its turn on
   /// ([_Place.isOverdue]). Only three do so for longer: an agent's opening
   /// notice until its harness took it, one whose harness failed, until a turn
-  /// ends well or a retry reaches the agent, and one refused because of a
+  /// ends well or a retry reaches the agent (Sesori's own harness is also tried
+  /// again by itself: [_startRetryDelays]), and one refused because of a
   /// process an earlier bridge left, until that is gone.
   final Map<String, List<_Place>> _lines = {};
 
@@ -206,6 +209,7 @@ class SessionNoticeService({
     final place = _Place(
       isOpeningNotice: isOpeningNotice,
       isForAgent: _agents.isPivotSession(sessionId: sessionId),
+      triesByItself: !isOpeningNotice && _agents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.orchestrator,
       wake: () {
         if (!idle.isCompleted) idle.complete();
       },
@@ -305,6 +309,7 @@ class SessionNoticeService({
             cleanIdle = Completer<void>();
             // Before the answer: a notice that joins the line or a harness
             // that turns ready until then gives a failed one its next try too.
+            place.isMaybeTaken = false;
             var retry = place.retry = Completer<void>();
             final reach = await reachesAgent;
             // Not read, it goes out again ahead of every notice after it.
@@ -344,6 +349,7 @@ class SessionNoticeService({
                   await onNotTaken?.call();
                 } else {
                   // Its agent may have it, so only a later signal counts.
+                  place.isMaybeTaken = true;
                   retry = place.retry = Completer<void>();
                 }
                 Log.i(
@@ -352,6 +358,7 @@ class SessionNoticeService({
                 );
                 final signal = Future.any([cleanIdle.future, retry.future])..ignore();
                 if (reach == PluginSesoriPromptReach.failed) {
+                  if (place.triesByItself) _retryLater(sessionId: sessionId, place: place, retry: retry);
                   // Nothing signals a usage reset, which the next attempt
                   // awaits. The limit may be known by now, or another model's.
                   while (!cleanIdle.isCompleted && !retry.isCompleted) {
@@ -365,8 +372,12 @@ class SessionNoticeService({
                 // Its one try would fail with the turn that failed it.
                 if (reach == PluginSesoriPromptReach.failed) await _turnEnd(sessionId: sessionId, idle: idle);
                 place.retry = null;
+                place.retryTimer?.cancel();
                 // The harness works, also when the notice is no longer needed.
-                if (cleanIdle.isCompleted) _reaches.add(SessionNoticeReached(sessionId: sessionId));
+                if (cleanIdle.isCompleted) {
+                  place.failedTries = 0;
+                  _reaches.add(SessionNoticeReached(sessionId: sessionId));
+                }
             }
           case _Waiting(atMost: null):
             await idle.future;
@@ -386,11 +397,23 @@ class SessionNoticeService({
       Log.w("Dropped a notice for session $sessionId: ${error.runtimeType}", null, stackTrace);
       return SessionNoticeOutcome.dropped;
     } finally {
+      place.retryTimer?.cancel();
       _leaveLine(sessionId: sessionId, place: place);
       await subscription?.cancel();
       await removals?.cancel();
       await stops?.cancel();
     }
+  }
+
+  /// Completes [retry] once [place]'s next try is due, or its Sesori moved to
+  /// another session, whose own deliveries then send what waits.
+  void _retryLater({required String sessionId, required _Place place, required Completer<void> retry}) {
+    final delay = _startRetryDelays.elementAtOrNull(place.failedTries++) ?? _startRetryInterval;
+    place.retryTimer = Timer.periodic(_heldRecheck, (timer) {
+      if (_heldRecheck * timer.tick < delay && _agents.isPivotSession(sessionId: sessionId)) return;
+      timer.cancel();
+      if (!retry.isCompleted) retry.complete();
+    });
   }
 
   /// Completes at [idle] while a turn runs that has not ended since [idle]
@@ -589,6 +612,15 @@ class SessionNoticeService({
         _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
         return const _Waiting(atMost: null);
       }
+      if (place.triesByItself &&
+          cause is! LeftBehindHarnessException &&
+          !_sessions.mayHavePrompt(sessionId: sessionId, promptId: promptId) &&
+          _mayStartLater(pluginId: session.pluginId)) {
+        // Only the error's type: its text could hold what the notice carried.
+        Log.w("Sesori's harness did not take a notice: ${error.runtimeType}", null, stackTrace);
+        _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
+        return _Unconfirmed(notice: notice, reachesAgent: Future.value(PluginSesoriPromptReach.failed));
+      }
       _reaches.add(
         SessionNoticeBlocked(
           sessionId: sessionId,
@@ -638,6 +670,22 @@ class SessionNoticeService({
     await _recordSent(sessionId: sessionId, onSent: onSent);
     return const _Sent();
   }
+
+  /// Whether trying [pluginId]'s harness again may help. One that isn't set up
+  /// or is turned off gets what waits once it is ready.
+  bool _mayStartLater({required String pluginId}) => switch (_plugins.startBlocker(pluginId: pluginId)) {
+    HarnessStartBlocker.failed ||
+    HarnessStartBlocker.stopping ||
+    HarnessStartBlocker.checking ||
+    HarnessStartBlocker.setupUnknown ||
+    null => true,
+    HarnessStartBlocker.installing ||
+    HarnessStartBlocker.notInstalled ||
+    HarnessStartBlocker.outdated ||
+    HarnessStartBlocker.signInRequired ||
+    HarnessStartBlocker.unusable ||
+    HarnessStartBlocker.turnedOff => false,
+  };
 
   Future<bool> _isOutOfUsage({required String sessionId}) async {
     final session = await _promptableSession(sessionId: sessionId);
@@ -711,13 +759,14 @@ class SessionNoticeService({
   /// Puts [place] last in [sessionId]'s line, or keeps its place there, while
   /// a notice before it holds it back. Its own limit starts at its turn.
   /// Joining gives a holder whose harness failed one more try: nothing else
-  /// tells when that harness is repaired.
+  /// tells when that harness is repaired. One tried again by itself needs none.
   void _waitBehind({required String sessionId, required _Place place}) {
     final line = _lines.putIfAbsent(sessionId, () => []);
     if (!line.contains(place)) {
-      final retry = _holderOf(line: line)?.retry;
+      final holder = _holderOf(line: line);
       line.add(place);
-      if (retry != null && !retry.isCompleted) retry.complete();
+      if (holder == null || holder.triesByItself && !holder.isMaybeTaken) return place.holdAgain();
+      if (holder.retry case final retry? when !retry.isCompleted) retry.complete();
     }
     place.holdAgain();
   }
@@ -736,6 +785,12 @@ class SessionNoticeService({
   }
 
   static const _heldRecheck = Duration(minutes: 1);
+
+  /// How long after each failed try Sesori's harness is tried again: 1, 3 and
+  /// 8 minutes after the first, then every [_startRetryInterval]. No more
+  /// often, as a start can cost money.
+  static const _startRetryDelays = [Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5)];
+  static const _startRetryInterval = Duration(minutes: 30);
 
   /// How long after the reset notices still wait: a harness asked too early
   /// may name the next day's reset. Shorter than what a "Continue." waits, so
@@ -920,6 +975,10 @@ final class _Place({
 
   /// Whether the session was Sesori's or an agent's when the delivery began.
   required final bool isForAgent,
+
+  /// Whether it is Sesori's own, which is tried again by itself while its
+  /// harness fails.
+  required final bool triesByItself,
   required final void Function() wake,
 }) {
   /// Whether [SessionNoticeService._holdLimit] has passed since its turn came,
@@ -932,6 +991,15 @@ final class _Place({
   /// Set from its send on: completing it makes it try again, once its harness
   /// failed, before a turn ends well.
   Completer<void>? retry;
+
+  /// Whether its harness may have it, so that it is not tried by itself.
+  bool isMaybeTaken = false;
+
+  /// How often its harness failed since a turn last ended well.
+  int failedTries = 0;
+
+  /// Completes [retry] once the next try by itself is due.
+  Timer? retryTimer;
 
   /// Makes later notices wait for it again, until a new limit starts.
   void holdAgain() {

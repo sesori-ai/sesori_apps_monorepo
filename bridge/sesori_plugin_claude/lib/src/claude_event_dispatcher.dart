@@ -44,6 +44,11 @@ final class ClaudeEventDispatcher({
   final Map<String, ({String messageId, int index, PluginMessagePartType type, StringBuffer text})> _openTexts = {};
   final Set<String> _mappedApiErrorSessions = {};
 
+  /// The sessions whose chat ends with a row that Claude Code didn't start.
+  /// The bridge tries what waits for Sesori again by itself, and each try
+  /// would add the same row.
+  final Set<String> _startFailureSessions = {};
+
   /// The compaction each session is running, or has just finished, this turn.
   final Map<String, _ClaudeCompaction> _compactions = {};
 
@@ -82,6 +87,7 @@ final class ClaudeEventDispatcher({
   }) {
     _directories[sessionId] = directory;
     _turnSelections[sessionId] = (model: model, variant: variant);
+    _startFailureSessions.remove(sessionId);
     _resetTurn(sessionId: sessionId);
   }
 
@@ -129,6 +135,7 @@ final class ClaudeEventDispatcher({
     _messageIds.remove(sessionId);
     _announcedMessageIds.remove(sessionId);
     _mappedApiErrorSessions.remove(sessionId);
+    _startFailureSessions.remove(sessionId);
     _models.remove(sessionId);
     _turnSelections.remove(sessionId);
     _compactions.remove(sessionId);
@@ -768,13 +775,25 @@ final class ClaudeEventDispatcher({
 
   /// The failed row for a turn that ended on [cause] with no result of its
   /// own, such as a CLI that never started: without it the chat shows nothing.
-  /// None when the turn's API error already showed as its row.
-  List<BridgeSseEvent> turnFailed({required String sessionId, required String messageId, required Object cause}) {
+  /// None when the turn's API error already showed as its row, or when a turn
+  /// the bridge sent ([isSynthetic]) repeats the start failure shown last.
+  List<BridgeSseEvent> turnFailed({
+    required String sessionId,
+    required String messageId,
+    required Object cause,
+    required bool isSynthetic,
+  }) {
     if (_mappedApiErrorSessions.remove(sessionId)) return const [];
+    if (cause is! ClaudeStartFailedException) {
+      _startFailureSessions.remove(sessionId);
+    } else if (!_startFailureSessions.add(sessionId) && isSynthetic) {
+      return const [];
+    }
     final (errorName, errorMessage) = switch (cause) {
       ClaudeProjectCredentialException() => ("ProjectCredentialOverridesAccount", projectCredentialMessage),
       PluginAuthenticationRequiredException(:final actionHint?) => ("AuthenticationRequired", actionHint),
       PluginWorkingDirectoryMissingException(:final message?) => ("WorkingDirectoryMissing", message),
+      ClaudeStartFailedException(:final innerError) => (_turnFailedName, startFailedMessage(cause: innerError)),
       // The control channel's text names the bridge's plumbing, not the turn's error.
       PluginAuthenticationRequiredException() ||
       PluginWorkingDirectoryMissingException() ||
@@ -801,6 +820,17 @@ final class ClaudeEventDispatcher({
 
   static const String _turnFailedName = "claude_error";
   static const String turnFailedMessage = "Claude Code could not complete the request.";
+
+  /// Only reasons Sesori words itself: what the CLI or the system printed can
+  /// hold a token or the environment, so it stays in the log.
+  static String startFailedMessage({required Object cause}) {
+    final reason = switch (cause) {
+      ClaudeUnknownOptionException(:final option) => "This version doesn't know $option.",
+      TimeoutException() => "It didn't answer in time.",
+      _ => "The bridge log there has the details.",
+    };
+    return "Claude Code didn't start on this computer. $reason";
+  }
 
   static const String projectCredentialMessage =
       "This project sets its own Claude key, so the selected account wouldn't be used. Switch to the computer's "

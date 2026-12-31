@@ -810,8 +810,14 @@ void main() {
       );
       expect(apiError.whereType<BridgeSseMessageUpdated>().single.info, isA<PluginMessageError>());
 
-      expect(mapper.turnFailed(sessionId: "session-1", messageId: "exit-1", cause: ClaudeTurnExited()), isEmpty);
-      final next = mapper.turnFailed(sessionId: "session-1", messageId: "exit-2", cause: ClaudeTurnExited());
+      List<BridgeSseEvent> exited() => mapper.turnFailed(
+        sessionId: "session-1",
+        messageId: "exit",
+        cause: ClaudeTurnExited(),
+        isSynthetic: false,
+      );
+      expect(exited(), isEmpty);
+      final next = exited();
       expect(
         (next.single as BridgeSseMessageUpdated).info,
         isA<PluginMessageError>().having(
@@ -822,12 +828,49 @@ void main() {
       );
     });
 
+    List<String> shownFor({required Object cause, required bool isSynthetic}) => mapper
+        .turnFailed(sessionId: "session-1", messageId: "m", cause: cause, isSynthetic: isSynthetic)
+        .whereType<BridgeSseMessageUpdated>()
+        .map((event) => event.info)
+        .whereType<PluginMessageError>()
+        .map((row) => row.errorMessage)
+        .toList();
+
+    test("a CLI that didn't start says so, with a reason only in Sesori's own words", () {
+      String shown({required Object cause}) =>
+          shownFor(cause: ClaudeStartFailedException(innerError: cause), isSynthetic: false).single;
+
+      expect(
+        shown(
+          cause: const ClaudeUnknownOptionException(option: "--plugin-dir", innerError: "exit 1"),
+        ),
+        "Claude Code didn't start on this computer. This version doesn't know --plugin-dir.",
+      );
+      expect(
+        shown(cause: TimeoutException("initialize")),
+        "Claude Code didn't start on this computer. It didn't answer in time.",
+      );
+      expect(
+        shown(
+          cause: ClaudeControlException(subtype: "<process>", message: "TOKEN=made-up-secret"),
+        ),
+        "Claude Code didn't start on this computer. The bridge log there has the details.",
+      );
+    });
+
+    test("a start that keeps failing adds one row until a turn starts or the user writes", () {
+      const failure = ClaudeStartFailedException(innerError: "exit 1");
+      expect(shownFor(cause: failure, isSynthetic: true), hasLength(1));
+      expect(shownFor(cause: failure, isSynthetic: true), isEmpty);
+      expect(shownFor(cause: failure, isSynthetic: false), hasLength(1));
+      expect(shownFor(cause: failure, isSynthetic: true), isEmpty);
+
+      mapper.beginTurn(sessionId: "session-1", directory: "/tmp/project", model: null, variant: null);
+      expect(shownFor(cause: failure, isSynthetic: true), hasLength(1));
+    });
+
     test("names known launch failures in their existing words", () {
-      String shown(Object cause) =>
-          ((mapper.turnFailed(sessionId: "session-1", messageId: "m", cause: cause).single as BridgeSseMessageUpdated)
-                      .info
-                  as PluginMessageError)
-              .errorMessage;
+      String shown(Object cause) => shownFor(cause: cause, isSynthetic: false).single;
 
       expect(
         shown(const PluginWorkingDirectoryMissingException(operation: "spawn", path: "/gone", cause: null)),

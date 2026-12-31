@@ -68,6 +68,7 @@ final class ClaudePlugin({
                 // The session id generator makes random UUIDs, which serve as message ids too.
                 messageId: _generateSessionId(),
                 cause: failure.cause,
+                isSynthetic: failure.isSynthetic,
               )
               .forEach(_eventBuffer.add),
         )

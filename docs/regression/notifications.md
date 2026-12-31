@@ -186,6 +186,14 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   bridge restart; the next notice that reaches Sesori ends the stretch. Only a push that failed is tried again, 10
   minutes later. None while Sesori's turn runs or waits for the user, its allowance is used up, or its harness is signed
   out, turned off, outdated or not installed.
+- While Sesori's harness fails before Sesori has a notice, as when it doesn't start, that notice is tried again 1, 3 and
+  8 minutes after the first try, then every 30 minutes, and at once when the harness turns ready or a turn ends well.
+  Notices behind it wait and start nothing themselves. One the harness may already have is never tried by the clock, so
+  nothing arrives twice. An agent's notices are not tried by the clock either: Sesori is told about those.
+- A Claude Code that doesn't start for a turn leaves one row, "Claude Code didn't start on this computer.", with the
+  reason when it is an option that version doesn't know or no answer in time, and otherwise a pointer to the bridge log.
+  What the process printed is never in the chat. The bridge's own further tries add no second row; a message from the
+  user does.
 - A `notify_user` notification pushes `<sender>: <title>` (the agent's name, or `Sesori`) and its body under the
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
   Sesori) and no session, collapsed per To-do. Unlike other pushes, the bridge waits for the send and reads the

@@ -475,7 +475,9 @@ final class ClaudeSessionProcessRepository({
       );
     } on Object catch (error) {
       await teardown(sessionId: sessionId);
-      if (error case ClaudeUnknownOptionException(option: "--resume-session-at")) {
+      if (error case ClaudeStartFailedException(
+        innerError: ClaudeUnknownOptionException(option: "--resume-session-at"),
+      )) {
         throw ClaudeRewindUnsupportedException(innerError: error);
       }
       rethrow;
@@ -920,6 +922,17 @@ final class ClaudeSessionProcessRepository({
     _connectingClients[sessionId] = client;
     try {
       await client.connect();
+    } on Object catch (error, stackTrace) {
+      final wasTornDown = _disposed || (_sessionGenerations[sessionId] ?? 0) != generation;
+      if (wasTornDown || purpose != ClaudeProcessPurpose.session) rethrow;
+      Error.throwWithStackTrace(
+        switch (error) {
+          // It names its own reason.
+          PluginWorkingDirectoryMissingException() => error,
+          _ => ClaudeStartFailedException(innerError: error),
+        },
+        stackTrace,
+      );
     } finally {
       if (identical(_connectingClients[sessionId], client)) {
         _connectingClients.remove(sessionId);

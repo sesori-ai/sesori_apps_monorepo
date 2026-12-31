@@ -266,7 +266,7 @@ void main() {
     });
 
     test("an exit under a steered turn reports one failure for the turn", () async {
-      final failures = <({String sessionId, Object cause})>[];
+      final failures = <({String sessionId, Object cause, bool isSynthetic})>[];
       final subscription = harness.service.turnFailures.listen(failures.add);
       unawaited(harness.enqueue("first", model: "haiku"));
       unawaited(harness.enqueue("second", model: "haiku"));
@@ -284,7 +284,7 @@ void main() {
 
     test("a prompt cancelled while the CLI starts stays silent when the start then fails", () async {
       harness.holdInitialize = Completer<void>();
-      final failures = <({String sessionId, Object cause})>[];
+      final failures = <({String sessionId, Object cause, bool isSynthetic})>[];
       final subscription = harness.service.turnFailures.listen(failures.add);
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;
@@ -2250,7 +2250,7 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "sk-project"}}');
         await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
-        final refusals = <({String sessionId, Object cause})>[];
+        final refusals = <({String sessionId, Object cause, bool isSynthetic})>[];
         final subscription = harness.service.turnFailures.listen(refusals.add);
 
         await harness.service.enqueueTurn(
