@@ -47,6 +47,8 @@ void main() {
         await _pumpUntil(tester, () => _shows(inboxTab), "Sesori's home");
       }
 
+      // The tab bar takes no tap in the first frames it is on screen.
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(inboxTab.first);
       final row = find.byKey(const Key("sesori-todo-$_todo"));
       bool unread() => _shows(
@@ -105,7 +107,12 @@ void main() {
 }
 
 /// The Inbox's list, not its row of filters, which scrolls sideways.
-final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+final Finder _list = find
+    .descendant(
+      of: find.byType(SesoriInboxView),
+      matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical),
+    )
+    .first;
 
 /// Chooses the Inbox's filter [name], back in view at the list's top.
 Future<void> _showFilter(WidgetTester tester, {required String name}) async {

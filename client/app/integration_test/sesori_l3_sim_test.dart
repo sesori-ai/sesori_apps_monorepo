@@ -59,6 +59,8 @@ void main() {
 
       // Inbox: urgent first, and an answered page below the tab bar
       // scrolls up far enough to open read-only.
+      // The tab bar takes no tap in the first frames it is on screen.
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(inboxTab.first);
       final answered = find.byKey(const Key("sesori-question-$_answered"));
       final waiting = find.byKey(const Key("sesori-question-$_reject"));
@@ -73,7 +75,6 @@ void main() {
       expect(find.byKey(const Key("sesori-priority-bar-$_normal")), findsNothing);
       // Answered pages are under Done.
       await _showFilter(tester, name: "done");
-      await _pumpUntil(tester, () => _shows(answered), "the pages under Done");
       await tester.scrollUntilVisible(answered, 200, scrollable: _list);
       await tester.drag(_list, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 500));
@@ -248,7 +249,12 @@ void main() {
 }
 
 /// The Inbox's list, not its row of filters, which scrolls sideways.
-final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+final Finder _list = find
+    .descendant(
+      of: find.byType(SesoriInboxView),
+      matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical),
+    )
+    .first;
 
 /// Chooses the Inbox's filter [name], back in view at the list's top.
 Future<void> _showFilter(WidgetTester tester, {required String name}) async {

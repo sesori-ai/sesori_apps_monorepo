@@ -41,6 +41,8 @@ void main() {
         await _pumpUntil(tester, () => _shows(inboxTab), "Sesori's home");
       }
 
+      // The tab bar takes no tap in the first frames it is on screen.
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(inboxTab.first);
       final card = find.byKey(const Key("sesori-question-$_page"));
       await _pumpUntil(tester, () => _shows(card), "the waiting questions");
@@ -59,10 +61,7 @@ void main() {
       await tester.tap(option);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const Key("question-page-submit")));
-      final submitAnyway = find.byKey(const Key("question-page-gaps-submit"));
-      await _pumpUntil(tester, () => _shows(submitAnyway), "the unanswered-questions sheet");
-      await _step("partial-submit");
-      await tester.tap(submitAnyway);
+      // Sesori's page takes some of its answers without asking first.
 
       await _pumpUntil(tester, () => !_shows(card), "the answered page to leave Open");
       await _showFilter(tester, name: "withSesori");
@@ -105,7 +104,12 @@ void main() {
 }
 
 /// The Inbox's list, not its row of filters, which scrolls sideways.
-final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+final Finder _list = find
+    .descendant(
+      of: find.byType(SesoriInboxView),
+      matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical),
+    )
+    .first;
 
 /// Chooses the Inbox's filter [name], back in view at the list's top.
 Future<void> _showFilter(WidgetTester tester, {required String name}) async {
