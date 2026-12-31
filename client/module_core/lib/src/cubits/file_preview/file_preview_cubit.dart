@@ -11,16 +11,18 @@ import "../../foundation/models/file_reference/file_reference.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../services/large_file_load_service.dart";
+import "../../services/video_stream_service.dart";
 import "file_preview_state.dart";
 
 /// Loads one file's preview, for as long as its preview screen is open. A file
-/// over the preview limit loads once [loadAnyway] asks for it; a text shows
-/// its first part right away. What it keeps on this device lives as long as the
+/// over the preview limit loads once [loadAnyway] asks for it, and a video
+/// plays meanwhile; a text shows its first part right away. What it keeps on this device lives as long as the
 /// cubit.
 class FilePreviewCubit({
   required final OnlyComputer _computer,
   required final FilePreviewRepository _repository,
   required final LargeFileLoadService _largeFiles,
+  required final VideoStreamService _videos,
   required final FileReference reference,
 }) extends Cubit<FilePreviewState> {
   this : super(const FilePreviewLoading()) {
@@ -33,6 +35,15 @@ class FilePreviewCubit({
   /// A file over the preview limit.
   ({int byteLength, LargeFileKind kind})? _large;
   LongText? _text;
+
+  /// Whether the video that streams has started.
+  bool _videoStarted = false;
+
+  /// Whether it waits for the connection.
+  bool _videoWaits = false;
+
+  /// A video that cannot play while it loads.
+  bool _videoNeedsWholeFile = false;
   StreamSubscription<void>? _loading;
 
   Future<void> _load() async {
@@ -55,7 +66,7 @@ class FilePreviewCubit({
     _large = (byteLength: byteLength, kind: kind);
     return switch (kind) {
       LargeTextFile() => const FilePreviewLoading(),
-      LargeMediaFile() => FilePreviewOverLimit(byteLength: byteLength),
+      LargeMediaFile() => FilePreviewOverLimit(byteLength: byteLength, isVideo: kind is LargeVideoFile),
     };
   }
 
@@ -70,6 +81,8 @@ class FilePreviewCubit({
       case (byteLength: _, kind: LargeTextFile()):
         _text = null;
         _loadText();
+      case (:final byteLength, kind: LargeVideoFile(:final mime)) when !_videoNeedsWholeFile:
+        _streamVideo(byteLength: byteLength, mime: mime);
       case (:final byteLength, :final LargeMediaFile kind):
         emit(FilePreviewLoadingAnyway(loadedBytes: 0, byteLength: byteLength, waitsForConnection: false));
         _loading = _largeFiles
@@ -87,7 +100,9 @@ class FilePreviewCubit({
       _filePath = null;
       unawaited(_discardFile(filePath: filePath));
     }
-    _stop(next: FilePreviewOverLimit(byteLength: large.byteLength));
+    _stop(
+      next: FilePreviewOverLimit(byteLength: large.byteLength, isVideo: large.kind is LargeVideoFile),
+    );
   }
 
   /// Loads the next part of a long text, or starts over when it changed.
@@ -102,6 +117,56 @@ class FilePreviewCubit({
           break;
       }
     }
+  }
+
+  void _streamVideo({required int byteLength, required String mime}) {
+    _videoStarted = false;
+    _videoWaits = false;
+    _loading = _videos
+        .open(computer: _computer, path: reference.absolutePath, byteLength: byteLength, mime: mime)
+        .listen(_onVideo);
+  }
+
+  void _onVideo(VideoStreamEvent event) {
+    switch (event) {
+      case VideoStreamReady(:final address):
+        // It may be new because the app came back, with the connection still out.
+        emit(FilePreviewStreamsVideo(address: address, waitsForConnection: _videoWaits));
+      case FileLoadConnectionLost():
+        _showVideoConnection(isLost: true);
+      case FileLoadConnectionBack():
+        _showVideoConnection(isLost: false);
+      case VideoStreamNotStarting():
+        if (!_videoStarted) _loadWholeVideo();
+      case FileLoadChanged(:final byteLength):
+        if (_large case (byteLength: _, :final kind)) _large = (byteLength: byteLength, kind: kind);
+        _stop(next: const FilePreviewInterrupted(reason: FilePreviewInterruption.changed));
+      case FileLoadWithinLimit():
+        _startOver();
+      case FileLoadStopped(:final reason):
+        _stop(next: _stateFor(reason: reason));
+    }
+  }
+
+  void _showVideoConnection({required bool isLost}) {
+    _videoWaits = isLost;
+    if (state case FilePreviewStreamsVideo(:final address)) {
+      emit(FilePreviewStreamsVideo(address: address, waitsForConnection: isLost));
+    }
+  }
+
+  /// The player shows the first picture of the video that streams.
+  void videoStarted() => _videoStarted = true;
+
+  /// The player gave up on the video that streams.
+  void videoFailed() {
+    // While the connection is lost, going on with it is what helps.
+    if (state case FilePreviewStreamsVideo(waitsForConnection: false)) _loadWholeVideo();
+  }
+
+  void _loadWholeVideo() {
+    _videoNeedsWholeFile = true;
+    loadAnyway();
   }
 
   void _onLargeFile({required LargeFileEvent event, required int byteLength, required LargeMediaFile kind}) {
@@ -138,7 +203,9 @@ class FilePreviewCubit({
           mime: mime,
         ),
         LargePdfFile() => FilePreviewShowsPdfFile(filePath: filePath),
-        LargeVideoFile() => FilePreviewShowsVideo(pagePath: await _repository.writeVideoPage(filePath: filePath)),
+        LargeVideoFile() => FilePreviewShowsVideo(
+          pagePath: await _repository.writeVideoPage(filePath: filePath, autoplay: true),
+        ),
       };
     } on Object catch (error, stackTrace) {
       next = _failed(error: error, stackTrace: stackTrace);

@@ -38,11 +38,11 @@ class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cach
 
   Future<Uint8List> read({required String filePath}) => File(filePath).readAsBytes();
 
-  /// Writes a page that plays the video at [filePath] beside it, and returns
-  /// the page's path.
-  Future<String> writeVideoPage({required String filePath}) async {
+  /// Writes a page that plays the video at [filePath] beside it, by itself with
+  /// [autoplay], and returns the page's path.
+  Future<String> writeVideoPage({required String filePath, required bool autoplay}) async {
     final page = File(path.join(path.dirname(filePath), "index.html"));
-    await page.writeAsString(_page(video: path.basename(filePath)), flush: true);
+    await page.writeAsString(_page(video: path.basename(filePath), autoplay: autoplay), flush: true);
     return page.path;
   }
 
@@ -68,7 +68,7 @@ class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cach
 
   /// A page that shows [video], a file beside it, fitted to the view, with the
   /// platform's playback controls.
-  static String _page({required String video}) =>
+  static String _page({required String video, required bool autoplay}) =>
       """
 <!doctype html>
 <html>
@@ -76,7 +76,7 @@ class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cach
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain}</style>
 </head>
-<body><video src="$video" controls playsinline></video></body>
+<body><video src="$video" controls playsinline${autoplay ? " autoplay" : ""}></video></body>
 </html>
 """;
 }

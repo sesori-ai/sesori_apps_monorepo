@@ -14,11 +14,13 @@ const _messageWidth = 300.0;
 /// Up to this text scale the long text's bar has its words beside its button.
 const _sideBySideTextScale = 1.3;
 
-/// A file over the preview limit: its size, and a button that loads it.
+/// A file over the preview limit: its size, and a button that loads it, or
+/// plays a video.
 class const LargeFileOffer({
   super.key,
   required final String fileName,
   required final int byteLength,
+  required final bool isVideo,
   required final VoidCallback onLoad,
 }) extends StatelessWidget {
   @override
@@ -29,7 +31,7 @@ class const LargeFileOffer({
       progress: null,
       title: loc.filePreviewOverLimit(fileName, size),
       body: loc.filePreviewOverLimitBody,
-      action: loc.filePreviewLoadAnyway(size),
+      action: isVideo ? loc.filePreviewPlay(size) : loc.filePreviewLoadAnyway(size),
       hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
       onAction: onLoad,
     );

@@ -51,9 +51,16 @@ void main() {
   for (final (name, state, texts, action, verifyAction) in [
     (
       "offers a file over the limit with its size",
-      const FilePreviewOverLimit(byteLength: 68 * _megabyte),
+      const FilePreviewOverLimit(byteLength: 68 * _megabyte, isVideo: false),
       ["tour.mp4 is 68 MB", "Files over 20 MB load only when you ask."],
       "Load anyway · 68 MB",
+      (FilePreviewCubit cubit) => cubit.loadAnyway(),
+    ),
+    (
+      "offers to play a video over the limit",
+      const FilePreviewOverLimit(byteLength: 68 * _megabyte, isVideo: true),
+      ["tour.mp4 is 68 MB", "Files over 20 MB load only when you ask."],
+      "Play · 68 MB",
       (FilePreviewCubit cubit) => cubit.loadAnyway(),
     ),
     (

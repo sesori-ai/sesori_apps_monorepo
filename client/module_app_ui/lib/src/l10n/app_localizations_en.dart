@@ -2289,6 +2289,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String filePreviewPlay(String size) {
+    return 'Play · $size';
+  }
+
+  @override
   String filePreviewLoaded(String loaded, String total) {
     return '$loaded of $total';
   }

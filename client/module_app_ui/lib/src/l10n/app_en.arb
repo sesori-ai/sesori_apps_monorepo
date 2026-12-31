@@ -1846,6 +1846,15 @@
       }
     }
   },
+  "filePreviewPlay": "Play · {size}",
+  "@filePreviewPlay": {
+    "description": "Button that plays a video over the preview limit while it loads. size is such as 68 MB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "filePreviewLoaded": "{loaded} of {total}",
   "@filePreviewLoaded": {
     "description": "How much of a file is loaded, such as 24 of 68 MB. loaded has no unit.",

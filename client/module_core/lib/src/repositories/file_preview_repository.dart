@@ -60,7 +60,7 @@ class FilePreviewRepository({
   Future<String> stageVideo({required String path, required Uint8List bytes}) async {
     final filePath = await createFile(path: path);
     await appendToFile(filePath: filePath, bytes: bytes);
-    return await writeVideoPage(filePath: filePath);
+    return await writeVideoPage(filePath: filePath, autoplay: false);
   }
 
   /// Creates an empty file on this device for the bytes of the file at [path],
@@ -74,8 +74,10 @@ class FilePreviewRepository({
 
   Future<Uint8List> readFile({required String filePath}) => _files.read(filePath: filePath);
 
-  /// Writes a page that plays the video at [filePath], and returns its path.
-  Future<String> writeVideoPage({required String filePath}) => _files.writeVideoPage(filePath: filePath);
+  /// Writes a page that plays the video at [filePath], by itself with
+  /// [autoplay], and returns its path.
+  Future<String> writeVideoPage({required String filePath, required bool autoplay}) =>
+      _files.writeVideoPage(filePath: filePath, autoplay: autoplay);
 
   /// Deletes a file [createFile] made, or a video [stageVideo] staged, with
   /// everything beside it.
@@ -152,7 +154,8 @@ class FilePreviewRepository({
     if (_imageMimeTypes[extension] case final mime?) return LargeImageFile(mime: mime);
     return switch (extension) {
       ".pdf" => const LargePdfFile(),
-      ".mp4" || ".m4v" || ".mov" => const LargeVideoFile(),
+      ".mp4" || ".m4v" => const LargeVideoFile(mime: "video/mp4"),
+      ".mov" => const LargeVideoFile(mime: "video/quicktime"),
       _ => const LargeTextFile(),
     };
   }

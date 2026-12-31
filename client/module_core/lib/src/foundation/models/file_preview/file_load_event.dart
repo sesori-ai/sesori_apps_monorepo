@@ -25,23 +25,27 @@ final class const FileLoadPart({
 }) extends FilePartEvent implements FilePartResult;
 
 /// The connection to the computer is lost. Loading goes on by itself.
-final class const FileLoadConnectionLost() extends FilePartEvent implements FilePartResult, LongTextEvent;
+final class const FileLoadConnectionLost()
+    extends FilePartEvent
+    implements FilePartResult, LongTextEvent, VideoStreamEvent;
 
 /// The connection is back, and loading goes on.
-final class const FileLoadConnectionBack() extends FilePartEvent implements LongTextEvent;
+final class const FileLoadConnectionBack() extends FilePartEvent implements LongTextEvent, VideoStreamEvent;
 
 /// The file changed while it was loading, and now has [byteLength] bytes.
 final class const FileLoadChanged({required final int byteLength})
     extends FilePartEvent
-    implements FilePartResult, LongTextEvent, LargeFileEvent;
+    implements FilePartResult, LongTextEvent, LargeFileEvent, VideoStreamEvent;
 
 /// The file is no longer over the preview limit, so its preview shows it.
-final class const FileLoadWithinLimit() extends FilePartEvent implements FilePartResult, LongTextEvent, LargeFileEvent;
+final class const FileLoadWithinLimit()
+    extends FilePartEvent
+    implements FilePartResult, LongTextEvent, LargeFileEvent, VideoStreamEvent;
 
 /// Loading ended before the file was read, for [reason].
 final class const FileLoadStopped({required final FileLoadStopReason reason})
     extends FilePartEvent
-    implements FilePartResult, LongTextEvent, LargeFileEvent;
+    implements FilePartResult, LongTextEvent, LargeFileEvent, VideoStreamEvent;
 
 /// What loading a large file to disk reports. The stream ends after anything
 /// but a [LargeFileProgress].
@@ -66,6 +70,16 @@ sealed class const LongTextEvent();
 
 /// All of the file that is loaded by now.
 final class const LongTextLoaded({required final LongText text}) extends LongTextEvent;
+
+/// What playing a video while it loads reports. After a [FileLoadStopped],
+/// [FileLoadChanged] or [FileLoadWithinLimit] nothing more of it loads.
+sealed class const VideoStreamEvent();
+
+/// The video plays from [address], which replaces an earlier one. Never log it.
+final class const VideoStreamReady({required final Uri address}) extends VideoStreamEvent;
+
+/// A player that has not started by now needs the whole file.
+final class const VideoStreamNotStarting() extends VideoStreamEvent;
 
 enum FileLoadStopReason() {
   /// The app is connected to another computer than the file's.

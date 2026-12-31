@@ -43,7 +43,19 @@ final class const LongTextLoading({required final bool waitsForConnection}) exte
 final class const LongTextInterrupted({required final FilePreviewInterruption reason}) extends LongTextMore;
 
 /// A file over the preview limit, which loads only when asked for.
-final class const FilePreviewOverLimit({required final int byteLength}) extends FilePreviewState;
+final class const FilePreviewOverLimit({
+  required final int byteLength,
+
+  /// Whether it is a video, which plays while it loads.
+  required final bool isVideo,
+}) extends FilePreviewState;
+
+/// A video over the preview limit plays from [address] while it loads. Another
+/// address replaces the one before. Never log it.
+final class const FilePreviewStreamsVideo({
+  required final Uri address,
+  required final bool waitsForConnection,
+}) extends FilePreviewState;
 
 /// A file over the preview limit is loading.
 final class const FilePreviewLoadingAnyway({
