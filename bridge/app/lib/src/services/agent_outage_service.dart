@@ -52,20 +52,11 @@ class AgentOutageService({
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
-  /// Fires once the outage of Sesori or an agent began, ended or passed its
-  /// reset, so every surface lists the agents anew.
+  /// Fires once what is known of an outage changed, but not when its reset
+  /// passes: `AgentOutageListener` waits for the [nextReset].
   Stream<void> get changes => _changes.stream;
 
-  /// Fires [changes] at the reset of each outage [outageOf] answered with last.
-  final Map<String, Timer> _resets = {};
-
-  Future<void> dispose() async {
-    for (final timer in _resets.values) {
-      timer.cancel();
-    }
-    _resets.clear();
-    await _changes.close();
-  }
+  Future<void> dispose() => _changes.close();
 
   void _noteChange() {
     if (!_changes.isClosed) _changes.add(null);
@@ -198,7 +189,10 @@ class AgentOutageService({
     };
     if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) {
       // A reset the harness names only now still counts after a restart.
-      if (outage case AgentOutageUsedUp(resetAt: _?)) await _outages.write(sessionId: agent.sessionId, outage: outage);
+      if (outage case AgentOutageUsedUp(resetAt: _?)) {
+        await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
+      }
       return;
     }
     // The allowance may have come back while this waited.
@@ -324,16 +318,20 @@ class AgentOutageService({
         : AgentOutageEnd.continuingIsOff;
   }
 
+  /// The first reset still to come of the known outages. Never throws.
+  Future<DateTime?> nextReset() async {
+    try {
+      return await _outages.nextReset();
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read when the next outage ends", error, stackTrace);
+      return null;
+    }
+  }
+
   /// What keeps [agent] from working right now, if anything is known to.
-  /// [changes] fires once its reset passes.
   Future<AgentOutage?> outageOf({required SesoriAgent agent}) async {
     final known = await _outages.read(sessionId: agent.sessionId);
-    final outage = known != null && await _isCurrent(agent: agent, outage: known) ? known : null;
-    _resets.remove(agent.sessionId)?.cancel();
-    if (outage case AgentOutageUsedUp(:final resetAt?) when !_changes.isClosed) {
-      _resets[agent.sessionId] = Timer(resetAt.difference(clock.now()), _noteChange);
-    }
-    return outage;
+    return known != null && await _isCurrent(agent: agent, outage: known) ? known : null;
   }
 
   /// What list_agents says of [agent]'s login, and of its outage if any.

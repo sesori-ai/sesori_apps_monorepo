@@ -2330,7 +2330,7 @@ class OrchestratorSession._({
       _sesoriSetupService.profileChanges,
       _sesoriAgentService.orchestratorMoves,
       _sesoriAgentService.rosterChanges,
-      _agentOutageService.changes,
+      _agentOutageListener.changes,
       _secretRunService.secretChanges,
       _addedMcpServerService.changes,
     ]).listen((_) => _enqueueWireEvent(const SesoriSseEvent.sesoriProfilesChanged())).addTo(_subscriptions);

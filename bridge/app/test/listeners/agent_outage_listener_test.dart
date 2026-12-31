@@ -684,7 +684,7 @@ void main() {
           fail("no Sesori");
       final service = bridge.service;
       var changes = 0;
-      final subscription = service.changes.listen((_) => changes++);
+      final subscription = bridge.listener.changes.listen((_) => changes++);
       AgentOutage? shown({required SesoriAgent agent}) => resultOf(
         async: async,
         future: service.outageOf(agent: agent),
@@ -697,36 +697,74 @@ void main() {
         ..turn(sessionId: "Docs", fails: true);
       async.elapse(AgentOutageService.settleAfter);
       expect(changes, 3);
-      for (var again = 0; again < 2; again++) {
-        expect(shown(agent: seo), usedUp);
-        expect(shown(agent: sesori), usedUp);
-        expect(shown(agent: docs), const AgentOutage.failed());
-      }
+      expect(shown(agent: seo), usedUp);
+      expect(shown(agent: sesori), usedUp);
+      expect(shown(agent: docs), const AgentOutage.failed());
 
       async.elapse(_today.difference(clock.now()) - const Duration(milliseconds: 1));
       expect(changes, 3);
       async.elapse(const Duration(milliseconds: 1));
-      expect(changes, 5, reason: "one for each reset listed last, not for each listing");
+      expect(changes, 4, reason: "both have the same reset");
       expect((shown(agent: seo), shown(agent: sesori)), (null, null));
 
       bridge.turn(sessionId: "Docs");
       async.elapse(AgentOutageService.settleAfter);
-      expect(changes, 6);
+      expect(changes, 5);
       expect(shown(agent: docs), null);
       unawaited(service.forget(sessionId: "SEO"));
       async.flushMicrotasks();
-      expect(changes, 7);
+      expect(changes, 6);
 
       // Nothing is left to fire once the bridge stops.
       bridge.turn(usedUpUntil: () => _today.add(const Duration(days: 1)));
       async.elapse(AgentOutageService.settleAfter);
       expect(shown(agent: seo), isNotNull);
+      expect(async.pendingTimers, hasLength(1));
       unawaited(subscription.cancel());
+      unawaited(bridge.listener.dispose());
       unawaited(service.dispose());
       async.flushMicrotasks();
       expect(async.pendingTimers, isEmpty);
     });
   });
+
+  for (final restarts in [false, true]) {
+    test("an open list drops a reset named only later once it passes, after a restart: $restarts", () {
+      run((async, bridge) {
+        var running = bridge;
+        // What a client shows that reads the list only when told to.
+        AgentOutage? shown;
+        StreamSubscription<void> open() {
+          Future<void> read() async => shown = await running.service.outageOf(agent: seo);
+          unawaited(read());
+          return running.listener.changes.listen((_) => unawaited(read()));
+        }
+
+        var list = open();
+        bridge.turn(usedUpUntil: () => null);
+        async.elapse(AgentOutageService.settleAfter);
+        expect(shown, const AgentOutage.usedUp(resetAt: null, limitedModel: null));
+
+        bridge.turn(usedUpUntil: () => _today);
+        async.elapse(AgentOutageService.settleAfter);
+        expect(shown, AgentOutage.usedUp(resetAt: _today.toUtc(), limitedModel: null));
+
+        if (restarts) {
+          unawaited(list.cancel());
+          unawaited(bridge.listener.dispose());
+          async.flushMicrotasks();
+          expect(async.pendingTimers, isEmpty);
+          running = startBridge();
+          list = open();
+        }
+        async.elapse(_today.difference(clock.now()) - const Duration(milliseconds: 1));
+        expect(shown, isNotNull);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(shown, null);
+        expect(told(), ["SEO is out of usage, reset time unknown"]);
+      });
+    });
+  }
 
   test("offers a move only to where the agent can go", () {
     run((async, bridge) {

@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show BridgeSseSessionError, BridgeSseSessionSignInFailed;
 import "package:sesori_shared/sesori_shared.dart"
@@ -11,7 +12,8 @@ import "../services/agent_outage_service.dart";
 import "../services/session_event_dispatcher.dart";
 
 /// Reports how the agents' turns go to [AgentOutageService], and has it settle
-/// each session [AgentOutageService.settleAfter] what is to be judged.
+/// each session [AgentOutageService.settleAfter] what is to be judged. Waits
+/// for the resets of the known outages too.
 class AgentOutageListener({
   required final Stream<NormalizedSourcedBridgeEvent> _events,
   required final Stream<String> _stoppedSessions,
@@ -19,7 +21,16 @@ class AgentOutageListener({
 }) {
   StreamSubscription<NormalizedSourcedBridgeEvent>? _eventsSubscription;
   StreamSubscription<String>? _stopsSubscription;
+  StreamSubscription<void>? _changesSubscription;
   final Map<String, Timer> _timers = {};
+
+  /// Runs until the next reset of a known outage.
+  Timer? _reset;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires once an outage of Sesori or an agent began, changed, ended or
+  /// passed its reset, so every surface lists the agents anew.
+  Stream<void> get changes => _changes.stream;
 
   void start() {
     _eventsSubscription ??= _events.listen(
@@ -28,6 +39,21 @@ class AgentOutageListener({
       onError: (Object _) {},
     );
     _stopsSubscription ??= _stoppedSessions.listen((sessionId) => _service.noteStop(sessionId: sessionId));
+    _changesSubscription ??= _service.changes.listen((_) => _noteChange());
+    // The outages known before a restart.
+    unawaited(_awaitNextReset());
+  }
+
+  void _noteChange() {
+    _changes.add(null);
+    unawaited(_awaitNextReset());
+  }
+
+  Future<void> _awaitNextReset() async {
+    final resetAt = await _service.nextReset();
+    if (_changes.isClosed) return;
+    _reset?.cancel();
+    _reset = resetAt == null ? null : Timer(resetAt.difference(clock.now()), _noteChange);
   }
 
   void _observe({required NormalizedBridgeEvent event}) {
@@ -78,11 +104,18 @@ class AgentOutageListener({
   }
 
   Future<void> dispose() async {
-    await _eventsSubscription?.cancel();
-    await _stopsSubscription?.cancel();
+    // All at once, so nothing sets a timer after they are cancelled.
+    final ended = Future.wait<void>([
+      ?_eventsSubscription?.cancel(),
+      ?_stopsSubscription?.cancel(),
+      ?_changesSubscription?.cancel(),
+      _changes.close(),
+    ]);
+    _reset?.cancel();
     for (final timer in _timers.values) {
       timer.cancel();
     }
     _timers.clear();
+    await ended;
   }
 }
