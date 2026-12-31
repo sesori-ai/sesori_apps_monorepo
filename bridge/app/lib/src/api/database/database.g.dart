@@ -18440,6 +18440,391 @@ class AddedMcpSignInsTableCompanion extends UpdateCompanion<AddedMcpSignInDto> {
   }
 }
 
+mixin $OneOffTasksTableTableToColumns implements Insertable<OneOffTaskDto> {
+  String get sessionId;
+
+  /// The member that asked. Its session changes when it moves harness.
+  String get agentId;
+  String get name;
+
+  /// UTC milliseconds.
+  int get createdAt;
+
+  /// When the answer was handed over, in UTC milliseconds; null until then.
+  int? get reportedAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['agent_id'] = Variable<String>(agentId);
+    map['name'] = Variable<String>(name);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || reportedAt != null) {
+      map['reported_at'] = Variable<int>(reportedAt);
+    }
+    return map;
+  }
+}
+
+class $OneOffTasksTableTable extends OneOffTasksTable with TableInfo<$OneOffTasksTableTable, OneOffTaskDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneOffTasksTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions_table (session_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _agentIdMeta = const VerificationMeta(
+    'agentId',
+  );
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+    'agent_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_agents (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reportedAtMeta = const VerificationMeta(
+    'reportedAt',
+  );
+  @override
+  late final GeneratedColumn<int> reportedAt = GeneratedColumn<int>(
+    'reported_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    agentId,
+    name,
+    createdAt,
+    reportedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_off_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneOffTaskDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(
+        _agentIdMeta,
+        agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('reported_at')) {
+      context.handle(
+        _reportedAtMeta,
+        reportedAt.isAcceptableOrUnknown(data['reported_at']!, _reportedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  OneOffTaskDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneOffTaskDto(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      agentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}agent_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      reportedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reported_at'],
+      ),
+    );
+  }
+
+  @override
+  $OneOffTasksTableTable createAlias(String alias) {
+    return $OneOffTasksTableTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class OneOffTaskDto extends DataClass with $OneOffTasksTableTableToColumns {
+  @override
+  final String sessionId;
+
+  /// The member that asked. Its session changes when it moves harness.
+  @override
+  final String agentId;
+  @override
+  final String name;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+
+  /// When the answer was handed over, in UTC milliseconds; null until then.
+  @override
+  final int? reportedAt;
+  const OneOffTaskDto({
+    required this.sessionId,
+    required this.agentId,
+    required this.name,
+    required this.createdAt,
+    this.reportedAt,
+  });
+  OneOffTasksTableCompanion toCompanion(bool nullToAbsent) {
+    return OneOffTasksTableCompanion(
+      sessionId: Value(sessionId),
+      agentId: Value(agentId),
+      name: Value(name),
+      createdAt: Value(createdAt),
+      reportedAt: reportedAt == null && nullToAbsent ? const Value.absent() : Value(reportedAt),
+    );
+  }
+
+  factory OneOffTaskDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneOffTaskDto(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      name: serializer.fromJson<String>(json['name']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      reportedAt: serializer.fromJson<int?>(json['reportedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'agentId': serializer.toJson<String>(agentId),
+      'name': serializer.toJson<String>(name),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'reportedAt': serializer.toJson<int?>(reportedAt),
+    };
+  }
+
+  OneOffTaskDto copyWith({
+    String? sessionId,
+    String? agentId,
+    String? name,
+    int? createdAt,
+    Value<int?> reportedAt = const Value.absent(),
+  }) => OneOffTaskDto(
+    sessionId: sessionId ?? this.sessionId,
+    agentId: agentId ?? this.agentId,
+    name: name ?? this.name,
+    createdAt: createdAt ?? this.createdAt,
+    reportedAt: reportedAt.present ? reportedAt.value : this.reportedAt,
+  );
+  OneOffTaskDto copyWithCompanion(OneOffTasksTableCompanion data) {
+    return OneOffTaskDto(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      name: data.name.present ? data.name.value : this.name,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      reportedAt: data.reportedAt.present ? data.reportedAt.value : this.reportedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneOffTaskDto(')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('reportedAt: $reportedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sessionId, agentId, name, createdAt, reportedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneOffTaskDto &&
+          other.sessionId == this.sessionId &&
+          other.agentId == this.agentId &&
+          other.name == this.name &&
+          other.createdAt == this.createdAt &&
+          other.reportedAt == this.reportedAt);
+}
+
+class OneOffTasksTableCompanion extends UpdateCompanion<OneOffTaskDto> {
+  final Value<String> sessionId;
+  final Value<String> agentId;
+  final Value<String> name;
+  final Value<int> createdAt;
+  final Value<int?> reportedAt;
+  const OneOffTasksTableCompanion({
+    this.sessionId = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.reportedAt = const Value.absent(),
+  });
+  OneOffTasksTableCompanion.insert({
+    required String sessionId,
+    required String agentId,
+    required String name,
+    required int createdAt,
+    this.reportedAt = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       agentId = Value(agentId),
+       name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<OneOffTaskDto> custom({
+    Expression<String>? sessionId,
+    Expression<String>? agentId,
+    Expression<String>? name,
+    Expression<int>? createdAt,
+    Expression<int>? reportedAt,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (agentId != null) 'agent_id': agentId,
+      if (name != null) 'name': name,
+      if (createdAt != null) 'created_at': createdAt,
+      if (reportedAt != null) 'reported_at': reportedAt,
+    });
+  }
+
+  OneOffTasksTableCompanion copyWith({
+    Value<String>? sessionId,
+    Value<String>? agentId,
+    Value<String>? name,
+    Value<int>? createdAt,
+    Value<int?>? reportedAt,
+  }) {
+    return OneOffTasksTableCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      agentId: agentId ?? this.agentId,
+      name: name ?? this.name,
+      createdAt: createdAt ?? this.createdAt,
+      reportedAt: reportedAt ?? this.reportedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (reportedAt.present) {
+      map['reported_at'] = Variable<int>(reportedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneOffTasksTableCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('reportedAt: $reportedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -18479,6 +18864,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AddedMcpServerAgentsTableTable addedMcpServerAgentsTable = $AddedMcpServerAgentsTableTable(this);
   late final $AddedMcpToolSettingsTableTable addedMcpToolSettingsTable = $AddedMcpToolSettingsTableTable(this);
   late final $AddedMcpSignInsTableTable addedMcpSignInsTable = $AddedMcpSignInsTableTable(this);
+  late final $OneOffTasksTableTable oneOffTasksTable = $OneOffTasksTableTable(
+    this,
+  );
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -18610,6 +18998,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     addedMcpServerAgentsTable,
     addedMcpToolSettingsTable,
     addedMcpSignInsTable,
+    oneOffTasksTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -18870,6 +19259,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('added_mcp_sign_ins', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions_table',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('one_off_tasks', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_agents',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('one_off_tasks', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -20955,6 +21358,28 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$OneOffTasksTableTable, List<OneOffTaskDto>> _oneOffTasksTableRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.oneOffTasksTable,
+    aliasName: 'sessions_table__session_id__one_off_tasks__session_id',
+  );
+
+  $$OneOffTasksTableTableProcessedTableManager get oneOffTasksTableRefs {
+    final manager = $$OneOffTasksTableTableTableManager($_db, $_db.oneOffTasksTable).filter(
+      (f) => f.sessionId.sessionId.sqlEquals(
+        $_itemColumn<String>('session_id')!,
+      ),
+    );
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneOffTasksTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $SessionTableTable> {
@@ -21455,6 +21880,30 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
           }) => $$WaitingPromptsTableTableFilterComposer(
             $db: $db,
             $table: $db.waitingPromptsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> oneOffTasksTableRefs(
+    Expression<bool> Function($$OneOffTasksTableTableFilterComposer f) f,
+  ) {
+    final $$OneOffTasksTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.oneOffTasksTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneOffTasksTableTableFilterComposer(
+            $db: $db,
+            $table: $db.oneOffTasksTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -22180,6 +22629,30 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     );
     return f(composer);
   }
+
+  Expression<T> oneOffTasksTableRefs<T extends Object>(
+    Expression<T> Function($$OneOffTasksTableTableAnnotationComposer a) f,
+  ) {
+    final $$OneOffTasksTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.oneOffTasksTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneOffTasksTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneOffTasksTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionTableTableTableManager
@@ -22212,6 +22685,7 @@ class $$SessionTableTableTableManager
             bool sesoriToolSessionRecordsTableRefs,
             bool sesoriAgentsTableRefs,
             bool waitingPromptsTableRefs,
+            bool oneOffTasksTableRefs,
           })
         > {
   $$SessionTableTableTableManager(_$AppDatabase db, $SessionTableTable table)
@@ -22372,6 +22846,7 @@ class $$SessionTableTableTableManager
                 sesoriToolSessionRecordsTableRefs = false,
                 sesoriAgentsTableRefs = false,
                 waitingPromptsTableRefs = false,
+                oneOffTasksTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -22387,6 +22862,7 @@ class $$SessionTableTableTableManager
                     if (sesoriToolSessionRecordsTableRefs) db.sesoriToolSessionRecordsTable,
                     if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
                     if (waitingPromptsTableRefs) db.waitingPromptsTable,
+                    if (oneOffTasksTableRefs) db.oneOffTasksTable,
                   ],
                   addJoins:
                       <
@@ -22647,6 +23123,24 @@ class $$SessionTableTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (oneOffTasksTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionDto,
+                          $SessionTableTable,
+                          OneOffTaskDto,
+                          $OneOffTasksTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTableTableReferences._oneOffTasksTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).oneOffTasksTableRefs,
+                          currentColumn: 'session_id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -22684,6 +23178,7 @@ typedef $$SessionTableTableProcessedTableManager =
         bool sesoriToolSessionRecordsTableRefs,
         bool sesoriAgentsTableRefs,
         bool waitingPromptsTableRefs,
+        bool oneOffTasksTableRefs,
       })
     >;
 typedef $$DeletedSessionsTableTableCreateCompanionBuilder = DeletedSessionsTableCompanion Function({
@@ -27738,6 +28233,27 @@ final class $$SesoriAgentsTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$OneOffTasksTableTable, List<OneOffTaskDto>> _oneOffTasksTableRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.oneOffTasksTable,
+    aliasName: 'sesori_agents__id__one_off_tasks__agent_id',
+  );
+
+  $$OneOffTasksTableTableProcessedTableManager get oneOffTasksTableRefs {
+    final manager = $$OneOffTasksTableTableTableManager(
+      $_db,
+      $_db.oneOffTasksTable,
+    ).filter((f) => f.agentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneOffTasksTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
@@ -27971,6 +28487,30 @@ class $$SesoriAgentsTableTableFilterComposer extends Composer<_$AppDatabase, $Se
           }) => $$AddedMcpServerAgentsTableTableFilterComposer(
             $db: $db,
             $table: $db.addedMcpServerAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> oneOffTasksTableRefs(
+    Expression<bool> Function($$OneOffTasksTableTableFilterComposer f) f,
+  ) {
+    final $$OneOffTasksTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneOffTasksTable,
+      getReferencedColumn: (t) => t.agentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneOffTasksTableTableFilterComposer(
+            $db: $db,
+            $table: $db.oneOffTasksTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -28309,6 +28849,30 @@ class $$SesoriAgentsTableTableAnnotationComposer extends Composer<_$AppDatabase,
     );
     return f(composer);
   }
+
+  Expression<T> oneOffTasksTableRefs<T extends Object>(
+    Expression<T> Function($$OneOffTasksTableTableAnnotationComposer a) f,
+  ) {
+    final $$OneOffTasksTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneOffTasksTable,
+      getReferencedColumn: (t) => t.agentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneOffTasksTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneOffTasksTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SesoriAgentsTableTableTableManager
@@ -28332,6 +28896,7 @@ class $$SesoriAgentsTableTableTableManager
             bool sesoriDutiesTableRefs,
             bool sesoriAgentWorktreesTableRefs,
             bool addedMcpServerAgentsTableRefs,
+            bool oneOffTasksTableRefs,
           })
         > {
   $$SesoriAgentsTableTableTableManager(
@@ -28432,6 +28997,7 @@ class $$SesoriAgentsTableTableTableManager
                 sesoriDutiesTableRefs = false,
                 sesoriAgentWorktreesTableRefs = false,
                 addedMcpServerAgentsTableRefs = false,
+                oneOffTasksTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -28441,6 +29007,7 @@ class $$SesoriAgentsTableTableTableManager
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
                     if (sesoriAgentWorktreesTableRefs) db.sesoriAgentWorktreesTable,
                     if (addedMcpServerAgentsTableRefs) db.addedMcpServerAgentsTable,
+                    if (oneOffTasksTableRefs) db.oneOffTasksTable,
                   ],
                   addJoins:
                       <
@@ -28569,6 +29136,24 @@ class $$SesoriAgentsTableTableTableManager
                           referencedColumn: 'agent_id',
                           typedResults: items,
                         ),
+                      if (oneOffTasksTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriAgentDto,
+                          $SesoriAgentsTableTable,
+                          OneOffTaskDto,
+                          $OneOffTasksTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriAgentsTableTableReferences._oneOffTasksTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SesoriAgentsTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).oneOffTasksTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'agent_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -28597,6 +29182,7 @@ typedef $$SesoriAgentsTableTableProcessedTableManager =
         bool sesoriDutiesTableRefs,
         bool sesoriAgentWorktreesTableRefs,
         bool addedMcpServerAgentsTableRefs,
+        bool oneOffTasksTableRefs,
       })
     >;
 typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder = SesoriQuestionPagesTableCompanion Function({
@@ -33760,6 +34346,385 @@ typedef $$AddedMcpSignInsTableTableProcessedTableManager =
       AddedMcpSignInDto,
       PrefetchHooks Function({bool serverId, bool todoId})
     >;
+typedef $$OneOffTasksTableTableCreateCompanionBuilder = OneOffTasksTableCompanion Function({
+  required String sessionId,
+  required String agentId,
+  required String name,
+  required int createdAt,
+  Value<int?> reportedAt,
+});
+typedef $$OneOffTasksTableTableUpdateCompanionBuilder = OneOffTasksTableCompanion Function({
+  Value<String> sessionId,
+  Value<String> agentId,
+  Value<String> name,
+  Value<int> createdAt,
+  Value<int?> reportedAt,
+});
+
+final class $$OneOffTasksTableTableReferences
+    extends BaseReferences<_$AppDatabase, $OneOffTasksTableTable, OneOffTaskDto> {
+  $$OneOffTasksTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessionTable.createAlias('one_off_tasks__session_id__sessions_table__session_id');
+
+  $$SessionTableTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionTableTableTableManager(
+      $_db,
+      $_db.sessionTable,
+    ).filter((f) => f.sessionId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SesoriAgentsTableTable _agentIdTable(_$AppDatabase db) =>
+      db.sesoriAgentsTable.createAlias('one_off_tasks__agent_id__sesori_agents__id');
+
+  $$SesoriAgentsTableTableProcessedTableManager get agentId {
+    final $_column = $_itemColumn<String>('agent_id')!;
+
+    final manager = $$SesoriAgentsTableTableTableManager(
+      $_db,
+      $_db.sesoriAgentsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_agentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OneOffTasksTableTableFilterComposer extends Composer<_$AppDatabase, $OneOffTasksTableTable> {
+  $$OneOffTasksTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionTableTableFilterComposer get sessionId {
+    final $$SessionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableFilterComposer get agentId {
+    final $$SesoriAgentsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneOffTasksTableTableOrderingComposer extends Composer<_$AppDatabase, $OneOffTasksTableTable> {
+  $$OneOffTasksTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionTableTableOrderingComposer get sessionId {
+    final $$SessionTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableOrderingComposer get agentId {
+    final $$SesoriAgentsTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneOffTasksTableTableAnnotationComposer extends Composer<_$AppDatabase, $OneOffTasksTableTable> {
+  $$OneOffTasksTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => column,
+  );
+
+  $$SessionTableTableAnnotationComposer get sessionId {
+    final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriAgentsTableTableAnnotationComposer get agentId {
+    final $$SesoriAgentsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneOffTasksTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneOffTasksTableTable,
+          OneOffTaskDto,
+          $$OneOffTasksTableTableFilterComposer,
+          $$OneOffTasksTableTableOrderingComposer,
+          $$OneOffTasksTableTableAnnotationComposer,
+          $$OneOffTasksTableTableCreateCompanionBuilder,
+          $$OneOffTasksTableTableUpdateCompanionBuilder,
+          (OneOffTaskDto, $$OneOffTasksTableTableReferences),
+          OneOffTaskDto,
+          PrefetchHooks Function({bool sessionId, bool agentId})
+        > {
+  $$OneOffTasksTableTableTableManager(
+    _$AppDatabase db,
+    $OneOffTasksTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$OneOffTasksTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$OneOffTasksTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$OneOffTasksTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<String> agentId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int?> reportedAt = const Value.absent(),
+              }) => OneOffTasksTableCompanion(
+                sessionId: sessionId,
+                agentId: agentId,
+                name: name,
+                createdAt: createdAt,
+                reportedAt: reportedAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required String agentId,
+                required String name,
+                required int createdAt,
+                Value<int?> reportedAt = const Value.absent(),
+              }) => OneOffTasksTableCompanion.insert(
+                sessionId: sessionId,
+                agentId: agentId,
+                name: name,
+                createdAt: createdAt,
+                reportedAt: reportedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneOffTasksTableTable, OneOffTaskDto>(table),
+                  $$OneOffTasksTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false, agentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$OneOffTasksTableTableReferences._sessionIdTable(db),
+                        referencedColumn: $$OneOffTasksTableTableReferences._sessionIdTable(db).sessionId,
+                      ) as T;
+                    }
+                    if (agentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.agentId,
+                        referencedTable: $$OneOffTasksTableTableReferences._agentIdTable(db),
+                        referencedColumn: $$OneOffTasksTableTableReferences._agentIdTable(db).id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OneOffTasksTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneOffTasksTableTable,
+      OneOffTaskDto,
+      $$OneOffTasksTableTableFilterComposer,
+      $$OneOffTasksTableTableOrderingComposer,
+      $$OneOffTasksTableTableAnnotationComposer,
+      $$OneOffTasksTableTableCreateCompanionBuilder,
+      $$OneOffTasksTableTableUpdateCompanionBuilder,
+      (OneOffTaskDto, $$OneOffTasksTableTableReferences),
+      OneOffTaskDto,
+      PrefetchHooks Function({bool sessionId, bool agentId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -33861,4 +34826,6 @@ class $AppDatabaseManager {
       );
   $$AddedMcpSignInsTableTableTableManager get addedMcpSignInsTable =>
       $$AddedMcpSignInsTableTableTableManager(_db, _db.addedMcpSignInsTable);
+  $$OneOffTasksTableTableTableManager get oneOffTasksTable =>
+      $$OneOffTasksTableTableTableManager(_db, _db.oneOffTasksTable);
 }

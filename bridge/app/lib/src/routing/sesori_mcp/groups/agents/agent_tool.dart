@@ -1,6 +1,7 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show sesoriMcpBriefToolName;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/one_off_task_service.dart";
 import "../../../../services/outside_session_service.dart";
 
 /// The roster tools Sesori's MCP server offers its orchestrators and agents.
@@ -28,7 +29,8 @@ enum AgentTool({
     description:
         "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, whether it "
         "can start now, and the accounts added for it beside the computer's own login. Pass harness to list only that "
-        "one with its models and their efforts, as create_agent and set_agent_model take them. Sesori only.",
+        "one with its models and their efforts, as create_agent, set_agent_model and start_one_off_task take them. "
+        "Sesori and its agents only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -85,6 +87,55 @@ enum AgentTool({
         },
       },
       "required": ["name", "role", "harness"],
+      "additionalProperties": false,
+    },
+  ),
+  startOneOffTask(
+    wireName: "start_one_off_task",
+    readOnly: false,
+    description:
+        "Start a separate session of any harness and model for one job, with every action approved. It knows only the "
+        "prompt you write, and its final answer comes back to you as a Sesori notice when it is done, so go on with other work or end "
+        "your turn; never poll. At most ${OneOffTaskService.maxWorking} work at once on this computer. Sesori and its "
+        "agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "A short name for the job. The user sees it.",
+        },
+        "prompt": {
+          "type": "string",
+          "description":
+              "The whole job: the goal, what you know already, where to look, what not to touch and what the answer "
+              "must hold.",
+        },
+        "harness": {"type": "string", "description": "A harness id from list_harnesses."},
+        "model": {
+          "type": "string",
+          "description":
+              "provider/model as the harness names it; list_harnesses with its harness lists them. The harness's "
+              "default when left out.",
+        },
+        "effort": {
+          "type": "string",
+          "description": "The model's effort (variant) id; needs model. The model's default effort when left out.",
+        },
+        "folder": {
+          "type": "string",
+          "description":
+              "An absolute path to the folder it works in, shared with whoever else works there. A new empty folder of "
+              "its own when left out.",
+        },
+        "account": {
+          "type": "string",
+          "description":
+              "An account id of that harness from list_harnesses, when the user asked for that account. The "
+              "computer's own login when left out.",
+        },
+      },
+      "required": ["name", "prompt", "harness"],
       "additionalProperties": false,
     },
   ),

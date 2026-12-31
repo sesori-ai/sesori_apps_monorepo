@@ -1,15 +1,18 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/one_off_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/one_off_task.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
+import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
@@ -32,6 +35,7 @@ void main() {
   late WorkListRepository work;
   late SessionInterruptionRepository interruptions;
   late _Continuations continuations;
+  late OneOffTaskRepository oneOffTasks;
   late _Notices notices;
   late FakeNetworkReachability network;
   late AgentWorkLoopService loop;
@@ -113,6 +117,7 @@ void main() {
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     interruptions = SessionInterruptionRepository(dao: SessionInterruptionDao(database: db));
     continuations = _Continuations();
+    oneOffTasks = OneOffTaskRepository(dao: OneOffTaskDao(database: db));
     notices = _Notices();
     network = FakeNetworkReachability();
     final clock = Clock(() => now);
@@ -122,6 +127,7 @@ void main() {
       work: work,
       interruptions: interruptions,
       continuations: continuations,
+      oneOffTasks: oneOffTasks,
       checkIns: CheckInService(
         profiles: profiles,
         agents: agents,
@@ -169,6 +175,35 @@ void main() {
         items: [SesoriWorkItemRef(id: open.id, name: "Audit pricing")],
       ),
     );
+  });
+
+  test("leaves an agent alone while it waits for a one-off task's answer", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    await addWork(agent: seo);
+    await insertTestSession(
+      db: db,
+      sessionId: "task",
+      backendSessionId: "backend-task",
+      pluginId: "fake",
+      projectId: "/scratch",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    await oneOffTasks.add(
+      task: OneOffTask(sessionId: "task", agentId: seo.id, name: "Check it", createdAt: now),
+    );
+
+    await passesFrom(0, to: 30);
+    expect(woken(), isEmpty);
+
+    await oneOffTasks.markReported(sessionId: "task", at: now);
+    await passesFrom(31, to: 41);
+    expect(woken(), ["seo"]);
   });
 
   test("never wakes an agent whose items are all blocked or completed, nor the orchestrator", () async {

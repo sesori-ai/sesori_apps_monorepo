@@ -6,6 +6,7 @@ import "../repositories/filesystem_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_page_cursor.dart";
 import "../repositories/models/stored_session.dart";
+import "../repositories/one_off_task_repository.dart";
 import "../repositories/project_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
@@ -66,6 +67,7 @@ class OutsideSessionService({
   required final SessionRepository _sessions,
   required final ProjectRepository _projects,
   required final SesoriAgentRepository _agents,
+  required final OneOffTaskRepository _oneOffTasks,
   required final CatalogImportService _catalogImport,
   required final FilesystemRepository _filesystem,
 }) {
@@ -133,9 +135,10 @@ class OutsideSessionService({
           inWanted[directory] = _folderHolds(folder: wanted, directory: canonical[index]);
         }
       }
+      final tasks = await _oneOffTasks.taskSessionsAmong(sessionIds: {for (final session in page.items) session.id});
       for (final session in page.items) {
         if (sessions.length == limit) break;
-        if (_agents.isPivotSession(sessionId: session.id)) continue;
+        if (_agents.isPivotSession(sessionId: session.id) || tasks.contains(session.id)) continue;
         if (pluginId != null && session.pluginId != pluginId) continue;
         if (wanted != null && session.projectID != projectId && inWanted[session.directory] != true) continue;
         sessions.add(OutsideSession(session: session, running: page.runningIds.contains(session.id)));
@@ -155,7 +158,8 @@ class OutsideSessionService({
       _sessions.getRecentRootDirectories(excludedSessionIds: _agents.pivotSessionIds, limit: limit);
 
   /// The stored session [sessionId] when it is one [list] can list: in the
-  /// catalog, a root, not archived and not an orchestrator's or an agent's.
+  /// catalog, a root, not archived and not an orchestrator's, an agent's or a
+  /// one-off task's.
   Future<StoredSession> requireOutsideSession({required String sessionId}) async {
     final session =
         await _sessions.getStoredSession(sessionId: sessionId) ??
@@ -166,7 +170,8 @@ class OutsideSessionService({
     if (session.archivedAt != null) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.sessionArchived);
     }
-    if (_agents.isPivotSession(sessionId: session.id)) {
+    if (_agents.isPivotSession(sessionId: session.id) ||
+        (await _oneOffTasks.taskSessionsAmong(sessionIds: {session.id})).isNotEmpty) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.sessionIsSesoris);
     }
     return session;

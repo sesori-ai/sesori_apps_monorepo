@@ -9,6 +9,7 @@ import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/network_reachability_repository.dart";
+import "../repositories/one_off_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_continuation_repository.dart";
@@ -20,8 +21,8 @@ import "session_notice_service.dart";
 /// Keeps Sesori's agents working through their lists: an agent that sits
 /// idle for [idleGrace] with open, unblocked items is woken, after its turn,
 /// to continue them. It is not woken while it is paused, has a turn
-/// running, or waits out a model's usage limit, and each wake needs
-/// [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
+/// running, waits out a model's usage limit or waits for a one-off task's
+/// answer, and each wake needs [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
 /// row left its list unchanged, it is not woken again until the list
 /// changes, and its orchestrator is told once. While the computer is offline
 /// no wake could move an agent on, so it gets one more wake instead.
@@ -34,6 +35,7 @@ class AgentWorkLoopService({
   required final WorkListRepository _work,
   required final SessionInterruptionRepository _interruptions,
   required final SessionContinuationRepository _continuations,
+  required final OneOffTaskRepository _oneOffTasks,
   required final CheckInService _checkIns,
   required final SessionNoticeService _notices,
   required final NetworkReachabilityRepository _network,
@@ -75,7 +77,8 @@ class AgentWorkLoopService({
     if (_pending.contains(agent.id)) return;
     if (agent.pause != null ||
         await _interruptions.hasRunningTurn(sessionId: agent.sessionId) ||
-        await _waitsOnModelLimit(sessionId: agent.sessionId, now: now)) {
+        await _waitsOnModelLimit(sessionId: agent.sessionId, now: now) ||
+        await _oneOffTasks.isAwaitedBy(agentId: agent.id)) {
       _idleSince.remove(agent.id);
       return;
     }
@@ -134,7 +137,10 @@ class AgentWorkLoopService({
       build: () async {
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null || current.pause != null) return null;
-        if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now())) return null;
+        if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now()) ||
+            await _oneOffTasks.isAwaitedBy(agentId: current.id)) {
+          return null;
+        }
         final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
         if (open.isEmpty) return null;
         counted = _checkIns.allowAutoWake();

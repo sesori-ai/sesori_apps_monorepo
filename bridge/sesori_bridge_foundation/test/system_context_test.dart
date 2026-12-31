@@ -28,6 +28,10 @@ void main() {
   });
 
   group("stripSystemContext", () {
+    test("hides a one-off task's note", () {
+      expect(stripSystemContext(text: "${buildOneOffTaskContext()}\nCheck the change."), "Check the change.");
+    });
+
     test("drops a part that is only a run note", () {
       expect(stripSystemContext(text: runNote), isNull);
     });

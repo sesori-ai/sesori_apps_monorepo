@@ -40,6 +40,21 @@ Do the task below. If you learn something that would make future runs better, su
 ''';
 }
 
+/// The bridge-owned note that opens the prompt of a one-off task, which
+/// Sesori or one of its agents started in a session of its own.
+String buildOneOffTaskContext() {
+  return '''
+$_marker
+Another AI on this computer started this session for the one task below. Nobody watches it: when you stop, your last message goes back as the answer.
+
+- Finish the whole task before you stop, and ask nobody. Decide what you can, and put open questions in your last message.
+- Make your last message complete by itself: what you found or did, how you checked it, and what is left.
+- Every action is approved automatically, but that is not permission for everything. Never do anything public or send anything from the user's accounts, change production, spend money, delete the user's data or widen access. Say in your last message what would need it.
+
+---
+''';
+}
+
 /// The bridge-owned note that opens a scheduled run's prompt when its task
 /// ran [command] in [workingDirectory] first; [result] is the block that
 /// reports how it went. Every line of both is indented, so a line of output
@@ -63,8 +78,9 @@ ${indented(result)}
 }
 
 /// Removes every leading bridge note ([buildWorktreeSystemContext],
-/// [buildScheduledRunContext], [buildScheduledCommandContext]) from [text], so
-/// a first prompt that carries several is fully hidden.
+/// [buildScheduledRunContext], [buildScheduledCommandContext],
+/// [buildOneOffTaskContext]) from [text], so a first prompt that carries
+/// several is fully hidden.
 ///
 /// The notes may follow one command token and a space (a harness that renders
 /// a command as `<token> <arguments>`); the token is kept. Matching is on the

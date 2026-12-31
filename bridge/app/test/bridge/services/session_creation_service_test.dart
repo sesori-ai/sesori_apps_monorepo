@@ -33,7 +33,7 @@ import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/stale_session_prompt_options_exception.dart";
 import "package:sesori_bridge/src/services/worktree_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show buildScheduledRunContext, buildWorktreeSystemContext;
+    show buildOneOffTaskContext, buildScheduledRunContext, buildWorktreeSystemContext;
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -617,6 +617,36 @@ void main() {
         const PluginPromptPart.text(text: "Build it"),
       ]);
       expect(plugin.lastCreateUserVisibleText, "Build it");
+    });
+
+    test("a one-off task sends its prompt as Sesori's, with the note for the harness only", () async {
+      String? registered;
+      final created = await service.createOneOffTaskSession(
+        request: const CreateSessionRequest(
+          commandSource: null,
+          projectId: "/repo",
+          pluginId: "fake",
+          dedicatedWorktree: false,
+          parts: [PromptPart.text(text: "Check it")],
+          variant: null,
+          agent: null,
+          model: null,
+          command: null,
+          accountId: null,
+        ),
+        taskContext: buildOneOffTaskContext(),
+        register: ({required sessionId}) async => registered = sessionId,
+      );
+      await pumpEventQueue();
+
+      expect(registered, created.id);
+      expect((await defaultsRepository.read(pluginId: "fake")).defaults, isNull);
+      expect(plugin.lastCreateParts, [
+        PluginPromptPart.text(text: buildOneOffTaskContext()),
+        const PluginPromptPart.text(text: "Check it"),
+      ]);
+      expect(plugin.lastCreateUserVisibleText, "Check it");
+      expect(plugin.lastCreateOrigin, PluginPromptOrigin.sesori);
     });
 
     test("a scheduled run whose task was deleted meanwhile still binds, as an ordinary session", () async {
@@ -1267,6 +1297,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   String? lastCreateDirectory;
   String? lastCreateAccountId;
   String? lastCreateUserVisibleText;
+  PluginPromptOrigin? lastCreateOrigin;
   List<PluginPromptPart>? lastCreateParts;
   Object? sendCommandError;
   final List<String> deletedSessionIds = [];
@@ -1299,6 +1330,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
     await onCreate?.call();
     lastCreateDirectory = directory;
     lastCreateUserVisibleText = userVisibleText;
+    lastCreateOrigin = origin;
     lastCreateParts = parts;
     return PluginSession(
       id: "backend-session",

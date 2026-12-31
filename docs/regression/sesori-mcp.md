@@ -37,8 +37,9 @@ own, because there a session given one breaks the profile's own servers
 | `list_wakeups` | Sessions outside a Sesori profile only: the root session's wake-ups, soonest first: label, id, next time, how it repeats and whether it runs a command first. |
 | `cancel_wakeup` | Sessions outside a Sesori profile only: cancels one of the root session's wake-ups by `wakeup_id`. |
 | `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, its saved instructions, and the open items on its own work list ("Your open work:", one line each with name and id, plus open/total subtasks where it has any; left out when none). The orchestrator's brief also carries the fixed playbook. |
-| `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`), plus each harness's added accounts as `; accounts: Work (account: work), ...`. With `harness`, only that one and its available models as `provider/model; efforts: low, high (default: low)`; a list that is old is read anew, which can start the harness, and one that can't be read is said so. |
+| `list_harnesses` | Every member: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`), plus each harness's added accounts as `; accounts: Work (account: work), ...`. With `harness`, only that one and its available models as `provider/model; efforts: low, high (default: low)`; a list that is old is read anew, which can start the harness, and one that can't be read is said so. |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `effort` (needs `model`; the model's default effort without it), `folder`, `label` and `account` (an id from `list_harnesses`; without it the agent runs on the computer's login, and an unknown account is refused and creates no agent). |
+| `start_one_off_task` | Every member: starts a separate session for one job from `name`, `prompt`, `harness` and optional `model`, `effort`, `folder` and `account` (as `create_agent` takes them), in YOLO, titled with the name. It returns the `session_id` at once; the answer comes later as a notice. At most 3 work at once on the computer, a fourth is refused with their names. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why, plus how many messages from Sesori to it have waited over a minute undelivered, and since when. |
 | `update_agent` | Orchestrator: renames one of its profile's agents and/or changes its label, by `agent_id` with `name`, `label` or both; answers the agent's `list_agents` line, without undelivered messages. |
 | `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). With `account` (an added account id of the agent's harness, or of the given harness) or `computer_login: true`, puts the agent on that account or the computer's own login; model and account can be set together or alone. |
@@ -126,6 +127,16 @@ own, because there a session given one breaks the profile's own servers
   agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `update_agent`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
   `list_profiles` and `move_agent` refuse an agent, and `pause_self` refuses the orchestrator. The orchestrator reaches
   only its own profile's agents; another profile's agent id reads as unknown.
+- A one-off task's prompt goes out after a note the chat never shows: finish first, ask nobody, and the agents'
+  ask-first limits. Its session gets no Sesori-only tools, so it can't start tasks itself, and
+  `list_outside_sessions` leaves it out.
+- Its asker is told once, up to 30 seconds after the session went quiet: the last reply (cut at 16,000 characters), or
+  that it failed, was stopped, gave no answer or was cut off by a bridge restart. A restart in between loses nothing.
+  An asker that moved harness is told in its new session, a paused one when it resumes, a retired one never. Deleting
+  the task's session tells nobody.
+- A task that hit a usage limit waits for the reset when the computer's auto-continue switch was on at its start, and
+  takes none of the 3 places meanwhile. With the switch off, or no known reset, its asker is told it didn't finish.
+- The 10-minute wake for idle agents skips an agent that waits for a task's answer.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
   including the orchestrator's), a label over 40 characters, a blank role or one over 4 KB, a harness that cannot run
   an agent, cannot start now or, once started, turns out not to carry the tools, a `model` or `effort` the harness does not offer (an

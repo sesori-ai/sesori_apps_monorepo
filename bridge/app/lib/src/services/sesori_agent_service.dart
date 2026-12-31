@@ -300,7 +300,7 @@ class SesoriAgentService({
   listHarnesses({
     required SesoriToolCaller caller,
   }) async {
-    await _orchestrator(caller: caller);
+    await _member(caller: caller);
     return [
       for (final harness in _setup.eligibleHarnesses())
         (
@@ -315,7 +315,7 @@ class SesoriAgentService({
   /// the stored list is old, or null when they cannot be read. Can start the
   /// harness.
   Future<ProviderListResponse?> listModels({required SesoriToolCaller caller, required String pluginId}) async {
-    await _orchestrator(caller: caller);
+    await _member(caller: caller);
     await _requireHarness(pluginId: pluginId);
     return await _options.currentProviders(pluginId: pluginId, projectId: _projectIdentity.scratchRoot);
   }
@@ -337,18 +337,13 @@ class SesoriAgentService({
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final member = await _newMember(profileId: orchestrator.profileId, name: name, role: role, label: label);
-    await _requireHarness(pluginId: pluginId);
-    final projectId = folder == null ? null : await _projectOf(folder: folder);
-    // A model the harness does not offer would fail only at the first prompt.
-    final selection = model == null
-        ? null
-        : await _offeredModel(
-            pluginId: pluginId,
-            projectId: projectId,
-            model: model,
-            variant: variant,
-            context: "create_agent",
-          );
+    final (:projectId, :selection) = await checkedStart(
+      pluginId: pluginId,
+      folder: folder,
+      model: model,
+      variant: variant,
+      context: "create_agent",
+    );
 
     final session = await _sessionCreation.createSesoriSession(
       inFolderOf: null,
@@ -380,6 +375,31 @@ class SesoriAgentService({
     // after it.
     await _deliverOpeningNotice(agent: agent, harnessMove: null);
     return agent;
+  }
+
+  /// What a new session for [context] starts with, once [pluginId] can run one
+  /// now: the catalog project of [folder], or null for none, and [model] at
+  /// [variant] when the harness offers it. Refuses anything else, as a model
+  /// it does not offer would fail only at the first prompt.
+  Future<({String? projectId, AgentModel? selection})> checkedStart({
+    required String pluginId,
+    required String? folder,
+    required PromptModel? model,
+    required SessionVariant? variant,
+    required String context,
+  }) async {
+    await _requireHarness(pluginId: pluginId);
+    final projectId = folder == null ? null : await _projectOf(folder: folder);
+    final selection = model == null
+        ? null
+        : await _offeredModel(
+            pluginId: pluginId,
+            projectId: projectId,
+            model: model,
+            variant: variant,
+            context: context,
+          );
+    return (projectId: projectId, selection: selection);
   }
 
   /// Makes the outside session [sessionId] the one conversation of a new

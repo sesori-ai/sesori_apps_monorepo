@@ -45,10 +45,6 @@ class ScheduledTaskAgentService({
   required final SessionWakeUpService _wakeUps,
   required final ToolGroupApprovalService _toolGroupApprovals,
 }) {
-  /// Messages read to find a run's final reply. The reply closes the turn,
-  /// so it is among the newest few, even after a short notice turn.
-  static const int _finalReplyWindow = 10;
-
   /// Every task not yet done, or those of [projectId]. A task can outlive
   /// its project, so [projectId] is unknown only when no task has it either.
   Future<AgentTaskListLookup> listTasks({required SesoriToolCaller caller, required String? projectId}) async {
@@ -88,7 +84,7 @@ class ScheduledTaskAgentService({
       String? finalReply;
       if (run.outcome case ScheduledTaskRunStarted(session: ScheduledTaskRunSession(:final id))) {
         final isNewestRunOfSession = repliedSessions.add(id);
-        if (isNewestRunOfSession) finalReply = await _finalReply(sessionId: id);
+        if (isNewestRunOfSession) finalReply = (await _history.latestReply(sessionId: id)).reply;
       }
       entries.add(AgentTaskRun(run: run, finalReply: finalReply));
     }
@@ -480,35 +476,6 @@ class ScheduledTaskAgentService({
       if (error.code != ScheduledTaskErrorCode.taskNotFound) rethrow;
       return null;
     }
-  }
-
-  /// The agent's last reply in a turn the run's prompt started. A turn a
-  /// Sesori notice started (the agent's answer to an outcome) is skipped, so
-  /// the run's own reply stays its final reply; a notice never steers into a
-  /// run's turn (see [settle]), so every Sesori row here starts one.
-  Future<String?> _finalReply({required String sessionId}) async {
-    final page = await _storedPage(
-      sessionId: sessionId,
-      window: const HistoryWindowNewest(limit: _finalReplyWindow, before: null),
-    );
-    String? reply;
-    for (final message in page.messages.reversed) {
-      switch (message.info) {
-        case MessageAssistant(sender: MessageSender.sesori):
-          reply = null;
-        case MessageAssistant(sender: MessageSender.agent) when reply == null:
-          final text = [
-            for (final part in message.parts)
-              if (part case MessagePartText(:final text) when text.trim().isNotEmpty) text.trim(),
-          ].join("\n\n");
-          if (text.isNotEmpty) reply = text;
-        case MessageUser() when reply != null:
-          return reply;
-        case MessageAssistant() || MessageUser() || MessageError():
-          break;
-      }
-    }
-    return reply;
   }
 
   /// Reads only what the bridge stored, archived sessions included, so a read

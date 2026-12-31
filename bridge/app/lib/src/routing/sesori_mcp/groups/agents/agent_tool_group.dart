@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show ProviderListResponse, SessionVariant;
+import "package:sesori_shared/sesori_shared.dart" show PromptModel, ProviderListResponse, SessionVariant;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
@@ -10,6 +10,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/agent_outage_service.dart";
 import "../../../../services/agent_worktree_service.dart";
 import "../../../../services/harness_account_not_found_exception.dart";
+import "../../../../services/one_off_task_service.dart";
 import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_account_choice.dart";
 import "../../../../services/sesori_agent_service.dart";
@@ -20,12 +21,13 @@ import "sesori_playbook.dart";
 
 /// The roster of a profile: its orchestrator starts, lists, resumes and
 /// retires agents, an agent pauses itself, and both read their brief and
-/// make the git worktrees they work in.
+/// make the git worktrees they work in and start one-off tasks.
 class AgentToolGroup({
   required final SesoriAgentService _agents,
   required final OutsideSessionService _outsideSessions,
   required final AgentWorktreeService _worktrees,
   required final AgentOutageService _outages,
+  required final OneOffTaskService _oneOffTasks,
 }) implements SesoriToolGroup {
   static const String _addedServersHeading =
       "Services the user added for you. list_added_tools shows their tools, call_added_tool uses one. Using them for "
@@ -82,6 +84,12 @@ class AgentToolGroup({
       );
     } on OutsideSessionRefusedException catch (error) {
       return SesoriToolFailure(text: _outsideSessionRefusal(reason: error.reason));
+    } on OneOffTaskLimitException catch (error) {
+      return SesoriToolFailure(
+        text:
+            "${OneOffTaskService.maxWorking} one-off tasks work on this computer already: "
+            "${error.working.map((name) => "“$name”").join(", ")}. Start this one once one of them is done.",
+      );
     } on SesoriAgentMoveRefusedException catch (error) {
       return SesoriToolFailure(text: _moveRefusal(reason: error.reason));
     } on AgentWorktreeRefusedException catch (error) {
@@ -103,6 +111,16 @@ class AgentToolGroup({
     ];
     if (accounts.isEmpty) return "That harness has no such account; it has no added accounts.";
     return "That harness has no such account. Its accounts: ${accounts.join(", ")}.";
+  }
+
+  /// The model and effort arguments of a new session.
+  ({PromptModel? model, SessionVariant? variant}) _modelPick({required String? model, required String? effort}) {
+    final picked = promptModelArgument(text: optionalToolText(value: model));
+    final variant = optionalToolText(value: effort);
+    if (picked == null && variant != null) {
+      throw const InvalidToolArguments(reason: "effort needs a model. Give model too, or leave effort out.");
+    }
+    return (model: picked, variant: variant == null ? null : SessionVariant(id: variant));
   }
 
   /// Each model [providers] can run now as `provider/model`, with its efforts.
@@ -159,23 +177,34 @@ class AgentToolGroup({
         ].join("\n");
       case AgentTool.createAgent:
         final args = _arguments.parse(json: arguments, fromJson: CreateAgentArguments.fromJson);
-        final model = promptModelArgument(text: optionalToolText(value: args.model));
-        final effort = optionalToolText(value: args.effort);
-        if (model == null && effort != null) {
-          throw const InvalidToolArguments(reason: "effort needs a model. Give model too, or leave effort out.");
-        }
+        final (:model, :variant) = _modelPick(model: args.model, effort: args.effort);
         final agent = await _agents.createAgent(
           caller: caller,
           name: requiredToolText(value: args.name, field: "name"),
           role: requiredToolText(value: args.role, field: "role"),
           pluginId: requiredToolText(value: args.harness, field: "harness"),
           model: model,
-          variant: effort == null ? null : SessionVariant(id: effort),
+          variant: variant,
           folder: optionalToolText(value: args.folder),
           label: optionalToolText(value: args.label),
           accountId: optionalToolText(value: args.account),
         );
         return "Created ${agent.name} (id: ${agent.id}). Its role is saved as its instructions.";
+      case AgentTool.startOneOffTask:
+        final args = _arguments.parse(json: arguments, fromJson: StartOneOffTaskArguments.fromJson);
+        final (:model, :variant) = _modelPick(model: args.model, effort: args.effort);
+        final sessionId = await _oneOffTasks.start(
+          caller: caller,
+          name: requiredToolText(value: args.name, field: "name"),
+          prompt: requiredToolText(value: args.prompt, field: "prompt"),
+          pluginId: requiredToolText(value: args.harness, field: "harness"),
+          accountId: optionalToolText(value: args.account),
+          model: model,
+          variant: variant,
+          folder: optionalToolText(value: args.folder),
+        );
+        return "Started (session_id: $sessionId). Its answer comes to you as a notice when it is done. Go on with "
+            "other work or end your turn; don't poll.";
       case AgentTool.listAgents:
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";

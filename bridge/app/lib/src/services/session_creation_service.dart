@@ -41,7 +41,7 @@ class SessionCreationService({
   Future<void>? _drainFuture;
 
   Future<Session> createSession({required CreateSessionRequest request}) =>
-      _createRejectingStaleOptions(request: request, scheduledRun: null, runContext: null);
+      _createRejectingStaleOptions(request: request, scheduledRun: null, runContext: null, register: null);
 
   /// Starts a session on [pluginId] for Sesori itself, in the catalog project
   /// [projectId] or, when null, project-less: no first prompt, the harness's
@@ -89,12 +89,33 @@ class SessionCreationService({
     required CreateSessionRequest request,
     required ScheduledRunSessionLink scheduledRun,
     required String? runContext,
-  }) => _createRejectingStaleOptions(request: request, scheduledRun: scheduledRun, runContext: runContext);
+  }) => _createRejectingStaleOptions(
+    request: request,
+    scheduledRun: scheduledRun,
+    runContext: runContext,
+    register: null,
+  );
+
+  /// Starts the session of a one-off task Sesori or an agent asked for, with
+  /// its prompt. [taskContext] leads the prompt for the harness only. As in
+  /// [createSesoriSession], [register] runs in the transaction that stores
+  /// the session, and the user's new-session defaults are left alone.
+  Future<Session> createOneOffTaskSession({
+    required CreateSessionRequest request,
+    required String taskContext,
+    required Future<void> Function({required String sessionId}) register,
+  }) => _createRejectingStaleOptions(
+    request: request,
+    scheduledRun: null,
+    runContext: taskContext,
+    register: register,
+  );
 
   Future<Session> _createRejectingStaleOptions({
     required CreateSessionRequest request,
     required ScheduledRunSessionLink? scheduledRun,
     required String? runContext,
+    required Future<void> Function({required String sessionId})? register,
   }) async {
     try {
       return await _createSession(
@@ -102,7 +123,7 @@ class SessionCreationService({
         scheduledRun: scheduledRun,
         runContext: runContext,
         inFolderOf: null,
-        register: null,
+        register: register,
       );
     } on PluginStaleOptionsException catch (error, stackTrace) {
       try {
@@ -209,8 +230,9 @@ class SessionCreationService({
         worktreeResult: worktreeResult,
       );
     }
-    // A scheduled run's prompt is the user's saved text, but Sesori sends it.
-    final origin = scheduledRun == null ? PluginPromptOrigin.user : PluginPromptOrigin.sesori;
+    // A scheduled run's prompt is the user's saved text, but Sesori sends it,
+    // as it does the prompt of a session of its own.
+    final origin = scheduledRun == null && register == null ? PluginPromptOrigin.user : PluginPromptOrigin.sesori;
     final created = await _sessionRepository.createSession(
       reservedSessionId: reservedSessionId,
       pluginId: request.pluginId,

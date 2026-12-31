@@ -9,6 +9,7 @@ import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/one_off_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -36,6 +37,7 @@ import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
+import "package:sesori_bridge/src/repositories/models/one_off_task.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
@@ -46,6 +48,7 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/provider_repository.dart";
@@ -81,6 +84,7 @@ import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/one_off_task_service.dart";
 import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
@@ -161,6 +165,7 @@ void main() {
   late FakeSessionOptionsService optionsService;
   late _Providers providers;
   late _RecordingImports imports;
+  late OneOffTaskRepository oneOffTasks;
   late OutsideSessionService outsideSessions;
   late _RecordingApprovals approvals;
   late _Duties duties;
@@ -172,6 +177,7 @@ void main() {
   late _Sends sends;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup tools;
+  late _OneOffTasks taskStarts;
   late SesoriProfileRepository profiles;
   late QuestionPageRepository pages;
   late InboxService inbox;
@@ -280,6 +286,7 @@ void main() {
     );
     // A project folder reached through a link whose name differs from its target's.
     final filesystemApi = FakeFilesystemApi(links: {"/dev/alias": "/dev/real"});
+    oneOffTasks = OneOffTaskRepository(dao: OneOffTaskDao(database: db));
     outsideSessions = OutsideSessionService(
       sessions: sessions,
       projects: singlePluginProjectRepository(
@@ -290,6 +297,7 @@ void main() {
         gitCliApi: FakeGitCliApi(),
       ),
       agents: agents,
+      oneOffTasks: oneOffTasks,
       catalogImport: imports,
       filesystem: FilesystemRepository(
         filesystemApi: filesystemApi,
@@ -456,11 +464,13 @@ void main() {
       messageHolds: messageHolds,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
+    taskStarts = _OneOffTasks();
     tools = AgentToolGroup(
       agents: service,
       outsideSessions: outsideSessions,
       worktrees: _UnusedAgentWorktreeService(),
       outages: outages,
+      oneOffTasks: taskStarts,
     );
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
@@ -2610,9 +2620,9 @@ void main() {
     for (final tool in ["get_brief", "list_harnesses", "list_agents"]) {
       expect(await refused(tool: tool, sessionId: "plain"), "Only Sesori and its agents use these tools.");
     }
-    for (final tool in ["list_harnesses", "list_agents"]) {
-      expect(await refused(tool: tool, sessionId: seo.sessionId), "Only Sesori, the orchestrator, can do this.");
-    }
+    expect(await refused(tool: "list_agents", sessionId: seo.sessionId), "Only Sesori, the orchestrator, can do this.");
+    // An agent picks a one-off task's harness from it.
+    expect(await succeeded(tool: "list_harnesses", sessionId: seo.sessionId), contains("harness: fake"));
     expect(
       await refused(
         tool: "create_agent",
@@ -3883,6 +3893,54 @@ void main() {
     expect(await outsideSessions.recentFolders(limit: 1), ["/repo"]);
   });
 
+  test("a one-off task's session is not an outside session", () async {
+    final seo = await createAgent(name: "SEO");
+    await oneOffTasks.add(
+      task: OneOffTask(sessionId: "plain", agentId: seo.id, name: "Check it", createdAt: DateTime.utc(2026, 12, 8)),
+    );
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a"),
+      isNot(contains("session_id: plain)")),
+    );
+    await refused(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Taken", "role": "Go on."},
+    );
+    expect(await agents.agentForSession(sessionId: "plain"), isNull);
+  });
+
+  test("start_one_off_task passes the job on, and says why a fourth can't start", () async {
+    final seo = await createAgent(name: "SEO");
+    final arguments = {
+      "name": "Second look",
+      "prompt": "Check the change.",
+      "harness": "other",
+      "model": "openai/gpt",
+      "effort": "high",
+    };
+    expect(
+      await succeeded(tool: "start_one_off_task", sessionId: seo.sessionId, arguments: arguments),
+      startsWith("Started (session_id: task-session)."),
+    );
+    expect(taskStarts.started, [
+      (
+        caller: seo.sessionId,
+        name: "Second look",
+        prompt: "Check the change.",
+        pluginId: "other",
+        model: const PromptModel(providerID: "openai", modelID: "gpt"),
+        variant: const SessionVariant(id: "high"),
+      ),
+    ]);
+
+    taskStarts.limit = const OneOffTaskLimitException(working: ["One", "Two", "Three"]);
+    expect(
+      await refused(tool: "start_one_off_task", sessionId: seo.sessionId, arguments: arguments),
+      "3 one-off tasks work on this computer already: “One”, “Two”, “Three”. Start this one once one of them is done.",
+    );
+  });
+
   test("list_outside_sessions narrows by harness and folder", () async {
     await insertTestSessionInDirectory(
       db: db,
@@ -5141,6 +5199,41 @@ class _Sends() implements SessionSendService {
 }
 
 class _UnusedAgentWorktreeService() implements AgentWorktreeService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records the starts the tool asks for.
+class _OneOffTasks() implements OneOffTaskService {
+  final List<
+    ({String caller, String name, String prompt, String pluginId, PromptModel? model, SessionVariant? variant})
+  >
+  started = [];
+  OneOffTaskLimitException? limit;
+
+  @override
+  Future<String> start({
+    required SesoriToolCaller caller,
+    required String name,
+    required String prompt,
+    required String pluginId,
+    required String? accountId,
+    required PromptModel? model,
+    required SessionVariant? variant,
+    required String? folder,
+  }) async {
+    if (limit case final limit?) throw limit;
+    started.add((
+      caller: caller.sessionId,
+      name: name,
+      prompt: prompt,
+      pluginId: pluginId,
+      model: model,
+      variant: variant,
+    ));
+    return "task-session";
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
