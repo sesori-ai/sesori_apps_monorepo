@@ -219,8 +219,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   they stay side by side. The same goes for Android's 200% font size, which enlarges small text more than large text.
 - At large text a filter chip whose label wraps keeps the corners of a one-line chip, clear of the text, and is as wide as
   its longest line. A secret's name in Settings takes up to two lines (over 1.3x). An alert's two actions, such as those of
-  “Recording saved”, stand below each other when they don't fit side by side. The resting chat box is as high as its hint, which is not
-  cut off at the bottom. Normal sizes look as before.
+  “Recording saved”, stand below each other when they don't fit side by side. Normal sizes
+  look as before.
 - An unsent Refine message or Reject note is still there after the sheet or the page closes and opens again, until it is
   sent, the page settles while it is open, the page opens as settled, the user signs out or the app quits. Signing out
   drops unsent answers too. A list that loads never drops a note, so an unopened page answered elsewhere and given back

@@ -2422,18 +2422,12 @@ class _PromptInputState() extends State<PromptInput> {
     final hintInCaption =
         // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: variant
         _voiceSupport.isSupported && ComposerPresentationScope.of(context).presentation == ComposerPresentation.pointer;
-    final hintStyle = prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary);
     final hint = Text(
       _hintText(context),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: hintStyle,
+      style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
     );
-    // The hint's line at large text sizes, which is higher than the buttons.
-    final hintHeight =
-        (hintStyle.fontSize ?? kDefaultFontSize) *
-        (hintStyle.height ?? 1) *
-        MediaQuery.textScalerOf(context).growthOf(style: hintStyle);
 
     return _buildVoicePillSurface(
       context,
@@ -2449,7 +2443,7 @@ class _PromptInputState() extends State<PromptInput> {
           _buildLeadingSlot(context),
           Expanded(
             child: _buildVoiceAwareSlot(
-              height: max(_actionButtonSize, hintHeight.ceilToDouble()),
+              height: _actionButtonSize,
               idle: SelectionContainer.disabled(
                 child: MouseRegion(
                   cursor: SystemMouseCursors.text,
