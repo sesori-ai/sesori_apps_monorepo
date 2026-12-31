@@ -95,6 +95,19 @@ void main() {
     );
   });
 
+  testWidgets("the pill grows with its counts at large text", (tester) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final scale in [1.0, 3.12]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await pump(tester, total: 28, running: 3);
+      final height = tester.getSize(find.byKey(const ValueKey("sub_agents_pill"))).height;
+      expect(height, scale == 1 ? 36 : greaterThan(36));
+      final count = tester.renderObject<RenderBox>(find.text("28"));
+      expect(count.getMaxIntrinsicHeight(double.infinity), lessThanOrEqualTo(count.size.height));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets("idle, only the total shows behind the sub-agent glyph", (tester) async {
     await pump(tester, total: 28, running: 0);
 

@@ -1,7 +1,10 @@
+import "dart:math" as math;
+
 import "package:material_ui/material_ui.dart";
 
 import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 import "../surfaces/prego_surfaces.dart";
 
 /// Quiet pill in the composer's model row: a glyph and a short label on the
@@ -27,7 +30,12 @@ class const PregoComposerChip({
     final foreground = isWarning ? prego.colors.textWarningPrimary : prego.colors.textSecondary;
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
-    final height = pointer ? 28.0 : 36.0;
+    final labelStyle = prego.textTheme.textXs.medium;
+    final baseHeight = pointer ? 28.0 : 36.0;
+    // Large text can make the label's line, inside the border, the taller one.
+    final height = showLabel
+        ? math.max(baseHeight, MediaQuery.textScalerOf(context).lineHeightOf(style: labelStyle) + 2)
+        : baseHeight;
     final borderRadius = BorderRadius.circular(pointer ? PregoRadius.md : PregoRadius.full);
     final glyph = Icon(
       icon,
@@ -60,7 +68,7 @@ class const PregoComposerChip({
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: prego.textTheme.textXs.medium.copyWith(color: foreground),
+                            style: labelStyle.copyWith(color: foreground),
                           ),
                         ),
                       ],

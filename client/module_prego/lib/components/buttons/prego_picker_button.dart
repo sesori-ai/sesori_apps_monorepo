@@ -1,8 +1,11 @@
+import "dart:math" as math;
+
 import "package:material_ui/material_ui.dart";
 
 import "../../icons/tabler_icons.g.dart";
 import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 import "../prego_ellipsis_text.dart";
 import "../surfaces/prego_surfaces.dart";
 import "prego_voice_send_button.dart" show composerActionRadius;
@@ -63,6 +66,12 @@ class const PregoPickerButton({
       plain ? composerActionRadius : (pointer ? PregoRadius.md : PregoRadius.full),
     );
     final onPressed = this.onPressed;
+    final labelStyle = prego.textTheme.textXs.medium;
+    final baseHeight = pointer ? 28.0 : 36.0;
+    // Large text can make the label's line, inside the border, the taller one.
+    final height = showLabel
+        ? math.max(baseHeight, MediaQuery.textScalerOf(context).lineHeightOf(style: labelStyle) + 2)
+        : baseHeight;
     final content = !showLabel
         ? Center(
             child: Icon(leadingIcon, size: PregoIconSize.sm, color: foreground),
@@ -77,7 +86,7 @@ class const PregoPickerButton({
                   child: PregoEllipsisText(
                     text: label,
                     ellipsis: PregoEllipsis.start,
-                    style: prego.textTheme.textXs.medium.copyWith(color: foreground),
+                    style: labelStyle.copyWith(color: foreground),
                   ),
                 ),
                 if (onPressed != null) ...[
@@ -89,7 +98,7 @@ class const PregoPickerButton({
           );
     final pill = SizedBox(
       width: double.infinity,
-      height: pointer ? 28 : 36,
+      height: height,
       child: DecoratedBox(
         decoration: plain
             ? const BoxDecoration()

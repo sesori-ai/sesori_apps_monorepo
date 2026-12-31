@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
@@ -305,6 +306,11 @@ class _AgentPageState() extends State<_AgentPage> {
                 ],
                 selectedIndex: _tab.index,
                 onSegmentSelected: (index) => setState(() => _tab = _AgentTab.values[index]),
+                // Its labels are 13 px in 2 px of padding; large text outgrows the usual 32.
+                height: math.max(
+                  32,
+                  MediaQuery.textScalerOf(context).lineHeightOf(style: const TextStyle(fontSize: 13)) + 4,
+                ),
                 useOwnLayer: true,
               ),
             ),
