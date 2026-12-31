@@ -222,6 +222,21 @@ void main() {
       );
     });
 
+    test("nothing is tried when the bridge goes offline while the app is in the background", () {
+      run(
+        target: "br_1",
+        body: (async, service, relay, lifecycle, _) {
+          relay.answer = _Answer.connected;
+          async.elapse(const Duration(minutes: 1));
+          lifecycle.add(LifecycleState.paused);
+          relay.notices.add(BridgeStatus.offline);
+          async.elapse(const Duration(minutes: 10));
+          expect(service.currentStatus, isA<ConnectionBridgeOffline>());
+          expect(relay.connections, 2);
+        },
+      );
+    });
+
     test("an account that never had a computer is not retried", () {
       run(
         target: null,

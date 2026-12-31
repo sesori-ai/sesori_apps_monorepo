@@ -197,6 +197,12 @@ account and per-bridge ownership, and the connection states the app presents.
 - A bridge that comes online in the moment the client is still settling as offline is
   connected at once; the client never waits for a notice that has already arrived. Restart
   the relay several times with the app open: app and bridge come back together each time.
+- When the notice that the bridge came online gets lost, the app still finds it by itself: while
+  "Bridge disconnected" shows and the app is in the foreground, it connects anew about once a
+  minute. The banner stays as it is during these attempts, also when one fails, and lists don't
+  load again. An account that never had a computer is not retried.
+- A bridge that keeps going offline and online makes the app reconnect at once only the first
+  time. Every further reconnect within a minute waits longer, up to about 30 seconds.
 - A reconnect that outlasts the overlay grace window surfaces the mobile banner or desktop pill;
   reconnects that resolve within the window (foreground resume, bridge handover) stay quiet.
   A relay drop observed while the phone is backgrounded (common on Android) parks in connection lost; the
