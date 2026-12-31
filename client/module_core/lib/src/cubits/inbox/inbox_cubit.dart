@@ -582,7 +582,7 @@ class InboxCubit({
     final handled = {
       for (final (item, notificationId) in items)
         if (item.settledAt != null || item.handedOverAt != null || item.snoozedUntil != null) ...{
-          // The number of the filing is also that of the app's own banner.
+          // On iOS the number of the filing is also that of the app's own banner.
           inboxNotificationId(itemId: item.id, announcedAt: null),
           ?notificationId,
         },
