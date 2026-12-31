@@ -159,6 +159,14 @@ const _pullRequest = SesoriPullRequest(
   otherSessionIds: [],
 );
 
+/// Opens the header's three-dot menu, then picks [page] in it.
+Future<void> openFromHeaderMenu(WidgetTester tester, {required String page}) async {
+  await tester.tap(find.byKey(const Key("sesori-header-more")));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byKey(Key("sesori-header-$page")));
+}
+
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late StreamController<ProjectListState> projectStates;
@@ -415,12 +423,14 @@ void main() {
     expect(find.byType(ConnectSetupSlivers), findsOneWidget);
   });
 
-  for (final (name, homeState) in [
+  for (final (name, homeState, hasMenu) in [
     (
       "an outdated bridge",
       const SesoriHomeState.bridgeUpdateRequired(bridgeVersion: "1.0.0", bridgeKind: BridgeKind.cli),
+      false,
     ),
-    ("a failed load", const SesoriHomeState.loadFailed()),
+    // In the chat's shape, so under the chat's header.
+    ("a failed load", const SesoriHomeState.loadFailed(), true),
   ]) {
     testWidgets("while Sesori waits on $name, the computer switcher and Settings stay in reach", (tester) async {
       await tester.pumpWidget(app);
@@ -428,7 +438,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(HomeComputerButton), findsOneWidget);
-      await tester.tap(find.byType(SettingsGearButton));
+      if (hasMenu) {
+        await openFromHeaderMenu(tester, page: "settings");
+      } else {
+        await tester.tap(find.byType(SettingsGearButton));
+      }
       await tester.pumpAndSettle();
       expect(find.text("settings-route"), findsOneWidget);
     });
@@ -485,7 +499,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(switchedTo, ["laptop"]);
 
-      await tester.tap(find.byKey(const Key("sesori-header-settings")));
+      await openFromHeaderMenu(tester, page: "settings");
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text("settings-route"), findsOneWidget);
@@ -615,7 +629,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key("sesori-header-agents")));
+    await openFromHeaderMenu(tester, page: "agents");
     await tester.pump();
     expect(find.text(note), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
@@ -662,15 +676,21 @@ void main() {
     expect(find.text("new-profile-route"), findsOneWidget);
   });
 
-  testWidgets("the voice button shows on the live chat only while the Omnio switch is on", (tester) async {
+  testWidgets("the voice row shows in the live chat's menu only while the Omnio switch is on", (tester) async {
     await tester.pumpWidget(app);
     await tester.pump();
+    final more = find.byKey(const Key("sesori-header-more"));
+    await tester.tap(more);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key("sesori-header-agents")), findsOneWidget);
     expect(find.byKey(const Key("sesori-header-voice")), findsNothing);
 
     when(() => voiceSwitch.state).thenReturn(const OmnioVoiceSwitchShown(enabled: true));
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app);
     await tester.pump();
+    await tester.tap(more);
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key("sesori-header-voice")), findsOneWidget);
   });
 

@@ -8,7 +8,7 @@ work, duties (recurring and one-off) and watched pull requests, and its instruct
 changes none of this here: Sesori and its agents manage agents and duties through the bridge's tools (see
 [Sesori MCP for agents](sesori-mcp.md)), and the user asks Sesori in the chat.
 
-The phone opens Agents and Calendar from the header icons of Sesori's home (see
+The phone opens Agents and Calendar from the three-dot menu in the header of Sesori's home (see
 [Sesori home and first run](sesori-home-and-first-run.md)). On desktop they are tabs of the `/sesori` page's side
 panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 

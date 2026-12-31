@@ -62,8 +62,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   computer reconnects with an updated bridge, Sesori loads.
 - A failed first load shows "Couldn't load Sesori from your computer." with Try again inside the chat shape, which
   reloads Sesori and a failed project list. A failed reload keeps the Sesori already shown.
-- Loading, offline, update and failure show the computer switcher and Settings in a header, so a phone can move to
-  another computer from there.
+- Loading, offline, update and failure keep the computer switcher and Settings in reach, so a phone can move to
+  another computer from there: in the chat's shape under its header (Settings in the three-dot menu), otherwise as
+  two buttons, the computer and the Settings gear.
 
 ### First run
 
@@ -221,12 +222,22 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 ### Chat shell
 
-- The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet), then Agents, Calendar, the computer button
-  and Settings. Agents closing onto the chat from its Sesori row selects the Chat tab.
-- Where the buttons leave less than about three letters for the title, as on a 320 px phone with the voice button at
-  any text size, the words give way as a whole: the ▾ stands alone, still opens Profiles and still reads the title to
-  screen readers, with a tap area up to 44 px wide where the buttons leave it. The buttons keep their size and
-  place, and nothing runs over.
+- The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet) on one line, then two buttons: the computer
+  button and three dots. The three dots open an anchored menu with an icon and a name per row: Agents, Calendar and
+  Settings. A long profile name is cut with "…"; "Sesori · Bakery" fits whole on a 320 px phone. Where the cut would
+  leave less than about three letters of the name, as at 320 px with double text, the profile's name stands alone and
+  screen readers still hear the whole title. Agents closing onto
+  the chat from its Sesori row selects the Chat tab.
+- While the connected computer's Sesori Desktop has an update ready, the Settings gear's small muted dot shows on the
+  three dots and on the menu's Settings row, also when the update becomes ready while the menu is open. Screen readers
+  read the button as "More" ("More, a Sesori Desktop update is ready" with the dot) and each row by its name.
+- With large text the menu widens up to the screen's margins and scrolls when it is taller than the screen; no name is
+  cut.
+- While the developer-only Omnio voice test is on, "Talk by voice" is the menu's first row.
+- Where the buttons leave less than about three letters for the title, as in a narrow split-screen window with large
+  text, the words give way as a whole: the ▾ stands alone, still opens Profiles and still reads the title to screen
+  readers, with a tap area up to 44 px wide where the buttons leave it. The buttons keep their size and place, and
+  nothing runs over.
 - A floating glass tab bar holds Chat and Inbox, and PRs once the profile has watched a pull request.
   PRs stays while selected, even after its last pull request ends, and goes once the user leaves it or another
   profile without any opens. The bar adds or removes PRs only once nothing touches it for a moment.

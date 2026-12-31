@@ -44,11 +44,13 @@ void main() {
 
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      // Chat and the "Update Sesori on this computer" home (a bridge older
-      // than 2.0) have the gear; first-run harness setup has a Settings label.
+      // Chat has the three-dot button, the "Update Sesori on this computer"
+      // home (a bridge older than 2.0) the gear; first-run harness setup has a
+      // Settings label.
+      final more = find.byType(HomeMoreButton);
       final gear = find.byType(SettingsGearButton);
       final settingsLabel = find.text(loc.settingsTitle);
-      bool home() => _shows(gear) || _shows(settingsLabel);
+      bool home() => _shows(more) || _shows(gear) || _shows(settingsLabel);
       await _pumpUntil(tester, () => _shows(signIn) || home(), "the login or home screen");
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
@@ -60,7 +62,11 @@ void main() {
         await _pumpUntil(tester, home, "home");
       }
 
-      _report(_shows(gear) ? "home with the gear" : "home with a Settings label");
+      _report(switch ((_shows(more), _shows(gear))) {
+        (true, _) => "Sesori's chat",
+        (false, true) => "home with the gear",
+        (false, false) => "home with a Settings label",
+      });
       appRouter.go("/settings");
       final row = find.byKey(const Key("host_update_setting"));
       final desktopRow = find.byKey(const Key("desktop_restart_setting"));

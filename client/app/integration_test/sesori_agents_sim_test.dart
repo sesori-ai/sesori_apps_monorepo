@@ -31,8 +31,16 @@ void main() {
       app.main();
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      final agentsButton = find.byKey(const Key("sesori-header-agents"));
-      await _pumpUntil(tester, () => _shows(signIn) || _shows(agentsButton), "login or Sesori's home");
+      final more = find.byKey(const Key("sesori-header-more"));
+      Future<void> openFromMenu({required String page}) async {
+        await tester.tap(more);
+        final row = find.byKey(Key("sesori-header-$page"));
+        await _pumpUntil(tester, () => _shows(row), "the header's menu");
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(row);
+      }
+
+      await _pumpUntil(tester, () => _shows(signIn) || _shows(more), "login or Sesori's home");
       _restoreTestErrorHandler();
       if (_shows(signIn)) {
         await tester.tap(signIn);
@@ -40,11 +48,11 @@ void main() {
         await tester.enterText(find.byType(EditableText).at(0), _email);
         await tester.enterText(find.byType(EditableText).at(1), _password);
         await tester.tap(find.text(loc.signIn));
-        await _pumpUntil(tester, () => _shows(agentsButton), "Sesori's home");
+        await _pumpUntil(tester, () => _shows(more), "Sesori's home");
       }
       await _step("home");
 
-      await tester.tap(agentsButton);
+      await openFromMenu(page: "agents");
       final agentRow = find.byKey(const Key("sesori-agent-$_agent"));
       await _pumpUntil(tester, () => _shows(agentRow), "the agents");
       await _step("agents");
@@ -77,9 +85,9 @@ void main() {
       GoRouter.of(tester.element(skill)).pop();
       await _pumpUntil(tester, () => _shows(agentRow) && !_shows(skill), "the agents again");
       GoRouter.of(tester.element(agentRow)).pop();
-      await _pumpUntil(tester, () => _shows(agentsButton) && !_shows(agentRow), "Sesori's home again");
+      await _pumpUntil(tester, () => _shows(more) && !_shows(agentRow), "Sesori's home again");
 
-      await tester.tap(find.byKey(const Key("sesori-header-calendar")));
+      await openFromMenu(page: "calendar");
       final check = find.byKey(const Key("sesori-calendar-check-$_check"));
       final sesori = find.byKey(const Key("sesori-calendar-owner-sesori"));
       // It opens on Sesori's duties, which leave out the agent's check.

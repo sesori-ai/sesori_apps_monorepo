@@ -491,7 +491,7 @@ void main() {
     expect(installBoxY, greaterThan(expandedDisclosureY));
   });
 
-  testWidgets("the offline chat's Try again reconnects, and its gear opens Settings", (tester) async {
+  testWidgets("the offline chat's Try again reconnects, and its three-dot menu opens Settings", (tester) async {
     when(
       () => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
     ).thenAnswer((_) async => false);
@@ -531,7 +531,9 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout"))).called(1);
 
-    await tester.tap(find.byType(SettingsGearButton));
+    await tester.tap(find.byType(HomeMoreButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Settings"));
     await tester.pumpAndSettle();
     expect(find.text("settings-route"), findsOneWidget);
   });

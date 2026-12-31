@@ -8410,6 +8410,18 @@ abstract class AppLocalizations {
   /// **'{tab}, {count} unread'**
   String sesoriTabUnread(String tab, int count);
 
+  /// Screen reader label of the three-dot button in the phone's Sesori home header. Its menu holds Agents, Calendar and Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get sesoriHomeMore;
+
+  /// Screen reader label of the three-dot button in the phone's Sesori home header while the connected computer's Sesori Desktop has an update ready.
+  ///
+  /// In en, this message translates to:
+  /// **'More, a Sesori Desktop update is ready'**
+  String get sesoriHomeMoreUpdateReady;
+
   /// No description provided for @sesoriAgents.
   ///
   /// In en, this message translates to:
