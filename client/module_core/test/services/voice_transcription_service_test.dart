@@ -63,7 +63,7 @@ void main() {
       capture: capture,
       lifecycleSource: lifecycle,
     );
-    session = service.createSession(allowLive: false);
+    session = service.createSession();
   });
 
   group("one recording at a time", () {
@@ -77,7 +77,7 @@ void main() {
       when(otherCapture.close).thenAnswer((_) async {});
       when(() => otherCapture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
       when(capture.createSession).thenReturn(otherCapture);
-      other = service.createSession(allowLive: false);
+      other = service.createSession();
       cubit = VoiceInputCubit(
         dictation: VoiceDictation(service: service, session: session),
       );
@@ -189,8 +189,8 @@ void main() {
     var created = 0;
     when(capture.createSession).thenAnswer((_) => created++ == 0 ? firstCapture : secondCapture);
 
-    final first = service.createSession(allowLive: false);
-    final second = service.createSession(allowLive: false);
+    final first = service.createSession();
+    final second = service.createSession();
 
     expect(identical(first, second), isFalse);
     expect(created, 2);
@@ -287,7 +287,7 @@ void main() {
           mimeType: any(named: "mimeType"),
         ),
       ).thenAnswer((_) async => outcome);
-      final candidateSession = service.createSession(allowLive: false);
+      final candidateSession = service.createSession();
 
       await service.start(session: candidateSession);
       await expectLater(

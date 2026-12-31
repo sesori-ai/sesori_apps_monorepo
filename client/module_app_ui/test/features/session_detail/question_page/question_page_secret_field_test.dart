@@ -15,7 +15,11 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
   @override
-  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+  final VoiceSurface voiceSurface = VoiceSurface(
+    item: "page",
+    take: ({required field, required words}) => false,
+    round: () => null,
+  );
 }
 
 PageQuestion _question({required PageSecretForm form}) => PageQuestion(

@@ -110,6 +110,7 @@ void main() {
     late List<String> events;
     late Completer<void> native;
     late StreamController<VoiceRealtimeEvent> socket;
+    late VoiceMode nextMode;
     late StreamController<Uint8List> chunks;
     late FakeLifecycleSource lifecycle;
     late VoiceInputCubit first;
@@ -175,7 +176,9 @@ void main() {
       final voiceMode = _MockVoiceModeRepository();
       when(voiceMode.load).thenAnswer((_) async {});
       when(() => voiceMode.onDeviceEnabled).thenReturn(false);
-      when(() => voiceMode.mode).thenReturn(mode);
+      // Only the first dictation is live.
+      nextMode = mode;
+      when(() => voiceMode.mode).thenAnswer((_) => nextMode);
       final service = VoiceTranscriptionService(
         repository: repository,
         voiceModeRepository: voiceMode,
@@ -193,10 +196,10 @@ void main() {
         ),
       );
       first = VoiceInputCubit(
-        dictation: VoiceDictation(service: service, session: service.createSession(allowLive: true)),
+        dictation: VoiceDictation(service: service, session: service.createSession()),
       );
       second = VoiceInputCubit(
-        dictation: VoiceDictation(service: service, session: service.createSession(allowLive: false)),
+        dictation: VoiceDictation(service: service, session: service.createSession()),
       );
     }
 
@@ -218,6 +221,7 @@ void main() {
       chunks.add(Uint8List(3200));
       await pumpEventQueue();
       expect(first.state, isA<VoiceInputLiveRecording>());
+      nextMode = const VoiceModeAfterRecording();
     }
 
     final ways = <String, void Function()>{
@@ -275,6 +279,7 @@ void main() {
       await pumpEventQueue();
       unawaited(first.startRecording());
       await pumpEventQueue();
+      nextMode = const VoiceModeAfterRecording();
       unawaited(first.cancel());
       await pumpEventQueue();
       unawaited(second.startRecording());

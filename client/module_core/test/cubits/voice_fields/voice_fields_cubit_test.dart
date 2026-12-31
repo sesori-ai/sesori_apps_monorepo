@@ -12,11 +12,17 @@ final _surface = VoiceSurface(
     _taken.add(words);
     return true;
   },
+  round: () => (page: null, whatChanged: null, partsSent: 0),
 );
 final VoiceFieldId _refine = (surface: _surface, kind: VoiceFieldKind.refineNote, id: "page");
 final VoiceFieldId _reject = (surface: _surface, kind: VoiceFieldKind.rejectNote, id: "page");
 
+ConnectionStatus _on({required String? computer}) => ConnectionStatus.connectionLost(
+  config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: computer),
+);
+
 void main() {
+  late MockConnectionService connection;
   late MockVoiceTranscriptionService service;
   late MockVoiceTranscriptionSession session;
   late FakeAuthSession authSession;
@@ -28,7 +34,9 @@ void main() {
     when(() => service.stopAndTranscribe(session: session))
         .thenAnswer((_) async => afterRecordingResult(transcript: "Shorter"));
     authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
-    cubit = VoiceFieldsCubit(service: service, authSession: authSession);
+    connection = MockConnectionService();
+    when(() => connection.currentStatus).thenReturn(_on(computer: "studio"));
+    cubit = VoiceFieldsCubit(service: service, connectionService: connection, authSession: authSession);
     addTearDown(authSession.dispose);
     addTearDown(cubit.close);
   });
@@ -69,14 +77,47 @@ void main() {
     _taken.clear();
     cubit.deliver(field: _refine, words: "Shorter");
     expect(_taken, ["Shorter"]);
-    final closed = VoiceSurface(item: "page", take: ({required field, required words}) => fail("closed"))..close();
+    final closed = VoiceSurface(
+      item: "page",
+      take: ({required field, required words}) => fail("closed"),
+      round: () => null,
+    )..close();
     final VoiceFieldId late = (surface: closed, kind: VoiceFieldKind.note, id: "page");
     cubit
       ..deliver(field: late, words: "Late")
       ..deliver(field: late, words: "Later");
-    expect(cubit.state.homelessWords, ["Late", "Later"]);
-    cubit.dropHomelessWords(words: "Late");
-    expect(cubit.state.homelessWords, ["Later"]);
+    expect(cubit.state.homelessWords, [(words: "Late", isElsewhere: false), (words: "Later", isElsewhere: false)]);
+    cubit.dropHomelessWords(words: (words: "Late", isElsewhere: false));
+    expect(cubit.state.homelessWords, [(words: "Later", isElsewhere: false)]);
+  });
+
+  for (final (computer, isElsewhere) in [("office", true), ("studio", false), (null, false)]) {
+    test("lost words know that the computer is now $computer", () async {
+      final surface = VoiceSurface(item: "other", take: ({required field, required words}) => false, round: () => null);
+      final VoiceFieldId field = (surface: surface, kind: VoiceFieldKind.note, id: "other");
+      await cubit.startRecording(field: field);
+      when(() => connection.currentStatus).thenReturn(_on(computer: computer));
+      cubit.deliver(field: field, words: "Late");
+      expect(cubit.state.homelessWords, [(words: "Late", isElsewhere: isElsewhere)]);
+    });
+  }
+
+  test("a recording still running stays with the opening it was started on", () async {
+    final first = VoiceSurface(
+      item: "page",
+      take: ({required field, required words}) => true,
+      round: () => (page: null, whatChanged: null, partsSent: 0),
+    );
+    final VoiceFieldId field = (surface: first, kind: VoiceFieldKind.note, id: "page");
+    await cubit.startRecording(field: field);
+    final next = VoiceSurface(
+      item: "page",
+      take: ({required field, required words}) => true,
+      round: () => (page: null, whatChanged: null, partsSent: 0),
+    );
+    cubit.open(surface: next);
+    expect(cubit.state.dictations.keys, [field]);
+    expect(first.take(field: field, words: "Late"), isFalse);
   });
 
   for (final (description, ended) in [
@@ -86,7 +127,11 @@ void main() {
     test("$description ends every dictation without its words", () async {
       await cubit.startRecording(field: _refine);
       await cubit.startRecording(field: _reject);
-      final closed = VoiceSurface(item: "page", take: ({required field, required words}) => fail("closed"))..close();
+      final closed = VoiceSurface(
+        item: "page",
+        take: ({required field, required words}) => fail("closed"),
+        round: () => null,
+      )..close();
       cubit.deliver(field: (surface: closed, kind: VoiceFieldKind.note, id: "page"), words: "Late");
       authSession.emit(ended);
       await pumpEventQueue();

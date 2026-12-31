@@ -17,8 +17,7 @@ class VoiceDictation({
 }) {
   /// A new one, which whoever asked for it closes.
   @factoryMethod
-  new create({required VoiceTranscriptionService service})
-    : this(service: service, session: service.createSession(allowLive: true));
+  new create({required VoiceTranscriptionService service}) : this(service: service, session: service.createSession());
 
   late final StreamSubscription<void> _maxDurationSubscription;
   late final StreamSubscription<VoiceLiveEvent> _liveEventSubscription;

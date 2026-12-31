@@ -16,7 +16,11 @@ import "../../../support/image_actions_fixture.dart";
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
   @override
-  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+  final VoiceSurface voiceSurface = VoiceSurface(
+    item: "page",
+    take: ({required field, required words}) => false,
+    round: () => null,
+  );
 }
 
 PageQuestion _choice({required String id, required String title}) => PageQuestion(

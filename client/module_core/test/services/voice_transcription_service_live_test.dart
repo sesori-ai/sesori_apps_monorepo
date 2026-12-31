@@ -92,7 +92,7 @@ void main() {
 
   /// A session whose voice mode and host support have both answered.
   Future<VoiceTranscriptionSession> createSession() async {
-    final created = service.createSession(allowLive: true);
+    final created = service.createSession();
     service.liveEventStream(session: created).listen(events.add);
     await pumpEventQueue();
     return created;
@@ -274,15 +274,6 @@ void main() {
       verify(() => repository.openOnDevice(sampleRate: any(named: "sampleRate"))).called(1);
     });
 
-    test("a session that doesn't allow live keeps recording first", () async {
-      session = service.createSession(allowLive: false);
-      await pumpEventQueue();
-      await service.start(session: session);
-
-      verify(capture.start).called(1);
-      verifyNever(repository.prepareOnDevice);
-    });
-
     test("an engine that won't start falls back to recording for the server", () async {
       when(
         () => repository.openOnDevice(sampleRate: any(named: "sampleRate")),
@@ -306,7 +297,7 @@ void main() {
     test("a hold before the mode has answered records, and never waits for the answer", () async {
       final load = Completer<void>();
       when(voiceModeRepository.load).thenAnswer((_) => load.future);
-      session = service.createSession(allowLive: true);
+      session = service.createSession();
 
       await service.start(session: session);
 
@@ -319,7 +310,7 @@ void main() {
     test("a hold before the host has answered records", () async {
       final support = Completer<bool>();
       when(capture.supportsPcmStream).thenAnswer((_) => support.future);
-      session = service.createSession(allowLive: true);
+      session = service.createSession();
       await pumpEventQueue();
 
       await service.start(session: session);
@@ -346,18 +337,6 @@ void main() {
       await service.start(session: session);
 
       verifyNever(capture.supportsPcmStream);
-      verify(capture.start).called(1);
-    });
-
-    test("a surface that keeps recording first neither loads the mode nor goes live", () async {
-      session = service.createSession(allowLive: false);
-      await pumpEventQueue();
-
-      await service.start(session: session);
-
-      verifyNever(voiceModeRepository.load);
-      verifyNever(capture.supportsPcmStream);
-      verifyNever(capture.startPcmStream);
       verify(capture.start).called(1);
     });
 
@@ -1495,7 +1474,7 @@ void main() {
         var limitReached = 0;
         late VoiceTranscriptionSession created;
         unawaited(() async {
-          created = service.createSession(allowLive: true);
+          created = service.createSession();
           service.maxDurationReachedStream(session: created).listen((_) => limitReached++);
           await pumpEventQueue();
           await service.start(session: created);

@@ -3147,6 +3147,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceTooLateTitle => 'This is already closed. What you said wasn\'t added.';
 
   @override
+  String get voiceElsewhereTitle => 'This is on another computer now. What you said wasn\'t added.';
+
+  @override
   String get voiceTooLateCopy => 'Copy text';
 
   @override

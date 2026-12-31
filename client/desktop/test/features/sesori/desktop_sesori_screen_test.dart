@@ -2207,7 +2207,7 @@ class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implem
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit {
   @override
   VoiceSurface todoVoiceSurface({required String todoId}) =>
-      VoiceSurface(item: todoId, take: ({required field, required words}) => false);
+      VoiceSurface(item: todoId, take: ({required field, required words}) => false, round: () => null);
 }
 
 class _MockSesoriFirstSetupCubit() extends MockCubit<SesoriFirstSetupState> implements SesoriFirstSetupCubit;

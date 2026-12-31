@@ -218,6 +218,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
                     child: VoiceFieldsScope(
                       createCubit: () => VoiceFieldsCubit(
                         service: getIt<VoiceTranscriptionService>(),
+                        connectionService: getIt<ConnectionService>(),
                         authSession: getIt<AuthSession>(),
                       ),
                       child: child ?? const SizedBox.shrink(),

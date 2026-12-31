@@ -42,14 +42,12 @@ class VoiceTranscriptionService({
   @disposeMethod
   Future<void> dispose() => _appLeaves.cancel();
 
-  /// [allowLive] is false where dictation keeps recording first, whatever the
-  /// voice mode says. A change of mode applies from the next session.
-  VoiceTranscriptionSession createSession({required bool allowLive}) {
+  /// A change of the voice mode applies from the next session.
+  VoiceTranscriptionSession createSession() {
     final session = VoiceTranscriptionSession._(
       captureSession: _capture.createSession(),
-      allowLive: allowLive,
     );
-    if (allowLive) unawaited(_loadLiveAvailability(session: session));
+    unawaited(_loadLiveAvailability(session: session));
     return session;
   }
 
@@ -168,7 +166,7 @@ class VoiceTranscriptionService({
     // Read once, here: the dictation keeps this mode whatever the switches do next.
     final mode = _chooseMode(session: session);
     // The model may have finished downloading, which the next hold can then use.
-    if (session._allowLive && !session._canRunOnDevice) unawaited(_checkOnDevice(session: session));
+    if (!session._canRunOnDevice) unawaited(_checkOnDevice(session: session));
 
     try {
       if (previous != session) _requestFinish(session: previous);
@@ -694,7 +692,6 @@ class VoiceTranscriptionService({
 
 class VoiceTranscriptionSession._({
   required final VoiceCaptureSession _captureSession,
-  required final bool _allowLive,
 }) {
   final StreamController<void> _maxDurationReachedController = StreamController<void>.broadcast();
   final StreamController<VoiceLiveEvent> _liveEventsController = StreamController<VoiceLiveEvent>.broadcast(sync: true);
