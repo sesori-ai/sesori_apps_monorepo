@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:sesori_bridge/src/api/database/database.dart' show AppDatabase;
 import 'package:sesori_bridge/src/runtime/plugin_registry.dart' show knownPlugins, preferredDefaultPluginId;
 import 'package:sesori_shared/sesori_shared.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 const String _accessToken = 'supervised-e2e-access-token';
@@ -130,6 +132,51 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 6)),
   );
+
+  test('refuses data from a newer version and leaves every file as it was', () async {
+    final String? executable = _resolveBridgeExecutable();
+    if (executable == null) {
+      markTestSkipped('Build the helper first (`dart build cli -o build/cli`).');
+      return;
+    }
+    final Directory root = await Directory.systemTemp.createTemp('sesori-newer-data-e2e-');
+    addTearDown(() => root.delete(recursive: true));
+    final Directory home = await Directory(p.join(root.path, 'home')).create();
+    final Directory data = await Directory(p.join(root.path, 'data')).create();
+    // What this version would replace if it got as far as reading them.
+    final File config = File(p.join(home.path, '.config', 'sesori', 'config.json'));
+    await config.parent.create(recursive: true);
+    await config.writeAsString('{"releaseTrack": "from-the-future", "newerSetting": true}');
+    await File(p.join(data.path, 'identity_key')).writeAsString('newer format');
+    final Database newerDatabase = sqlite3.open(p.join(data.path, AppDatabase.fileName))
+      ..execute('PRAGMA journal_mode = WAL')
+      ..execute('CREATE TABLE newer (value TEXT)')
+      ..userVersion = AppDatabase.currentSchemaVersion + 1;
+    newerDatabase.close();
+    Map<String, String> files() => {
+      for (final File file in root.listSync(recursive: true).whereType<File>())
+        p.relative(file.path, from: root.path): base64.encode(file.readAsBytesSync()),
+    };
+    final Map<String, String> before = files();
+
+    for (final (:arguments, :exitCode) in [
+      (arguments: const <String>[], exitCode: 1),
+      (
+        arguments: const <String>['--control-url', 'ws://127.0.0.1:1'],
+        exitCode: BridgeSupervisedExitCode.dataFromNewerVersion.code,
+      ),
+    ]) {
+      final ProcessResult result = await Process.run(
+        executable,
+        <String>[...arguments, '--data-dir', data.path],
+        environment: _isolatedEnvironment(home: home),
+      ).timeout(_operationTimeout);
+
+      expect(result.exitCode, exitCode);
+      expect(result.stderr, contains(bridgeDataFromNewerVersionMessage));
+      expect(files(), before);
+    }
+  });
 }
 
 String? _resolveBridgeExecutable() {

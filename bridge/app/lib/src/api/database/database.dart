@@ -91,10 +91,12 @@ part "database.g.dart";
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
 class AppDatabase(super.e) extends _$AppDatabase {
+  static const fileName = "sesori.db";
+  static const currentSchemaVersion = 68;
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 68;
+  int get schemaVersion => currentSchemaVersion;
 
   /// Never bind what a user wrote in a migration: if the database closes midway,
   /// the error still quotes the values, and it ends up in logs.
@@ -703,7 +705,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static AppDatabase create({required String dataDirectory}) {
     final directory = createHardenedDirectory(directoryPath: dataDirectory);
     return openFile(
-      file: createHardenedFile(filePath: path.join(directory.path, "sesori.db")),
+      file: createHardenedFile(filePath: path.join(directory.path, fileName)),
     );
   }
 

@@ -5,7 +5,8 @@ import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show BridgeSupervisedExitCode, ControlStartupState;
+import "package:sesori_shared/sesori_shared.dart"
+    show BridgeSupervisedExitCode, ControlStartupState, bridgeDataFromNewerVersionMessage;
 
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/control_channel_server.dart";
@@ -600,6 +601,11 @@ class BridgeProcessService.forTesting({
       case BridgeSupervisedExitCode.bridgeContention:
         _crashCount = 0;
         _scheduleContentionRecheck(generation: generation);
+        return;
+      case BridgeSupervisedExitCode.dataFromNewerVersion:
+        // Starting again can't help until the newest version is installed.
+        _crashCount = 0;
+        _publish(const BridgeProcessStartFailed(message: bridgeDataFromNewerVersionMessage));
         return;
       case BridgeSupervisedExitCode.controlChannelLost || null:
         _scheduleCrashRetry(

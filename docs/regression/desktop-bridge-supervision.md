@@ -103,6 +103,13 @@ and keep native close/quit behavior safe.
   logs the refusal without replacing repair guidance with crash backoff; ordinary
   startup errors keep their existing handling. The identity check is not signature
   verification.
+- After an older version was put back, its bridge finds databases a newer version
+  last used. It stops before it reads or writes anything else, so the newer
+  version finds its data, settings and keys as it left them, and before it could
+  replace a newer bridge that still runs. The cockpit shows "Your data is from a
+  newer version of Sesori. Install the newest version again. Nothing is lost."
+  with Retry and doesn't start the bridge again by itself. A bridge started in a
+  terminal prints the same sentence.
   On macOS and Linux the supervised helper receives the user's full login-shell
   environment, so harnesses installed outside launchd's or the graphical
   session's default PATH and harness configuration exported from a shell
