@@ -464,9 +464,8 @@ class OpenCodeApi({required final OpenCodeRawHttpClient _client}) {
     required String? directory,
     required QuestionReplyBody body,
   }) async {
-    final encodedBody = jsonEncode(body.toJson());
-    Log.d("[question-api] POST /question/$questionId/reply body=$encodedBody");
-    final response = await _client.post(
+    Log.d("[question-api] POST /question/$questionId/reply");
+    final response = await _client.postAnswer(
       path: "/question/$questionId/reply",
       headers: {
         _directoryOpenCodeHeader: ?_directoryHeaderValue(
@@ -474,9 +473,9 @@ class OpenCodeApi({required final OpenCodeRawHttpClient _client}) {
         ), // doesn't work well with the directory header
         "content-type": "application/json",
       },
-      body: encodedBody,
+      body: jsonEncode(body.toJson()),
     );
-    Log.d("[question-api] POST /question/$questionId/reply => ${response.statusCode} body=${response.body}");
+    Log.d("[question-api] POST /question/$questionId/reply => ${response.statusCode}");
   }
 
   Future<void> replyToPermission({

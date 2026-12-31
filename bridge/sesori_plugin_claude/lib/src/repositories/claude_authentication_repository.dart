@@ -43,7 +43,9 @@ final class ClaudeAuthenticationRepository({
   /// accepted. Never completes for `auth login`.
   Future<String> get oauthToken => _oauthToken.future;
 
-  /// The last stderr lines with URLs removed, for local failure logs.
+  ClaudePastedCode? _submittedCode;
+
+  /// The last stderr lines with URLs and the submitted code removed, for local failure logs.
   String get stderrTail => _stderrTail.join("\n");
 
   /// Spawns the CLI and completes with the sign-in URL it prints. Fails when
@@ -112,7 +114,7 @@ final class ClaudeAuthenticationRepository({
     _pipes.add(
       _decodeLines(bytes: process.stderr).listen(
         (line) {
-          _stderrTail.add(_parser.redactLine(line: line));
+          _stderrTail.add(_withoutCode(line: _parser.redactLine(line: line)));
           if (_stderrTail.length > _stderrTailLines) _stderrTail.removeAt(0);
         },
         onError: (Object error, StackTrace stackTrace) => Log.w("[claude] login stderr failed", error, stackTrace),
@@ -133,10 +135,14 @@ final class ClaudeAuthenticationRepository({
     return await _authorizationUri.future;
   }
 
+  String _withoutCode({required String line}) =>
+      _submittedCode?.value.split("#").fold<String>(line, (rest, part) => rest.replaceAll(part, "<code>")) ?? line;
+
   /// Writes [code] to the CLI as one line. The bridge runtime allows one
   /// submission per operation.
   Future<void> submitCode({required ClaudePastedCode code}) async {
     final process = await _started();
+    _submittedCode = code;
     switch (_command) {
       case ClaudeLoginCommand.authLogin:
         process.stdin.add(utf8.encode("${code.value}\n"));

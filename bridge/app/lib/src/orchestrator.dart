@@ -4463,7 +4463,7 @@ class OrchestratorSession._({
           jsonDecodeMap(utf8.decode(decrypted)),
         );
       } on Object catch (error, stackTrace) {
-        Log.w("failed to parse decrypted relay message from inactive connID=$connID", error, stackTrace);
+        Log.w("failed to parse decrypted relay message from inactive connID=$connID", error.runtimeType, stackTrace);
         return;
       }
 
@@ -4530,7 +4530,7 @@ class OrchestratorSession._({
         jsonDecodeMap(utf8.decode(decrypted)),
       );
     } on Object catch (error, stackTrace) {
-      Log.w("failed to parse encrypted relay message from connID=$connID", error, stackTrace);
+      Log.w("failed to parse encrypted relay message from connID=$connID", error.runtimeType, stackTrace);
       return;
     }
 

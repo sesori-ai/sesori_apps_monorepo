@@ -535,4 +535,41 @@ void main() {
       );
     });
   });
+
+  test("a refused question answer is reported by its route and status", () async {
+    final log = StringBuffer();
+    final level = Log.level;
+    Log.level = LogLevel.debug;
+    Log.sink = log.writeln;
+    addTearDown(() {
+      Log.level = level;
+      Log.sink = null;
+    });
+    final api = OpenCodeApi(
+      client: OpenCodeRawHttpClient(
+        serverURL: "http://localhost:1234",
+        password: "test-pass",
+        client: MockClient((request) async => http.Response("refused: ${request.body}", 400)),
+      ),
+    );
+
+    await expectLater(
+      api.replyToQuestion(
+        questionId: "question-1",
+        directory: "/repo",
+        body: const QuestionReplyBody(
+          answers: [
+            ["made-up value"],
+          ],
+        ),
+      ),
+      throwsA(
+        isA<OpenCodeApiException>()
+            .having((error) => error.statusCode, "status", 400)
+            .having((error) => "$error", "text", contains("/question/question-1/reply"))
+            .having((error) => "$error", "text", isNot(contains("made-up value"))),
+      ),
+    );
+    expect("$log", allOf(contains("/question/question-1/reply"), isNot(contains("made-up value"))));
+  });
 }

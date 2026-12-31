@@ -478,7 +478,7 @@ class OpenCodeV2Api({
 
   Future<void> replyForm({required String sessionId, required String formId, required FormReply body}) async {
     await _response(
-      request: _client.post(
+      request: _client.postAnswer(
         path: "${_sessionPath(sessionId: sessionId)}/form/${Uri.encodeComponent(formId)}/reply",
         headers: _jsonHeaders,
         body: jsonEncode(body.toJson()),
