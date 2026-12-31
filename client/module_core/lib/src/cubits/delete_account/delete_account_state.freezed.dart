@@ -214,32 +214,70 @@ String toString() {
 
 
 class DeleteAccountFailed implements DeleteAccountState {
-  const DeleteAccountFailed();
+  const DeleteAccountFailed({required this.mayBeDeleted});
   
 
+/// Whether the account may be gone all the same, as a delete request got no
+/// clear answer. When false, nothing was deleted.
+ final  bool mayBeDeleted;
 
-
+/// Create a copy of DeleteAccountState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DeleteAccountFailedCopyWith<DeleteAccountFailed> get copyWith => _$DeleteAccountFailedCopyWithImpl<DeleteAccountFailed>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DeleteAccountFailed);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DeleteAccountFailed&&(identical(other.mayBeDeleted, mayBeDeleted) || other.mayBeDeleted == mayBeDeleted));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,mayBeDeleted);
+}
 
 @override
 String toString() {
-    return 'DeleteAccountState.failed()';
+    return 'DeleteAccountState.failed(mayBeDeleted: $mayBeDeleted)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $DeleteAccountFailedCopyWith<$Res> implements $DeleteAccountStateCopyWith<$Res> {
+  factory $DeleteAccountFailedCopyWith(DeleteAccountFailed value, $Res Function(DeleteAccountFailed) _then) = _$DeleteAccountFailedCopyWithImpl;
+@useResult
+$Res call({
+ bool mayBeDeleted
+});
 
 
+
+
+}
+/// @nodoc
+class _$DeleteAccountFailedCopyWithImpl<$Res>
+    implements $DeleteAccountFailedCopyWith<$Res> {
+  _$DeleteAccountFailedCopyWithImpl(this._self, this._then);
+
+  final DeleteAccountFailed _self;
+  final $Res Function(DeleteAccountFailed) _then;
+
+/// Create a copy of DeleteAccountState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? mayBeDeleted = null,}) {
+  return _then(DeleteAccountFailed(
+mayBeDeleted: null == mayBeDeleted ? _self.mayBeDeleted : mayBeDeleted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 // dart format on

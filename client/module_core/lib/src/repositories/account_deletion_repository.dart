@@ -103,7 +103,8 @@ class AccountDeletionRepository({
           AccountDeletionErrorCode.differentAccount => const AccountProofDifferentAccount(),
           AccountDeletionErrorCode.proofRejected => rejected,
           AccountDeletionErrorCode.deletionPassInvalid ||
-          AccountDeletionErrorCode.unknown => const AccountProofFailed(),
+          AccountDeletionErrorCode.unknown ||
+          null => const AccountProofFailed(),
         };
     }
   }
@@ -125,6 +126,9 @@ class AccountDeletionRepository({
       case ErrorResponse(:final error):
         logw("Deleting the account was refused", error);
         return switch (_codeOf(error: error)) {
+          // Without a code it isn't the server's own answer, but for example a
+          // gateway's, and the request may have reached the server.
+          null => const AccountDeletionUnanswered(),
           AccountDeletionErrorCode.deletionPassInvalid => const AccountDeletionPassInvalid(),
           AccountDeletionErrorCode.differentAccount ||
           AccountDeletionErrorCode.proofRejected ||
@@ -133,7 +137,8 @@ class AccountDeletionRepository({
     }
   }
 
-  AccountDeletionErrorCode _codeOf({required ApiError error}) {
+  /// Null when the answer has no code.
+  AccountDeletionErrorCode? _codeOf({required ApiError error}) {
     if (error case NonSuccessCodeError(:final rawErrorString?)) {
       try {
         return AccountDeletionErrorResponse.fromJson(jsonDecodeMap(rawErrorString)).error;
@@ -141,7 +146,7 @@ class AccountDeletionRepository({
         logw("The auth server's refusal has no readable code", parseError);
       }
     }
-    return AccountDeletionErrorCode.unknown;
+    return null;
   }
 
   /// The client lets a timeout and a connection lost during the TLS handshake

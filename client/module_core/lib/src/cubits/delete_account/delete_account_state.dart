@@ -25,6 +25,9 @@ sealed class DeleteAccountState with _$DeleteAccountState {
 
   const factory deleting() = DeleteAccountDeleting;
 
-  /// Nothing was deleted.
-  const factory failed() = DeleteAccountFailed;
+  const factory failed({
+    /// Whether the account may be gone all the same, as a delete request got no
+    /// clear answer. When false, nothing was deleted.
+    required bool mayBeDeleted,
+  }) = DeleteAccountFailed;
 }

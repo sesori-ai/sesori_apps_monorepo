@@ -6,6 +6,7 @@ import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -23,6 +24,18 @@ void main() {
 
   setUpAll(registerCoreFallbackValues);
 
+  AccountDeletionService createService() => AccountDeletionService(
+    repository: AccountDeletionRepository(
+      api: AccountDeletionApi(client: server),
+      deviceDescriptorProvider: _DeviceDescriptor(),
+    ),
+    analyticsPreferenceRepository: analyticsPreferences,
+    deviceSigner: deviceSigner,
+    authSession: authSession,
+    authTokenProvider: tokenProvider,
+    urlLauncher: urlLauncher,
+  );
+
   setUp(() {
     server = _Server();
     authSession = _AuthSession();
@@ -34,17 +47,7 @@ void main() {
     when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => "token");
     urlLauncher = MockUrlLauncher();
     when(() => urlLauncher.launch(any())).thenAnswer((_) async => true);
-    service = AccountDeletionService(
-      repository: AccountDeletionRepository(
-        api: AccountDeletionApi(client: server),
-        deviceDescriptorProvider: _DeviceDescriptor(),
-      ),
-      analyticsPreferenceRepository: analyticsPreferences,
-      deviceSigner: deviceSigner,
-      authSession: authSession,
-      authTokenProvider: tokenProvider,
-      urlLauncher: urlLauncher,
-    );
+    service = createService();
   });
 
   group("offer", () {
@@ -238,7 +241,7 @@ void main() {
     test("a session that ends after an unanswered request means it's deleted", () {
       server.answers.add(null);
       server.onRequest = () {
-        if (server.requests.length > 1) authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+        if (server.requests.length > 1) authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
       };
       server.fallback = (401, {"error": "unauthorized"});
       expect(delete(), isA<AccountDeleted>().having((it) => it.userId, "user", "user-1"));
@@ -246,7 +249,7 @@ void main() {
     });
 
     test("a session that ended elsewhere before any request arrived isn't a deletion", () {
-      server.onRequest = () => authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+      server.onRequest = () => authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
       server.fallback = (401, {"error": "unauthorized"});
       expect(delete(), const AccountDeletionFailed());
       expectCleared(cleared: false);
@@ -262,14 +265,124 @@ void main() {
         server.answers.add((status, {"error": code}));
         expect(delete(), outcome, reason: code);
         expect(server.requests, hasLength(1));
+        expect(service.mayBeDeleted, isFalse, reason: code);
         expectCleared(cleared: false);
       }
+    });
+
+    test("a request that arrived, with every answer lost, may have deleted the account; Try again finds out", () {
+      // The server records the deletion, but no answer comes back.
+      expect(delete(), const AccountDeletionFailed());
+      expect(server.requests, hasLength(4));
+      expect(service.mayBeDeleted, isTrue);
+      expectCleared(cleared: false);
+
+      // A failure of its own says nothing about the earlier request.
+      server.answers.add((500, {"error": "internal"}));
+      expect(delete(), const AccountDeletionFailed());
+      expect(service.mayBeDeleted, isTrue);
+
+      server.answers.add((200, {"status": "deleted", "appleAccess": "not_applicable"}));
+      expect(delete(), isA<AccountDeleted>());
+      expectCleared(cleared: true);
+    });
+
+    group("the account is already gone, but every answer got lost:", () {
+      late DeleteAccountCubit flow;
+
+      // The sheet's own flow, up to "We couldn't reach Sesori".
+      void loseEveryAnswer(FakeAsync async) {
+        server.answers.addAll([
+          (200, {"user": testAuthUser().toJson(), "accountDeletion": true}),
+          (200, {"deletionPass": "pass-1", "expiresIn": 600}),
+        ]);
+        // Its listener has to run on the fake clock too.
+        service = createService();
+        flow = DeleteAccountCubit(service: service, onDeleted: ({required userId}) async {});
+        async.flushMicrotasks();
+        flow.confirm();
+        unawaited(flow.proveWithPassword(password: "secret"));
+        async.elapse(const Duration(minutes: 1));
+        expect(flow.state, const DeleteAccountState.failed(mayBeDeleted: true));
+        expect(service.deleted.value, isNull);
+      }
+
+      for (final tokenRefused in [false, true]) {
+        test("Try again ends on Account deleted${tokenRefused ? ", also when the token is refused" : ""}", () {
+          fakeAsync((async) {
+            loseEveryAnswer(async);
+            final states = <DeleteAccountState>[];
+            final subscription = flow.stream.listen(states.add);
+            if (tokenRefused) {
+              server.onRequest = () => authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+              server.fallback = (401, {"error": "unauthorized"});
+            } else {
+              server.answers.add((200, {"status": "deleted", "appleAccess": "not_applicable"}));
+            }
+            unawaited(flow.retry());
+            async.elapse(const Duration(seconds: 3));
+
+            expect(service.deleted.value, isNotNull);
+            expect(authSession.cleared, ["user-1"]);
+            expect(states, [const DeleteAccountState.deleting()]);
+            unawaited(subscription.cancel());
+          });
+        });
+      }
+
+      test("after Close, the next refused refresh says Account deleted", () {
+        fakeAsync((async) {
+          loseEveryAnswer(async);
+          flow.cancel();
+          async.elapse(const Duration(minutes: 5));
+          expect(service.deleted.value, isNull);
+
+          authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+          async.flushMicrotasks();
+          expect(service.deleted.value, AppleAccess.unknown);
+          expect(authSession.cleared, ["user-1"]);
+          verify(deviceSigner.forgetDeviceKey).called(1);
+        });
+      });
+
+      test("logging out or signing in again proves nothing, and a later end is an ordinary one", () {
+        for (final state in [
+          const AuthState.unauthenticated(),
+          AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2")),
+        ]) {
+          fakeAsync((async) {
+            loseEveryAnswer(async);
+            authSession.emit(state);
+            async.flushMicrotasks();
+            authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+            async.flushMicrotasks();
+            expect(service.deleted.value, isNull);
+            expect(authSession.cleared, isEmpty);
+            authSession.emit(AuthState.authenticated(user: testAuthUser()));
+            async.flushMicrotasks();
+          });
+        }
+      });
+    });
+
+    test("a pass the server refuses proves that the earlier request didn't arrive", () {
+      expect(delete(), const AccountDeletionFailed());
+      server.answers.add((403, {"error": "deletion_pass_invalid"}));
+      expect(delete(), const AccountDeletionNeedsProof());
+      expect(service.mayBeDeleted, isFalse);
+    });
+
+    test("a gateway's error isn't the server's answer", () {
+      server.fallback = (502, {"message": "Bad gateway"});
+      expect(delete(), const AccountDeletionFailed());
+      expect(server.requests, hasLength(4));
+      expect(service.mayBeDeleted, isTrue);
     });
 
     test("a session that ends on Try again, after no answer at all, means it's deleted", () {
       expect(delete(), const AccountDeletionFailed());
       when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async {
-        authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+        authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
         return null;
       });
       server.fallback = (401, {"error": "unauthorized"});
@@ -282,6 +395,7 @@ void main() {
         when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) => token);
         expect(delete(), const AccountDeletionFailed());
         expect(server.requests, isEmpty);
+        expect(service.mayBeDeleted, isFalse);
       }
     });
 
@@ -294,7 +408,7 @@ void main() {
 
     test("another account that signed in meanwhile keeps its session and device key", () {
       server.answers.add((200, {"status": "deleted", "appleAccess": "not_applicable"}));
-      server.onRequest = () => authSession.state = AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2"));
+      server.onRequest = () => authSession.emit(AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2")));
       expect(delete(), isA<AccountDeleted>());
       expect(service.deleted.value, isNull);
       expect(authSession.cleared, isEmpty);
@@ -348,12 +462,17 @@ class _Server() extends Fake implements AuthenticatedHttpApiClient {
 }
 
 class _AuthSession() extends Fake implements AuthSession {
-  AuthState state = AuthState.authenticated(user: testAuthUser());
+  final BehaviorSubject<AuthState> _states = BehaviorSubject.seeded(AuthState.authenticated(user: testAuthUser()));
   final List<String> cleared = [];
   void Function()? onClear;
 
   @override
-  AuthState get currentState => state;
+  AuthState get currentState => _states.value;
+
+  @override
+  ValueStream<AuthState> get authStateStream => _states.stream;
+
+  void emit(AuthState state) => _states.add(state);
 
   @override
   Future<void> clearDeletedAccount({required String userId}) async {

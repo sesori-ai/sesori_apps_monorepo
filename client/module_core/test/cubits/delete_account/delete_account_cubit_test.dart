@@ -26,6 +26,7 @@ void main() {
 
   setUp(() {
     service = _Service();
+    when(() => service.mayBeDeleted).thenReturn(false);
     hostCleanups = 0;
   });
 
@@ -72,7 +73,7 @@ void main() {
         const DeleteAccountState.signingIn(problem: DeleteAccountProofProblem.wrongPassword, waiting: false),
       ),
       (const AccountProofWithdrawn(), _signIn),
-      (const AccountProofFailed(), const DeleteAccountState.failed()),
+      (const AccountProofFailed(), const DeleteAccountState.failed(mayBeDeleted: false)),
     ]) {
       answerPassword(proof: proof);
       await cubit.proveWithPassword(password: "secret");
@@ -108,17 +109,31 @@ void main() {
     verifyNever(() => service.deleteAccount(deletionPass: any(named: "deletionPass")));
   });
 
+  test("a deletion nobody answered isn't called failed for sure, also when something throws", () async {
+    await open(offered: true);
+    cubit.confirm();
+    answerPassword(proof: const AccountProofPassed(deletionPass: "pass-1"));
+    when(() => service.mayBeDeleted).thenReturn(true);
+    answerDelete(outcome: const AccountDeletionFailed());
+    await cubit.proveWithPassword(password: "secret");
+    expect(cubit.state, const DeleteAccountState.failed(mayBeDeleted: true));
+
+    when(() => service.deleteAccount(deletionPass: "pass-1")).thenThrow(StateError("keychain"));
+    await cubit.retry();
+    expect(cubit.state, const DeleteAccountState.failed(mayBeDeleted: true));
+  });
+
   test("Try again sends the pass again while it still counts, else asks for a new proof", () async {
     await open(offered: true);
     cubit.confirm();
     answerPassword(proof: const AccountProofPassed(deletionPass: "pass-1"));
     answerDelete(outcome: const AccountDeletionFailed());
     await cubit.proveWithPassword(password: "secret");
-    expect(cubit.state, const DeleteAccountState.failed());
+    expect(cubit.state, const DeleteAccountState.failed(mayBeDeleted: false));
 
     answerDelete(outcome: const AccountDeletionNeedsProof());
     await cubit.retry();
-    expect(cubit.state, const DeleteAccountState.failed());
+    expect(cubit.state, const DeleteAccountState.failed(mayBeDeleted: false));
     verify(() => service.deleteAccount(deletionPass: "pass-1")).called(2);
 
     await cubit.retry();

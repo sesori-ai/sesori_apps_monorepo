@@ -81,7 +81,7 @@ class DeleteAccountCubit({
         case AccountProofWithdrawn():
           emit(const DeleteAccountState.signingIn(problem: null, waiting: false));
         case AccountProofFailed():
-          emit(const DeleteAccountState.failed());
+          emit(DeleteAccountState.failed(mayBeDeleted: _service.mayBeDeleted));
       }
     }
   }
@@ -111,7 +111,7 @@ class DeleteAccountCubit({
       case AccountDeletionFailed():
         break;
     }
-    if (!isClosed) emit(const DeleteAccountState.failed());
+    if (!isClosed) emit(DeleteAccountState.failed(mayBeDeleted: _service.mayBeDeleted));
   }
 
   @override

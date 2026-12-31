@@ -48,8 +48,34 @@ class AccountDeletionService({
   /// Apple access.
   ValueStream<AppleAccess?> get deleted => _deleted.stream;
 
-  /// The account a delete request got no answer for, so it may be deleted.
+  late final StreamSubscription<AuthState> _authStates;
+  bool _isDeleting = false;
+
+  /// The account a delete request got no clear answer for, until its session
+  /// ends or someone signs in.
   String? _unansweredUserId;
+
+  this {
+    _authStates = _authSession.authStateStream.listen((state) {
+      // While deleting, the requests themselves find out.
+      if (_isDeleting) return;
+      switch (state) {
+        case AuthUnauthenticated(sessionEnded: true):
+          // The deletion arrived and ended the session.
+          if (_unansweredUserId case final userId?) {
+            unawaited(_finish(userId: userId, appleAccess: AppleAccess.unknown));
+          }
+        case AuthUnauthenticated() || AuthAuthenticated():
+          _unansweredUserId = null;
+        case AuthInitial() || AuthAuthenticating() || AuthFailed():
+          break;
+      }
+    });
+  }
+
+  /// Whether the account may already be deleted, so nobody can say that it's
+  /// still there.
+  bool get mayBeDeleted => _unansweredUserId != null;
 
   void dismissDeleted() => _deleted.add(null);
 
@@ -85,6 +111,15 @@ class AccountDeletionService({
   /// Deletes the account. The request is safe to repeat, so one without an
   /// answer is sent again.
   Future<AccountDeletionOutcome> deleteAccount({required String deletionPass}) async {
+    _isDeleting = true;
+    try {
+      return await _delete(deletionPass: deletionPass);
+    } finally {
+      _isDeleting = false;
+    }
+  }
+
+  Future<AccountDeletionOutcome> _delete({required String deletionPass}) async {
     final authState = _authSession.currentState;
     if (authState is! AuthAuthenticated) return const AccountDeletionFailed();
     final userId = authState.user.id;
@@ -97,23 +132,29 @@ class AccountDeletionService({
     }
 
     for (var request = 1; request <= _maxDeleteRequests; request++) {
+      final wasUnanswered = _unansweredUserId == userId;
+      // Until a clear answer, also when something throws.
+      _unansweredUserId = userId;
       final answer = await _repository.deleteAccount(deletionPass: deletionPass);
       switch (answer) {
         case AccountDeletionDone(:final appleAccess):
           await _finish(userId: userId, appleAccess: appleAccess);
           return AccountDeleted(userId: userId);
         case AccountDeletionPassInvalid():
+          // A recorded deletion answers 200 whatever the pass, so there is none.
           _unansweredUserId = null;
           return const AccountDeletionNeedsProof();
         case AccountDeletionRefused():
-          _unansweredUserId = null;
+          // Says nothing about an earlier request that may have arrived.
+          if (!wasUnanswered) _unansweredUserId = null;
           return const AccountDeletionFailed();
         case AccountDeletionUnanswered():
-          _unansweredUserId = userId;
+          break;
         case AccountDeletionNotAuthenticated():
+          if (!wasUnanswered) _unansweredUserId = null;
           if (_authSession.currentState case AuthUnauthenticated(:final sessionEnded)) {
             // An earlier request arrived: the deletion ended this session.
-            if (sessionEnded && _unansweredUserId == userId) {
+            if (sessionEnded && wasUnanswered) {
               await _finish(userId: userId, appleAccess: AppleAccess.unknown);
               return AccountDeleted(userId: userId);
             }
@@ -122,11 +163,19 @@ class AccountDeletionService({
       }
       if (request < _maxDeleteRequests) await Future<void>.delayed(_retryDelay);
     }
-    return const AccountDeletionFailed();
+    switch (_authSession.currentState) {
+      case AuthUnauthenticated(sessionEnded: true) when mayBeDeleted:
+        await _finish(userId: userId, appleAccess: AppleAccess.unknown);
+        return AccountDeleted(userId: userId);
+      case AuthAuthenticated(:final user) when user.id == userId:
+        return const AccountDeletionFailed();
+      case AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthAuthenticated() || AuthFailed():
+        _unansweredUserId = null;
+        return const AccountDeletionFailed();
+    }
   }
 
   Future<void> _finish({required String userId, required AppleAccess appleAccess}) async {
-    _unansweredUserId = null;
     // Another account can have signed in while the answer was on its way.
     final isReplaced = switch (_authSession.currentState) {
       AuthAuthenticated(:final user) => user.id != userId,
@@ -143,6 +192,7 @@ class AccountDeletionService({
       what: "analytics choice",
       action: () => _analyticsPreferenceRepository.deleteLocal(userId: userId),
     );
+    _unansweredUserId = null;
   }
 
   Future<void> _attempt({required String what, required Future<void> Function() action}) async {
@@ -154,5 +204,8 @@ class AccountDeletionService({
   }
 
   @disposeMethod
-  Future<void> dispose() => _deleted.close();
+  Future<void> dispose() async {
+    await _authStates.cancel();
+    await _deleted.close();
+  }
 }

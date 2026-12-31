@@ -36,7 +36,7 @@ final class const AccountDeletionDone({required final AppleAccess appleAccess}) 
 /// The pass expired or was used. Nothing was deleted.
 final class const AccountDeletionPassInvalid() extends AccountDeletionAnswer;
 
-/// Nothing was deleted; the same pass may work later.
+/// This request deleted nothing; the same pass may work later.
 final class const AccountDeletionRefused() extends AccountDeletionAnswer;
 
 /// The access token was refused, or there was none to send.
