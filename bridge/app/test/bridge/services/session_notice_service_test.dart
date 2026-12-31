@@ -2005,9 +2005,23 @@ void main() {
       });
     });
 
-    test("a kept notice waits across a bridge restart and goes out once", () {
+    test("a kept notice waits across a bridge restart and goes out once", () async {
       final db = createTestDatabase();
       addTearDown(db.close);
+      await insertTestSession(
+        db: db,
+        sessionId: "s1",
+        backendSessionId: "backend-s1",
+        pluginId: "claude",
+        projectId: "/fixture",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
       run((async) {
         usedUp(resetAt: reset);
         final before = testKeptNotices(notices: service, database: db);
