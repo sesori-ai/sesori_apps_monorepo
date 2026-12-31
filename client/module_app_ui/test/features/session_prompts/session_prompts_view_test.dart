@@ -954,7 +954,7 @@ void main() {
       await tester.enterText(find.byType(TextField), "Prompt");
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
-      expect(find.text("Couldn't search earlier prompts"), findsOneWidget);
+      expect(find.text("Couldn't search this chat"), findsOneWidget);
       expect(_row("new"), findsOneWidget, reason: "the loaded match stays");
       expect(_row("old"), findsNothing);
 

@@ -2117,7 +2117,7 @@
   "@transcriptPromptsSearchingEarlier": {
     "description": "Last row of the Prompts screen while the bridge searches the whole text of every prompt and has not answered yet."
   },
-  "transcriptPromptsSearchEarlierFailed": "Couldn't search earlier prompts",
+  "transcriptPromptsSearchEarlierFailed": "Couldn't search this chat",
   "@transcriptPromptsSearchEarlierFailed": {
     "description": "Last row of the Prompts screen when the bridge's search of every prompt failed; the matches already shown stay."
   },

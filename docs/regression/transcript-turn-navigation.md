@@ -133,7 +133,8 @@ stored or sent to the bridge.
   opener with a smaller, lighter dot on the same rail. A row shows its number,
   one line of the prompt's text, or its first attachment's name, and its time
   of day where the prompt carries one, never repeating the date its header
-  names. Timed rows sit under sticky day headers ("Today",
+  names. Where large text on a narrow screen leaves no room for both, the row
+  keeps the prompt's words and leaves the time out. Timed rows sit under sticky day headers ("Today",
   "Yesterday", then the date), oldest day first, with a "No date" group above
   them for undated prompts; a session with no timed prompt shows no headers and
   no times. The list ends with "{n} prompts loaded"; an empty session with no
@@ -286,7 +287,7 @@ stored or sent to the bridge.
   150 ms shows no extra word; a slower one shows "Searching earlier prompts…"
   in place of the count until it answers, and the count then counts both. A
   failed bridge search keeps the loaded matches, ends the list with "Couldn't
-  search earlier prompts" and a Retry button that asks again; the list's end
+  search this chat" and a Retry button that asks again; the list's end
   keeps Retry's room and the tallest status's for the whole search, so it
   never jumps as they come and go, also when a status wraps at a large text
   size. An index arriving during a search starts the bridge's search. The desktop focuses the field

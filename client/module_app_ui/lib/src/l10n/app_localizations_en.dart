@@ -2601,7 +2601,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transcriptPromptsSearchingEarlier => 'Searching earlier prompts…';
 
   @override
-  String get transcriptPromptsSearchEarlierFailed => 'Couldn\'t search earlier prompts';
+  String get transcriptPromptsSearchEarlierFailed => 'Couldn\'t search this chat';
 
   @override
   String get transcriptPromptsSearchRetry => 'Retry';
