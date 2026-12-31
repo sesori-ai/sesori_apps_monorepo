@@ -30,6 +30,7 @@ Widget _app({
 
 const _errorText = "The request could not be completed.\nPlease try again.";
 const _terminalError = ErrorMessageCard(
+  continueTurn: null,
   message: MessageError(
     id: "error",
     sessionID: "session",
@@ -45,6 +46,7 @@ const _terminalError = ErrorMessageCard(
 
 const _abortText = "Pi response aborted";
 const _stoppedError = ErrorMessageCard(
+  continueTurn: null,
   message: MessageError(
     id: "stopped",
     sessionID: "session",

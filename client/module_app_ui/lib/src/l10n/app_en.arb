@@ -2738,7 +2738,7 @@
   "sessionDetailTurnInterruptedReason": "Sesori's bridge stopped during this turn",
   "@sessionDetailTurnInterruptedReason": {"description": "Reason after 'Interrupted' on the line that ends a turn the Sesori bridge stopped during, e.g. 'Interrupted · Sesori's bridge stopped during this turn'."},
   "sessionDetailContinueInterruptedTurn": "Continue",
-  "@sessionDetailContinueInterruptedTurn": {"description": "Button under the 'Interrupted' line of a turn the Sesori bridge cut off. Sends the agent a prompt asking it to continue where it left off."},
+  "@sessionDetailContinueInterruptedTurn": {"description": "Button under the 'Interrupted' line of a turn the Sesori bridge cut off, and under the error of a turn that failed. Sends the agent a prompt asking it to continue where it left off."},
   "sessionDetailContinueEditOpen": "Finish or cancel your edit first.",
   "@sessionDetailContinueEditOpen": {"description": "Alert shown when the user taps Continue under an interrupted turn while a message edit is open."},
   "sessionDetailContinueSessionWorking": "The agent is already working.",

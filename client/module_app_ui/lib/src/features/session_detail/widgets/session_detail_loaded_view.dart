@@ -440,9 +440,10 @@ class SessionDetailLoadedView extends StatelessWidget {
           : ({required commandIds}) =>
                 unawaited(context.read<SessionDetailCubit>().stopBackgroundCommands(commandIds: commandIds)),
       interruptedTurn: state.interruptedTurn,
-      onContinueInterruptedTurn: readOnly || !state.interaction.canInteract
+      failedTurn: state.failedTurn,
+      onContinueTurn: readOnly || !state.interaction.canInteract
           ? null
-          : context.read<SessionDetailCubit>().continueInterruptedTurn,
+          : context.read<SessionDetailCubit>().continueTurn,
       // Null once the start of the transcript is loaded,
       // so the list stops asking for more.
       onLoadOlderMessages: state.olderMessagesCursor == null

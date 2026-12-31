@@ -4839,7 +4839,7 @@ void main() {
       SessionInterruption interruption({required bool unacknowledged}) =>
           SessionInterruption(afterMessageId: "prompt", unacknowledged: unacknowledged);
 
-      void stubTranscript({required SessionInterruption? cutOff}) {
+      void stubTranscript({required SessionInterruption? cutOff, MessageWithParts? failure}) {
         stubSessionRepositoryGetSession(
           repository: mockSessionRepository,
           sessionId: sessionId,
@@ -4854,8 +4854,8 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => ApiResponse.success(
-            const MessageWithPartsResponse(
-              messages: [prompt],
+            MessageWithPartsResponse(
+              messages: [prompt, ?failure],
               nextCursor: null,
               userMessagesBefore: null,
               promptBefore: null,
@@ -4867,19 +4867,20 @@ void main() {
         );
       }
 
-      dynamic continueSend() => mockSourceRepository.sendMessage(
-        promptId: any(named: "promptId"),
-        sessionId: sessionId,
-        text: SessionDetailCubit.continueInterruptedTurnPrompt,
-        attachments: any(named: "attachments"),
-        agent: any(named: "agent"),
-        model: any(named: "model"),
-        variant: any(named: "variant"),
-        fastMode: any(named: "fastMode"),
-        command: null,
-        commandSource: any(named: "commandSource"),
-        computer: any(named: "computer"),
-      );
+      dynamic continueSend({String text = SessionDetailCubit.continueInterruptedTurnPrompt}) =>
+          mockSourceRepository.sendMessage(
+            promptId: any(named: "promptId"),
+            sessionId: sessionId,
+            text: text,
+            attachments: any(named: "attachments"),
+            agent: any(named: "agent"),
+            model: any(named: "model"),
+            variant: any(named: "variant"),
+            fastMode: any(named: "fastMode"),
+            command: null,
+            commandSource: any(named: "commandSource"),
+            computer: any(named: "computer"),
+          );
 
       test("a turn cut off before any reply ends under its prompt and Continue sends the prompt", () async {
         stubTranscript(cutOff: interruption(unacknowledged: false));
@@ -4900,8 +4901,34 @@ void main() {
             continueRefusal: null,
           ),
         );
-        expect(await cubit.continueInterruptedTurn(), isNull);
+        expect(await cubit.continueTurn(), isNull);
         verify(continueSend).called(1);
+      });
+
+      test("Continue under a failed turn sends its prompt once, however often it is tapped", () async {
+        stubTranscript(
+          cutOff: null,
+          failure: const MessageWithParts(
+            info: Message.error(
+              id: "error",
+              sessionID: sessionId,
+              agent: null,
+              modelID: null,
+              providerID: null,
+              errorName: "api_error",
+              errorMessage: "API Error: Connection closed mid-response.",
+              time: null,
+            ),
+            parts: [],
+          ),
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await _awaitLoaded(cubit);
+
+        final answers = await Future.wait([cubit.continueTurn(), cubit.continueTurn()]);
+        expect(answers, [null, TurnContinueRefusal.promptPending]);
+        verify(() => continueSend(text: "Continue where you stopped.")).called(1);
       });
 
       test("Continue sends nothing without an interrupted turn", () async {
@@ -4910,7 +4937,7 @@ void main() {
         addTearDown(cubit.close);
         await _awaitLoaded(cubit);
 
-        expect(await cubit.continueInterruptedTurn(), InterruptedTurnContinueRefusal.noInterruptedTurn);
+        expect(await cubit.continueTurn(), TurnContinueRefusal.noTurnToContinue);
         verifyNever(continueSend);
       });
 

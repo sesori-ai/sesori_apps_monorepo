@@ -63,17 +63,12 @@ class const InterruptedTurnLine({
   /// Whether a reply shows above it, whose inset it then shares.
   required final bool followsReply,
 
-  /// Sends the prompt that continues the turn; null hides Continue.
-  required final VoidCallback? onContinue,
-
-  /// Dims Continue while something holds it, as an edit does. A tap still
-  /// reaches [onContinue], which answers with the reason.
-  required final bool continueLocked,
+  /// Continues the turn; null hides Continue.
+  required final ContinueTurnAction? continueTurn,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final onContinue = this.onContinue;
     return TranscriptPresenceColumn(
       children: [
         TurnEndLine(
@@ -84,27 +79,49 @@ class const InterruptedTurnLine({
           detail: loc.sessionDetailTurnInterruptedReason,
           followsReply: followsReply,
         ),
-        if (onContinue != null)
-          Padding(
+        if (continueTurn case final action?)
+          ContinueTurnButton(
             key: const ValueKey("continue"),
-            padding: EdgeInsetsDirectional.only(
-              start: TurnEndLine.labelStart(context: context),
-              bottom: TranscriptStepRow.stepGap,
-            ),
-            // Dims like the composer an edit locks.
-            child: AnimatedOpacity(
-              duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              opacity: continueLocked ? 0.6 : 1,
-              child: PregoButtonsSolid(
-                label: loc.sessionDetailContinueInterruptedTurn,
-                hierarchy: PregoButtonsSolidHierarchy.link,
-                size: PregoButtonsSolidSize.sm,
-                onPressed: onContinue,
-              ),
-            ),
+            action: action,
+            start: TurnEndLine.labelStart(context: context),
           ),
       ],
+    );
+  }
+}
+
+/// What Continue does under a turn that can be picked back up. [locked] dims it
+/// while something holds it, as an edit does; a tap still reaches [onPressed],
+/// which answers with the reason.
+typedef ContinueTurnAction = ({VoidCallback onPressed, bool locked});
+
+/// Continue under a turn a bridge stop cut off or that failed.
+class const ContinueTurnButton({
+  super.key,
+  required final ContinueTurnAction action,
+
+  /// Where the button starts, in line with the words above it.
+  required final double start,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: start, bottom: PregoSpacing.md),
+        // Dims like the composer an edit locks.
+        child: AnimatedOpacity(
+          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          opacity: action.locked ? 0.6 : 1,
+          child: PregoButtonsSolid(
+            label: context.loc.sessionDetailContinueInterruptedTurn,
+            hierarchy: PregoButtonsSolidHierarchy.secondary,
+            size: PregoButtonsSolidSize.sm,
+            onPressed: action.onPressed,
+          ),
+        ),
+      ),
     );
   }
 }

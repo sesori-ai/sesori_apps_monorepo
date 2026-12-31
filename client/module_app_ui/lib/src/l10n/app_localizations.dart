@@ -5824,7 +5824,7 @@ abstract class AppLocalizations {
   /// **'Sesori\'s bridge stopped during this turn'**
   String get sessionDetailTurnInterruptedReason;
 
-  /// Button under the 'Interrupted' line of a turn the Sesori bridge cut off. Sends the agent a prompt asking it to continue where it left off.
+  /// Button under the 'Interrupted' line of a turn the Sesori bridge cut off, and under the error of a turn that failed. Sends the agent a prompt asking it to continue where it left off.
   ///
   /// In en, this message translates to:
   /// **'Continue'**

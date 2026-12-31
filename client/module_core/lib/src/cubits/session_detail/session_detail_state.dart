@@ -241,6 +241,9 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// resolved it from [session]'s interruption.
     @Default(InterruptedTurnView.absent()) InterruptedTurnView interruptedTurn,
 
+    /// The failed turn [messages] end with, as the cubit resolved it.
+    @Default(FailedTurnView.absent()) FailedTurnView failedTurn,
+
     /// The added accounts the session's harness can switch it to, beside the
     /// computer's own login, as the cubit resolved them. Only the
     /// orchestrator's chat on a bridge that can switch it has any.

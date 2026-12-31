@@ -95,9 +95,12 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
 
   late PromptTurnShapes _promptTurnShapes = widget.promptTurnShapes;
   InterruptedTurnView _interruptedTurn = const InterruptedTurnView.absent();
+  FailedTurnView _failedTurn = const FailedTurnView.absent();
   int continueTaps = 0;
 
   void setPromptTurnShapes(PromptTurnShapes shapes) => setState(() => _promptTurnShapes = shapes);
+
+  void setFailedTurn(FailedTurnView turn) => setState(() => _failedTurn = turn);
 
   void setInterruptedTurn(InterruptedTurnView turn) => setState(() => _interruptedTurn = turn);
 
@@ -399,12 +402,14 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           stoppingBackgroundCommandIds: _stoppingBackgroundCommandIds,
           onStopBackgroundCommands: ({required commandIds}) => stopBackgroundCommandTaps.add(commandIds),
           interruptedTurn: _interruptedTurn,
-          onContinueInterruptedTurn: () async {
+          failedTurn: _failedTurn,
+          onContinueTurn: () async {
             continueTaps++;
-            // Answers as the cubit does: the shown line's refusal, if any.
+            // Answers as the cubit does: the shown turn's refusal, if any.
+            if (_failedTurn case FailedTurnShown(:final continueRefusal)) return continueRefusal;
             return switch (_interruptedTurn) {
               InterruptedTurnShown(:final continueRefusal) => continueRefusal,
-              InterruptedTurnAbsent() => InterruptedTurnContinueRefusal.noInterruptedTurn,
+              InterruptedTurnAbsent() => TurnContinueRefusal.noTurnToContinue,
             };
           },
           retryErrorMessage: _retryErrorMessage,
@@ -10127,7 +10132,7 @@ void main() {
       findRichText: true,
     );
     final continueButton = find.widgetWithText(PregoButtonsSolid, "Continue");
-    InterruptedTurnView shownAfter({required String messageId, required InterruptedTurnContinueRefusal? refusal}) =>
+    InterruptedTurnView shownAfter({required String messageId, required TurnContinueRefusal? refusal}) =>
         InterruptedTurnView.shown(
           afterMessageId: messageId,
           lineAfterMessageId: messageId,
@@ -10203,7 +10208,7 @@ void main() {
       final buttonHeight = tester.getSize(continueButton).height;
 
       harness.setInterruptedTurn(
-        shownAfter(messageId: "reply", refusal: InterruptedTurnContinueRefusal.promptPending),
+        shownAfter(messageId: "reply", refusal: TurnContinueRefusal.promptPending),
       );
       await tester.pump();
       final drops = <double>[];
@@ -10226,7 +10231,7 @@ void main() {
 
     testWidgets("an open edit dims Continue, and each tap says why it waits", (tester) async {
       final harness = await _pumpTurns(tester, messages: [prompt, reply]);
-      harness.setInterruptedTurn(shownAfter(messageId: "reply", refusal: InterruptedTurnContinueRefusal.editOpen));
+      harness.setInterruptedTurn(shownAfter(messageId: "reply", refusal: TurnContinueRefusal.editOpen));
       await tester.pumpAndSettle();
 
       final opacity = tester.widget<AnimatedOpacity>(
@@ -10248,7 +10253,7 @@ void main() {
       await tester.pumpAndSettle();
 
       harness.setInterruptedTurn(
-        shownAfter(messageId: "reply", refusal: InterruptedTurnContinueRefusal.promptPending),
+        shownAfter(messageId: "reply", refusal: TurnContinueRefusal.promptPending),
       );
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(continueButton, warnIfMissed: false);
@@ -10266,7 +10271,7 @@ void main() {
       var lineTop = tester.getTopLeft(interruptedLine).dy;
 
       harness
-        ..setInterruptedTurn(shownAfter(messageId: "reply", refusal: InterruptedTurnContinueRefusal.promptPending))
+        ..setInterruptedTurn(shownAfter(messageId: "reply", refusal: TurnContinueRefusal.promptPending))
         ..sendDirectly(
           _textSubmission(promptId: "prm_continue", text: SessionDetailCubit.continueInterruptedTurnPrompt),
         );
@@ -10287,12 +10292,76 @@ void main() {
     testWidgets("offers no Continue once a later turn follows", (tester) async {
       final harness = await _pumpTurns(tester, messages: [prompt, reply]);
       harness.setInterruptedTurn(
-        shownAfter(messageId: "reply", refusal: InterruptedTurnContinueRefusal.laterTurn),
+        shownAfter(messageId: "reply", refusal: TurnContinueRefusal.laterTurn),
       );
       await tester.pumpAndSettle();
 
       expect(interruptedLine, findsOneWidget);
       expect(continueButton, findsNothing);
+    });
+  });
+
+  group("a failed turn", () {
+    final prompt = _message(messageId: "prompt", role: "user", text: "Write a story", createdAtMs: 100);
+    const error = MessageWithParts(
+      info: Message.error(
+        id: "error",
+        sessionID: "session-1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        errorName: "api_error",
+        errorMessage: "API Error: Connection closed mid-response.",
+        time: null,
+      ),
+      parts: [],
+    );
+    final errorText = find.text("API Error: Connection closed mid-response.");
+    final continueButton = find.widgetWithText(PregoButtonsSolid, "Continue");
+
+    testWidgets("offers Continue under its error, and a tap sends", (tester) async {
+      final harness = await _pumpTurns(tester, messages: [prompt, error]);
+      expect(continueButton, findsNothing);
+      harness.setFailedTurn(const FailedTurnView.shown(messageId: "error", continueRefusal: null));
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(continueButton).dy, greaterThan(tester.getBottomLeft(errorText).dy));
+      await tester.tap(continueButton);
+      await tester.pump();
+      expect(harness.continueTaps, 1);
+    });
+
+    testWidgets("folds Continue in and away over frames, and a tap meanwhile says why", (tester) async {
+      final harness = await _pumpTurns(tester, messages: [prompt, error]);
+      Future<void> glides({required FailedTurnView turn, required bool taps}) async {
+        harness.setFailedTurn(turn);
+        await tester.pump();
+        var top = tester.getTopLeft(errorText).dy;
+        for (var ms = 0; ms <= 400; ms += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (taps && ms == 48) {
+            await tester.tap(continueButton, warnIfMissed: false);
+            await tester.pump();
+            expect(find.text("Auto continuation on"), findsOneWidget);
+          }
+          final next = tester.getTopLeft(errorText).dy;
+          expect((next - top).abs(), lessThan(16), reason: "the error glides at $ms ms");
+          top = next;
+        }
+      }
+
+      await glides(
+        turn: const FailedTurnView.shown(messageId: "error", continueRefusal: null),
+        taps: false,
+      );
+      expect(continueButton, findsOneWidget);
+      await glides(
+        turn: const FailedTurnView.shown(messageId: "error", continueRefusal: TurnContinueRefusal.autoContinuing),
+        taps: true,
+      );
+      expect(continueButton, findsNothing);
+      expect(errorText, findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
     });
   });
 
