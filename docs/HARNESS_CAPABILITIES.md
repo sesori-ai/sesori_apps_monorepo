@@ -638,7 +638,8 @@ output; it adds no gap beyond the command sources listed here.
 | Grok | Implemented: exact `_meta["x.ai/tool"].name == "run_terminal_command"` plus typed `rawInput.command`. Evidence is the owning repository fixture, not a fresh upstream capture. |
 | Antigravity | Implemented: canonical native command normalized from `CommandLine`, `command_line`, `commandLine`, `command`, or native output command aliases. Evidence is owning generated DTOs corroborated against pinned `AntigravityProtocol.ts` and synthetic fixtures; no new upstream/runtime verification. |
 | Muse Code | Implemented: `rawInput.command` of Muse's own `bash` tool, live and replay, also for a refused command. The output is taken out of the JSON result Muse ends a command with; a result that can't be read is shown as it came. Verified live on 2026-12-31 on `1.5.1` and `1.5.5` with a scripted model. |
-| Cursor, OMP, Hermes, DeepSeek, Copilot | Not implemented / command source not yet verified. Existing execute permission/kind or launch-command fixtures do not establish session shell-command provenance. This does **not** mean not supported by the harness. |
+| Hermes | Implemented: the command Hermes puts after `$ ` in a call titled `terminal: …`, live and replay. The output is taken out of Hermes's `terminal result` frame; one it doesn't know is shown as it came. Hermes itself cuts long output to about 500 characters. Verified live on 2026-12-31 on `1.0.8` and `1.1.2` with a scripted model. |
+| Cursor, OMP, DeepSeek, Copilot | Not implemented / command source not yet verified. Existing execute permission/kind or launch-command fixtures do not establish session shell-command provenance. This does **not** mean not supported by the harness. |
 
 Generic ACP does not infer commands from titles, execute kinds, arbitrary content,
 or command-shaped inputs. Adapter command evidence merges through the same live

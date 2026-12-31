@@ -351,6 +351,8 @@ sub-agent parts.
   result Muse wraps around it, live and after a bridge restart. A failed one
   shows its output or, without any, Muse's reason; a refused one shows its
   command and why it was refused.
+  A Hermes shell step shows its command and output without Hermes's
+  `terminal result` frame, and answering an approval adds no nameless tool row.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.

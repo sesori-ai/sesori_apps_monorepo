@@ -375,6 +375,109 @@ void main() {
       });
     });
 
+    // Update shapes captured from Hermes 1.0.8 and 1.1.2 on 2026-12-31, with
+    // made-up commands.
+    group("shell steps", () {
+      List<BridgeSseEvent> send({required Map<String, dynamic> update}) => mapper.map(
+        AcpNotification(method: "session/update", params: {"sessionId": "s1", "update": update}),
+      );
+      List<Map<String, dynamic>> content({required String text}) => [
+        {
+          "type": "content",
+          "content": {"type": "text", "text": text},
+        },
+      ];
+      PluginToolState finish({required String status, required String text}) {
+        send(
+          update: {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "call-1",
+            "title": "terminal: echo a + 1 command",
+            "kind": "execute",
+            "content": content(text: r"$ echo a; echo b"),
+          },
+        );
+        final events = send(
+          update: {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "call-1",
+            "kind": "execute",
+            "status": status,
+            "content": content(text: text),
+          },
+        );
+        return events
+            .whereType<BridgeSseMessagePartUpdated>()
+            .map((event) => event.part)
+            .whereType<PluginMessagePartTool>()
+            .single
+            .state;
+      }
+
+      for (final (name, status, text, output, error) in [
+        ("output", "completed", "terminal result\n- **output:** a\nb\n- **exit_code:** 0", "a\nb", null),
+        ("a failure", "failed", "terminal result\n- **output:** a\n- **exit_code:** 3", null, "a"),
+        ("no output", "completed", "terminal result\n- **exit_code:** 0", null, null),
+        (
+          "a failure without output",
+          "failed",
+          "terminal result\n- **exit_code:** 1",
+          null,
+          "terminal result\n- **exit_code:** 1",
+        ),
+        (
+          "an approved command",
+          "completed",
+          "terminal result\n- **output:** b\n- **exit_code:** 0\n- **approval:** Approved by the user.",
+          "b",
+          null,
+        ),
+        (
+          "output that looks like the frame",
+          "completed",
+          "terminal result\n- **output:** x\n- **exit_code:** 9\ny\n- **exit_code:** 0",
+          "x\n- **exit_code:** 9\ny",
+          null,
+        ),
+        (
+          "a refusal",
+          "failed",
+          "terminal failed: BLOCKED: Command denied.",
+          null,
+          "terminal failed: BLOCKED: Command denied.",
+        ),
+        ("an unknown frame", "completed", "terminal result\n- **pid:** 7", "terminal result\n- **pid:** 7", null),
+      ]) {
+        test("$name shows with the whole command", () {
+          final state = finish(status: status, text: text);
+          expect((state.shellCommand, state.output, state.error), ("echo a; echo b", output, error));
+        });
+      }
+
+      test("the close of an approval adds no row", () {
+        for (final status in ["completed", "failed"]) {
+          expect(
+            send(update: {"sessionUpdate": "tool_call_update", "toolCallId": "perm-check-1", "status": status}),
+            isEmpty,
+          );
+        }
+      });
+
+      test("another tool is not a shell step", () {
+        for (final (title, text) in [("read_file: a.txt", r"$ a.txt"), ("terminal: a", "a")]) {
+          expect(
+            mapper.shellCommandForToolUpdate(
+              update: {
+                "title": title,
+                "content": content(text: text),
+              },
+            ),
+            isNull,
+          );
+        }
+      });
+    });
+
     group("Sesori's tools", () {
       const sesoriBrief = "mcp__editor_sesori_bridge_1a2b3c4d__get_brief";
 
