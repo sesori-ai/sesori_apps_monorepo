@@ -5,9 +5,9 @@ import "package:path/path.dart" as path;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:test/test.dart";
 
-class _FixedTemporaryDirectoryProvider({required final Directory _directory}) implements TemporaryDirectoryProvider {
+class _FixedCacheDirectoryProvider({required final Directory _directory}) implements ApplicationCacheDirectoryProvider {
   @override
-  Future<Directory> temporaryDirectory() async => _directory;
+  Future<Directory> applicationCacheDirectory() async => _directory;
 }
 
 void main() {
@@ -18,9 +18,7 @@ void main() {
     temporaryDirectory = Directory.systemTemp.createTempSync("preview_storage_test_");
     addTearDown(() => temporaryDirectory.deleteSync(recursive: true));
     storage = PreviewFileStorage(
-      temporaryDirectoryClient: TemporaryDirectoryClient(
-        provider: _FixedTemporaryDirectoryProvider(directory: temporaryDirectory),
-      ),
+      cacheDirectoryProvider: _FixedCacheDirectoryProvider(directory: temporaryDirectory),
     );
   });
 

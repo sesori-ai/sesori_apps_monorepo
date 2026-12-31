@@ -10,9 +10,9 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-class _FixedTemporaryDirectoryProvider({required final Directory _directory}) implements TemporaryDirectoryProvider {
+class _FixedCacheDirectoryProvider({required final Directory _directory}) implements ApplicationCacheDirectoryProvider {
   @override
-  Future<Directory> temporaryDirectory() async => _directory;
+  Future<Directory> applicationCacheDirectory() async => _directory;
 }
 
 class _FreeSpace({required int free}) implements FreeDiskSpace {
@@ -63,9 +63,7 @@ void main() {
       repository: FilePreviewRepository(
         api: api,
         files: PreviewFileStorage(
-          temporaryDirectoryClient: TemporaryDirectoryClient(
-            provider: _FixedTemporaryDirectoryProvider(directory: folder),
-          ),
+          cacheDirectoryProvider: _FixedCacheDirectoryProvider(directory: folder),
         ),
         diskSpace: space,
         videoPlayback: const _NoVideos(),
@@ -214,13 +212,53 @@ void main() {
     expect(await load().last, isA<LargeFileNeedsSpace>().having((event) => event.freeBytes, "freeBytes", 5));
   });
 
-  test("reads only as many parts as asked for", () async {
-    answer(part: 1, response: () => answerOf(part: 1, changeMark: "m"));
+  group("readText", () {
+    void answerText({required int part, required List<int> bytes, required int byteLength}) => answer(
+      part: part,
+      response: () => ApiResponse.success(
+        FilePartResponse.part(base64: base64Encode(bytes), byteLength: byteLength, changeMark: "m"),
+      ),
+    );
 
-    final events = await service
-        .readParts(computer: _computer, path: _path, firstPart: 1, maxParts: 1, changeMark: "m")
-        .toList();
+    Future<LongText> textAfter({required LongText? loaded}) async =>
+        switch (await service.readText(computer: _computer, path: _path, loaded: loaded).single) {
+          LongTextLoaded(:final text) => text,
+          final other => throw TestFailure("Read no text: $other"),
+        };
 
-    expect(events.single, isA<FileLoadPart>());
+    test("reads one part, and completes a character cut between two", () async {
+      for (final character in ["é", "€", "🍞"]) {
+        final encoded = utf8.encode(character);
+        for (var cut = 1; cut < encoded.length; cut++) {
+          final first = [...List.filled(filePartBytes - cut, 0x61), ...encoded.take(cut)];
+          final last = [...encoded.skip(cut), 0x62];
+          final byteLength = first.length + last.length;
+          answerText(part: 0, bytes: first, byteLength: byteLength);
+          answerText(part: 1, bytes: last, byteLength: byteLength);
+
+          final start = await textAfter(loaded: null);
+          expect(start.content.length, filePartBytes - cut);
+          expect(start.loadedBytes, filePartBytes);
+
+          final end = await textAfter(loaded: start);
+          expect(end.content.substring(filePartBytes - cut), "${character}b");
+          expect(end.loadedBytes, byteLength);
+        }
+      }
+    });
+
+    test("stops at bytes that are not UTF-8, also a character cut by the file's end", () async {
+      for (final bytes in [
+        [0x61, 0xE9, 0x62],
+        [0x61, 0xC3],
+      ]) {
+        answerText(part: 0, bytes: bytes, byteLength: bytes.length);
+
+        expect(
+          await service.readText(computer: _computer, path: _path, loaded: null).single,
+          isA<FileLoadStopped>().having((event) => event.reason, "reason", FileLoadStopReason.unsupported),
+        );
+      }
+    });
   });
 }

@@ -10,6 +10,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         GoRouterRouteDispatcher,
         NoOpFeedbackPromptConfigSource,
+        PathProviderApplicationCacheDirectoryProvider,
         PathProviderTemporaryDirectoryProvider,
         createFlutterImageClipboard,
         createFlutterImageSharer,
@@ -55,6 +56,10 @@ abstract class RegisterModule() {
     popupNavigatorKeys: [appSignedInNavigatorKey, appRootNavigatorKey],
     home: const AppRoute.sesori(),
   );
+
+  @lazySingleton
+  ApplicationCacheDirectoryProvider get applicationCacheDirectoryProvider =>
+      PathProviderApplicationCacheDirectoryProvider();
 
   @lazySingleton
   TemporaryDirectoryProvider get temporaryDirectoryProvider => PathProviderTemporaryDirectoryProvider();

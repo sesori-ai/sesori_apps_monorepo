@@ -147,6 +147,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.RouteDispatcher>(
       () => registerModule.routeDispatcher,
     );
+    gh.lazySingleton<_i948.ApplicationCacheDirectoryProvider>(
+      () => registerModule.applicationCacheDirectoryProvider,
+    );
     gh.lazySingleton<_i948.TemporaryDirectoryProvider>(
       () => registerModule.temporaryDirectoryProvider,
     );

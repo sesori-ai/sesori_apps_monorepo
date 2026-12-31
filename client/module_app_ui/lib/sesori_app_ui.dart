@@ -113,6 +113,7 @@ export "src/platform/flutter_image_sharer.dart" show createFlutterImageSharer;
 export "src/platform/go_router_route_dispatcher.dart";
 export "src/platform/go_router_route_source.dart";
 export "src/platform/no_op_feedback_prompt_config_source.dart";
+export "src/platform/path_provider_application_cache_directory_provider.dart";
 export "src/platform/path_provider_temporary_directory_provider.dart";
 export "src/platform/voice/flutter_voice_capture.dart" show RecorderPrewarm, createFlutterVoiceCapture;
 export "src/support/legal_links.dart";

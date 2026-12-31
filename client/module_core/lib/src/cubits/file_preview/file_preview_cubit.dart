@@ -6,12 +6,12 @@ import "package:bloc/bloc.dart";
 import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/models/file_preview/file_load_event.dart";
 import "../../foundation/models/file_preview/file_preview_result.dart";
+import "../../foundation/models/file_preview/long_text.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../services/large_file_load_service.dart";
 import "file_preview_state.dart";
-import "long_text_buffer.dart";
 
 /// Loads one file's preview, for as long as its preview screen is open. A file
 /// over the preview limit loads once [loadAnyway] asks for it; a text shows
@@ -32,7 +32,7 @@ class FilePreviewCubit({
 
   /// A file over the preview limit.
   ({int byteLength, LargeFileKind kind})? _large;
-  LongTextBuffer _text = LongTextBuffer();
+  LongText? _text;
   StreamSubscription<void>? _loading;
 
   Future<void> _load() async {
@@ -68,7 +68,7 @@ class FilePreviewCubit({
       case null:
         return;
       case (byteLength: _, kind: LargeTextFile()):
-        _text = LongTextBuffer();
+        _text = null;
         _loadText();
       case (:final byteLength, :final LargeMediaFile kind):
         emit(FilePreviewLoadingAnyway(loadedBytes: 0, byteLength: byteLength, waitsForConnection: false));
@@ -149,27 +149,15 @@ class FilePreviewCubit({
 
   void _loadText() {
     _showText(more: const LongTextLoading(waitsForConnection: false));
-    _loading = _largeFiles
-        .readParts(
-          computer: _computer,
-          path: reference.absolutePath,
-          firstPart: _text.parts,
-          maxParts: 1,
-          changeMark: _text.changeMark,
-        )
-        .listen(_onTextPart, onDone: () => _showText(more: const LongTextIdle()));
+    _loading = _largeFiles.readText(computer: _computer, path: reference.absolutePath, loaded: _text).listen(_onText);
   }
 
-  void _onTextPart(FilePartEvent event) {
+  void _onText(LongTextEvent event) {
     switch (event) {
-      case FileLoadPart(:final byteLength):
-        _large = (byteLength: byteLength, kind: const LargeTextFile());
-        try {
-          _text.add(part: event);
-        } on FormatException {
-          // Not UTF-8 after all.
-          _stop(next: const FilePreviewUnavailable(reason: FilePreviewUnavailableReason.unsupported));
-        }
+      case LongTextLoaded(:final text):
+        _text = text;
+        _large = (byteLength: text.byteLength, kind: const LargeTextFile());
+        _showText(more: const LongTextIdle());
       case FileLoadConnectionLost():
         _showText(more: const LongTextLoading(waitsForConnection: true));
       case FileLoadConnectionBack():
@@ -178,7 +166,7 @@ class FilePreviewCubit({
         _large = (byteLength: byteLength, kind: const LargeTextFile());
         _interruptText(next: const FilePreviewInterrupted(reason: FilePreviewInterruption.changed));
       case FileLoadWithinLimit():
-        if (_text.loadedBytes > 0) {
+        if (_text != null) {
           _interruptText(next: const FilePreviewInterrupted(reason: FilePreviewInterruption.changed));
         } else {
           _startOver();
@@ -191,7 +179,7 @@ class FilePreviewCubit({
   /// Stops loading on [next], unless trying again can help and some of the
   /// text already shows, which then stays.
   void _interruptText({required FilePreviewState next}) {
-    if (next case FilePreviewInterrupted(:final reason) when _text.loadedBytes > 0) {
+    if (next case FilePreviewInterrupted(:final reason) when _text != null) {
       unawaited(_loading?.cancel());
       _showText(more: LongTextInterrupted(reason: reason));
     } else {
@@ -201,11 +189,12 @@ class FilePreviewCubit({
 
   void _showText({required LongTextMore more}) {
     final byteLength = _large?.byteLength ?? 0;
+    final text = _text;
     emit(
       switch (more) {
-        _ when _text.loadedBytes > 0 => FilePreviewShowsLongText(
-          content: _text.content,
-          loadedBytes: _text.loadedBytes,
+        _ when text != null => FilePreviewShowsLongText(
+          content: text.content,
+          loadedBytes: text.loadedBytes,
           byteLength: byteLength,
           more: more,
         ),

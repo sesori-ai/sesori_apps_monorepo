@@ -4,22 +4,19 @@ import "dart:typed_data";
 import "package:injectable/injectable.dart";
 import "package:path/path.dart" as path;
 
-import "temporary_directory_client.dart";
+import "../platform/application_cache_directory_provider.dart";
 
 /// Keeps a previewed file on disk while its preview is open, each in a fresh
-/// folder under the app's own one in the platform's temporary directory: a web view plays a local
+/// folder in the app's own cache directory: a web view plays a local
 /// video only from a file, and a large file never fits in memory.
 @lazySingleton
-class PreviewFileStorage({required final TemporaryDirectoryClient _temporaryDirectoryClient}) {
-  // Linux shares its temporary directory with every other app, so the name says
-  // whose folder this is.
-  static const _folderName = "com.sesori.file_previews";
+class PreviewFileStorage({required final ApplicationCacheDirectoryProvider _cacheDirectoryProvider}) {
+  static const _folderName = "file_previews";
 
-  Future<Directory> get _folder async =>
-      Directory(path.join((await _temporaryDirectoryClient.directory).path, _folderName));
+  Future<Directory> get _folder async => Directory(path.join(await root, _folderName));
 
   /// A folder on the volume every file is written to.
-  Future<String> get root async => (await _temporaryDirectoryClient.directory).path;
+  Future<String> get root async => (await _cacheDirectoryProvider.applicationCacheDirectory()).path;
 
   /// Creates an empty file with [extension], such as `.mp4`, and returns its
   /// path.

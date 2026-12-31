@@ -184,8 +184,9 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   the file is never held in memory while it loads; only an image is then read
   whole. A video and a PDF show from that file.
 - The temporary file is deleted on Cancel, on any failure and when the preview
-  closes. What a crash left is cleared at the next
-  start, only from the app’s own folder in the temporary directory.
+  closes. It is in the app's own cache folder, never in the temporary directory
+  Linux shares between apps. What a crash left there is cleared at the next
+  start, and nothing outside that folder.
 - When the connection drops, or the app was in the background, it says
   "Connection lost. It goes on by itself once it’s back." and then goes on from
   the last finished part.
@@ -272,7 +273,7 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 - `client/module_core/lib/src/services/file_reference_open_service.dart`
 - `bridge/sesori_bridge_foundation/lib/src/sesori_agent_instructions.dart`
 - `client/module_core/lib/src/cubits/file_preview/file_preview_cubit.dart`
-- `client/module_core/lib/src/cubits/file_preview/long_text_buffer.dart`
+- `client/module_core/lib/src/foundation/models/file_preview/long_text.dart`
 - `client/module_core/lib/src/services/large_file_load_service.dart`
 - `client/module_core/lib/src/foundation/io/preview_file_storage.dart`
 - `client/app/lib/core/platform/channel_free_disk_space.dart`

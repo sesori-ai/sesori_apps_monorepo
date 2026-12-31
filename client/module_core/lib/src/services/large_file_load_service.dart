@@ -7,6 +7,7 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/file_preview/file_load_event.dart";
+import "../foundation/models/file_preview/long_text.dart";
 import "../logging/logging.dart";
 import "../repositories/file_preview_repository.dart";
 
@@ -24,7 +25,7 @@ class LargeFileLoadService({
   /// Reads the file at [path] from part [firstPart] on: up to [maxParts], or to
   /// its end when null. [changeMark] is the mark of the parts before, or null
   /// at the file's start.
-  Stream<FilePartEvent> readParts({
+  Stream<FilePartEvent> _readParts({
     required OnlyComputer computer,
     required String path,
     required int firstPart,
@@ -62,6 +63,40 @@ class LargeFileLoadService({
     }
   }
 
+  /// Reads the next part of the text at [path] after [loaded], or its first part
+  /// when null. A file that is not UTF-8 stops as unsupported.
+  Stream<LongTextEvent> readText({
+    required OnlyComputer computer,
+    required String path,
+    required LongText? loaded,
+  }) =>
+      _readParts(
+        computer: computer,
+        path: path,
+        firstPart: loaded?.parts ?? 0,
+        maxParts: 1,
+        changeMark: loaded?.changeMark,
+      ).map(
+        (event) => switch (event) {
+          FileLoadPart() => _textWith(loaded: loaded, part: event),
+          FileLoadConnectionLost() => event,
+          FileLoadConnectionBack() => event,
+          FileLoadChanged() => event,
+          FileLoadWithinLimit() => event,
+          FileLoadStopped() => event,
+        },
+      );
+
+  static LongTextEvent _textWith({required LongText? loaded, required FileLoadPart part}) {
+    try {
+      return LongTextLoaded(
+        text: LongText.after(before: loaded, part: part),
+      );
+    } on FormatException {
+      return const FileLoadStopped(reason: FileLoadStopReason.unsupported);
+    }
+  }
+
   /// Loads the file at [path], of [byteLength] bytes, to disk. Unless it
   /// finishes, nothing of it stays there.
   Stream<LargeFileEvent> loadToDisk({
@@ -85,7 +120,7 @@ class LargeFileLoadService({
     var progress = LargeFileProgress(loadedBytes: 0, byteLength: byteLength, waitsForConnection: false);
     var finished = false;
     try {
-      yield* readParts(computer: computer, path: path, firstPart: 0, maxParts: null, changeMark: null)
+      yield* _readParts(computer: computer, path: path, firstPart: 0, maxParts: null, changeMark: null)
           .asyncMap<LargeFileEvent>((event) async {
             switch (event) {
               case FileLoadPart():

@@ -1,5 +1,7 @@
 import "dart:typed_data";
 
+import "long_text.dart";
+
 /// The outcome of asking the bridge for one part of a file.
 sealed class const FilePartResult();
 
@@ -23,23 +25,23 @@ final class const FileLoadPart({
 }) extends FilePartEvent implements FilePartResult;
 
 /// The connection to the computer is lost. Loading goes on by itself.
-final class const FileLoadConnectionLost() extends FilePartEvent implements FilePartResult;
+final class const FileLoadConnectionLost() extends FilePartEvent implements FilePartResult, LongTextEvent;
 
 /// The connection is back, and loading goes on.
-final class const FileLoadConnectionBack() extends FilePartEvent;
+final class const FileLoadConnectionBack() extends FilePartEvent implements LongTextEvent;
 
 /// The file changed while it was loading, and now has [byteLength] bytes.
 final class const FileLoadChanged({required final int byteLength})
     extends FilePartEvent
-    implements FilePartResult, LargeFileEvent;
+    implements FilePartResult, LongTextEvent, LargeFileEvent;
 
 /// The file is no longer over the preview limit, so its preview shows it.
-final class const FileLoadWithinLimit() extends FilePartEvent implements FilePartResult, LargeFileEvent;
+final class const FileLoadWithinLimit() extends FilePartEvent implements FilePartResult, LongTextEvent, LargeFileEvent;
 
 /// Loading ended before the file was read, for [reason].
 final class const FileLoadStopped({required final FileLoadStopReason reason})
     extends FilePartEvent
-    implements FilePartResult, LargeFileEvent;
+    implements FilePartResult, LongTextEvent, LargeFileEvent;
 
 /// What loading a large file to disk reports. The stream ends after anything
 /// but a [LargeFileProgress].
@@ -56,6 +58,14 @@ final class const LargeFileNeedsSpace({required final int freeBytes}) extends La
 
 /// The whole file is at [filePath], which now belongs to the listener.
 final class const LargeFileFinished({required final String filePath}) extends LargeFileEvent;
+
+/// What loading the next part of a long text reports. The stream ends after a
+/// [LongTextLoaded], [FileLoadStopped], [FileLoadChanged] or
+/// [FileLoadWithinLimit].
+sealed class const LongTextEvent();
+
+/// All of the file that is loaded by now.
+final class const LongTextLoaded({required final LongText text}) extends LongTextEvent;
 
 enum FileLoadStopReason() {
   /// The app is connected to another computer than the file's.

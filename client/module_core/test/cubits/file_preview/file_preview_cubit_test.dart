@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:io";
 import "dart:typed_data";
 
@@ -331,7 +332,7 @@ void main() {
 
   group("a long text", () {
     const computer = OnlyComputer(bridgeId: "bridge");
-    late StreamController<FilePartEvent> parts;
+    late StreamController<LongTextEvent> parts;
     late FilePreviewCubit cubit;
 
     setUp(() async {
@@ -339,12 +340,10 @@ void main() {
         () => repository.load(path: "/a/notes.md", computer: computer),
       ).thenAnswer((_) async => const FilePreviewOverLimitContent(byteLength: 9, kind: LargeTextFile()));
       when(
-        () => largeFiles.readParts(
+        () => largeFiles.readText(
           computer: computer,
           path: "/a/notes.md",
-          firstPart: any(named: "firstPart"),
-          maxParts: 1,
-          changeMark: any(named: "changeMark"),
+          loaded: any(named: "loaded"),
         ),
       ).thenAnswer((_) {
         parts = StreamController();
@@ -360,40 +359,41 @@ void main() {
       await pumpEventQueue();
     });
 
-    Future<void> deliver({required List<int> bytes, required int loaded}) async {
-      parts.add(
-        FileLoadPart(bytes: Uint8List.fromList(bytes), loadedBytes: loaded, byteLength: 9, changeMark: "m"),
+    Future<LongText> deliver({required String content, required int loaded, required LongText? before}) async {
+      final text = LongText.after(
+        before: before,
+        part: FileLoadPart(
+          bytes: utf8.encode(content),
+          loadedBytes: loaded,
+          byteLength: 9,
+          changeMark: "m",
+        ),
       );
+      parts.add(LongTextLoaded(text: text));
       unawaited(parts.close());
       await pumpEventQueue();
+      return text;
     }
 
     Matcher shows({required String content, required Matcher more}) => isA<FilePreviewShowsLongText>()
         .having((s) => s.content, "content", content)
         .having((s) => s.more, "more", more);
 
-    test("shows its first part unasked, and holds back a character cut at its end", () async {
+    test("shows its first part unasked, and more when asked", () async {
       expect(cubit.state, isA<FilePreviewLoading>());
-      await deliver(bytes: [0x61, 0x62, 0xC3], loaded: 3);
+      final loaded = await deliver(content: "ab", loaded: 3, before: null);
       expect(cubit.state, shows(content: "ab", more: isA<LongTextIdle>()));
 
       cubit.loadMore();
-      verify(
-        () => largeFiles.readParts(
-          computer: computer,
-          path: "/a/notes.md",
-          firstPart: 1,
-          maxParts: 1,
-          changeMark: "m",
-        ),
-      ).called(1);
+      verify(() => largeFiles.readText(computer: computer, path: "/a/notes.md", loaded: loaded)).called(1);
       expect(cubit.state, shows(content: "ab", more: isA<LongTextLoading>()));
-      await deliver(bytes: [0xA9, 0x63], loaded: 9);
-      expect(cubit.state, shows(content: "abéc", more: isA<LongTextIdle>()));
+      await deliver(content: "c", loaded: 9, before: loaded);
+      expect(cubit.state, shows(content: "abc", more: isA<LongTextIdle>()));
     });
 
     test("can't show a text that is not UTF-8", () async {
-      await deliver(bytes: [0x61, 0xE9, 0x62], loaded: 3);
+      parts.add(const FileLoadStopped(reason: FileLoadStopReason.unsupported));
+      await pumpEventQueue();
       expect(
         cubit.state,
         isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", FilePreviewUnavailableReason.unsupported),
@@ -401,7 +401,7 @@ void main() {
     });
 
     test("keeps what shows when the rest stops, and starts over once it changed", () async {
-      await deliver(bytes: [0x61], loaded: 1);
+      await deliver(content: "a", loaded: 1, before: null);
       cubit.loadMore();
       parts.add(const FileLoadConnectionLost());
       await pumpEventQueue();
@@ -424,7 +424,7 @@ void main() {
 
       cubit.loadMore();
       expect(cubit.state, isA<FilePreviewLoading>());
-      await deliver(bytes: [0x7A], loaded: 1);
+      await deliver(content: "z", loaded: 1, before: null);
       expect(cubit.state, shows(content: "z", more: isA<LongTextIdle>()));
     });
 

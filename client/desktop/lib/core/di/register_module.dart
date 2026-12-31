@@ -8,6 +8,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         NoOpFeedbackPromptConfigSource,
+        PathProviderApplicationCacheDirectoryProvider,
         PathProviderTemporaryDirectoryProvider,
         createFlutterImageClipboard,
         createFlutterImageSharer,
@@ -62,6 +63,10 @@ abstract class RegisterModule() {
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();
+
+  @lazySingleton
+  ApplicationCacheDirectoryProvider get applicationCacheDirectoryProvider =>
+      PathProviderApplicationCacheDirectoryProvider();
 
   @lazySingleton
   TemporaryDirectoryProvider get temporaryDirectoryProvider => PathProviderTemporaryDirectoryProvider();

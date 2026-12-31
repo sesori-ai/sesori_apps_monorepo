@@ -115,6 +115,8 @@ import 'package:sesori_dart_core/src/foundation/platform/analytics_client.dart'
     as _i791;
 import 'package:sesori_dart_core/src/foundation/platform/analytics_release_cutoff_source.dart'
     as _i345;
+import 'package:sesori_dart_core/src/foundation/platform/application_cache_directory_provider.dart'
+    as _i821;
 import 'package:sesori_dart_core/src/foundation/platform/attachment_thumbnail_storage.dart'
     as _i894;
 import 'package:sesori_dart_core/src/foundation/platform/attribution_claim_storage.dart'
@@ -417,6 +419,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i176.VoiceApi>(
       () => _i176.VoiceApi(gh<_i442.AuthenticatedHttpApiClient>()),
     );
+    gh.lazySingleton<_i559.PreviewFileStorage>(
+      () => _i559.PreviewFileStorage(
+        cacheDirectoryProvider: gh<_i821.ApplicationCacheDirectoryProvider>(),
+      ),
+    );
     gh.lazySingleton<_i385.BridgeApi>(
       () => _i385.BridgeApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
@@ -662,11 +669,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i471.NotificationRepository(
         api: gh<_i400.NotificationApi>(),
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
-      ),
-    );
-    gh.lazySingleton<_i559.PreviewFileStorage>(
-      () => _i559.PreviewFileStorage(
-        temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
       ),
     );
     gh.lazySingleton<_i369.ConnectionService>(
