@@ -46,7 +46,7 @@ class const TurnEndCalculator() {
   }
 
   /// The failed turn [messages] end with, absent when they end with anything
-  /// else. A turn the user stopped did not fail, and one a bridge stop cut off
+  /// else. A turn the user stopped or refused a step of did not fail, and one a bridge stop cut off
   /// ends with [interruptedTurn], which offers its own Continue.
   FailedTurnView failedTurn({
     required List<MessageWithParts> messages,
@@ -58,7 +58,10 @@ class const TurnEndCalculator() {
   }) {
     final messageId = switch (messages.lastOrNull?.info) {
       MessageError(kind: MessageErrorKind.failure, :final id) => id,
-      MessageError(kind: MessageErrorKind.stopped) || MessageUser() || MessageAssistant() || null => null,
+      MessageError(kind: MessageErrorKind.stopped || MessageErrorKind.permissionRefused) ||
+      MessageUser() ||
+      MessageAssistant() ||
+      null => null,
     };
     if (messageId == null) return const FailedTurnView.absent();
     if (interruptedTurn case InterruptedTurnShown(:final lineAfterMessageId) when lineAfterMessageId == messageId) {

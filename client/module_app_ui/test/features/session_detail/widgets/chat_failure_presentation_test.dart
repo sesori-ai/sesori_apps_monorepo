@@ -68,6 +68,7 @@ void main() {
         child: ErrorMessageCard(
           message: _stoppedError.message.copyWith(kind: MessageErrorKind.permissionRefused),
           followsReply: false,
+          continueTurn: null,
         ),
         brightness: Brightness.light,
         disableAnimations: true,

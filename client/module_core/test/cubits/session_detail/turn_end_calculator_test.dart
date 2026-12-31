@@ -25,7 +25,7 @@ MessageWithParts _reply({required String id}) => MessageWithParts(
 
 /// The row Claude Code and Codex record when a bridge stop ends their run,
 /// the same as a user's Stop.
-MessageWithParts _stopped({required String id}) => MessageWithParts(
+MessageWithParts _stopped({required String id, MessageErrorKind kind = MessageErrorKind.stopped}) => MessageWithParts(
   info: Message.error(
     id: id,
     sessionID: "s",
@@ -34,7 +34,7 @@ MessageWithParts _stopped({required String id}) => MessageWithParts(
     providerID: null,
     errorName: "aborted",
     errorMessage: "Step interrupted",
-    kind: MessageErrorKind.stopped,
+    kind: kind,
     time: null,
   ),
   parts: const [],
@@ -276,7 +276,7 @@ void main() {
       expect(_failedView(messages: messages), const FailedTurnView.shown(messageId: "e1", continueRefusal: null));
     });
 
-    test("is absent when anything follows, for a stopped turn, and under the Interrupted line", () {
+    test("is absent when anything follows, for a stopped or refused turn, and under the Interrupted line", () {
       expect(_failedView(messages: const []), const FailedTurnView.absent());
       expect(
         _failedView(
@@ -296,15 +296,17 @@ void main() {
         ),
         const FailedTurnView.absent(),
       );
-      expect(
-        _failedView(
-          messages: [
-            _prompt(id: "p1"),
-            _stopped(id: "s1"),
-          ],
-        ),
-        const FailedTurnView.absent(),
-      );
+      for (final kind in const [MessageErrorKind.stopped, MessageErrorKind.permissionRefused]) {
+        expect(
+          _failedView(
+            messages: [
+              _prompt(id: "p1"),
+              _stopped(id: "s1", kind: kind),
+            ],
+          ),
+          const FailedTurnView.absent(),
+        );
+      }
       expect(
         _failedView(
           messages: messages,
