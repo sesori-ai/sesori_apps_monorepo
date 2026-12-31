@@ -7,6 +7,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockFilePreviewCubit() extends MockCubit<FilePreviewState> implements FilePreviewCubit;
@@ -107,7 +108,7 @@ void main() {
         expect(find.text(text), findsOneWidget);
       }
       await tester.ensureVisible(find.text(action));
-      await tester.tap(find.text(action));
+      await tester.tap(find.byType(PregoButtonsSolid));
       verify(() => verifyAction(cubit)).called(1);
     });
   }
@@ -145,7 +146,7 @@ void main() {
 
       expect(find.textContaining("alpha", findRichText: true), findsWidgets);
       expect(find.text("First 1 of 34 MB"), findsOneWidget);
-      await tester.tap(find.text("Load more"));
+      await tester.tap(find.byType(PregoButtonsSolid));
       verify(cubit.loadMore).called(1);
     });
 
@@ -168,7 +169,7 @@ void main() {
       );
       expect(find.textContaining("alpha", findRichText: true), findsWidgets);
       expect(find.text("It changed on your computer while it was loading."), findsOneWidget);
-      await tester.tap(find.text("Try again"));
+      await tester.tap(find.byType(PregoButtonsSolid));
       verify(cubit.loadMore).called(1);
     });
 
