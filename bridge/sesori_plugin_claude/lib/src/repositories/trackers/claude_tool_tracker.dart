@@ -484,11 +484,7 @@ final class _TrackedTool({
   /// A `run_in_background` shell command, which Claude reports finished
   /// through a task notification naming this call's tool-use id.
   bool get isBackgroundCommand =>
-      name.toLowerCase() == "bash" &&
-      switch (input) {
-        {"run_in_background": true} => true,
-        _ => false,
-      };
+      name.toLowerCase() == "bash" && ClaudeShellCommandMapper.runsInBackground(input: input);
 
   ClaudeTrackedTool snapshot({bool todoRefreshRequired = false}) {
     final state = PluginToolState(

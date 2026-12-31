@@ -50,7 +50,11 @@ class OpenCodePlugin._({
   required String? password,
   void Function()? onConnected,
   void Function()? onDisconnected,
-}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi {
+}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi, RestartImpactPluginApi {
+  /// OpenCode 1 runs no command in the background.
+  @override
+  Future<PluginRestartImpact> restartImpact() async => const PluginRestartStops(backgroundCommands: []);
+
   @override
   Future<PluginMcpAuthenticationOperation> beginMcpAuthentication({required PluginMcpServerTarget target}) =>
       _mcpAuthentication.begin(target: target);

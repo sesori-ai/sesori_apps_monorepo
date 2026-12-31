@@ -300,6 +300,7 @@ import "routing/reply_to_question_handler.dart";
 import "routing/request_router.dart";
 import "routing/retry_queued_prompt_handler.dart";
 import "routing/return_inbox_page_handler.dart";
+import "routing/restart_impact_handler.dart";
 import "routing/rewind_session_handler.dart";
 import "routing/routed_request.dart";
 import "routing/routed_request_dispatcher.dart";
@@ -406,6 +407,7 @@ import "services/prompt_part_delivery_service.dart";
 import "services/pull_request_refresh_settings_service.dart";
 import "services/refused_turn_service.dart";
 import "services/release_track_settings_service.dart";
+import "services/restart_impact_service.dart";
 import "services/restart_notice_service.dart";
 import "services/scheduled_command_result_formatter.dart";
 import "services/scheduled_command_service.dart";
@@ -1526,6 +1528,16 @@ class Orchestrator({
       secrets: secretService,
       secretRuns: secretRunService,
     );
+    final restartImpactService = RestartImpactService(
+      sessions: sessionRepository,
+      agents: _sesoriAgents,
+      permissions: permissionRepository,
+      questions: questionRepository,
+      agentApprovals: agentApprovalRepository,
+      secrets: secretService,
+      secretRuns: secretRunService,
+      dutyScripts: dutyScriptService,
+    );
     final scheduledTaskTimer = ScheduledTaskTimerListener(
       service: scheduledTaskRunService,
       duties: dutyService,
@@ -1942,6 +1954,7 @@ class Orchestrator({
           RestartDesktopToUpdateHandler(service: desktopUpdateRestartService),
           CancelDesktopRestartHandler(service: desktopUpdateRestartService),
         ],
+        GetRestartImpactHandler(service: restartImpactService),
         GetHostUpdateHandler(service: _hostUpdateService),
         CheckHostUpdateHandler(service: _hostUpdateService),
         RestartHostUpdateHandler(service: _hostUpdateService),

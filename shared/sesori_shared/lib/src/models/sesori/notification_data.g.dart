@@ -31,18 +31,19 @@ _NotificationData _$NotificationDataFromJson(Map json) => _NotificationData(
   profileId: json['profileId'] as String?,
 );
 
-Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) => <String, dynamic>{
-  'category': _$NotificationCategoryEnumMap[instance.category]!,
-  'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
-  'sessionId': ?instance.sessionId,
-  'projectId': ?instance.projectId,
-  'bridgeId': ?instance.bridgeId,
-  'taskId': ?instance.taskId,
-  'agentId': ?instance.agentId,
-  'inboxItemId': ?instance.inboxItemId,
-  'inboxItemKind': ?_$SesoriInboxItemKindEnumMap[instance.inboxItemKind],
-  'profileId': ?instance.profileId,
-};
+Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) =>
+    <String, dynamic>{
+      'category': _$NotificationCategoryEnumMap[instance.category]!,
+      'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
+      'sessionId': ?instance.sessionId,
+      'projectId': ?instance.projectId,
+      'bridgeId': ?instance.bridgeId,
+      'taskId': ?instance.taskId,
+      'agentId': ?instance.agentId,
+      'inboxItemId': ?instance.inboxItemId,
+      'inboxItemKind': ?_$SesoriInboxItemKindEnumMap[instance.inboxItemKind],
+      'profileId': ?instance.profileId,
+    };
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.aiInteraction: 'ai_interaction',
@@ -57,7 +58,8 @@ const _$NotificationCategoryEnumMap = {
 const _$NotificationEventTypeEnumMap = {
   NotificationEventType.questionAsked: 'question_asked',
   NotificationEventType.permissionAsked: 'permission_asked',
-  NotificationEventType.installationUpdateAvailable: 'installation_update_available',
+  NotificationEventType.installationUpdateAvailable:
+      'installation_update_available',
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
   NotificationEventType.inboxItem: 'inbox_item',
   NotificationEventType.agentNotification: 'agent_notification',

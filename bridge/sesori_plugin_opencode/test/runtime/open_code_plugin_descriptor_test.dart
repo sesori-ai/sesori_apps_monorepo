@@ -1483,6 +1483,7 @@ class _FakeApiRecorder() {
     required String serverUrl,
     required String? password,
     required String? scratchRoot,
+    required bool outlivesBridge,
     required SesoriMcpAccess? sesoriMcp,
     required PathAccessGuard pathAccess,
     required void Function() onConnected,

@@ -47,6 +47,9 @@ class SecretService({
   /// The id of each ephemeral secret as it expires.
   Stream<String> get expired => _ephemeral.expired;
 
+  /// How many secrets are kept in memory only, so a restart drops them.
+  int get memoryOnlyCount => _ephemeral.all().length;
+
   /// [answers] with each secret swapped for the id it is now kept under.
   /// Only [receiverSessionIds], the sessions the answer notice goes to, may
   /// use the secrets. Call this only after the answers were validated

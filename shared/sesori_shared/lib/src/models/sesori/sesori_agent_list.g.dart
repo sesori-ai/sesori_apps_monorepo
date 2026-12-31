@@ -30,51 +30,55 @@ _SesoriAgentList _$SesoriAgentListFromJson(Map json) => _SesoriAgentList(
         ),
 );
 
-Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) => <String, dynamic>{
-  'agents': instance.agents.map((e) => e.toJson()).toList(),
-  'supportsSetModel': instance.supportsSetModel,
-  'harnesses': instance.harnesses.map((e) => e.toJson()).toList(),
-  'supportsSetAccount': instance.supportsSetAccount,
-  'orchestratorOutage': ?instance.orchestratorOutage?.toJson(),
-};
+Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) =>
+    <String, dynamic>{
+      'agents': instance.agents.map((e) => e.toJson()).toList(),
+      'supportsSetModel': instance.supportsSetModel,
+      'harnesses': instance.harnesses.map((e) => e.toJson()).toList(),
+      'supportsSetAccount': instance.supportsSetAccount,
+      'orchestratorOutage': ?instance.orchestratorOutage?.toJson(),
+    };
 
-_SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) => _SesoriAgentSummary(
-  id: json['id'] as String,
-  name: json['name'] as String,
-  label: json['label'] as String?,
-  pluginId: json['pluginId'] as String,
-  sessionId: json['sessionId'] as String,
-  sessionNumber: (json['sessionNumber'] as num).toInt(),
-  pause: json['pause'] == null
-      ? null
-      : SesoriAgentPauseSummary.fromJson(
-          Map<String, dynamic>.from(json['pause'] as Map),
-        ),
-  retiredAt: (json['retiredAt'] as num?)?.toInt(),
-  outage: json['outage'] == null
-      ? null
-      : SesoriAgentOutage.fromJson(
-          Map<String, dynamic>.from(json['outage'] as Map),
-        ),
-);
+_SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) =>
+    _SesoriAgentSummary(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      label: json['label'] as String?,
+      pluginId: json['pluginId'] as String,
+      sessionId: json['sessionId'] as String,
+      sessionNumber: (json['sessionNumber'] as num).toInt(),
+      pause: json['pause'] == null
+          ? null
+          : SesoriAgentPauseSummary.fromJson(
+              Map<String, dynamic>.from(json['pause'] as Map),
+            ),
+      retiredAt: (json['retiredAt'] as num?)?.toInt(),
+      outage: json['outage'] == null
+          ? null
+          : SesoriAgentOutage.fromJson(
+              Map<String, dynamic>.from(json['outage'] as Map),
+            ),
+    );
 
-Map<String, dynamic> _$SesoriAgentSummaryToJson(_SesoriAgentSummary instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'label': ?instance.label,
-  'pluginId': instance.pluginId,
-  'sessionId': instance.sessionId,
-  'sessionNumber': instance.sessionNumber,
-  'pause': ?instance.pause?.toJson(),
-  'retiredAt': ?instance.retiredAt,
-  'outage': ?instance.outage?.toJson(),
-};
+Map<String, dynamic> _$SesoriAgentSummaryToJson(_SesoriAgentSummary instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'name': instance.name,
+      'label': ?instance.label,
+      'pluginId': instance.pluginId,
+      'sessionId': instance.sessionId,
+      'sessionNumber': instance.sessionNumber,
+      'pause': ?instance.pause?.toJson(),
+      'retiredAt': ?instance.retiredAt,
+      'outage': ?instance.outage?.toJson(),
+    };
 
-SesoriAgentOutageUsedUp _$SesoriAgentOutageUsedUpFromJson(Map json) => SesoriAgentOutageUsedUp(
-  resetAt: (json['resetAt'] as num?)?.toInt(),
-  limitedModel: json['limitedModel'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriAgentOutageUsedUp _$SesoriAgentOutageUsedUpFromJson(Map json) =>
+    SesoriAgentOutageUsedUp(
+      resetAt: (json['resetAt'] as num?)?.toInt(),
+      limitedModel: json['limitedModel'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriAgentOutageUsedUpToJson(
   SesoriAgentOutageUsedUp instance,
@@ -98,17 +102,18 @@ Map<String, dynamic> _$SesoriAgentOutageUnknownToJson(
   SesoriAgentOutageUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-_SesoriAgentPauseSummary _$SesoriAgentPauseSummaryFromJson(Map json) => _SesoriAgentPauseSummary(
-  pausedAt: (json['pausedAt'] as num).toInt(),
-  reason: json['reason'] as String,
-  pausedBy:
-      $enumDecodeNullable(
-        _$SesoriAgentPausedByEnumMap,
-        json['pausedBy'],
-        unknownValue: SesoriAgentPausedBy.unknown,
-      ) ??
-      SesoriAgentPausedBy.self,
-);
+_SesoriAgentPauseSummary _$SesoriAgentPauseSummaryFromJson(Map json) =>
+    _SesoriAgentPauseSummary(
+      pausedAt: (json['pausedAt'] as num).toInt(),
+      reason: json['reason'] as String,
+      pausedBy:
+          $enumDecodeNullable(
+            _$SesoriAgentPausedByEnumMap,
+            json['pausedBy'],
+            unknownValue: SesoriAgentPausedBy.unknown,
+          ) ??
+          SesoriAgentPausedBy.self,
+    );
 
 Map<String, dynamic> _$SesoriAgentPauseSummaryToJson(
   _SesoriAgentPauseSummary instance,
@@ -125,25 +130,27 @@ const _$SesoriAgentPausedByEnumMap = {
   SesoriAgentPausedBy.unknown: 'unknown',
 };
 
-_SetAgentModelRequest _$SetAgentModelRequestFromJson(Map json) => _SetAgentModelRequest(
-  model: AgentModel.fromJson(
-    Map<String, dynamic>.from(json['model'] as Map),
-  ),
-);
+_SetAgentModelRequest _$SetAgentModelRequestFromJson(Map json) =>
+    _SetAgentModelRequest(
+      model: AgentModel.fromJson(
+        Map<String, dynamic>.from(json['model'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$SetAgentModelRequestToJson(
   _SetAgentModelRequest instance,
 ) => <String, dynamic>{'model': instance.model.toJson()};
 
-_SetAgentHarnessRequest _$SetAgentHarnessRequestFromJson(Map json) => _SetAgentHarnessRequest(
-  pluginId: json['pluginId'] as String,
-  model: json['model'] == null
-      ? null
-      : AgentModel.fromJson(
-          Map<String, dynamic>.from(json['model'] as Map),
-        ),
-  accountId: json['accountId'] as String?,
-);
+_SetAgentHarnessRequest _$SetAgentHarnessRequestFromJson(Map json) =>
+    _SetAgentHarnessRequest(
+      pluginId: json['pluginId'] as String,
+      model: json['model'] == null
+          ? null
+          : AgentModel.fromJson(
+              Map<String, dynamic>.from(json['model'] as Map),
+            ),
+      accountId: json['accountId'] as String?,
+    );
 
 Map<String, dynamic> _$SetAgentHarnessRequestToJson(
   _SetAgentHarnessRequest instance,

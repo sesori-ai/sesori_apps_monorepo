@@ -62,7 +62,11 @@ final class _QueuedPrompt({
 
 /// A running shell task's command line, null when its call carried none, and
 /// when the bridge saw it start.
-final class const _CommandLaunch({required final String? command, required final DateTime startedAt});
+final class const _CommandLaunch({
+  required final String? command,
+  required final bool inBackground,
+  required final DateTime startedAt,
+});
 
 final class _SessionTurnState() {
   Future<void> dispatchTail = Future<void>.value();
@@ -114,7 +118,7 @@ final class _SessionTurnState() {
 
   /// Command lines of `tool_use` calls whose task has not started yet, by
   /// tool-use id: `task_started` names the call but not its command.
-  final Map<String, String> commandsByToolUseId = {};
+  final Map<String, ({String text, bool inBackground})> commandsByToolUseId = {};
 
   /// Whether a turn is in progress: a queued or self-started turn, or a
   /// sub-agent or workflow still running. A shell left running once the turn
@@ -250,6 +254,17 @@ final class ClaudeSessionService({
           PluginBackgroundCommand(id: taskId, command: launch.command, startedAt: launch.startedAt),
     ];
   }
+
+  /// The text of every shell that runs in the background, of all sessions: the
+  /// ones the CLI was asked to start there, and whatever still runs once the
+  /// main agent stopped. Unlike [backgroundCommands], a working main agent or
+  /// sub-agent hides none.
+  List<String?> allBackgroundCommands() => [
+    for (final MapEntry(key: sessionId, value: state) in _turns.entries)
+      for (final launch in state.commandLaunches.values)
+        if (launch.inBackground || !isMainAgentRunning(sessionId: sessionId) && !_runsSubAgent(state: state))
+          launch.command,
+  ];
 
   static bool _runsSubAgent({required _SessionTurnState state}) =>
       state.runningTaskIds.containsValue(ClaudeTaskType.subAgent);
@@ -1397,7 +1412,11 @@ final class ClaudeSessionService({
           null => null,
         };
         if (message.taskType == ClaudeTaskType.command) {
-          state.commandLaunches[taskId] = _CommandLaunch(command: command, startedAt: _clock.now());
+          state.commandLaunches[taskId] = _CommandLaunch(
+            command: command?.text,
+            inBackground: command?.inBackground ?? false,
+            startedAt: _clock.now(),
+          );
         }
       case ClaudeTaskNotificationMessage(taskId: final taskId?):
         final wasBusy = state.isBusy;
@@ -1409,7 +1428,10 @@ final class ClaudeSessionService({
         // Main- and sub-agent calls alike: a sub-agent's shell can outlive it.
         for (final toolUse in const ClaudeContentMapper().toolUses(content: message.message["content"])) {
           if (ClaudeShellCommandMapper.command(input: toolUse.input) case final command?) {
-            state.commandsByToolUseId[toolUse.id] = command;
+            state.commandsByToolUseId[toolUse.id] = (
+              text: command,
+              inBackground: ClaudeShellCommandMapper.runsInBackground(input: toolUse.input),
+            );
           }
         }
       case ClaudeResultMessage():

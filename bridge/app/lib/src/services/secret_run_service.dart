@@ -155,6 +155,9 @@ class SecretRunService({
   /// move can re-point them.
   final Set<_SessionRun> _running = <_SessionRun>{};
 
+  /// The commands running with a secret now, which a restart stops.
+  List<String> get runningCommands => [for (final run in _running) run.command];
+
   final Completer<void> _stop = Completer<void>();
 
   /// Withdraws the secret run and save approval To-dos an earlier bridge

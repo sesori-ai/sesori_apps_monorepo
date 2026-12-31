@@ -1,0 +1,92 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show Log, PluginRestartGoesOn, PluginRestartStops;
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../foundation/command_short_name.dart";
+import "../repositories/agent_approval_repository.dart";
+import "../repositories/permission_repository.dart";
+import "../repositories/question_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_repository.dart";
+import "duty_script_service.dart";
+import "secret_run_service.dart";
+import "secret_service.dart";
+
+/// Works out what a restart of the bridge would stop right now.
+class RestartImpactService({
+  required final SessionRepository _sessions,
+  required final SesoriAgentRepository _agents,
+  required final PermissionRepository _permissions,
+  required final QuestionRepository _questions,
+  required final AgentApprovalRepository _agentApprovals,
+  required final SecretService _secrets,
+  required final SecretRunService _secretRuns,
+  required final DutyScriptService _dutyScripts,
+}) {
+  static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
+
+  /// The most names of one kind the user reads.
+  static const int _maxNames = 2;
+
+  Future<RestartImpact> impact() async {
+    final memberSessionIds = {for (final member in await _agents.activeMembers()) member.sessionId};
+    // The bridge's own approvals are kept in memory, whatever the harness does.
+    final commands = <String?>[..._secretRuns.runningCommands];
+    var subAgentCount = 0;
+    var subAgentsResumable = true;
+    var requestCount = _agentApprovals.pendingCount;
+    final unseenPluginIds = <String>[];
+    var agentTurnRunning = false;
+    for (final work in await _sessions.restartImpacts()) {
+      final running = work.sessions.where((session) => _runningCalculator.isRunning(session: session));
+      switch (work.impact) {
+        case PluginRestartGoesOn():
+          continue;
+        case PluginRestartStops(:final backgroundCommands):
+          commands.addAll(backgroundCommands);
+        case null:
+          // Only while it works: an open session of an idle harness is no
+          // sign of a command.
+          if (running.isNotEmpty) unseenPluginIds.add(work.pluginId);
+      }
+      if (running.any((session) => memberSessionIds.contains(session.id))) agentTurnRunning = true;
+      for (final session in work.sessions) {
+        subAgentCount += session.childSessionIds.length;
+        if (session.childSessionIds.isNotEmpty && !work.subAgentsResumable) subAgentsResumable = false;
+        if (session.awaitingInput) requestCount += await _requestCount(sessionId: session.id);
+      }
+    }
+    final jobs = _dutyScripts.runningNames;
+    return RestartImpact(
+      commandCount: commands.length,
+      commandNames: [
+        for (final command in commands)
+          if (command != null) ?commandShortName(command: command),
+      ].take(_maxNames).toList(),
+      subAgentCount: subAgentCount,
+      subAgentsResumable: subAgentsResumable,
+      requestCount: requestCount,
+      secretCount: _secrets.memoryOnlyCount,
+      scheduledJobCount: jobs.length,
+      scheduledJobNames: jobs.take(_maxNames).toList(),
+      unseenPluginIds: unseenPluginIds,
+      agentTurnRunning: agentTurnRunning,
+    );
+  }
+
+  /// A session that waits for the user has at least one request, also when the
+  /// harness can't list it.
+  Future<int> _requestCount({required String sessionId}) async {
+    try {
+      final (permissions, questions) = await (
+        _permissions.getPendingPermissions(sessionId: sessionId),
+        _questions.getPendingQuestions(sessionId: sessionId),
+      ).wait;
+      final count = permissions.length + questions.length;
+      return count == 0 ? 1 : count;
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not count the open requests of session $sessionId", error, stackTrace);
+      return 1;
+    }
+  }
+}

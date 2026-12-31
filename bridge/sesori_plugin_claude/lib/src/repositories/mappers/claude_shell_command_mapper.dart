@@ -13,4 +13,11 @@ abstract final class ClaudeShellCommandMapper() {
     if (input case {"command": final String command} when command.isNotEmpty) return command;
     return null;
   }
+
+  /// Whether the call asked for its command to run in the background, so the
+  /// turn doesn't wait for it.
+  static bool runsInBackground({required Object? input}) => switch (input) {
+    {"run_in_background": true} => true,
+    _ => false,
+  };
 }
