@@ -946,6 +946,8 @@ void main() {
           NavigationDecision.prevent,
         );
         expect(opened, isEmpty);
+        await tester.pump();
+        expect(find.text("This link can't be opened"), findsOneWidget);
         expect(await controller.decide(url: "https://example.com/docs", isMainFrame: true), NavigationDecision.prevent);
         expect(opened, [(Uri.parse("https://example.com/docs"), UrlLaunchMode.externalApp)]);
       });

@@ -380,6 +380,9 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
           controller: _htmlPage ??= _loadHtmlPage(
             page: _withBottomRoom(content: content, bottomInset: MediaQuery.viewPaddingOf(context).bottom),
             openExternalLink: widget.openExternalLink,
+            onLinkBlocked: () {
+              if (mounted) showLinkCantOpen(context: context, reason: null);
+            },
             justTouched: () => _htmlPageJustTouched,
             onLoaded: () {
               if (mounted && !_htmlPageLoaded) setState(() => _htmlPageLoaded = true);
@@ -579,12 +582,14 @@ String _withBottomRoom({required String content, required double bottomInset}) =
 
 /// Loads [page], an HTML file's text, into a web view. Its scripts and in-page
 /// anchors work, but it never navigates away: a link tapped while
-/// [justTouched] holds opens outside the app, and anything else is blocked.
+/// [justTouched] holds opens outside the app, or runs [onLinkBlocked] when the
+/// app doesn't open its address, and anything else is blocked.
 /// [onLoaded] runs once the file has loaded. Relative assets beside the file
 /// do not load; only the file is here.
 WebViewController _loadHtmlPage({
   required String page,
   required ExternalLinkOpener openExternalLink,
+  required VoidCallback onLinkBlocked,
   required bool Function() justTouched,
   required VoidCallback onLoaded,
 }) {
@@ -595,8 +600,11 @@ WebViewController _loadHtmlPage({
     // their own content. A link with a new-window target arrives here first as
     // a frame request and then again for the main frame.
     if (uri.isScheme("about") || !request.isMainFrame) return NavigationDecision.navigate;
-    if (isAllowedExternalLinkUri(uri: uri) && justTouched()) {
+    if (!justTouched()) return NavigationDecision.prevent;
+    if (isAllowedExternalLinkUri(uri: uri)) {
       unawaited(openExternalLink(url: uri, mode: UrlLaunchMode.externalApp).then<void>((_) {}));
+    } else {
+      onLinkBlocked();
     }
     return NavigationDecision.prevent;
   }

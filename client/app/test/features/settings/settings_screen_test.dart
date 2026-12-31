@@ -12,6 +12,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/platform/package_info_client.dart";
+import "package:sesori_mobile/core/routing/app_router.dart";
 import "package:sesori_mobile/features/settings/computers_screen.dart";
 import "package:sesori_mobile/features/settings/profile_screen.dart";
 import "package:sesori_mobile/features/settings/settings_screen.dart";
@@ -75,6 +76,7 @@ Widget _app({
   ConnectionOverlayState overlay = const ConnectionOverlayState.hidden(connected: true),
 }) {
   final router = GoRouter(
+    navigatorKey: appRootNavigatorKey,
     routes: [
       GoRoute(
         path: "/",
@@ -1078,6 +1080,29 @@ void main() {
     ).called(1);
   });
 
+  testWidgets("a support channel or booking page that doesn't open says so", (tester) async {
+    when(() => urlLauncher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => false);
+    when(founderCallService.readAvailability).thenAnswer(
+      (_) async => FounderCallAvailable(
+        bookingUrl: Uri.parse("https://cal.com/example"),
+        copy: const FounderCallCopy(title: null, message: null, buttonLabel: null),
+      ),
+    );
+    _useTallSurface(tester);
+    await tester.pumpWidget(_app(appearance: appearance));
+    await tester.pumpAndSettle();
+
+    for (final row in [find.text("Discord"), find.byKey(const Key("settings_support_book_call"))]) {
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Could not open the link"), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+      expect(find.text("Could not open the link"), findsNothing);
+    }
+    verifyNever(() => founderCallService.recordLinkOpened(surface: any(named: "surface")));
+  });
+
   testWidgets("Book a call opens the booking page in the app and records it from Settings", (tester) async {
     final bookingUrl = Uri.parse("https://cal.com/example");
     when(founderCallService.readAvailability).thenAnswer(
@@ -1113,6 +1138,7 @@ void main() {
     final sheetsAtStoreOpen = <bool>[];
     when(appReviewClient.openStoreReviewPage).thenAnswer((_) async {
       sheetsAtStoreOpen.add(find.byType(BottomSheet, skipOffstage: false).evaluate().isNotEmpty);
+      return false;
     });
     GetIt.instance.registerSingleton<AppReviewClient>(appReviewClient);
     GetIt.instance.registerSingleton<FeedbackRepository>(_MockFeedbackRepository());
@@ -1131,6 +1157,8 @@ void main() {
 
     verify(appReviewClient.openStoreReviewPage).called(1);
     expect(sheetsAtStoreOpen, [false]);
+    expect(find.text("Could not open the link"), findsOneWidget, reason: "the store page did not open");
+    await tester.pumpAndSettle(const Duration(seconds: 4));
   });
 
   testWidgets("Rate Sesori sends private feedback from Settings", (tester) async {

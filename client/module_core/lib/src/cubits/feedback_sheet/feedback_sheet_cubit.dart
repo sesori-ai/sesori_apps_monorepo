@@ -125,10 +125,18 @@ class FeedbackSheetCubit({
   /// Asks for a review: the OS review prompt for the automatic sheet, the
   /// store review page from Settings. Call only after the sheet's route has
   /// finished closing, so neither cuts its exit short.
-  Future<void> requestStoreReview() => switch (_source) {
-    FeedbackSource.automatic => _appReviewClient.requestReview(),
-    FeedbackSource.settings => _appReviewClient.openStoreReviewPage(),
-  };
+  ///
+  /// Returns false when the store page did not open. The OS prompt never says
+  /// whether it appeared, so it returns true.
+  Future<bool> requestStoreReview() async {
+    switch (_source) {
+      case FeedbackSource.automatic:
+        await _appReviewClient.requestReview();
+        return true;
+      case FeedbackSource.settings:
+        return await _appReviewClient.openStoreReviewPage();
+    }
+  }
 
   /// Whether the review leaves Sesori for the store, which the user confirms
   /// first so leaving the app is never a surprise. The automatic sheet's

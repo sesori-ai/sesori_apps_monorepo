@@ -28,7 +28,7 @@ void main() {
     feedbackRepository = _MockFeedbackRepository();
     feedbackPromptService = FakeFeedbackPromptService();
     productAnalyticsService = stubbedProductAnalyticsService();
-    when(appReviewClient.openStoreReviewPage).thenAnswer((_) async {});
+    when(appReviewClient.openStoreReviewPage).thenAnswer((_) async => false);
     cubit = FeedbackSheetCubit(
       appReviewClient: appReviewClient,
       feedbackRepository: feedbackRepository,
@@ -110,7 +110,7 @@ void main() {
   });
 
   test("requestStoreReview from Settings opens the store review page", () async {
-    await cubit.requestStoreReview();
+    expect(await cubit.requestStoreReview(), isFalse, reason: "the store page did not open");
 
     verify(appReviewClient.openStoreReviewPage).called(1);
     verifyNoMoreInteractions(appReviewClient);

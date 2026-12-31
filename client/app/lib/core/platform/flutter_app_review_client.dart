@@ -28,17 +28,18 @@ class FlutterAppReviewClient({required final UrlLauncher _urlLauncher}) implemen
   }
 
   @override
-  Future<void> openStoreReviewPage() async {
+  Future<bool> openStoreReviewPage() async {
     final candidates = defaultTargetPlatform == TargetPlatform.iOS
         ? [_appStoreWriteReview]
         : [_playStoreApp, _playStoreWeb];
     for (final url in candidates) {
       try {
-        if (await _urlLauncher.launch(url)) return;
+        if (await _urlLauncher.launch(url)) return true;
         logw("Store page did not open (${url.diagnosticOrigin})");
       } on Object catch (error, stackTrace) {
         logw("Failed to open the store page", ExternalLinkLaunchFailure(url: url, innerError: error), stackTrace);
       }
     }
+    return false;
   }
 }

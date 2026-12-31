@@ -47,6 +47,11 @@ and render above the current route, below the top navigation bar.
   banner as it appears or hides, without jumping. An alert raised from a context
   above its screen's scaffold, or after its source screen was closed, is placed
   below the screen showing when it appears.
+- A tap on a web, mail or store link that the device fails to open answers with
+  "Could not open the link", on phone and desktop, wherever the link stands:
+  support in Settings and first setup, booking a call, links in messages, pull
+  requests, files and images, and the store page after **Leave a review**. The
+  log names the link's site at most, never its full address.
 - When a computer newly appears in the signed-in account's list, phone and
   desktop announce it once with "<name> is now linked" and a Switch action that
   switches through the shared computer switch flow with source `alert`. The alert
@@ -83,6 +88,7 @@ and render above the current route, below the top navigation bar.
 - Supporting text or actions clip at accessibility text sizes.
 - An alert jumps when dismissed during entrance, automatically slides or scales
   with reduced motion enabled, or is not announced by assistive technology.
+- A link that fails to open leaves its tap without an answer.
 - A linked-computer alert appears at launch or sign-in for already-linked
   computers, for the desktop's own computer, or for a status change, or its
   Switch action does not switch to the named computer.
@@ -91,6 +97,7 @@ and render above the current route, below the top navigation bar.
 
 - `client/module_prego/lib/components/alerts/prego_popup_alerts_notifications.dart`
 - `client/module_prego/test/components/prego_popup_alerts_notifications_test.dart`
+- `client/module_app_ui/lib/src/platform/external_link_opener.dart` and its test
 - `client/module_core/lib/src/cubits/linked_computer_alert/` and its tests
 - `client/module_app_ui/lib/src/widgets/linked_computer_alerts.dart` and
   `client/module_app_ui/test/widgets/linked_computer_alerts_test.dart`

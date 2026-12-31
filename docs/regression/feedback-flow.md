@@ -33,7 +33,8 @@ neither shows the row nor fires the automatic prompt.
   - iOS opens the App Store write-review page.
   - Android opens the Play Store app. If that app is missing or fails to open,
     Android falls back to the web listing.
-- A failed store launch is logged. The user stays in Sesori and sees no error.
+- When no store page opens, the failure is logged, the user stays in Sesori and
+  an alert says "Could not open the link".
 - The automatic sheet asks for the review differently (Settings is
   unchanged). It skips the confirmation. 800 ms into the celebration, once the
   button has settled and the hearts have risen, the sheet closes by itself

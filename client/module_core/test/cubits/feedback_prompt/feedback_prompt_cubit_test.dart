@@ -14,7 +14,10 @@ class _FakeAppReviewClient({@override required final bool allowsQuestionBeforeRe
   Future<void> requestReview() async => reviewRequests++;
 
   @override
-  Future<void> openStoreReviewPage() async => storePagesOpened++;
+  Future<bool> openStoreReviewPage() async {
+    storePagesOpened++;
+    return true;
+  }
 }
 
 void main() {

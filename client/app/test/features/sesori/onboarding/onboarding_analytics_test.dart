@@ -9,6 +9,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/di/injection.dart";
+import "package:sesori_mobile/core/routing/app_router.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -122,6 +123,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          navigatorKey: appRootNavigatorKey,
           theme: ThemeData(extensions: [PregoDesignSystem.light]),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -344,7 +346,7 @@ void main() {
       expect(launched.toString(), SupportLinks.email);
     });
 
-    testWidgets("an unavailable support link emits no outcome event", (tester) async {
+    testWidgets("an unavailable support link says so and emits no outcome event", (tester) async {
       when(() => mockUrlLauncher.launch(any())).thenAnswer((_) async => false);
       await pumpConnectSetup(tester);
 
@@ -352,6 +354,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text("Email"));
       await tester.pumpAndSettle();
+
+      expect(find.text("Could not open the link"), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
 
       verifyNever(
         () => mockProductAnalyticsService.logEvent(
