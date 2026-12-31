@@ -151,7 +151,7 @@ extension InboxLoadedTodos on InboxLoaded {
   List<InboxOpenItem> get openItems => [
     for (final item in _waitingItems)
       if (item.snoozedUntil == null) item,
-  ]..sort(_byNewest);
+  ]..sort((a, b) => _byNewest(a: a, b: b));
 
   /// How many pages and To-dos wait for the user, approvals included and
   /// issue reports left out.
@@ -240,7 +240,7 @@ final class const InboxOpenPage({required final SesoriInboxPage page}) extends I
 final class const InboxOpenTodo({required final SesoriInboxTodo todo}) extends InboxOpenItem;
 
 /// The newest filed first; items filed together keep a fixed order by id.
-int _byNewest(InboxOpenItem a, InboxOpenItem b) {
+int _byNewest({required InboxOpenItem a, required InboxOpenItem b}) {
   final byTime = b.createdAt.compareTo(a.createdAt);
   return byTime != 0 ? byTime : a.id.compareTo(b.id);
 }
