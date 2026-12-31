@@ -1219,8 +1219,7 @@ void main() {
         callId: "call-exec",
         outputs: const [
           "Script failed\nWall time 0.2 seconds\nOutput:\n",
-          "Script error:\nexec_command failed: CreateProcess { message: "
-              r'"Rejected(\"This action was rejected due to unacceptable risk.\\nReason: Nobody asked for that.\")" }',
+          """Script error:\nexec_command failed: CreateProcess { message: "Rejected(\\"Reason: Nobody asked for that.\\")" }""",
         ],
       ) as CodexRolloutResponseItemLineDto).payload,
     );

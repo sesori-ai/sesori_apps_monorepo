@@ -3291,7 +3291,7 @@ void main() {
       await prompt(promptId: "prompt-1");
       final errorRows = <PluginMessageError>[];
       final eventSubscription = plugin.events.listen((event) {
-        if (event case BridgeSseMessageUpdated(info: final PluginMessageError info)) errorRows.add(info);
+        if (event case BridgeSseMessageUpdated(:final PluginMessageError info)) errorRows.add(info);
       });
       var idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
 
