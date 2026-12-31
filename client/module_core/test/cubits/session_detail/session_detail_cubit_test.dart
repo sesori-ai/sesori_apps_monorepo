@@ -3211,7 +3211,7 @@ void main() {
           ),
         ),
       );
-      when(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
+      when(() => mockSourceRepository.getSessionStatuses(computer: any(named: "computer"))).thenAnswer(
         (_) async => ApiResponse.success(
           const SessionStatusResponse(statuses: {childId: SessionStatus.busy(since: null)}),
         ),
@@ -3253,7 +3253,7 @@ void main() {
           ),
         ),
       );
-      when(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
+      when(() => mockSourceRepository.getSessionStatuses(computer: any(named: "computer"))).thenAnswer(
         (_) async => ApiResponse.success(
           const SessionStatusResponse(statuses: {childId: SessionStatus.busy(since: null)}),
         ),

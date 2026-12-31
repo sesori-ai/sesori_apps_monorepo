@@ -600,8 +600,11 @@ void delegateSessionRepository({
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
     ),
   );
-  when(() => repository.getSessionStatuses(computer: const ConnectedComputer()))
-      .thenAnswer((_) => source.getSessionStatuses(computer: const ConnectedComputer()));
+  when(() => repository.getSessionStatuses(computer: any(named: "computer"))).thenAnswer(
+    (invocation) => source.getSessionStatuses(
+      computer: _namedArgument<RequestComputer>(invocation: invocation, name: #computer),
+    ),
+  );
   delegateSessionOptionsRepository(repository: repository, source: optionsSource);
   when(
     () => repository.sendMessage(
