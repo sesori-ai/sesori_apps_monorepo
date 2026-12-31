@@ -49,6 +49,9 @@ mobile and desktop shells without turning solid content or product menus into gl
   safe area reserves it: Settings and the other glass pages, the chat with its
   composer, the Inbox and the bars all stay clear of it, as in Apple's own apps,
   while backgrounds fill the screen. Only Sesori's own tab bar stands in it.
+- A labelled chip (such as an agent page's "Open chat"), a chat's mode and model pickers, its sub-agent count and an
+  agent page's Work and Skills tabs keep their height at normal text and grow with their one line at large text, so it
+  is never cut at the bottom. A label too long for the width ends (the pickers: starts) with "…".
 
 ## Regression Levels
 
