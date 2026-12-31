@@ -108,8 +108,9 @@ participates.
   fences in-flight login, refresh, and restore results, so none can re-save
   credentials or emit authenticated after local sign-out. The auth server's
   definitive `/auth/refresh` 401 invalid/revoked response clears persisted
-  tokens before emitting unauthenticated and keeps the user data, so the next
-  sign-in can tell whether it is the same account; non-definitive 4xx,
+  tokens and user data before emitting unauthenticated and keeps only the
+  account's id until the next sign-in, which can so tell whether it is the same
+  account; non-definitive 4xx,
   transport, and other server failures leave credentials intact. When the relay
   refuses the access token (4001/4002), the app asks for a new one once even if
   the old one still looks valid, so an account that ended elsewhere signs out

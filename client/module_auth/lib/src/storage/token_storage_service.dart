@@ -37,6 +37,7 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
         await _storage.delete(key: AuthSecretKey.user);
       } else {
         await _storage.write(key: AuthSecretKey.user, value: jsonEncode(user.toJson()));
+        await _storage.delete(key: AuthSecretKey.endedSessionAccountId);
       }
     } catch (error, stackTrace) {
       developer.log(
@@ -113,12 +114,45 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
     }
   }
 
-  /// Drops the tokens and keeps the user, so the next sign-in can tell whether
-  /// it is the same account.
-  Future<void> clearEndedSession() => Future.wait([
-    _storage.delete(key: AuthSecretKey.accessToken),
-    _storage.delete(key: AuthSecretKey.refreshToken),
-  ]);
+  /// The account that is signed in, or was until its session ended by itself.
+  Future<String?> getLastAccountId() async {
+    final user = await getUser();
+    if (user != null) return user.id;
+    try {
+      return await _storage.read(key: AuthSecretKey.endedSessionAccountId);
+    } catch (error, stackTrace) {
+      developer.log(
+        "Failed to read the account of the ended session",
+        error: error,
+        stackTrace: stackTrace,
+        name: "sesori_auth",
+      );
+      return null;
+    }
+  }
+
+  /// Clears the session and keeps only the account's id, so the next sign-in
+  /// can tell whether it is the same account.
+  Future<void> clearEndedSession() async {
+    final user = await getUser();
+    if (user == null) return await clearTokens();
+    try {
+      await _storage.write(key: AuthSecretKey.endedSessionAccountId, value: user.id);
+    } catch (error, stackTrace) {
+      developer.log(
+        "Failed to keep the account of the ended session",
+        error: error,
+        stackTrace: stackTrace,
+        name: "sesori_auth",
+      );
+      return await clearTokens();
+    }
+    await Future.wait([
+      _storage.delete(key: AuthSecretKey.accessToken),
+      _storage.delete(key: AuthSecretKey.refreshToken),
+      _storage.delete(key: AuthSecretKey.user),
+    ]);
+  }
 
   Future<void> clearTokens() async {
     try {
@@ -126,6 +160,7 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
         _storage.delete(key: AuthSecretKey.accessToken),
         _storage.delete(key: AuthSecretKey.refreshToken),
         _storage.delete(key: AuthSecretKey.user),
+        _storage.delete(key: AuthSecretKey.endedSessionAccountId),
       ]);
     } catch (error, stackTrace) {
       developer.log(

@@ -381,7 +381,7 @@ class AuthManager(
           return false;
         }
 
-        final AuthUser? lastUser = await _tokenStorage.getUser();
+        final String? lastAccountId = await _tokenStorage.getLastAccountId();
         await _tokenStorage.saveTokens(
           accessToken: accessToken,
           refreshToken: refreshToken,
@@ -422,7 +422,7 @@ class AuthManager(
           await _clearTokensAfterSupersededResult();
           return false;
         }
-        _authState.add(AuthState.authenticated(user: user, replacesAccount: lastUser?.id != user.id));
+        _authState.add(AuthState.authenticated(user: user, replacesAccount: lastAccountId != user.id));
         if (signInProvider != null) {
           await _lastSignInStorage.save(provider: signInProvider);
         }

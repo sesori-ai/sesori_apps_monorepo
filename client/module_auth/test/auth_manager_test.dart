@@ -28,6 +28,7 @@ class MockHttpClient() extends Mock implements http.Client;
 class MockTokenStorageService() extends Mock implements TokenStorageService {
   this {
     when(getUser).thenAnswer((_) async => null);
+    when(getLastAccountId).thenAnswer((_) async => null);
     when(clearEndedSession).thenAnswer((_) async {});
   }
 }
@@ -486,7 +487,10 @@ void main() {
       expect(await relaunchedManager.hasLocallyValidSession(), isFalse);
       expect(await relaunchedManager.restoreLocalSession(), isFalse);
 
-      // The next sign-in can still tell whether it is the same account.
+      // Only the account's id is left, so the next sign-in can still tell
+      // whether it is the same account.
+      expect(await tokenStorage.getUser(), isNull);
+      expect(await tokenStorage.getLastAccountId(), user.id);
       for (final (id, replacesAccount) in [(user.id, false), ("another-user", true)]) {
         when(
           () => relaunchedClient.post(

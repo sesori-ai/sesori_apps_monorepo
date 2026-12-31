@@ -210,6 +210,7 @@ void main() {
         email: null,
       );
       final encoded = jsonEncode(testUser.toJson());
+      when(() => mockStorage.delete(key: AuthSecretKey.endedSessionAccountId)).thenAnswer((_) async {});
       when(() => mockStorage.write(key: AuthSecretKey.user, value: encoded)).thenAnswer((_) async {
         return;
       });
@@ -275,6 +276,7 @@ void main() {
         email: "ada@example.com",
       );
       final encoded = jsonEncode(testUser.toJson());
+      when(() => mockStorage.delete(key: AuthSecretKey.endedSessionAccountId)).thenAnswer((_) async {});
       when(() => mockStorage.write(key: AuthSecretKey.user, value: encoded)).thenAnswer((_) async {});
       when(() => mockStorage.read(key: AuthSecretKey.user)).thenAnswer((_) async => encoded);
 
@@ -319,7 +321,7 @@ void main() {
       expect(result, isNull);
     });
 
-    test("clearTokens deletes access, refresh, and user keys", () async {
+    test("clearTokens deletes the tokens, the user and the ended session's account", () async {
       // given
       when(() => mockStorage.delete(key: AuthSecretKey.accessToken)).thenAnswer((_) async {
         return;
@@ -331,6 +333,8 @@ void main() {
         return;
       });
 
+      when(() => mockStorage.delete(key: AuthSecretKey.endedSessionAccountId)).thenAnswer((_) async {});
+
       // when
       await tokenStorageService.clearTokens();
 
@@ -338,6 +342,7 @@ void main() {
       verify(() => mockStorage.delete(key: AuthSecretKey.accessToken)).called(1);
       verify(() => mockStorage.delete(key: AuthSecretKey.refreshToken)).called(1);
       verify(() => mockStorage.delete(key: AuthSecretKey.user)).called(1);
+      verify(() => mockStorage.delete(key: AuthSecretKey.endedSessionAccountId)).called(1);
     });
 
     group("parseJwtExpiry", () {
