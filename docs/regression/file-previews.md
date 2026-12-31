@@ -209,6 +209,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   while paused. A jump loads from there first.
 - A video the player refuses, or one that hasn't started after 16 parts, loads
   whole behind the progress bar instead and then starts by itself.
+- An iPhone in Low Power Mode doesn't let a video start by itself. The player
+  then shows its own Play button, and nothing more loads until that is tapped.
 - While a playing video waits for the connection, that text shows below the
   player. After more than 30 seconds without it, and whenever the app comes back
   from the background, the player gets a new address and goes on where it was,

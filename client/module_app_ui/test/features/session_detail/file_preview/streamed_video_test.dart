@@ -9,6 +9,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
+import "package:webview_flutter/webview_flutter.dart" show WebViewWidget;
 import "package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart";
 
 class _MockFilePreviewCubit() extends MockCubit<FilePreviewState> implements FilePreviewCubit;
@@ -100,6 +101,12 @@ void main() {
     await tester.pumpAndSettle();
     final page = platform.controllers.single;
     expect(page.loadedHtml.single, contains('src="http://127.0.0.1:1/a" controls playsinline autoplay'));
+
+    // Low Power Mode may keep it paused, with the player's own Play button.
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byType(WebViewWidget), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    verifyNever(cubit.videoStarted);
 
     page.say(message: "playing");
     verify(cubit.videoStarted).called(1);
