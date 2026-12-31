@@ -156,8 +156,7 @@ void main() {
               status: AddedMcpServerStatus.ready,
               toolCount: null,
             ),
-            for (final signIn in AddedMcpServerSignIn.values)
-              if (signIn != AddedMcpServerSignIn.unknown) asking(signIn: signIn),
+            for (final signIn in AddedMcpServerSignIn.values) asking(signIn: signIn),
             _server(
               id: "new",
               signIn: AddedMcpServerSignIn.key,

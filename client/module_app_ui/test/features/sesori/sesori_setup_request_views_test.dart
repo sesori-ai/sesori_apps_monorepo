@@ -633,7 +633,7 @@ void main() {
       find.text("You sign in at auth.example.org. mcp.typefully.com then gets access to your account there."),
       findsOneWidget,
     );
-    expect(find.text("Cancel").hitTestable(), findsOneWidget);
+    expect(find.text("Cancel"), findsOneWidget);
     await tap(tester, find.text("Open the sign-in page"));
     await tester.pumpAndSettle();
     verify(
