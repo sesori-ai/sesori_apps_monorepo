@@ -3005,7 +3005,7 @@ class _PromptInputState() extends State<PromptInput> {
   /// buttons, a tight one keeps the row low.
   TextStyle _rowTextStyle(BuildContext context) {
     final style = context.prego.textTheme.textMd.regular;
-    final lineHeight = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 0) * (style.height ?? 1);
+    final lineHeight = MediaQuery.textScalerOf(context).lineHeightOf(style: style);
     return lineHeight > _actionButtonSize ? style.copyWith(height: 1.2) : style;
   }
 
@@ -3014,8 +3014,7 @@ class _PromptInputState() extends State<PromptInput> {
   /// the buttons at its bottom, so that nothing in the row moves between
   /// resting, typing and recording.
   double _rowHeight(BuildContext context) {
-    final style = _rowTextStyle(context);
-    final lineHeight = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 0) * (style.height ?? 1);
+    final lineHeight = MediaQuery.textScalerOf(context).lineHeightOf(style: _rowTextStyle(context));
     return max(_actionButtonSize, lineHeight.ceilToDouble());
   }
 
