@@ -1,44 +1,48 @@
 import "dart:async";
 
-import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter/foundation.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "transcript_jump_notifier.dart";
 import "transcript_motion.dart";
 
-/// An old part of the chat, opened on [messageId], with what the page needs to
-/// move in it. The [MessageWindowTranscript] showing it disposes it.
-class MessageWindow({
-  required final MessageWindowCubit cubit,
-  required final String messageId,
+/// An old part of the chat on screen, and what the reader can ask of it.
+class const MessageWindow({
+  required final MessageWindowLoaded loaded,
+  required final AsyncCallback onLoadOlder,
+  required final AsyncCallback onLoadNewer,
 
-  /// Takes the reader back to the live transcript's newest message.
+  /// Opens the part of the chat around the prompt pinned above this one.
+  required final Future<LoadThroughOutcome> Function({required String messageId, required int seq}) onLoadThrough,
+
+  /// Leaves for the newest message.
   required final VoidCallback onLeave,
 
-  /// Opens the part around a prompt above this one.
-  required final Future<LoadThroughOutcome> Function({required String messageId, required int seq}) onLoadThrough,
-}) {
+  /// Hands over the list's handle as the list appears.
+  required final ValueSetter<MessageWindowHandle> onShown,
+});
+
+/// What the page follows and steers in the list of one [MessageWindow].
+class MessageWindowHandle() {
   final currentPromptId = ValueNotifier<String?>(null);
   final jumpNotifier = TranscriptJumpNotifier();
 
   void dispose() {
-    unawaited(cubit.close());
     currentPromptId.dispose();
     jumpNotifier.dispose();
   }
 }
 
-/// Fades between the [live] transcript and the old part of the chat in
-/// [window]. The live one stays built and keeps up beneath, so coming back
-/// shows it as it is by then.
+/// Fades between the live transcript and an old part of the chat. The live one
+/// stays built beneath, so it follows its replies and keeps its place as if
+/// nothing covered it.
 class const MessageWindowSwitcher({
   super.key,
   required final MessageWindow? window,
   required final Widget live,
-  required final Widget Function({required MessageWindow window, required MessageWindowLoaded loaded}) windowBuilder,
+  required final MessageWindowBuilder windowBuilder,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -60,7 +64,11 @@ class const MessageWindowSwitcher({
             duration: duration,
             child: window == null
                 ? const SizedBox.shrink()
-                : MessageWindowTranscript(key: ObjectKey(window), window: window, builder: windowBuilder),
+                : MessageWindowTranscript(
+                    key: ValueKey(window.loaded.messageId),
+                    window: window,
+                    builder: windowBuilder,
+                  ),
           ),
         ),
       ],
@@ -68,40 +76,38 @@ class const MessageWindowSwitcher({
   }
 }
 
-/// The transcript of [window], which it disposes with itself.
+typedef MessageWindowBuilder = Widget Function({required MessageWindow window, required MessageWindowHandle handle});
+
+/// Owns the handle of a window's list, so a list fading out never takes a jump
+/// meant for the next one.
 class const MessageWindowTranscript({
   super.key,
   required final MessageWindow window,
-  required final Widget Function({required MessageWindow window, required MessageWindowLoaded loaded}) builder,
+  required final MessageWindowBuilder builder,
 }) extends StatefulWidget {
   @override
   State<MessageWindowTranscript> createState() => _MessageWindowTranscriptState();
 }
 
 class _MessageWindowTranscriptState() extends State<MessageWindowTranscript> {
+  final _handle = MessageWindowHandle();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.window.onShown(_handle);
+    // Also when a reload of the chat builds the list again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_handle.jumpNotifier.jumpTo(messageId: widget.window.loaded.messageId));
+    });
+  }
+
   @override
   void dispose() {
-    widget.window.dispose();
+    _handle.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
-    value: widget.window.cubit,
-    child: BlocListener<MessageWindowCubit, MessageWindowState>(
-      listenWhen: (previous, current) =>
-          previous is MessageWindowLoaded && !previous.isStale && current is MessageWindowLoaded && current.isStale,
-      listener: (context, _) => PregoPopupAlertPresenter.of(context).show(
-        title: context.loc.transcriptPromptsRefreshed,
-        variant: PregoPopupAlertsNotificationsVariant.error,
-      ),
-      child: Builder(
-        builder: (context) => switch (context.watch<MessageWindowCubit>().state) {
-          final MessageWindowLoaded loaded => widget.builder(window: widget.window, loaded: loaded),
-          // The page shows a window only once it has loaded.
-          MessageWindowLoading() || MessageWindowUnavailable() => const SizedBox.shrink(),
-        },
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => widget.builder(window: widget.window, handle: _handle);
 }

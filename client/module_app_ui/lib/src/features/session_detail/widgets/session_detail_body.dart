@@ -142,9 +142,20 @@ class const SessionDetailBody({
   /// Additional glass-bar actions for a root session. Continuation controls are
   /// shared here; a page frame composes its own header and menu instead.
   required final SessionDetailMenuEntriesBuilder? menuEntriesBuilder,
-}) extends StatefulWidget {
+}) extends StatelessWidget {
   @override
-  State<SessionDetailBody> createState() => _SessionDetailBodyState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => MessageWindowCubit(
+      sessionRepository: SessionDetailPresentationScope.read(context).sessionRepository(),
+      sessionId: sessionId,
+    ),
+    child: _SessionDetailPage(body: this),
+  );
+}
+
+class const _SessionDetailPage({required final SessionDetailBody body}) extends StatefulWidget {
+  @override
+  State<_SessionDetailPage> createState() => _SessionDetailPageState();
 }
 
 /// The Prompts screen's opening and closing, as long as a session pane's.
@@ -219,7 +230,9 @@ typedef _PromptsPose = ({
   Alignment alignment,
 });
 
-class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTickerProviderStateMixin {
+class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTickerProviderStateMixin {
+  SessionDetailBody get _body => widget.body;
+
   StreamSubscription<SesoriQuestionAsked>? _questionSub;
   StreamSubscription<SesoriPermissionAsked>? _permissionSub;
   StreamSubscription<SessionDetailNotice>? _noticeSub;
@@ -229,15 +242,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   final _currentPromptId = ValueNotifier<String?>(null);
   final _jumpNotifier = TranscriptJumpNotifier();
 
-  /// The old part of the chat on screen; null shows the live transcript.
-  MessageWindow? _window;
-
-  /// An old part that has loaded for a tapped prompt, until the page moves to it.
-  MessageWindow? _loadedWindow;
-
-  /// Counts what the reader last asked to see, so a load they moved on from is
-  /// dropped when it lands.
-  int _moves = 0;
+  /// The list of the old part of the chat shown last.
+  MessageWindowHandle? _windowHandle;
   final _composerKey = GlobalKey();
 
   /// How many times the unavailable notice has given way, which keys the
@@ -309,7 +315,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     _promptSentSub?.cancel();
     _currentPromptId.dispose();
     _jumpNotifier.dispose();
-    _loadedWindow?.dispose();
     _shown.dispose();
     _fade.dispose();
     _transition.dispose();
@@ -324,7 +329,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     if (_prompts != null || state is! SessionDetailLoaded) return;
     setState(
       () => _prompts = (
-        anchorMessageId: (_window?.currentPromptId ?? _currentPromptId).value,
+        anchorMessageId: switch (context.read<MessageWindowCubit>().state) {
+          MessageWindowLoaded() => _windowHandle?.currentPromptId.value,
+          MessageWindowClosed() => _currentPromptId.value,
+        },
         list: _promptListOf(state: state),
         origin: _alignmentOf(globalPoint: origin),
       ),
@@ -374,47 +382,38 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   /// near the loaded messages joins them. A farther one loads as an old part
   /// of the chat, so reaching it never loads everything in between.
   Future<LoadThroughOutcome> _loadMessage({required String messageId, required int seq}) async {
-    final move = ++_moves;
-    final cubit = context.read<SessionDetailCubit>();
-    if (cubit.state case SessionDetailLoaded(olderMessagesCursor: final cursor?)
-        when cursor - seq > MessageWindowCubit.pageSize) {
-      final window = MessageWindow(
-        cubit: MessageWindowCubit(
-          sessionRepository: SessionDetailPresentationScope.read(context).sessionRepository(),
-          sessionId: widget.sessionId,
-          messageId: messageId,
-          seq: seq,
-        ),
-        messageId: messageId,
-        onLeave: _returnToLatest,
+    final opening = await context.read<MessageWindowCubit>().open(
+      messageId: messageId,
+      seq: seq,
+      transcriptCursor: switch (context.read<SessionDetailCubit>().state) {
+        SessionDetailLoaded(:final olderMessagesCursor) => olderMessagesCursor,
+        SessionDetailLoading() || SessionDetailFailed() || SessionDetailHarnessUnavailable() => null,
+      },
+    );
+    if (!mounted) return const LoadThroughSuperseded();
+    return switch (opening) {
+      MessageWindowOpening.ready => const LoadThroughLoaded(),
+      MessageWindowOpening.loadThrough => await _loadThrough(messageId: messageId, seq: seq),
+      MessageWindowOpening.messageGone => const LoadThroughTargetMissing(),
+      MessageWindowOpening.failed => const LoadThroughFailed(),
+      MessageWindowOpening.superseded => const LoadThroughSuperseded(),
+    };
+  }
+
+  /// The old part of the chat to show in place of the live transcript, if any.
+  MessageWindow? _windowOf({required BuildContext context}) {
+    final cubit = context.watch<MessageWindowCubit>();
+    return switch (cubit.state) {
+      MessageWindowClosed() => null,
+      final MessageWindowLoaded loaded => MessageWindow(
+        loaded: loaded,
+        onLoadOlder: cubit.loadOlder,
+        onLoadNewer: cubit.loadNewer,
         onLoadThrough: _openPromptAbove,
-      );
-      final opened = await window.cubit.stream.first;
-      if (!mounted || move != _moves) {
-        window.dispose();
-        return const LoadThroughSuperseded();
-      }
-      switch (opened) {
-        case MessageWindowLoaded():
-          _loadedWindow?.dispose();
-          _loadedWindow = window;
-          return const LoadThroughLoaded();
-        case MessageWindowUnavailable(:final problem):
-          window.dispose();
-          switch (problem) {
-            case MessageWindowProblem.messageGone:
-              return const LoadThroughTargetMissing();
-            case MessageWindowProblem.failed:
-              return const LoadThroughFailed();
-            // An older bridge loads everything up to the prompt, as before.
-            case MessageWindowProblem.bridgeUpdateRequired:
-              break;
-          }
-        case MessageWindowLoading():
-          break;
-      }
-    }
-    return await _loadThrough(messageId: messageId, seq: seq);
+        onLeave: _returnToLatest,
+        onShown: (handle) => _windowHandle = handle,
+      ),
+    };
   }
 
   /// Opens the part around the prompt pinned above an old part.
@@ -427,22 +426,17 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   /// Shows [messageId], in its old part when one has loaded for it, else in
   /// the live transcript. Completes once the transcript has landed on it.
   Future<void> _moveTo({required String messageId}) async {
-    final loaded = _loadedWindow;
-    if (loaded == null || loaded.messageId != messageId) {
-      setState(() => _window = null);
+    if (!context.read<MessageWindowCubit>().show(messageId: messageId)) {
       return await _jumpNotifier.jumpTo(messageId: messageId);
     }
-    _loadedWindow = null;
-    setState(() => _window = loaded);
     // Its list takes the jump once it is built.
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted && identical(_window, loaded)) await loaded.jumpNotifier.jumpTo(messageId: messageId);
+    if (mounted) await _windowHandle?.jumpNotifier.jumpTo(messageId: messageId);
   }
 
   /// Leaves an old part, if one shows, for the newest message.
   void _returnToLatest() {
-    _moves++;
-    if (_window != null) setState(() => _window = null);
+    context.read<MessageWindowCubit>().leave();
     _jumpNotifier.returnToLatest();
   }
 
@@ -487,7 +481,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   void _returnToPrompt({required String messageId}) {
     // A far tap's load can land while the screen is already leaving; closing
     // it cancelled the move.
-    if (_transition.status == AnimationStatus.reverse) return;
+    if (_transition.status == AnimationStatus.reverse) return context.read<MessageWindowCubit>().cancelOpening();
     unawaited(_moveTo(messageId: messageId).then((_) => _closePrompts()));
   }
 
@@ -690,7 +684,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<SessionDetailCubit>().state;
-    final fallbackTitle = widget.sessionTitle ?? loc.sessionDetailTitle;
+    final fallbackTitle = _body.sessionTitle ?? loc.sessionDetailTitle;
     final title = switch (state) {
       SessionDetailLoaded(:final sessionTitle) => sessionTitle ?? fallbackTitle,
       SessionDetailHarnessUnavailable(:final session) => session.title ?? fallbackTitle,
@@ -707,15 +701,15 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       SessionDetailFailed() => null,
     };
     final banner = statusWarning == null
-        ? widget.banner
+        ? _body.banner
         : Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ?widget.banner,
+              ?_body.banner,
               _buildHarnessNotice(interaction: statusWarning, historyUnavailable: false),
             ],
           );
-    final pageChrome = widget.pageChrome;
+    final pageChrome = _body.pageChrome;
     // Whatever replaces the unavailable notice, a load or a failure,
     // cross-fades with it. Every other change updates the content in place.
     // The leaving notice holds still, so its Recheck keeps the spinner rather
@@ -791,7 +785,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                           onRelease: _releasePinchOut,
                         ),
                         child: SessionPromptsView(
-                          sessionId: widget.sessionId,
+                          sessionId: _body.sessionId,
                           prompts: prompts.list,
                           anchorMessageId: prompts.anchorMessageId,
                           maxWidth: pageChrome?.columnWidths.transcript,
@@ -853,6 +847,14 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           listenWhen: (previous, current) =>
               previous is SessionDetailHarnessUnavailable && current is! SessionDetailHarnessUnavailable,
           listener: (context, state) => setState(() => _shellHandoffs++),
+        ),
+        BlocListener<MessageWindowCubit, MessageWindowState>(
+          listenWhen: (previous, current) =>
+              previous is MessageWindowLoaded && !previous.isStale && current is MessageWindowLoaded && current.isStale,
+          listener: (context, _) => PregoPopupAlertPresenter.of(context).show(
+            title: context.loc.transcriptPromptsRefreshed,
+            variant: PregoPopupAlertsNotificationsVariant.error,
+          ),
         ),
       ],
       child: SentBubbleLanding(child: page),
@@ -949,11 +951,11 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     required void Function({required Offset origin})? openPrompts,
   }) {
     final loc = context.loc;
-    final pageChrome = widget.pageChrome;
-    final menuEntriesBuilder = widget.menuEntriesBuilder;
+    final pageChrome = _body.pageChrome;
+    final menuEntriesBuilder = _body.menuEntriesBuilder;
     final session = state.hydratedSession;
     final canConfigureContinuation =
-        !widget.readOnly &&
+        !_body.readOnly &&
         session?.time?.archived == null &&
         !(state is SessionDetailLoaded && state.isArchived) &&
         session?.autoContinuation?.followsComputerSetting != true;
@@ -1098,8 +1100,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       // typed parent route rather than asking go_router to derive it from
       // decoded path parameters, which would turn path-like project IDs back
       // into literal slashes and make the parent URL unmatchable.
-      onBack: widget.onBack,
-      automaticallyImplyLeading: widget.onBack != null,
+      onBack: _body.onBack,
+      automaticallyImplyLeading: _body.onBack != null,
       // One group, whose actions bring their own gaps, so the bar's spacing
       // never sees an empty slot.
       actions: [Row(mainAxisSize: MainAxisSize.min, children: actions)],
@@ -1195,10 +1197,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           harnessName: null,
         ),
       final SessionDetailLoaded loaded =>
-        widget.readOnly || loaded.isArchived
+        _body.readOnly || loaded.isArchived
             ? SessionDetailLoadedView.readOnly(
-                projectId: widget.projectId,
-                sessionId: widget.sessionId,
+                projectId: _body.projectId,
+                sessionId: _body.sessionId,
                 state: _takingOverFromLaunchView(loaded: loaded, launchView: launchView),
                 onShowPendingQuestions: _showPendingQuestions,
                 onShowPendingPermissions: _showPendingPermissions,
@@ -1208,11 +1210,11 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
-                window: _window,
+                window: _windowOf(context: context),
               )
             : SessionDetailLoadedView.interactive(
-                projectId: widget.projectId,
-                sessionId: widget.sessionId,
+                projectId: _body.projectId,
+                sessionId: _body.sessionId,
                 state: _takingOverFromLaunchView(loaded: loaded, launchView: launchView),
                 onShowPendingQuestions: _showPendingQuestions,
                 onShowPendingPermissions: _showPendingPermissions,
@@ -1222,7 +1224,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
-                window: _window,
+                window: _windowOf(context: context),
               ),
       SessionDetailHarnessUnavailable(
         :final interaction,
@@ -1239,7 +1241,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!widget.readOnly && session.time?.archived == null)
+                if (!_body.readOnly && session.time?.archived == null)
                   SessionAutoContinuationNotice(
                     view: session.autoContinuation,
                     updating: state.autoContinuationUpdatePending,
@@ -1452,10 +1454,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   /// launch-seeded composer is the loaded view's: its text, attachments, focus
   /// and keyboard carry over the first load.
   Widget? _buildComposer({required BuildContext context, required SessionComposerSource source}) =>
-      switch (widget.bottomControlsBuilder) {
+      switch (_body.bottomControlsBuilder) {
         final builder? => KeyedSubtree(
           key: _composerKey,
-          child: builder(context: context, projectId: widget.projectId, sessionId: widget.sessionId, source: source),
+          child: builder(context: context, projectId: _body.projectId, sessionId: _body.sessionId, source: source),
         ),
         null => null,
       };
@@ -1463,7 +1465,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   void _showPendingQuestions() {
     final state = context.read<SessionDetailCubit>().state;
     if (state case SessionDetailLoaded(:final pendingQuestions, :final interaction)
-        when interaction.canInteract && !widget.readOnly && pendingQuestions.isNotEmpty) {
+        when interaction.canInteract && !_body.readOnly && pendingQuestions.isNotEmpty) {
       _showQuestionModal(pendingQuestions.first);
     }
   }
@@ -1471,7 +1473,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   void _showPendingPermissions() {
     final state = context.read<SessionDetailCubit>().state;
     if (state case SessionDetailLoaded(:final pendingPermissions, :final interaction)
-        when interaction.canInteract && !widget.readOnly && pendingPermissions.isNotEmpty) {
+        when interaction.canInteract && !_body.readOnly && pendingPermissions.isNotEmpty) {
       _showPermissionModal(pendingPermissions.first);
     }
   }
@@ -1486,7 +1488,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     bool isPending() {
       final state = cubit.state;
       return state is SessionDetailLoaded &&
-          !widget.readOnly &&
+          !_body.readOnly &&
           !state.isArchived &&
           state.interaction.canInteract &&
           state.pendingQuestions.any((q) => q.id == question.id);
@@ -1610,7 +1612,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     bool isPending() {
       final state = cubit.state;
       return state is SessionDetailLoaded &&
-          !widget.readOnly &&
+          !_body.readOnly &&
           !state.isArchived &&
           state.interaction.canInteract &&
           state.pendingPermissions.any((p) => p.requestID == permission.requestID);
@@ -1782,7 +1784,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           providers: loaded.availableProviders,
           model: model,
           // A page frame marks a pointer surface, whose pills hug their labels.
-          compact: widget.pageChrome != null,
+          compact: _body.pageChrome != null,
         ),
       ],
     );

@@ -352,6 +352,22 @@ void main() {
     );
   });
 
+  testWidgets("a reload of the live transcript keeps the window working", (tester) async {
+    await openWindow(tester);
+    states.add(const SessionDetailState.loading(launchHandoff: null, seededComposer: null));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(window, findsNothing);
+    states.add(loaded);
+    await tester.pumpAndSettle();
+    expect(inWindow("Answer 10.0"), findsOneWidget);
+
+    await tester.tap(find.descendant(of: window, matching: jumpToLatest));
+    await tester.pumpAndSettle();
+    expect(window, findsNothing);
+    expect(jumpToLatest, findsNothing);
+  });
+
   for (final leaves in [false, true]) {
     testWidgets("the prompt pinned above a window opens its part${leaves ? ", unless the reader left" : ""}", (
       tester,
