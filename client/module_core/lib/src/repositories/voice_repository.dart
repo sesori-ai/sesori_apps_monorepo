@@ -9,6 +9,7 @@ import "../capabilities/voice/realtime_voice_client.dart";
 import "../capabilities/voice/realtime_voice_protocol.dart";
 import "../capabilities/voice/voice_api.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
+import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_realtime.dart";
 import "../foundation/models/voice/voice_transcription_error.dart";
 import "../foundation/platform/on_device_speech_source.dart";
@@ -17,9 +18,12 @@ import "../logging/logging.dart";
 /// How long the device's engine gets to start before a dictation goes to the server.
 const Duration _onDeviceStartTimeout = Duration(seconds: 5);
 
-/// How long the device's engine gets to finish after the last audio. It works
-/// locally, so this only ever fires for an engine that stopped answering.
-const Duration _onDeviceFinishTimeout = Duration(seconds: 15);
+/// How long the device's recognizer may stay silent once it has the last audio. It
+/// works locally, so this only ever fires for an engine that stopped answering.
+const Duration _recognizerFinishTimeout = Duration(seconds: 15);
+
+/// The same for the advanced model, shorter because the recognizer then takes over.
+const Duration _advancedModelFinishTimeout = Duration(seconds: 5);
 
 @lazySingleton
 class VoiceRepository({
@@ -73,16 +77,58 @@ class VoiceRepository({
     }
   }
 
+  /// Never throws: a model that can't be prepared leaves dictation on the recognizer.
+  Future<void> prepareAdvancedModel() async {
+    try {
+      await _onDeviceSpeechApi.prepareAdvancedModel();
+    } catch (error, stackTrace) {
+      logw("Could not prepare the advanced speech model", error, stackTrace);
+    }
+  }
+
   /// Opens a dictation on the device's own engine. It is ready as soon as this
-  /// returns. Throws a [VoiceTranscriptionError] holding the original as its
-  /// `innerError`.
+  /// returns. With [useAdvancedModel] the recognizer still takes over whenever the
+  /// model can't start or stops. Throws a [VoiceTranscriptionError] holding the
+  /// original as its `innerError`.
   Future<VoiceRealtimeConnection> openOnDevice({
+    required bool useAdvancedModel,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   }) async {
-    final opening = _onDeviceSpeechApi.open(sampleRate: sampleRate, preferredWords: preferredWords);
+    Future<VoiceRealtimeConnection> openRecognizer() => _openEngine(
+      engine: OnDeviceSpeechEngine.recognizer,
+      finishTimeout: _recognizerFinishTimeout,
+      sampleRate: sampleRate,
+      preferredWords: preferredWords,
+    );
+
+    if (!useAdvancedModel) return await openRecognizer();
     try {
-      return _OnDeviceVoiceConnection(session: await opening.timeout(_onDeviceStartTimeout));
+      final model = await _openEngine(
+        engine: OnDeviceSpeechEngine.advancedModel,
+        finishTimeout: _advancedModelFinishTimeout,
+        sampleRate: sampleRate,
+        preferredWords: preferredWords,
+      );
+      return _AdvancedModelVoiceConnection(model: model, openRecognizer: openRecognizer);
+    } on VoiceTranscriptionError catch (error, stackTrace) {
+      logw("The advanced speech model did not start; using the recognizer", _causeOf(error: error), stackTrace);
+      return await openRecognizer();
+    }
+  }
+
+  Future<VoiceRealtimeConnection> _openEngine({
+    required OnDeviceSpeechEngine engine,
+    required Duration finishTimeout,
+    required VoiceRealtimeSampleRate sampleRate,
+    required List<String> preferredWords,
+  }) async {
+    final opening = _onDeviceSpeechApi.open(engine: engine, sampleRate: sampleRate, preferredWords: preferredWords);
+    try {
+      return _OnDeviceVoiceConnection(
+        session: await opening.timeout(_onDeviceStartTimeout),
+        finishTimeout: finishTimeout,
+      );
     } catch (error, stackTrace) {
       // A late start would otherwise leave an engine running that nobody can stop.
       if (error is TimeoutException) unawaited(_cancelLateOnDeviceStart(opening: opening));
@@ -150,8 +196,10 @@ final class _ServerVoiceConnection({required final RealtimeVoiceSession _session
 
 /// A dictation on the device's engine. It owns the engine's session, and [events]
 /// always ends with exactly one terminal event unless [cancel] came first.
-final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _session})
-    implements VoiceRealtimeConnection {
+final class _OnDeviceVoiceConnection({
+  required final OnDeviceSpeechSession _session,
+  required final Duration _finishTimeout,
+}) implements VoiceRealtimeConnection {
   static final RegExp _startsWithUnspacedScript = RegExp(
     r"^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]",
     unicode: true,
@@ -160,7 +208,7 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
 
   final StreamController<VoiceRealtimeEvent> _events = StreamController<VoiceRealtimeEvent>();
   late final StreamSubscription<OnDeviceSpeechEvent> _subscription;
-  Timer? _finishTimeout;
+  Timer? _finishTimer;
   bool _hasConfirmedWords = false;
   bool _ended = false;
 
@@ -187,8 +235,13 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
   void finish() {
     if (_ended) return;
     _session.finish();
-    _finishTimeout = Timer(_onDeviceFinishTimeout, () {
-      _fail(cause: TimeoutException("On-device speech did not finish", _onDeviceFinishTimeout));
+    _restartFinishTimer();
+  }
+
+  void _restartFinishTimer() {
+    _finishTimer?.cancel();
+    _finishTimer = Timer(_finishTimeout, () {
+      _fail(cause: TimeoutException("On-device speech did not finish", _finishTimeout));
     });
   }
 
@@ -204,6 +257,8 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
     if (_ended) return;
     switch (event) {
       case OnDeviceSpeechWords(:final confirmedDelta, :final provisional):
+        // An engine that still delivers words is working, however much audio it has left.
+        if (_finishTimer != null) _restartFinishTimer();
         final spacedDelta = _spaced(words: confirmedDelta);
         if (spacedDelta.isNotEmpty) _hasConfirmedWords = true;
         _events.add(
@@ -247,13 +302,151 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
 
   Future<void> _endWith({required VoiceRealtimeEvent? event}) async {
     _ended = true;
-    _finishTimeout?.cancel();
+    _finishTimer?.cancel();
     if (event != null) _events.add(event);
     // Closing waits for a listener, and a connection cancelled unused never has one.
     unawaited(_events.close());
     await _subscription.cancel();
   }
 }
+
+/// A dictation on the advanced model, which can stop at any time. The audio stays in
+/// memory until the dictation ends, so the recognizer can then hear all of it again
+/// and carry on. The longest dictation, 15 minutes, takes 29 MB.
+///
+/// Every word stays provisional until the end, because a replay writes them anew.
+final class _AdvancedModelVoiceConnection({
+  required VoiceRealtimeConnection model,
+  required final Future<VoiceRealtimeConnection> Function() _openRecognizer,
+}) implements VoiceRealtimeConnection {
+  final StreamController<VoiceRealtimeEvent> _events = StreamController<VoiceRealtimeEvent>();
+  final List<Uint8List> _recording = [];
+
+  /// Null while the recognizer opens.
+  VoiceRealtimeConnection? _engine;
+  LiveWords _words = LiveWords.none;
+  String _shown = "";
+  bool _replaying = false;
+  bool _finishing = false;
+  bool _ended = false;
+
+  this {
+    _engine = model;
+    model.events.listen(_onEvent);
+  }
+
+  @override
+  Stream<VoiceRealtimeEvent> get events => _events.stream;
+
+  @override
+  bool sendAudio({required Uint8List frame}) {
+    if (_ended) return false;
+    final engine = _engine;
+    if (!_replaying || engine == null) _recording.add(frame);
+    engine?.sendAudio(frame: frame);
+    return true;
+  }
+
+  @override
+  void finish() {
+    _finishing = true;
+    _engine?.finish();
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (_ended) return;
+    _end(event: null);
+    await _engine?.cancel();
+  }
+
+  // ignore: no_slop_linter/prefer_required_named_parameters, stream callback signature is positional
+  void _onEvent(VoiceRealtimeEvent event) {
+    if (_ended) return;
+    switch (event) {
+      case VoiceRealtimeReady():
+        if (!_replaying) _events.add(event);
+      case VoiceRealtimeWords(:final confirmedDelta, :final provisional):
+        _words = LiveWords(confirmed: _words.confirmed + confirmedDelta, provisional: provisional);
+        _show();
+      case VoiceRealtimeCompleted():
+        _onCompleted(event: event);
+      case VoiceRealtimeFailed(:final error):
+        if (_replaying) {
+          _end(event: event);
+        } else {
+          unawaited(_replay(cause: _causeOf(error: error)));
+        }
+    }
+  }
+
+  /// A replay starts over, so the words on screen stay until it has caught up.
+  void _show() {
+    final text = _words.text;
+    if (_replaying && text.length < _shown.length) return;
+    _shown = text;
+    _events.add(VoiceRealtimeWords(confirmedDelta: "", provisional: text));
+  }
+
+  /// An ending counts only once the engine has all the audio, with no fewer words than
+  /// are on screen.
+  void _onCompleted({required VoiceRealtimeCompleted event}) {
+    final text = _words.text;
+    if (_finishing && text.trim().isNotEmpty && text.length >= _shown.length) {
+      _events.add(VoiceRealtimeWords(confirmedDelta: text, provisional: ""));
+      _end(event: event);
+      return;
+    }
+    final cause = StateError("On-device speech ended early or with too few words");
+    if (!_replaying) {
+      unawaited(_replay(cause: cause));
+    } else if (_shown.trim().isEmpty) {
+      _end(event: event);
+    } else {
+      // Lands the words on screen with the cut-off notice.
+      _end(
+        event: VoiceRealtimeFailed(error: VoiceTranscriptionError.recordingFailed(innerError: cause)),
+      );
+    }
+  }
+
+  Future<void> _replay({required Object cause}) async {
+    _replaying = true;
+    _engine = null;
+    _words = LiveWords.none;
+    logw("The advanced speech model stopped; replaying ${_recording.length} frames to the recognizer", cause);
+
+    final VoiceRealtimeConnection recognizer;
+    try {
+      recognizer = await _openRecognizer();
+    } on VoiceTranscriptionError catch (error) {
+      if (!_ended) _end(event: VoiceRealtimeFailed(error: error));
+      return;
+    }
+    if (_ended) {
+      unawaited(recognizer.cancel());
+      return;
+    }
+    _engine = recognizer;
+    recognizer.events.listen(_onEvent);
+    for (final frame in _recording) {
+      recognizer.sendAudio(frame: frame);
+    }
+    _recording.clear();
+    if (_finishing) recognizer.finish();
+  }
+
+  void _end({required VoiceRealtimeEvent? event}) {
+    _ended = true;
+    _recording.clear();
+    if (event != null) _events.add(event);
+    unawaited(_events.close());
+  }
+}
+
+/// The engine's own reason, which the error's text leaves out.
+// ignore: no_slop_linter/prefer_specific_type, causes can be any object
+Object _causeOf({required VoiceTranscriptionError error}) => error is RecordingFailedError ? error.innerError : error;
 
 VoiceRealtimeEvent _mapRealtimeEvent(RealtimeVoiceEvent event) => switch (event) {
   RealtimeVoiceReadyEvent() => const VoiceRealtimeReady(),

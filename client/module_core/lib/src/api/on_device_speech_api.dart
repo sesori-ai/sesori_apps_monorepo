@@ -7,8 +7,11 @@ import "../foundation/platform/on_device_speech_source.dart";
 class OnDeviceSpeechApi({required final OnDeviceSpeechSource _source}) {
   Future<bool> prepare() => _source.prepare();
 
+  Future<void> prepareAdvancedModel() => _source.prepareAdvancedModel();
+
   Future<OnDeviceSpeechSession> open({
+    required OnDeviceSpeechEngine engine,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
-  }) => _source.open(sampleRate: sampleRate, preferredWords: preferredWords);
+  }) => _source.open(engine: engine, sampleRate: sampleRate, preferredWords: preferredWords);
 }

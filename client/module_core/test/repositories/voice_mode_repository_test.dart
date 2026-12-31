@@ -47,6 +47,17 @@ void main() {
     expect(repository.mode, isA<VoiceModeAfterRecording>());
   });
 
+  test("the advanced model's switch is asked every time, and one that can't be read is off", () async {
+    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => true);
+    expect(await repository.isAdvancedModelEnabled(), isTrue);
+
+    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => false);
+    expect(await repository.isAdvancedModelEnabled(), isFalse);
+
+    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => throw StateError("channel"));
+    expect(await repository.isAdvancedModelEnabled(), isFalse);
+  });
+
   group("caching", () {
     test("reports after-recording before any load", () {
       expect(repository.mode, isA<VoiceModeAfterRecording>());

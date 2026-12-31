@@ -2,6 +2,15 @@ import "dart:typed_data";
 
 import "../models/voice/voice_realtime.dart";
 
+/// Which of the device's speech engines runs a dictation.
+enum OnDeviceSpeechEngine() {
+  /// The operating system's own recognizer.
+  recognizer,
+
+  /// Android's downloadable ML Kit model, on the few phones that support it.
+  advancedModel,
+}
+
 /// The operating system's own speech engine, which keeps audio on the device.
 abstract interface class OnDeviceSpeechSource() {
   /// Whether to try a dictation on the device. On iOS, when only the language
@@ -9,12 +18,20 @@ abstract interface class OnDeviceSpeechSource() {
   /// an available recognizer may reject a missing model and request it for later.
   Future<bool> prepare();
 
+  /// Downloads the [OnDeviceSpeechEngine.advancedModel] in the background when this
+  /// phone supports it, lacks it and is on an unmetered network.
+  Future<void> prepareAdvancedModel();
+
   /// Starts the engine, which then accepts PCM16 mono audio at [sampleRate]. Only
   /// one session runs at a time, so this throws while another is open.
+  ///
+  /// Throws when [engine] can't run here, which for the advanced model includes one
+  /// that isn't downloaded.
   ///
   /// The engine should lean towards [preferredWords], where it can. They name the
   /// user's own agents and profiles, so they never leave the device or reach a log.
   Future<OnDeviceSpeechSession> open({
+    required OnDeviceSpeechEngine engine,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   });

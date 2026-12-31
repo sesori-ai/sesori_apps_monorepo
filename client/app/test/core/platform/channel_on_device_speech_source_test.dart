@@ -29,8 +29,10 @@ void main() {
     (_) {},
   );
 
-  Future<OnDeviceSpeechSession> open() =>
-      source.open(sampleRate: VoiceRealtimeSampleRate.hz16000, preferredWords: const ["Sesori"]);
+  Future<OnDeviceSpeechSession> openEngine({required OnDeviceSpeechEngine engine}) =>
+      source.open(engine: engine, sampleRate: VoiceRealtimeSampleRate.hz16000, preferredWords: const ["Sesori"]);
+
+  Future<OnDeviceSpeechSession> open() => openEngine(engine: OnDeviceSpeechEngine.recognizer);
 
   test("a build without the native side answers that it can't run", () async {
     messenger.setMockMethodCallHandler(_channel, null);
@@ -47,6 +49,19 @@ void main() {
       "sampleRate": 16000,
       "preferredWords": ["Sesori"],
     });
+  });
+
+  test("the advanced model has its own start, and a build without it fails that start only", () async {
+    final model = await openEngine(engine: OnDeviceSpeechEngine.advancedModel);
+    expect(calls.single.method, "startAdvancedModel");
+    await model.cancel();
+
+    messenger.setMockMethodCallHandler(_channel, null);
+    await expectLater(
+      openEngine(engine: OnDeviceSpeechEngine.advancedModel),
+      throwsA(isA<MissingPluginException>()),
+    );
+    await source.prepareAdvancedModel();
   });
 
   test("decodes native events, and ignores those of an older session", () async {

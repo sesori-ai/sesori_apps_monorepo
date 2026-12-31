@@ -39,13 +39,17 @@ void main() {
   late VoiceRepository repository;
   final frame = Uint8List.fromList([1, 2]);
 
-  setUpAll(() => registerFallbackValue(VoiceRealtimeSampleRate.hz16000));
+  setUpAll(() {
+    registerFallbackValue(VoiceRealtimeSampleRate.hz16000);
+    registerFallbackValue(OnDeviceSpeechEngine.recognizer);
+  });
 
   setUp(() {
     api = _MockOnDeviceSpeechApi();
     session = _FakeSession();
     when(
       () => api.open(
+        engine: any(named: "engine"),
         sampleRate: any(named: "sampleRate"),
         preferredWords: any(named: "preferredWords"),
       ),
@@ -57,8 +61,11 @@ void main() {
     );
   });
 
-  Future<VoiceRealtimeConnection> open() =>
-      repository.openOnDevice(sampleRate: VoiceRealtimeSampleRate.hz16000, preferredWords: const ["Sesori"]);
+  Future<VoiceRealtimeConnection> open() => repository.openOnDevice(
+    useAdvancedModel: false,
+    sampleRate: VoiceRealtimeSampleRate.hz16000,
+    preferredWords: const ["Sesori"],
+  );
 
   test("is ready at once, and spaces the engine's bare words so they join up", () async {
     final connection = await open();
@@ -159,6 +166,25 @@ void main() {
     });
   });
 
+  test("an engine that still delivers words after the last audio gets its time again", () {
+    fakeAsync((async) {
+      late VoiceRealtimeConnection connection;
+      unawaited(open().then((opened) => connection = opened));
+      async.flushMicrotasks();
+      final events = <VoiceRealtimeEvent>[];
+      connection.events.listen(events.add);
+
+      connection.finish();
+      async.elapse(const Duration(seconds: 14));
+      session.controller.add(const OnDeviceSpeechWords(confirmedDelta: "still here", provisional: ""));
+      async.elapse(const Duration(seconds: 14));
+      expect(events.whereType<VoiceRealtimeFailed>(), isEmpty);
+
+      async.elapse(const Duration(seconds: 2));
+      expect(events.whereType<VoiceRealtimeFailed>(), hasLength(1));
+    });
+  });
+
   test("cancelling stops the engine even when nothing ever listened", () async {
     final connection = await open();
 
@@ -171,6 +197,7 @@ void main() {
   test("a start that fails is a recording failure, so the dictation can fall back", () async {
     when(
       () => api.open(
+        engine: any(named: "engine"),
         sampleRate: any(named: "sampleRate"),
         preferredWords: any(named: "preferredWords"),
       ),
@@ -184,6 +211,7 @@ void main() {
       final opening = Completer<OnDeviceSpeechSession>();
       when(
         () => api.open(
+          engine: any(named: "engine"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -211,5 +239,269 @@ void main() {
     when(api.prepare).thenAnswer((_) async => throw StateError("channel"));
 
     expect(await repository.prepareOnDevice(), isFalse);
+  });
+
+  group("the advanced model", () {
+    late _FakeSession model;
+    late List<OnDeviceSpeechEngine> opened;
+    late List<VoiceRealtimeEvent> events;
+    final first = Uint8List.fromList([1, 1]);
+    final second = Uint8List.fromList([2, 2]);
+    final third = Uint8List.fromList([3, 3]);
+
+    setUp(() {
+      model = _FakeSession();
+      opened = [];
+      events = [];
+      when(
+        () => api.open(
+          engine: any(named: "engine"),
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((call) async {
+        final engine = call.namedArguments[#engine];
+        if (engine is! OnDeviceSpeechEngine) throw StateError("no engine");
+        opened.add(engine);
+        return switch (engine) {
+          OnDeviceSpeechEngine.advancedModel => model,
+          OnDeviceSpeechEngine.recognizer => session,
+        };
+      });
+    });
+
+    Future<VoiceRealtimeConnection> openModel() async {
+      final connection = await repository.openOnDevice(
+        useAdvancedModel: true,
+        sampleRate: VoiceRealtimeSampleRate.hz16000,
+        preferredWords: const ["Sesori"],
+      );
+      connection.events.listen(events.add);
+      await pumpEventQueue();
+      return connection;
+    }
+
+    /// The words on screen after each update.
+    List<String> shown() => events.whereType<VoiceRealtimeWords>().map((event) => event.provisional).toList();
+
+    String confirmed() => events.whereType<VoiceRealtimeWords>().map((event) => event.confirmedDelta).join();
+
+    void say({required _FakeSession engine, required String confirmed, required String provisional}) =>
+        engine.controller.add(OnDeviceSpeechWords(confirmedDelta: confirmed, provisional: provisional));
+
+    test("shows its words as they come and confirms them all at the end, without the recognizer", () async {
+      final connection = await openModel();
+      connection.sendAudio(frame: first);
+      say(engine: model, confirmed: "Hello there.", provisional: "");
+      say(engine: model, confirmed: "", provisional: "How are");
+      await pumpEventQueue();
+      expect(confirmed(), isEmpty);
+
+      connection.finish();
+      say(engine: model, confirmed: "How are you?", provisional: "");
+      model.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+
+      expect(shown(), ["Hello there.", "Hello there. How are", "Hello there. How are you?", ""]);
+      expect(confirmed(), "Hello there. How are you?");
+      expect(events.last, isA<VoiceRealtimeCompleted>());
+      expect(opened, [OnDeviceSpeechEngine.advancedModel]);
+    });
+
+    test("one that fails to start leaves the whole dictation to the recognizer", () async {
+      when(
+        () => api.open(
+          engine: OnDeviceSpeechEngine.advancedModel,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((_) async => throw StateError("not downloaded"));
+
+      final connection = await openModel();
+      connection.sendAudio(frame: first);
+      say(engine: session, confirmed: "Hello", provisional: "");
+      await pumpEventQueue();
+
+      expect(session.sent, [first]);
+      expect(confirmed(), "Hello");
+    });
+
+    test("one that stops midway hands all the audio over, and the words never get shorter", () async {
+      final connection = await openModel();
+      connection
+        ..sendAudio(frame: first)
+        ..sendAudio(frame: second);
+      say(engine: model, confirmed: "One two", provisional: "three");
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+      connection.sendAudio(frame: third);
+
+      expect(session.sent, [first, second, third]);
+      say(engine: session, confirmed: "", provisional: "One");
+      say(engine: session, confirmed: "One two three four", provisional: "");
+      await pumpEventQueue();
+      expect(shown(), ["One two three", "One two three four"]);
+
+      connection.finish();
+      expect(session.finishCalls, 1);
+      session.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+      expect(confirmed(), "One two three four");
+      expect(events.last, isA<VoiceRealtimeCompleted>());
+    });
+
+    test("audio that arrives while the recognizer opens is not lost", () async {
+      final opening = Completer<OnDeviceSpeechSession>();
+      when(
+        () => api.open(
+          engine: OnDeviceSpeechEngine.recognizer,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((_) => opening.future);
+      final connection = await openModel();
+      connection.sendAudio(frame: first);
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+
+      connection
+        ..sendAudio(frame: second)
+        ..finish();
+      opening.complete(session);
+      await pumpEventQueue();
+
+      expect(session.sent, [first, second]);
+      expect(session.finishCalls, 1);
+    });
+
+    test("one that ends by itself while the user still speaks hands over", () async {
+      final connection = await openModel();
+      connection.sendAudio(frame: first);
+      say(engine: model, confirmed: "One", provisional: "");
+      model.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+
+      expect(session.sent, [first]);
+      expect(events.whereType<VoiceRealtimeCompleted>(), isEmpty);
+    });
+
+    // Leaving the app releases the dictation, and the model may not run in the background.
+    test("one that is refused after the release, as in the background, hands over and finishes", () async {
+      final connection = await openModel();
+      connection
+        ..sendAudio(frame: first)
+        ..finish();
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 30"));
+      await pumpEventQueue();
+      expect(session.sent, [first]);
+      expect(session.finishCalls, 1);
+
+      say(engine: session, confirmed: "One two", provisional: "");
+      session.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+      expect(confirmed(), "One two");
+      expect(events.last, isA<VoiceRealtimeCompleted>());
+    });
+
+    test("one that stays silent after the release hands over after 5 seconds", () {
+      fakeAsync((async) {
+        late VoiceRealtimeConnection connection;
+        unawaited(openModel().then((opened) => connection = opened));
+        async.elapse(const Duration(milliseconds: 1));
+        connection
+          ..sendAudio(frame: first)
+          ..finish();
+
+        async.elapse(const Duration(milliseconds: 4900));
+        expect(session.sent, isEmpty);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(model.cancelCalls, 1);
+        expect(session.sent, [first]);
+        expect(session.finishCalls, 1);
+      });
+    });
+
+    test("a replay without words keeps those on screen, ending as cut off", () async {
+      final connection = await openModel();
+      connection
+        ..sendAudio(frame: first)
+        ..finish();
+      say(engine: model, confirmed: "One two", provisional: "");
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+      session.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+
+      expect(shown().last, "One two");
+      expect(events.last, isA<VoiceRealtimeFailed>());
+    });
+
+    test("a replay that ends with fewer words keeps those on screen, ending as cut off", () async {
+      final connection = await openModel();
+      connection
+        ..sendAudio(frame: first)
+        ..finish();
+      say(engine: model, confirmed: "One two three", provisional: "");
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+      say(engine: session, confirmed: "One", provisional: "");
+      session.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+
+      expect(shown().last, "One two three");
+      expect(confirmed(), isEmpty);
+      expect(events.last, isA<VoiceRealtimeFailed>());
+    });
+
+    test("a recognizer that can't start either keeps the words on screen, ending as cut off", () async {
+      when(
+        () => api.open(
+          engine: OnDeviceSpeechEngine.recognizer,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((_) async => throw StateError("busy"));
+      final connection = await openModel();
+      say(engine: model, confirmed: "One two", provisional: "");
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+
+      expect(shown().last, "One two");
+      expect(events.last, isA<VoiceRealtimeFailed>());
+      expect(connection.sendAudio(frame: first), isFalse);
+    });
+
+    test("silence stays an empty dictation once both have heard nothing", () async {
+      final connection = await openModel();
+      connection.finish();
+      model.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+      session.controller.add(const OnDeviceSpeechCompleted());
+      await pumpEventQueue();
+
+      expect(confirmed(), isEmpty);
+      expect(events.last, isA<VoiceRealtimeCompleted>());
+    });
+
+    test("cancelling while the recognizer opens stops it once it arrives", () async {
+      final opening = Completer<OnDeviceSpeechSession>();
+      when(
+        () => api.open(
+          engine: OnDeviceSpeechEngine.recognizer,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((_) => opening.future);
+      final connection = await openModel();
+      model.controller.add(const OnDeviceSpeechFailed(cause: "error 9"));
+      await pumpEventQueue();
+
+      await connection.cancel();
+      opening.complete(session);
+      await pumpEventQueue();
+
+      expect(session.cancelCalls, 1);
+      expect(session.sent, isEmpty);
+    });
   });
 }

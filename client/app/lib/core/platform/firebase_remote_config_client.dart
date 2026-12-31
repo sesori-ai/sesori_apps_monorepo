@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:firebase_remote_config/firebase_remote_config.dart";
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -6,7 +8,7 @@ import "../di/firebase_register_module.dart";
 import "remote_config_flags.dart";
 
 /// Fetches Remote Config once per launch for the sources that read plain
-/// values. The analytics release cutoff keeps its own fetch because it must
+/// values, and again only for a flag read through [isConfirmedOn]. The analytics release cutoff keeps its own fetch because it must
 /// tell a fresh fetch from stale values.
 @firebaseEnabledEnvironment
 @lazySingleton
@@ -15,7 +17,12 @@ class FirebaseRemoteConfigClient({
 }) {
   static const Duration _fetchTimeout = Duration(seconds: 3);
 
+  /// How long a fetched value counts as confirmed. It bounds how late an open app
+  /// that gets no live updates notices that a flag was turned off.
+  static const Duration _confirmationLifetime = Duration(minutes: 60);
+
   late final Future<void> _activated = _fetchAndActivate();
+  bool _listening = false;
 
   /// The flag's fresh value, the one activated on an earlier launch when the fetch
   /// fails, or else its default. A blank console value also means the default,
@@ -25,6 +32,25 @@ class FirebaseRemoteConfigClient({
     final value = _remoteConfig.getValue(config.key);
     return value.asString().isEmpty ? config.defaultValue : value.asBool();
   }
+
+  /// For a flag that must turn off everywhere without a restart: on only while the
+  /// server confirmed it within [_confirmationLifetime]. Live updates bring a change
+  /// within seconds, and only a phone that has such a flag on listens for them.
+  Future<bool> isConfirmedOn({required BoolRemoteConfig config}) async {
+    if (!await getBool(config: config)) return false;
+    if (!_listening) {
+      _listening = true;
+      _remoteConfig.onConfigUpdated.listen(
+        (_) => unawaited(_fetchAndActivate()),
+        onError: (Object error, StackTrace stackTrace) =>
+            logw("Remote Config live updates failed; a confirmed value still expires", error, stackTrace),
+      );
+    }
+    if (!_isConfirmed) await _fetchAndActivate();
+    return _isConfirmed && await getBool(config: config);
+  }
+
+  bool get _isConfirmed => DateTime.now().difference(_remoteConfig.lastFetchTime) < _confirmationLifetime;
 
   Future<int> getInt({required IntRemoteConfig config}) async {
     await _activated;
