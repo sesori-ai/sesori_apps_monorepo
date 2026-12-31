@@ -277,6 +277,8 @@ const _sideChat = SideChat(
 Finder _tooltip(String message) => find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == message);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: "bridge-a")));
+
   testWidgets("desktop renders the transcript and text-first composer", (tester) async {
     final cubit = _MockSessionDetailCubit();
     when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
