@@ -23,13 +23,15 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
     final loc = context.loc;
     final title = switch (state) {
       ConnectionOverlayHidden() => null,
-      ConnectionOverlayBridgeRestarting(:final computerName, slow: false) => loc.connectionRestartingTitle(
-        computerName,
-      ),
-      // One line, so the slow notice says what to do.
-      ConnectionOverlayBridgeRestarting(:final computerName, :final app, slow: true) => switch (app) {
-        RestartingApp.sesoriDesktop => loc.connectionRestartSlowDesktop(computerName),
-        RestartingApp.bridge => loc.connectionRestartSlowBridge(computerName),
+      // One line, so the later steps say what to do.
+      ConnectionOverlayBridgeRestarting(:final computerName, :final app, :final step) => switch ((step, app)) {
+        (BridgeRestartStep.restarting, _) => loc.connectionRestartingTitle(computerName),
+        (BridgeRestartStep.slow, RestartingApp.sesoriDesktop) => loc.connectionRestartSlowDesktop(computerName),
+        (BridgeRestartStep.slow, RestartingApp.bridge) => loc.connectionRestartSlowBridge(computerName),
+        (BridgeRestartStep.notBack, RestartingApp.sesoriDesktop) => loc.connectionRestartNotBackDesktopShort(
+          computerName,
+        ),
+        (BridgeRestartStep.notBack, RestartingApp.bridge) => loc.connectionRestartNotBackBridgeShort(computerName),
       },
       // Off is quiet regardless of origin, including the cold-start/default value.
       ConnectionOverlayBridgeOffline() when wanted == BridgeProcessDesiredState.off => null,
@@ -60,7 +62,7 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
       final title? => (
         title: title,
         leading: switch (state) {
-          ConnectionOverlayBridgeRestarting(slow: false) => const _PillSpinner(),
+          ConnectionOverlayBridgeRestarting(step: BridgeRestartStep.restarting) => const _PillSpinner(),
           ConnectionOverlayBridgeOffline() => Icon(
             TablerRegular.broadcast_off,
             size: PregoIconSize.md,
@@ -72,7 +74,7 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
           ConnectionOverlayHidden() => Icon(TablerRegular.cloud_off, size: PregoIconSize.md, color: foreground),
         },
         foreground: switch (state) {
-          ConnectionOverlayBridgeRestarting(slow: false) => colors.textSecondary,
+          ConnectionOverlayBridgeRestarting(step: BridgeRestartStep.restarting) => colors.textSecondary,
           ConnectionOverlayBridgeRestarting() ||
           ConnectionOverlayBridgeOffline() ||
           ConnectionOverlayReconnecting() ||

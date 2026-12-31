@@ -11,10 +11,10 @@ import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
 import "../../logging/logging.dart";
 import "../../repositories/host_update_repository.dart";
+import "../../repositories/models/bridge_restart.dart";
 import "../../repositories/models/host_update_result.dart";
 import "../../services/bridge_restart_tracker.dart";
 import "../../services/host_restart_service.dart";
-import "../../services/models/bridge_restart.dart";
 import "../../services/models/host_restart.dart";
 import "host_update_state.dart";
 
@@ -226,8 +226,8 @@ class HostUpdateCubit({
 
   /// A slow restart of the connected bridge.
   bool get _slow => switch (_bridgeRestartTracker.restart.value) {
-    BridgeRestart(:final bridgeId, app: RestartingApp.bridge, slow: true) =>
-      bridgeId == _connectionService.currentStatus.targetBridgeId,
+    BridgeRestart(:final bridgeId, app: RestartingApp.bridge, :final step) =>
+      step != BridgeRestartStep.restarting && bridgeId == _connectionService.currentStatus.targetBridgeId,
     BridgeRestart() || null => false,
   };
 

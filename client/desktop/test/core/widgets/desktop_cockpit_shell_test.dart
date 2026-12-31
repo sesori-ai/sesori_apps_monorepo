@@ -1042,6 +1042,30 @@ void main() {
     expect(find.text("Bridge disconnected"), findsOneWidget);
   });
 
+  testWidgets("a restart that never came back says so in the pill's one line", (tester) async {
+    final root = app(state: running);
+    for (final (restarting, line) in [
+      (
+        RestartingApp.sesoriDesktop,
+        "Studio Mac hasn't come back since the restart. Open Sesori Desktop there to check.",
+      ),
+      (RestartingApp.bridge, "Studio Mac hasn't come back since the restart. Check the bridge there."),
+    ]) {
+      whenListen(
+        overlay,
+        const Stream<ConnectionOverlayState>.empty(),
+        initialState: ConnectionOverlayState.bridgeRestarting(
+          computerName: "Studio Mac",
+          app: restarting,
+          step: BridgeRestartStep.notBack,
+        ),
+      );
+      await tester.pumpWidget(KeyedSubtree(key: ValueKey(restarting), child: root));
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+    }
+  });
+
   testWidgets("Retry works and a departing pill lets content receive the click", (tester) async {
     final root = app(state: running);
     final updates = StreamController<ConnectionOverlayState>();

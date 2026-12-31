@@ -9,9 +9,9 @@ import "../capabilities/server_connection/request_computer.dart";
 import "../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../logging/logging.dart";
 import "../repositories/host_update_repository.dart";
+import "../repositories/models/bridge_restart.dart";
 import "../repositories/models/host_update_result.dart";
 import "bridge_restart_tracker.dart";
-import "models/bridge_restart.dart";
 import "models/host_restart.dart";
 
 /// Owns a restart of the connected command-line bridge into its installed

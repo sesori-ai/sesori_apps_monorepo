@@ -24,9 +24,16 @@ void main() {
   late BehaviorSubject<String?> localIds;
   late _MockComputerSwitchDispatcher switches;
   late _MockLocalBridgeStartupCubit startup;
+  late _MockConnectionOverlayCubit overlay;
 
   setUp(() {
     startup = _MockLocalBridgeStartupCubit();
+    overlay = _MockConnectionOverlayCubit();
+    whenListen(
+      overlay,
+      const Stream<ConnectionOverlayState>.empty(),
+      initialState: const ConnectionOverlayState.bridgeOffline(),
+    );
     whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
     bridges = MockRegisteredBridgesService();
     when(bridges.hasRegisteredBridges).thenAnswer((_) async => false);
@@ -79,6 +86,7 @@ void main() {
           providers: [
             BlocProvider<BridgeControlCubit>.value(value: bridgeControlCubit),
             BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
+            BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
             // As the cockpit provides them around its pages.
             BlocProvider(
               lazy: false,
@@ -377,6 +385,44 @@ void main() {
       expect(find.text("Start the bridge on that computer to load its projects and sessions here."), findsNothing);
     });
 
+    for (final (step, title, body) in [
+      (
+        BridgeRestartStep.restarting,
+        "Studio Mac is restarting to update",
+        "Sesori's chat picks up here once it's back.",
+      ),
+      (
+        BridgeRestartStep.slow,
+        "This is taking longer than usual",
+        "If Sesori Desktop doesn't come back, open it on Studio Mac.",
+      ),
+      (
+        BridgeRestartStep.notBack,
+        "Studio Mac hasn't come back since the restart",
+        "The app can't see why from here. Open Sesori Desktop on Studio Mac to check.",
+      ),
+    ]) {
+      testWidgets("a remote computer in a restart (${step.name}) says so instead of offline", (tester) async {
+        arrange(computers: [local, remote, gpu], targetId: remote.id, localId: local.id);
+        whenListen(
+          overlay,
+          const Stream<ConnectionOverlayState>.empty(),
+          initialState: ConnectionOverlayState.bridgeRestarting(
+            computerName: "Studio Mac",
+            app: RestartingApp.sesoriDesktop,
+            step: step,
+          ),
+        );
+        await pumpPane(tester: tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(body), findsOneWidget);
+        expect(find.text("workstation is offline"), findsNothing);
+        expect(find.byType(OtherComputersCard), findsOneWidget);
+      });
+    }
+
     testWidgets("an offline remote computer of unknown kind names both ways to start it", (tester) async {
       final unknown = _computer(
         id: "remote",
@@ -581,6 +627,8 @@ BridgeSummary _computer({
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
+
+class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 
 /// Names the live connection's target, as the real service does.
 class _ConnectionTargetSelection({required final BehaviorSubject<ConnectionStatus> _statuses})

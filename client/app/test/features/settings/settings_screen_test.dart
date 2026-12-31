@@ -862,7 +862,7 @@ void main() {
         overlay: const ConnectionOverlayState.bridgeRestarting(
           computerName: "Studio Mac",
           app: RestartingApp.sesoriDesktop,
-          slow: false,
+          step: BridgeRestartStep.restarting,
         ),
       ),
     );

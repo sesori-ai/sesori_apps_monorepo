@@ -20,6 +20,7 @@ enum CoreSecretKey({@override required final String storageKey}) implements Secr
 
 enum StringPreferenceKey({@override required final String storageKey}) implements StringPersistenceKey {
   appearanceMode(storageKey: "appearance_mode"),
+  bridgeRestart(storageKey: "bridge_restart_v1"),
   chatInputMode(storageKey: "chat_input_mode"),
   composerDrafts(storageKey: "composer_drafts_v1"),
   feedbackPrompt(storageKey: "feedback_prompt_v1"),

@@ -119,7 +119,7 @@ void main() {
       state: const ConnectionOverlayState.bridgeRestarting(
         computerName: "Studio Mac",
         app: RestartingApp.sesoriDesktop,
-        slow: false,
+        step: BridgeRestartStep.restarting,
       ),
     );
 
@@ -134,7 +134,7 @@ void main() {
       state: const ConnectionOverlayState.bridgeRestarting(
         computerName: "Studio Mac",
         app: RestartingApp.sesoriDesktop,
-        slow: true,
+        step: BridgeRestartStep.slow,
       ),
     );
 
@@ -149,13 +149,33 @@ void main() {
       state: const ConnectionOverlayState.bridgeRestarting(
         computerName: "Studio Mac",
         app: RestartingApp.bridge,
-        slow: true,
+        step: BridgeRestartStep.slow,
       ),
     );
 
     expect(find.text("This is taking longer than usual"), findsOneWidget);
     expect(find.text("If the bridge doesn't come back, check it on Studio Mac."), findsOneWidget);
   });
+
+  for (final (app, advice) in [
+    (RestartingApp.sesoriDesktop, "The app can't see why from here. Open Sesori Desktop on Studio Mac to check."),
+    (RestartingApp.bridge, "The app can't see why from here. Check the bridge on Studio Mac."),
+  ]) {
+    testWidgets("a restart of ${app.name} that never came back says so and where to check", (tester) async {
+      await pumpState(
+        tester: tester,
+        state: ConnectionOverlayState.bridgeRestarting(
+          computerName: "Studio Mac",
+          app: app,
+          step: BridgeRestartStep.notBack,
+        ),
+      );
+
+      expect(find.text("Studio Mac hasn't come back since the restart"), findsOneWidget);
+      expect(find.text(advice), findsOneWidget);
+      expect(alert(tester).type, PregoInlineAlertsNotificationsType.warning);
+    });
+  }
 
   testWidgets("does not render for hidden states", (WidgetTester tester) async {
     for (final ConnectionOverlayState state in <ConnectionOverlayState>[

@@ -11,14 +11,26 @@ enum RestartingApp() {
   bridge,
 }
 
-/// A restart into an update that this app asked [bridgeId]'s computer for,
-/// until its new version reports back. [slow] once it has taken longer than
-/// a restart usually does.
+/// How far a restart is, by how long ago it started.
+enum BridgeRestartStep() {
+  /// Within the time a restart usually takes.
+  restarting,
+
+  /// Longer than a restart usually takes.
+  slow,
+
+  /// So long that the computer isn't expected back on its own.
+  notBack,
+}
+
+/// A restart into an update that this app asked [bridgeId]'s computer for at
+/// [startedAt], until its new version reports back.
 @Freezed()
 sealed class BridgeRestart with _$BridgeRestart {
   const factory({
     required String bridgeId,
     required RestartingApp app,
-    required bool slow,
+    required DateTime startedAt,
+    required BridgeRestartStep step,
   }) = _BridgeRestart;
 }

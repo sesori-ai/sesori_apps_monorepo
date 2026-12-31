@@ -13,9 +13,9 @@ import "../../foundation/platform/active_bridge_locality.dart";
 import "../../logging/logging.dart";
 import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
+import "../../repositories/models/bridge_restart.dart";
 import "../../repositories/models/desktop_update_offer_result.dart";
 import "../../services/bridge_restart_tracker.dart";
-import "../../services/models/bridge_restart.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sse_event_tracker.dart";
@@ -349,8 +349,10 @@ class DesktopRestartOfferCubit({
 
   /// Whether this computer's Desktop restart takes longer than usual.
   bool get _slow => switch (_bridgeRestartTracker.restart.value) {
-    BridgeRestart(:final bridgeId, :final app, :final slow) =>
-      slow && app == RestartingApp.sesoriDesktop && bridgeId == _connectionService.currentStatus.targetBridgeId,
+    BridgeRestart(:final bridgeId, :final app, :final step) =>
+      step != BridgeRestartStep.restarting &&
+          app == RestartingApp.sesoriDesktop &&
+          bridgeId == _connectionService.currentStatus.targetBridgeId,
     null => false,
   };
 

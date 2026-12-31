@@ -741,6 +741,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String connectionRestartNotBackTitle(String computerName) {
+    return '$computerName hasn\'t come back since the restart';
+  }
+
+  @override
+  String connectionRestartNotBackDesktop(String computerName) {
+    return 'The app can\'t see why from here. Open Sesori Desktop on $computerName to check.';
+  }
+
+  @override
+  String connectionRestartNotBackBridge(String computerName) {
+    return 'The app can\'t see why from here. Check the bridge on $computerName.';
+  }
+
+  @override
+  String connectionRestartNotBackDesktopShort(String computerName) {
+    return '$computerName hasn\'t come back since the restart. Open Sesori Desktop there to check.';
+  }
+
+  @override
+  String connectionRestartNotBackBridgeShort(String computerName) {
+    return '$computerName hasn\'t come back since the restart. Check the bridge there.';
+  }
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

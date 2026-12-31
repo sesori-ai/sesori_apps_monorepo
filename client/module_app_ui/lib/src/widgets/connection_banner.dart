@@ -4,6 +4,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "computer_restart_status.dart";
 
 /// The inline connection-status alert hosted in the top navigation.
 ///
@@ -18,7 +19,7 @@ import "../extensions/build_context_x.dart";
 ///   its own the moment the bridge is back;
 /// - [ConnectionBanner.restarting] replaces it while the computer restarts into
 ///   an update this app asked for: a loading alert, then a warning once it
-///   takes longer than usual;
+///   takes longer than usual, and another once it hasn't come back;
 /// - [ConnectionBanner.reconnecting] is the *relay-interrupted* alert — the
 ///   relay socket dropped and auto-reconnect is still running, so it is
 ///   informational too;
@@ -37,13 +38,13 @@ class ConnectionBanner extends StatelessWidget {
   const new reconnecting({super.key}) : _kind = const _Reconnecting();
 
   /// The restarting banner: [computerName] restarts [app] into an update this
-  /// app asked for; [slow] once it takes longer than usual.
+  /// app asked for; [step] says how long that has taken.
   new restarting({
     super.key,
     required String computerName,
     required RestartingApp app,
-    required bool slow,
-  }) : _kind = _Restarting(computerName: computerName, app: app, slow: slow);
+    required BridgeRestartStep step,
+  }) : _kind = _Restarting(computerName: computerName, app: app, step: step);
 
   /// The connection-lost banner: the relay itself is unreachable and
   /// auto-reconnect has given up, so this variant carries a Retry action that
@@ -67,10 +68,10 @@ class ConnectionBanner extends StatelessWidget {
     return switch (cubit.state) {
       ConnectionOverlayBridgeOffline() => const ConnectionBanner(),
       ConnectionOverlayReconnecting() => const ConnectionBanner.reconnecting(),
-      ConnectionOverlayBridgeRestarting(:final computerName, :final app, :final slow) => ConnectionBanner.restarting(
+      ConnectionOverlayBridgeRestarting(:final computerName, :final app, :final step) => ConnectionBanner.restarting(
         computerName: computerName,
         app: app,
-        slow: slow,
+        step: step,
       ),
       ConnectionOverlayConnectionLost(:final reason) => ConnectionBanner.connectionLost(
         onRetry: cubit.reconnect,
@@ -103,17 +104,13 @@ class ConnectionBanner extends StatelessWidget {
           title: context.loc.bridgeDisconnectedTitle,
           icon: TablerRegular.broadcast_off,
         ),
-        _Restarting(:final computerName, slow: false) => PregoInlineAlertsNotifications(
-          type: PregoInlineAlertsNotificationsType.loading,
-          title: context.loc.connectionRestartingTitle(computerName),
-        ),
-        _Restarting(:final computerName, :final app, slow: true) => PregoInlineAlertsNotifications(
-          type: PregoInlineAlertsNotificationsType.warning,
-          title: context.loc.connectionRestartSlowTitle,
-          supportingText: switch (app) {
-            RestartingApp.sesoriDesktop => context.loc.connectionRestartSlowDesktop(computerName),
-            RestartingApp.bridge => context.loc.connectionRestartSlowBridge(computerName),
+        _Restarting(:final computerName, :final app, :final step) => PregoInlineAlertsNotifications(
+          type: switch (step) {
+            BridgeRestartStep.restarting => PregoInlineAlertsNotificationsType.loading,
+            BridgeRestartStep.slow || BridgeRestartStep.notBack => PregoInlineAlertsNotificationsType.warning,
           },
+          title: context.loc.computerRestartTitle(computerName: computerName, step: step),
+          supportingText: context.loc.computerRestartAdvice(computerName: computerName, app: app, step: step),
         ),
         _Reconnecting() => PregoInlineAlertsNotifications(
           type: PregoInlineAlertsNotificationsType.warning,
@@ -149,7 +146,7 @@ final class const _Reconnecting() extends _Kind;
 final class const _Restarting({
   required final String computerName,
   required final RestartingApp app,
-  required final bool slow,
+  required final BridgeRestartStep step,
 }) extends _Kind;
 
 final class const _Lost({required final VoidCallback onRetry, required final ConnectionLostReason reason})

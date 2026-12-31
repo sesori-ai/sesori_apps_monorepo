@@ -126,6 +126,7 @@ export "src/widgets/code_block.dart";
 export "src/widgets/computer_alerts.dart";
 export "src/widgets/computer_menu.dart";
 export "src/widgets/computer_offline_heading.dart";
+export "src/widgets/computer_restart_status.dart";
 export "src/widgets/connection_banner.dart";
 export "src/widgets/defer_until_route_open.dart";
 export "src/widgets/home_computer_button.dart";

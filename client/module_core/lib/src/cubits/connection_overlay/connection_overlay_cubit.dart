@@ -8,8 +8,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
+import "../../repositories/models/bridge_restart.dart";
 import "../../services/bridge_restart_tracker.dart";
-import "../../services/models/bridge_restart.dart";
 import "../../services/registered_bridges_service.dart";
 import "connection_overlay_state.dart";
 
@@ -139,7 +139,8 @@ class ConnectionOverlayCubit(
     if (restart == null || restart.bridgeId != status.targetBridgeId) return null;
     final computer = bridges.where((bridge) => bridge.id == restart.bridgeId).firstOrNull;
     if (computer == null) return null;
-    return ConnectionOverlayState.bridgeRestarting(computerName: computer.name, app: restart.app, slow: restart.slow);
+    if (BridgeRestartTracker.cameBack(restart: restart, lastSeenAt: computer.lastSeenAt)) return null;
+    return ConnectionOverlayState.bridgeRestarting(computerName: computer.name, app: restart.app, step: restart.step);
   }
 
   void reconnect() => _connectionService.reconnect();

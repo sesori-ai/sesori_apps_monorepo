@@ -1336,6 +1336,36 @@ abstract class AppLocalizations {
   /// **'If the bridge doesn\'t come back, check it on {computerName}.'**
   String connectionRestartSlowBridge(String computerName);
 
+  /// Connection banner and waiting page when a restart into an update has not come back within five minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{computerName} hasn\'t come back since the restart'**
+  String connectionRestartNotBackTitle(String computerName);
+
+  /// Under hasn't come back since the restart, for a Sesori Desktop restart.
+  ///
+  /// In en, this message translates to:
+  /// **'The app can\'t see why from here. Open Sesori Desktop on {computerName} to check.'**
+  String connectionRestartNotBackDesktop(String computerName);
+
+  /// Under hasn't come back since the restart, for a command-line bridge restart.
+  ///
+  /// In en, this message translates to:
+  /// **'The app can\'t see why from here. Check the bridge on {computerName}.'**
+  String connectionRestartNotBackBridge(String computerName);
+
+  /// The desktop's one-line connection pill when a Sesori Desktop restart has not come back within five minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{computerName} hasn\'t come back since the restart. Open Sesori Desktop there to check.'**
+  String connectionRestartNotBackDesktopShort(String computerName);
+
+  /// The desktop's one-line connection pill when a command-line bridge restart has not come back within five minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{computerName} hasn\'t come back since the restart. Check the bridge there.'**
+  String connectionRestartNotBackBridgeShort(String computerName);
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:

@@ -50,6 +50,11 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   and the header's Agents and Calendar answer "Your computer is offline. This works again once it's back.". The
   How to start it sheet closes when another computer is picked from it or the computer stops being offline. The
   desktop shows its lost-bridge status there instead (see [desktop-cockpit-shell.md](desktop-cockpit-shell.md)).
+- While that computer restarts into an update this app asked for, also in an app reopened meanwhile, the status follows
+  the restart instead: "<name> is restarting to update" with a spinner and no buttons, after 60 seconds "This is taking
+  longer than usual" and after 5 minutes "<name> hasn't come back since the restart", both with Try again and How to
+  start it. Each step cross-fades. The desktop shows the same for another computer (see
+  [bridge-installation-and-updates.md](bridge-installation-and-updates.md)).
 - A chat already loaded stays when the computer goes offline; the connection banner (the desktop's pill and docked
   recovery card) says so. Reconnecting to the same computer keeps what it showed; another computer, or none, starts
   over in the placeholder.
