@@ -2401,10 +2401,11 @@ class SessionRepository({
     return await _runtime.useIfActive<DateTime?>(
       pluginId: binding.pluginId,
       operation: operation,
-      body: (plugin, _) async => switch (plugin) {
-        final FinishedTurnPluginApi api =>
-          await api.newestTurnFinishedAt(sessionId: binding.backendSessionId).timeout(_aggregateSourceDeadline),
-        _ => null,
+      body: (plugin, _) async {
+        if (plugin case final FinishedTurnPluginApi api) {
+          return await api.newestTurnFinishedAt(sessionId: binding.backendSessionId).timeout(_aggregateSourceDeadline);
+        }
+        return null;
       },
     );
   }
