@@ -435,12 +435,12 @@ void main() {
     });
   });
 
-  testWidgets("a 320 px phone keeps the title's words on the buttons' line", (tester) async {
+  testWidgets("a 320 px phone keeps the profile's name on the buttons' line", (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_app(child: _header(profileName: "Bakery")));
 
-    final title = find.text("Sesori · Bakery");
+    final title = find.textContaining("Bakery");
     expect(tester.getCenter(title).dy, tester.getCenter(find.byKey(const Key("sesori-header-more"))).dy);
   });
 
@@ -465,6 +465,26 @@ void main() {
 
     expect(dotScale(), 1);
     expect(tester.getRect(find.text("Sesori · Main")), title);
+  });
+
+  testWidgets("where the title would lose the profile's name, the name stands alone", (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+
+    await tester.pumpWidget(_app(child: _header()));
+    expect(find.text("Main"), findsOneWidget);
+    expect(find.text("Sesori · Main"), findsNothing);
+    expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
+
+    // Room for the start of a long name keeps the title.
+    tester.view.physicalSize = const Size(440, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await tester.pumpWidget(_app(child: _header(profileName: "Wedding cakes and catering")));
+    await tester.pumpAndSettle();
+    expect(find.text("Sesori · Wedding cakes and catering"), findsOneWidget);
   });
 
   testWidgets("in a narrow split-screen window with large text, the title gives way to the buttons", (tester) async {
