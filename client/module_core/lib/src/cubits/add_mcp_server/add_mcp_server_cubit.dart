@@ -68,7 +68,11 @@ class AddMcpServerCubit({
       attemptId: attemptId,
       target: AddedMcpSignInTarget.newServer(profileId: _profileId, name: name, address: address),
       onPhase: ({required phase}) {
-        if (!isClosed) emit(AddMcpServerSigningIn(attemptId: attemptId, phase: phase));
+        if (isClosed) return;
+        // Nor does a sign-in the user stopped.
+        if (state case AddMcpServerSigningIn(attemptId: final current) when current == attemptId) {
+          emit(AddMcpServerSigningIn(attemptId: attemptId, phase: phase));
+        }
       },
     );
     if (isClosed) return;

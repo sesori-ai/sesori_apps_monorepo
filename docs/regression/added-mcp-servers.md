@@ -93,13 +93,18 @@ are separate: see [MCP management](mcp-management.md).
   "No agents" (every chosen one was retired or moved), and the number of tools when known. A server whose key was
   refused says so first, then how to replace the key. The list follows `sesori.profiles.changed`.
 - The ⋯ menu of a server removes it after one question, which says that its key is deleted too.
-- The add sheet takes an address, a name and a key, or "No sign-in". The key is hidden, never logged or kept as a draft,
-  and is not in analytics.
+- The add sheet takes an address and a name, which is the address's host until the user types one. "Continue" tries the
+  server without a sign-in and adds it when that worked. A server that refuses (401 or 403) gets a sign-in in the
+  browser, with a bridge that says `supportsAddedMcpSignIn`. When that can't be done, or the bridge is older, the field
+  for a key opens in the same sheet, and a grey sentence, not an error, says that the server needs one.
+- "Use a key instead" below the address opens that field at any time and ends a try or sign-in still running. With the
+  field open the key is used and nothing is tried without it; "Try without a key" goes back. A key typed before stays in
+  the field and is not sent meanwhile. Another address closes a field the server's answer opened, and is tried anew.
+- The key is hidden, never logged or kept as a draft, and is not in analytics.
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
-  A server that wants a sign-in when "No sign-in" was chosen gets one sentence that names the browser and the key.
-- "In the browser" is the first choice, and only there with a bridge that says `supportsAddedMcpSignIn`. "Continue to
-  sign in" opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
+- The sign-in opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
   The sheet says to approve there, can open the page again and offers Cancel, then shows that the computer tries it.
+  After the page opened, the button is busy for a second, so a double tap never opens it twice.
 - When the page's host is not the server's own, the sheet stops before it opens the page, also when signing in again and
   in a setup request. It shows both hosts, taken from the real addresses, with "Open the sign-in page" and Cancel. The
   button is busy for the first second, so a double tap never opens a page whose host was not seen. A host
@@ -108,13 +113,13 @@ are separate: see [MCP management](mcp-management.md).
   sign-in began on, once, and waits for it when the connection dropped meanwhile. That address is never stored or logged.
   When another program has the return's port, the app asks for a new page.
 - Closing the page or the sheet ends the sign-in and adds nothing.
-- A server whose sign-in ended says "Sign in again" with a "Sign in" button, which opens the page at once. Removing a
+- A server whose sign-in ended says "Sign in again" with a "Sign in" button, which opens the page at once. One added
+  without a sign-in that now refuses has the same button, when the bridge can sign in in the browser. Removing a
   server signed in to in the browser says that the computer deletes the sign-in.
 - A setup request for a server with a sign-in in the browser has no key field; "Allow and sign in" opens the page and
   allows the request once the sign-in worked.
-- While the computer tries the server or the user signs in, the add sheet says so where the line about the key was, and
-  nothing on it moves, also when the last try failed; only the hosts of a sign-in page elsewhere open above the button.
-  Cancel then stops the try and keeps the fields; without a try it closes the sheet, which stops a try too.
+- While the computer tries the server, the sheet says so below the button. Cancel then stops the try and keeps the
+  fields; without a try it closes the sheet, but not for a press that began during one. Closing the sheet stops a try.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
 - A setup request is a row under "Waiting for your approval" with the tags "Setup" and "Sesori", its host, who it is for
   and whether it needs a key. The row has no Allow or Decline: a tap opens the request, a sheet on phones and narrow

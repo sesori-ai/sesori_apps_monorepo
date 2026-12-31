@@ -23,7 +23,8 @@ String addedMcpServerProblemText({
   AddedMcpServerProblem.keyTooLong => loc.settingsMcpServersKeyTooLong,
   AddedMcpServerProblem.noSecretStore => loc.settingsMcpServersNoSecretStore,
   AddedMcpServerProblem.keyRefused => loc.settingsMcpServersKeyNotAccepted(name),
-  AddedMcpServerProblem.keyNeeded => loc.settingsMcpServersKeyNeeded(name),
+  AddedMcpServerProblem.keyNeeded ||
+  AddedMcpServerProblem.browserSignInUnavailable => loc.settingsMcpServersKeyNeeded(name),
   AddedMcpServerProblem.accessRefused => loc.settingsMcpServersAccessRefused(name),
   AddedMcpServerProblem.unreachable => loc.settingsMcpServersUnreachable,
   AddedMcpServerProblem.timeout => loc.settingsMcpServersTimedOut,
@@ -33,7 +34,6 @@ String addedMcpServerProblemText({
   AddedMcpServerProblem.tooLarge => loc.settingsMcpServersTooLarge,
   AddedMcpServerProblem.compressed => loc.settingsMcpServersCompressed,
   AddedMcpServerProblem.cancelled => loc.settingsMcpServersStopped,
-  AddedMcpServerProblem.browserSignInUnavailable => loc.settingsMcpServersSignInUnavailable(name),
   AddedMcpServerProblem.signInAddressRefused => loc.settingsMcpServersSignInAddressRefused(name),
   AddedMcpServerProblem.signInDeclined => loc.settingsMcpServersSignInDeclined(name),
   AddedMcpServerProblem.signInExpired => loc.settingsMcpServersSignInExpired,
@@ -60,8 +60,14 @@ String addedMcpSignInFailureText({
 };
 
 /// What is wrong, below the field it belongs to.
-class const AddedMcpServerProblemText({super.key, required final Key textKey, required final String text})
-    extends StatelessWidget {
+class const AddedMcpServerProblemText({
+  super.key,
+  required final Key textKey,
+  required final String text,
+
+  /// False for what only comes next and is nobody's mistake.
+  required final bool isError,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
@@ -70,7 +76,9 @@ class const AddedMcpServerProblemText({super.key, required final Key textKey, re
       child: Text(
         text,
         key: textKey,
-        style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textErrorPrimary),
+        style: context.prego.textTheme.textSm.regular.copyWith(
+          color: isError ? context.prego.colors.textErrorPrimary : context.prego.colors.textSecondary,
+        ),
       ),
     ),
   );
@@ -153,57 +161,6 @@ class const AddedMcpServerTryingBanner({super.key, required final String? text})
       null => null,
     },
   );
-}
-
-/// How long a line or button takes to fade as a try starts or ends.
-Duration addedMcpServerFadeDuration({required BuildContext context}) =>
-    context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-
-/// Fades [child] in and out, and keeps its room while it can't be seen.
-class const FadedInPlace({super.key, required final bool isShown, required final Widget child})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: !isShown,
-    child: AnimatedOpacity(
-      opacity: isShown ? 1 : 0,
-      duration: addedMcpServerFadeDuration(context: context),
-      child: child,
-    ),
-  );
-}
-
-/// Says what goes on while the computer tries a server or the user signs in to
-/// it. Has the room of a line also while [text] is null.
-class const AddedMcpServerTryingLine({super.key, required final String? text, required final TextAlign textAlign})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final text = this.text;
-    return AnimatedSwitcher(
-      duration: addedMcpServerFadeDuration(context: context),
-      layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
-      child: ExcludeSemantics(
-        key: ValueKey(text),
-        excluding: text == null,
-        child: Opacity(
-          opacity: text == null ? 0 : 1,
-          child: SizedBox(
-            width: double.infinity,
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                text ?? context.loc.settingsMcpServersTrying,
-                textAlign: textAlign,
-                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Stops a try or sign-in.

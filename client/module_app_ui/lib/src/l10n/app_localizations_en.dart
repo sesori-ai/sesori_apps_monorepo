@@ -7285,7 +7285,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsMcpServersKeyNeeded(String server) {
-    return '$server wants you to sign in. This works only if $server gives you a key.';
+    return '$server needs a key. If it doesn\'t offer one, Sesori can\'t use it yet.';
   }
 
   @override
@@ -7320,11 +7320,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersNotAdded => 'The server wasn\'t added. Try again.';
-
-  @override
-  String settingsMcpServersSignInUnavailable(String server) {
-    return 'Sesori can\'t sign in to $server in the browser. This works only if $server gives you a key.';
-  }
 
   @override
   String settingsMcpServersSignInAddressRefused(String server) {

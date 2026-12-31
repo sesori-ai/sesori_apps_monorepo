@@ -12046,10 +12046,10 @@ abstract class AppLocalizations {
   /// **'{server} didn\'t accept this key. Nothing was added. Check it and try again.'**
   String settingsMcpServersKeyNotAccepted(String server);
 
-  /// Error under the key field of a new MCP server that was tried without a key.
+  /// Under the key field of a new MCP server that can only be used with a key.
   ///
   /// In en, this message translates to:
-  /// **'{server} wants you to sign in. This works only if {server} gives you a key.'**
+  /// **'{server} needs a key. If it doesn\'t offer one, Sesori can\'t use it yet.'**
   String settingsMcpServersKeyNeeded(String server);
 
   /// Error under the key field of a new MCP server that was tried without a key.
@@ -12111,12 +12111,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server wasn\'t added. Try again.'**
   String get settingsMcpServersNotAdded;
-
-  /// The server offers no sign-in in the browser that Sesori can use.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori can\'t sign in to {server} in the browser. This works only if {server} gives you a key.'**
-  String settingsMcpServersSignInUnavailable(String server);
 
   /// The sign-in address is not https or not public.
   ///

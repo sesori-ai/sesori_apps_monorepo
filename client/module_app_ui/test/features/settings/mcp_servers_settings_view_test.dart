@@ -54,6 +54,8 @@ AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers, bool 
 const _address = Key("add-mcp-server-address");
 const _name = Key("add-mcp-server-name");
 const _key = Key("add-mcp-server-key");
+const _useKey = Key("add-mcp-server-use-key");
+const _noKey = Key("add-mcp-server-no-key");
 const _add = Key("add-mcp-server-add");
 const _cancel = Key("add-mcp-server-cancel");
 
@@ -78,6 +80,7 @@ void main() {
         name: any(named: "name"),
         address: any(named: "address"),
         key: any(named: "key"),
+        canSignInInBrowser: any(named: "canSignInInBrowser"),
       ),
     ).thenAnswer((_) async {});
     when(servers.refresh).thenAnswer((_) async {});
@@ -138,6 +141,8 @@ void main() {
   Future<void> fill(WidgetTester tester) async {
     await tester.enterText(find.byKey(_address), " https://mcp.example.com ");
     await tester.enterText(find.byKey(_name), " Tickets ");
+    await tapVisible(tester, key: _useKey);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_key), "made-up");
   }
 
@@ -254,6 +259,7 @@ void main() {
       expect(find.byKey(const Key("add-mcp-server-problem-address")), findsOneWidget);
 
       await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+      await tester.enterText(find.byKey(_name), "");
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("add-mcp-server-problem-address")), findsNothing);
       await tapVisible(tester, key: _add);
@@ -261,6 +267,7 @@ void main() {
       expect(find.byKey(const Key("add-mcp-server-problem-name")), findsOneWidget);
 
       await tester.enterText(find.byKey(_name), "Tickets");
+      await tapVisible(tester, key: _useKey);
       await tapVisible(tester, key: _add);
       await tester.pumpAndSettle();
       expect(find.text("Enter the key."), findsOneWidget);
@@ -269,33 +276,46 @@ void main() {
           name: any(named: "name"),
           address: any(named: "address"),
           key: any(named: "key"),
+          canSignInInBrowser: any(named: "canSignInInBrowser"),
         ),
       );
     });
 
-    testWidgets("sends the hidden key, and none for a server without a sign-in", (tester) async {
+    testWidgets("sends the hidden key, and none once the user tries without it", (tester) async {
       await openSheet(tester);
       await fill(tester);
       expect(find.textContaining("The key is kept safely on your computer."), findsOneWidget);
       final field = find.descendant(of: find.byKey(_key), matching: find.byType(EditableText));
       expect(tester.widget<EditableText>(field).obscureText, isTrue);
       await tapVisible(tester, key: _add);
-      verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: "made-up")).called(1);
+      verify(
+        () => adding.add(
+          name: "Tickets",
+          address: "https://mcp.example.com",
+          key: "made-up",
+          canSignInInBrowser: false,
+        ),
+      ).called(1);
 
       // Quick changes of mind, while the field still moves.
-      await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
-      await tapVisible(tester, key: const Key("add-mcp-server-with-key"));
-      await tapVisible(tester, key: const Key("add-mcp-server-no-sign-in"));
+      await tapVisible(tester, key: _noKey);
+      await tapVisible(tester, key: _useKey);
+      await tapVisible(tester, key: _noKey);
       await tester.pumpAndSettle();
       expect(find.byKey(_key), findsNothing);
-      expect(find.textContaining("kept safely"), findsNothing);
       await tapVisible(tester, key: _add);
-      verify(() => adding.add(name: "Tickets", address: "https://mcp.example.com", key: null)).called(1);
+      verify(
+        () => adding.add(name: "Tickets", address: "https://mcp.example.com", key: null, canSignInInBrowser: false),
+      ).called(1);
+      await tapVisible(tester, key: _useKey);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(_key), matching: find.text("made-up")), findsOneWidget);
     });
 
     testWidgets("shows it is trying, with a way out that keeps the fields", (tester) async {
       await openSheet(tester);
       await fill(tester);
+      clearInteractions(adding);
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -322,39 +342,50 @@ void main() {
       verify(adding.close).called(1);
     });
 
-    testWidgets("nothing moves while it tries, also after a failed try", (tester) async {
+    testWidgets("a press on Cancel that began during the try closes nothing", (tester) async {
       await openSheet(tester);
       await fill(tester);
-      await tester.ensureVisible(find.byKey(_cancel));
-      await tester.pumpAndSettle();
-      List<Rect> places() => [
-        for (final key in [_address, _key, _add, _cancel]) tester.getRect(find.byKey(key)),
-      ];
-      final sentence = find.byKey(const Key("add-mcp-server-problem-key"));
-      double opacityOf(Finder finder) => tester
-          .widget<AnimatedOpacity>(find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)).first)
-          .opacity;
-
-      final before = places();
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
-      expect(places(), before);
-      expect(opacityOf(find.textContaining("Trying the server.")), 1);
-      expect(opacityOf(find.textContaining("kept safely")), 0);
-
-      addStates.add(
-        const AddMcpServerEditing(
-          failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyRefused, name: "Tickets"),
-        ),
-      );
+      final press = await tester.startGesture(tester.getCenter(find.byKey(_cancel)));
+      addStates.add(const AddMcpServerEditing(failure: null));
+      await tester.pump();
+      await press.up();
       await tester.pumpAndSettle();
-      final failed = places();
-      expect(opacityOf(sentence), 1);
-      await tester.tap(find.byKey(_add));
-      addStates.add(const AddMcpServerTrying(attemptId: "a2"));
-      await pumpFrames(tester);
-      expect(places(), failed);
-      expect(opacityOf(sentence), 0);
+      expect(find.byKey(_cancel), findsOneWidget);
+
+      await tapVisible(tester, key: _cancel);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_cancel), findsNothing);
+    });
+
+    testWidgets("a key can take over at any time, and ends what still runs", (tester) async {
+      await openSheet(tester);
+      await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+      for (final running in const <AddMcpServerState>[
+        AddMcpServerTrying(attemptId: "a1"),
+        AddMcpServerSigningIn(
+          attemptId: "a1",
+          phase: AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.example.com"),
+        ),
+        AddMcpServerSigningIn(attemptId: "a1", phase: AddedMcpSignInInBrowser()),
+      ]) {
+        clearInteractions(adding);
+        addStates.add(running);
+        await pumpFrames(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await Scrollable.ensureVisible(tester.element(find.byKey(_useKey)), alignment: 0.5);
+        await tester.pump();
+        await tester.tap(find.byKey(_useKey));
+        verify(adding.cancel).called(1);
+        addStates.add(const AddMcpServerEditing(failure: null));
+        await tester.pumpAndSettle();
+        expect(find.byKey(_key), findsOneWidget);
+        expect(find.text("https://mcp.example.com"), findsOneWidget);
+        expect(find.descendant(of: find.byKey(_name), matching: find.text("mcp.example.com")), findsOneWidget);
+        await tapVisible(tester, key: _noKey);
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets("a failed try keeps the address, name and key, and a closed sheet drops them", (tester) async {
@@ -382,7 +413,10 @@ void main() {
       verify(adding.close).called(1);
       await tester.tap(find.byKey(const Key("mcp-servers-add")));
       await tester.pumpAndSettle();
-      expect([typedIn(_address), typedIn(_name), typedIn(_key)], everyElement(isEmpty));
+      expect([typedIn(_address), typedIn(_name)], everyElement(isEmpty));
+      await tapVisible(tester, key: _useKey);
+      await tester.pumpAndSettle();
+      expect(typedIn(_key), isEmpty);
     });
 
     testWidgets("closes once the server was added, and leaves the page", (tester) async {
@@ -429,6 +463,7 @@ void main() {
       }
       // This sheet answers no setup request, so its problem never comes here.
       expect(sentences.values.where((problems) => problems.length > 1), [
+        {AddedMcpServerProblem.keyNeeded, AddedMcpServerProblem.browserSignInUnavailable},
         {AddedMcpServerProblem.setupClosed, AddedMcpServerProblem.unknown},
       ]);
       expect(sentences.keys, contains("Tickets didn't accept this key. Nothing was added. Check it and try again."));
@@ -474,7 +509,7 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      expect(find.byKey(const Key("add-mcp-server-problem-signIn")).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);
@@ -482,21 +517,21 @@ void main() {
     });
   }
 
-  testWidgets("offers the browser first where the computer can sign in there, and says how it goes", (tester) async {
-    when(
-      () => adding.signIn(
-        name: any(named: "name"),
-        address: any(named: "address"),
-      ),
-    ).thenAnswer((_) async {});
+  testWidgets("finds the sign-in itself: the browser, and the key when only that is left", (tester) async {
     await pump(tester, state: _ready(servers: const [], canSignInInBrowser: true));
     await tester.tap(find.byKey(const Key("mcp-servers-add")));
     await tester.pumpAndSettle();
     expect(find.byKey(_key), findsNothing);
-    await tester.enterText(find.byKey(_address), "https://mcp.example.com");
-    await tester.enterText(find.byKey(_name), "Tickets");
+    await tester.enterText(find.byKey(_address), "https://mcp.example.com/mcp");
     await tapVisible(tester, key: _add);
-    verify(() => adding.signIn(name: "Tickets", address: "https://mcp.example.com")).called(1);
+    verify(
+      () => adding.add(
+        name: "mcp.example.com",
+        address: "https://mcp.example.com/mcp",
+        key: null,
+        canSignInInBrowser: true,
+      ),
+    ).called(1);
 
     addStates.add(
       const AddMcpServerSigningIn(
@@ -518,14 +553,16 @@ void main() {
     for (final field in [_address, _name]) {
       expect(tester.widget<PregoInputField>(find.byKey(field)).enabled, isFalse);
     }
-    for (final id in ["browser", "with-key", "no-sign-in"]) {
-      expect(tester.widget<PregoGroupedRow>(find.byKey(Key("add-mcp-server-$id"))).onTap, isNull);
-    }
     await tapVisible(tester, key: _add);
     verify(adding.openPage).called(1);
 
     addStates.add(const AddMcpServerSigningIn(attemptId: "try", phase: AddedMcpSignInInBrowser()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(_add), warnIfMissed: false);
+    verifyNever(adding.openPage);
     await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text("Approve access in your browser"), findsOneWidget);
     await tapVisible(tester, key: _add);
     verify(adding.openPage).called(1);
@@ -539,15 +576,50 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key("add-mcp-server-problem-signIn")), findsOneWidget);
+    expect(
+      find.text("Tickets needs a key. If it doesn't offer one, Sesori can't use it yet."),
+      findsOneWidget,
+    );
     expect(find.text("Open the sign-in page again"), findsNothing);
+    await tester.enterText(find.byKey(_key), "made-up");
+
+    // Another address may be another server, which is asked again.
+    await tester.enterText(find.byKey(_address), "https://other.example.com/mcp");
+    await tester.pumpAndSettle();
+    expect(find.byKey(_key), findsNothing);
+    await tapVisible(tester, key: _add);
+    verify(
+      () => adding.add(
+        name: "other.example.com",
+        address: "https://other.example.com/mcp",
+        key: null,
+        canSignInInBrowser: true,
+      ),
+    ).called(1);
+
+    // A name of the user's own, and a key they chose, stay.
+    await tester.enterText(find.byKey(_name), "Tickets");
+    await tapVisible(tester, key: _useKey);
+    await tester.enterText(find.byKey(_address), "https://third.example.com/mcp");
+    await tester.pumpAndSettle();
+    await tapVisible(tester, key: _add);
+    verify(
+      () => adding.add(
+        name: "Tickets",
+        address: "https://third.example.com/mcp",
+        key: "made-up",
+        canSignInInBrowser: true,
+      ),
+    ).called(1);
   });
 
   testWidgets("a double tap never opens a page on another host, which has to be seen first", (tester) async {
     when(
-      () => adding.signIn(
+      () => adding.add(
         name: any(named: "name"),
         address: any(named: "address"),
+        key: any(named: "key"),
+        canSignInInBrowser: any(named: "canSignInInBrowser"),
       ),
     ).thenAnswer((_) async {
       addStates.add(
@@ -597,12 +669,20 @@ void main() {
             status: AddedMcpServerStatus.signInNeeded,
             toolCount: null,
           ),
+          _server(
+            id: "docs",
+            signIn: AddedMcpServerSignIn.none,
+            status: AddedMcpServerStatus.signInNeeded,
+            toolCount: null,
+          ),
           _tickets,
         ],
         canSignInInBrowser: true,
       ),
     );
     expect(find.byKey(const ValueKey("mcp-server-sign-in-tickets")), findsNothing);
+    expect(find.text("The server now wants you to sign in"), findsOneWidget);
+    expect(find.byKey(const ValueKey("mcp-server-sign-in-docs")), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey("mcp-server-sign-in-posts")));
     await tester.pumpAndSettle();
     verify(signingIn.signIn).called(1);
