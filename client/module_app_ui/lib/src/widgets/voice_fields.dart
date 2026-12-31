@@ -86,7 +86,8 @@ class VoiceFields({required final VoiceFieldsCubit _cubit}) extends ChangeNotifi
   void begin({required BuildContext context}) =>
       _app = (overlay: Overlay.of(context, rootOverlay: true), loc: context.loc);
 
-  /// [surface] opened: words said for its item before go to the user instead.
+  /// [surface] opened: words said for its item before go on here, or to the user
+  /// where it is a new round.
   void open({required VoiceSurface surface}) => _cubit.open(surface: surface);
 
   /// Completes once nothing said for [surface] is still on its way or saved.
@@ -285,15 +286,15 @@ class _HomelessFrameState() extends State<_HomelessFrame> {
   PregoPopupAlertsNotifications? _buildCard({required BuildContext context}) {
     final loc = context.loc;
     final cubit = context.watch<VoiceFieldsCubit>();
-    if (cubit.state.homelessWords.firstOrNull case final words?) {
+    if (cubit.state.homelessWords.firstOrNull case final spoken?) {
       return PregoPopupAlertsNotifications(
-        title: loc.voiceTooLateTitle,
+        title: spoken.isElsewhere ? loc.voiceElsewhereTitle : loc.voiceTooLateTitle,
         variant: PregoPopupAlertsNotificationsVariant.warning,
         primaryAction: PregoPopupAlertsNotificationsAction(
           label: loc.voiceTooLateCopy,
-          onPressed: () => unawaited(_copy(cubit: cubit, words: words)),
+          onPressed: () => unawaited(_copy(cubit: cubit, spoken: spoken)),
         ),
-        onClose: () => cubit.dropHomelessWords(words: words),
+        onClose: () => cubit.dropHomelessWords(words: spoken),
       );
     }
     final saved = cubit.state.dictations.entries
@@ -314,9 +315,9 @@ class _HomelessFrameState() extends State<_HomelessFrame> {
     );
   }
 
-  Future<void> _copy({required VoiceFieldsCubit cubit, required String words}) async {
-    if (!await copyTextToClipboard(text: words, operation: "spoken words")) return;
-    cubit.dropHomelessWords(words: words);
+  Future<void> _copy({required VoiceFieldsCubit cubit, required HomelessWords spoken}) async {
+    if (!await copyTextToClipboard(text: spoken.words, operation: "spoken words")) return;
+    cubit.dropHomelessWords(words: spoken);
     if (widget.fields._app case (:final overlay, :final loc)) {
       PregoPopupAlertPresenter.fromOverlayState(overlay)
           .show(title: loc.sessionDetailMessageCopied, variant: PregoPopupAlertsNotificationsVariant.success);

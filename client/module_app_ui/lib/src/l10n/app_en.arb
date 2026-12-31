@@ -2513,6 +2513,10 @@
   "@voiceTooLateTitle": {
     "description": "Notice when a question page was answered elsewhere while the user spoke into one of its fields."
   },
+  "voiceElsewhereTitle": "This is on another computer now. What you said wasn't added.",
+  "@voiceElsewhereTitle": {
+    "description": "Notice when the user switched to another computer before the words they spoke into a question page or To-do of the first one were written out."
+  },
   "voiceTooLateCopy": "Copy text",
   "@voiceTooLateCopy": {
     "description": "Button that copies the spoken words the question page can no longer take."

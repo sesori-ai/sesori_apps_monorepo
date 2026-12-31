@@ -3,20 +3,30 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
+import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../foundation/models/voice/voice_input_state.dart";
 import "../../services/voice_dictation.dart";
 import "../../services/voice_transcription_service.dart";
 import "voice_field_id.dart";
 import "voice_fields_state.dart";
+import "voice_round.dart";
 
 /// Keeps the dictations of the app's text fields above the screens that show
 /// them, so closing one finishes the recording and keeps its words.
 class VoiceFieldsCubit({
   required final VoiceTranscriptionService _service,
+  required final ConnectionService _connectionService,
   required AuthSession authSession,
 }) extends Cubit<VoiceFieldsState> {
   final Map<VoiceFieldId, VoiceDictation> _dictations = {};
-  final List<String> _homelessWords = [];
+  final List<HomelessWords> _homelessWords = [];
+
+  /// What the user saw as each dictation started. The item can change since.
+  final Expando<VoiceRound> _rounds = Expando();
+
+  /// The computer each opening was spoken into on.
+  final Expando<String> _computers = Expando();
 
   /// Waits for the next field that is spoken into.
   VoiceDictation? _idle;
@@ -65,12 +75,15 @@ class VoiceFieldsCubit({
   }
 
   VoiceDictation _begin({required VoiceFieldId field}) {
+    _computers[field.surface] = _connectionService.currentStatus.targetBridgeId;
     final dictation = _idle ?? VoiceDictation.create(service: _service);
     _idle = null;
+    _rounds[dictation] = field.surface.round;
     _dictations[field] = dictation;
     dictation.states.listen((state) {
+      final field = _dictations.entries.where((entry) => entry.value == dictation).firstOrNull?.key;
       // Dropped, and still closing.
-      if (isClosed || _dictations[field] != dictation) return;
+      if (isClosed || field == null) return;
       if (state is VoiceInputIdle) {
         _dictations.remove(field);
         unawaited(dictation.close());
@@ -81,12 +94,45 @@ class VoiceFieldsCubit({
   }
 
   /// [surface] opened. An earlier opening of the same item takes no more words:
-  /// it would write into a draft that this one has already read.
+  /// it would write into a draft that this one has already read. What was said
+  /// there goes on in the same field here, if this one shows what the user saw
+  /// as they started to speak.
   void open({required VoiceSurface surface}) {
-    for (final field in _dictations.keys) {
-      if (field.surface != surface && field.surface.item == surface.item) field.surface.close();
+    final earlier = _dictations.entries
+        .where((entry) => entry.key.surface != surface && entry.key.surface.item == surface.item)
+        .toList();
+    if (earlier.isEmpty) return;
+    for (final MapEntry(key: field, value: dictation) in earlier) {
+      if (!_hasRecorded(state: dictation.state) || field.surface.round == null) continue;
+      final round = _rounds[dictation];
+      if (round == null || round != surface.round) continue;
+      _dictations.remove(field);
+      _dictations[(surface: surface, kind: field.kind, id: field.id)] = dictation;
+      _computers[surface] = _computers[field.surface];
     }
+    for (final MapEntry(key: field) in earlier) {
+      field.surface.close();
+    }
+    _emitAll();
   }
+
+  /// Whether the recording is over, so its field on screen no longer runs it.
+  static bool _hasRecorded({required VoiceInputState state}) => switch (state) {
+    VoiceInputTranscribing() ||
+    VoiceInputLiveFinishing() ||
+    VoiceInputRetrying() ||
+    VoiceInputRetryPending() ||
+    VoiceInputCompleted() => true,
+    VoiceInputIdle() ||
+    VoiceInputStarting() ||
+    VoiceInputRecording() ||
+    VoiceInputLiveRecording() ||
+    VoiceInputCancelling() ||
+    VoiceInputRetryCancelling() ||
+    VoiceInputDiscarding() ||
+    VoiceInputStartFailed() ||
+    VoiceInputTranscriptionFailed() => false,
+  };
 
   /// Completes once nothing said for [surface] is still on its way or saved.
   Future<void> wordsIn({required VoiceSurface surface}) async {
@@ -97,12 +143,17 @@ class VoiceFieldsCubit({
   /// Puts [words] into [field], or keeps them for the user to copy once it is gone.
   void deliver({required VoiceFieldId field, required String words}) {
     if (field.surface.take(field: field, words: words)) return;
-    _homelessWords.add(words);
+    final spokenOn = _computers[field.surface];
+    final selected = _connectionService.currentStatus.targetBridgeId;
+    _homelessWords.add((
+      words: words,
+      isElsewhere: spokenOn != null && selected != null && selected != spokenOn,
+    ));
     _emitAll();
   }
 
   /// The user copied or closed [words].
-  void dropHomelessWords({required String words}) {
+  void dropHomelessWords({required HomelessWords words}) {
     _homelessWords.remove(words);
     _emitAll();
   }

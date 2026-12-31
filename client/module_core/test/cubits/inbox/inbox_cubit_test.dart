@@ -1033,15 +1033,16 @@ void main() {
         expect(cubit.todoNote(todoId: "high"), "Paid, in the box today");
 
         cubit.attachTodoNote(todoId: "high", insertAtCursor: insert);
-        expect(speak(first, "late"), isFalse, reason: "The detail was opened again since.");
-
         final second = cubit.todoVoiceSurface(todoId: "high");
+        expect(second.round, const VoiceRound.todo(updatedAt: null));
+        expect(first.round, second.round);
         final open = inboxes["main"] ?? fail("No inbox on this computer");
         inboxes["main"] = completeInbox(pages: const [], todos: [_whenever]);
         await cubit.refresh();
         inboxes["main"] = open;
         await cubit.refresh();
         expect(speak(second, "late"), isFalse, reason: "The To-do closed and came back.");
+        expect(second.round, isNull);
         expect(cubit.todoNote(todoId: "high"), "Paid, in the box today");
       },
     );

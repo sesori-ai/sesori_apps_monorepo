@@ -232,6 +232,7 @@ export "src/cubits/sse_toast/sse_toast_state.dart";
 export "src/cubits/voice_fields/voice_field_id.dart";
 export "src/cubits/voice_fields/voice_fields_cubit.dart";
 export "src/cubits/voice_fields/voice_fields_state.dart";
+export "src/cubits/voice_fields/voice_round.dart";
 export "src/cubits/voice_input/voice_input.dart";
 export "src/cubits/voice_input/voice_input_cubit.dart";
 export "src/cubits/weekly_allowance/weekly_allowance_cubit.dart";

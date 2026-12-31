@@ -218,10 +218,10 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   its words go into its unsent text. Words that come after it settled or began a new round are offered with "Copy text",
   which stays until the user copies or closes it, whatever alerts come meanwhile. Signing out drops what is being said,
   saved recordings and offered words.
-- Accepted limitation (owner, 2026-12-30), not a bug: words for a page that was left and opened again before they
-  arrived are offered with "Copy text", although the page is open. So are those of a saved recording retried after its
-  page was left and opened again, however much later. No words are lost. The open page has its own copy of the unsent
-  text, and merging into it is not worth the code.
+- When the user leaves a page and opens it again before the words arrive, the field they were spoken for shows
+  "Transcribing..." and takes them, and one recording saved there waits in it with Retry and Discard. If the page
+  changed or began a new round since the user started to speak, "Copy text" offers the words instead.
+- After a switch to another computer the offer says "This is on another computer now. What you said wasn't added."
 - Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
   gone, as in a closed Refine sheet, "Recording saved" shows the same two above the app, which moves down for it, so it
   covers no button or field. The card and its room ease in and out, at once with reduced motion. The page it is for
@@ -296,8 +296,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   it. On another computer it shows nowhere, and it is there again after switching back.
 - The note can be spoken, as a question page's texts can: Done, Reject and Refine say "Finish recording first."
   meanwhile. Words that arrive after its detail closed go into the unsent note while the To-do is open. Once it closed,
-  also when it came back since, "Copy text" offers them. The accepted limitation of a page left and opened again, saved
-  recordings included, holds for a To-do's detail too.
+  also when it came back since, "Copy text" offers them. A detail opened again takes them in its note, saved recordings
+  included, as a page does. If Sesori changed the To-do since the user spoke, "Copy text" offers them.
 - An issue report's description can be spoken too, never its title or its error excerpt. Words that arrive after the
   editor closed are offered with "Copy text".
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed

@@ -26,11 +26,7 @@ MockVoiceTranscriptionSession stubVoiceTranscriptionService({
   Stream<VoiceLiveEvent> liveEventStream = const Stream<VoiceLiveEvent>.empty(),
 }) {
   final session = MockVoiceTranscriptionSession();
-  when(
-    () => service.createSession(
-      allowLive: any(named: "allowLive"),
-    ),
-  ).thenReturn(session);
+  when(service.createSession).thenReturn(session);
   when(() => service.maxDurationReachedStream(session: session)).thenAnswer((_) => maxDurationStream);
   when(() => service.amplitudeStream(session: session)).thenAnswer((_) => amplitudeStream);
   when(() => service.liveEventStream(session: session)).thenAnswer((_) => liveEventStream);

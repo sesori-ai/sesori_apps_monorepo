@@ -18,8 +18,11 @@ VoiceFieldsScope voiceFieldsFixture({required String? spoken, Future<String>? tr
               ? throw VoiceTranscriptionError.networkError(innerError: null)
               : afterRecordingResult(transcript: await (transcript ?? Future.value(spoken))),
         );
+        final connection = MockConnectionService();
+        when(() => connection.currentStatus).thenReturn(const ConnectionStatus.disconnected());
         return VoiceFieldsCubit(
           service: service,
+          connectionService: connection,
           authSession: FakeAuthSession(initialState: const AuthState.initial()),
         );
       },

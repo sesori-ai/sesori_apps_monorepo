@@ -20,6 +20,7 @@ import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../voice_fields/voice_field_id.dart";
+import "../voice_fields/voice_round.dart";
 import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
 import "sesori_opening_card.dart";
@@ -222,7 +223,8 @@ class InboxCubit({
   /// The detail of To-do [todoId] opened, with its note in a box. Words spoken
   /// in an earlier opening don't go into this one.
   void attachTodoNote({required String todoId, required SpokenWordsInserter insertAtCursor}) {
-    _noteSurfaces.remove(todoId)?.close();
+    // This opening gets its own, which goes on with what was said for the last.
+    _noteSurfaces.remove(todoId);
     _noteBoxes[todoId] = insertAtCursor;
   }
 
@@ -230,8 +232,18 @@ class InboxCubit({
     if (_noteBoxes[todoId] == insertAtCursor) _noteBoxes.remove(todoId);
   }
 
-  VoiceSurface todoVoiceSurface({required String todoId}) =>
-      _noteSurfaces[todoId] ??= VoiceSurface(item: todoId, take: _takeNoteWords);
+  VoiceSurface todoVoiceSurface({required String todoId}) => _noteSurfaces[todoId] ??= VoiceSurface(
+    item: todoId,
+    take: _takeNoteWords,
+    round: () => _todoRound(todoId: todoId),
+  );
+
+  VoiceRound? _todoRound({required String todoId}) {
+    final current = state;
+    if (current is! InboxLoaded) return null;
+    final todo = current.todoById(id: todoId);
+    return todo != null && todo.state is SesoriInboxTodoOpen ? VoiceRound.todo(updatedAt: todo.updatedAt) : null;
+  }
 
   /// Puts [words] into the note of the To-do they were spoken for, or at the end
   /// of the unsent one after its detail closed.

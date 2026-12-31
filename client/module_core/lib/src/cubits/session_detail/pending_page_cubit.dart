@@ -18,6 +18,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
 import "../voice_fields/voice_field_id.dart";
+import "../voice_fields/voice_round.dart";
 import "pending_page_state.dart";
 
 /// One open question page, from its [QuestionPageSource]. The lookup decides
@@ -65,7 +66,18 @@ class PendingPageCubit({
   SpokenWordsInserter? _insertAtCursor;
 
   /// Takes the words spoken for the page, until its round ends.
-  VoiceSurface get voiceSurface => _voiceSurface ??= VoiceSurface(item: _source.pageId, take: _takeWords);
+  VoiceSurface get voiceSurface => _voiceSurface ??= VoiceSurface(
+    item: _source.pageId,
+    take: _takeWords,
+    round: _voiceRound,
+  );
+
+  VoiceRound? _voiceRound() {
+    final current = state;
+    if (current is! PageEditing) return null;
+    final PageEditing(:page, :round) = current;
+    return VoiceRound.page(page: page, whatChanged: round.whatChanged, partsSent: round.sentEarlier.length);
+  }
 
   /// The page's screen shows its texts in boxes, until it closes.
   void attachBoxes({required SpokenWordsInserter insertAtCursor}) => _insertAtCursor = insertAtCursor;

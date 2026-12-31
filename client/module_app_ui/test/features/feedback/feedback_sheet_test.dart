@@ -120,7 +120,7 @@ void main() {
                       final voiceCubit = VoiceInputCubit(
                         dictation: VoiceDictation(
                           service: recorder ?? voiceService,
-                          session: recorder?.createSession(allowLive: false) ?? _MockVoiceTranscriptionSession(),
+                          session: recorder?.createSession() ?? _MockVoiceTranscriptionSession(),
                         ),
                       );
                       voiceCubits.add(voiceCubit);

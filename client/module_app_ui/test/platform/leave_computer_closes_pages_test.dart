@@ -18,7 +18,7 @@ class _MockSelectedComputerService() extends Mock implements SelectedComputerSer
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit {
   @override
   VoiceSurface todoVoiceSurface({required String todoId}) =>
-      VoiceSurface(item: todoId, take: ({required field, required words}) => false);
+      VoiceSurface(item: todoId, take: ({required field, required words}) => false, round: () => null);
 }
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;

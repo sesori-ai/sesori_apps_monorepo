@@ -12,7 +12,7 @@ abstract interface class VoiceCapture() {
   VoiceCaptureSession createSession();
 
   /// Completes once no session's recorder holds the microphone, whatever ended
-  /// its capture. A recorder that fails to stop counts as done.
+  /// its capture.
   Future<void> get microphoneFree;
 }
 

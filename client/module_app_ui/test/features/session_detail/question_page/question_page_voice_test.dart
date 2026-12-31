@@ -237,6 +237,7 @@ void main() {
     addTearDown(tester.view.reset);
     final connection = MockConnectionService();
     when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
+    when(() => connection.currentStatus).thenReturn(const ConnectionStatus.disconnected());
     final pageCubit = _PageCubit(
       spy: cubit,
       states: states.stream,
@@ -263,7 +264,11 @@ void main() {
           child: PregoInteractionScope(
             mode: mode,
             child: VoiceFieldsScope(
-              createCubit: () => VoiceFieldsCubit(service: service, authSession: authSession),
+              createCubit: () => VoiceFieldsCubit(
+                service: service,
+                connectionService: connection,
+                authSession: authSession,
+              ),
               child: imageActionsScope(saver: RecordingImageSaver(), child: child),
             ),
           ),
@@ -625,16 +630,76 @@ void main() {
       });
     }
 
-    testWidgets("words are offered to copy when it is open again", (tester) async {
+    testWidgets("words go into their field when it is open again, which waits for them", (tester) async {
       await leaveWhileSpeaking(tester);
+      rebuild(() => showsPage = true);
+      await settle(tester);
+      expect(within(sign, find.text("Transcribing...")), findsOneWidget);
+      expect(within(menu, find.text("Transcribing...")), findsNothing);
+      await tester.tap(find.byKey(const Key("question-page-submit")));
+      await settle(tester);
+      expect(finishFirst, findsOneWidget, reason: "The page is not sent without them.");
+      transcript.complete("and honey");
+      await settleAll(tester);
+      expect(textOf(tester, sign), "Bread and honey");
+      expect(textOf(tester, menu), "");
+      expect(find.text("Copy text"), findsNothing);
+      expect(opened.first.isClosed, isTrue);
+      await letAlertsGo(tester);
+    });
+
+    testWidgets("a saved recording waits in its field when it is open again", (tester) async {
+      await leaveWhileSpeaking(tester);
+      transcript.completeError(VoiceTranscriptionError.networkError(innerError: null));
+      await settleAll(tester);
+      rebuild(() => showsPage = true);
+      await settleAll(tester);
+      // The card above the app closes.
+      await settle(tester);
+      expect(find.text("Recording saved"), findsOneWidget);
+      expect(within(sign, find.text("Recording saved")), findsOneWidget);
+      await letAlertsGo(tester);
+    });
+
+    testWidgets("words are offered to copy when it is open again in a new round", (tester) async {
+      await leaveWhileSpeaking(tester);
+      for (final change in [answered, waiting]) {
+        source.change(to: change);
+        await settleAll(tester);
+      }
       rebuild(() => showsPage = true);
       await settleAll(tester);
       transcript.complete("and honey");
       await settleAll(tester);
-      expect(textOf(tester, sign), "Bread");
-      expect(drafts.get(requestId: "page"), typed);
+      expect(textOf(tester, sign), "");
       expect(find.text("Copy text"), findsOneWidget);
     });
+
+    for (final isKnown in [true, false]) {
+      testWidgets(
+        "words are offered to copy when it is open again and changed, ${isKnown ? "also" : "not yet"} for the first opening",
+        (tester) async {
+          await leaveWhileSpeaking(tester);
+          final changed = QuestionPageLookup.pending(
+            page: _page(questions: [_sign]),
+            round: QuestionPageRound.whole,
+          );
+          if (isKnown) {
+            source.change(to: changed);
+            await settleAll(tester);
+            expect(opened.single.state, isA<PageEditing>().having((state) => state.page, "page", isNot(page)));
+          } else {
+            source.onBridge = changed;
+          }
+          rebuild(() => showsPage = true);
+          await settleAll(tester);
+          transcript.complete("and honey");
+          await settleAll(tester);
+          expect(textOf(tester, sign), "Bread");
+          expect(find.text("Copy text"), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets("signing out drops the words", (tester) async {
       await leaveWhileSpeaking(tester);

@@ -5338,6 +5338,12 @@ abstract class AppLocalizations {
   /// **'This is already closed. What you said wasn\'t added.'**
   String get voiceTooLateTitle;
 
+  /// Notice when the user switched to another computer before the words they spoke into a question page or To-do of the first one were written out.
+  ///
+  /// In en, this message translates to:
+  /// **'This is on another computer now. What you said wasn\'t added.'**
+  String get voiceElsewhereTitle;
+
   /// Button that copies the spoken words the question page can no longer take.
   ///
   /// In en, this message translates to:

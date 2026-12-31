@@ -459,6 +459,7 @@ class const _SesoriAppShell() extends StatelessWidget {
           child: VoiceFieldsScope(
             createCubit: () => VoiceFieldsCubit(
               service: getIt<VoiceTranscriptionService>(),
+              connectionService: getIt<ConnectionService>(),
               authSession: getIt<AuthSession>(),
             ),
             child: BlocProvider(
