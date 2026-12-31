@@ -1040,8 +1040,6 @@ void main() {
 
     await tester.enterText(find.byKey(const Key("add-mcp-server-address")), "https://mcp.example.com");
     await tester.enterText(find.byKey(const Key("add-mcp-server-name")), "Notes");
-    await tester.tap(find.byKey(const Key("add-mcp-server-no-sign-in")));
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key("add-mcp-server-add")));
     await tester.tap(find.byKey(const Key("add-mcp-server-add")));
     await tester.pumpAndSettle();

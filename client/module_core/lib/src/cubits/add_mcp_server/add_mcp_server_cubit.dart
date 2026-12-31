@@ -21,8 +21,14 @@ class AddMcpServerCubit({
   this : super(const AddMcpServerEditing(failure: null));
 
   /// Has the computer try the server and add it when that worked. A null
-  /// [key] is a server without a sign-in.
-  Future<void> add({required String name, required String address, required String? key}) async {
+  /// [key] tries it without one; when the server then asks for a sign-in and
+  /// [canSignInInBrowser], the user signs in there.
+  Future<void> add({
+    required String name,
+    required String address,
+    required String? key,
+    required bool canSignInInBrowser,
+  }) async {
     if (state is! AddMcpServerEditing) return;
     final attemptId = generateAddedMcpAttemptId();
     emit(AddMcpServerTrying(attemptId: attemptId));
@@ -37,19 +43,24 @@ class AddMcpServerCubit({
     if (isClosed) return;
     // A try the user stopped changes nothing anymore.
     if (state case AddMcpServerTrying(attemptId: final current) when current == attemptId) {
-      emit(switch (outcome) {
+      final ended = switch (outcome) {
         AddedMcpServerAdded() => const AddMcpServerDone(),
+        AddedMcpServerNotAdded(
+          problem: AddedMcpServerProblem.keyNeeded || AddedMcpServerProblem.accessRefused,
+        )
+            when key == null && canSignInInBrowser =>
+          null,
         AddedMcpServerNotAdded(:final problem) => AddMcpServerEditing(
           failure: AddMcpServerRefused(problem: problem, name: name),
         ),
         AddedMcpServerAddUnconfirmed() => const AddMcpServerEditing(failure: AddMcpServerUnconfirmed()),
-      });
+      };
+      ended == null ? await _signIn(name: name, address: address) : emit(ended);
     }
   }
 
   /// Has the user sign in to the server in the browser, and adds it then.
-  Future<void> signIn({required String name, required String address}) async {
-    if (state is! AddMcpServerEditing) return;
+  Future<void> _signIn({required String name, required String address}) async {
     final attemptId = generateAddedMcpAttemptId();
     emit(AddMcpServerSigningIn(attemptId: attemptId, phase: null));
     final outcome = await _signIns.signIn(
@@ -57,7 +68,11 @@ class AddMcpServerCubit({
       attemptId: attemptId,
       target: AddedMcpSignInTarget.newServer(profileId: _profileId, name: name, address: address),
       onPhase: ({required phase}) {
-        if (!isClosed) emit(AddMcpServerSigningIn(attemptId: attemptId, phase: phase));
+        if (isClosed) return;
+        // Nor does a sign-in the user stopped.
+        if (state case AddMcpServerSigningIn(attemptId: final current) when current == attemptId) {
+          emit(AddMcpServerSigningIn(attemptId: attemptId, phase: phase));
+        }
       },
     );
     if (isClosed) return;

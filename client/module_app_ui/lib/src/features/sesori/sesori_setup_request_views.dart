@@ -388,7 +388,11 @@ class _SetupFormState() extends State<_SetupForm> {
                       ),
                       child: _FadedInPlace(
                         isShown: isEditing,
-                        child: AddedMcpServerProblemText(textKey: const Key("sesori-setup-problem"), text: problem),
+                        child: AddedMcpServerProblemText(
+                          textKey: const Key("sesori-setup-problem"),
+                          text: problem,
+                          isError: true,
+                        ),
                       ),
                     ),
                     null => null,

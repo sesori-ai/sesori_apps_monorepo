@@ -50,6 +50,7 @@ class const McpServerSignInSheet({super.key, required final String serverName}) 
                 padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xl),
                 child: AddedMcpServerProblemText(
                   textKey: const Key("mcp-server-sign-in-problem"),
+                  isError: true,
                   text: addedMcpSignInFailureText(
                     loc: loc,
                     failure: failure,

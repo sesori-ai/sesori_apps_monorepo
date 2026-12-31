@@ -60,7 +60,12 @@ void main() {
     ),
   ).thenAnswer((_) => response);
 
-  Future<void> add() => cubit.add(name: "Posts", address: "https://a.example/mcp", key: "sk-one");
+  Future<void> add({String? key = "sk-one", bool canSignInInBrowser = true}) => cubit.add(
+    name: "Posts",
+    address: "https://a.example/mcp",
+    key: key,
+    canSignInInBrowser: canSignInInBrowser,
+  );
 
   test("sends what was typed for the profile, and is done once the computer added it", () async {
     answer(Future.value(ApiResponse.success(_added)));
@@ -154,11 +159,15 @@ void main() {
     );
   });
 
-  group("with a sign-in in the browser", () {
+  group("when the server asks for a sign-in", () {
     late Completer<AddedMcpSignInOutcome> outcome;
+
+    void refuse(AddedMcpServerProblem problem) =>
+        answer(Future.value(ApiResponse.success(AddAddedMcpServerResult.notAdded(problem: problem))));
 
     setUp(() {
       outcome = Completer();
+      refuse(AddedMcpServerProblem.keyNeeded);
       when(() => signIns.cancel(attemptId: any(named: "attemptId"))).thenAnswer((_) async {});
       when(
         () => signIns.signIn(
@@ -170,10 +179,41 @@ void main() {
       ).thenAnswer((_) => outcome.future);
     });
 
-    Future<void> signIn() => cubit.signIn(name: "Posts", address: "https://a.example/mcp");
+    Future<void> signIn() => add(key: null);
+
+    test("it is the browser only without a key, and with a computer that can", () async {
+      for (final (problem, key, canSignInInBrowser) in [
+        (AddedMcpServerProblem.keyNeeded, null, false),
+        (AddedMcpServerProblem.keyRefused, "sk-one", true),
+        (AddedMcpServerProblem.notAnMcpServer, null, true),
+      ]) {
+        refuse(problem);
+        await add(key: key, canSignInInBrowser: canSignInInBrowser);
+        expect(
+          (cubit.state as AddMcpServerEditing).failure,
+          isA<AddMcpServerRefused>().having((refused) => refused.problem, "problem", problem),
+        );
+      }
+      verifyNever(
+        () => signIns.signIn(
+          computer: any(named: "computer"),
+          attemptId: any(named: "attemptId"),
+          target: any(named: "target"),
+          onPhase: any(named: "onPhase"),
+        ),
+      );
+    });
+
+    test("a refused access starts it too", () async {
+      refuse(AddedMcpServerProblem.accessRefused);
+      outcome.complete(const AddedMcpSignInDone());
+      await signIn();
+      expect(cubit.state, isA<AddMcpServerDone>());
+    });
 
     test("shows each phase, and is done once the computer added it", () async {
       final signing = signIn();
+      await pumpEventQueue();
       final [target, onPhase] = verify(
         () => signIns.signIn(
           computer: const OnlyComputer(bridgeId: "bridge"),
@@ -209,8 +249,37 @@ void main() {
       expect((cubit.state as AddMcpServerEditing).failure, isNull);
     });
 
+    test("a stopped sign-in changes nothing of the try with a key after it", () async {
+      final signing = signIn();
+      await pumpEventQueue();
+      final onPhase =
+          verify(
+                () => signIns.signIn(
+                  computer: any(named: "computer"),
+                  attemptId: any(named: "attemptId"),
+                  target: any(named: "target"),
+                  onPhase: captureAny(named: "onPhase"),
+                ),
+              ).captured.single
+              as void Function({required AddedMcpSignInPhase phase});
+      cubit.cancel();
+      verify(() => signIns.cancel(attemptId: any(named: "attemptId"))).called(1);
+
+      final late = Completer<ApiResponse<AddAddedMcpServerResult>>();
+      answer(late.future);
+      final adding = add();
+      onPhase(phase: const AddedMcpSignInInBrowser());
+      outcome.complete(const AddedMcpSignInDone());
+      await signing;
+      expect(cubit.state, isA<AddMcpServerTrying>());
+      late.complete(ApiResponse.success(_added));
+      await adding;
+      expect(cubit.state, isA<AddMcpServerDone>());
+    });
+
     test("closing stops it, and its late outcome changes nothing", () async {
       final signing = signIn();
+      await pumpEventQueue();
       await cubit.close();
       verify(() => signIns.cancel(attemptId: any(named: "attemptId"))).called(1);
       outcome.complete(const AddedMcpSignInDone());
