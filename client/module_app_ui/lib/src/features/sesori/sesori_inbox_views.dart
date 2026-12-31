@@ -14,6 +14,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../platform/go_router_route_source.dart";
+import "../../widgets/facts_box.dart";
 import "../../widgets/markdown_styles.dart";
 import "../../widgets/voice_field_input.dart";
 import "../../widgets/voice_fields.dart";

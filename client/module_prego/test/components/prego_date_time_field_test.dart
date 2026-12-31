@@ -17,6 +17,7 @@ void main() {
   PregoDateTimeField field({
     required PregoDateTimeFieldMode mode,
     required DateTime? minimum,
+    DateTime? maximum,
     required ValueChanged<DateTime> onChanged,
   }) => PregoDateTimeField(
     icon: null,
@@ -25,6 +26,7 @@ void main() {
     value: value,
     mode: mode,
     minimum: minimum,
+    maximum: maximum,
     onChanged: onChanged,
   );
 
@@ -89,5 +91,29 @@ void main() {
     expect(picker.minimumDate, DateTime(2026, 11, 17, 9, 31));
     expect(picker.initialDateTime, DateTime(2026, 11, 17, 9, 31));
     expect(picked, [DateTime(2026, 11, 17, 9, 31)]);
+  });
+
+  testWidgets("never offers a moment after the maximum, and moves a later value onto it", (tester) async {
+    final picked = <DateTime>[];
+    final maximum = DateTime(2026, 11, 17, 8, 30, 20);
+    await tester.pumpWidget(
+      _app(
+        mode: PregoInteractionMode.touch,
+        field: field(
+          mode: PregoDateTimeFieldMode.dateAndTime,
+          minimum: DateTime(2026, 11, 17, 8),
+          maximum: maximum,
+          onChanged: picked.add,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text("Time"));
+    await tester.pumpAndSettle();
+
+    final picker = tester.widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker));
+    expect(picker.maximumDate, maximum);
+    expect(picker.initialDateTime, DateTime(2026, 11, 17, 8, 30));
+    expect(picked, [DateTime(2026, 11, 17, 8, 30)]);
   });
 }

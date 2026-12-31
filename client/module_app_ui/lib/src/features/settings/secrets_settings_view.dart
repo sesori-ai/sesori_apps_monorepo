@@ -1,5 +1,7 @@
 import "dart:async";
+import "dart:math" as math;
 
+import "package:clock/clock.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:go_router/go_router.dart";
@@ -11,6 +13,10 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
+import "../../widgets/choice_row.dart";
+import "../../widgets/facts_box.dart";
+import "../../widgets/minute_builder.dart";
+import "../sesori/secret_time_sheet.dart";
 import "widgets/sesori_settings_rows.dart";
 import "widgets/settings_remove_confirmation.dart";
 import "widgets/settings_section.dart";
@@ -20,9 +26,9 @@ import "widgets/settings_window_page.dart";
 const double _contentTopPadding = 10.0;
 
 /// Settings › Secrets: the keys and logins the computer keeps for agents,
-/// grouped by how long it keeps them. A row tags a secret whose runs are
-/// always allowed, and its ⋯ menu edits its name and note, sets that
-/// permission or removes the secret. Values never reach the app. Needs a [SecretsCubit] above it.
+/// grouped by how long it keeps them. A row tags whether its runs ask, and a
+/// tap opens the secret in full, where the user changes that, edits its name
+/// and note or removes it. Values never reach the app. Needs a [SecretsCubit] above it.
 class const SecretsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -111,151 +117,374 @@ class const _SecretRow({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final loc = context.loc;
     final prego = context.prego;
-    final detail = prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary);
-    final (IconData icon, String? formTag) = switch (secret.form) {
-      PageSecretForm.key => (TablerRegular.key, loc.sesoriSecretFormKey),
-      PageSecretForm.usernamePassword => (TablerRegular.user, loc.sesoriSecretFormLogin),
-      PageSecretForm.unknown => (TablerRegular.lock, null),
-    };
-    final askedBy = secret.askedBy;
     final note = secret.note;
-    final expiresAt = secret.expiresAt;
-    final lastUsedAt = secret.lastUsedAt;
-    final left = switch (expiresAt) {
-      null => null,
-      final expiresAt => DateTime.fromMillisecondsSinceEpoch(expiresAt).difference(DateTime.now()),
-    };
-    final firstLine = [
-      if (askedBy != null) loc.settingsSecretsAskedBy(askedBy),
-      if (left != null)
-        left.inHours >= 1
-            ? loc.settingsSecretsHoursLeft(left.inHours)
-            : loc.settingsSecretsMinutesLeft(
-                left.inMinutes.clamp(0, 59),
-              ),
-    ].join(" · ");
     return PregoGroupedRow(
       iconDot: null,
       key: ValueKey("secret-${secret.id}"),
-      icon: icon,
-      // The tags follow the name, and move together onto the next line when
-      // they don't fit beside it, so the name never shrinks for them. With
-      // very large text they wrap among themselves too.
-      title: Wrap(
-        spacing: PregoSpacing.sm,
-        runSpacing: PregoSpacing.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(secret.title, maxLines: 3, overflow: TextOverflow.ellipsis),
-          if (formTag != null || secret.alwaysAllowed)
-            Wrap(
-              key: ValueKey("secret-tags-${secret.id}"),
-              spacing: PregoSpacing.sm,
-              runSpacing: PregoSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (formTag != null) PregoTag(label: formTag, accent: null),
-                // Asking each time is the default, so only the exception is tagged.
-                if (secret.alwaysAllowed)
-                  PregoTag(
-                    key: ValueKey("secret-always-allowed-${secret.id}"),
-                    icon: TablerRegular.shield_check,
-                    label: loc.settingsSecretsAlwaysAllowedTag,
-                    accent: prego.colors.textDonePrimary,
-                  ),
-              ],
-            ),
-        ],
-      ),
+      icon: switch (secret.form) {
+        PageSecretForm.key => TablerRegular.key,
+        PageSecretForm.usernamePassword => TablerRegular.user,
+        PageSecretForm.unknown => TablerRegular.lock,
+      },
+      title: Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
+        spacing: PregoSpacing.xs,
         children: [
           if (note != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xs),
-              child: Text(
-                note,
-                key: ValueKey("secret-note-${secret.id}"),
-                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            Text(
+              note,
+              key: ValueKey("secret-note-${secret.id}"),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            ),
+          MinuteBuilder(
+            builder: ({required context, required now}) => _PermissionTag(
+              permission: secretPermissionNow(secret: secret, now: now),
+            ),
+          ),
+        ],
+      ),
+      trailing: pending == null ? const Icon(TablerRegular.chevron_right) : const PregoActivityIndicator(color: null),
+      onTap: () => unawaited(_showSecret(context: context, secretId: secret.id)),
+    );
+  }
+}
+
+/// Whether a secret's runs ask, are allowed for a time or always, at a glance.
+class const _PermissionTag({required final SecretPermissionNow permission}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final colors = context.prego.colors;
+    return switch (permission) {
+      SecretAlwaysAllowedNow() => PregoTag(
+        icon: TablerRegular.shield_check,
+        label: loc.settingsSecretsAlwaysAllowedTag,
+        accent: colors.textDonePrimary,
+      ),
+      final SecretAllowedForTimeNow time => PregoTag(
+        icon: TablerRegular.clock,
+        label: loc.settingsSecretsUntilTag(context.formatTimeOrDate(time.lastUntil)),
+        accent: colors.textBrandSecondary,
+      ),
+      SecretAsksNow() => PregoTag(
+        icon: TablerRegular.lock,
+        label: loc.settingsSecretsAsksEachTimeTag,
+        accent: null,
+      ),
+      SecretPermissionUnknownNow() => const SizedBox.shrink(),
+    };
+  }
+}
+
+/// Opens [secretId] in full, following the list while it is open.
+Future<void> _showSecret({required BuildContext context, required String secretId}) {
+  final cubit = context.read<SecretsCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.settingsSecretsDetailsTitle,
+    builder: (_) => BlocProvider<SecretsCubit>.value(
+      value: cubit,
+      child: _SecretDetails(secretId: secretId),
+    ),
+  );
+}
+
+/// Where [_SecretDetails] finds its secret, and the change on its way for it.
+({SesoriSecretSummary secret, SecretChange? pending})? _find({required SecretsState state, required String secretId}) {
+  switch (state) {
+    case SecretsReady(:final secrets, :final pending):
+      for (final secret in secrets) {
+        if (secret.id == secretId) return (secret: secret, pending: pending[secretId]);
+      }
+      return null;
+    case SecretsLoading() || SecretsNeedBridgeUpdate() || SecretsFailed():
+      return null;
+  }
+}
+
+/// One secret in full: its name and note, which runs with it ask, who may use
+/// it, and the ways to edit and remove it. It closes once the secret is gone
+/// or the app shows another computer.
+class const _SecretDetails({required final String secretId}) extends StatefulWidget {
+  @override
+  State<_SecretDetails> createState() => _SecretDetailsState();
+}
+
+class _SecretDetailsState() extends State<_SecretDetails> {
+  /// As last listed, so the sheet stays whole while it slides away.
+  SesoriSecretSummary? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    final found = _find(state: context.watch<SecretsCubit>().state, secretId: widget.secretId);
+    final secret = _last = found?.secret ?? _last;
+    return BlocListener<SecretsCubit, SecretsState>(
+      listenWhen: (_, state) => _find(state: state, secretId: widget.secretId) == null,
+      listener: (context, _) {
+        final route = ModalRoute.of(context);
+        // Another sheet may stand on top, so not a pop.
+        if (route != null && route.isActive) route.navigator?.removeRoute(route);
+      },
+      child: secret == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+              child: MinuteBuilder(
+                builder: ({required context, required now}) => _SecretDetailsBody(
+                  secret: secret,
+                  pending: found?.pending,
+                  permission: secretPermissionNow(secret: secret, now: now),
+                  now: now,
+                ),
               ),
             ),
-          if (firstLine.isNotEmpty) Text(firstLine, style: detail),
-          Text(
-            lastUsedAt == null
-                ? loc.settingsSecretsNeverUsed
-                : loc.settingsSecretsLastUsed(context.formatTimestamp(lastUsedAt)),
-            style: detail,
+    );
+  }
+}
+
+class const _SecretDetailsBody({
+  required final SesoriSecretSummary secret,
+  required final SecretChange? pending,
+  required final SecretPermissionNow permission,
+  required final DateTime now,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final note = secret.note;
+    final idle = pending == null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: PregoSpacing.xl,
+      children: [
+        PregoReadableSelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: PregoSpacing.xs,
+            children: [
+              Text(secret.title, style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary)),
+              if (note != null)
+                Text(note, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)),
+            ],
           ),
-        ],
-      ),
-      trailing: PregoAnchorMenu(
-        flat: true,
-        placement: PregoMenuPlacement.belowRightAligned,
-        menuWidth: 280,
-        entriesBuilder: () => [
-          PregoMenuItem(
-            key: ValueKey("secret-edit-${secret.id}"),
-            title: loc.settingsSecretsEdit,
-            subtitle: null,
-            leadingIcon: TablerRegular.pencil,
-            isSelected: false,
-            shortcutLabel: null,
-            onTap: () => unawaited(_edit(context: context)),
-          ),
-          const PregoMenuDivider(),
-          for (final (alwaysAllowed, title, hint, icon) in [
-            (
-              true,
-              loc.settingsSecretsPermissionAlwaysAllow,
-              loc.settingsSecretsPermissionAlwaysAllowHint,
-              TablerRegular.shield_check,
-            ),
-            (
-              false,
-              loc.settingsSecretsPermissionAskEachTime,
-              loc.settingsSecretsPermissionAskEachTimeHint,
-              TablerRegular.lock,
-            ),
-          ])
-            PregoMenuItem(
-              key: ValueKey("secret-permission-$alwaysAllowed-${secret.id}"),
-              title: title,
-              subtitle: hint,
-              leadingIcon: icon,
-              isSelected: secret.alwaysAllowed == alwaysAllowed,
-              shortcutLabel: null,
-              onTap: () {
-                if (secret.alwaysAllowed == alwaysAllowed) return;
-                unawaited(_setAlwaysAllowed(context: context, alwaysAllowed: alwaysAllowed));
-              },
-            ),
-          const PregoMenuDivider(),
-          PregoMenuItem(
-            key: ValueKey("secret-remove-${secret.id}"),
-            title: loc.settingsSecretsRemove,
-            subtitle: null,
-            leadingIcon: TablerRegular.trash,
-            isSelected: false,
-            shortcutLabel: null,
-            isDestructive: true,
-            onTap: () => unawaited(_confirmRemove(context: context)),
-          ),
-        ],
-        triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
-          key: ValueKey("secret-actions-${secret.id}"),
-          leadingIcon: TablerRegular.dots,
-          semanticLabel: loc.settingsSecretsActions(secret.title),
-          showsTooltip: true,
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          // The spinner takes the button's place while a change is on its way.
-          isLoading: pending != null,
-          onPressed: pending == null ? openMenu : null,
         ),
+        SettingsSection(
+          title: loc.settingsSecretsPermissionSection,
+          child: AnimatedSize(
+            duration: prefersReducedMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: PregoGroupedRows(children: _permissionRows(context: context)),
+          ),
+        ),
+        PregoReadableSelectionArea(
+          child: FactsBox(facts: _facts(context: context), labelWidth: 112),
+        ),
+        Wrap(
+          spacing: PregoSpacing.md,
+          runSpacing: PregoSpacing.md,
+          children: [
+            PregoButtonsSolid(
+              key: ValueKey("secret-edit-${secret.id}"),
+              label: loc.settingsSecretsEdit,
+              leadingIcon: TablerRegular.pencil,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.md,
+              onPressed: idle ? () => unawaited(_edit(context: context)) : null,
+            ),
+            PregoButtonsSolid(
+              key: ValueKey("secret-remove-${secret.id}"),
+              label: loc.settingsSecretsRemove,
+              leadingIcon: TablerRegular.trash,
+              hierarchy: PregoButtonsSolidHierarchy.tertiary,
+              type: PregoButtonsSolidType.destructive,
+              size: PregoButtonsSolidSize.md,
+              isLoading: pending == SecretChange.removal,
+              onPressed: idle ? () => unawaited(_confirmRemove(context: context)) : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _permissionRows({required BuildContext context}) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final idle = pending == null;
+    final permission = this.permission;
+    // A time that ended yesterday is no news any more.
+    final endedAt = switch (permission) {
+      SecretAsksNow(:final endedAt?)
+          when now.difference(DateTime.fromMillisecondsSinceEpoch(endedAt)) < const Duration(days: 1) =>
+        endedAt,
+      SecretAsksNow() || SecretAllowedForTimeNow() || SecretAlwaysAllowedNow() || SecretPermissionUnknownNow() => null,
+    };
+    ChoiceRow choice({
+      required String key,
+      required String title,
+      required Widget subtitle,
+      required bool selected,
+      required Widget? action,
+      required void Function() onTap,
+    }) => ChoiceRow(
+      key: ValueKey("secret-permission-$key-${secret.id}"),
+      title: title,
+      subtitle: subtitle,
+      selected: selected,
+      action: action,
+      busy: selected && pending == SecretChange.permission,
+      onTap: idle ? onTap : null,
+    );
+    return [
+      if (endedAt != null)
+        PregoGroupedRow(
+          key: ValueKey("secret-time-ended-${secret.id}"),
+          iconDot: null,
+          icon: TablerRegular.clock,
+          title: Text(loc.settingsSecretsTimeEnded(context.formatTimeOfDay(endedAt))),
+          subtitle: Text(loc.settingsSecretsTimeEndedHint),
+          trailing: null,
+        ),
+      choice(
+        key: "ask",
+        title: loc.settingsSecretsPermissionAskEachTime,
+        subtitle: Text(loc.settingsSecretsPermissionAskEachTimeHint),
+        selected: permission is SecretAsksNow,
+        action: null,
+        onTap: () {
+          if (permission is SecretAsksNow) return;
+          unawaited(_setAlwaysAllowed(context: context, alwaysAllowed: false));
+        },
       ),
+      // An older bridge knows no times, and a secret about to be deleted has none left.
+      if (secret.permission != null && secretTimeChoices(deletedAt: secret.expiresAt, now: now).isNotEmpty)
+        choice(
+          key: "time",
+          title: loc.sesoriApprovalAllowForATime,
+          subtitle: switch (permission) {
+            SecretAllowedForTimeNow(:final untilForAll?) => Text(_timeLeft(until: untilForAll, loc: loc)),
+            SecretAllowedForTimeNow(:final times) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final time in times) Text("${time.agentName} · ${_timeLeft(until: time.until, loc: loc)}"),
+              ],
+            ),
+            SecretAsksNow() ||
+            SecretAlwaysAllowedNow() ||
+            SecretPermissionUnknownNow() => Text(loc.settingsSecretsPermissionForTimeHint),
+          },
+          selected: permission is SecretAllowedForTimeNow,
+          action: permission is SecretAllowedForTimeNow
+              ? Text(
+                  loc.settingsSecretsPermissionChange,
+                  style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textBrandSecondary),
+                )
+              : null,
+          onTap: () => unawaited(_allowForTime(context: context)),
+        ),
+      choice(
+        key: "always",
+        title: loc.settingsSecretsPermissionAlwaysAllow,
+        subtitle: Text(loc.settingsSecretsPermissionAlwaysAllowHint),
+        selected: permission is SecretAlwaysAllowedNow,
+        action: null,
+        onTap: () {
+          if (permission is SecretAlwaysAllowedNow) return;
+          unawaited(_setAlwaysAllowed(context: context, alwaysAllowed: true));
+        },
+      ),
+    ];
+  }
+
+  List<(String, String)> _facts({required BuildContext context}) {
+    final loc = context.loc;
+    final agents = _agentNames(loc: loc);
+    final askedBy = secret.askedBy;
+    final lastUsedAt = secret.lastUsedAt;
+    final expiresAt = secret.expiresAt;
+    return [
+      if (agents != null)
+        (loc.settingsSecretsFactUsableBy, agents)
+      else if (askedBy != null)
+        (loc.settingsSecretsFactAskedBy, askedBy),
+      ...switch (secret.form) {
+        PageSecretForm.key => [(loc.settingsSecretsFactType, loc.sesoriSecretFormKey)],
+        PageSecretForm.usernamePassword => [(loc.settingsSecretsFactType, loc.sesoriSecretFormLogin)],
+        PageSecretForm.unknown => const [],
+      },
+      (
+        loc.settingsSecretsFactLastUsed,
+        lastUsedAt == null ? loc.settingsSecretsFactNeverUsed : context.formatTimestamp(lastUsedAt),
+      ),
+      (
+        loc.settingsSecretsFactDeleted,
+        expiresAt == null
+            ? loc.settingsSecretsFactDeletedByUser
+            : loc.settingsSecretsFactDeletedIn(
+                secretTimeLabel(
+                  time: Duration(
+                    minutes: math.max(1, DateTime.fromMillisecondsSinceEpoch(expiresAt).difference(now).inMinutes),
+                  ),
+                  loc: loc,
+                ),
+              ),
+      ),
+    ];
+  }
+
+  /// Everyone who may use the secret: "Orders, Website and Sesori"; null when
+  /// the bridge doesn't say.
+  String? _agentNames({required AppLocalizations loc}) => switch (secret.usableBy) {
+    null || [] => null,
+    [final only] => only,
+    [...final first, final last] => loc.settingsSecretsAgents(first.join(", "), last),
+  };
+
+  /// "Until 18:40 today, 2h 10m left".
+  String _timeLeft({required int until, required AppLocalizations loc}) {
+    final end = DateTime.fromMillisecondsSinceEpoch(until);
+    final left = end.difference(now);
+    final label = secretUntilLabel(until: end, now: now, loc: loc);
+    final minutes = left.inMinutes.remainder(60);
+    if (left.inDays > 0) return loc.settingsSecretsTimeLeftDays(label, left.inDays, left.inHours.remainder(24));
+    if (left.inHours > 0) return loc.settingsSecretsTimeLeftHours(label, left.inHours, minutes);
+    return loc.settingsSecretsTimeLeftMinutes(label, math.max(1, minutes));
+  }
+
+  Future<void> _allowForTime({required BuildContext context}) async {
+    final loc = context.loc;
+    final cubit = context.read<SecretsCubit>();
+    // Read now: the details may close while the times are open.
+    final computer = cubit.computer;
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final agents = _agentNames(loc: loc);
+    final openedAt = clock.now();
+    final longest = openedAt.add(const Duration(seconds: AllowSecretForTimeRequest.maxSeconds));
+    final choices = secretTimeChoices(deletedAt: secret.expiresAt, now: openedAt);
+    if (choices.isEmpty) return;
+    final time = await showSecretTimeSheet(
+      context: context,
+      choices: choices,
+      covers: agents == null ? null : loc.settingsSecretsTimeCovers(agents),
+      latestEnd: switch (secret.expiresAt) {
+        final expiresAt? when expiresAt < longest.millisecondsSinceEpoch => DateTime.fromMillisecondsSinceEpoch(
+          expiresAt,
+        ),
+        _ => longest,
+      },
+    );
+    if (time == null) return;
+    await _sendChange(
+      alerts: alerts,
+      loc: loc,
+      send: () => cubit.allowForTime(computer: computer, secretId: secret.id, time: time),
     );
   }
 

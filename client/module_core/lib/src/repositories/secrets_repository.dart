@@ -67,4 +67,14 @@ class SecretsRepository({required final SecretsApi _api}) {
     request: SetSecretAlwaysAllowedRequest(secretId: secretId, alwaysAllowed: alwaysAllowed),
     computer: computer,
   ) is SuccessResponse;
+
+  /// Whether the bridge took the change.
+  Future<bool> allowForTime({
+    required OnlyComputer computer,
+    required String secretId,
+    required Duration time,
+  }) async => await _api.allowForTime(
+    request: AllowSecretForTimeRequest(secretId: secretId, seconds: time.inSeconds),
+    computer: computer,
+  ) is SuccessResponse;
 }

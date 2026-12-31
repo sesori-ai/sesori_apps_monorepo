@@ -10258,6 +10258,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 day} other{{count} days}}'**
   String sesoriSecretTimeDays(int count);
 
+  /// No description provided for @sesoriSecretTimeAnotherEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Another end'**
+  String get sesoriSecretTimeAnotherEnd;
+
+  /// No description provided for @sesoriSecretTimePickEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day and time'**
+  String get sesoriSecretTimePickEnd;
+
+  /// No description provided for @sesoriSecretTimeAllowUntilThen.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow until then'**
+  String get sesoriSecretTimeAllowUntilThen;
+
   /// Under a time a secret can be allowed for: when it ends.
   ///
   /// In en, this message translates to:
@@ -11842,55 +11860,151 @@ abstract class AppLocalizations {
   /// **'Kept until you remove them'**
   String get settingsSecretsPersistentSection;
 
-  /// No description provided for @settingsSecretsAskedBy.
+  /// No description provided for @settingsSecretsDetailsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Asked by {agent}'**
-  String settingsSecretsAskedBy(String agent);
+  /// **'Secret'**
+  String get settingsSecretsDetailsTitle;
 
-  /// How long until the computer deletes a secret.
+  /// Tag on a secret's row when every command using it asks the user first.
   ///
   /// In en, this message translates to:
-  /// **'{hours}h left'**
-  String settingsSecretsHoursLeft(int hours);
+  /// **'Asks each time'**
+  String get settingsSecretsAsksEachTimeTag;
 
-  /// No description provided for @settingsSecretsMinutesLeft.
+  /// Tag on a secret's row while commands may use it for a time: a time of day today, else a date.
   ///
   /// In en, this message translates to:
-  /// **'{minutes}m left'**
-  String settingsSecretsMinutesLeft(int minutes);
+  /// **'Until {when}'**
+  String settingsSecretsUntilTag(String when);
 
-  /// When a command last ran with the secret, e.g. 'Last used 3h ago'.
+  /// No description provided for @settingsSecretsPermissionSection.
   ///
   /// In en, this message translates to:
-  /// **'Last used {when}'**
-  String settingsSecretsLastUsed(String when);
+  /// **'When an agent wants to use it'**
+  String get settingsSecretsPermissionSection;
 
-  /// No description provided for @settingsSecretsNeverUsed.
+  /// No description provided for @settingsSecretsPermissionForTimeHint.
   ///
   /// In en, this message translates to:
-  /// **'Never used'**
-  String get settingsSecretsNeverUsed;
+  /// **'Without asking, until the time is up'**
+  String get settingsSecretsPermissionForTimeHint;
 
-  /// Menu item that lets commands use a secret without asking the user for approval.
+  /// On the chosen Allow for a time row: a tap picks another end.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get settingsSecretsPermissionChange;
+
+  /// 'until' is a whole phrase such as 'Until 5 Jan, 18:40'.
+  ///
+  /// In en, this message translates to:
+  /// **'{until}, {days}d {hours}h left'**
+  String settingsSecretsTimeLeftDays(String until, int days, int hours);
+
+  /// No description provided for @settingsSecretsTimeLeftHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{until}, {hours}h {minutes}m left'**
+  String settingsSecretsTimeLeftHours(String until, int hours, int minutes);
+
+  /// No description provided for @settingsSecretsTimeLeftMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{until}, {minutes}m left'**
+  String settingsSecretsTimeLeftMinutes(String until, int minutes);
+
+  /// No description provided for @settingsSecretsTimeEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The allowed time ended at {time}'**
+  String settingsSecretsTimeEnded(String time);
+
+  /// No description provided for @settingsSecretsTimeEndedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands ask you again. One that was already running was not stopped.'**
+  String get settingsSecretsTimeEndedHint;
+
+  /// Above the times to pick from. 'agents' names everyone who may use the secret.
+  ///
+  /// In en, this message translates to:
+  /// **'{agents} can use it without asking until then, also for commands waiting now.'**
+  String settingsSecretsTimeCovers(String agents);
+
+  /// Joins the names of agents; 'first' is one or more, comma-separated.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String settingsSecretsAgents(String first, String last);
+
+  /// No description provided for @settingsSecretsFactUsableBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be used by'**
+  String get settingsSecretsFactUsableBy;
+
+  /// No description provided for @settingsSecretsFactAskedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked by'**
+  String get settingsSecretsFactAskedBy;
+
+  /// No description provided for @settingsSecretsFactType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get settingsSecretsFactType;
+
+  /// No description provided for @settingsSecretsFactLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used'**
+  String get settingsSecretsFactLastUsed;
+
+  /// No description provided for @settingsSecretsFactNeverUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsSecretsFactNeverUsed;
+
+  /// No description provided for @settingsSecretsFactDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get settingsSecretsFactDeleted;
+
+  /// No description provided for @settingsSecretsFactDeletedByUser.
+  ///
+  /// In en, this message translates to:
+  /// **'When you remove it'**
+  String get settingsSecretsFactDeletedByUser;
+
+  /// 'time' is a length such as '14 hours 30 minutes'.
+  ///
+  /// In en, this message translates to:
+  /// **'In {time}'**
+  String settingsSecretsFactDeletedIn(String time);
+
+  /// Choice that lets commands use a secret without asking the user for approval.
   ///
   /// In en, this message translates to:
   /// **'Always allow'**
   String get settingsSecretsPermissionAlwaysAllow;
 
-  /// One-line explanation under the Always allow menu item.
+  /// One-line explanation under the Always allow choice.
   ///
   /// In en, this message translates to:
   /// **'Commands use it without asking you'**
   String get settingsSecretsPermissionAlwaysAllowHint;
 
-  /// Menu item that makes every command using a secret ask the user for approval first.
+  /// Choice that makes every command using a secret ask the user for approval first.
   ///
   /// In en, this message translates to:
   /// **'Ask each time'**
   String get settingsSecretsPermissionAskEachTime;
 
-  /// One-line explanation under the Ask each time menu item.
+  /// One-line explanation under the Ask each time choice.
   ///
   /// In en, this message translates to:
   /// **'You approve each command first'**
@@ -11901,12 +12015,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Always allowed'**
   String get settingsSecretsAlwaysAllowedTag;
-
-  /// No description provided for @settingsSecretsActions.
-  ///
-  /// In en, this message translates to:
-  /// **'Actions for {title}'**
-  String settingsSecretsActions(String title);
 
   /// No description provided for @settingsSecretsEdit.
   ///

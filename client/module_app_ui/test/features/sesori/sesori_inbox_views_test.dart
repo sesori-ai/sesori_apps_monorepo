@@ -13,6 +13,7 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
+import "package:sesori_app_ui/src/widgets/choice_row.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -3250,7 +3251,7 @@ void main() {
           await open(tester, todo: asking(askedMinutes: null, secretExpiresAt: deletedAt));
           await tester.tap(answer("allow-for-time"));
           await tester.pumpAndSettle();
-          expect(find.byType(Radio<Duration>), findsOneWidget);
+          expect(find.byType(ChoiceRow), findsOneWidget);
           expect(find.text("40 minutes"), findsOneWidget);
         });
       });

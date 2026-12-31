@@ -1,4 +1,3 @@
-import "dart:async";
 import "dart:ui" as ui;
 
 import "package:clock/clock.dart";
@@ -10,15 +9,23 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../extensions/device_date_format.dart";
 import "../../l10n/app_localizations.dart";
+import "../../widgets/choice_row.dart";
+import "../../widgets/minute_builder.dart";
 
 /// Asks how long to allow a secret, out of [choices], in a sheet on touch and a
-/// dialog under a pointer. Null when the user closed it without choosing.
-Future<Duration?> showSecretTimeSheet({required BuildContext context, required List<Duration> choices}) =>
-    showPregoModal<Duration>(
-      context: context,
-      title: context.loc.sesoriSecretTimeTitle,
-      builder: (_) => _SecretTimeOptions(choices: choices),
-    );
+/// dialog under a pointer. [covers] says above them what the time is for. With
+/// a [latestEnd] the user can also pick another end up to then. Null when the
+/// user closed it without choosing.
+Future<Duration?> showSecretTimeSheet({
+  required BuildContext context,
+  required List<Duration> choices,
+  required String? covers,
+  required DateTime? latestEnd,
+}) => showPregoModal<Duration>(
+  context: context,
+  title: context.loc.sesoriSecretTimeTitle,
+  builder: (_) => _SecretTimeOptions(choices: choices, covers: covers, latestEnd: latestEnd),
+);
 
 /// [time] in words: "40 minutes", "24 hours", "7 days".
 String secretTimeLabel({required Duration time, required AppLocalizations loc}) {
@@ -30,7 +37,11 @@ String secretTimeLabel({required Duration time, required AppLocalizations loc}) 
   ].join(" ");
 }
 
-class const _SecretTimeOptions({required final List<Duration> choices}) extends StatefulWidget {
+class const _SecretTimeOptions({
+  required final List<Duration> choices,
+  required final String? covers,
+  required final DateTime? latestEnd,
+}) extends StatefulWidget {
   @override
   State<_SecretTimeOptions> createState() => _SecretTimeOptionsState();
 }
@@ -38,35 +49,27 @@ class const _SecretTimeOptions({required final List<Duration> choices}) extends 
 class _SecretTimeOptionsState() extends State<_SecretTimeOptions> {
   late Duration _selected = widget.choices.first;
 
-  /// Redraws at each full minute, so the ends move on with the clock: a time
-  /// counts from the answer, not from when the sheet opened.
-  late Timer _minute;
+  /// The end the user picked instead of one of the choices.
+  DateTime? _end;
 
-  Timer _nextMinute() => Timer(
-    Duration(seconds: 60 - clock.now().second),
-    () => setState(() => _minute = _nextMinute()),
-  );
+  void _select(Duration time) => setState(() {
+    _selected = time;
+    _end = null;
+  });
 
-  @override
-  void initState() {
-    super.initState();
-    _minute = _nextMinute();
-  }
-
-  @override
-  void dispose() {
-    _minute.cancel();
-    super.dispose();
+  void _allow() {
+    final time = _end?.difference(clock.now()) ?? _selected;
+    // The picked end passed while the sheet stood open: back to the choice.
+    if (time.inSeconds < 1) return setState(() => _end = null);
+    context.popModal(time);
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final now = clock.now();
-    void select(Duration? time) {
-      if (time != null) setState(() => _selected = time);
-    }
-
+    final prego = context.prego;
+    final covers = widget.covers;
+    final latestEnd = widget.latestEnd;
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
       child: Column(
@@ -74,33 +77,56 @@ class _SecretTimeOptionsState() extends State<_SecretTimeOptions> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: PregoSpacing.xl,
         children: [
-          RadioGroup<Duration>(
-            groupValue: _selected,
-            onChanged: select,
-            child: PregoGroupedRows(
-              children: [
-                for (final time in widget.choices)
-                  MergeSemantics(
-                    child: PregoGroupedRow(
-                      iconDot: null,
+          if (covers != null)
+            Text(covers, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)),
+          // The ends move on with the clock: a time counts from the answer, not
+          // from when the sheet opened.
+          MinuteBuilder(
+            builder: ({required context, required now}) {
+              final end = switch (_end) {
+                final end? when end.isAfter(now) => end,
+                _ => null,
+              };
+              return PregoGroupedRows(
+                children: [
+                  for (final time in widget.choices)
+                    ChoiceRow(
                       key: Key("sesori-secret-time-${time.inMinutes}"),
-                      title: Text(secretTimeLabel(time: time, loc: loc)),
-                      subtitle: Text(_untilLabel(until: now.add(time), now: now, loc: loc)),
-                      trailing: Radio<Duration>(value: time, activeColor: context.prego.colors.fgBrandPrimary),
-                      onTap: () => select(time),
+                      title: secretTimeLabel(time: time, loc: loc),
+                      subtitle: Text(secretUntilLabel(until: now.add(time), now: now, loc: loc)),
+                      selected: end == null && time == _selected,
+                      action: null,
+                      busy: false,
+                      onTap: () => _select(time),
                     ),
-                  ),
-              ],
-            ),
+                  if (latestEnd != null && latestEnd.isAfter(now.add(const Duration(minutes: 5))))
+                    PregoDateTimeField(
+                      key: const Key("sesori-secret-time-another-end"),
+                      icon: null,
+                      label: loc.sesoriSecretTimeAnotherEnd,
+                      valueLabel: end == null
+                          ? loc.sesoriSecretTimePickEnd
+                          : secretUntilLabel(until: end, now: now, loc: loc),
+                      value: end ?? now.add(_selected),
+                      mode: PregoDateTimeFieldMode.dateAndTime,
+                      minimum: now,
+                      maximum: latestEnd,
+                      onChanged: (picked) => setState(() => _end = picked.isAfter(latestEnd) ? latestEnd : picked),
+                    ),
+                ],
+              );
+            },
           ),
           PregoButtonsSolid(
             key: const Key("sesori-secret-time-allow"),
-            label: loc.sesoriApprovalAllowFor(secretTimeLabel(time: _selected, loc: loc)),
+            label: _end == null
+                ? loc.sesoriApprovalAllowFor(secretTimeLabel(time: _selected, loc: loc))
+                : loc.sesoriSecretTimeAllowUntilThen,
             hierarchy: PregoButtonsSolidHierarchy.primary,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
             labelWraps: true,
-            onPressed: () => context.popModal(_selected),
+            onPressed: _allow,
           ),
         ],
       ),
@@ -109,7 +135,7 @@ class _SecretTimeOptionsState() extends State<_SecretTimeOptions> {
 }
 
 /// When a time ends: today, tomorrow, or on a date.
-String _untilLabel({required DateTime until, required DateTime now, required AppLocalizations loc}) {
+String secretUntilLabel({required DateTime until, required DateTime now, required AppLocalizations loc}) {
   DateFormat format(String skeleton) =>
       deviceDateFormat(skeleton: skeleton, deviceLocale: ui.PlatformDispatcher.instance.locale);
   final time = format("jm").format(until);

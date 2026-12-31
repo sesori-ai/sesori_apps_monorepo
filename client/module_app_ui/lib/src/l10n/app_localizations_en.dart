@@ -6207,6 +6207,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriSecretTimeAnotherEnd => 'Another end';
+
+  @override
+  String get sesoriSecretTimePickEnd => 'Pick a day and time';
+
+  @override
+  String get sesoriSecretTimeAllowUntilThen => 'Allow until then';
+
+  @override
   String sesoriSecretTimeUntilToday(String time) {
     return 'Until $time today';
   }
@@ -7153,27 +7162,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecretsPersistentSection => 'Kept until you remove them';
 
   @override
-  String settingsSecretsAskedBy(String agent) {
-    return 'Asked by $agent';
+  String get settingsSecretsDetailsTitle => 'Secret';
+
+  @override
+  String get settingsSecretsAsksEachTimeTag => 'Asks each time';
+
+  @override
+  String settingsSecretsUntilTag(String when) {
+    return 'Until $when';
   }
 
   @override
-  String settingsSecretsHoursLeft(int hours) {
-    return '${hours}h left';
+  String get settingsSecretsPermissionSection => 'When an agent wants to use it';
+
+  @override
+  String get settingsSecretsPermissionForTimeHint => 'Without asking, until the time is up';
+
+  @override
+  String get settingsSecretsPermissionChange => 'Change';
+
+  @override
+  String settingsSecretsTimeLeftDays(String until, int days, int hours) {
+    return '$until, ${days}d ${hours}h left';
   }
 
   @override
-  String settingsSecretsMinutesLeft(int minutes) {
-    return '${minutes}m left';
+  String settingsSecretsTimeLeftHours(String until, int hours, int minutes) {
+    return '$until, ${hours}h ${minutes}m left';
   }
 
   @override
-  String settingsSecretsLastUsed(String when) {
-    return 'Last used $when';
+  String settingsSecretsTimeLeftMinutes(String until, int minutes) {
+    return '$until, ${minutes}m left';
   }
 
   @override
-  String get settingsSecretsNeverUsed => 'Never used';
+  String settingsSecretsTimeEnded(String time) {
+    return 'The allowed time ended at $time';
+  }
+
+  @override
+  String get settingsSecretsTimeEndedHint => 'Commands ask you again. One that was already running was not stopped.';
+
+  @override
+  String settingsSecretsTimeCovers(String agents) {
+    return '$agents can use it without asking until then, also for commands waiting now.';
+  }
+
+  @override
+  String settingsSecretsAgents(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String get settingsSecretsFactUsableBy => 'Can be used by';
+
+  @override
+  String get settingsSecretsFactAskedBy => 'Asked by';
+
+  @override
+  String get settingsSecretsFactType => 'Type';
+
+  @override
+  String get settingsSecretsFactLastUsed => 'Last used';
+
+  @override
+  String get settingsSecretsFactNeverUsed => 'Never';
+
+  @override
+  String get settingsSecretsFactDeleted => 'Deleted';
+
+  @override
+  String get settingsSecretsFactDeletedByUser => 'When you remove it';
+
+  @override
+  String settingsSecretsFactDeletedIn(String time) {
+    return 'In $time';
+  }
 
   @override
   String get settingsSecretsPermissionAlwaysAllow => 'Always allow';
@@ -7189,11 +7254,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSecretsAlwaysAllowedTag => 'Always allowed';
-
-  @override
-  String settingsSecretsActions(String title) {
-    return 'Actions for $title';
-  }
 
   @override
   String get settingsSecretsEdit => 'Edit name and note';

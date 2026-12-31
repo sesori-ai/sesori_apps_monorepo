@@ -447,10 +447,22 @@ provided" instead of the fields. The key field, on phone and desktop:
   emoji such as 👩‍💻 is fine.
 - `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note. A null title or note
   stays as it is, unchecked, and an empty note is removed; an invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
-- In Settings › Secrets the secret's menu starts with Edit name and note, on phone and desktop. The sheet keeps the old
+- Settings › Secrets lists each secret with its name and its note on one line each, cut with an ellipsis, and a mark:
+  "Always allowed", "Until 18:40" (a date when not today; the last end when agents have different ones) or "Asks each
+  time". A tap opens it in full in a sheet, or a dialog on desktop: the whole name and note, who can use it, its type,
+  when it was last used and is deleted, and "When an agent wants to use it" with Ask each time, Allow for a time and
+  Always allow. A time shows its end and what is left, for each agent by name when it doesn't count for all of them the same;
+  the mark, the details and the ends to pick from follow the clock, and for a day the details say when a time ended.
+- Allow for a time asks how long, names every agent it will count for before the tap, and also takes a picked day and
+  time, up to 30 days and never past the secret's end. A tap on the chosen time picks another. Setting Ask each time ends a time early.
+- With a bridge that knows no times, the details have only Ask each time and Always allow, and "Asked by" instead of who
+  can use it. A kind of permission the app doesn't know has no mark and none of the choices checked.
+- The details close when the secret is removed anywhere or the app switches computers. While a change is on its way they
+  hold the choices and show progress; one the computer didn't confirm says so and shows what the computer holds.
+- Edit name and note in the details opens a sheet, on phone and desktop. It keeps the old
   name when the field is left empty, and an emptied note is removed. It takes line breaks out of the name and invisible
   characters out of both, and sends only what changed. It closes once that is saved; a text that is too long, refused
-  or could not be sent stays in the open sheet with the reason. The list shows the note under the name, and an
+  or could not be sent stays in the open sheet with the reason. An
   open page picks up a new name, note, last use or removal by itself.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),

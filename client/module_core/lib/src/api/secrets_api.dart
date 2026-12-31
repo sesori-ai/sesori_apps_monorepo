@@ -26,4 +26,15 @@ class SecretsApi({required final RelayHttpApiClient _client}) {
     required SetSecretAlwaysAllowedRequest request,
   }) =>
       _client.post("/secrets/always-allow", fromJson: SuccessEmptyResponse.fromJson, body: request, computer: computer);
+
+  // COMPATIBILITY 2026-12-31 (v2.0.3): bridges up to 2.0.3 lack this route, and list secrets without a permission.
+  Future<ApiResponse<SuccessEmptyResponse>> allowForTime({
+    required OnlyComputer computer,
+    required AllowSecretForTimeRequest request,
+  }) => _client.post(
+    "/secrets/allow-for-time",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    computer: computer,
+  );
 }

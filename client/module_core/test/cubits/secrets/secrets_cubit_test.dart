@@ -246,6 +246,53 @@ void main() {
     );
   });
 
+  test("a time and its end replace the permission the list shows, for every agent that may use the secret", () async {
+    when(
+      () => api.list(),
+    ).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriSecretList(
+          secrets: [
+            _token.copyWith(usableBy: ["Orders", "Sesori"], permission: const SesoriSecretPermission.always()),
+          ],
+        ),
+      ),
+    );
+    when(
+      () => api.allowForTime(
+        request: const AllowSecretForTimeRequest(secretId: "s1", seconds: 3600),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => api.setAlwaysAllowed(
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    final cubit = await create();
+    const computer = OnlyComputer(bridgeId: "bridge");
+    SesoriSecretSummary shown() => switch (cubit.state) {
+      SecretsReady(:final secrets) => secrets.single,
+      final other => fail("no list: $other"),
+    };
+
+    final before = DateTime.now().millisecondsSinceEpoch;
+    expect(await cubit.allowForTime(computer: computer, secretId: "s1", time: const Duration(hours: 1)), isTrue);
+    expect(shown().alwaysAllowed, isFalse);
+    final times = switch (shown().permission) {
+      SesoriSecretAllowedForTime(:final times) => times,
+      final other => fail("no time: $other"),
+    };
+    expect([for (final time in times) time.agentName], ["Orders", "Sesori"]);
+    expect({for (final time in times) time.until}.single, inInclusiveRange(before + 3600000, before + 3660000));
+
+    await cubit.setAlwaysAllowed(computer: computer, secretId: "s1", alwaysAllowed: false);
+    expect(shown().permission, const SesoriSecretPermission.ask(endedAt: null));
+    await cubit.setAlwaysAllowed(computer: computer, secretId: "s1", alwaysAllowed: true);
+    expect(shown().permission, const SesoriSecretPermission.always());
+  });
+
   test("a permission the bridge never got stays as it was", () async {
     when(
       () => api.setAlwaysAllowed(
