@@ -215,7 +215,12 @@ void main() {
     expect(find.widgetWithText(PregoTag, "Approval"), findsNothing);
     expect(find.text("Set up Typefully"), findsOneWidget);
     expect(find.text("mcp.typefully.com · for Marketing · needs a key"), findsOneWidget);
-    expect(find.byType(PregoButtonsSolid), findsNothing, reason: "no Allow or Decline without the whole request");
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-todo-setup")), matching: find.byType(PregoButtonsSolid)),
+      findsNothing,
+      reason: "no Allow or Decline without the whole request",
+    );
+    expect(allowButton, findsNothing);
 
     await tester.tap(find.byKey(const Key("sesori-todo-setup")));
     await tester.pumpAndSettle();
