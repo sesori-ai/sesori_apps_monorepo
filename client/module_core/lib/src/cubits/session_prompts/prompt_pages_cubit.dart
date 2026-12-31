@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/session_prompt_page_result.dart";
 import "../../repositories/session_repository.dart";
@@ -13,6 +14,9 @@ import "prompt_pages_state.dart";
 /// direction from wherever a date jump landed.
 class PromptPagesCubit({
   required final SessionRepository _sessionRepository,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String _sessionId,
 }) extends Cubit<PromptPagesState> {
   static const pageSize = 50;
@@ -53,7 +57,12 @@ class PromptPagesCubit({
 
   Future<void> _jumpTo({required SessionPromptPagePosition position}) async {
     final jump = ++_jumps;
-    final result = await _sessionRepository.getPromptPage(sessionId: _sessionId, position: position, limit: pageSize);
+    final result = await _sessionRepository.getPromptPage(
+      computer: _computer,
+      sessionId: _sessionId,
+      position: position,
+      limit: pageSize,
+    );
     if (isClosed || jump != _jumps) return;
     switch (result) {
       case SessionPromptPageUnsupported():
@@ -141,7 +150,12 @@ class PromptPagesCubit({
     required SessionPromptPagePosition position,
     required int jump,
   }) async {
-    final result = await _sessionRepository.getPromptPage(sessionId: _sessionId, position: position, limit: pageSize);
+    final result = await _sessionRepository.getPromptPage(
+      computer: _computer,
+      sessionId: _sessionId,
+      position: position,
+      limit: pageSize,
+    );
     final latest = state;
     if (isClosed || latest is! PromptPagesLoaded || latest.jump != jump) return null;
     switch (result) {

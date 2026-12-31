@@ -725,6 +725,7 @@ void main() {
           when(management.refresh).thenAnswer((_) async {});
           when(
             () => mockSourceRepository.getMessages(
+              computer: any(named: "computer"),
               sessionId: any(named: "sessionId"),
               limit: any(named: "limit"),
               before: any(named: "before"),
@@ -1186,6 +1187,7 @@ void main() {
           // shows the transcript; only interaction is refused.
           verify(
             () => mockSourceRepository.getMessages(
+              computer: any(named: "computer"),
               sessionId: any(named: "sessionId"),
               limit: any(named: "limit"),
               before: any(named: "before"),
@@ -1314,6 +1316,7 @@ void main() {
         if (cubit.state case SessionDetailLoaded(:final queuedMessages)) expect(queuedMessages, isEmpty);
         if (!initialBlocked) {
           final saved = await mockSourceRepository.getMessages(
+            computer: const OnlyComputer(bridgeId: "bridge-a"),
             sessionId: sessionId,
             limit: SessionDetailLoadService.initialPageSize,
             before: null,
@@ -1321,6 +1324,7 @@ void main() {
           );
           when(
             () => mockSourceRepository.getMessages(
+              computer: any(named: "computer"),
               sessionId: sessionId,
               limit: SessionDetailLoadService.initialPageSize,
               before: null,
@@ -1340,6 +1344,7 @@ void main() {
           expect((cubit.state as SessionDetailLoaded).messages, (before as SessionDetailLoaded).messages);
           when(
             () => mockSourceRepository.getMessages(
+              computer: any(named: "computer"),
               sessionId: sessionId,
               limit: SessionDetailLoadService.initialPageSize,
               before: null,
@@ -1658,6 +1663,7 @@ void main() {
         description: "blocked transcript",
       );
       final saved = await mockSourceRepository.getMessages(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: sessionId,
         limit: SessionDetailLoadService.initialPageSize,
         before: null,
@@ -1669,6 +1675,7 @@ void main() {
       var loads = 0;
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: SessionDetailLoadService.initialPageSize,
           before: null,
@@ -1748,6 +1755,7 @@ void main() {
         var reads = 0;
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1827,6 +1835,7 @@ void main() {
       var reads = 0;
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1888,6 +1897,7 @@ void main() {
       when(service.refresh).thenAnswer((_) async {});
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1929,6 +1939,7 @@ void main() {
       when(() => service.snapshots).thenAnswer((_) => snapshots);
       when(service.refresh).thenAnswer((_) async {});
       final stored = await mockSourceRepository.getMessages(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: sessionId,
         limit: SessionDetailLoadService.initialPageSize,
         before: null,
@@ -1936,6 +1947,7 @@ void main() {
       );
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1977,6 +1989,7 @@ void main() {
       when(service.refresh).thenAnswer((_) async {});
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -2032,6 +2045,7 @@ void main() {
       when(() => mockSessionRepository.getSession(sessionId: sessionId)).thenAnswer((_) => metadata.future);
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -2118,6 +2132,7 @@ void main() {
       // refresh brings back the replies and tool states missed during the drop.
       final connected = mockConnectionService.currentStatus;
       Future<ApiResponse<MessageWithPartsResponse>> fetchTranscript() => mockSourceRepository.getMessages(
+        computer: any(named: "computer"),
         sessionId: sessionId,
         limit: any(named: "limit"),
         before: any(named: "before"),
@@ -2176,6 +2191,7 @@ void main() {
       verify: (_) {
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -2227,6 +2243,7 @@ void main() {
       build: () {
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -2256,6 +2273,7 @@ void main() {
       verify: (_) {
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -3256,6 +3274,7 @@ void main() {
       final reloadMessages = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -3435,6 +3454,7 @@ void main() {
       build: () {
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -3711,6 +3731,7 @@ void main() {
 
       when(
         () => mockSessionRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -3787,6 +3808,7 @@ void main() {
       var getMessagesCallCount = 0;
       when(
         () => mockSessionRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -3840,6 +3862,7 @@ void main() {
       var newestPageReads = 0;
       when(
         () => mockSessionRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -3863,7 +3886,10 @@ void main() {
         );
       });
       when(
-        () => mockSessionRepository.getPromptIndex(sessionId: any(named: "sessionId")),
+        () => mockSessionRepository.getPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
 
       final cubit = buildCubit();
@@ -4502,6 +4528,7 @@ void main() {
 
       when(
         () => mockSessionRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -5050,6 +5077,7 @@ void main() {
         );
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -5218,6 +5246,7 @@ void main() {
       test("a failed load never declares the view", () async {
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -5356,6 +5385,7 @@ void main() {
         verify(() => viewingService.setViewingSession(sessionId)).called(1);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -5493,6 +5523,7 @@ void _stubAllDefaults(
 }) {
   when(
     () => sourceRepository.getMessages(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       limit: any(named: "limit"),
       before: any(named: "before"),

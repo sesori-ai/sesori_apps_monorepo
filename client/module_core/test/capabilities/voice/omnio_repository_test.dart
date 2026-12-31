@@ -14,6 +14,8 @@ class _MockPersisterRepository() extends Mock implements PersisterRepository;
 class _MockOmnioTransport() extends Mock implements OmnioTransport;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockOmnioApi api;
   late _MockSessionApi sessionApi;
   late _MockPersisterRepository persister;
@@ -71,7 +73,13 @@ void main() {
 
   test("the primer comes from the newest stored messages", () async {
     when(
-      () => sessionApi.getMessages(sessionId: "orchestrator", limit: 20, before: null, storedOnly: true),
+      () => sessionApi.getMessages(
+        computer: any(named: "computer"),
+        sessionId: "orchestrator",
+        limit: 20,
+        before: null,
+        storedOnly: true,
+      ),
     ).thenAnswer(
       (_) async => ApiResponse.success(
         MessageWithPartsResponse(

@@ -168,6 +168,7 @@ void main() {
 
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -195,6 +196,7 @@ void main() {
 
         verifyNever(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -246,6 +248,7 @@ void main() {
 
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -273,6 +276,7 @@ void main() {
 
       verify(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -313,6 +317,7 @@ void main() {
       void stubMessages({required String? cannotContinueMessage}) {
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -534,6 +539,7 @@ void main() {
     test("resume forwards the transcript model when the provider cache is stale", () async {
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -625,6 +631,7 @@ void main() {
       final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -707,6 +714,7 @@ void main() {
       final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -748,6 +756,7 @@ void main() {
 
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -785,6 +794,7 @@ void main() {
       final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -799,6 +809,7 @@ void main() {
 
       verify(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -846,6 +857,7 @@ void main() {
     test("stale signal is ignored when state is SessionDetailFailed", () async {
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -862,6 +874,7 @@ void main() {
 
       verify(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -892,6 +905,7 @@ void main() {
 
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -950,6 +964,7 @@ void main() {
         var messageLoads = 0;
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1051,6 +1066,7 @@ void main() {
         var messageLoads = 0;
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1113,6 +1129,7 @@ void main() {
       final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1177,6 +1194,7 @@ void main() {
 
       verify(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1231,6 +1249,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1243,6 +1262,7 @@ void main() {
         async.elapse(_cooldown);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1254,6 +1274,7 @@ void main() {
         async.elapse(_cooldown * 2);
         verifyNever(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1287,6 +1308,7 @@ void main() {
         final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1299,6 +1321,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1312,6 +1335,7 @@ void main() {
         async.elapse(_cooldown);
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1347,6 +1371,7 @@ void main() {
         async.elapse(_cooldown * 2);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1378,6 +1403,7 @@ void main() {
         final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1392,6 +1418,7 @@ void main() {
         async.elapse(_cooldown);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1404,6 +1431,7 @@ void main() {
         // window.
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1436,6 +1464,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1470,6 +1499,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1483,6 +1513,7 @@ void main() {
         async.elapse(_cooldown * 3);
         verifyNever(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1495,6 +1526,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1506,6 +1538,7 @@ void main() {
         async.elapse(_cooldown * 3);
         verifyNever(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1537,6 +1570,7 @@ void main() {
         var messageLoads = 0;
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1601,6 +1635,7 @@ void main() {
         final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1614,6 +1649,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1631,6 +1667,7 @@ void main() {
         // trailing refresh instead of being stranded.
         when(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1663,6 +1700,7 @@ void main() {
         async.elapse(Duration.zero);
         verify(
           () => mockSourceRepository.getMessages(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             limit: any(named: "limit"),
             before: any(named: "before"),
@@ -1683,6 +1721,7 @@ void _stubLoadApis(
 }) {
   when(
     () => sourceRepository.getMessages(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       limit: any(named: "limit"),
       before: any(named: "before"),

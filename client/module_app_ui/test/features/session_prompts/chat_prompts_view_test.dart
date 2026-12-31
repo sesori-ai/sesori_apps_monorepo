@@ -61,6 +61,8 @@ SessionSearchMatch _match({required int number}) => SessionSearchMatch(
 Finder _row({required int number}) => find.byKey(ValueKey("p$number"));
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSessionRepository repository;
   late List<String> landed;
   late List<String> opened;
@@ -87,6 +89,7 @@ void main() {
     held = [];
     when(
       () => repository.getPromptPage(
+        computer: any(named: "computer"),
         sessionId: "s1",
         position: any(named: "position"),
         limit: PromptPagesCubit.pageSize,
@@ -106,6 +109,7 @@ void main() {
   void searchFinds({required String query, required List<int> numbers}) =>
       when(
         () => repository.searchSession(
+          computer: any(named: "computer"),
           sessionId: "s1",
           query: query,
           author: null,
@@ -162,6 +166,7 @@ void main() {
           openBridgeSettings: () {},
           openSideChat: null,
           child: ChatPromptsView(
+            computer: const OnlyComputer(bridgeId: "bridge-a"),
             sessionId: "s1",
             anchorMessageId: anchor,
             maxWidth: null,
@@ -324,6 +329,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 800);
     when(
       () => repository.getPromptPage(
+        computer: any(named: "computer"),
         sessionId: "s1",
         position: any(named: "position"),
         limit: PromptPagesCubit.pageSize,
@@ -340,6 +346,7 @@ void main() {
     void repliesFound({required SessionSearchAuthor? author, required List<int> numbers}) =>
         when(
           () => repository.searchSession(
+            computer: any(named: "computer"),
             sessionId: "s1",
             query: "cake",
             author: author,
@@ -355,7 +362,13 @@ void main() {
         );
 
     void promptsFound({required List<int> numbers}) {
-      when(() => repository.searchPrompts(sessionId: "s1", query: "cake")).thenAnswer(
+      when(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "cake",
+        ),
+      ).thenAnswer(
         (_) async => SessionPromptSearchAvailable(
           matches: [
             for (final number in numbers)
@@ -366,7 +379,12 @@ void main() {
           ],
         ),
       );
-      when(() => repository.getPromptIndex(sessionId: "s1")).thenAnswer(
+      when(
+        () => repository.getPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+        ),
+      ).thenAnswer(
         (_) async => SessionPromptIndexAvailable(entries: _page(from: 1, to: _total).entries),
       );
     }
@@ -401,6 +419,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 800);
       when(
         () => repository.searchSession(
+          computer: any(named: "computer"),
           sessionId: "s1",
           query: "cake",
           author: null,

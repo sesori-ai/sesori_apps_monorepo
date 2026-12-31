@@ -138,10 +138,13 @@ SessionDetailLoaded _loadedState({required List<MessageWithParts> messages}) {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSessionDetailCubit cubit;
 
   setUp(() {
     cubit = _MockSessionDetailCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     when(() => cubit.questionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.permissionStream).thenAnswer((_) => const Stream.empty());
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
@@ -834,6 +837,7 @@ void main() {
 
     void answerPage(SessionPromptPageResult result) => when(
       () => repository.getPromptPage(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         position: const SessionPromptPagePosition.newest(),
         limit: PromptPagesCubit.pageSize,

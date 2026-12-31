@@ -94,6 +94,7 @@ void main() {
     });
     when(
       () => sessions.getMessages(
+        computer: any(named: "computer"),
         sessionId: "orchestrator",
         limit: any(named: "limit"),
         before: null,
@@ -237,6 +238,7 @@ void main() {
     await pumpEventQueue();
     verifyNever(
       () => sessions.getMessages(
+        computer: any(named: "computer"),
         sessionId: "orchestrator",
         limit: any(named: "limit"),
         before: null,
@@ -338,6 +340,7 @@ void main() {
 
     verifyNever(
       () => sessions.getMessages(
+        computer: any(named: "computer"),
         sessionId: "orchestrator",
         limit: any(named: "limit"),
         before: null,

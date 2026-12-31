@@ -540,6 +540,7 @@ void main() {
     );
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         attachmentId: "loading",
         rendition: SessionAttachmentRendition.thumbnail,

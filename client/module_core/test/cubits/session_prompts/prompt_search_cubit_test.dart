@@ -48,18 +48,26 @@ const _oldMatch = SessionPromptSearchMatch(
 };
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSessionRepository repository;
 
   setUp(() => repository = _MockSessionRepository());
 
   PromptSearchCubit cubitFor({required bool isIndexed}) => PromptSearchCubit(
+    computer: const OnlyComputer(bridgeId: "bridge-a"),
     sessionRepository: repository,
     sessionId: "s1",
     prompts: _prompts(isIndexed: isIndexed),
   );
 
-  void answer({required String query, required FutureOr<SessionPromptSearchResult> Function() result}) =>
-      when(() => repository.searchPrompts(sessionId: "s1", query: query)).thenAnswer((_) => Future.value(result()));
+  void answer({required String query, required FutureOr<SessionPromptSearchResult> Function() result}) => when(
+    () => repository.searchPrompts(
+      computer: any(named: "computer"),
+      sessionId: "s1",
+      query: query,
+    ),
+  ).thenAnswer((_) => Future.value(result()));
 
   test("matches the listed prompts alone when the list is not the whole history", () {
     fakeAsync((async) {
@@ -83,7 +91,13 @@ void main() {
       async.elapse(const Duration(milliseconds: 249));
       verifyZeroInteractions(repository);
       async.elapse(const Duration(milliseconds: 1));
-      verify(() => repository.searchPrompts(sessionId: "s1", query: "deploy")).called(1);
+      verify(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "deploy",
+        ),
+      ).called(1);
       async.elapse(const Duration(milliseconds: 149));
       expect(_shown(cubit.state)?.earlier, EarlierPromptSearch.pending);
       async.elapse(const Duration(milliseconds: 1));

@@ -20,6 +20,7 @@ SessionRepository _searchFindingNothing() {
   final repository = _MockSessionRepository();
   when(
     () => repository.searchPrompts(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       query: any(named: "query"),
     ),
@@ -125,6 +126,7 @@ Future<({List<String> taps, List<String> closes})> _pump(
         openBridgeSettings: () {},
         openSideChat: null,
         child: SessionPromptsView(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
           sessionId: "s1",
           prompts: TranscriptPromptList(entries: entries, isIndexed: isIndexed),
           anchorMessageId: anchor,
@@ -144,6 +146,8 @@ Future<({List<String> taps, List<String> closes})> _pump(
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   final dayHeaderExtent = promptDayHeaderExtent(textScaler: TextScaler.noScaling);
 
   testWidgets("lists prompts in transcript order, each follow-up indented below its opener", (tester) async {
@@ -831,7 +835,13 @@ void main() {
     testWidgets("the bridge's matches join in order, saying it searches only once it is slow", (tester) async {
       final answer = Completer<SessionPromptSearchResult>();
       final repository = _MockSessionRepository();
-      when(() => repository.searchPrompts(sessionId: "s1", query: "deploy")).thenAnswer((_) => answer.future);
+      when(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "deploy",
+        ),
+      ).thenAnswer((_) => answer.future);
       await _pump(
         tester,
         entries: [
@@ -857,9 +867,21 @@ void main() {
       // The loaded prompt matches at once; the bridge is asked after typing pauses.
       expect(find.text("1 match"), findsOneWidget);
       expect(_row("old2"), findsNothing);
-      verifyNever(() => repository.searchPrompts(sessionId: "s1", query: "deploy"));
+      verifyNever(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "deploy",
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 50));
-      verify(() => repository.searchPrompts(sessionId: "s1", query: "deploy")).called(1);
+      verify(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "deploy",
+        ),
+      ).called(1);
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text("Searching earlier prompts…"), findsNothing, reason: "a quick answer never says so");
       await tester.pump(const Duration(milliseconds: 60));
@@ -890,7 +912,13 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final answer = Completer<SessionPromptSearchResult>();
       final repository = _MockSessionRepository();
-      when(() => repository.searchPrompts(sessionId: "s1", query: "Prompt")).thenAnswer((_) => answer.future);
+      when(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "Prompt",
+        ),
+      ).thenAnswer((_) => answer.future);
       await _pump(
         tester,
         entries: [for (var index = 0; index < 20; index++) _opener(id: "p$index", day: null)],
@@ -928,7 +956,13 @@ void main() {
           ],
         ),
       ];
-      when(() => repository.searchPrompts(sessionId: "s1", query: "Prompt")).thenAnswer((_) async {
+      when(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "Prompt",
+        ),
+      ).thenAnswer((_) async {
         final [answer, ...rest] = answers;
         answers = rest;
         return answer;
@@ -963,7 +997,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("2 matches"), findsOneWidget);
       expect(_row("old"), findsOneWidget);
-      verify(() => repository.searchPrompts(sessionId: "s1", query: "Prompt")).called(2);
+      verify(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "Prompt",
+        ),
+      ).called(2);
     });
   });
 }

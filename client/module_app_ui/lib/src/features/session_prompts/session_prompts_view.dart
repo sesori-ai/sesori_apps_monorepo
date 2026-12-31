@@ -43,6 +43,9 @@ const _kFarTapSpinnerDelay = Duration(milliseconds: 150);
 /// [SessionDetailPresentationScope]'s session repository.
 class const SessionPromptsView({
   super.key,
+
+  /// The computer the chat is on.
+  required final OnlyComputer computer,
   required final String sessionId,
   required final TranscriptPromptList prompts,
 
@@ -80,6 +83,7 @@ class const SessionPromptsView({
   Widget build(BuildContext context) => BlocProvider(
     create: (context) => PromptSearchCubit(
       sessionRepository: SessionDetailPresentationScope.read(context).sessionRepository(),
+      computer: computer,
       sessionId: sessionId,
       prompts: prompts,
     ),

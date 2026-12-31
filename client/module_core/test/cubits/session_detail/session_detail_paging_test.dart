@@ -67,7 +67,12 @@ void main() {
     when(() => connectionService.events).thenAnswer((_) => globalEvents.stream);
     when(() => connectionService.status).thenAnswer((_) => connectionStatus);
     when(() => connectionService.currentStatus).thenAnswer((_) => connectionStatus.value);
-    when(() => loadService.loadPromptIndex(sessionId: _sessionId)).thenAnswer((_) => promptIndex());
+    when(
+      () => loadService.loadPromptIndex(
+        computer: any(named: "computer"),
+        sessionId: _sessionId,
+      ),
+    ).thenAnswer((_) => promptIndex());
     when(
       () => loadService.load(
         session: any(named: "session"),
@@ -148,7 +153,14 @@ void main() {
     });
 
     test("loading older messages prepends them and advances the cursor", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async => (
           messages: [
             _message(id: "m3"),
@@ -171,7 +183,14 @@ void main() {
     });
 
     test("reaching the start of the transcript clears the cursor", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async =>
             (messages: [_message(id: "m4")], olderMessagesCursor: null, userMessagesBefore: 3, promptBefore: null),
       );
@@ -183,7 +202,14 @@ void main() {
     });
 
     test("loading older messages is a no-op once the start is loaded", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async => (
           messages: const <MessageWithParts>[],
           olderMessagesCursor: null,
@@ -195,12 +221,25 @@ void main() {
 
       await cubit.loadOlderMessages();
 
-      verify(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).called(1);
+      verify(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).called(1);
     });
 
     test("a failed load keeps the cursor so the user can retry", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false))
-          .thenAnswer((_) async => null);
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer((_) async => null);
 
       await cubit.loadOlderMessages();
 
@@ -212,7 +251,14 @@ void main() {
     test("an older page never duplicates a message already shown", () async {
       // The bridge's cursor is exclusive, but a live event may have appended
       // the same message while the page was in flight.
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async => (
           messages: [
             _message(id: "m4"),
@@ -235,7 +281,12 @@ void main() {
       // page describes history that no longer joins onto what is shown.
       final pageCompleter = Completer<SessionMessagePage?>();
       when(
-        () => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false),
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
       ).thenAnswer((_) => pageCompleter.future);
 
       final loading = cubit.loadOlderMessages();
@@ -259,7 +310,14 @@ void main() {
     });
 
     test("a reload returns to the newest page and drops paged-back history", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async =>
             (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: 3, promptBefore: null),
       );
@@ -279,7 +337,14 @@ void main() {
     });
 
     test("an older bridge's page leaves the prompts unnumbered", () async {
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async =>
             (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: null, promptBefore: null),
       );
@@ -306,7 +371,13 @@ void main() {
 
     void answerThrough({required Future<SessionMessagesThroughResult> Function() result}) {
       when(
-        () => loadService.loadMessagesThrough(sessionId: _sessionId, throughSeq: 2, before: 5, storedOnly: false),
+        () => loadService.loadMessagesThrough(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          throughSeq: 2,
+          before: 5,
+          storedOnly: false,
+        ),
       ).thenAnswer((_) => result());
     }
 
@@ -340,6 +411,7 @@ void main() {
       expect(outcome, isA<LoadThroughLoaded>());
       verifyNever(
         () => loadService.loadMessagesThrough(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           throughSeq: any(named: "throughSeq"),
           before: any(named: "before"),
@@ -397,6 +469,7 @@ void main() {
       expect(await cubit.loadMessagesThrough(messageId: "m2", seq: 2), isA<LoadThroughSuperseded>());
       verifyNever(
         () => loadService.loadMessagesThrough(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           throughSeq: any(named: "throughSeq"),
           before: any(named: "before"),
@@ -410,7 +483,12 @@ void main() {
     test("an older page landing after a farther range keeps the farther cursor", () async {
       final page = Completer<SessionMessagePage?>();
       when(
-        () => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false),
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
       ).thenAnswer((_) => page.future);
       answerThrough(result: () async => range(nextCursor: 2, userMessagesBefore: 1));
 
@@ -477,7 +555,12 @@ void main() {
       await pumpEventQueue();
       SessionDetailLoaded state() => cubit.state as SessionDetailLoaded;
 
-      verifyNever(() => loadService.loadPromptIndex(sessionId: any(named: "sessionId")));
+      verifyNever(
+        () => loadService.loadPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
+      );
       expect(state().promptBeforeOldest, before);
 
       cubit.setPromptsOpen(isOpen: true);
@@ -495,7 +578,12 @@ void main() {
       await cubit.reload();
       await pumpEventQueue();
       expect(state().promptIndex, isNull);
-      verify(() => loadService.loadPromptIndex(sessionId: _sessionId)).called(2);
+      verify(
+        () => loadService.loadPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+        ),
+      ).called(2);
     });
 
     test("asked for while a refresh runs, is dropped for the one of the refreshed transcript", () async {
@@ -559,7 +647,14 @@ void main() {
         promptBefore: before,
         promptIndex: () async => const SessionPromptIndexUnsupported(),
       );
-      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+      when(
+        () => loadService.loadOlderMessages(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          before: 5,
+          storedOnly: false,
+        ),
+      ).thenAnswer(
         (_) async => (
           messages: [_message(id: "m1")],
           olderMessagesCursor: null,
@@ -596,7 +691,12 @@ void main() {
       await pumpEventQueue();
 
       expect((cubit.state as SessionDetailLoaded).promptIndex, isNull);
-      verifyNever(() => loadService.loadPromptIndex(sessionId: any(named: "sessionId")));
+      verifyNever(
+        () => loadService.loadPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
+      );
     });
 
     test("stays null when the fetch fails", () async {
@@ -641,7 +741,12 @@ void main() {
     const key = (messageId: "m5", partId: "p1");
     Map<ToolOutputKey, ToolOutputFetch> outputs() => (cubit.state as SessionDetailLoaded).toolOutputs;
     void stubFetch(Future<ToolOutputResult> Function(Invocation) result) => when(
-      () => loadService.loadToolOutput(sessionId: _sessionId, messageId: "m5", partId: "p1"),
+      () => loadService.loadToolOutput(
+        computer: any(named: "computer"),
+        sessionId: _sessionId,
+        messageId: "m5",
+        partId: "p1",
+      ),
     ).thenAnswer(result);
 
     setUp(() async {
@@ -665,7 +770,14 @@ void main() {
       await pumpEventQueue();
 
       expect(outputs()[key], const ToolOutputLoaded(output: "clean", error: null));
-      verify(() => loadService.loadToolOutput(sessionId: _sessionId, messageId: "m5", partId: "p1")).called(1);
+      verify(
+        () => loadService.loadToolOutput(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          messageId: "m5",
+          partId: "p1",
+        ),
+      ).called(1);
     });
 
     test("a failed fetch is marked, and the next ask tries again", () async {
@@ -746,6 +858,7 @@ void main() {
       unawaited(cubit.fetchToolOutput(messageId: "m5", partId: "p1"));
       verifyNever(
         () => loadService.loadToolOutput(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           messageId: any(named: "messageId"),
           partId: any(named: "partId"),

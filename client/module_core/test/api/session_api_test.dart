@@ -406,6 +406,7 @@ void main() {
       });
 
       final response = await api.getAttachment(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: "session-1",
         attachmentId: "attachment-1",
         rendition: SessionAttachmentRendition.thumbnail,
@@ -449,6 +450,7 @@ void main() {
       );
 
       await api.getMessages(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: "session-1",
         limit: 50,
         before: 100,
@@ -478,7 +480,12 @@ void main() {
         ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionToolOutputResponse(output: "clean", error: null)));
 
-      final response = await api.getToolOutput(sessionId: "session-1", messageId: "message-1", partId: "part-1");
+      final response = await api.getToolOutput(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        messageId: "message-1",
+        partId: "part-1",
+      );
 
       expect(response, isA<SuccessResponse<SessionToolOutputResponse>>());
       final verification = verify(

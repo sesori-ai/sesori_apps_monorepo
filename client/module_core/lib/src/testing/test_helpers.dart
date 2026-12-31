@@ -557,6 +557,7 @@ void delegateSessionRepository({
   );
   when(
     () => repository.getMessages(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       limit: any(named: "limit"),
       before: any(named: "before"),
@@ -564,6 +565,7 @@ void delegateSessionRepository({
     ),
   ).thenAnswer(
     (invocation) => source.getMessages(
+      computer: _namedArgument<RequestComputer>(invocation: invocation, name: #computer),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
       limit: _namedArgument<int?>(invocation: invocation, name: #limit),
       before: _namedArgument<int?>(invocation: invocation, name: #before),

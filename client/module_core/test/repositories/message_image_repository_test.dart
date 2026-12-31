@@ -125,6 +125,8 @@ const MessageAttachmentStoredImage _stored = MessageAttachment.storedImage(
 ) as MessageAttachmentStoredImage;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() {
     registerFallbackValue(SessionAttachmentRendition.thumbnail);
   });
@@ -293,6 +295,7 @@ void main() {
     expect(result, isA<MessageImageLoadRejected>());
     verifyNever(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -305,6 +308,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -357,6 +361,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -405,6 +410,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -464,6 +470,7 @@ void main() {
     var index = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -485,6 +492,7 @@ void main() {
   test("accepts a transcoded stored thumbnail MIME", () async {
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -508,6 +516,7 @@ void main() {
   test("validates original against transcript and declared original byte lengths", () async {
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.original,
@@ -541,6 +550,7 @@ void main() {
     expect(repository.canLoadOriginal(attachment: _stored.copyWith(byteLength: maxTranscriptImageBytes + 1)), isFalse);
     verify(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         attachmentId: "attachment-1",
         rendition: SessionAttachmentRendition.original,
@@ -552,6 +562,7 @@ void main() {
     final inner = StateError("socket failed");
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -576,6 +587,7 @@ void main() {
     final apiError = ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null);
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -607,6 +619,7 @@ void main() {
     expect((result as MessageImageLoadFailure).cause, isA<MessageImageAuthenticationRequiredException>());
     verifyNever(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: any(named: "rendition"),
@@ -618,6 +631,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -666,6 +680,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -706,6 +721,7 @@ void main() {
   test("original requests bypass thumbnail storage", () async {
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         attachmentId: "attachment-1",
         rendition: SessionAttachmentRendition.original,
@@ -732,6 +748,7 @@ void main() {
   test("a whole image is a stored image's original and an inline image as it is", () async {
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         attachmentId: "attachment-1",
         rendition: SessionAttachmentRendition.original,
@@ -763,6 +780,7 @@ void main() {
     final response = Completer<ApiResponse<SessionAttachmentResponse>>();
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -808,6 +826,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -853,6 +872,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -898,6 +918,7 @@ void main() {
     final service = MessageThumbnailCacheService(repository: serviceRepository, authSession: session);
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -936,6 +957,7 @@ void main() {
   test("prunes oldest entries and breaks modified-time ties by key", () async {
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -982,6 +1004,7 @@ void main() {
     var requests = 0;
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -1059,6 +1082,7 @@ void main() {
     );
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -1102,6 +1126,7 @@ void main() {
     );
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -1144,6 +1169,7 @@ void main() {
     final service = MessageThumbnailCacheService(repository: serviceRepository, authSession: session);
     when(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         attachmentId: any(named: "attachmentId"),
         rendition: SessionAttachmentRendition.thumbnail,
@@ -1177,6 +1203,7 @@ void main() {
     expect(thumbnailStorage.writes, hasLength(1));
     verify(
       () => sessionApi.getAttachment(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         attachmentId: "attachment-1",
         rendition: SessionAttachmentRendition.thumbnail,

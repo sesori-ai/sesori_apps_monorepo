@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/cubits/message_window/message_window_cubit.dart";
 import "package:sesori_dart_core/src/cubits/message_window/message_window_state.dart";
 import "package:sesori_dart_core/src/repositories/models/session_message_window_result.dart";
@@ -51,12 +52,15 @@ ApiResponse<MessageWithPartsResponse> _older({required int from, required int to
 final _error = ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() => registerFallbackValue(const SessionMessageWindowPosition.around(seq: 0)));
 
   late MockSessionRepository repository;
 
   void onWindow(SessionMessageWindowPosition position, Future<SessionMessageWindowResult> Function() result) => when(
     () => repository.getMessageWindow(
+      computer: any(named: "computer"),
       sessionId: _sessionId,
       position: position,
       limit: any(named: "limit"),
@@ -65,6 +69,7 @@ void main() {
 
   void onOlder({required int before, required Future<ApiResponse<MessageWithPartsResponse>> Function() result}) => when(
     () => repository.getMessages(
+      computer: any(named: "computer"),
       sessionId: _sessionId,
       limit: MessageWindowCubit.pageSize + 1,
       before: before,
@@ -73,7 +78,11 @@ void main() {
   ).thenAnswer((_) => result());
 
   MessageWindowCubit build() {
-    final cubit = MessageWindowCubit(sessionRepository: repository, sessionId: _sessionId);
+    final cubit = MessageWindowCubit(
+      sessionRepository: repository,
+      computer: () => const OnlyComputer(bridgeId: "bridge-a"),
+      sessionId: _sessionId,
+    );
     addTearDown(cubit.close);
     return cubit;
   }
@@ -138,6 +147,7 @@ void main() {
     expect(ids(cubit), idsOf(from: 40, to: 80));
     verify(
       () => repository.getMessageWindow(
+        computer: any(named: "computer"),
         sessionId: _sessionId,
         position: const SessionMessageWindowPosition.after(seq: 59),
         limit: MessageWindowCubit.pageSize + 1,

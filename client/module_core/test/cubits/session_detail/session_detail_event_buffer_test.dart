@@ -1756,7 +1756,10 @@ void main() {
           ),
         ).thenAnswer((_) => refresh.future);
         when(
-          () => mockLoadService.loadPromptIndex(sessionId: _sessionId),
+          () => mockLoadService.loadPromptIndex(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+          ),
         ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
         final cubit = createCubit(loadService: mockLoadService);
         await _awaitLoaded(cubit);
@@ -1883,6 +1886,7 @@ void main() {
 
         verifyNever(
           () => loadService.loadOlderMessages(
+            computer: any(named: "computer"),
             sessionId: _sessionId,
             before: any(named: "before"),
             storedOnly: any(named: "storedOnly"),

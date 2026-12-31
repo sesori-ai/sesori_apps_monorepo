@@ -9,6 +9,7 @@ import "../../api/session_api.dart";
 import "../../foundation/persistence/persistence_keys.dart";
 import "../../logging/logging.dart";
 import "../../platform/omnio_transport.dart";
+import "../server_connection/request_computer.dart";
 import "omnio_api.dart";
 import "omnio_primer.dart";
 import "omnio_session.dart";
@@ -62,6 +63,7 @@ class OmnioRepository({
   /// Throws the [ApiError] when the bridge can't serve it.
   Future<List<OmnioPrimerMessage>> readPrimer({required String sessionId}) async {
     final response = await _sessionApi.getMessages(
+      computer: const ConnectedComputer(),
       sessionId: sessionId,
       limit: _primerSourceMessages,
       before: null,

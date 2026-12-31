@@ -196,6 +196,7 @@ void main() {
       );
       when(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -267,6 +268,7 @@ void main() {
       // reconnect, and reload.
       verify(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: SessionDetailLoadService.initialPageSize,
           before: null,
@@ -610,6 +612,7 @@ void main() {
       connectionStatus.add(connectedStatus);
       when(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -651,6 +654,7 @@ void main() {
       expect(result, isA<SessionDetailLoadResultFailed>());
       verify(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -711,6 +715,7 @@ void main() {
       ).thenAnswer((_) async => const SessionOptionsRepositoryCacheUnavailable());
       when(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -740,6 +745,7 @@ void main() {
       // anything that could wake the harness the user has not enabled.
       verify(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: SessionDetailLoadService.initialPageSize,
           before: null,
@@ -754,6 +760,7 @@ void main() {
     test("an older page carries the bridge's user message count", () async {
       when(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: SessionDetailLoadService.olderPageSize,
           before: 40,
@@ -772,7 +779,12 @@ void main() {
         ),
       );
 
-      final page = await service.loadOlderMessages(sessionId: "session-1", before: 40, storedOnly: false);
+      final page = await service.loadOlderMessages(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        before: 40,
+        storedOnly: false,
+      );
 
       expect(page?.olderMessagesCursor, 20);
       expect(page?.userMessagesBefore, 9);
@@ -786,6 +798,7 @@ void main() {
       expect((result as SessionDetailMetadataFailed).error, same(error));
       verifyNever(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -860,6 +873,7 @@ void _stubRepositorySnapshot({
 }) {
   when(
     () => repository.getMessages(
+      computer: any(named: "computer"),
       sessionId: "session-1",
       limit: any(named: "limit"),
       before: any(named: "before"),

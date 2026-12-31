@@ -59,7 +59,10 @@ void main() {
     when(() => connectionService.status).thenAnswer((_) => connectionStatus);
     when(() => connectionService.currentStatus).thenAnswer((_) => connectionStatus.value);
     when(
-      () => loadService.loadPromptIndex(sessionId: _sessionId),
+      () => loadService.loadPromptIndex(
+        computer: any(named: "computer"),
+        sessionId: _sessionId,
+      ),
     ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
     final snapshot = SessionDetailLoadResult.loaded(
       snapshot: _snapshot(messages: [earlier], sideQuestions: sideQuestions),

@@ -121,6 +121,7 @@ void main() {
     expect(cubit.state, isA<SessionDetailLoaded>());
     verify(
       () => mockSourceRepository.getMessages(
+        computer: any(named: "computer"),
         sessionId: _sessionId,
         limit: any(named: "limit"),
         before: any(named: "before"),
@@ -391,6 +392,7 @@ const _emptySnapshot = SessionDetailSnapshot(
 void _stubLoadApis(MockSessionRepository sourceRepository, {required MockSessionApi optionsApi}) {
   when(
     () => sourceRepository.getMessages(
+      computer: any(named: "computer"),
       sessionId: _sessionId,
       limit: any(named: "limit"),
       before: any(named: "before"),

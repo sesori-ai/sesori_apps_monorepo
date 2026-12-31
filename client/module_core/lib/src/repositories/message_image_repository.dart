@@ -10,6 +10,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/message_image_api.dart";
 import "../api/session_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/image/supported_raster_image_format.dart";
 import "../foundation/platform/attachment_thumbnail_storage.dart";
 import "../logging/logging.dart";
@@ -329,6 +330,7 @@ class MessageImageRepository({
 
     try {
       final response = await _sessionApi.getAttachment(
+        computer: OnlyComputer(bridgeId: scope.bridgeId),
         sessionId: scope.sessionId,
         attachmentId: scope.attachmentId,
         rendition: scope.rendition,

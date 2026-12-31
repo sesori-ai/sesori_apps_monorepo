@@ -1307,6 +1307,7 @@ class SessionDetailCubit(
     final deferredPartEventSequence = _deferredPartEvents.latestSequence;
     emit(current.copyWith(isLoadingOlderMessages: true));
     final page = await _loadService.loadOlderMessages(
+      computer: computer,
       sessionId: _sessionId,
       before: cursor,
       storedOnly: !_interaction.canInteract,
@@ -1355,6 +1356,7 @@ class SessionDetailCubit(
     final generation = _transcriptGeneration;
     final deferredPartEventSequence = _deferredPartEvents.latestSequence;
     final result = await _loadService.loadMessagesThrough(
+      computer: computer,
       sessionId: _sessionId,
       throughSeq: seq,
       before: cursor,
@@ -1415,7 +1417,7 @@ class SessionDetailCubit(
     if (!_promptsOpen && current.promptBeforeOldest != null) return;
     final generation = _transcriptGeneration;
     emit(current.copyWith(isLoadingPromptIndex: true));
-    final result = await _loadService.loadPromptIndex(sessionId: _sessionId);
+    final result = await _loadService.loadPromptIndex(computer: computer, sessionId: _sessionId);
     if (isClosed || _transcriptGeneration != generation) return;
     final latest = state;
     if (latest is! SessionDetailLoaded) return;
@@ -1451,7 +1453,12 @@ class SessionDetailCubit(
     if (current is! SessionDetailLoaded) return;
     if (current.toolOutputs[key] case ToolOutputLoading() || ToolOutputLoaded()) return;
     emit(current.copyWith(toolOutputs: {...current.toolOutputs, key: const ToolOutputLoading()}));
-    final result = await _loadService.loadToolOutput(sessionId: _sessionId, messageId: messageId, partId: partId);
+    final result = await _loadService.loadToolOutput(
+      computer: computer,
+      sessionId: _sessionId,
+      messageId: messageId,
+      partId: partId,
+    );
     if (isClosed) return;
     final latest = state;
     if (latest is! SessionDetailLoaded) return;
@@ -3557,6 +3564,7 @@ class SessionDetailCubit(
     int? cursor = before;
     while (cursor != null) {
       final page = await _loadService.loadOlderMessages(
+        computer: computer,
         sessionId: _sessionId,
         before: cursor,
         storedOnly: !_interaction.canInteract,

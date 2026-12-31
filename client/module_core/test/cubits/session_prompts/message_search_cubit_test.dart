@@ -22,6 +22,8 @@ SessionSearchAvailable _results({required List<SessionSearchMatch> matches, requ
     SessionSearchAvailable(matches: matches, nextCursor: nextCursor, total: 7);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSessionRepository repository;
   late Map<(String, int?), Completer<SessionSearchResult>> asked;
 
@@ -33,6 +35,7 @@ void main() {
     asked = {};
     when(
       () => repository.searchSession(
+        computer: any(named: "computer"),
         sessionId: "s1",
         query: any(named: "query"),
         author: any(named: "author"),
@@ -52,7 +55,11 @@ void main() {
 
   /// Runs [body] with a cubit on a clock that only [FakeAsync.elapse] moves.
   void withCubit(void Function({required FakeAsync time, required MessageSearchCubit cubit}) body) => fakeAsync((time) {
-    final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1");
+    final cubit = MessageSearchCubit(
+      sessionRepository: repository,
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
+      sessionId: "s1",
+    );
     body(time: time, cubit: cubit);
     unawaited(cubit.close());
     time.flushMicrotasks();
@@ -79,7 +86,13 @@ void main() {
 
   /// The bridge's prompts p1 to p3, of which its prompt search finds p1 and p3.
   void promptsHold() {
-    when(() => repository.searchPrompts(sessionId: "s1", query: "cake")).thenAnswer(
+    when(
+      () => repository.searchPrompts(
+        computer: any(named: "computer"),
+        sessionId: "s1",
+        query: "cake",
+      ),
+    ).thenAnswer(
       (_) async => const SessionPromptSearchAvailable(
         matches: [
           SessionPromptSearchMatch(messageId: "p1", excerpt: _excerpt),
@@ -87,7 +100,12 @@ void main() {
         ],
       ),
     );
-    when(() => repository.getPromptIndex(sessionId: "s1")).thenAnswer(
+    when(
+      () => repository.getPromptIndex(
+        computer: any(named: "computer"),
+        sessionId: "s1",
+      ),
+    ).thenAnswer(
       (_) async => SessionPromptIndexAvailable(
         entries: [
           for (var number = 1; number <= 3; number++)
@@ -173,7 +191,11 @@ void main() {
   test(
     "nothing shows once the screen has closed",
     () => fakeAsync((time) {
-      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1")..search(query: "cake");
+      final cubit = MessageSearchCubit(
+        sessionRepository: repository,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+      )..search(query: "cake");
       time.elapse(pause);
       unawaited(cubit.close());
       time.flushMicrotasks();
@@ -277,7 +299,13 @@ void main() {
       cubit.search(query: "cake");
       time.elapse(pause);
       time.elapse(const Duration(milliseconds: 299));
-      verifyNever(() => repository.searchPrompts(sessionId: "s1", query: "cake"));
+      verifyNever(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "cake",
+        ),
+      );
       time.elapse(const Duration(milliseconds: 1));
       expect(idsOf(cubit: cubit), ["p3", "p1"]);
       expect(activeOf(cubit: cubit).progress, MessageSearchProgress.slow);
@@ -296,7 +324,13 @@ void main() {
       // The index is ready from now on, so a slow answer is only a slow connection.
       cubit.search(query: "bread");
       time.elapse(const Duration(seconds: 2));
-      verifyNever(() => repository.searchPrompts(sessionId: "s1", query: "bread"));
+      verifyNever(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "bread",
+        ),
+      );
     }),
   );
 
@@ -312,7 +346,13 @@ void main() {
       time.elapse(const Duration(milliseconds: 200));
       cubit.search(query: "cakes");
       time.elapse(pause);
-      verifyNever(() => repository.searchPrompts(sessionId: "s1", query: "cake"));
+      verifyNever(
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "cake",
+        ),
+      );
       answer(
         time: time,
         request: ("cakes", null),
@@ -335,7 +375,11 @@ void main() {
     }) {
       promptsHold();
       when(
-        () => repository.searchPrompts(sessionId: "s1", query: "cake"),
+        () => repository.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "cake",
+        ),
       ).thenAnswer((_) async => SessionPromptSearchFailure(error: ApiError.generic()));
       cubit.search(query: "cake");
       time.elapse(const Duration(seconds: 5));

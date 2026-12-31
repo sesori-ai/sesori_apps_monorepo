@@ -432,6 +432,7 @@ void main() {
       expect(feedbackPromptService.failedSessions, [sessionId]);
       verify(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -522,6 +523,7 @@ void main() {
       expect(feedbackPromptService.failedSessions, isEmpty);
       verifyNever(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -690,6 +692,7 @@ void main() {
       final messagesCompleter = Completer<ApiResponse<MessageWithPartsResponse>>();
       when(
         () => mockSourceRepository.getMessages(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           limit: any(named: "limit"),
           before: any(named: "before"),
@@ -1162,6 +1165,7 @@ void _stubLoadApis(
 }) {
   when(
     () => sourceRepository.getMessages(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       limit: any(named: "limit"),
       before: any(named: "before"),

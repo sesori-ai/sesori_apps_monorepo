@@ -104,7 +104,13 @@ class OmnioOrchestratorService({
       );
       if (sent case ErrorResponse(:final error)) throw error;
       return await cancel.race(
-        future: _awaitReply(sessionId: sessionId, promptId: promptId, signals: signals.stream, cancel: cancel),
+        future: _awaitReply(
+          computer: computer,
+          sessionId: sessionId,
+          promptId: promptId,
+          signals: signals.stream,
+          cancel: cancel,
+        ),
       );
     } on OmnioConnectCancelled {
       return null;
@@ -120,6 +126,7 @@ class OmnioOrchestratorService({
   }
 
   Future<String?> _awaitReply({
+    required OnlyComputer computer,
     required String sessionId,
     required String promptId,
     required Stream<_Signal> signals,
@@ -127,7 +134,7 @@ class OmnioOrchestratorService({
   }) async {
     await for (final signal in signals.timeout(_replyTimeout)) {
       if (cancel.isCancelled) return null;
-      switch (await _readReply(sessionId: sessionId, promptId: promptId, signal: signal)) {
+      switch (await _readReply(computer: computer, sessionId: sessionId, promptId: promptId, signal: signal)) {
         case _ReplyPending():
           continue;
         case _ReplySettled(:final text):
@@ -141,11 +148,13 @@ class OmnioOrchestratorService({
   /// idle, when its last Orchestrator message is complete, or when it failed.
   /// The reply is the text of that last message; a failed turn has none.
   Future<_Reply> _readReply({
+    required OnlyComputer computer,
     required String sessionId,
     required String promptId,
     required _Signal signal,
   }) async {
     final response = await _sessionRepository.getMessages(
+      computer: computer,
       sessionId: sessionId,
       limit: _replyLookup,
       before: null,

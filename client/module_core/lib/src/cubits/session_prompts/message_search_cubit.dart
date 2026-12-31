@@ -4,6 +4,7 @@ import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/session_prompt_index_result.dart";
 import "../../repositories/models/session_prompt_search_result.dart";
@@ -39,6 +40,9 @@ const _kAskAgainAfter = Duration(seconds: 3);
 /// Neither the query nor a match is ever logged.
 class MessageSearchCubit({
   required final SessionRepository _sessionRepository,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String _sessionId,
 }) extends Cubit<MessageSearchState> {
   static const pageSize = 50;
@@ -300,6 +304,7 @@ class MessageSearchCubit({
 
   Future<SessionSearchResult> _find({required SessionSearchAuthor? author, required int? before}) =>
       _sessionRepository.searchSession(
+        computer: _computer,
         sessionId: _sessionId,
         query: _words,
         author: author,
@@ -316,9 +321,9 @@ class MessageSearchCubit({
   /// The matching prompts by the search every bridge has, all at once.
   Future<SessionSearchResult> _findPrompts() async {
     final (found, index) = await (
-      _sessionRepository.searchPrompts(sessionId: _sessionId, query: _words),
+      _sessionRepository.searchPrompts(computer: _computer, sessionId: _sessionId, query: _words),
       // That search names only the messages, so their times come from here.
-      _sessionRepository.getPromptIndex(sessionId: _sessionId),
+      _sessionRepository.getPromptIndex(computer: _computer, sessionId: _sessionId),
     ).wait;
     switch ((found, index)) {
       case (SessionPromptSearchAvailable(matches: final found), SessionPromptIndexAvailable(:final entries)):

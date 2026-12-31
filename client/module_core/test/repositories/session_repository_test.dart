@@ -160,6 +160,7 @@ void main() {
 
     when(
       () => api.getMessages(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         limit: null,
         before: null,
@@ -234,6 +235,7 @@ void main() {
       ),
     ).thenAnswer((_) async => ApiResponse.success(null));
     await repository.getMessages(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       sessionId: "session-1",
       limit: null,
       before: null,
@@ -280,6 +282,7 @@ void main() {
     );
     verify(
       () => api.getMessages(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         limit: null,
         before: null,
@@ -808,10 +811,21 @@ void main() {
     Future<SessionMessagesThroughResult> throughFor({required ApiResponse<MessageWithPartsResponse> response}) {
       final api = MockSessionApi();
       when(
-        () => api.getMessagesThrough(sessionId: "s1", throughSeq: 2, before: 9, storedOnly: false),
+        () => api.getMessagesThrough(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          throughSeq: 2,
+          before: 9,
+          storedOnly: false,
+        ),
       ).thenAnswer((_) async => response);
-      return SessionRepository(api: api)
-          .getMessagesThrough(sessionId: "s1", throughSeq: 2, before: 9, storedOnly: false);
+      return SessionRepository(api: api).getMessagesThrough(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+        throughSeq: 2,
+        before: 9,
+        storedOnly: false,
+      );
     }
 
     test("passes the range through", () async {
@@ -856,8 +870,16 @@ void main() {
   group("getPromptIndex", () {
     Future<SessionPromptIndexResult> indexFor({required ApiResponse<SessionPromptIndexResponse> response}) {
       final api = MockSessionApi();
-      when(() => api.getPromptIndex(sessionId: "s1")).thenAnswer((_) async => response);
-      return SessionRepository(api: api).getPromptIndex(sessionId: "s1");
+      when(
+        () => api.getPromptIndex(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+        ),
+      ).thenAnswer((_) async => response);
+      return SessionRepository(api: api).getPromptIndex(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+      );
     }
 
     test("passes the entries through", () async {
@@ -970,8 +992,20 @@ void main() {
 
     Future<SessionPromptPageResult> pageFor({required ApiResponse<SessionPromptPageResponse> response}) {
       final api = MockSessionApi();
-      when(() => api.getPromptPage(sessionId: "s1", position: newest, limit: 50)).thenAnswer((_) async => response);
-      return SessionRepository(api: api).getPromptPage(sessionId: "s1", position: newest, limit: 50);
+      when(
+        () => api.getPromptPage(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          position: newest,
+          limit: 50,
+        ),
+      ).thenAnswer((_) async => response);
+      return SessionRepository(api: api).getPromptPage(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+        position: newest,
+        limit: 50,
+      );
     }
 
     test("passes the page through", () async {
@@ -1010,11 +1044,25 @@ void main() {
     Future<SessionSearchResult> searchFor({required ApiResponse<SessionSearchResponse> response}) {
       final api = MockSessionApi();
       when(
-        () => api.searchSession(sessionId: "s1", query: "cake", author: null, limit: 50, before: null),
+        () => api.searchSession(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "cake",
+          author: null,
+          limit: 50,
+          before: null,
+        ),
       ).thenAnswer((_) async => response);
       return SessionRepository(
         api: api,
-      ).searchSession(sessionId: "s1", query: "cake", author: null, limit: 50, before: null);
+      ).searchSession(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+        query: "cake",
+        author: null,
+        limit: 50,
+        before: null,
+      );
     }
 
     test("passes the matches through", () async {
@@ -1046,8 +1094,18 @@ void main() {
   group("searchPrompts", () {
     Future<SessionPromptSearchResult> searchFor({required ApiResponse<SessionPromptSearchResponse> response}) {
       final api = MockSessionApi();
-      when(() => api.searchPrompts(sessionId: "s1", query: "deploy")).thenAnswer((_) async => response);
-      return SessionRepository(api: api).searchPrompts(sessionId: "s1", query: "deploy");
+      when(
+        () => api.searchPrompts(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          query: "deploy",
+        ),
+      ).thenAnswer((_) async => response);
+      return SessionRepository(api: api).searchPrompts(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+        query: "deploy",
+      );
     }
 
     test("passes the matches through", () async {

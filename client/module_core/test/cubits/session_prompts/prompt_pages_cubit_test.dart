@@ -25,6 +25,8 @@ SessionPromptPageAvailable _page({required int from, required int to}) => Sessio
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockSessionRepository repository;
   late Map<SessionPromptPagePosition, Completer<SessionPromptPageResult>> asked;
 
@@ -35,6 +37,7 @@ void main() {
     asked = {};
     when(
       () => repository.getPromptPage(
+        computer: any(named: "computer"),
         sessionId: "s1",
         position: any(named: "position"),
         limit: PromptPagesCubit.pageSize,
@@ -57,7 +60,11 @@ void main() {
   }
 
   PromptPagesCubit openCubit() {
-    final cubit = PromptPagesCubit(sessionRepository: repository, sessionId: "s1");
+    final cubit = PromptPagesCubit(
+      sessionRepository: repository,
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
+      sessionId: "s1",
+    );
     addTearDown(cubit.close);
     return cubit;
   }

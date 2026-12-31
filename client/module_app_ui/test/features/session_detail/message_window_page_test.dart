@@ -170,6 +170,8 @@ SessionMessageWindowAvailable _window({required int from, required int to}) => S
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUpAll(() => registerFallbackValue(const SessionMessageWindowPosition.around(seq: 0)));
 
   late _MockSessionDetailCubit cubit;
@@ -203,6 +205,7 @@ void main() {
 
   void onWindow(SessionMessageWindowPosition position, SessionMessageWindowResult result) => when(
     () => repository.getMessageWindow(
+      computer: any(named: "computer"),
       sessionId: "session-1",
       position: position,
       limit: any(named: "limit"),
@@ -211,6 +214,7 @@ void main() {
 
   setUp(() {
     cubit = _MockSessionDetailCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     repository = _MockSessionRepository();
     states = StreamController<SessionDetailState>.broadcast();
     promptSent = StreamController<void>.broadcast();
@@ -258,6 +262,7 @@ void main() {
     onWindow(const SessionMessageWindowPosition.around(seq: 100), _window(from: 6, to: 14));
     when(
       () => repository.getMessageWindow(
+        computer: any(named: "computer"),
         sessionId: "session-1",
         position: const SessionMessageWindowPosition.after(seq: 140),
         limit: any(named: "limit"),
@@ -404,6 +409,7 @@ void main() {
         final olderPage = Completer<ApiResponse<MessageWithPartsResponse>>();
         when(
           () => repository.getMessages(
+            computer: any(named: "computer"),
             sessionId: "session-1",
             limit: any(named: "limit"),
             before: 61,
@@ -462,6 +468,7 @@ void main() {
       final page = _window(from: 6, to: 14);
       when(
         () => repository.getMessageWindow(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           position: any(named: "position"),
           limit: any(named: "limit"),
@@ -485,6 +492,7 @@ void main() {
       );
       when(
         () => repository.getMessageWindow(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           position: const SessionMessageWindowPosition.around(seq: 60),
           limit: any(named: "limit"),
@@ -492,6 +500,7 @@ void main() {
       ).thenAnswer((_) => pinned.future);
       when(
         () => repository.getMessages(
+          computer: any(named: "computer"),
           sessionId: "session-1",
           limit: any(named: "limit"),
           before: any(named: "before"),

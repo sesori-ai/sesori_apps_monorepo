@@ -91,11 +91,13 @@ class SessionDetailLoadService({
   /// the cursor and let the user retry rather than treating it as the end of
   /// the transcript.
   Future<SessionMessagePage?> loadOlderMessages({
+    required OnlyComputer computer,
     required String sessionId,
     required int before,
     required bool storedOnly,
   }) async {
     final response = await _repository.getMessages(
+      computer: computer,
       sessionId: sessionId,
       limit: olderPageSize,
       before: before,
@@ -118,12 +120,14 @@ class SessionDetailLoadService({
   /// Every message from [throughSeq] up to [before], for a jump to a prompt
   /// older than the loaded range.
   Future<SessionMessagesThroughResult> loadMessagesThrough({
+    required OnlyComputer computer,
     required String sessionId,
     required int throughSeq,
     required int before,
     required bool storedOnly,
   }) async {
     final result = await _repository.getMessagesThrough(
+      computer: computer,
       sessionId: sessionId,
       throughSeq: throughSeq,
       before: before,
@@ -135,8 +139,8 @@ class SessionDetailLoadService({
     return result;
   }
 
-  Future<SessionPromptIndexResult> loadPromptIndex({required String sessionId}) async {
-    final result = await _repository.getPromptIndex(sessionId: sessionId);
+  Future<SessionPromptIndexResult> loadPromptIndex({required OnlyComputer computer, required String sessionId}) async {
+    final result = await _repository.getPromptIndex(computer: computer, sessionId: sessionId);
     if (result case SessionPromptIndexFailure(:final error)) {
       logw("Failed to load the prompt index", error);
     }
@@ -157,11 +161,17 @@ class SessionDetailLoadService({
   }
 
   Future<ToolOutputResult> loadToolOutput({
+    required OnlyComputer computer,
     required String sessionId,
     required String messageId,
     required String partId,
   }) async {
-    final result = await _repository.getToolOutput(sessionId: sessionId, messageId: messageId, partId: partId);
+    final result = await _repository.getToolOutput(
+      computer: computer,
+      sessionId: sessionId,
+      messageId: messageId,
+      partId: partId,
+    );
     if (result case ToolOutputFailure(:final error)) {
       logw("Failed to load tool output for part $partId of message $messageId", error);
     }
@@ -187,6 +197,7 @@ class SessionDetailLoadService({
       // Only the newest page: a long transcript otherwise ships in full on
       // every open, reconnect, and reload. Older messages load on demand.
       final messagesFuture = _repository.getMessages(
+        computer: computer,
         sessionId: sessionId,
         limit: initialPageSize,
         before: null,

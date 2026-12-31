@@ -2009,13 +2009,17 @@ class _App({
     ).thenAnswer(load);
     when(
       () => loadService.loadOlderMessages(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         before: any(named: "before"),
         storedOnly: any(named: "storedOnly"),
       ),
     ).thenAnswer((invocation) async => olderPages[invocation.namedArguments[#before]]);
     when(
-      () => loadService.loadPromptIndex(sessionId: any(named: "sessionId")),
+      () => loadService.loadPromptIndex(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
     ).thenAnswer((_) async => const SessionPromptIndexUnsupported());
     cubit = SessionDetailCubit(
       connection,

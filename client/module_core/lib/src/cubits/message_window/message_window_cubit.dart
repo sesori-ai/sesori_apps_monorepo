@@ -4,6 +4,7 @@ import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/session_message_window_result.dart";
 import "../../repositories/session_repository.dart";
@@ -20,6 +21,9 @@ import "message_window_state.dart";
 /// to a renumbered history and is dropped, never spliced in with a gap.
 class MessageWindowCubit({
   required final SessionRepository _sessionRepository,
+
+  /// Tells the computer the chat is on, which can register again under a new id.
+  required final OnlyComputer Function() _computer,
   required final String _sessionId,
 }) extends Cubit<MessageWindowState> {
   static const pageSize = 50;
@@ -45,6 +49,7 @@ class MessageWindowCubit({
     final opening = ++_opening;
     if (transcriptCursor == null || transcriptCursor - seq <= pageSize) return MessageWindowOpening.loadThrough;
     final result = await _sessionRepository.getMessageWindow(
+      computer: _computer(),
       sessionId: _sessionId,
       position: SessionMessageWindowPosition.around(seq: seq),
       limit: pageSize,
@@ -112,6 +117,7 @@ class MessageWindowCubit({
     if (cursor == null) return;
     emit(current.withPaging(isLoadingOlder: true, isLoadingNewer: current.isLoadingNewer, isStale: current.isStale));
     final response = await _sessionRepository.getMessages(
+      computer: _computer(),
       sessionId: _sessionId,
       // One past the cursor, which brings the edge message again.
       limit: pageSize + 1,
@@ -151,6 +157,7 @@ class MessageWindowCubit({
     if (cursor == null) return;
     emit(current.withPaging(isLoadingOlder: current.isLoadingOlder, isLoadingNewer: true, isStale: current.isStale));
     final result = await _sessionRepository.getMessageWindow(
+      computer: _computer(),
       sessionId: _sessionId,
       // One before the cursor, which brings the edge message again.
       position: SessionMessageWindowPosition.after(seq: cursor - 1),

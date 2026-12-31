@@ -156,6 +156,7 @@ class const SessionDetailBody({
   Widget build(BuildContext context) => BlocProvider(
     create: (context) => MessageWindowCubit(
       sessionRepository: SessionDetailPresentationScope.read(context).sessionRepository(),
+      computer: () => context.read<SessionDetailCubit>().computer,
       sessionId: sessionId,
     ),
     child: _SessionDetailPage(body: this),
@@ -409,6 +410,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     required ({String? anchorMessageId, TranscriptPromptList list, Alignment origin}) prompts,
     required SessionDetailLoaded state,
   }) => SessionPromptsView(
+    computer: context.read<SessionDetailCubit>().computer,
     sessionId: _body.sessionId,
     prompts: prompts.list,
     anchorMessageId: prompts.anchorMessageId,
@@ -866,6 +868,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
                         ),
                         child: _isSesoriChat
                             ? ChatPromptsView(
+                                computer: context.read<SessionDetailCubit>().computer,
                                 sessionId: _body.sessionId,
                                 anchorMessageId: prompts.anchorMessageId,
                                 maxWidth: pageChrome?.columnWidths.transcript,

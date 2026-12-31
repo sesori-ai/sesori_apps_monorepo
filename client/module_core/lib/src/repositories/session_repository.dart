@@ -159,21 +159,30 @@ class SessionRepository({
   }
 
   Future<ApiResponse<MessageWithPartsResponse>> getMessages({
+    required RequestComputer computer,
     required String sessionId,
     required int? limit,
     required int? before,
     required bool storedOnly,
   }) {
-    return _api.getMessages(sessionId: sessionId, limit: limit, before: before, storedOnly: storedOnly);
+    return _api.getMessages(
+      computer: computer,
+      sessionId: sessionId,
+      limit: limit,
+      before: before,
+      storedOnly: storedOnly,
+    );
   }
 
   Future<SessionMessagesThroughResult> getMessagesThrough({
+    required OnlyComputer computer,
     required String sessionId,
     required int throughSeq,
     required int before,
     required bool storedOnly,
   }) async {
     final response = await _api.getMessagesThrough(
+      computer: computer,
       sessionId: sessionId,
       throughSeq: throughSeq,
       before: before,
@@ -193,11 +202,17 @@ class SessionRepository({
   /// Up to [limit] stored messages at [position], which need not reach the
   /// newest one.
   Future<SessionMessageWindowResult> getMessageWindow({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionMessageWindowPosition position,
     required int limit,
   }) async {
-    final response = await _api.getMessageWindow(sessionId: sessionId, position: position, limit: limit);
+    final response = await _api.getMessageWindow(
+      computer: computer,
+      sessionId: sessionId,
+      position: position,
+      limit: limit,
+    );
     return switch (response) {
       SuccessResponse(:final data) => SessionMessageWindowAvailable(
         messages: data.messages,
@@ -213,8 +228,8 @@ class SessionRepository({
     };
   }
 
-  Future<SessionPromptIndexResult> getPromptIndex({required String sessionId}) async {
-    final response = await _api.getPromptIndex(sessionId: sessionId);
+  Future<SessionPromptIndexResult> getPromptIndex({required OnlyComputer computer, required String sessionId}) async {
+    final response = await _api.getPromptIndex(computer: computer, sessionId: sessionId);
     return switch (response) {
       SuccessResponse(:final data) => SessionPromptIndexAvailable(entries: data.entries),
       // COMPATIBILITY 2026-10-07 (v1.9.1): a bridge without the
@@ -238,8 +253,12 @@ class SessionRepository({
     };
   }
 
-  Future<SessionPromptSearchResult> searchPrompts({required String sessionId, required String query}) async {
-    final response = await _api.searchPrompts(sessionId: sessionId, query: query);
+  Future<SessionPromptSearchResult> searchPrompts({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String query,
+  }) async {
+    final response = await _api.searchPrompts(computer: computer, sessionId: sessionId, query: query);
     return switch (response) {
       SuccessResponse(:final data) => SessionPromptSearchAvailable(matches: data.matches),
       ErrorResponse(:final error) => SessionPromptSearchFailure(error: error),
@@ -248,11 +267,17 @@ class SessionRepository({
 
   /// Up to [limit] of the session's prompts at [position].
   Future<SessionPromptPageResult> getPromptPage({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionPromptPagePosition position,
     required int limit,
   }) async {
-    final response = await _api.getPromptPage(sessionId: sessionId, position: position, limit: limit);
+    final response = await _api.getPromptPage(
+      computer: computer,
+      sessionId: sessionId,
+      position: position,
+      limit: limit,
+    );
     return switch (response) {
       SuccessResponse(:final data) => SessionPromptPageAvailable(
         entries: data.entries,
@@ -271,6 +296,7 @@ class SessionRepository({
   /// Up to [limit] messages by [author], or by either side when null, that hold
   /// [query], newest first and older than [before].
   Future<SessionSearchResult> searchSession({
+    required OnlyComputer computer,
     required String sessionId,
     required String query,
     required SessionSearchAuthor? author,
@@ -278,6 +304,7 @@ class SessionRepository({
     required int? before,
   }) async {
     final response = await _api.searchSession(
+      computer: computer,
       sessionId: sessionId,
       query: query,
       author: author,
@@ -298,11 +325,17 @@ class SessionRepository({
   }
 
   Future<ToolOutputResult> getToolOutput({
+    required OnlyComputer computer,
     required String sessionId,
     required String messageId,
     required String partId,
   }) async {
-    final response = await _api.getToolOutput(sessionId: sessionId, messageId: messageId, partId: partId);
+    final response = await _api.getToolOutput(
+      computer: computer,
+      sessionId: sessionId,
+      messageId: messageId,
+      partId: partId,
+    );
     return switch (response) {
       SuccessResponse(:final data) => ToolOutputAvailable(output: data.output, error: data.error),
       ErrorResponse(:final error) => ToolOutputFailure(error: error),

@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/session_prompt_search_result.dart";
 import "../../repositories/session_repository.dart";
@@ -22,6 +23,9 @@ const _kSlowAfter = Duration(milliseconds: 150);
 /// the matches. The latest query wins.
 class PromptSearchCubit({
   required final SessionRepository _sessionRepository,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String _sessionId,
   required var TranscriptPromptList _prompts,
 }) extends Cubit<PromptSearchState> {
@@ -101,7 +105,7 @@ class PromptSearchCubit({
     // The field's text may since differ in whitespace alone, so each emit
     // keeps the state's own query.
     _slow = Timer(_kSlowAfter, () => _emitActive(query: state.query, earlier: EarlierPromptSearch.slow));
-    final result = await _sessionRepository.searchPrompts(sessionId: _sessionId, query: query);
+    final result = await _sessionRepository.searchPrompts(computer: _computer, sessionId: _sessionId, query: query);
     if (isClosed || search != _searches) return;
     _slow?.cancel();
     switch (result) {

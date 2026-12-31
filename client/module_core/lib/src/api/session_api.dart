@@ -351,6 +351,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   }
 
   Future<ApiResponse<SessionAttachmentResponse>> getAttachment({
+    required OnlyComputer computer,
     required String sessionId,
     required String attachmentId,
     required SessionAttachmentRendition rendition,
@@ -364,7 +365,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         rendition: rendition,
       ),
       timeout: _attachmentRequestTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -375,6 +376,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   /// the harness, for a session the client knows it cannot start. An older
   /// bridge ignores the flag and backfills as usual.
   Future<ApiResponse<MessageWithPartsResponse>> getMessages({
+    required RequestComputer computer,
     required String sessionId,
     required int? limit,
     required int? before,
@@ -395,12 +397,13 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         // bridge that predates the field ignores it and waits for the re-read.
         backgroundRefresh: true,
       ),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// The output and error of a tool part a page sent as a summary.
   Future<ApiResponse<SessionToolOutputResponse>> getToolOutput({
+    required OnlyComputer computer,
     required String sessionId,
     required String messageId,
     required String partId,
@@ -409,7 +412,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/tool-output",
       fromJson: SessionToolOutputResponse.fromJson,
       body: SessionToolOutputRequest(sessionId: sessionId, messageId: messageId, partId: partId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -418,6 +421,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   ///
   /// The response can carry a whole session, so it decodes off the UI isolate.
   Future<ApiResponse<MessageWithPartsResponse>> getMessagesThrough({
+    required OnlyComputer computer,
     required String sessionId,
     required int throughSeq,
     required int before,
@@ -436,13 +440,14 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       ),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Up to [limit] stored messages at [position], away from the newest ones. A
   /// bridge that predates the route answers 404.
   Future<ApiResponse<SessionMessageWindowResponse>> getMessageWindow({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionMessageWindowPosition position,
     required int limit,
@@ -459,7 +464,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       ),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -475,31 +480,39 @@ class SessionApi({required final RelayHttpApiClient _client}) {
 
   /// Every prompt in the session's history, oldest first. A bridge that
   /// predates the route answers 404.
-  Future<ApiResponse<SessionPromptIndexResponse>> getPromptIndex({required String sessionId}) {
+  Future<ApiResponse<SessionPromptIndexResponse>> getPromptIndex({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
     return _client.post(
       "/session/prompts",
       fromJson: SessionPromptIndexResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Every prompt in the session's history that holds [query], oldest first.
   /// A bridge that predates the route answers 404.
-  Future<ApiResponse<SessionPromptSearchResponse>> searchPrompts({required String sessionId, required String query}) {
+  Future<ApiResponse<SessionPromptSearchResponse>> searchPrompts({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String query,
+  }) {
     return _client.postDecodedInBackground(
       path: "/session/prompts/search",
       fromJson: SessionPromptSearchResponse.fromJson,
       body: SessionPromptSearchRequest(sessionId: sessionId, query: query),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Up to [limit] of the session's prompts at [position]. A bridge that
   /// predates the route answers 404.
   Future<ApiResponse<SessionPromptPageResponse>> getPromptPage({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionPromptPagePosition position,
     required int limit,
@@ -508,7 +521,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/prompts/page",
       fromJson: SessionPromptPageResponse.fromJson,
       body: SessionPromptPageRequest(sessionId: sessionId, limit: limit, position: position),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -516,6 +529,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   /// [query], newest first and older than [before]. A bridge that predates the
   /// route answers 404. Neither the query nor the answer enters an error report.
   Future<ApiResponse<SessionSearchResponse>> searchSession({
+    required OnlyComputer computer,
     required String sessionId,
     required String query,
     required SessionSearchAuthor? author,
@@ -528,7 +542,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       body: SessionSearchRequest(sessionId: sessionId, query: query, author: author, limit: limit, before: before),
       sensitiveResponse: true,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 

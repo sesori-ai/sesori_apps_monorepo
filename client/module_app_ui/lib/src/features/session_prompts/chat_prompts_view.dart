@@ -30,6 +30,9 @@ const _kSpinnerDelay = Duration(milliseconds: 150);
 /// A bridge without pages shows [fullListBuilder]'s screen in its place.
 class const ChatPromptsView({
   super.key,
+
+  /// The computer the chat is on.
+  required final OnlyComputer computer,
   required final String sessionId,
 
   /// The prompt the reader was on when the screen opened, or null.
@@ -61,13 +64,10 @@ class const ChatPromptsView({
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (_) => PromptPagesCubit(sessionRepository: repository, sessionId: sessionId),
+          create: (_) => PromptPagesCubit(sessionRepository: repository, computer: computer, sessionId: sessionId),
         ),
         BlocProvider(
-          create: (_) => MessageSearchCubit(
-            sessionRepository: repository,
-            sessionId: sessionId,
-          ),
+          create: (_) => MessageSearchCubit(sessionRepository: repository, computer: computer, sessionId: sessionId),
         ),
       ],
       child: BlocListener<PromptPagesCubit, PromptPagesState>(
