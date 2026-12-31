@@ -8,6 +8,7 @@ sealed class const AntigravityInteraction({
 final class const AntigravityPermission({
   required super.requestId,
   required super.sessionId,
+  required final String toolCallId,
   required final String tool,
   required final String description,
   required final String allowOptionId,

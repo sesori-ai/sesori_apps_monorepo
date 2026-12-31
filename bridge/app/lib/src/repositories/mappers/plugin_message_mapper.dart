@@ -65,6 +65,7 @@ extension on PluginErrorKind {
   MessageErrorKind toShared() => switch (this) {
     PluginErrorKind.failure => MessageErrorKind.failure,
     PluginErrorKind.stopped => MessageErrorKind.stopped,
+    PluginErrorKind.permissionRefused => MessageErrorKind.permissionRefused,
   };
 }
 

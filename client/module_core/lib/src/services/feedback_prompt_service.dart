@@ -141,7 +141,9 @@ class FeedbackPromptService({
       _childSessions.add(info.id);
     } else if (data case SesoriSessionStatus(:final sessionID, :final status)) {
       _onSessionStatus(sessionId: sessionID, status: status);
-    } else if (data case SesoriMessageUpdated(info: MessageError(kind: MessageErrorKind.stopped, :final sessionID))) {
+    } else if (data case SesoriMessageUpdated(
+      info: MessageError(kind: MessageErrorKind.stopped || MessageErrorKind.permissionRefused, :final sessionID),
+    )) {
       // A Stop from another surface ends the turn as this surface's own does.
       // The row can land just after the turn's idle, while its point still
       // waits out the grace; only a confirmed stop drops that point, so a

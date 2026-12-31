@@ -270,6 +270,7 @@ Map<String, dynamic> _$PluginMessageErrorToJson(PluginMessageError instance) =>
 const _$PluginErrorKindEnumMap = {
   PluginErrorKind.failure: 'failure',
   PluginErrorKind.stopped: 'stopped',
+  PluginErrorKind.permissionRefused: 'permissionRefused',
 };
 
 Map<String, dynamic> _$PluginMessageTimeToJson(_PluginMessageTime instance) =>

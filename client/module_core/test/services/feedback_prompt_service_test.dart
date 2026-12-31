@@ -516,33 +516,35 @@ void main() {
         expect(await stored(), counting(points: {"ses-a": 1}, lastShownAt: isNull));
       });
 
-      test("a stopped row from another surface counts as a stop, not a failure", () async {
-        await finishTurns(sessionId: "ses-a");
-        await startTurn(sessionId: "ses-a");
+      for (final kind in const [MessageErrorKind.stopped, MessageErrorKind.permissionRefused]) {
+        test("a ${kind.name} row from another surface counts as a stop, not a failure", () async {
+          await finishTurns(sessionId: "ses-a");
+          await startTurn(sessionId: "ses-a");
 
-        await emitEvent(
-          SesoriSseEvent.messageUpdated(
-            info: _errorMessage(sessionId: "ses-a", kind: MessageErrorKind.stopped),
-          ),
-        );
-        await endTurn(sessionId: "ses-a");
+          await emitEvent(
+            SesoriSseEvent.messageUpdated(
+              info: _errorMessage(sessionId: "ses-a", kind: kind),
+            ),
+          );
+          await endTurn(sessionId: "ses-a");
 
-        expect(await stored(), counting(points: {"ses-a": 1}, lastShownAt: isNull));
-      });
+          expect(await stored(), counting(points: {"ses-a": 1}, lastShownAt: isNull));
+        });
 
-      test("a stopped row from another surface after the idle keeps the turn from earning", () async {
-        service.finishedTurnGrace = const Duration(milliseconds: 50);
-        await startTurn(sessionId: "ses-a");
-        await endTurn(sessionId: "ses-a");
-        await emitEvent(
-          SesoriSseEvent.messageUpdated(
-            info: _errorMessage(sessionId: "ses-a", kind: MessageErrorKind.stopped),
-          ),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        test("a ${kind.name} row from another surface after the idle keeps the turn from earning", () async {
+          service.finishedTurnGrace = const Duration(milliseconds: 50);
+          await startTurn(sessionId: "ses-a");
+          await endTurn(sessionId: "ses-a");
+          await emitEvent(
+            SesoriSseEvent.messageUpdated(
+              info: _errorMessage(sessionId: "ses-a", kind: kind),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 100));
 
-        expect(await stored(), isNull);
-      });
+          expect(await stored(), isNull);
+        });
+      }
 
       test("a stop tapped during the grace that the bridge refuses still lets the turn earn", () async {
         service.finishedTurnGrace = const Duration(milliseconds: 50);

@@ -83,6 +83,7 @@ class AntigravityInteractionService({
     return AntigravityPermission(
       requestId: requestId,
       sessionId: input.sessionId,
+      toolCallId: input.toolCall.toolCallId,
       tool: switch (kind) {
         null || AntigravityPermissionToolKind.unknown => "tool",
         AntigravityPermissionToolKind.read ||

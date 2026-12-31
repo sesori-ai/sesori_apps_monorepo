@@ -236,6 +236,35 @@ void main() {
     expect(synthetic.parts.single.text, "Fixture display summary");
   });
 
+  for (final (toolError, expected) in const [
+    ("The user declined this tool call", PluginErrorKind.permissionRefused),
+    ("Tool execution interrupted", PluginErrorKind.stopped),
+  ]) {
+    test("an aborted turn whose tool ended with '$toolError' is ${expected.name}", () {
+      final message = mapped(
+        json: <String, dynamic>{
+          ...assistant(
+            content: [
+              <String, dynamic>{
+                "type": "tool",
+                "id": "call-1",
+                "name": "shell",
+                "time": <String, int>{"created": 1},
+                "state": <String, dynamic>{
+                  "status": "error",
+                  "input": <String, dynamic>{"command": "echo fixture"},
+                  "error": <String, dynamic>{"type": "aborted", "message": toolError},
+                },
+              },
+            ],
+          ),
+          "error": <String, dynamic>{"type": "aborted", "message": "Step interrupted"},
+        },
+      );
+      expect(message.info, isA<PluginMessageError>().having((info) => info.kind, "kind", expected));
+    });
+  }
+
   group("a background sub-agent report", () {
     Map<String, dynamic> report({
       required String text,

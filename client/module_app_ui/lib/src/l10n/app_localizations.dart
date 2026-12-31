@@ -5770,6 +5770,12 @@ abstract class AppLocalizations {
   /// **'Stopped'**
   String get sessionDetailTurnStopped;
 
+  /// Reason after 'Stopped' on the quiet line that ends an agent turn because the user did not allow a step the agent asked permission for, e.g. 'Stopped · You didn't allow this step'. Not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'You didn\'t allow this step'**
+  String get sessionDetailTurnPermissionRefused;
+
   /// Quiet line that ends an agent turn cut off because the Sesori bridge stopped (crashed or was restarted) during it. Not an error. Its reason follows after ' · ', e.g. 'Interrupted · Sesori's bridge stopped during this turn'.
   ///
   /// In en, this message translates to:

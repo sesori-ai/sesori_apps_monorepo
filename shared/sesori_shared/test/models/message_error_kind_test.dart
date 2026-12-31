@@ -22,6 +22,12 @@ void main() {
       expect((message as MessageError).kind, MessageErrorKind.failure);
     });
 
+    test("reads an older bridge's stopped row as a Stop", () {
+      final message = Message.fromJson(errorJson(kind: "stopped"));
+
+      expect(message, isA<MessageError>().having((info) => info.kind, "kind", MessageErrorKind.stopped));
+    });
+
     test("decodes a future kind as failure", () {
       final message = Message.fromJson(errorJson(kind: "future-kind"));
 
@@ -29,7 +35,12 @@ void main() {
     });
 
     test("round-trips each kind on the error wire envelope", () {
-      for (final kind in MessageErrorKind.values) {
+      for (final (kind, wire) in const [
+        (MessageErrorKind.failure, {"kind": "failure"}),
+        (MessageErrorKind.stopped, {"kind": "stopped"}),
+        // The kind an app that predates refusals knows, so it shows no failure.
+        (MessageErrorKind.permissionRefused, {"kind": "stopped", "permissionRefused": true}),
+      ]) {
         final message = Message.error(
           id: "msg-1",
           sessionID: "session-1",
@@ -44,7 +55,10 @@ void main() {
 
         final json = message.toJson();
 
-        expect(json["kind"], kind.name);
+        expect({
+          for (final key in const ["kind", "permissionRefused"])
+            if (json.containsKey(key)) key: json[key],
+        }, wire);
         expect(Message.fromJson(json), message);
       }
     });

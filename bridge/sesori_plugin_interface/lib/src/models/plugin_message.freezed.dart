@@ -2383,7 +2383,7 @@ class PluginMessageError implements PluginMessage {
 /// Backend-provided error text must be preserved verbatim when present.
 /// A plugin may synthesize a fallback only when its backend supplied no text.
  final  String errorMessage;
-/// Whether the turn failed or the user stopped it.
+/// Why the turn ended.
  final  PluginErrorKind kind;
 @override final  PluginMessageTime? time;
 

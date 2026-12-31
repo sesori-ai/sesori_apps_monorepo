@@ -22,6 +22,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginMcpProjectScope,
         PluginMcpScope,
         PluginMcpSessionScope,
+        PluginMessageUser,
         PluginMessageWithParts,
         PluginPermissionReply,
         PluginProject,
@@ -874,7 +875,7 @@ class OpenCodeRepository(final OpenCodeApi _api) {
       for (final message in messages)
         for (final part in message.parts.whereType<CompactionPart>()) part.messageID: part.auto,
     };
-    return [
+    final mapped = [
       for (final message in messages)
         _pluginModelMapper.mapMessageWithParts(
           message,
@@ -883,6 +884,14 @@ class OpenCodeRepository(final OpenCodeApi _api) {
             _ => null,
           },
         ),
+    ];
+    return [
+      for (final (index, message) in mapped.indexed)
+        // Another reply after it means the agent went on.
+        if (index == mapped.length - 1 || mapped[index + 1].info is PluginMessageUser)
+          _pluginModelMapper.withPermissionRefusal(message: message)
+        else
+          message,
     ];
   }
 

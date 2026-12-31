@@ -3435,6 +3435,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailTurnStopped => 'Stopped';
 
   @override
+  String get sessionDetailTurnPermissionRefused => 'You didn\'t allow this step';
+
+  @override
   String get sessionDetailTurnInterrupted => 'Interrupted';
 
   @override

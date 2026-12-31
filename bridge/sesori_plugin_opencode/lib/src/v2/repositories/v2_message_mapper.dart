@@ -43,6 +43,10 @@ class const V2MessageMapper() {
   // OpenCode 2 ends an interrupted assistant turn, as a user Stop does, with
   // this error type (SessionRunner `STEP_INTERRUPTED`).
   static const _abortedErrorType = "aborted";
+  // The error OpenCode 2.6.6 gives a tool call whose permission the user
+  // declined, which ends the turn as `aborted`. No structured field tells it
+  // from a call a Stop cut off.
+  static const _declinedToolMessage = "The user declined this tool call";
   static const _rasterMimeTypes = {"image/bmp", "image/gif", "image/jpeg", "image/png", "image/webp"};
 
   // Preserve the native sortable prefix. Its generated body has no underscores,
@@ -131,7 +135,11 @@ class const V2MessageMapper() {
                 providerID: message.model.providerID,
                 variant: message.model.variant,
                 time: time,
-                kind: error.type == _abortedErrorType ? PluginErrorKind.stopped : PluginErrorKind.failure,
+                kind: switch (error.type) {
+                  _abortedErrorType when message.content.any(_isDeclinedTool) => PluginErrorKind.permissionRefused,
+                  _abortedErrorType => PluginErrorKind.stopped,
+                  _ => PluginErrorKind.failure,
+                },
                 errorName: error.type,
                 errorMessage: error.message,
               );
@@ -292,6 +300,12 @@ class const V2MessageMapper() {
       parts: _boundAttachments(parts: parts),
     );
   }
+
+  static bool _isDeclinedTool(SessionMessageAssistantContent content) => switch (content) {
+    SessionMessageAssistantTool(state: SessionMessageToolStateError(:final error)) =>
+      error.type == _abortedErrorType && error.message == _declinedToolMessage,
+    _ => false,
+  };
 
   /// Maps an assistant message's content in order. OpenCode numbers text and
   /// reasoning separately, in the order each started, so counting each kind

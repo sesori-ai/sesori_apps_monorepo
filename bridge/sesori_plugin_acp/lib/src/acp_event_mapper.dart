@@ -224,6 +224,7 @@ class AcpEventMapper({
     _textPartAccumulators.remove(sessionId);
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
+    _permissionRefusedLast.remove(sessionId);
     // Exact per-session removal — session ids are opaque agent strings that may
     // themselves contain ':', so a prefix match on a composite key could wipe a
     // different session's tools.
@@ -321,6 +322,11 @@ class AcpEventMapper({
   /// Sessions whose current id-less assistant envelope has received content.
   final Set<String> _openIdlessAssistant = {};
 
+  /// Sessions whose current turn last saw the user refuse a permission, with no
+  /// text, thinking or other new step since, with the refused step's id when
+  /// the request named it.
+  final Map<String, String?> _permissionRefusedLast = {};
+
   /// Advance the turn counter for [sessionId]. Call before `session/prompt`
   /// so the next batch of streamed chunks groups under a fresh message id.
   /// [messageId] is the accepted user-message identity and keeps fallback ACP
@@ -339,6 +345,7 @@ class AcpEventMapper({
     _textPartAccumulators.remove(sessionId);
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
+    _permissionRefusedLast.remove(sessionId);
     // Tool state is retained across a turn (so a reordered late `tool_call_update`
     // still merges onto its terminal state instead of blanking the card), and
     // cleared here at the turn boundary to keep it bounded.
@@ -366,6 +373,41 @@ class AcpEventMapper({
     message: "Stopped",
     time: null,
   );
+
+  /// Records the user's [reply] to a permission request of [sessionId] for the
+  /// step [toolCallId].
+  void recordPermissionReply({
+    required String sessionId,
+    required String? toolCallId,
+    required PluginPermissionReply reply,
+  }) {
+    switch (reply) {
+      case PluginPermissionReply.reject:
+        _permissionRefusedLast[sessionId] = toolCallId;
+      case PluginPermissionReply.once || PluginPermissionReply.always:
+        _permissionRefusedLast.remove(sessionId);
+    }
+  }
+
+  /// A step other than the refused one means the agent went on. The refused
+  /// step can itself first appear with its closing update.
+  void _recordNewStep({required String sessionId, required String toolCallId}) {
+    if (_permissionRefusedLast[sessionId] != toolCallId) _permissionRefusedLast.remove(sessionId);
+  }
+
+  /// Ends the current turn of [sessionId] with one row saying the user did not
+  /// allow a step, when that refusal was the last thing that happened in it.
+  /// Empty when the agent went on after it.
+  List<BridgeSseEvent> mapPermissionRefusal({required String sessionId}) {
+    if (!_permissionRefusedLast.containsKey(sessionId)) return const [];
+    _permissionRefusedLast.remove(sessionId);
+    return _haltNoticeEvents(
+      sessionId: sessionId,
+      notice: const AcpHaltNotice(errorName: "acp_permission_refused", kind: PluginErrorKind.permissionRefused),
+      message: "Stopped because the user did not allow a step",
+      time: null,
+    );
+  }
 
   /// Maps a rejected `session/prompt` into a durable inline error. A session
   /// error event carries no diagnostic text, so emitting only that event would
@@ -588,11 +630,13 @@ class AcpEventMapper({
     final messageTime = messageTimeForNotification(notification: notification);
     switch (update["sessionUpdate"]) {
       case "agent_message_chunk":
+        _permissionRefusedLast.remove(sessionId);
         return _afterReasoning(
           sessionId: sessionId,
           events: _assistantContentChunk(sessionId: sessionId, update: update, time: messageTime),
         );
       case "agent_thought_chunk":
+        _permissionRefusedLast.remove(sessionId);
         return _textChunk(
           sessionId: sessionId,
           update: update,
@@ -1157,6 +1201,7 @@ class AcpEventMapper({
         ? _finalizeCurrentIdlessAssistantText(sessionId: sessionId)
         : const <BridgeSseEvent>[];
     if (prior == null) {
+      _recordNewStep(sessionId: sessionId, toolCallId: toolCallId);
       _closeCurrentIdlessAssistantContent(sessionId: sessionId);
     }
     if (isSubagentSpawnToolCall(update: update)) {
@@ -1244,9 +1289,11 @@ class AcpEventMapper({
       _recordSpawnToolCall(sessionId: sessionId, toolCallId: toolCallId, update: update);
       return const [];
     }
+    final prior = _liveTools[sessionId]?[toolCallId];
+    if (prior == null) _recordNewStep(sessionId: sessionId, toolCallId: toolCallId);
     // A reordered spawn update (see the reorder note below) must not open a
     // tool card its `tool_call` would have suppressed.
-    if (_liveTools[sessionId]?[toolCallId] == null && isSubagentSpawnToolCall(update: update)) {
+    if (prior == null && isSubagentSpawnToolCall(update: update)) {
       final boundaryEvents = _finalizeCurrentIdlessAssistantText(sessionId: sessionId);
       _closeCurrentIdlessAssistantContent(sessionId: sessionId);
       return _suppressSpawnToolCall(
@@ -1262,7 +1309,6 @@ class AcpEventMapper({
     // state so omitted name/title/content/status fields aren't reset to defaults,
     // which would blank an existing tool card. Mirrors the replay collector,
     // which already merges — keeping live and history renderings consistent.
-    final prior = _liveTools[sessionId]?[toolCallId];
     final boundaryEvents = prior == null
         ? _finalizeCurrentIdlessAssistantText(sessionId: sessionId)
         : const <BridgeSseEvent>[];

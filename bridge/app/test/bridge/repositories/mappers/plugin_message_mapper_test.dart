@@ -128,6 +128,7 @@ void main() {
       for (final (kind, expected) in const [
         (PluginErrorKind.failure, MessageErrorKind.failure),
         (PluginErrorKind.stopped, MessageErrorKind.stopped),
+        (PluginErrorKind.permissionRefused, MessageErrorKind.permissionRefused),
       ]) {
         final message = PluginMessage.error(
           id: "m3",
@@ -142,7 +143,10 @@ void main() {
           time: null,
         );
 
-        expect((message.toSharedMessage(sessionId: "s1") as MessageError).kind, expected);
+        expect(
+          message.toSharedMessage(sessionId: "s1"),
+          isA<MessageError>().having((info) => info.kind, "kind", expected),
+        );
       }
     });
 

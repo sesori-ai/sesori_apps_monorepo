@@ -28,6 +28,12 @@ class AntigravityApprovalRegistry({
       withdrawWhere(matches: (payload) => payload.requestId == requestId);
 
   @override
+  String? permissionToolCallId({required String requestId}) => switch (pendingPermissionPayload(requestId: requestId)) {
+    AntigravityPermission(:final toolCallId) => toolCallId,
+    AntigravityQuestion() || null => null,
+  };
+
+  @override
   void handleRequest(AcpServerRequest request) {
     switch (_interactionService.classify(request: request)) {
       case final AntigravityPermission permission:

@@ -2533,11 +2533,13 @@ abstract class AcpPlugin({
       final result = AcpPromptResult.fromJson(rawResult);
       final String? endedMessage;
       switch (result.stopReason) {
-        case AcpStopReason.endTurn || AcpStopReason.maxTokens || AcpStopReason.maxTurnRequests:
+        case AcpStopReason.maxTokens || AcpStopReason.maxTurnRequests:
           endedMessage = null;
-        case AcpStopReason.cancelled:
-          if (state.userStopGeneration == expectedGeneration) {
+        case AcpStopReason.endTurn || AcpStopReason.cancelled:
+          if (result.stopReason == AcpStopReason.cancelled && state.userStopGeneration == expectedGeneration) {
             eventMapper.mapUserStop(sessionId: sessionId).forEach(_eventBuffer.add);
+          } else if (!_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
+            eventMapper.mapPermissionRefusal(sessionId: sessionId).forEach(_eventBuffer.add);
           }
           endedMessage = null;
         case AcpStopReason.refusal:
@@ -3799,7 +3801,10 @@ abstract class AcpPlugin({
     required String sessionId,
     required PluginPermissionReply reply,
   }) async {
-    _approvalRegistry?.replyPermission(requestId: requestId, reply: reply);
+    final toolCallId = _approvalRegistry?.permissionToolCallId(requestId: requestId);
+    if (_approvalRegistry?.replyPermission(requestId: requestId, reply: reply) ?? false) {
+      eventMapper.recordPermissionReply(sessionId: sessionId, toolCallId: toolCallId, reply: reply);
+    }
   }
 
   @override

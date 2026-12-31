@@ -337,6 +337,10 @@ enum PluginErrorKind() {
   /// The user stopped the turn. A plugin marks only the stops its harness
   /// reports as user aborts.
   stopped,
+
+  /// The user did not allow a step, and that ended the turn. Never used where
+  /// the agent went on after the refusal.
+  permissionRefused,
 }
 
 /// Sealed class representing a plugin-level message.
@@ -393,7 +397,7 @@ sealed class PluginMessage with _$PluginMessage {
     /// A plugin may synthesize a fallback only when its backend supplied no text.
     required String errorMessage,
 
-    /// Whether the turn failed or the user stopped it.
+    /// Why the turn ended.
     required PluginErrorKind kind,
     required PluginMessageTime? time,
   }) = PluginMessageError;

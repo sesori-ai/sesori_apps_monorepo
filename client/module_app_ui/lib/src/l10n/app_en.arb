@@ -2702,6 +2702,8 @@
   "@sessionDetailCompactionCancelled": {"description": "Reason after 'Compaction failed' when the user or the coding agent stopped the compaction, e.g. 'Compaction failed · stopped'. Lowercase because it follows a separator."},
   "sessionDetailTurnStopped": "Stopped",
   "@sessionDetailTurnStopped": {"description": "Quiet line that ends an agent turn the user stopped with the Stop button. Not an error."},
+  "sessionDetailTurnPermissionRefused": "You didn't allow this step",
+  "@sessionDetailTurnPermissionRefused": {"description": "Reason after 'Stopped' on the quiet line that ends an agent turn because the user did not allow a step the agent asked permission for, e.g. 'Stopped · You didn't allow this step'. Not an error."},
   "sessionDetailTurnInterrupted": "Interrupted",
   "@sessionDetailTurnInterrupted": {"description": "Quiet line that ends an agent turn cut off because the Sesori bridge stopped (crashed or was restarted) during it. Not an error. Its reason follows after ' · ', e.g. 'Interrupted · Sesori's bridge stopped during this turn'."},
   "sessionDetailTurnInterruptedReason": "Sesori's bridge stopped during this turn",

@@ -47,6 +47,8 @@ class _NeutralRegistry({required final List<String> settlements}) extends AcpPen
   @override
   void withdrawServerRequest({required Object requestId}) {}
   @override
+  String? permissionToolCallId({required String requestId}) => null;
+  @override
   void handleRequest(AcpServerRequest request) {
     requests.add(request);
     registerPendingPermission(

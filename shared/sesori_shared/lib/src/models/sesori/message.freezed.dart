@@ -381,7 +381,7 @@ $SesoriNoticeCopyWith<$Res>? get notice {
 @JsonSerializable()
 
 class MessageError extends Message {
-  const MessageError({required this.id, required this.sessionID, required this.agent, required this.modelID, required this.providerID, required this.errorName, required this.errorMessage, @JsonKey(unknownEnumValue: MessageErrorKind.failure) this.kind = MessageErrorKind.failure, required this.time,  String? $type}): $type = $type ?? 'error',super._();
+  const MessageError({required this.id, required this.sessionID, required this.agent, required this.modelID, required this.providerID, required this.errorName, required this.errorMessage, @JsonKey(readValue: _readErrorKind, toJson: _errorKindToJson, unknownEnumValue: MessageErrorKind.failure) this.kind = MessageErrorKind.failure, required this.time,  String? $type}): $type = $type ?? 'error',super._();
   factory MessageError.fromJson(Map<String, dynamic> json) => _$MessageErrorFromJson(json);
 
 @override final  String id;
@@ -392,8 +392,8 @@ class MessageError extends Message {
  final  String errorName;
 /// The backend-provided error text, unchanged when the backend supplied it.
  final  String errorMessage;
-/// Whether the turn failed or the user stopped it.
-@JsonKey(unknownEnumValue: MessageErrorKind.failure) final  MessageErrorKind kind;
+/// Why the turn ended.
+@JsonKey(readValue: _readErrorKind, toJson: _errorKindToJson, unknownEnumValue: MessageErrorKind.failure) final  MessageErrorKind kind;
 @override final  MessageTime? time;
 
 @JsonKey(name: 'role')
@@ -435,7 +435,7 @@ abstract mixin class $MessageErrorCopyWith<$Res> implements $MessageCopyWith<$Re
   factory $MessageErrorCopyWith(MessageError value, $Res Function(MessageError) _then) = _$MessageErrorCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String sessionID, String? agent, String? modelID, String? providerID, String errorName, String errorMessage,@JsonKey(unknownEnumValue: MessageErrorKind.failure) MessageErrorKind kind, MessageTime? time
+ String id, String sessionID, String? agent, String? modelID, String? providerID, String errorName, String errorMessage,@JsonKey(readValue: _readErrorKind, toJson: _errorKindToJson, unknownEnumValue: MessageErrorKind.failure) MessageErrorKind kind, MessageTime? time
 });
 
 

@@ -29,6 +29,7 @@ MessageUser _$MessageUserFromJson(Map json) => MessageUser(
 
 Map<String, dynamic> _$MessageUserToJson(MessageUser instance) =>
     <String, dynamic>{
+      'permissionRefused': ?instance.permissionRefused,
       'id': instance.id,
       'sessionID': instance.sessionID,
       'agent': ?instance.agent,
@@ -63,6 +64,7 @@ MessageAssistant _$MessageAssistantFromJson(Map json) => MessageAssistant(
 
 Map<String, dynamic> _$MessageAssistantToJson(MessageAssistant instance) =>
     <String, dynamic>{
+      'permissionRefused': ?instance.permissionRefused,
       'id': instance.id,
       'sessionID': instance.sessionID,
       'agent': ?instance.agent,
@@ -92,7 +94,7 @@ MessageError _$MessageErrorFromJson(Map json) => MessageError(
   kind:
       $enumDecodeNullable(
         _$MessageErrorKindEnumMap,
-        json['kind'],
+        _readErrorKind(json, 'kind'),
         unknownValue: MessageErrorKind.failure,
       ) ??
       MessageErrorKind.failure,
@@ -104,6 +106,7 @@ MessageError _$MessageErrorFromJson(Map json) => MessageError(
 
 Map<String, dynamic> _$MessageErrorToJson(MessageError instance) =>
     <String, dynamic>{
+      'permissionRefused': ?instance.permissionRefused,
       'id': instance.id,
       'sessionID': instance.sessionID,
       'agent': ?instance.agent,
@@ -111,7 +114,7 @@ Map<String, dynamic> _$MessageErrorToJson(MessageError instance) =>
       'providerID': ?instance.providerID,
       'errorName': instance.errorName,
       'errorMessage': instance.errorMessage,
-      'kind': _$MessageErrorKindEnumMap[instance.kind]!,
+      'kind': _errorKindToJson(instance.kind),
       'time': ?instance.time?.toJson(),
       'role': instance.$type,
     };
@@ -119,6 +122,7 @@ Map<String, dynamic> _$MessageErrorToJson(MessageError instance) =>
 const _$MessageErrorKindEnumMap = {
   MessageErrorKind.failure: 'failure',
   MessageErrorKind.stopped: 'stopped',
+  MessageErrorKind.permissionRefused: 'permissionRefused',
 };
 
 _MessageTime _$MessageTimeFromJson(Map json) => _MessageTime(
