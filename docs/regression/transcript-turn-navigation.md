@@ -6,8 +6,9 @@ A session transcript reads as turns: a prompt, the agent's steps and its
 answer. While reading, the latest prompt or steer above the top edge stays
 pinned there. A Prompts screen, opened by a button or a pinch, lists every
 prompt of the session in the transcript's order, opens on the one being read and
-returns to any prompt with one tap, loading the transcript through it when it
-is not loaded yet. Phone and desktop derive the same turns and prompt list from
+returns to any prompt with one tap. One that is not loaded yet loads first, with
+the transcript down from it or, far back, only the part of the chat around it.
+Phone and desktop derive the same turns and prompt list from
 the loaded messages and the bridge's prompt index; turns and the list are never
 stored or sent to the bridge.
 
@@ -157,8 +158,9 @@ stored or sent to the bridge.
   opened meanwhile lists the loaded prompts, and an open screen keeps its rows
   until the new index joins them. Without one — an older bridge or a failed request — the list
   stays the loaded prompts and the one before them, as below.
-- A tap on an unloaded row loads the transcript from that prompt to the loaded
-  part. After 150 ms its row shows a spinner; once the messages land the screen
+- A tap on an unloaded row up to 50 messages above the loaded part loads the
+  transcript from that prompt to the loaded part. One farther back loads only
+  the part of the chat around it, see the next point. After 150 ms its row shows a spinner; once the messages land the screen
   closes onto the prompt exactly as for a loaded row. A tap on another row
   meanwhile replaces the target; another tap on the same row sends no second
   load. While the spinner shows, screen readers hear the row as "Loading". A
@@ -167,6 +169,17 @@ stored or sent to the bridge.
   session just refreshed…" when a refresh dropped the load, and "This prompt
   is no longer in the session" when the loaded range lacks it.
   Closing the screen cancels the jump, not the load.
+- A part of the chat around an old prompt cross-fades in over the live
+  transcript and lands on the prompt like any jump. It pages both ways as the
+  reader nears an end, and a page joining moves no row on screen. "Jump to
+  latest" shows for as long as it is open, also at its newest end, and returns
+  to the newest message; so does sending a prompt. The live transcript stays as
+  it was beneath: a reply that arrives meanwhile neither moves nor joins the old
+  part. The pinned prompt above its first message opens the part around that
+  prompt, unless the reader has left by the time it loads. When the session is
+  refreshed the part keeps its messages, stops paging and says "The session just
+  refreshed…". A bridge that cannot send such a part loads the transcript
+  through the prompt instead.
 - A prompt's number is its place among all of the session's user messages,
   loaded or not, counted by the bridge from its own history: the first prompt
   is 1, and a user message the list hides still takes a number. Loading older
@@ -533,6 +546,10 @@ answer, and on a trackpad while text streams.
   moves the transcript after a failure or after the screen closed, or a
   replaced tap still lands; an older bridge shows anything but the loaded
   prompts.
+- A tap on a prompt far back loads everything after it; in the part it opens, a
+  page joining moves the text being read, "Jump to latest" is missing or a live
+  reply shows; after leaving it the transcript is not at the newest message or
+  no longer follows it.
 - A prompt's number changes when an older page loads, skips or repeats against
   the session's prompts, or starts at 1 on a page that is not the session's
   start; a prompt sent to an ACP harness shows no time.
@@ -571,6 +588,8 @@ answer, and on a trackpad while text streams.
 
 ## Known Limitations
 
+- A part of the chat around an old prompt does not join the live transcript when
+  paged down to it: "Jump to latest" is the way back.
 - The rule reads loaded messages only. About 2% of ordinary Claude prompts that
   follow a completed tool step join the previous turn, and a boundary can move
   once, at the old edge, when an older page loads.
@@ -629,7 +648,7 @@ answer, and on a trackpad while text streams.
 - `session_detail_message_list.dart`,
   `transcript_pinch_detector.dart`, `transcript_sticky_prompt_overlay.dart`,
   `transcript_sticky_layout.dart`, `transcript_prompt_slot.dart`,
-  `transcript_laid_out_list_view.dart`,
+  `transcript_laid_out_list_view.dart`, `message_window_transcript.dart`,
   `transcript_glide_activity.dart`, `transcript_jump_notifier.dart`,
   `user_message_card.dart`
   and `session_detail_body.dart` under

@@ -329,6 +329,17 @@ void main() {
       expect(_shape(transcript, "m1"), ["group(t1: t1,t2)"]);
     });
 
+    test("line breaks alone and a file without its data take no row", () {
+      const file = MessagePart.file(id: "f1", sessionID: "s", messageID: "m");
+      for (final part in [_text("breaks", text: "\n\n \n"), file]) {
+        final transcript = _build([
+          _assistant("m1", [part]),
+        ]);
+
+        expect(_shape(transcript, "m1"), isEmpty);
+      }
+    });
+
     test("hidden parts keep the attachment runs of a parts block apart", () {
       final transcript = _build([
         _assistant("m1", [_file("f1"), _patch("p1"), _file("f2")]),

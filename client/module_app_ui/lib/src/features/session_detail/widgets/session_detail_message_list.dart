@@ -44,6 +44,15 @@ import "transcript_sticky_prompt_overlay.dart";
 import "turn_end_line.dart";
 import "user_message_card.dart";
 
+/// What a list of an old part of the chat has instead of the live newest end.
+typedef TranscriptWindowPaging = ({
+  /// Loads the page below the newest row; null once it is the chat's newest.
+  Future<void> Function()? onLoadNewer,
+
+  /// Goes back to the live transcript's newest message.
+  VoidCallback onLeave,
+});
+
 /// Chat-style message list for the session detail screen.
 ///
 /// The reversed list keeps newest content at scroll offset zero. While following,
@@ -185,6 +194,10 @@ class const SessionDetailMessageList({
   /// The user message the composer is editing, which stands out, or null.
   required final String? editingMessageId,
   final String? retryErrorMessage,
+
+  /// How this list goes on below an old part of the chat; null for the live
+  /// transcript. A list of an old part never follows its newest row.
+  final TranscriptWindowPaging? window,
 
   /// Top inset (status bar + nav bar height) the list scrolls behind. Added as
   /// extra top scroll padding so the oldest message rests clear of the
@@ -534,7 +547,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _layOutSticky();
     });
-    _follow = ScrollFollowTracker(edge: ScrollFollowEdge.min);
+    _follow = ScrollFollowTracker(edge: ScrollFollowEdge.min)..hold(held: widget.window != null);
     _follow.addListener(_onFollowChanged);
     widget.jumpNotifier.addListener(_onJumpRequested);
     _revealController = AnimationController(
@@ -690,7 +703,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }
 
   void _onFollowChanged() {
-    if (!mounted) return;
+    // An old part has no live changes to hold back.
+    if (!mounted || widget.window != null) return;
     setState(() {
       if (_follow.following) {
         _snapshot = null;
@@ -722,9 +736,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
 
   /// Glides to the newest message and follows it, dropping a selection, which
   /// would keep the list held.
-  Future<void> _returnToLatest() {
+  Future<void> _returnToLatest() async {
+    if (widget.window case final window?) return window.onLeave();
     _selectionArea.currentState?.clearSelection();
-    return _follow.animateToEdge();
+    await _follow.animateToEdge();
   }
 
   _DetachedSnapshot _freezeLive() => (
@@ -1510,8 +1525,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     // history twin. The row of a send on its way eases in whenever it is first
     // built, wherever the reader is: a glide back to the latest edge reaches it
     // some frames on, and at full height it would throw the list forward then.
-    // The first rows of a list show at once, having nothing to move.
-    final enteringRowIds = context.isReducedMotion || previousRowIds.isEmpty
+    // The first rows of a list show at once, having nothing to move, and so do a
+    // window's pages, which join out of view.
+    final enteringRowIds = context.isReducedMotion || previousRowIds.isEmpty || widget.window != null
         ? const <String>{}
         : {
             ...transientSubmissions.keys,
@@ -1528,7 +1544,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       // keeps something new out of view. An edit leaves little of the chat on a
       // phone, where the jump would cover the message being edited.
       detachedOverlayBuilder:
-          widget.editingMessageId != null || _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
+          widget.editingMessageId != null ||
+              widget.window == null && _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
           ? null
           : (ctx) => Builder(
               builder: (context) {
@@ -1604,6 +1621,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                           detached: () => !_follow.following,
                           rowsLeaving: () => _leavingRows.isNotEmpty,
                           onCarriedToNewestEnd: _follow.reattach,
+                          continuesBelow: widget.window != null,
                           reverse: true,
                           controller: _follow.scrollController,
                           padding: EdgeInsetsDirectional.only(
@@ -2489,7 +2507,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return KeyEventResult.handled;
   }
 
-  void _updateHeld() => _follow.hold(held: _menuOpen || _selecting);
+  void _updateHeld() => _follow.hold(held: widget.window != null || _menuOpen || _selecting);
 
   bool _onScrollNotification(Notification notification) {
     // Nearing the oldest edge prefetches the older page, so paging back through
@@ -2507,6 +2525,15 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       _ => false,
     };
     if (nearingOldestEdge) _requestOlderPage();
+    if (widget.window?.onLoadNewer case final loadNewer?) {
+      final nearingNewestEdge = switch (notification) {
+        ScrollUpdateNotification(depth: 0, :final metrics) ||
+        ScrollMetricsNotification(depth: 0, :final metrics) => metrics.extentBefore < _kOlderPagePrefetchExtent,
+        ScrollEndNotification(depth: 0, :final metrics) => metrics.extentBefore == 0,
+        _ => false,
+      };
+      if (nearingNewestEdge) unawaited(loadNewer());
+    }
     return notification is ScrollNotification && _onNestedScrollNotification(notification);
   }
 
